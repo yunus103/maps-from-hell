@@ -33,11 +33,13 @@ export class MeshBuilder {
   private uv: number[] = [];
   private idx: number[] = [];
 
-  // Box of size (sx, sy, sz) centred at the origin of `m`.
-  box(m: THREE.Matrix4, sx: number, sy: number, sz: number, swatch: Swatch) {
+  // Box of size (sx, sy, sz) centred at the origin of `m`. `noBack` drops the local -z face (detail stuck on a
+  // wall never shows it).
+  box(m: THREE.Matrix4, sx: number, sy: number, sz: number, swatch: Swatch, noBack = false) {
     const [u, v] = swatchUV(swatch);
     normalMatrix.getNormalMatrix(m);
     for (const f of FACES) {
+      if (noBack && f.n.z < 0) continue;
       const base = this.pos.length / 3;
       tmp.copy(f.n).applyMatrix3(normalMatrix).normalize();
       const [nx, ny, nz] = [tmp.x, tmp.y, tmp.z];
@@ -52,9 +54,9 @@ export class MeshBuilder {
   }
 
   // Box from min/max extents in the space of `frame`.
-  boxIn(frame: THREE.Matrix4, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, swatch: Swatch) {
+  boxIn(frame: THREE.Matrix4, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, swatch: Swatch, noBack = false) {
     local.makeTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2).premultiply(frame);
-    this.box(local, x1 - x0, y1 - y0, z1 - z0, swatch);
+    this.box(local, x1 - x0, y1 - y0, z1 - z0, swatch, noBack);
   }
 
   // Axis-aligned world box.

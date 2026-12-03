@@ -1,6 +1,18 @@
 import type { CarStats } from './car';
 
 export const audioParams = { volume: 0.6 };
+export const musicParams = { volume: 0.45 };
+
+export type MusicTrack = 'title' | 'radio_arabesk' | 'radio_anatolian' | 'radio_lofi';
+export type MusicSting = 'sting_shift_end' | 'jingle_payout' | 'sting_update';
+const RADIO: MusicTrack[] = ['radio_anatolian', 'radio_arabesk', 'radio_lofi'];
+
+const VOICE_GAIN = 1.2; // clips peak around -3 dB
+const MUSIC_FADE = 1.5; // s crossfade between loops
+const DUCK_VOICE = 0.35; // loop level under speech
+const DUCK_STING = 0.2; // loop level under a sting
+const DUCK_TIME = 0.15; // s attack/release time constant
+const SCREECH_SAMPLE_GAIN = 0.8; // the recorded loop vs the band-passed noise it replaces (similar RMS)
 
 const DEG = Math.PI / 180;
 // Short rev dip after an upshift; the car's own shift cut is about this long.
@@ -12,7 +24,11 @@ const THUMP_GAP = 0.15;
 type Engine = { o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; lp: BiquadFilterNode; gain: GainNode };
 
 let ac: AudioContext | null = null;
-let master: GainNode;
+let out: GainNode; // overall volume (audioParams.volume)
+let master: GainNode; // game sounds: engine, impacts, sfx; muted while the game is paused
+let voiceBus: GainNode;
+let musicBus: GainNode; // music volume
+let musicDuck: GainNode; // loops only: dips under voice and stings
 let engine: Engine;
 let screech: GainNode;
 let wind: GainNode;
@@ -21,13 +37,28 @@ let shiftT = 0;
 let noiseBuf: AudioBuffer;
 let lastThump = 0;
 let paused = false;
+let screechBp: BiquadFilterNode;
+let readyResolve: (c: AudioContext) => void;
+const ready = new Promise<AudioContext>((r) => (readyResolve = r));
 
 // Browsers only allow audio after a user gesture, so the graph is built on the first key or click.
 function init() {
   if (ac) return;
   ac = new AudioContext();
+  out = ac.createGain();
+  out.gain.value = audioParams.volume;
+  out.connect(ac.destination);
   master = ac.createGain();
-  master.connect(ac.destination);
+  master.connect(out);
+  // Voice and music skip the pause mute: menus have music, and voice pauses itself (voice.ts).
+  voiceBus = ac.createGain();
+  voiceBus.gain.value = VOICE_GAIN;
+  voiceBus.connect(out);
+  musicBus = ac.createGain();
+  musicBus.gain.value = musicParams.volume;
+  musicBus.connect(out);
+  musicDuck = ac.createGain();
+  musicDuck.connect(musicBus);
 
   // Engine: firing-frequency saw + sub square + rough harmonic through a lowpass.
   const o1 = ac.createOscillator();
@@ -66,6 +97,7 @@ function init() {
   screech = ac.createGain();
   screech.gain.value = 0;
   noise.connect(bp).connect(screech).connect(master);
+  screechBp = bp;
 
   // Wind: the same noise, low-passed, rising with speed.
   const windNoise = ac.createBufferSource();
@@ -78,6 +110,8 @@ function init() {
   wind = ac.createGain();
   wind.gain.value = 0;
   windNoise.connect(windLp).connect(wind).connect(master);
+  readyResolve(ac);
+  loadScreechLoop(ac);
 }
 
 addEventListener('keydown', init);
@@ -130,17 +164,194 @@ export function audioOut(): { ac: AudioContext; out: AudioNode } | null {
   return ac ? { ac, out: master } : null;
 }
 
-// Mutes everything via the master gain; the engine graph keeps running so resuming is seamless.
+// Mutes game sounds via the master gain; the engine graph keeps running so resuming is seamless. Music and voice go on.
 export function setAudioPaused(p: boolean) {
   paused = p;
-  if (ac) master.gain.setTargetAtTime(p ? 0 : audioParams.volume, ac.currentTime, 0.05);
+  if (!ac) return;
+  master.gain.setTargetAtTime(p ? 0 : 1, ac.currentTime, 0.05);
+  out.gain.setTargetAtTime(audioParams.volume, ac.currentTime, 0.05);
+}
+
+// ---------- Sample playback (voice clips, sampled sfx, music) ----------
+
+export const audioUrl = (path: string) => `${import.meta.env.BASE_URL}audio/${path}`;
+
+// Decoding waits for the AudioContext (first gesture). The data is detached: pass a copy to keep it.
+export function decodeBuffer(data: ArrayBuffer): Promise<AudioBuffer | null> {
+  return ready
+    .then((c) => c.decodeAudioData(data))
+    .catch((e) => {
+      console.warn('[audio] decode', e);
+      return null;
+    });
+}
+
+// Fetches and decodes a file; the fetch does not wait for a gesture. Callers cache.
+export function fetchBuffer(url: string): Promise<AudioBuffer | null> {
+  return fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${r.status} ${url}`))))
+    .then(decodeBuffer)
+    .catch((e) => {
+      console.warn('[audio]', e);
+      return null;
+    });
+}
+
+// One-shot through the voice bus (no pause mute). Returns a stop function; onEnded fires only on a natural end.
+export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () => void): (() => void) | null {
+  if (!ac) return null;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.connect(voiceBus);
+  let stopped = false;
+  src.onended = () => {
+    if (!stopped) onEnded();
+  };
+  src.start(0, Math.min(offset, buf.duration));
+  return () => {
+    stopped = true;
+    src.stop();
+  };
+}
+
+export const audioTime = () => ac?.currentTime ?? 0;
+
+// Sampled cue through the master bus, like the synth cues. Loops until the returned stop() when loop is set.
+export function playSampleBuffer(buf: AudioBuffer, gain: number, loop = false): (() => void) | null {
+  if (!ac) return null;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.loop = loop;
+  const g = ac.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(master);
+  src.start();
+  return () => src.stop();
+}
+
+// The recorded screech loop takes over the band-passed noise once it has loaded; updateAudio drives both the same way.
+function loadScreechLoop(c: AudioContext) {
+  fetchBuffer(audioUrl('sfx/screech_loop.mp3')).then((buf) => {
+    if (!buf) return;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const g = c.createGain();
+    g.gain.value = SCREECH_SAMPLE_GAIN;
+    src.connect(g).connect(screech);
+    screechBp.disconnect();
+    src.start();
+  });
+}
+
+// ---------- Music ----------
+
+type Loop = { track: MusicTrack; src: AudioBufferSourceNode; gain: GainNode };
+
+const musicBufs = new Map<string, Promise<AudioBuffer | null>>(); // loops: current and previous only (each is ~25 MB decoded)
+const MUSIC_CACHE = 2;
+let loop: Loop | null = null;
+let wanted: MusicTrack | null = null;
+let voiceDucked = false;
+let stingsPlaying = 0;
+
+function musicBuffer(name: MusicTrack | MusicSting, keep: boolean): Promise<AudioBuffer | null> {
+  let p = musicBufs.get(name);
+  if (p) {
+    musicBufs.delete(name);
+    musicBufs.set(name, p);
+    return p;
+  }
+  p = fetchBuffer(audioUrl(`music/${name}.mp3`));
+  if (!keep) return p;
+  musicBufs.set(name, p);
+  while (musicBufs.size > MUSIC_CACHE) musicBufs.delete(musicBufs.keys().next().value!);
+  return p;
+}
+
+function applyDuck() {
+  if (!ac) return;
+  const level = Math.min(voiceDucked ? DUCK_VOICE : 1, stingsPlaying > 0 ? DUCK_STING : 1);
+  musicDuck.gain.setTargetAtTime(level, ac.currentTime, DUCK_TIME);
+}
+
+function fadeOut(l: Loop | null, fade: number) {
+  if (!l || !ac) return;
+  const t = ac.currentTime;
+  l.gain.gain.cancelScheduledValues(t);
+  l.gain.gain.setValueAtTime(l.gain.gain.value, t);
+  l.gain.gain.linearRampToValueAtTime(0, t + fade);
+  l.src.stop(t + fade + 0.05);
+}
+
+// Crossfades to a looping track. Safe to call before the first gesture: it starts once audio is allowed.
+export async function playMusic(track: MusicTrack, fade = MUSIC_FADE): Promise<void> {
+  if (wanted === track) return;
+  wanted = track;
+  const buf = await musicBuffer(track, true);
+  if (wanted !== track || !buf || !ac) return;
+  const t = ac.currentTime;
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(1, t + fade);
+  gain.connect(musicDuck);
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.connect(gain);
+  src.start(t);
+  fadeOut(loop, fade);
+  loop = { track, src, gain };
+}
+
+export function stopMusic(fade = MUSIC_FADE) {
+  wanted = null;
+  fadeOut(loop, fade);
+  loop = null;
+}
+
+// Car radio: the next station after the one playing (the first one if none is). Returns the station.
+export function nextRadio(fade = MUSIC_FADE): MusicTrack {
+  const i = wanted ? RADIO.indexOf(wanted) : -1;
+  const track = RADIO[(i + 1) % RADIO.length];
+  playMusic(track, fade);
+  return track;
+}
+
+// One-shot over the music bus; the loop dips under it.
+export async function playSting(sting: MusicSting): Promise<void> {
+  const buf = await musicBuffer(sting, false);
+  if (!buf || !ac) return;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  src.connect(musicBus);
+  stingsPlaying++;
+  applyDuck();
+  src.onended = () => {
+    stingsPlaying--;
+    applyDuck();
+  };
+  src.start();
+}
+
+export function setMusicVolume(v: number) {
+  musicParams.volume = v;
+  if (ac) musicBus.gain.setTargetAtTime(v, ac.currentTime, 0.05);
+}
+
+// voice.ts holds this on while a line is audible.
+export function setMusicDuck(on: boolean) {
+  if (on === voiceDucked) return;
+  voiceDucked = on;
+  applyDuck();
 }
 
 export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSpeed: number, impact: number) {
   if (!ac) return;
   const t = ac.currentTime;
   if (impact > 0 && !paused) thump(Math.min(impact / IMPACT_FULL, 1));
-  master.gain.setTargetAtTime(paused ? 0 : audioParams.volume, t, 0.05);
+  master.gain.setTargetAtTime(paused ? 0 : 1, t, 0.05);
+  out.gain.setTargetAtTime(audioParams.volume, t, 0.05);
 
   // Revs come from the car's gearbox so what you hear matches how it pulls.
   if (stats.gear > gear) shiftT = SHIFT_DIP;

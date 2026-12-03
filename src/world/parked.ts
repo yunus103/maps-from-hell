@@ -3,14 +3,14 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { RoadGraph } from '../game/types';
 import { QUALITY } from '../quality';
 import { AGENT_GROUPS, SEDAN, createInstanced, sedanGeometry } from './agentMesh';
-import { isHorizontal, isRampEdge, nodeHalfAlong } from './roadGraph';
+import { isHorizontal, isRampEdge, nodeHalfAlong, trapEdgeIds } from './roadGraph';
 
 // Static cars along the curbs: one InstancedMesh, fixed colliders the player can hit (camera ignores them).
 
 const CURB_OFFSET = 1.1; // car centre from the road edge
 const JUNCTION_CLEAR = 7; // m from the junction box to the nearest bumper: just past the zebra crossing
 const PLACE_CLEAR = 9; // from any place's delivery zone
-const BLOCKER_CLEAR = 15; // from a fake street's blocker
+const BLOCKER_CLEAR = 15; // from a trap street's blocker (any layout: parked cars are placed once)
 const SPAWN_CLEAR = 10; // from the shift / FTUE start spots
 const GAP = 7; // min centre spacing along one curb
 const SEED = 1903; // layout is identical on every load; the mobile tier gets the first QUALITY.parked of it
@@ -37,6 +37,7 @@ export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: Roa
   const rand = mulberry32(SEED);
   const slots: Slot[] = [];
   const spots = [graph.spawn, graph.ftue.spawn];
+  const traps = trapEdgeIds(graph);
   const pos = (s: Slot) => {
     const e = graph.edges[s.edge];
     const a = graph.nodes[e.a];
@@ -54,7 +55,7 @@ export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: Roa
     const s0 = nodeHalfAlong(graph, e, e.a) + JUNCTION_CLEAR + SEDAN.halfL;
     const s1 = e.length - nodeHalfAlong(graph, e, e.b) - JUNCTION_CLEAR - SEDAN.halfL;
     const sA = s0 + r * (s1 - s0);
-    if (e.fake && Math.abs(sA - e.length / 2) < BLOCKER_CLEAR) continue;
+    if (traps.has(e.id) && Math.abs(sA - e.length / 2) < BLOCKER_CLEAR) continue;
     const slot: Slot = { edge: e.id, side, sA, color };
     const p = pos(slot);
     if (graph.places.some((pl) => Math.hypot(pl.x - p.x, pl.z - p.z) < PLACE_CLEAR)) continue;

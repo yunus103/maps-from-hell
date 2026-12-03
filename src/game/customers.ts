@@ -1,22 +1,31 @@
 // Customer flavour: names, ticket notes, delivery reactions and worried phone calls.
-import type { DeliveryResult, L10n } from './types';
+import type { CustomerPortrait, DeliveryResult, L10n } from './types';
 
 const same = (s: string): L10n => ({ en: s, tr: s });
+const c = (name: L10n, portrait: CustomerPortrait) => ({ name, portrait });
 
-export const CUSTOMER_NAMES: L10n[] = [
-  same('Ayşe Hanım'), same('Mehmet Bey'), { en: 'Auntie Fatma', tr: 'Fatma Teyze' },
-  { en: 'Uncle Hüseyin', tr: 'Hüseyin Amca' }, same('Zeynep'), same('Emre'), same('Elif'), same('Burak'),
-  same('Selin'), same('Murat Abi'), same('Cem'), same('Deniz'), same('Gökhan Bey'), same('Esra Hanım'),
-  same('Oğuz'), same('Canan Abla'), same('Serkan'), same('Tuğba'), { en: 'Master Volkan', tr: 'Volkan Usta' },
-  { en: 'Auntie Nermin', tr: 'Nermin Teyze' }, { en: 'Grandpa İbrahim', tr: 'İbrahim Dede' }, same('Berk'),
-  same('Melis'), same('Kerem'), same('Duygu'), same('Hakan Bey'), same('Sevgi Hanım'), same('Yusuf'),
-  same('Gizem'), same('Barış'), same('Ozan'), same('Pınar'), same('Erdem'), { en: 'Auntie Hatice', tr: 'Hatice Teyze' },
-  same('Tarık'), same('Ceren'), same('Levent Bey'), same('Sinan'), same('Büşra'), same('Metin Abi'),
-  same('Ebru Hanım'), { en: 'Kemal from the 3rd floor', tr: '3. kattan Kemal' },
-  { en: "The muhtar's nephew", tr: 'Muhtarın yeğeni' }, { en: 'Building manager Nuri', tr: 'Yönetici Nuri Bey' },
-  { en: 'Doorman Recep', tr: 'Kapıcı Recep' }, { en: 'Anonymous (cat avatar)', tr: 'Anonim (kedi profilli)' },
-  { en: 'Lawyer Sibel', tr: 'Avukat Sibel' }, { en: 'Engin (night owl)', tr: 'Engin (gece kuşu)' },
+// Portrait = ui/customers/<portrait>_{happy,angry}.png, picked by the name's age/gender feel.
+const CUSTOMERS = [
+  c(same('Ayşe Hanım'), 'woman'), c(same('Mehmet Bey'), 'uncle'), c({ en: 'Auntie Fatma', tr: 'Fatma Teyze' }, 'aunt'),
+  c({ en: 'Uncle Hüseyin', tr: 'Hüseyin Amca' }, 'uncle'), c(same('Zeynep'), 'woman'), c(same('Emre'), 'kid'),
+  c(same('Elif'), 'woman'), c(same('Burak'), 'office'), c(same('Selin'), 'woman'), c(same('Murat Abi'), 'uncle'),
+  c(same('Cem'), 'kid'), c(same('Deniz'), 'kid'), c(same('Gökhan Bey'), 'office'), c(same('Esra Hanım'), 'woman'),
+  c(same('Oğuz'), 'kid'), c(same('Canan Abla'), 'woman'), c(same('Serkan'), 'office'), c(same('Tuğba'), 'woman'),
+  c({ en: 'Master Volkan', tr: 'Volkan Usta' }, 'uncle'), c({ en: 'Auntie Nermin', tr: 'Nermin Teyze' }, 'aunt'),
+  c({ en: 'Grandpa İbrahim', tr: 'İbrahim Dede' }, 'uncle'), c(same('Berk'), 'kid'), c(same('Melis'), 'woman'),
+  c(same('Kerem'), 'office'), c(same('Duygu'), 'woman'), c(same('Hakan Bey'), 'office'), c(same('Sevgi Hanım'), 'aunt'),
+  c(same('Yusuf'), 'kid'), c(same('Gizem'), 'woman'), c(same('Barış'), 'office'), c(same('Ozan'), 'kid'),
+  c(same('Pınar'), 'woman'), c(same('Erdem'), 'office'), c({ en: 'Auntie Hatice', tr: 'Hatice Teyze' }, 'aunt'),
+  c(same('Tarık'), 'office'), c(same('Ceren'), 'woman'), c(same('Levent Bey'), 'office'), c(same('Sinan'), 'kid'),
+  c(same('Büşra'), 'woman'), c(same('Metin Abi'), 'uncle'), c(same('Ebru Hanım'), 'woman'),
+  c({ en: 'Kemal from the 3rd floor', tr: '3. kattan Kemal' }, 'uncle'), c({ en: "The muhtar's nephew", tr: 'Muhtarın yeğeni' }, 'kid'),
+  c({ en: 'Building manager Nuri', tr: 'Yönetici Nuri Bey' }, 'uncle'), c({ en: 'Doorman Recep', tr: 'Kapıcı Recep' }, 'uncle'),
+  c({ en: 'Anonymous (cat avatar)', tr: 'Anonim (kedi profilli)' }, 'kid'), c({ en: 'Lawyer Sibel', tr: 'Avukat Sibel' }, 'office'),
+  c({ en: 'Engin (night owl)', tr: 'Engin (gece kuşu)' }, 'kid'),
 ];
+export const CUSTOMER_NAMES: L10n[] = CUSTOMERS.map((x) => x.name);
+const PORTRAITS = new Map(CUSTOMERS.map((x) => [x.name, x.portrait]));
+export const portraitOf = (name: L10n): CustomerPortrait | undefined => PORTRAITS.get(name);
 
 export const NOTES: L10n[] = [
   { en: 'Ring twice, the dog is asleep.', tr: 'Zile iki kere bas, köpek uyuyor.' },
@@ -310,4 +319,18 @@ export const PHONE_ITEM_LINES: Record<string, L10n> = {
   tea_glasses: { en: "I hear clinking. Why do I hear clinking?", tr: 'Şıngırtı duyuyorum. Neden şıngırtı duyuyorum?' },
   baklava: { en: 'Is the syrup still in the tray?', tr: 'Şerbet hâlâ tepside mi?' },
   vase_flowers: { en: "My mother-in-law is asking about the vase. I'm sweating.", tr: 'Kaynanam vazoyu soruyor. Terliyorum.' },
+};
+
+// Order twists: the customer calls mid-order.
+export const TWIST_LINES: Record<'ex' | 'chain', L10n[]> = {
+  ex: [
+    { en: "Change of plans. Take it to my ex's place. Tell him I'm doing *great*.", tr: 'Plan değişti. Eski sevgilimin evine götür. Ona çok *iyi* olduğumu söyle.' },
+    { en: "Actually, send it to my ex. Don't say it's from me. No, do say it's from me.", tr: 'Aslında eski sevgilime gönder. Benden olduğunu söyleme. Yok, söyle.' },
+    { en: 'New address. She blocked me everywhere except food delivery.', tr: 'Yeni adres. Beni her yerden engelledi, bir yemek siparişinden engellemedi.' },
+  ],
+  chain: [
+    { en: "This is the wrong size. Take it back. I'll wait. Not long.", tr: 'Bu yanlış beden. Geri götür. Bekliyorum. Çok değil.' },
+    { en: 'I ordered the *other* one. Take it back to the shop, please.', tr: 'Ben *öbürünü* istemiştim. Dükkâna geri götür lütfen.' },
+    { en: 'No no no. Return it. And tell them I said "really?"', tr: 'Yok yok yok. Geri götür. Bir de onlara "cidden mi?" dediğimi söyle.' },
+  ],
 };

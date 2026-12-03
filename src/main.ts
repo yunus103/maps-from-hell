@@ -4,17 +4,21 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay } from './debug';
 import { readInput } from './input';
 import { Car, carParams } from './car';
+import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
+import { PASSENGERS } from './game/passengers';
 import { createChaseCamera } from './chaseCamera';
 import { createTrack, type Track } from './track';
 import { CAMERA_QUERY_GROUPS, createBlock } from './block';
 import { createTuning } from './tuning';
-import { setAudioPaused, updateAudio } from './audio';
+import { nextRadio, playMusic, playSting, setAudioPaused, stopMusic, updateAudio } from './audio';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { MOBILE, QUALITY } from './quality';
-import type { CarSample, CityEvent, GamePhase, LineId, RoadGraph, ScreenActions } from './game/types';
-import { getLang, onLangChange, setLang } from './game/lang';
+import type { CarSample, CityEvent, GamePhase, RoadGraph, ScreenActions, Traps } from './game/types';
+import { getLang, onLangChange, setLang, tx } from './game/lang';
+import { S } from './ui/strings';
 import { createVoice } from './game/voice';
+import { crashLine } from './game/lines';
 import { createNavigator } from './game/navigator';
 import { createShift, needsFtue } from './game/shift';
 import { createDamage } from './game/damage';
@@ -33,6 +37,12 @@ import { showRewardedAd } from './game/ads';
 import { createDriftMeter } from './ui/driftMeter';
 import { createPassengerCard } from './ui/passengerCard';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
+import { breakSfx, createJuice } from './fx/juice';
+import { AGENT_GROUPS, trafficModelsReady } from './world/agentMesh';
+import { playSfx, preloadSfx } from './sfx';
+import { shareCard, type ShareMark } from './share/card';
+import { createClipRecorder } from './share/clip';
+import { createClipUi } from './share/clipUi';
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -44,12 +54,28 @@ const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
 const CLOCK_PHASES: GamePhase[] = ['ftue', 'board', 'driving', 'update', 'continue'];
 const NO_CITY_EVENTS: CityEvent[] = [];
-const CRASH_LINES: LineId[] = ['re_crash_1', 're_crash_2', 're_crash_3'];
 const CRASH_LINE_COOLDOWN = 8; // s; also starts on a fake-road hit, which has its own line
 const CRASH_LINE_TTL = 4; // s a crash line may wait out nav lines
 const CONTINUE_GRACE = 3; // s without damage after a continue puts the car back on the road
 const FAKE_HIT_DAMAGE_MUL = 0.5;
 const FAKE_HIT_DAMAGE_MAX = 8; // hp
+const TRAFFIC_HIT_DAMAGE_MUL = 0.5; // rear-ending a car shouldn't hurt like a wall
+// Fake-road reveal: freeze a beat, punch the camera in, then let YOLDAŞ's line land.
+const FAKE_HIT_STOP = 0.1; // s
+const FAKE_HIT_PUNCH = 0.9;
+const FAKE_HIT_KICK = 0.45; // m of camera shake
+const HARD_HIT_STOP = 0.05; // s, plain crashes at or above HARD_HIT
+const HARD_HIT = 16; // m/s
+const SPARK_IMPACT = 5; // m/s; softer taps and scrapes get no sparks
+const BOOST_KICK = 0.12; // m
+const BOOST_PUNCH = 0.25;
+const CRUNCH_LIGHT = 7; // m/s
+const CRUNCH_HEAVY = 14; // m/s
+const CRUNCH_GAP = 0.25; // s, so a scrape along a wall doesn't machine-gun crunches
+const HORN_COOLDOWN = 0.6; // s
+const PAYOUT_JINGLE_DELAY = 1500; // ms after the shift-end sting, once the slip has printed
+// The camera's clearance cast normally ignores traffic and parked cars; when backing up it includes them.
+const CAMERA_AGENT_GROUPS = (CAMERA_QUERY_GROUPS | (AGENT_GROUPS >>> 16)) >>> 0;
 // Resolution fallback: averaging slower than this (~45 fps) over the window drops the pixel ratio one step.
 const SLOW_FRAME = 0.022; // s
 const SLOW_WINDOW = 2; // s
@@ -83,13 +109,23 @@ const post = createPost(renderer, scene, camera);
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 world.timestep = PHYSICS_DT;
 
-const level: Track & { graph?: RoadGraph } = params.has('track') ? createTrack(scene, world) : createBlock(scene, world);
+const level: Track & { graph?: RoadGraph; traps?: Traps } = params.has('track') ? createTrack(scene, world) : createBlock(scene, world);
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
+// The hero GLB swaps in place if it loads late, but waiting avoids a visible swap; a failure keeps the box car.
+await Promise.all([carModelReady.catch(() => undefined), trafficModelsReady.catch(() => undefined)]);
 const car = new Car(world, scene);
+// ?livery=taxi|yoldas|courier, for screenshots.
+const livery = params.get('livery');
+if (livery === 'taxi' || livery === 'yoldas' || livery === 'courier') {
+  setLivery(car.model, livery satisfies Livery);
+  car.applyParams();
+}
+const SEAT_DEFAULT_COLOR = 0x8a5f3c;
 const lighting = createLighting(scene, level.lamps, car.model.group);
+const juice = createJuice(scene, camera, renderer, car);
 const cameraBall = new RAPIER.Ball(1);
-const updateChase = createChaseCamera(camera, (from, to, radius) => {
+const chase = createChaseCamera(camera, (from, to, radius, agents) => {
   cameraBall.radius = radius;
   const vel = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
   // Dynamic bodies (the car, knock-over props) don't block the view.
@@ -102,7 +138,7 @@ const updateChase = createChaseCamera(camera, (from, to, radius) => {
     1,
     true,
     RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC,
-    CAMERA_QUERY_GROUPS,
+    agents ? CAMERA_AGENT_GROUPS : CAMERA_QUERY_GROUPS,
   );
   return hit ? hit.time_of_impact : 1;
 });
@@ -179,9 +215,22 @@ function watchFrameRate(dt: number) {
     pixelRatioStep++;
     applyPixelRatio();
     post.setSize(window.innerWidth, window.innerHeight);
+    // A phone already at its lowest resolution can't also afford compositing the clip buffer.
+    if (MOBILE && pixelRatioStep === QUALITY.pixelRatios.length - 1) clipWanted = false;
   }
   frameTime = 0;
   frameCount = 0;
+}
+
+// What the share card needs beyond the shift summary, collected from events since the last layout reroll.
+const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
+function shareShift() {
+  const st = game!.shift.state;
+  const sum = st.summary!;
+  return shareCard({
+    summary: sum, marks: runLog.marks, walls: runLog.walls, smashed: runLog.smashed,
+    header: sum.daily ? tx(S.daily_header, { n: sum.daily }) : undefined,
+  });
 }
 
 function createGame(graph: RoadGraph) {
@@ -223,7 +272,16 @@ function createGame(graph: RoadGraph) {
   const driftMeter = createDriftMeter(uiRoot);
   const passengerCard = createPassengerCard(uiRoot);
   const mechPrompt = createMechanicPrompt(uiRoot);
-  const screens = createScreens(uiRoot, actions);
+  const screens = createScreens(uiRoot, actions, {
+    share: shareShift,
+    dailyStatus: () => shift.dailyStatus(),
+    receiptUntil: () => hud.receiptUntil(),
+    startDaily: () => {
+      voice.stop();
+      nav.reset();
+      shift.startDaily();
+    },
+  });
   nav.reset();
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load,
@@ -231,13 +289,39 @@ function createGame(graph: RoadGraph) {
   };
 }
 const game = graph ? createGame(graph) : null;
-const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true));
+// Horn (H / touch button): flavour only, gated to driving and rate-limited.
+let lastHorn = -Infinity;
+function honk() {
+  const now = performance.now() / 1000;
+  if (now - lastHorn < HORN_COOLDOWN || (game && !DRIVE_PHASES.includes(game.shift.state.phase))) return;
+  lastHorn = now;
+  playSfx('horn_tr');
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyH' && !e.repeat) honk();
+});
+const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
 createFullscreenButton(touchUi.corner);
+// Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
+let clipWanted = true;
+// The EN logo is the transparent one; the TR file has an opaque box.
+const clip = createClipRecorder(renderer.domElement, () => 'ui/brand/logo_en.png');
+const clipUi = createClipUi(touchUi.corner, clip, () => !game || [...DRIVE_PHASES, 'paused'].includes(game.shift.state.phase));
 if (game) {
   const start = () => (needsFtue() ? game.shift.startFtue() : game.shift.toTitle());
   if (isTouch()) createStartGate(document.getElementById('ui')!, start);
   else start();
 }
+
+// Samples load once the first gesture has created the audio context (audio.ts registers its listener first).
+const preload = () => preloadSfx();
+addEventListener('keydown', preload, { once: true });
+addEventListener('pointerdown', preload, { once: true });
+// N: next radio station while driving.
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyN' || e.repeat || !game || !radioOn || !DRIVE_PHASES.includes(game.shift.state.phase)) return;
+  nextRadio();
+});
 
 // Esc/P toggle pause; Enter/Q on the pause screen and every menu key belong to the screens module.
 addEventListener('keydown', (e) => {
@@ -276,8 +360,11 @@ let lastTime: number | null = null;
 let accumulator = 0;
 let clockLit = false; // lightParams currently come from the shift clock, not the preset
 let crashLineCooldown = 0;
-let crashLineIndex = 0;
 let damageGrace = 0;
+let hitStop = 0; // s of frozen simulation left
+let crunchCooldown = 0;
+let radioOn = false;
+let wasBoosting = false;
 
 // R reset and continue: the nearest road point, facing along the road.
 function resetToRoad() {
@@ -290,8 +377,32 @@ function resetToRoad() {
   game?.nav.relocate();
 }
 
+// Title music on the title, the car radio once driving starts (kept through the boards between orders),
+// silence in the FTUE so YOLDAŞ's tutorial lands, stings on the update screen and the shift end.
+function musicFor(phase: GamePhase) {
+  if (phase === 'title') {
+    radioOn = false;
+    playMusic('title');
+  } else if (phase === 'ftue') {
+    radioOn = false;
+    stopMusic();
+  } else if ((phase === 'driving' || phase === 'free') && !radioOn) {
+    radioOn = true;
+    nextRadio();
+  } else if (phase === 'update') {
+    playSting('sting_update');
+  } else if (phase === 'shiftEnd') {
+    radioOn = false;
+    stopMusic();
+    playSting('sting_shift_end');
+    setTimeout(() => game?.shift.state.phase === 'shiftEnd' && playSting('jingle_payout'), PAYOUT_JINGLE_DELAY);
+  }
+}
+
 function onPhase(phase: GamePhase) {
   setAudioPaused(!DRIVE_PHASES.includes(phase));
+  if (phase === 'title' || phase === 'shiftEnd' || phase === 'board') setPassengerSeated(car.model, null);
+  musicFor(phase);
   // Voice keeps talking over menus (board/update/end lines); only the pause screen silences it.
   game!.voice.setPaused(phase === 'paused');
   if ((phase === 'title' || phase === 'free') && clockLit) {
@@ -322,9 +433,15 @@ function updateGame(dt: number, impact: number) {
     let lost = damage.update(dt, impact, shift.state.health);
     damageGrace -= dt;
     if (damageGrace > 0) lost = 0;
+    if (cityEvents.some((e) => e.type === 'trafficHit')) lost *= TRAFFIC_HIT_DAMAGE_MUL;
     let fakeHit = false;
     for (const e of nav.update(dt, sample)) {
-      if (e.type === 'fakeRoadHit') fakeHit = true;
+      if (e.type === 'fakeRoadHit') {
+        fakeHit = true;
+        if (graph?.edges[e.edge]?.blocker === 'teagarden') playSfx('tea_clink');
+        runLog.marks.push('wall');
+        runLog.walls++;
+      }
       shift.onNavEvent(e);
       drift.onNavEvent(e);
       passengers.onNavEvent(e);
@@ -333,13 +450,22 @@ function updateGame(dt: number, impact: number) {
     // Obeying a lie into a fake road is the joke, not a punishment.
     if (fakeHit) lost = Math.min(lost * FAKE_HIT_DAMAGE_MUL, FAKE_HIT_DAMAGE_MAX);
     shift.applyDamage(lost);
-    if (fakeHit) crashLineCooldown = CRASH_LINE_COOLDOWN;
+    if (fakeHit) {
+      crashLineCooldown = CRASH_LINE_COOLDOWN;
+      hitStop = FAKE_HIT_STOP;
+      chase.punch(FAKE_HIT_PUNCH);
+      chase.kick(FAKE_HIT_KICK);
+      juice.fakeHit();
+      clipUi.offer();
+      playSfx('crunch_heavy');
+      crunchCooldown = CRUNCH_GAP;
+    }
     else if (lost > 0 && shift.state.phase === 'driving') {
       hud.hit(lost);
       if (crashLineCooldown <= 0) {
         crashLineCooldown = CRASH_LINE_COOLDOWN;
-        voice.say(CRASH_LINES[crashLineIndex], { ttl: CRASH_LINE_TTL });
-        crashLineIndex = (crashLineIndex + 1) % CRASH_LINES.length;
+        const c = crashLine();
+        voice.say(c.id, { ttl: CRASH_LINE_TTL, params: c.params });
       }
     }
   } else {
@@ -381,6 +507,9 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'placeCar':
         car.place(e.spawn.x, e.spawn.z, e.spawn.heading);
+        // Menus don't step the physics, so without this the board would show the car where the last shift left it.
+        car.syncVisual(1);
+        juice.clear();
         damage.reset();
         load.setLoad(null);
         drift.reset();
@@ -394,12 +523,41 @@ function updateGame(dt: number, impact: number) {
         damageGrace = CONTINUE_GRACE;
         accumulator = 0;
         break;
-      case 'pickedUp':
-        load.setLoad(shift.state.order?.offer.package ?? null);
+      case 'pickedUp': {
+        const offer = shift.state.order?.offer;
+        load.setLoad(offer?.package ?? null);
+        // The waving curb figure hides on boarding (passengers.ts); the seated one takes over.
+        if (offer?.package === 'passenger') {
+          const id = offer.item.passenger;
+          setPassengerSeated(car.model, id ? PASSENGERS[id].color : SEAT_DEFAULT_COLOR);
+        }
+        break;
+      }
+      case 'packageRuined':
+        juice.packageBreak(shift.state.order?.offer.item.id ?? '');
+        runLog.smashed++;
+        playSfx(breakSfx(shift.state.order?.offer.item.id ?? ''));
+        clipUi.offer();
         break;
       case 'delivered':
+        load.setLoad(null);
+        setPassengerSeated(car.model, null);
+        if (e.result.ruined || e.result.late) juice.failed();
+        else juice.delivered(e.result.stars);
+        runLog.marks.push(e.result.ruined ? 'fail' : e.result.late ? 'late' : 'ok');
+        break;
       case 'cancelled':
         load.setLoad(null);
+        setPassengerSeated(car.model, null);
+        juice.failed();
+        runLog.marks.push('fail');
+        break;
+      case 'layout':
+        // Traffic and pedestrians only pick up the new fake roads on a reset.
+        level.traps?.reroll(e.seed);
+        nav.setSeed(e.daily ? e.seed : null);
+        Object.assign(runLog, { marks: [], walls: 0, smashed: 0 });
+        city.reset(car.model.group.position.x, car.model.group.position.z);
         break;
       case 'phase':
         onPhase(e.phase);
@@ -434,7 +592,10 @@ renderer.setAnimationLoop((time) => {
   if (input.reset && simulate) resetToRoad();
 
   let impact = 0; // strongest hit across this frame's physics steps
-  if (simulate) {
+  // Hit-stop holds the physics (and the effects) for a beat; the rest of the frame runs as usual.
+  const frozen = hitStop > 0;
+  hitStop = Math.max(hitStop - dt, 0);
+  if (simulate && !frozen) {
     accumulator = Math.min(accumulator + dt, PHYSICS_DT * MAX_STEPS_PER_FRAME);
     while (accumulator >= PHYSICS_DT) {
       car.step(input, PHYSICS_DT);
@@ -446,11 +607,28 @@ renderer.setAnimationLoop((time) => {
     car.syncVisual(accumulator / PHYSICS_DT);
     level.syncProps();
   }
+  crunchCooldown -= dt;
+  if (simulate && impact >= CRUNCH_LIGHT && crunchCooldown <= 0) {
+    crunchCooldown = CRUNCH_GAP;
+    playSfx(impact >= CRUNCH_HEAVY ? 'crunch_heavy' : 'crunch_light', Math.min(1, impact / 20));
+  }
+  if (simulate && impact >= SPARK_IMPACT) {
+    juice.impact(impact);
+    if (impact >= HARD_HIT) hitStop = Math.max(hitStop, HARD_HIT_STOP);
+  }
+  if (car.stats.boosting && !wasBoosting) {
+    chase.kick(BOOST_KICK);
+    chase.punch(BOOST_PUNCH);
+    playSfx('whoosh');
+  }
+  wasBoosting = car.stats.boosting;
   updateAudio(dt, car.stats, simulate ? input.throttle : 0, carParams.maxSpeed, impact);
   updateGame(dt, impact);
 
+  lighting.setBraking(simulate && input.brake > 0 && car.stats.vLong > 1);
+  juice.update(frozen ? 0 : dt, game?.drift.view().chain ?? 1, input.handbrake, simulate);
   if (freeCam) controls.update();
-  else updateChase(dt, car.model.group, car.stats, impact);
+  else chase.update(dt, car.model.group, car.stats, impact, car.body.linvel());
 
   lighting.follow(car.model.group.position, camera);
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
@@ -459,6 +637,10 @@ renderer.setAnimationLoop((time) => {
   if (simulate) watchFrameRate(dt);
   renderer.info.reset();
   post.render(dt);
+  const phase = game?.shift.state.phase;
+  clip.setEnabled(clipWanted && (simulate || phase === 'paused'));
+  const sub = game?.voice.current();
+  clip.frame(time, sub ? { who: sub.speaker?.label ?? 'YOLDAŞ', text: sub.text.replace(/\*/g, '') } : null);
 
   if (!devVisible) return;
   const s = car.stats;

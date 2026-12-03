@@ -2,24 +2,32 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Track } from './track';
 import { MeshBuilder } from './meshBuilder';
+import { MOBILE } from './quality';
 import { swatchUV, worldMaterial, type Swatch } from './palette';
 import { addBuilding, type Side } from './buildings';
 import { LAMP_POST_HEIGHT, POLE_HEIGHT, cable, lampPost, utilityPole } from './props';
-import type { RoadGraph } from './game/types';
-import { CLOSED, CURB_H, SIDEWALK, XS, ZS, fakeBlocker, isOpen, streetWidth } from './world/district';
+import type { RoadGraph, Traps } from './game/types';
+import { CLOSED, CURB_H, FTUE_SEED, QUAY_X, RAMP_SEG, RING_DEPTH, ROAD_EDGE, SIDEWALK, SQUARE_CELL, XS, ZS, isOpen, isTrapSeg, streetWidth } from './world/district';
 import { createRoadGraph } from './world/roadGraph';
-import { BLOCKER_CLEAR, buildBlockers } from './world/blockers';
+import { BLOCKER_CLEAR } from './world/blockers';
+import { createTraps } from './world/traps';
 import { buildSigns } from './world/signs';
+import { buildWaterfront } from './world/waterfront';
+import { STAIR, buildLandmarks } from './world/landmarks';
+import { buildSquare } from './world/square';
+import { buildDressing } from './world/dressing';
+import { createLampPools } from './world/lampPools';
 
-// Mahalle district: a 5x5 street grid (district.ts) closed in by a ring of buildings.
-const OUTER = XS[XS.length - 1] + streetWidth(XS[XS.length - 1]) / 2; // outer road edge
+// Mahalle district: an uneven 5x5 street network (district.ts) closed in by a ring of buildings on three sides
+// and the waterfront on the east.
 const CURB_W = 0.25; // lighter curb stones along the sidewalk edge
 const BLOCK_DEPTH = 11; // building depth inside a block
-const RING = OUTER + SIDEWALK + 14; // outer edge of the enclosing building ring
-const GROUND_SIZE = 400;
-// Tabletop ramp on the east street: steep kicker with a sharp lip, flat top, long landing slope.
-const RAMP = { x: 50, z0: 13, up: 8, top: 6, down: 12, height: 1.5 };
-const RAMP_LENGTH = RAMP.up + RAMP.top + RAMP.down;
+const GROUND_HALF = 260;
+// Tabletop ramp on the east street (RAMP_SEG), centred in its block: steep kicker with a sharp lip, flat top,
+// long landing slope.
+const RAMP_SHAPE = { up: 8, top: 6, down: 12, height: 1.5 };
+const RAMP_LENGTH = RAMP_SHAPE.up + RAMP_SHAPE.top + RAMP_SHAPE.down;
+const RAMP = { ...RAMP_SHAPE, x: XS[RAMP_SEG.i], z0: (ZS[RAMP_SEG.j] + ZS[RAMP_SEG.j + 1]) / 2 - RAMP_LENGTH / 2 };
 const DASH = { length: 3, gap: 3, width: 0.15 };
 // Zebra crossing on every approach to an intersection: gap from the crossing road's edge, length, stripe width.
 const ZEBRA = { offset: 1, length: 3, stripe: 0.5 };
@@ -29,9 +37,13 @@ const DROP_REACH = 22; // max horizontal length of a service wire
 const POLE_CURB_GAP = 0.45; // pole centre from the road edge
 // World mesh tile size. Tile edges fall on street centre lines, so every block lands in a single tile.
 const CHUNK = 50;
+// Far scenery (hillside, mosque, sea front) is coarse and mostly seen whole, so it gets big tiles: fewer draw calls.
+const SCENERY_CHUNK = 160;
 // A facade tile stays drawn until the camera is this far behind its front plane, so detail (and its shadows)
 // near a corner is already there when the camera comes round it.
 const FACADE_MARGIN = 6;
+// Phones only: facade detail tiles farther than this are hidden; the massing and roofs stay, the fog does the rest.
+const MOBILE_FACADE_RANGE = 130;
 
 // Collision groups (memberships << 16 | filter). Thin street furniture is in its own group so the
 // chase camera can ignore it instead of zooming in every time a pole passes behind the car.
@@ -71,7 +83,7 @@ function interval(arr: number[], s: number): number {
 
 // A single merged mesh can never be culled, so the main camera and the sun's small shadow box both drew the
 // whole district every frame. Splitting it into tiles (by triangle centroid) lets three.js frustum-cull them.
-function chunks(g: THREE.BufferGeometry): THREE.BufferGeometry[] {
+function chunks(g: THREE.BufferGeometry, size = CHUNK): THREE.BufferGeometry[] {
   const pos = g.attributes.position.array;
   const nor = g.attributes.normal.array;
   const uv = g.attributes.uv.array;
@@ -87,7 +99,7 @@ function chunks(g: THREE.BufferGeometry): THREE.BufferGeometry[] {
       z1 = Math.max(z1, pos[v + 2]);
     }
     // Huge triangles (ground, ring slabs) get their own tile so they don't inflate a small tile's bounds.
-    const key = x1 - x0 > CHUNK || z1 - z0 > CHUNK ? 'big' : `${Math.floor((x0 + x1) / 2 / CHUNK)},${Math.floor((z0 + z1) / 2 / CHUNK)}`;
+    const key = x1 - x0 > size || z1 - z0 > size ? 'big' : `${Math.floor((x0 + x1) / 2 / size)},${Math.floor((z0 + z1) / 2 / size)}`;
     let list = tiles.get(key);
     if (!list) tiles.set(key, (list = []));
     list.push(t);
@@ -163,14 +175,15 @@ function rampGeometry() {
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices), visual };
 }
 
-export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { graph: RoadGraph } {
+export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { graph: RoadGraph; traps: Traps } {
   const graph = createRoadGraph();
   const rand = mulberry32(7);
   const mb = new MeshBuilder();
+  const scenery = new MeshBuilder();
   const facades: Record<Side, MeshBuilder> = { n: new MeshBuilder(), s: new MeshBuilder(), e: new MeshBuilder(), w: new MeshBuilder() };
 
-  const g = GROUND_SIZE / 2;
-  mb.boxWorld(-g, g, -0.1, 0, -g, g, 'asphalt');
+  const g = GROUND_HALF;
+  mb.boxWorld(-g, QUAY_X, -0.1, 0, -g, g, 'asphalt');
   world.createCollider(RAPIER.ColliderDesc.cuboid(g, 0.1, g).setTranslation(0, -0.1, 0));
 
   // Low friction so the car slides along walls instead of sticking to them.
@@ -227,21 +240,41 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
     slab(x0, x1, z0, z1);
     const [bx0, bx1, bz0, bz1] = [x0 + SIDEWALK, x1 - SIDEWALK, z0 + SIDEWALK, z1 - SIDEWALK];
     const d = BLOCK_DEPTH;
+    if (c.ci0 === SQUARE_CELL.ci && c.cj0 === SQUARE_CELL.cj && c.ci1 === c.ci0 && c.cj1 === c.cj0) {
+      // Houses on the west and north sides only; their backs face the open square.
+      row(bx0, bx1, (a, b, f, l) => building(a, b, bz1 - d, bz1, blockFloors, 'n', [...ends(f, l), 's']));
+      row(bz0, bz1 - d, (a, b, f) => building(bx0, bx0 + d, a, b, blockFloors, 'w', f ? ['e', 's'] : ['e']));
+      buildSquare(mb, (x0, x1, y0, y1, z0, z1) => solid(x0, x1, y0, y1, z0, z1, THIN_GROUPS), rand, { x0: bx0 + d, x1, z0, z1: bz1 - d });
+      continue;
+    }
     row(bx0, bx1, (a, b, f, l) => building(a, b, bz0, bz0 + d, blockFloors, 's', ends(f, l)));
     row(bx0, bx1, (a, b, f, l) => building(a, b, bz1 - d, bz1, blockFloors, 'n', ends(f, l)));
     row(bz0 + d, bz1 - d, (a, b) => building(bx0, bx0 + d, a, b, blockFloors, 'w', []));
     row(bz0 + d, bz1 - d, (a, b) => building(bx1 - d, bx1, a, b, blockFloors, 'e', []));
   }
 
-  // Enclosing ring, facing inward: north/south rows run the full width, east/west rows fill in between.
-  const front = OUTER + SIDEWALK;
+  // Enclosing ring, facing inward: north/south rows run from the west ring to the waterfront (their east ends
+  // face the sea), the west row fills in between. The east side is the promenade (waterfront.ts).
+  const E = ROAD_EDGE;
+  const ring = { x0: E.x0 - SIDEWALK - RING_DEPTH, z0: E.z0 - SIDEWALK - RING_DEPTH, z1: E.z1 + SIDEWALK + RING_DEPTH };
   const ringFloors = [4, 6];
-  for (const s of [-1, 1]) {
-    slab(-RING, RING, s > 0 ? OUTER : -RING, s > 0 ? RING : -OUTER);
-    slab(s > 0 ? OUTER : -RING, s > 0 ? RING : -OUTER, -OUTER, OUTER);
-    row(-RING, RING, (a, b) => building(a, b, s > 0 ? front : -RING, s > 0 ? RING : -front, ringFloors, s > 0 ? 's' : 'n', []));
-    row(-front, front, (a, b) => building(s > 0 ? front : -RING, s > 0 ? RING : -front, a, b, ringFloors, s > 0 ? 'w' : 'e', []));
-  }
+  slab(ring.x0, E.x1, E.z1, ring.z1);
+  slab(ring.x0, E.x1, ring.z0, E.z0);
+  slab(ring.x0, E.x0, E.z0, E.z1);
+  // The north row leaves a gap for the stair street (landmarks.ts).
+  const gap = [STAIR.x - STAIR.half - 1, STAIR.x + STAIR.half + 1];
+  row(ring.x0, gap[0], (a, b, _f, l) => building(a, b, E.z1 + SIDEWALK, ring.z1, ringFloors, 's', l ? ['e'] : []));
+  row(gap[1], E.x1, (a, b, f, l) => building(a, b, E.z1 + SIDEWALK, ring.z1, ringFloors, 's', ends(f, l)));
+  row(ring.x0, E.x1, (a, b, _f, l) => building(a, b, ring.z0, E.z0 - SIDEWALK, ringFloors, 'n', l ? ['e'] : []));
+  row(E.z0 - SIDEWALK, E.z1 + SIDEWALK, (a, b) => building(ring.x0, E.x0 - SIDEWALK, a, b, ringFloors, 'e', []));
+  const thinSolid = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => solid(x0, x1, y0, y1, z0, z1, THIN_GROUPS);
+  const freeLamp = (foot: THREE.Vector3, toRoad: THREE.Vector3) => {
+    lamps.push(lampPost(mb, foot, toRoad));
+    thinSolid(foot.x - 0.13, foot.x + 0.13, CURB_H, CURB_H + LAMP_POST_HEIGHT, foot.z - 0.13, foot.z + 0.13);
+  };
+  buildWaterfront(scenery, solid, freeLamp);
+  buildLandmarks(scenery, thinSolid, rand);
+  buildDressing(mb, graph, rand);
 
   const line = (x0: number, x1: number, z0: number, z1: number) => mb.boxWorld(x0, x1, 0, 0.02, z0, z1, 'line');
 
@@ -251,14 +284,14 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
   const [dh, dw] = [DASH.length / 2, DASH.width / 2];
   for (let i = 0; i < XS.length; i++) {
     const c = XS[i];
-    for (let s = -OUTER + DASH.length / 2; s < OUTER; s += DASH.length + DASH.gap) {
+    for (let s = E.z0 + DASH.length / 2; s < E.z1; s += DASH.length + DASH.gap) {
       const onRamp = c === RAMP.x && s > RAMP.z0 - DASH.length && s < RAMP.z0 + RAMP_LENGTH + DASH.length;
       if (!onRamp && !ZS.some((o) => near(o, s)) && isOpen('v', i, interval(ZS, s))) line(c - dw, c + dw, s - dh, s + dh);
     }
   }
   for (let j = 0; j < ZS.length; j++) {
     const c = ZS[j];
-    for (let s = -OUTER + DASH.length / 2; s < OUTER; s += DASH.length + DASH.gap) {
+    for (let s = E.x0 + DASH.length / 2; s < E.x1; s += DASH.length + DASH.gap) {
       if (!XS.some((o) => near(o, s)) && isOpen('h', interval(XS, s), j)) line(s - dh, s + dh, c - dw, c + dw);
     }
   }
@@ -290,7 +323,7 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
 
   // One utility pole per block-length stretch, on one sidewalk of every street (alternating sides), wired pole
   // to pole across intersections, sometimes feeding a nearby building's wall bracket. The ramp's stretch and
-  // closed streets are skipped; on a fake street the pole moves off the blocker in the middle.
+  // closed streets are skipped; on a street that can be fake the pole moves off the blocker spot in the middle.
   const crossingClear = ZEBRA.offset + ZEBRA.length + 1;
   XS.forEach((c, i) => {
     const hw = streetWidth(c) / 2;
@@ -305,7 +338,7 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
         const a0 = cross[k] + streetWidth(cross[k]) / 2 + crossingClear;
         const a1 = cross[k + 1] - streetWidth(cross[k + 1]) / 2 - crossingClear;
         if (ns && c === RAMP.x && a0 < RAMP.z0 + RAMP_LENGTH && a1 > RAMP.z0) continue;
-        const along = a0 + (a1 - a0) * (fakeBlocker(seg) ? 0.25 : 0.5);
+        const along = a0 + (a1 - a0) * (isTrapSeg(seg) ? 0.25 : 0.5);
         const off = c + side * (hw + POLE_CURB_GAP);
         const foot = ns ? new THREE.Vector3(off, CURB_H, along) : new THREE.Vector3(along, CURB_H, off);
         const { wires, lamp } = utilityPole(mb, foot, toRoad);
@@ -343,26 +376,30 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
     }),
   );
 
-  buildBlockers(mb, solid, graph);
+  const traps = createTraps(scene, solid, graph);
+  traps.reroll(FTUE_SEED); // the fixed layout until main rerolls for a shift
   buildSigns(scene, mb, (x0, x1, y0, y1, z0, z1) => solid(x0, x1, y0, y1, z0, z1, THIN_GROUPS), graph);
 
   const ramp = rampGeometry();
   world.createCollider(RAPIER.ColliderDesc.trimesh(ramp.vertices, ramp.indices));
   mb.add(ramp.visual);
 
-  const addMesh = (g: THREE.BufferGeometry) => {
+  const addMesh = (g: THREE.BufferGeometry, name: string) => {
     const mesh = new THREE.Mesh(g, worldMaterial);
+    mesh.name = name; // for the debug overlay
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
     return mesh;
   };
-  for (const g of chunks(mb.build())) addMesh(g);
+  createLampPools(scene, lamps);
+  for (const g of chunks(mb.build())) addMesh(g, 'world');
+  for (const g of chunks(scenery.build(), SCENERY_CHUNK)) addMesh(g, 'scenery');
 
   // Most triangles are facade detail. A facade can only be seen (or matter for shadows the camera can see) from
   // in front of it, so each facade tile is hidden while the camera is behind its front plane. This also skips
   // those tiles in the shadow pass, which runs after scene.onBeforeRender.
-  const facadeTiles: { mesh: THREE.Mesh; test: (p: THREE.Vector3) => boolean }[] = [];
+  const facadeTiles: { mesh: THREE.Mesh; box: THREE.Box3; test: (p: THREE.Vector3) => boolean }[] = [];
   for (const side of ['n', 's', 'e', 'w'] as const) {
     for (const g of chunks(facades[side].build())) {
       g.computeBoundingBox();
@@ -374,11 +411,12 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
         e: (p: THREE.Vector3) => p.x > min.x - m,
         w: (p: THREE.Vector3) => p.x < max.x + m,
       }[side];
-      facadeTiles.push({ mesh: addMesh(g), test });
+      facadeTiles.push({ mesh: addMesh(g, `facade-${side}`), box: g.boundingBox!, test });
     }
   }
+  const range2 = MOBILE ? MOBILE_FACADE_RANGE ** 2 : Infinity;
   scene.onBeforeRender = (_r, _s, camera) => {
-    for (const t of facadeTiles) t.mesh.visible = t.test(camera.position);
+    for (const t of facadeTiles) t.mesh.visible = t.test(camera.position) && t.box.distanceToPoint(camera.position) ** 2 < range2;
   };
 
   const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
@@ -406,5 +444,6 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
     syncProps() {},
     lamps,
     graph,
+    traps,
   };
 }

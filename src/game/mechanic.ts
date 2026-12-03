@@ -21,13 +21,31 @@ const BEAM_OPACITY = 0.22;
 const RING_OPACITY = 0.7;
 const FILL_OPACITY = 0.12;
 const PULSE_SPEED = 2.5;
+const ENTER_COOLDOWN = 90; // s: the greeting plays once per approach, not on every drive-by
+const ENTER_MAX_SPEED = 8; // m/s: blasting through the zone gets no greeting
 
+const t = (en: string, tr: string): L10n => ({ en, tr });
 const LINES = {
-  enter: { en: 'Bring it in, abi. What happened, the GPS again?', tr: 'Getir abi. Ne oldu, yine mi GPS?' },
-  done: { en: 'Good as new. Almost.', tr: 'Sıfır gibi oldu. Neredeyse.' },
-  broke: { en: 'No money, no repair, abi.', tr: 'Para yoksa tamir de yok abi.' },
-  full: { en: 'Your car is fine, abi. Go.', tr: 'Araban sağlam abi. Hadi yoluna.' },
-} satisfies Record<string, L10n>;
+  enter: [
+    t('Bring it in, abi. What happened, the GPS again?', 'Getir abi. Ne oldu, yine mi GPS?'),
+    t('Welcome, welcome. Let me guess: the app said "turn".', 'Hoş geldin. Dur tahmin edeyim: uygulama "dön" dedi.'),
+    t('Ooh. Who did this to you, abi? Was it a wall?', 'Vay. Kim yaptı bunu sana abi? Duvar mı?'),
+    t('Third courier today. Same app. Same wall.', 'Bugün üçüncü kurye. Aynı uygulama. Aynı duvar.'),
+  ],
+  done: [
+    t('Good as new. Almost.', 'Sıfır gibi oldu. Neredeyse.'),
+    t('Done. Do not listen to that phone, abi.', 'Bitti. O telefonu dinleme abi.'),
+    t('Fixed. The bumper is now mostly tape. Strong tape.', 'Tamam. Tampon artık çoğunlukla bant. Sağlam bant ama.'),
+  ],
+  broke: [
+    t('No money, no repair, abi.', 'Para yoksa tamir de yok abi.'),
+    t('I accept cash, card and nothing else. You have nothing.', 'Nakit alırım, kart alırım, başka bir şey almam. Sende hiçbiri yok.'),
+  ],
+  full: [
+    t('Your car is fine, abi. Go.', 'Araban sağlam abi. Hadi yoluna.'),
+    t('Nothing to fix. Come back after your next update.', 'Tamir edecek bir şey yok. Bir sonraki güncellemeden sonra gel.'),
+  ],
+} satisfies Record<string, L10n[]>;
 const HINT_SUB: L10n = { en: 'Stop in the blue ring to repair', tr: 'Tamir için mavi halkada dur' };
 const HINT_LINE: L10n = {
   en: 'Your car is smoking. There is a mechanic. I will not route you there.',
@@ -47,11 +65,18 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
   let saidBroke = false;
   let saidFull = false;
   let hinted = false;
+  const lastEnter = new Map<Place, number>();
+  const lastLine = new Map<L10n[], L10n>();
   const out: HudFx[] = [];
   const view: MechanicView = { name: { en: '', tr: '' }, state: 'stop', health: 0, spent: 0, pricePerPoint: PRICE };
 
   const speakerOf = (p: Place): Speaker => ({ kind: 'mechanic', label: p.name, pitch: 0.85, rate: 1.1, voiceRank: 1 });
-  const say = (p: Place, text: L10n) => voice.sayText(text, { speaker: speakerOf(p), priority: 'react' });
+  function say(p: Place, pool: L10n[]) {
+    const options = pool.filter((l) => l !== lastLine.get(pool));
+    const text = options[Math.floor(Math.random() * options.length)];
+    lastLine.set(pool, text);
+    voice.sayText(text, { speaker: speakerOf(p), priority: 'react' });
+  }
 
   function zoneAt(car: CarSample): Place | null {
     for (const p of places) if (Math.hypot(car.x - p.x, car.z - p.z) < ZONE_RADIUS) return p;
@@ -68,13 +93,15 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
     return best;
   }
 
-  function startVisit(p: Place) {
+  function startVisit(p: Place, car: CarSample) {
     at = p;
     state = 'stop';
     hold = 0;
     spent = 0;
     wrench = 0;
     saidBroke = saidFull = false;
+    if (car.speed > ENTER_MAX_SPEED || time - (lastEnter.get(p) ?? -Infinity) < ENTER_COOLDOWN) return;
+    lastEnter.set(p, time);
     say(p, LINES.enter);
   }
 
@@ -139,7 +166,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
       at = null;
       return out;
     }
-    if (p !== at) startVisit(p);
+    if (p !== at) startVisit(p, car);
 
     if (car.speed >= STOP_SPEED) {
       state = 'stop';

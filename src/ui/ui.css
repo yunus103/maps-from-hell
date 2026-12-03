@@ -719,12 +719,12 @@
 html.is-touch .touch.show { display: block; }
 .touch-steer { /* one hit zone (touch.ts picks side + handbrake from the pointer position) */
   position: absolute; left: calc(var(--safe-l) + 16px); bottom: calc(var(--safe-b) + 14px);
-  display: grid; grid-template-columns: repeat(2, calc(var(--tb) * 1.05)); grid-template-areas: "hand hand" "left right"; gap: 10px 12px;
+  display: grid; grid-template-columns: repeat(2, calc(var(--tb) * 1.05)); grid-template-areas: "left right"; gap: 10px 12px;
   pointer-events: auto; touch-action: none;
 }
 .touch-pedals {
   position: absolute; right: calc(var(--safe-r) + 16px); bottom: calc(var(--safe-b) + 14px);
-  display: grid; grid-template-areas: "brake gas"; align-items: end; gap: 10px;
+  display: grid; grid-template-areas: "hand gas" "brake gas"; align-items: end; gap: 10px;
 }
 .tbtn {
   pointer-events: auto; touch-action: none;
@@ -740,7 +740,8 @@ html.is-touch .touch.show { display: block; }
 .tbtn-label { font-size: 0.95em; font-weight: 900; letter-spacing: 0.06em; line-height: 1.05; text-align: center; white-space: pre-line; text-shadow: 0 1px 0 var(--ink); }
 .tbtn-hand .tbtn-label { white-space: normal; }
 .touch-steer .tbtn { width: auto; height: var(--tb); }
-.touch-steer .tbtn-hand { grid-area: hand; height: calc(var(--tb) * 0.7); }
+.tbtn-hand { grid-area: hand; height: calc(var(--tb) * 0.55); background: rgba(217, 112, 46, 0.28); }
+.tbtn-hand .tbtn-label { font-size: 0.8em; }
 .tbtn-left { grid-area: left; }
 .tbtn-right { grid-area: right; }
 .tbtn-brake { grid-area: brake; background: rgba(184, 58, 48, 0.3); }
@@ -929,6 +930,151 @@ html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="d
   .phone-dist.small { font-size: 0.9em; min-height: 0; }
   .phone-target { grid-area: target; padding: 0.15em 0.35em; gap: 0.3em; }
   .target-ico { width: 1.4em; height: 1.4em; }
+}
+
+/* ============================ JUICE PASS ============================ */
+
+/* tab labels on HUD chips and order cells: icon + number + bar always say what they are */
+.chip, .order-cell { position: relative; }
+.tag {
+  position: absolute; top: -0.8em; left: 0.6em; z-index: 1;
+  padding: 0.05em 0.45em 0.1em; border-radius: 0.45em;
+  background: var(--ink); color: var(--cream);
+  font-size: 0.62em; font-weight: 900; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+}
+.order-mult .tag { background: var(--cream); color: var(--ink); border: 0.12em solid var(--ink); }
+.hud-status { row-gap: 0.9em; }
+.hud-order { top: 1.6em; }
+.chip-pct { font-size: 1em; font-weight: 900; min-width: 2.6em; text-align: right; }
+.chip-health.warn .chip-pct { color: var(--red); }
+
+/* delivery receipt: tones, star pops, rubber stamp */
+.hud-result { position: absolute; overflow: visible; }
+.hud-result.result-late { background: #ffe1a8; }
+.result-late .result-title { color: var(--orange-lo); }
+.result-stars { display: flex; gap: 0.15em; font-size: 1.7em; line-height: 1; }
+.rstar { color: rgba(38, 34, 31, 0.3); animation: star-pop 0.35s cubic-bezier(.3, 1.8, .5, 1) backwards; }
+.rstar.on { color: var(--gold); text-shadow: 0 0.08em 0 var(--ink); }
+@keyframes star-pop { from { opacity: 0; transform: scale(2.2) rotate(-20deg); } }
+.result-stamp {
+  position: absolute; right: -1.2em; top: -0.9em;
+  padding: 0.1em 0.45em; border: 0.18em solid currentColor; border-radius: 0.3em; background: rgba(244, 236, 217, 0.85);
+  font-size: 1.35em; font-weight: 900; letter-spacing: 0.08em; white-space: nowrap;
+  transform: rotate(12deg); animation: receipt-stamp 0.3s 0.75s cubic-bezier(.3, 1.6, .5, 1) backwards;
+}
+.stamp-good { color: var(--green); }
+.stamp-info { color: #44558c; }
+.stamp-late { color: var(--orange-lo); }
+.stamp-bad { color: var(--red); }
+@keyframes receipt-stamp { from { opacity: 0; transform: rotate(12deg) scale(2.6); } }
+
+/* centre slam: NOT A ROAD / SMASHED */
+.hud-slam {
+  position: absolute; z-index: 4; left: 50%; top: 42%; opacity: 0; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 0.1em;
+  padding: 0.25em 0.8em 0.35em; border: 0.3em solid currentColor; border-radius: 0.5em;
+  background: rgba(244, 236, 217, 0.92); box-shadow: 0 0.3em 0 var(--ink);
+  text-align: center;
+}
+.hud-slam.slam-bad { color: var(--red); }
+.slam-text { font-size: 3.4em; font-weight: 900; line-height: 1; letter-spacing: 0.06em; white-space: nowrap; }
+.slam-sub { font-size: 1.2em; font-weight: 900; color: var(--ink); }
+.slam-ico { width: 3em; height: 3em; }
+.slam-ico.fb { width: auto; height: auto; font-size: 2.4em; }
+
+/* a language switch rebuilds the screen in place: no entry animations, nothing moves under the cursor */
+.screens.relang .screen, .screens.relang .screen * { animation: none !important; }
+
+/* title: the logo box keeps its size while the image loads, so the buttons never jump */
+.logo-img { aspect-ratio: 16 / 9; object-fit: contain; }
+.screen.scr-home { overflow-x: hidden; }
+.title-col, .title-side { min-width: 0; }
+/* the hired contract is the FTUE payoff: it stays on narrower screens where the mascot goes */
+@media (max-width: 1100px) {
+  .title-side.side-hired { display: flex; flex: 0 1 auto; }
+  .side-hired .contract { width: min(18em, 34vw); font-size: 0.9em; }
+}
+/* 800×450-class: logo, buttons and the contract must share one short row */
+@media (max-height: 500px) and (max-width: 900px) {
+  .screen.scr-home { gap: 1.2em; padding: 0.6em calc(var(--safe-r) + 1em) 0.6em calc(var(--safe-l) + 1em); }
+  .title-side:not(.side-hired) { display: none; }
+  .title-logo { height: 30vh; }
+  .title-btns .btn { min-width: 0; }
+  .scr-home .controls { display: none; }
+  .side-hired .contract { width: 13em; font-size: 0.75em; padding: 0.8em 0.9em 1.2em; }
+  .hud-slam { font-size: 0.7em; }
+}
+@media (max-height: 500px) {
+  .tag { font-size: 9px; top: -0.9em; }
+  .hud-order { top: 1em; }
+  .hud-status { row-gap: 0.75em; }
+  .result-stamp { font-size: 1.1em; right: -0.6em; }
+  .slam-text { font-size: 2.6em; }
+}
+
+/* clip buffer: corner button while driving + the short "Save clip?" offer below the corner */
+.cbtn-clip { display: none; }
+.corner.drive .cbtn-clip:not([hidden]) { display: grid; }
+.clip-pill {
+  position: absolute; z-index: 4; top: calc(env(safe-area-inset-top, 0px) + 4em); right: calc(var(--safe-r) + 0.7em);
+  padding: 0.4em 0.9em 0.45em; font: 900 1.05em var(--font); color: var(--ink);
+  background: var(--cream); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
+  pointer-events: none; cursor: pointer; opacity: 0; transform: translateY(-0.5em); transition: opacity 0.2s, transform 0.2s;
+}
+.clip-pill.show { opacity: 1; transform: translateY(0); }
+.clip-pill.show.offer { pointer-events: auto; background: var(--orange); animation: gate-pulse 1s ease-in-out infinite; }
+
+.badge-twist { background: #f1c4b4; }
+
+/* nav phone states from shift modifiers */
+.phone-lock { display: none; position: absolute; inset: 0; place-items: center; font-weight: 900; font-size: 1.15em; color: var(--cream); text-shadow: 0 0.1em 0 var(--ink); }
+.phone-turn.locked { background: var(--asphalt); box-shadow: inset 0 -0.35em 0 var(--ink); }
+.phone-turn.locked .phone-lock { display: grid; }
+.phone-dead { display: none; }
+.hud-phone.dead .phone-screen > :not(.phone-dead) { visibility: hidden; }
+.hud-phone.dead .phone-screen { background: #0e0d0c; }
+.hud-phone.dead .phone-dead {
+  display: flex; position: absolute; inset: 0; flex-direction: column; align-items: center; justify-content: center; gap: 0.5em;
+  color: #e8826f; font-weight: 900;
+}
+.dead-batt { position: relative; width: 3.2em; height: 1.6em; border: 0.2em solid currentColor; border-radius: 0.3em; animation: blink 1s steps(2) infinite; }
+.dead-batt::before { content: ""; position: absolute; left: 0.15em; top: 0.15em; bottom: 0.15em; width: 0.35em; background: currentColor; }
+.dead-batt::after { content: ""; position: absolute; right: -0.5em; top: 0.35em; width: 0.25em; height: 0.6em; background: currentColor; border-radius: 0 0.1em 0.1em 0; }
+
+.btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
+.btn-daily { border-color: var(--gold); }
+.daily-hint { margin: -0.3em 0 0; color: var(--cream); opacity: 0.75; font-size: 0.85em; }
+
+/* title key art: the painted street fills the screen; a left-side ink wash keeps the logo and buttons readable.
+   The art already has YOLDAŞ as the sun, so the mascot stays hidden; the hired contract still shows. */
+.screen.scr-home {
+  background:
+    linear-gradient(90deg, rgba(38, 34, 31, 0.82) 0%, rgba(38, 34, 31, 0.5) 38%, rgba(38, 34, 31, 0) 62%),
+    linear-gradient(0deg, rgba(38, 34, 31, 0.55), transparent 35%),
+    var(--key-art, none) center / cover no-repeat,
+    var(--ink);
+}
+.title-side:not(.side-hired) { display: none; }
+@media (max-aspect-ratio: 4/3) { .screen.scr-home { background-position: 0 0, 0 0, 35% center, 0 0; } }
+
+/* playtest fixes */
+.hud-result.show { pointer-events: auto; cursor: pointer; }
+/* the clip offer sits bottom-left on desktop (speed is bottom-right, the phone card right-middle, subtitles centre) */
+.clip-pill { top: auto; right: auto; left: calc(var(--safe-l) + 1.2em); bottom: 1.4em; }
+/* touch: bottom-left is the steering pad, so it goes top-centre just under the order strip */
+html.is-touch .clip-pill { left: 50%; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 4.6em); transform: translate(-50%, -0.5em); }
+html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
+/* touch while driving: the corner row ran into the order strip; fullscreen was already entered at the start gate */
+html.is-touch .corner.drive .cbtn-fs { display: none; }
+.cbtn-glyph { font-size: 1.35em; line-height: 1; }
+/* small viewports: the subtitle stays a compact two-line strip at the bottom edge */
+@media (max-height: 500px) {
+  .hud-sub, html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="driving"] .hud-sub, html.is-touch .hud[data-phase="free"] .hud-sub {
+    font-size: 1em; max-width: min(60vw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--safe-b) + 0.6em);
+  }
+  /* touch keeps it between the thumb clusters, above the centred speed readout */
+  html.is-touch .hud[data-phase] .hud-sub { bottom: calc(var(--safe-b) + 3.4em); max-width: min(34em, calc(100vw - 2 * (var(--tb) * 2.25 + 24px))); }
+  .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {

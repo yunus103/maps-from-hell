@@ -1,0 +1,31 @@
+{
+  "model": "eleven_v4",
+  "format": "mp3_44100_64",
+  "note": "ElevenLabs Voice Library voices only (no cloned/personal voices). Speaker keys match manifest.json and voice.ts.",
+  "speakers": {
+    "yoldas": { "voice": "mBUB5zYuPwfVE6DTcEjf", "name": "Eda Atlas", "role": "YOLDAŞ (persona a): bright corporate commercial voice", "stability": 0.5, "similarity": 0.75, "moodTags": true },
+    "yoldas_b": { "voice": "IuRRIAcbQK5AQk1XevPj", "name": "Doga - Upbeat and Rich", "role": "YOLDAŞ persona b (Merge Update): upbeat broadcast male", "stability": 0.5, "similarity": 0.75, "moodTags": true },
+    "teyze": { "voice": "gyxPK6bLXQAkBSCeAKvk", "name": "Sultan - Theatrical", "role": "Ayşe Teyze", "stability": 0.35, "similarity": 0.75 },
+    "abi": { "voice": "rSuyucEH95GpZEfLV0AM", "name": "Can Seçkin - Breathy and Deep", "role": "Emre Abi", "stability": 0.45, "similarity": 0.75 },
+    "plaza": { "voice": "qiYSibuYxMVcoiWBNsky", "name": "Veyzel - Energetic", "role": "Plazacı Kerem", "stability": 0.45, "similarity": 0.75 },
+    "grandpa": { "voice": "QAABwpMjK3YR9pYW5FDO", "name": "Recep Sağlık - Mature, Deep", "role": "Nuri Dede", "stability": 0.5, "similarity": 0.75 },
+    "bride": { "voice": "bGmbiluBMaeupKCFxoOk", "name": "Gülsu Çağıran - Excited", "role": "Gelin Selin", "stability": 0.35, "similarity": 0.75 },
+    "student": { "voice": "qUGjOGoUuQBTUqwY8n0e", "name": "Arman Yılmazkurt - Upbeat and Casual", "role": "Öğrenci Deniz", "stability": 0.45, "similarity": 0.75 },
+    "customer_f": { "voice": "LYfSi2g3Frvxg50fRl91", "name": "Lisa - Dynamic and Energetic (Istanbul)", "role": "female customers", "stability": 0.4, "similarity": 0.75 },
+    "customer_m": { "voice": "lSX8MEhRyl5ZEeI3jfgm", "name": "Fırat Meriç - Warm, Clear", "role": "male customers", "stability": 0.4, "similarity": 0.75 },
+    "mechanic": { "voice": "mF7tIc9VLrznhGooGjaT", "name": "Seyfullah Kartal - Deep, Istanbul accent", "role": "sanayi mechanic", "stability": 0.5, "similarity": 0.75 }
+  },
+  "moodTags": {
+    "sarcastic": "[sarcastic]",
+    "passive_aggressive": "[sarcastic]",
+    "annoyed": "[annoyed]",
+    "offended": "[offended]",
+    "confused": "[confused]",
+    "impressed": "[impressed]",
+    "panic": "[panicked]",
+    "sad": "[sad]",
+    "recalculating": "[sighs]",
+    "helpful": "[cheerfully]"
+  },
+  "femaleNameMarkers": ["Hanım", "Teyze", "Abla", "Ayşe", "Zeynep", "Elif", "Selin", "Canan", "Tuğba", "Melis", "Duygu", "Gizem", "Pınar", "Ceren", "Büşra", "Sibel", "Esra", "Fatma", "Nermin", "Hatice", "Sevgi", "Ebru", "Deniz"]
+}

@@ -1,17 +1,23 @@
 import type {
-  ActiveOrder, CarSample, DeliveryResult, ItemDef, L10n, NodeId, OrderOffer, PackageKind, PassengerId, Place, RoadGraph,
-  ShiftModifiers, ShopTag,
+  ActiveOrder, CarSample, DeliveryResult, EdgeId, ItemDef, L10n, NodeId, OrderOffer, PackageKind, PassengerId, Place,
+  RoadGraph, ShiftModifiers, ShopTag,
 } from './types';
-import { CUSTOMER_NAMES, ITEM_NOTES, NOTES } from './customers';
+import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
 
-// Budget for an average driver who takes one wrong turn per order: ~8.5 m/s incl. turns and stops, plus
-// slack for the pickup stop and a crash/reverse.
-const EXPECTED_SPEED = 8.5; // m/s
-const EXPECTED_SLACK = 15; // s
-const URGENT_TIME = 0.75;
+// Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
+// streets) at ~8.5 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
+export const EXPECTED_SPEED = 8.5; // m/s
+const EXPECTED_SLACK = 16; // s
+const JUNCTION_TIME = 0.8; // s per junction passed
+const UTURN_COST = 25; // m-equivalent of turning around mid-street
+const MIN_TIME = 30; // s
+const URGENT_TIME = 0.85;
 const HEAVY_TIME = 1.2;
-const MIN_DROPOFF_DIST = 100; // m route from pickup
-const PASSENGER_MIN_DIST = 150;
+const MIN_DROPOFF_DIST = 90; // m route from pickup
+const PASSENGER_MIN_DIST = 120;
+const NEAR_DROPOFF_MAX = 200; // m: short orders (slots B/C) stay under this when they can
+const NEAR_PICKUP = 200; // m along the given route: items with a shop this close are preferred
+const NEAR_SHOPS = 0.34; // pickups come from the nearer third of the matching shops (at least one)
 const FARE_BASE = 15;
 const FARE_PER_M = 0.05;
 const HEAVY_FARE = 1.4;
@@ -19,49 +25,59 @@ const PASSENGER_FARE = 1.3;
 const TIP_SHARE = 0.8;
 const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1.3, urgent: 1.4, heavy: 1.2, passenger: 1 };
 const TIP_LONG = 1.3;
-const TIP_FULL_UNTIL = 1.0; // × expected time
-const TIP_ZERO_AT = 2.0;
-const CANCEL_AT = 2.5;
-const STARS_4_UNTIL = 1.4; // × expected time
+const LONG_MIN = 500; // m: shortest route that can be a long haul on this map
+const LONG_MARGIN = 1.3; // × the board's second-longest route
+// Late tips decay softly to a floor instead of falling off a cliff.
+const TIP_DECAY = 0.7; // share lost over one extra expected time
+const TIP_FLOOR = 0.3;
+const CANCEL_AT = 2.5; // × expected time
+const STARS_4_UNTIL = 1.3; // × expected time
+const STARS_3_UNTIL = 1.7;
+const COND_STARS: [number, number][] = [[85, 5], [60, 4], [35, 3], [10, 2]]; // condition ≥ → stars, else 1
+const COND_TIP_MIN = 0.3; // tip share at condition 0
+const FARE_TRUST_SHARE = 0.25; // × (multiplier − 1) of the fare paid on top: ×4 → +75 %
+const PASSENGER_STAR_UP = 8; // ₺ tipBonus from passenger reactions: +1 star
+const PASSENGER_STAR_DOWN = -5; // −1 star
 const FRAGILE_MIN_IMPACT = 3; // m/s
 const FRAGILE_HIT_FREE = 2;
 const FRAGILE_HIT_MUL = 6;
 const FRAGILE_DRIFT_BETA = (20 * Math.PI) / 180;
 const FRAGILE_DRIFT_PER_S = 8;
-const FRAGILE_STAR_CAP_HEALTH = 50;
 const HEAVY_MIN_IMPACT = 6;
 const HEAVY_HIT_FREE = 5;
 const HEAVY_HIT_MUL = 4;
 const HEAVY_FLOOR = 1; // a heavy box is never ruined
-const HEAVY_STAR_CAP_HEALTH = 50;
 const PASSENGER_MIN_IMPACT = 4;
 const PASSENGER_HIT_FREE = 3;
 const PASSENGER_HIT_MUL = 5;
-const PASSENGER_STAR_CAP_HEALTH = 40;
 // Board variety
 const FRAGILE_SLOT_CHANCE = 0.6; // slot B: fragile, else heavy
 const PASSENGER_SLOT_CHANCE = 0.5; // slot C: passenger, else urgent
-const PASSENGER_SLOT_CHANCE_BOOSTED = 0.75; // with mods.passengerMul > 1
 const RECENT_ITEMS = 6; // items skipped on the next board (two boards' worth)
+const RECENT_SHOPS = 4; // pickup places skipped on the next boards
 const RECENT_FLAVOUR = 10; // customer names / generic notes not reused this soon
 const NOTE_CHANCE = 0.7;
 const ITEM_NOTE_CHANCE = 0.65; // share of notes taken from the item's own list when it has one
 
+// Every item has art under ui/orders/<id>.png; the emoji stays for toasts (they take an emoji or a ui/icons file).
+const ART_EMOJI: Record<string, string> = {};
 type Extra = Pick<ItemDef, 'fragility' | 'alarm'>;
-const item = (
-  id: string, pkg: PackageKind, shop: ShopTag, icon: string, en: string, tr: string, extra?: Extra,
-): ItemDef => ({ id, name: { en, tr }, icon, package: pkg, shop, ...extra });
+const item = (id: string, pkg: PackageKind, shop: ShopTag, emoji: string, en: string, tr: string, extra?: Extra): ItemDef => {
+  ART_EMOJI[id] = emoji;
+  return { id, name: { en, tr }, icon: `ui/orders/${id}.png`, package: pkg, shop, ...extra };
+};
 const alarm = (en: string, tr: string): Extra['alarm'] => ({ en, tr });
-const passenger = (id: PassengerId, icon: string, en: string, tr: string): ItemDef => ({
-  id: `p_${id}`, name: { en, tr }, icon, package: 'passenger', shop: null, passenger: id,
-});
+const passenger = (id: PassengerId, emoji: string, en: string, tr: string): ItemDef => {
+  ART_EMOJI[`p_${id}`] = emoji;
+  return { id: `p_${id}`, name: { en, tr }, icon: `ui/passengers/${id}_neutral.png`, package: 'passenger', shop: null, passenger: id };
+};
 
 // Heavy items reuse `alarm` as their "it shifted" toast.
 export const ITEMS: ItemDef[] = [
   // normal
-  item('doner', 'normal', 'kebab', 'ui/orders/doner.png', 'Döner', 'Döner'),
+  item('doner', 'normal', 'kebab', '🥙', 'Döner', 'Döner'),
   item('adana', 'normal', 'kebab', '🌯', 'Adana dürüm', 'Adana dürüm'),
-  item('lahmacun', 'normal', 'lahmacun', 'ui/orders/lahmacun.png', 'Lahmacun', 'Lahmacun'),
+  item('lahmacun', 'normal', 'lahmacun', '🫓', 'Lahmacun', 'Lahmacun'),
   item('pide', 'normal', 'lahmacun', '🫓', 'Pide', 'Pide'),
   item('simit', 'normal', 'bakery', '🥯', 'Simit (5 pcs)', 'Simit (5 adet)'),
   item('pogaca', 'normal', 'bakery', '🥐', 'Poğaça', 'Poğaça'),
@@ -73,7 +89,7 @@ export const ITEMS: ItemDef[] = [
   item('phone_case', 'normal', 'electronics', '📱', 'Glitter phone case', 'Simli telefon kılıfı'),
   item('school_supplies', 'normal', 'stationery', '✏️', 'School supplies', 'Okul malzemesi'),
   // fragile
-  item('cake', 'fragile', 'bakery', 'ui/orders/cake.png', 'Birthday cake', 'Doğum günü pastası', { alarm: alarm('The cake!', 'Pasta!') }),
+  item('cake', 'fragile', 'bakery', '🎂', 'Birthday cake', 'Doğum günü pastası', { alarm: alarm('The cake!', 'Pasta!') }),
   item('wedding_cake', 'fragile', 'bakery', '💒', 'Wedding cake (4 tiers)', 'Düğün pastası (4 kat)', {
     fragility: 1.6, alarm: alarm('The wedding cake!', 'Düğün pastası!'),
   }),
@@ -130,15 +146,19 @@ export const PASSENGER_NAMES: Record<PassengerId, L10n> = {
   student: { en: 'Student Deniz', tr: 'Öğrenci Deniz' },
 };
 
-// Emoji for items whose icon is an image path (toasts take an emoji or a ui/icons file).
-const ART_EMOJI: Record<string, string> = { doner: '🥙', lahmacun: '🫓', cake: '🎂' };
 export const itemEmoji = (i: ItemDef): string => (i.icon.includes('/') ? ART_EMOJI[i.id] ?? '📦' : i.icon);
 
 let nextOfferId = 1;
 // Module-level so variety carries across boards and shifts.
 const recentItems: string[] = [];
+const recentShops: number[] = [];
 const recentNames: L10n[] = [];
 const recentNotes: L10n[] = [];
+
+// Daily Route: a run must not depend on the boards of earlier runs.
+export function resetOrderMemory() {
+  recentItems.length = recentShops.length = recentNames.length = recentNotes.length = 0;
+}
 
 function pick<T>(list: T[], rand: () => number): T {
   return list[Math.floor(rand() * list.length)];
@@ -156,25 +176,115 @@ function pickFresh(list: L10n[], recent: L10n[], rand: () => number): L10n {
   return v;
 }
 
-function shopsFor(graph: RoadGraph, item: ItemDef): Place[] {
-  return graph.places.filter((p) => p.kind === 'shop' && p.shop === item.shop);
-}
-
-function flavour(item: ItemDef, rand: () => number): Pick<OrderOffer, 'customer' | 'note'> {
+function flavour(item: ItemDef, rand: () => number): Pick<OrderOffer, 'customer' | 'note' | 'customerPortrait'> {
   const own = ITEM_NOTES[item.id];
   if (item.passenger) return { customer: PASSENGER_NAMES[item.passenger], note: own ? pick(own, rand) : undefined };
   const customer = pickFresh(CUSTOMER_NAMES, recentNames, rand);
-  if (rand() >= NOTE_CHANCE) return { customer };
-  return { customer, note: own && rand() < ITEM_NOTE_CHANCE ? pick(own, rand) : pickFresh(NOTES, recentNotes, rand) };
+  const customerPortrait = portraitOf(customer);
+  if (rand() >= NOTE_CHANCE) return { customer, customerPortrait };
+  return { customer, customerPortrait, note: own && rand() < ITEM_NOTE_CHANCE ? pick(own, rand) : pickFresh(NOTES, recentNotes, rand) };
 }
 
+// A point on the road moving toward node `toward`.
+export interface RoutePos {
+  edge: EdgeId;
+  t: number;
+  toward: NodeId;
+}
+
+export interface Leg {
+  length: number; // m, U-turns included as UTURN_COST
+  junctions: number;
+  end: RoutePos; // at the place, moving the way the car arrives
+}
+
+function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number {
+  const e = graph.edges[x];
+  if (e.fake) return Infinity;
+  if (place.edge === x) return (n === e.a ? place.t : 1 - place.t) * e.length;
+  return e.length + graph.distToPlace(graph.other(x, n), place);
+}
+
+// The honest route as the navigator would give it: best exit at every junction, never back the way it came.
+export function routeLeg(graph: RoadGraph, from: RoutePos, place: Place): Leg {
+  const e0 = graph.edges[from.edge];
+  const forward = from.toward === e0.b;
+  if (from.edge === place.edge) {
+    const ahead = forward ? place.t >= from.t : place.t <= from.t;
+    const d = Math.abs(place.t - from.t) * e0.length;
+    if (ahead) return { length: d, junctions: 0, end: { edge: from.edge, t: place.t, toward: from.toward } };
+    return { length: d + UTURN_COST, junctions: 0, end: { edge: from.edge, t: place.t, toward: graph.other(from.edge, from.toward) } };
+  }
+  let length = (forward ? 1 - from.t : from.t) * e0.length;
+  let n = from.toward;
+  let ein = from.edge;
+  for (let junctions = 1; junctions < 40; junctions++) {
+    const exits = graph.nodes[n].edges.filter((x) => x !== ein);
+    let best = -1;
+    let bestCost = Infinity;
+    for (const x of exits) {
+      const c = exitCost(graph, n, x, place);
+      if (c < bestCost) [best, bestCost] = [x, c];
+    }
+    if (best < 0) {
+      // Dead end: the only way on is back.
+      best = ein;
+      length += UTURN_COST;
+    }
+    const be = graph.edges[best];
+    const next = graph.other(best, n);
+    if (best === place.edge) {
+      length += (n === be.a ? place.t : 1 - place.t) * be.length;
+      return { length, junctions, end: { edge: best, t: place.t, toward: next } };
+    }
+    length += be.length;
+    ein = best;
+    n = next;
+  }
+  // Should not happen on a connected map: fall back to the plain shortest path.
+  return { length: length + graph.distToPlace(n, place), junctions: 40, end: { edge: place.edge, t: place.t, toward: graph.edges[place.edge].b } };
+}
+
+// Where the car is, moving the way it faces. At a junction or off-road: on the open street it faces most.
+export function carPos(graph: RoadGraph, x: number, z: number, heading: number): RoutePos {
+  const hx = Math.sin(heading);
+  const hz = Math.cos(heading);
+  const pos = graph.locate(x, z);
+  if (pos.kind === 'edge') {
+    const e = graph.edges[pos.edge];
+    const a = graph.nodes[e.a];
+    const b = graph.nodes[e.b];
+    const toB = hx * (b.x - a.x) + hz * (b.z - a.z) >= 0;
+    return { edge: pos.edge, t: pos.t, toward: toB ? e.b : e.a };
+  }
+  const n = pos.kind === 'node' ? pos.node : graph.nearestNode(x, z);
+  const nd = graph.nodes[n];
+  let best = nd.edges.find((id) => !graph.edges[id].fake) ?? nd.edges[0];
+  let bestDot = -Infinity;
+  for (const id of nd.edges) {
+    if (graph.edges[id].fake) continue;
+    const o = graph.nodes[graph.other(id, n)];
+    const dot = (hx * (o.x - nd.x) + hz * (o.z - nd.z)) / Math.hypot(o.x - nd.x, o.z - nd.z);
+    if (dot > bestDot) [best, bestDot] = [id, dot];
+  }
+  return { edge: best, t: graph.edges[best].a === n ? 0 : 1, toward: graph.other(best, n) };
+}
+
+// Seconds an average driver needs for `leg`, before package-kind and modifier scaling.
+export const legSeconds = (leg: Leg): number => leg.length / EXPECTED_SPEED + leg.junctions * JUNCTION_TIME;
+
+export const distanceFare = (m: number): number => FARE_PER_M * m;
+
 export function buildOffer(
-  graph: RoadGraph, carNode: NodeId, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, mods: ShiftModifiers,
+  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, mods: ShiftModifiers,
 ): OrderOffer {
   const kind = item.package;
-  const routeLength = graph.distToPlace(carNode, pickup) + graph.placeDist(pickup, dropoff);
+  const toPickup = routeLeg(graph, from, pickup);
+  const toDropoff = routeLeg(graph, toPickup.end, dropoff);
+  const routeLength = toPickup.length + toDropoff.length;
   const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
-  const expectedTime = (routeLength / EXPECTED_SPEED + EXPECTED_SLACK) * timeMul * mods.timeBudgetMul;
+  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK) * timeMul * mods.timeBudgetMul;
+  const expectedTime = Math.max(MIN_TIME, raw);
   const fare = Math.round(FARE_BASE + FARE_PER_M * routeLength);
   const fareMul = kind === 'heavy' ? HEAVY_FARE : kind === 'passenger' ? PASSENGER_FARE : 1;
   return {
@@ -194,25 +304,42 @@ export function buildOffer(
 
 // Three slots: A normal food (far dropoff), B fragile or heavy, C urgent or passenger. A slot first tries items not
 // offered on the last two boards, its other kind next, then normal; a slot with nothing on the map stays empty.
-// "Long haul" goes to whichever offer has the longest full route afterwards: distance from the pickup alone says
-// little on a small map.
-export function makeOffers(graph: RoadGraph, carNode: NodeId, rand: () => number, mods: ShiftModifiers): OrderOffer[] {
+// No shop or home appears twice on a board, recent pickup shops are avoided, and pickups come from the shops nearest
+// along the given route. "Long haul" goes to whichever offer has the longest full route afterwards.
+export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers): OrderOffer[] {
   const homes = graph.places.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
   const onBoard = new Set<string>();
+  const usedPlaces = new Set<number>();
   const offers: OrderOffer[] = [];
+  const free = (p: Place) => !usedPlaces.has(p.id);
 
+  const shopsFor = (i: ItemDef) => graph.places.filter((p) => p.kind === 'shop' && p.shop === i.shop && free(p));
   const usable = (i: ItemDef) =>
-    !onBoard.has(i.id) && (i.package === 'passenger' ? homes.length > 1 : shopsFor(graph, i).length > 0);
+    !onBoard.has(i.id) && (i.package === 'passenger' ? homes.filter(free).length > 1 : shopsFor(i).length > 0);
 
+  // Items whose shop (or, for rides, some home) is close along the given route come first: short orders, more of them.
+  const legTo = new Map<number, number>();
+  const legLen = (p: Place) => legTo.get(p.id) ?? legTo.set(p.id, routeLeg(graph, from, p).length).get(p.id)!;
+  const near = (i: ItemDef) => (i.package === 'passenger' ? homes.filter(free) : shopsFor(i)).some((p) => legLen(p) <= NEAR_PICKUP);
   const choose = (kinds: PackageKind[]): ItemDef | null => {
-    for (const fresh of [true, false]) {
+    for (const [fresh, close] of [[true, true], [false, true], [true, false], [false, false]]) {
       for (const k of kinds) {
-        const pool = ITEMS.filter((i) => i.package === k && usable(i) && (!fresh || !recentItems.includes(i.id)));
+        const pool = ITEMS.filter(
+          (i) => i.package === k && usable(i) && (!fresh || !recentItems.includes(i.id)) && (!close || near(i)),
+        );
         if (pool.length > 0) return pick(pool, rand);
       }
     }
     return null;
+  };
+
+  const pickPickup = (list: Place[]): Place => {
+    const fresh = list.filter((p) => !recentShops.includes(p.id));
+    const byDist = (fresh.length ? fresh : list)
+      .map((p) => ({ p, d: legLen(p) }))
+      .sort((a, b) => a.d - b.d);
+    return pick(byDist.slice(0, Math.max(1, Math.ceil(byDist.length * NEAR_SHOPS))), rand).p;
   };
 
   const slot = (kinds: PackageKind[], far: boolean) => {
@@ -220,28 +347,40 @@ export function makeOffers(graph: RoadGraph, carNode: NodeId, rand: () => number
     if (!item) return;
     onBoard.add(item.id);
     const ride = item.package === 'passenger';
-    const pickup = pick(ride ? homes : shopsFor(graph, item), rand);
-    const targets = ride ? graph.places.filter((p) => p.kind !== 'mechanic' && p !== pickup) : homes;
+    const pickup = pickPickup(ride ? homes.filter(free) : shopsFor(item));
+    const targets = (ride ? graph.places.filter((p) => p.kind !== 'mechanic') : homes).filter((p) => p !== pickup && free(p));
     const minDist = ride ? PASSENGER_MIN_DIST : MIN_DROPOFF_DIST;
     let candidates = targets
       .map((h) => ({ h, d: graph.placeDist(pickup, h) }))
       .filter((c) => c.d >= minDist && c.d < Infinity)
       .sort((a, b) => a.d - b.d);
     if (candidates.length === 0) return;
-    if (far) candidates = candidates.slice(Math.floor((candidates.length * 2) / 3));
-    offers.push({ ...buildOffer(graph, carNode, item, pickup, pick(candidates, rand).h, false, mods), ...flavour(item, rand) });
+    if (far) candidates = candidates.slice(Math.floor(candidates.length / 4), Math.ceil((candidates.length * 3) / 5));
+    else {
+      const near = candidates.filter((c) => c.d <= NEAR_DROPOFF_MAX);
+      candidates = near.length ? near : candidates.slice(0, 1);
+    }
+    const dropoff = pick(candidates, rand).h;
+    usedPlaces.add(pickup.id);
+    usedPlaces.add(dropoff.id);
+    offers.push({ ...buildOffer(graph, from, item, pickup, dropoff, false, mods), ...flavour(item, rand) });
   };
 
-  const passengerChance = mods.passengerMul > 1 ? PASSENGER_SLOT_CHANCE_BOOSTED : PASSENGER_SLOT_CHANCE;
   slot(['normal'], true);
   slot(rand() < FRAGILE_SLOT_CHANCE ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
-  slot(rand() < passengerChance ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
-  for (const o of offers) remember(recentItems, o.item.id, RECENT_ITEMS);
+  slot(rand() < PASSENGER_SLOT_CHANCE ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
+  for (const o of offers) {
+    remember(recentItems, o.item.id, RECENT_ITEMS);
+    if (o.pickup.kind === 'shop') remember(recentShops, o.pickup.id, RECENT_SHOPS);
+  }
 
   if (offers.length < 2) return offers;
-  const longest = offers.reduce((a, b) => (b.routeLength > a.routeLength ? b : a));
+  // "Long haul" only when one offer clearly stands out: never a label on a card as short as its neighbours.
+  const byLen = [...offers].sort((a, b) => b.routeLength - a.routeLength);
+  const longest = byLen[0];
+  if (longest.routeLength < LONG_MIN || longest.routeLength < LONG_MARGIN * byLen[1].routeLength) return offers;
   return offers.map((o) =>
-    o === longest ? { ...o, ...buildOffer(graph, carNode, o.item, o.pickup, o.dropoff, true, mods), id: o.id } : o,
+    o === longest ? { ...o, ...buildOffer(graph, from, o.item, o.pickup, o.dropoff, true, mods), id: o.id } : o,
   );
 }
 
@@ -251,8 +390,8 @@ export function startOrder(offer: OrderOffer): ActiveOrder {
 
 export function tipAt(order: ActiveOrder): number {
   const T = order.offer.expectedTime;
-  const k = (order.elapsed - TIP_FULL_UNTIL * T) / ((TIP_ZERO_AT - TIP_FULL_UNTIL) * T);
-  return order.offer.tipMax * Math.min(1, Math.max(0, 1 - k));
+  const late = Math.max(0, order.elapsed - T) / T;
+  return order.offer.tipMax * Math.max(TIP_FLOOR, 1 - TIP_DECAY * late);
 }
 
 export function isLate(order: ActiveOrder): boolean {
@@ -292,22 +431,34 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number): b
   }
 }
 
+// Stars are the worse of time and condition; the tip follows the same two, so a late, battered package can never
+// earn a big tip, and the compliance multiplier pays part of itself on the fare so a late order still rewards trust.
 export function deliver(order: ActiveOrder, multiplier: number, mods: ShiftModifiers): DeliveryResult {
   const T = order.offer.expectedTime;
   const e = order.elapsed;
   const kind = order.offer.package;
-  const health = order.packageHealth;
-  const ruined = kind === 'fragile' && health <= 0;
-  let stars = ruined ? 1 : e <= T ? 5 : e <= STARS_4_UNTIL * T ? 4 : e <= TIP_ZERO_AT * T ? 3 : 2;
-  if (!ruined && kind === 'fragile' && health < FRAGILE_STAR_CAP_HEALTH) stars = Math.min(stars, 3);
-  if (kind === 'heavy' && health < HEAVY_STAR_CAP_HEALTH) stars = Math.min(stars, 4);
-  if (kind === 'passenger' && health < PASSENGER_STAR_CAP_HEALTH) stars = Math.min(stars, 3);
+  const condition = kind === 'fragile' || kind === 'heavy' || kind === 'passenger' ? order.packageHealth : 100;
+  const ruined = kind === 'fragile' && condition <= 0;
+  const timeStars = e <= T ? 5 : e <= STARS_4_UNTIL * T ? 4 : e <= STARS_3_UNTIL * T ? 3 : 2;
+  const condStars = COND_STARS.find(([min]) => condition >= min)?.[1] ?? (kind === 'heavy' ? 2 : 1);
+  let stars = ruined ? 1 : Math.min(timeStars, condStars);
+  if (!ruined && kind === 'passenger') {
+    if (order.tipBonus >= PASSENGER_STAR_UP) stars++;
+    else if (order.tipBonus <= PASSENGER_STAR_DOWN) stars--;
+    stars = Math.min(5, Math.max(1, stars));
+  }
+  const condShare = COND_TIP_MIN + (1 - COND_TIP_MIN) * (condition / 100);
+  const trustBonus = ruined ? 0 : Math.round(order.offer.baseFare * (multiplier - 1) * FARE_TRUST_SHARE);
   return {
     offer: order.offer,
     stars,
-    fare: ruined ? 0 : order.offer.baseFare,
-    tip: ruined ? 0 : Math.max(0, Math.round(order.tipNow * multiplier * mods.tipMul + order.tipBonus)),
+    fare: ruined ? 0 : order.offer.baseFare + trustBonus,
+    tip: ruined ? 0 : Math.max(0, Math.round(order.tipNow * condShare * multiplier * mods.tipMul + order.tipBonus)),
     ruined,
     late: e > T,
+    condition: Math.round(condition),
+    trustBonus,
+    lateBy: Math.max(0, e - T),
+    customerPortrait: order.offer.customerPortrait,
   };
 }

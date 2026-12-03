@@ -1,9 +1,10 @@
 import './ui.css';
 import type {
-  DeliveryResult, GamePhase, Hud, HudFx, HudView, NavEvent, NavView, PackageKind, ShiftEvent, ShiftState, TellKind,
+  DeliveryResult, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavView, PackageKind, ShiftEvent, ShiftState, TellKind,
 } from '../game/types';
 import { onLangChange, tx } from '../game/lang';
 import { S } from './strings';
+import { playSfx } from '../sfx';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -34,6 +35,10 @@ export function pic(src: string, fallback: string, cls: string, parent?: HTMLEle
 }
 
 export const money = (n: number) => `₺${Math.round(n)}`;
+const mmss = (sec: number) => {
+  const t = Math.max(0, Math.round(sec));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};
 const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
 
 // ---------- HUD ----------
@@ -51,8 +56,17 @@ const RATING_WARN = 3.5;
 const SHAKE_MS = 300;
 const WOBBLE_MS = 450;
 const TIP_FLOAT_MS = 1100;
+const SLAM_MS = 1500;
+const COUNT_UP_MS = 750;
+const STAR_POP_MS = 110; // between stars
+const STAMP_SFX_MS = 750; // matches the receipt stamp's CSS animation delay
+const COIN_TICK_MS = 90;
 // Package cell bar turns red below this condition (heavy: the 4-star cap, passenger: the 3-star cap).
 const PKG_DANGER: Record<PackageKind, number> = { normal: 0, fragile: 35, urgent: 0, heavy: 50, passenger: 40 };
+const PKG_LABEL: Record<PackageKind, L10n> = {
+  normal: S.lbl_fragile, fragile: S.lbl_fragile, urgent: S.lbl_urgent, heavy: S.lbl_heavy, passenger: S.lbl_passenger,
+};
+type Tone = 'good' | 'bad' | 'info' | 'late';
 
 type Part = 'status' | 'order' | 'phone' | 'speed' | 'hint';
 const VISIBLE: Record<GamePhase, Part[]> = {
@@ -79,19 +93,29 @@ const TURN_FB: Record<string, string> = {
   left: '↰', right: '↱', straight: '↑', uturn: '↶', arrive_left: '📍', arrive_right: '📍',
 };
 
-export function createHud(root: HTMLElement): Hud & { hit(points: number): void } {
+export function createHud(root: HTMLElement): Hud & { hit(points: number): void; receiptUntil(): number } {
   const hud = el('div', 'hud', root);
   const flash = el('div', 'hud-flash', hud);
 
   // Status (top-left)
   const status = el('div', 'hud-part hud-status', hud);
+  // Every number and bar gets a small tab label, so nothing on screen is a mystery bar.
+  const labels: [HTMLElement, L10n][] = [];
+  const tag = (parent: HTMLElement, text: L10n) => {
+    const t = el('span', 'tag', parent);
+    labels.push([t, text]);
+    return t;
+  };
   const clockChip = el('div', 'chip chip-clock', status);
+  tag(clockChip, S.lbl_shift);
   pic(ICON + 'timer.svg', '⏱', 'chip-ico', clockChip);
   const clockText = el('span', 'chip-val num', clockChip);
   const moneyChip = el('div', 'chip chip-money', status);
+  tag(moneyChip, S.lbl_cash);
   pic(ICON + 'cash.svg', '💵', 'chip-ico', moneyChip);
   const moneyText = el('span', 'chip-val num', moneyChip);
   const ratingChip = el('div', 'chip chip-rating', status);
+  tag(ratingChip, S.lbl_rating);
   const stars = el('div', 'stars', ratingChip);
   const starEls: HTMLImageElement[] = [];
   for (let i = 0; i < 5; i++) {
@@ -103,9 +127,11 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
   }
   const ratingText = el('span', 'chip-val num', ratingChip);
   const healthChip = el('div', 'chip chip-health', status);
+  tag(healthChip, S.lbl_car);
   pic(ICON + 'health.svg', '🔧', 'chip-ico', healthChip);
   const healthBar = el('div', 'bar', healthChip);
   const healthFill = el('div', 'bar-fill', healthBar);
+  const healthText = el('span', 'chip-pct num', healthChip);
 
   // Order strip (top-centre)
   const order = el('div', 'hud-part hud-order', hud);
@@ -115,14 +141,18 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
   el('span', 'leg-arrow', orderRoute, '→');
   const legDrop = el('span', 'leg leg-drop', orderRoute);
   const tipBox = el('div', 'order-cell order-tip', order);
+  tag(tipBox, S.lbl_tip);
   pic(ICON + 'coin.svg', '🪙', 'cell-ico', tipBox);
   const tipText = el('span', 'cell-val num', tipBox);
   const tipBar = el('div', 'bar bar-thin', tipBox);
   const tipFill = el('div', 'bar-fill', tipBar);
   const multBox = el('div', 'order-cell order-mult', order);
+  tag(multBox, S.lbl_mult);
   pic(ICON + 'multiplier.svg', '🔥', 'cell-ico', multBox);
   const multText = el('span', 'cell-val num', multBox);
   const pkgBox = el('div', 'order-cell order-pkg', order);
+  const pkgTag = el('span', 'tag', pkgBox);
+  let pkgLabel: L10n = S.lbl_fragile;
   const pkgFragile = pic(ICON + 'fragile.svg', '🥚', 'cell-ico pkg-fragile', pkgBox);
   const pkgUrgent = pic(ICON + 'urgent.svg', '⏰', 'cell-ico pkg-urgent', pkgBox);
   const pkgHeavy = pic(ICON + 'heavy.svg', '📦', 'cell-ico pkg-heavy', pkgBox);
@@ -154,6 +184,10 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
   const targetText = el('div', 'target-text', targetRow);
   const targetLabel = el('span', 'target-label', targetText);
   const targetName = el('span', 'target-name', targetText);
+  const lock = el('div', 'phone-lock', turn);
+  const deadScreen = el('div', 'phone-dead', screen);
+  el('div', 'dead-batt', deadScreen);
+  const deadText = el('div', 'dead-text', deadScreen);
   const face = el('div', 'phone-face', screen);
   const faceImg = el('img', 'face-img', face);
   faceImg.alt = '';
@@ -171,14 +205,25 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
   const hintText = el('span', 'hint-text', hint);
   const toasts = el('div', 'hud-toasts', hud);
   const result = el('div', 'hud-result', hud);
+  const slamBox = el('div', 'hud-slam', hud);
 
   const parts: Record<Part, HTMLElement> = { status, order, phone, speed, hint };
 
+  // A line already on screen keeps the language it was spoken in: hide it after a switch instead of showing a
+  // stale Turkish line under an English UI.
+  let staleSub: string | null = null;
   function relabel() {
     hintText.textContent = tx(S.hint_drive);
+    for (const [t, text] of labels) t.textContent = tx(text);
+    pkgTag.textContent = tx(pkgLabel);
+    lock.textContent = `🔒 ${tx(S.premium_locked)}`;
+    deadText.textContent = tx(S.phone_dead);
   }
   relabel();
-  onLangChange(relabel);
+  onLangChange(() => {
+    relabel();
+    staleSub = sub.classList.contains('show') ? subText.textContent : null;
+  });
 
   // ---- change-tracked writes: update() runs every frame, so touch the DOM only when a value changed ----
   const last = new Map<object, string | number | boolean>();
@@ -210,7 +255,6 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
   let cur: ShiftState | null = null;
   let prevRating = 5;
   let prevMult = 1;
-  let prevPkg = 100;
   let prevTipBonus = 0;
   let subKind = '';
   let wobble: Animation | null = null;
@@ -250,6 +294,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
       }
     }
     setFrac(healthFill, s.health / 100);
+    setText(healthText, `${Math.max(0, Math.round(s.health))}%`);
     setClass(healthChip, 'warn', s.health < 40);
     setClass(ratingChip, 'warn', s.rating < RATING_WARN);
   }
@@ -269,6 +314,8 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
       setClass(pkgUrgent, 'show', offer.package === 'urgent');
       setClass(pkgHeavy, 'show', offer.package === 'heavy');
       setClass(pkgPassenger, 'show', offer.package === 'passenger');
+      pkgLabel = PKG_LABEL[offer.package];
+      pkgTag.textContent = tx(pkgLabel);
     }
     setText(legPick, tx(offer.pickup.name));
     setText(legDrop, tx(offer.dropoff.name));
@@ -307,8 +354,11 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
     setClass(turn, 'arrive', sideText !== '');
     setClass(phone, 'glitch', nav.glitch);
     setClass(phone, 'recalc', icon === 'recalc');
+    // Phone Dead twist: the navigator shows nothing; the card goes black with a low battery.
+    setClass(phone, 'dead', s.mods.phoneDead);
+    setClass(turn, 'locked', !!nav.locked);
 
-    let distText = nav.distanceText ?? '';
+    let distText = s.mods.oldMap ? '' : nav.distanceText ?? '';
     if (icon === 'recalc') distText = tx(S.recalculating);
     else if (icon === 'none' && !distText) distText = s.order ? '' : tx(S.no_route);
     setText(dist, distText);
@@ -336,8 +386,10 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
     applyPhase(s);
     const ph = hud.dataset.phase;
 
-    setClass(sub, 'show', v.subtitle !== null);
-    if (v.subtitle) {
+    if (staleSub !== null && !(v.subtitle && sameLine(v.subtitle.text, staleSub))) staleSub = null;
+    const subShown = v.subtitle !== null && staleSub === null;
+    setClass(sub, 'show', subShown);
+    if (v.subtitle && subShown) {
       const who = v.subtitle.speaker;
       setText(subWho, who ? who.label : tx(S.yoldas_prefix));
       const kind = who ? who.kind : 'yoldas';
@@ -367,9 +419,13 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
     prevRating = s.rating;
     prevMult = s.multiplier;
     if (s.order) {
-      prevPkg = s.order.packageHealth;
       prevTipBonus = s.order.tipBonus;
     }
+  }
+
+  // subText holds the rendered line without its *emphasis* markers.
+  function sameLine(raw: string, shown: string): boolean {
+    return raw.replace(/\*/g, '') === shown;
   }
 
   // Lines mark emphasis with *asterisks*: render those words as <em> (text nodes only, no HTML parsing).
@@ -385,50 +441,117 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
 
   // ---- result banner (delivery / cancel), shown while the shift holds on the road ----
 
-  function showResult(kind: 'good' | 'bad' | 'info', title: string, big: string, lines: string[], ms: number) {
+  // A receipt: title, a big amount that counts up, optional star row, detail lines and a rubber stamp.
+  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; stamp: string; ms: number; portrait?: string };
+  let countRaf = 0;
+  let resultEnds = 0; // performance.now() when the receipt goes away; menus wait for it
+  let stampTimer = 0;
+  function showResult(tone: Tone, r: Receipt) {
     result.textContent = '';
-    result.className = `hud-result show result-${kind}`;
-    el('div', 'result-title', result, title);
-    if (big) el('div', 'result-big num', result, big);
-    for (const l of lines) el('div', 'result-line', result, l);
+    result.className = `hud-result show result-${tone}`;
+    if (r.portrait) pic(r.portrait, '', 'result-face', result);
+    el('div', 'result-title', result, r.title);
+    const big = el('div', 'result-big num', result, r.amount > 0 ? `+${money(0)}` : money(0));
+    if (r.stars !== undefined) {
+      const row = el('div', 'result-stars', result);
+      for (let i = 0; i < 5; i++) {
+        const st = el('span', `rstar${i < r.stars ? ' on' : ''}`, row, i < r.stars ? '★' : '☆');
+        st.style.animationDelay = `${250 + i * STAR_POP_MS}ms`;
+      }
+    }
+    for (const l of r.lines) el('div', 'result-line', result, l);
+    el('div', `result-stamp stamp-${tone}`, result, r.stamp);
+    clearTimeout(stampTimer);
+    stampTimer = window.setTimeout(() => playSfx('stamp'), STAMP_SFX_MS);
+    cancelAnimationFrame(countRaf);
+    if (r.amount > 0) {
+      const t0 = performance.now();
+      let lastCoin = 0;
+      const tick = (now: number) => {
+        const k = Math.min((now - t0) / COUNT_UP_MS, 1);
+        big.textContent = `+${money(r.amount * (1 - (1 - k) ** 3))}`;
+        if (now - lastCoin >= COIN_TICK_MS && k < 1) {
+          lastCoin = now;
+          playSfx('coin', 0.5);
+        }
+        if (k < 1) countRaf = requestAnimationFrame(tick);
+      };
+      countRaf = requestAnimationFrame(tick);
+    }
     hud.classList.add('has-result');
     clearTimeout(resultTimer);
-    resultTimer = window.setTimeout(hideResult, ms);
+    resultTimer = window.setTimeout(hideResult, r.ms);
+    resultEnds = performance.now() + r.ms;
   }
 
   function hideResult() {
+    resultEnds = 0;
     clearTimeout(resultTimer);
+    cancelAnimationFrame(countRaf);
     result.classList.remove('show');
     hud.classList.remove('has-result');
+  }
+
+  // A big rubber stamp slammed across the middle of the screen (fake road, smashed package).
+  function slam(text: string, tone: Tone, sub?: string, icon?: string) {
+    slamBox.textContent = '';
+    slamBox.className = `hud-slam slam-${tone}`;
+    if (icon?.includes('/')) pic(icon, '📦', 'slam-ico', slamBox);
+    else if (icon) el('span', 'slam-ico fb', slamBox, icon);
+    el('div', 'slam-text', slamBox, text);
+    playSfx('stamp', 0.7);
+    if (sub) el('div', 'slam-sub', slamBox, sub);
+    slamBox.animate(
+      [
+        { opacity: 0, transform: 'translate(-50%, -50%) rotate(-8deg) scale(2.4)' },
+        { opacity: 1, transform: 'translate(-50%, -50%) rotate(-8deg) scale(0.92)', offset: 0.08 },
+        { opacity: 1, transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', offset: 0.14 },
+        { opacity: 1, transform: 'translate(-50%, -50%) rotate(-8deg) scale(1)', offset: 0.8 },
+        { opacity: 0, transform: 'translate(-50%, -50%) rotate(-8deg) scale(1.05)' },
+      ],
+      { duration: SLAM_MS, easing: 'ease-out', fill: 'both' },
+    );
   }
 
   const ratingLine = (after: number) => `${tx(S.res_rating)} ${prevRating.toFixed(1)} → ${after.toFixed(1)}`;
 
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const starsText = '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars);
     const mult = prevMult > 1 ? ` (×${prevMult.toFixed(1).replace(/\.0$/, '')})` : '';
-    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`, starsText];
+    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`];
+    if (Math.round(r.trustBonus) > 0) lines.push(`${tx(S.res_trust_bonus)} +${money(r.trustBonus)}`);
     if (r.offer.package === 'fragile') {
-      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${Math.round(prevPkg)}%`);
+      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${Math.round(r.condition)}%`);
     } else if (r.offer.package === 'heavy') {
-      lines.push(`${tx(S.res_condition)} ${Math.round(prevPkg)}%`);
+      lines.push(`${tx(S.res_condition)} ${Math.round(r.condition)}%`);
     } else if (r.offer.package === 'passenger') {
-      lines.push(`${tx(S.res_comfort)} ${Math.round(prevPkg)}%`);
+      lines.push(`${tx(S.res_comfort)} ${Math.round(r.condition)}%`);
     }
+    if (r.late && r.lateBy > 0) lines.push(tx(S.res_late_by, { t: mmss(r.lateBy) }));
     if (Math.round(prevTipBonus) !== 0) lines.push(`${tx(S.res_tip_bonus)} ${signedMoney(prevTipBonus)}`);
     if (ftue) lines.push(tx(S.res_ftue));
     else if (cur) lines.push(ratingLine(cur.rating));
-    const title = ftue ? tx(S.hired_title) : r.ruined ? tx(S.toast_ruined) : r.late ? tx(S.res_late) : tx(S.res_delivered);
-    const kind = r.ruined || r.stars <= 2 ? 'bad' : r.stars >= 4 ? 'good' : 'info';
-    showResult(kind, title, `+${money(r.fare + r.tip)}`, lines, ftue ? FTUE_RESULT_MS : RESULT_MS);
+    // Tone, title and stamp all come from the same facts, so a late delivery never reads as a clean one and the
+    // FTUE hire always reads as a win whatever its stars.
+    let tone: Tone, title: L10n, stamp: L10n;
+    if (ftue) [tone, title, stamp] = ['good', S.hired_title, S.hired_stamp];
+    else if (r.ruined) [tone, title, stamp] = ['bad', S.toast_ruined, S.stamp_ruined];
+    else if (r.late) [tone, title, stamp] = ['late', S.res_late, S.stamp_late];
+    else if (r.stars <= 2) [tone, title, stamp] = ['bad', S.res_delivered, S.stamp_meh];
+    else [tone, title, stamp] = [r.stars >= 4 ? 'good' : 'info', S.res_delivered, S.stamp_delivered];
+    // customerPortrait is being added on the gameplay side; read it optionally until then.
+    const face = (r as DeliveryResult & { customerPortrait?: string }).customerPortrait;
+    showResult(tone, {
+      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, stamp: tx(stamp), ms: ftue ? FTUE_RESULT_MS : RESULT_MS,
+      portrait: face ? `ui/customers/${face}_${r.stars <= 2 ? 'angry' : 'happy'}.png` : undefined,
+    });
   }
 
   function cancelledBanner() {
     const lines = [tx(S.res_cancel_body)];
     if (cur) lines.push(ratingLine(cur.rating));
     if (prevMult > 1) lines.push(tx(S.toast_mult_lost));
-    showResult('bad', tx(S.toast_cancelled), money(0), lines, RESULT_MS);
+    showResult('bad', { title: tx(S.toast_cancelled), amount: 0, lines, stamp: tx(S.stamp_cancelled), ms: RESULT_MS });
   }
 
   function hit(points: number) {
@@ -549,9 +672,11 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
         }
         break;
       }
-      case 'packageRuined':
-        toast(tx(S.toast_ruined), { icon: 'fragile.svg', kind: 'bad' });
+      case 'packageRuined': {
+        const item = cur?.order?.offer.item;
+        slam(tx(S.stamp_smashed), 'bad', item ? tx(item.name) : tx(S.toast_ruined), item?.icon);
         break;
+      }
       case 'multiplier':
         if (e.delta > 0) {
           pulse(multBox, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 450);
@@ -578,6 +703,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
         break; // 'repair': the mechanic prompt shows the spending
       case 'fakeRoadHit':
         flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
+        slam(tx(S.stamp_not_road), 'bad');
         break;
       case 'phase':
         if (e.phase === 'shiftEnd' || e.phase === 'continue' || e.phase === 'title' || e.phase === 'free') {
@@ -591,5 +717,8 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void 
     }
   }
 
-  return { update, event, hit };
+  // Tap the receipt to skip it (the next menu is waiting on it).
+  result.addEventListener('pointerdown', hideResult);
+
+  return { update, event, hit, receiptUntil: () => resultEnds };
 }

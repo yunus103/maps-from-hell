@@ -7,7 +7,7 @@ import { audioParams } from './audio';
 import { lightParams } from './lighting';
 import { postParams } from './post';
 
-const STORAGE_KEY = 'mfh.tuning.v6';
+const STORAGE_KEY = 'mfh.tuning.v7';
 
 type Params = Record<string, number | string | boolean>;
 const sections: Record<string, Params> = {

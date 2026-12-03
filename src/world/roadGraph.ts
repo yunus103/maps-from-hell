@@ -1,7 +1,8 @@
 import type { EdgeId, NodeId, Place, RoadEdge, RoadGraph, RoadNode, RoadPos, Turn } from '../game/types';
-import { FTUE, PLACES, RAMP_SEG, SIDEWALK, SPAWN, XS, ZS, fakeBlocker, isOpen, nodeId, streetWidth, type Seg } from './district';
+import { FTUE, PLACES, RAMP_SEG, SIDEWALK, SPAWN, TRAP_CANDIDATES, XS, ZS, isOpen, nodeId, streetWidth, type Seg } from './district';
 
-export function createRoadGraph(): RoadGraph {
+// Every edge starts open; traps.reroll() sets the fakes and then calls refresh() to redo the true-route distances.
+export function createRoadGraph(): RoadGraph & { refresh(): void } {
   const nodes: RoadNode[] = [];
   for (let j = 0; j < ZS.length; j++) {
     for (let i = 0; i < XS.length; i++) {
@@ -16,13 +17,12 @@ export function createRoadGraph(): RoadGraph {
     const [ai, aj, bi, bj] = seg.dir === 'h' ? [seg.i, seg.j, seg.i + 1, seg.j] : [seg.i, seg.j, seg.i, seg.j + 1];
     const a = nodes[nodeId(ai, aj)];
     const b = nodes[nodeId(bi, bj)];
-    const blocker = fakeBlocker(seg);
     const e: RoadEdge = {
       id: edges.length,
       a: a.id,
       b: b.id,
-      fake: blocker !== null,
-      blocker,
+      fake: false,
+      blocker: null,
       blockerX: (a.x + b.x) / 2,
       blockerZ: (a.z + b.z) / 2,
       width: streetWidth(seg.dir === 'h' ? a.z : a.x),
@@ -40,13 +40,17 @@ export function createRoadGraph(): RoadGraph {
   const other = (edge: EdgeId, node: NodeId) => (edges[edge].a === node ? edges[edge].b : edges[edge].a);
   const horizontal = (e: RoadEdge) => nodes[e.a].z === nodes[e.b].z;
 
-  // All-pairs shortest paths over true (non-fake) edges; 25 nodes, so Floyd-Warshall at build time is trivial.
+  // All-pairs shortest paths over true (non-fake) edges; 25 nodes, so Floyd-Warshall per layout is trivial.
   const n = nodes.length;
-  const D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, k) => (i === k ? 0 : Infinity)));
-  for (const e of edges) if (!e.fake) D[e.a][e.b] = D[e.b][e.a] = e.length;
-  for (let k = 0; k < n; k++)
-    for (let i = 0; i < n; i++)
-      for (let j = 0; j < n; j++) if (D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j];
+  let D: number[][] = [];
+  function refresh() {
+    D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, k) => (i === k ? 0 : Infinity)));
+    for (const e of edges) if (!e.fake) D[e.a][e.b] = D[e.b][e.a] = e.length;
+    for (let k = 0; k < n; k++)
+      for (let i = 0; i < n; i++)
+        for (let j = 0; j < n; j++) if (D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j];
+  }
+  refresh();
 
   const places: Place[] = PLACES.map((p, id) => {
     const edge = edges[edgeOf(p.seg)];
@@ -64,6 +68,7 @@ export function createRoadGraph(): RoadGraph {
   }
 
   return {
+    refresh,
     nodes,
     edges,
     places,
@@ -139,7 +144,7 @@ export function findEdge(graph: RoadGraph, seg: Seg): RoadEdge {
 
 export const isRampEdge = (graph: RoadGraph, e: RoadEdge) => findEdge(graph, RAMP_SEG).id === e.id;
 
-// Streets agents may use: no fake streets (they end in a blocker) and not the ramp.
+// Streets agents may use in the current layout: no fake streets (they end in a blocker) and not the ramp.
 export function agentEdges(graph: RoadGraph): boolean[] {
   const ramp = findEdge(graph, RAMP_SEG).id;
   return graph.edges.map((e) => !e.fake && e.id !== ramp);
@@ -150,4 +155,9 @@ export const isHorizontal = (graph: RoadGraph, e: RoadEdge) => graph.nodes[e.a].
 // Half size of node `n`'s junction box along the edge's axis.
 export function nodeHalfAlong(graph: RoadGraph, e: RoadEdge, n: NodeId): number {
   return isHorizontal(graph, e) ? graph.nodes[n].halfX : graph.nodes[n].halfZ;
+}
+
+// Edges that may be fake in some layout: build-time placement (parked cars) keeps clear of all their blockers.
+export function trapEdgeIds(graph: RoadGraph): Set<number> {
+  return new Set(TRAP_CANDIDATES.map((c) => findEdge(graph, c.seg).id));
 }

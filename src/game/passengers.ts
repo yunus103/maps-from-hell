@@ -8,6 +8,7 @@ import type {
   NavCommand,
   NavEvent,
   NodeId,
+  OrderTwist,
   PassengerDirector,
   PassengerId,
   PassengerView,
@@ -52,6 +53,10 @@ const REACT_MAX = 0.3;
 const REACT_DECAY = 0.04; // per s back toward 0
 const FIGURE_OUT = 3; // m from the place zone to the sidewalk
 const CRASH_TTL = 4; // s a crash line may wait out nav lines: chaos is when it should land
+const LINE_COOLDOWN = 30; // s before the same passenger line may play again
+// Twists
+const PHONE_DEAD_HONESTY = 0.85; // the passenger navigates the whole order: mostly right
+const SARMA_HONESTY = 0.35; // teyze with sarma knows ONE real shortcut; the rest is confidence
 
 type LineKey =
   | 'greet' | 'left' | 'right' | 'straight' | 'shortcut' | 'wrong' | 'agree' | 'toldYou' | 'smug' | 'sorry'
@@ -372,6 +377,13 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
   },
 };
 
+// Twist lines in both languages; the tourist gets the English one either way.
+const TWIST_GREET: Record<'sarma' | 'phone_dead', L10n> = {
+  sarma: t('I brought sarma. And I know a shortcut. *One.* Listen when I say it.', 'Sarma getirdim. Bir de kestirme biliyorum. *Bir tane.* Dediğimde dinle.'),
+  phone_dead: t("Your phone died? Fine. I'll navigate. I was born here.", 'Telefonun mu öldü? Tamam, ben tarif ederim. Ben burada doğdum.'),
+};
+const SARMA_CALL: L10n = t('This is it! The shortcut! Trust the sarma!', 'İşte bu! Kestirme bu! Sarmaya güven!');
+
 const RETORTS: { text: L10n; mood: Mood; emoji: string }[] = [
   { text: t('Ignore the passenger. I am the navigator.', 'Yolcuyu dinleme. Navigasyon benim.'), mood: 'offended', emoji: '🙄📍' },
   { text: t('Passengers are not GPS certified.', 'Yolcuların GPS sertifikası yok.'), mood: 'annoyed', emoji: '🚫🛰️' },
@@ -387,6 +399,8 @@ interface Ride {
   id: PassengerId;
   def: PassengerDef;
   aboard: boolean;
+  twist: OrderTwist | undefined;
+  shortcutLeft: boolean; // sarma: the one real shortcut is still to come
   tipDelta: number;
   react: number; // recent reactions, REACT_MIN..REACT_MAX, decays to 0
   driftAcc: number; // ₺ not yet applied
@@ -432,13 +446,30 @@ export function createPassengers(
   let fastT = 0;
   let slowT = 0;
   let chatterT = CHATTER_MIN;
+  let clock = 0;
+  const spokenAt = new Map<L10n, number>(); // no line twice within LINE_COOLDOWN
+  const lastOf = new Map<string, L10n>(); // and never the same pick twice in a row per pool
   const pub: PassengerView = { id: 'teyze', name: TEYZE, icon: '', aboard: false, mood: 1, wants: null, tipDelta: 0 };
+
+  // A line from the pool not heard recently; null when every one is still fresh in the player's ears (critical lines
+  // fall back to the least recent).
+  function pickFresh(key: string, lines: L10n[], critical = false): L10n | null {
+    const ok = lines.filter((l) => l !== lastOf.get(key) && clock - (spokenAt.get(l) ?? -Infinity) > LINE_COOLDOWN);
+    let l: L10n | null = ok.length ? pickRand(ok) : null;
+    if (!l && critical && lines.length) l = lines.reduce((a, b) => ((spokenAt.get(a) ?? -Infinity) <= (spokenAt.get(b) ?? -Infinity) ? a : b));
+    if (!l) return null;
+    spokenAt.set(l, clock);
+    lastOf.set(key, l);
+    return l;
+  }
+
+  const ownLang = (l: L10n): L10n => (ride?.def.speaker.lang === 'en' ? { en: l.en, tr: l.en } : l);
 
   function speak(key: LineKey, critical = false, ttl?: number): boolean {
     if (!ride) return false;
-    const lines = ride.def.lines[key];
-    if (!lines.length) return false;
-    voice.sayText(pickRand(lines), { speaker: ride.def.speaker, priority: 'react', critical, ttl });
+    const l = pickFresh(key, ride.def.lines[key], critical);
+    if (!l) return false;
+    voice.sayText(l, { speaker: ride.def.speaker, priority: 'react', critical, ttl });
     talkCd = TALK_GAP;
     return true;
   }
@@ -478,7 +509,9 @@ export function createPassengers(
     const none: Call = { node: n, entry, exit: -1, turn: 'straight', good: false, costs: new Map(), bestCost: 0, text: null, spoken: true, heard: false, reached: false };
     call = none;
     const exits = graph.nodes[n].edges.filter((x) => x !== entry);
-    if (exits.length < 2 || rand() >= ride.def.callChance) return;
+    const phoneDead = ride.twist === 'phone_dead';
+    const sarmaNow = ride.twist === 'sarma' && ride.shortcutLeft && (c.isLie || c.detour === true);
+    if (exits.length < 2 || (!phoneDead && !sarmaNow && rand() >= ride.def.callChance)) return;
 
     const costs = new Map<EdgeId, number>();
     let bestCost = Infinity;
@@ -492,8 +525,9 @@ export function createPassengers(
     const fakes = exits.filter((x) => graph.edges[x].fake);
     const detours = exits.filter((x) => !graph.edges[x].fake && costs.get(x)! > bestCost + TIE);
 
+    const honesty = phoneDead ? Math.max(PHONE_DEAD_HONESTY, ride.def.honesty) : ride.twist === 'sarma' ? SARMA_HONESTY : ride.def.honesty;
     let exit: EdgeId;
-    if (rand() < ride.def.honesty) exit = pickRand(best);
+    if (sarmaNow || rand() < honesty) exit = pickRand(best);
     else if (fakes.length && (rand() < FAKE_LIE_SHARE || !detours.length)) exit = pickRand(fakes);
     else if (detours.length) exit = pickRand(detours);
     else exit = pickRand(best); // nowhere wrong to send you: an honest call after all
@@ -501,14 +535,20 @@ export function createPassengers(
     const turn = graph.turn(graph.other(entry, n), n, graph.other(exit, n));
     if (turn === 'uturn') return;
 
-    // Swap-L/R updates never touch passengers: compare with what YOLDAŞ actually said.
-    if (turn === c.said) {
+    // Swap-L/R updates never touch passengers: compare with what YOLDAŞ actually said (nothing, with a dead phone).
+    if (turn === c.said && !phoneDead) {
       if (rand() < AGREE_LINE) speak('agree');
       return;
     }
     const dir = pickRand(ride.def.lines[turn]);
-    const tell = good ? (rand() < TELL_SHORTCUT ? 'shortcut' : null) : rand() < TELL_1987 ? 'wrong' : null;
-    const tail = tell ? pickRand(ride.def.lines[tell]) : null;
+    let tail: L10n | null;
+    if (sarmaNow) {
+      ride.shortcutLeft = false;
+      tail = SARMA_CALL;
+    } else {
+      const tell = good ? (rand() < TELL_SHORTCUT ? 'shortcut' : null) : rand() < TELL_1987 ? 'wrong' : null;
+      tail = tell ? pickFresh(tell, ride.def.lines[tell]) : null;
+    }
     const text = tail ? { en: `${dir.en} ${tail.en}`, tr: `${dir.tr} ${tail.tr}` } : dir;
     call = { node: n, entry, exit, turn, good, costs, bestCost, text, spoken: false, heard: false, reached: false };
   }
@@ -595,7 +635,8 @@ export function createPassengers(
     chatterT -= dt;
     if (chatterT <= 0) {
       chatterT = CHATTER_MIN + rand() * CHATTER_RANGE;
-      voice.sayText(pickRand(r.def.lines.chatter), { speaker: r.def.speaker, priority: 'chatter' });
+      const l = pickFresh('chatter', r.def.lines.chatter);
+      if (l) voice.sayText(l, { speaker: r.def.speaker, priority: 'chatter' });
     }
   }
 
@@ -630,7 +671,10 @@ export function createPassengers(
       }
       if (!ride || ride.orderId !== order.offer.id) {
         reset();
-        ride = { orderId: order.offer.id, id: pid, def: PASSENGERS[pid], aboard: false, tipDelta: 0, react: 0, driftAcc: 0 };
+        ride = {
+          orderId: order.offer.id, id: pid, def: PASSENGERS[pid], aboard: false, twist: order.offer.twist, shortcutLeft: true,
+          tipDelta: 0, react: 0, driftAcc: 0,
+        };
       }
       const r = ride;
       r.aboard = order.phase === 'toDropoff';
@@ -640,6 +684,7 @@ export function createPassengers(
       else showFigure(order.offer.pickup, r.def.color);
       figure.update(dt);
       if (phase !== 'driving') return;
+      clock += dt;
 
       talkCd -= dt;
       driftCd -= dt;
@@ -666,7 +711,11 @@ export function createPassengers(
       if (e.type === 'pickedUp') {
         ride.aboard = true;
         chatterT = CHATTER_MIN + rand() * CHATTER_RANGE;
-        speak('greet', true);
+        const twist = ride.twist;
+        if (twist === 'sarma' || twist === 'phone_dead') {
+          voice.sayText(ownLang(TWIST_GREET[twist]), { speaker: ride.def.speaker, priority: 'react', critical: true });
+          talkCd = TALK_GAP;
+        } else speak('greet', true);
       } else if (e.type === 'delivered' && e.result.offer.item.passenger) {
         speak(e.result.stars >= 3 && ride.tipDelta >= 0 ? 'byeGood' : 'byeBad', true);
         call = null;
@@ -681,7 +730,7 @@ export function createPassengers(
       if (!ride) return null;
       pub.id = ride.id;
       pub.name = ride.def.name;
-      pub.icon = `ui/people/${ride.id}.png`;
+      pub.icon = `ui/passengers/${ride.id}_neutral.png`;
       pub.aboard = ride.aboard;
       pub.mood = Math.min(1, Math.max(0, 0.75 * (comfort / 100) + 0.15 + ride.react));
       pub.wants = ride.aboard && call && call.exit >= 0 && call.heard ? call.turn : null;

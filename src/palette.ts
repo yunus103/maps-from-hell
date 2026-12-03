@@ -44,6 +44,14 @@ export const PALETTE = {
   blue: 0x2f62a0,
   yellow: 0xe2b231,
   orange: 0xd9702e,
+  // Trap set pieces (world/blockers.ts).
+  water: 0x2f6f86,
+  sky: 0x9cc8e0,
+  hedge: 0x557d3b,
+  dirt: 0x6e5641,
+  tea: 0xa3381c,
+  patch: 0x423f3d, // asphalt repairs and cracks
+  patchLight: 0x5f5a55,
 };
 
 export type Swatch = keyof typeof PALETTE;

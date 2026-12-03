@@ -16,6 +16,9 @@ function moodFace(m: number): string {
   return m >= 0.75 ? '😄' : m >= 0.5 ? '🙂' : m >= 0.3 ? '😐' : m >= 0.15 ? '😠' : '🤬';
 }
 
+type Portrait = 'happy' | 'neutral' | 'annoyed';
+const portraitFor = (m: number): Portrait => (m >= 0.6 ? 'happy' : m >= 0.3 ? 'neutral' : 'annoyed');
+
 // Restart a one-shot CSS animation class.
 function kick(e: HTMLElement, cls: string) {
   e.classList.remove(cls);
@@ -51,6 +54,14 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
   let waiting = false;
   let mood = -1;
   let face01 = '';
+  let portrait: Portrait | null = null;
+
+  // pic() swaps a missing portrait for an emoji span, so clear the whole box, not just the last <img>.
+  function setPortrait(pid: PassengerId, p: Portrait) {
+    portrait = p;
+    faceBox.replaceChildren();
+    pic(`ui/passengers/${pid}_${p}.png`, PASSENGERS[pid].emoji, 'pcard-face', faceBox);
+  }
   let tip = NaN;
   let want: Turn | null = null;
 
@@ -65,9 +76,7 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
     id = v.id;
     lang = getLang();
     const def = PASSENGERS[v.id];
-    // pic() swaps a missing portrait for an emoji span, so clear the whole box, not just the last <img>.
-    faceBox.replaceChildren();
-    pic(v.icon, def.emoji, 'pcard-face', faceBox);
+    setPortrait(v.id, portraitFor(v.mood));
     faceBox.style.setProperty('--tint', `#${def.color.toString(16).padStart(6, '0')}`);
     name.textContent = tx(def.name);
     tag.textContent = tx(def.tagline);
@@ -93,6 +102,8 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
         moodFill.style.setProperty('--v', mood.toFixed(3));
         const f = moodFace(mood);
         if (f !== face01) moodIco.textContent = face01 = f;
+        const p = portraitFor(mood);
+        if (p !== portrait) setPortrait(v.id, p);
       }
       if (v.tipDelta !== tip) {
         if (!Number.isNaN(tip)) kick(faceBox, v.tipDelta > tip ? 'bounce' : 'shake');

@@ -1,0 +1,117 @@
+// Generates missing voice clips with ElevenLabs TTS and rewrites public/audio/voice/manifest.json.
+// Idempotent and resumable: a clip is a file named by the hash of (speaker, lang, spoken text), so finished
+// clips are skipped and edited lines simply become new missing clips.
+//
+//   node --env-file=.env tools/audio/gen-voice.mjs --dry              counts per tier, nothing generated
+//   node --env-file=.env tools/audio/gen-voice.mjs --tier 2 --limit 50
+//   options: --tier N (highest tier to generate), --limit N (clips), --headroom 0.2 (share of the monthly
+//            quota left untouched), --manifest (only rebuild the manifest), --prune (delete clips no line uses)
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { TIERS, collect } from './collect.mjs';
+import { CONFIG, PUBLIC_AUDIO, api, arg, clipHash, duration, quota } from './lib.mjs';
+
+const VOICE_DIR = resolve(PUBLIC_AUDIO, 'voice');
+const MANIFEST = resolve(VOICE_DIR, 'manifest.json');
+const fileOf = (it) => resolve(VOICE_DIR, it.lang, it.speaker, `${it.hash}.mp3`);
+
+function requestText(it) {
+  const sp = CONFIG.speakers[it.speaker];
+  const tag = sp.moodTags && it.mood ? CONFIG.moodTags[it.mood] : undefined;
+  return tag ? `${tag} ${it.text}` : it.text;
+}
+
+async function tts(it) {
+  const sp = CONFIG.speakers[it.speaker];
+  const body = {
+    text: requestText(it),
+    model_id: CONFIG.model,
+    language_code: it.lang,
+    voice_settings: { stability: it.hesitant ? Math.min(sp.stability, 0.3) : sp.stability, similarity_boost: sp.similarity },
+  };
+  const r = await api(`/v1/text-to-speech/${sp.voice}?output_format=${CONFIG.format}`, { method: 'POST', body: JSON.stringify(body) });
+  return Buffer.from(await r.arrayBuffer());
+}
+
+function writeManifest(items, labels) {
+  const old = existsSync(MANIFEST) ? JSON.parse(readFileSync(MANIFEST, 'utf8')) : {};
+  const clips = {};
+  let n = 0;
+  for (const it of items) {
+    const f = fileOf(it);
+    if (!existsSync(f)) continue;
+    const prev = old.clips?.[it.lang]?.[it.speaker]?.[it.hash];
+    ((clips[it.lang] ??= {})[it.speaker] ??= {})[it.hash] = prev ?? duration(f);
+    n++;
+  }
+  writeFileSync(MANIFEST, JSON.stringify({ version: 1, labels, clips }) + '\n');
+  return n;
+}
+
+function orphans(items) {
+  const used = new Set(items.map(fileOf));
+  const out = [];
+  const langDir = (l) => resolve(VOICE_DIR, l);
+  if (!existsSync(VOICE_DIR)) return out;
+  for (const l of readdirSync(VOICE_DIR).filter((d) => !d.includes('.')))
+    for (const s of readdirSync(langDir(l)))
+      for (const f of readdirSync(resolve(langDir(l), s))) {
+        const p = resolve(langDir(l), s, f);
+        if (!used.has(p)) out.push(p);
+      }
+  return out;
+}
+
+const { items, labels } = await collect();
+for (const it of items) it.hash = clipHash(it.speaker, it.lang, it.text);
+const missing = items.filter((it) => !existsSync(fileOf(it)));
+
+console.log('tier | lines | missing | chars missing');
+for (const t of Object.keys(TIERS)) {
+  const all = items.filter((it) => it.tier === +t);
+  const miss = missing.filter((it) => it.tier === +t);
+  console.log(`${t} ${TIERS[t].padEnd(44)} ${String(all.length).padStart(5)} ${String(miss.length).padStart(7)} ${String(miss.reduce((s, it) => s + requestText(it).length, 0)).padStart(7)}`);
+}
+
+if (arg('prune')) for (const f of orphans(items)) rmSync(f);
+if (arg('dry') || arg('manifest')) {
+  if (arg('manifest')) console.log(`manifest: ${writeManifest(items, labels)} clips`);
+  process.exit(0);
+}
+
+const maxTier = +arg('tier', 5);
+const limit = +arg('limit', Infinity);
+const headroom = +arg('headroom', 0.2);
+const q = await quota();
+let budget = q.left - Math.ceil(q.limit * headroom);
+console.log(`quota: ${q.used}/${q.limit} used, budget this run ${budget} chars`);
+
+let done = 0;
+let spent = 0;
+for (const it of missing.filter((it) => it.tier <= maxTier)) {
+  if (done >= limit) break;
+  const cost = requestText(it).length;
+  if (cost > budget) {
+    console.log('budget reached, stopping');
+    break;
+  }
+  try {
+    const buf = await tts(it);
+    mkdirSync(resolve(VOICE_DIR, it.lang, it.speaker), { recursive: true });
+    writeFileSync(fileOf(it), buf);
+  } catch (e) {
+    console.error(`failed [${it.speaker}] ${it.text}: ${e.message}`);
+    if (/quota|401|402/.test(e.message)) break;
+    continue;
+  }
+  budget -= cost;
+  spent += cost;
+  done++;
+  if (done % 25 === 0) {
+    writeManifest(items, labels);
+    console.log(`${done} clips, ${spent} chars`);
+  }
+}
+console.log(`generated ${done} clips, ${spent} chars; manifest: ${writeManifest(items, labels)} clips`);
+const after = await quota();
+console.log(`quota now: ${after.used}/${after.limit} (${after.left} left)`);

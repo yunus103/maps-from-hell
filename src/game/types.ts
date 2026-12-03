@@ -7,8 +7,15 @@ export type L10n = { en: string; tr: string };
 
 export type NodeId = number; // j * cols + i (i = x index, j = z index)
 export type EdgeId = number;
-export type BlockerKind = 'wall' | 'stairs' | 'bollards';
+export type BlockerKind = 'wall' | 'stairs' | 'bollards' | 'mural' | 'quay' | 'mosque' | 'teagarden' | 'market' | 'pit' | 'parking'; // world owns this union; extend freely with new trap set pieces
 export type Turn = 'left' | 'right' | 'straight' | 'uturn';
+
+// Per-shift fake streets. reroll() picks this layout's fakes from the candidate pool and rewrites every edge's
+// fake/blocker/blockerX/blockerZ in place, shows/hides the set pieces and enables/disables their colliders.
+// Same seed → same layout (Daily Route). Edge ids and the open-road topology never change.
+export interface Traps {
+  reroll(seed: number): void;
+}
 
 export interface RoadNode {
   id: NodeId;
@@ -114,11 +121,30 @@ export type LineId =
   | 're_ignore_1' | 're_ignore_2' | 're_dodged' | 're_combo' | 're_late' | 're_cancel' | 're_cake_ruined'
   | 're_tip' | 're_five_star' | 're_two_star' | 're_one_star' | 're_suspended' | 're_towed' | 're_dead_end' | 're_drift_3'
   | 're_picked_up' // param {name}
+  | 're_crash_sorry' | 're_crash_count' // crash ladder (lines.ts crashLine); count: param {n}
+  | 're_fake_own' | 're_fake_again' // fake road found without being sent there / the same one again
+  | 're_mem_right' | 're_mem_wrong' // "last time you didn't trust me here…"
+  | 're_detour_skip' | 're_honesty_over' | 're_premium_over' | 're_insured'
+  | 're_addr_change' | 're_chain' | 're_phone_dead' | 're_phone_back' // order twists
+  | 'ad_sponsor' // param {name}
+  | 'conf_left' | 'conf_right' | 'conf_straight' // Confidence Meter, param {p}
+  | 'crowd_left' | 'crowd_right' | 'crowd_straight' // Crowdsourced Routes
+  | 'tz_left' | 'tz_right' | 'tz_straight' // Teyze Voice Pack
+  | 'old_left' | 'old_right' | 'old_straight' // 1987 Map
+  | 'mrg_left' | 'mrg_right' | 'mrg_straight' // Merge Update, persona 'b'
+  | 'prem_locked' // Premium Trial nag
+  // Fake-road hit per blocker kind: _mine = YOLDAŞ sent the car in (its fault), _own = the driver found it alone
+  | 'fk_mural_mine' | 'fk_mural_own' | 'fk_quay_mine' | 'fk_quay_own' | 'fk_mosque_mine' | 'fk_mosque_own'
+  | 'fk_teagarden_mine' | 'fk_teagarden_own' | 'fk_market_mine' | 'fk_market_own' | 'fk_pit_mine' | 'fk_pit_own'
+  | 'fk_parking_mine' | 'fk_parking_own'
   | 'ftue_1' | 'ftue_2' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
   | 'shift_start' | 'shift_board' | 'shift_update' | 'shift_evening' | 'shift_end'
   | 'ad_kebab' | 'ad_premium'
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
-  | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic';
+  | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic' // speedrun/passenger/traffic: cut, unused
+  | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge';
+
+export type Persona = 'a' | 'b'; // Merge Update: two YOLDAŞ voices; 'a' is the usual one
 
 export type SayPriority = 'nav' | 'react' | 'chatter';
 
@@ -127,6 +153,7 @@ export interface SayOptions {
   params?: Record<string, string | number>;
   hesitant?: boolean; // slower, lower rate (tell)
   ttl?: number; // s a minor queued line survives, nav cuts included (default: the next nav line or STALE_REACT drops it)
+  persona?: Persona; // Merge Update: which of the two YOLDAŞ voices says it (absent = 'a')
 }
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
@@ -182,6 +209,7 @@ export interface NavCommand {
   isLie: boolean; // meantEdge is not the true best exit
   tell: TellKind | null;
   arriveSide: 'left' | 'right' | null;
+  detour?: boolean; // honest but slower "safe" route: not a lie, but not the shortest either
 }
 
 export interface NavView {
@@ -189,6 +217,7 @@ export interface NavView {
   distance: number | null; // metres to the node (or place); null = hide
   distanceText: string | null; // formatted; "237.4 m" for the precise tell; null when hidden
   glitch: boolean; // icon glitch tell is playing
+  locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
   target: TargetKind | null;
 }
 
@@ -196,13 +225,15 @@ export interface NavScript {
   firstLine?: LineId; // replaces the line of the first command after setScript
   forced?: { node: NodeId; exit: EdgeId; line: LineId }; // one-shot scripted lie, no tell
   fakeHitLine?: LineId; // replaces re_crash_mine on the next fake-road hit
+  via?: Place; // Sponsored Route: route past this place first (lies stay random)
+  viaLine?: LineId; // said when passing `via`, param {name}
 }
 
 export type NavEvent =
   | { type: 'command'; command: NavCommand }
-  | { type: 'decision'; outcome: DecisionOutcome; node: NodeId }
+  | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; detour?: boolean } // detour: the command was a safe detour
   | { type: 'recalc' }
-  | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean } // first = not yet discovered this shift
+  | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean; followed: boolean } // first = not yet discovered this shift; followed = YOLDAŞ sent the car in
   | { type: 'told'; command: NavCommand }; // the command's line was handed to the voice
 
 export interface Navigator {
@@ -212,6 +243,7 @@ export interface Navigator {
   setScript(s: NavScript | null): void;
   reset(): void; // new shift: forget discovered fake roads and state
   relocate(): void; // car was teleported (R reset): re-route from wherever it lands
+  setSeed(seed: number | null): void; // Daily Route: seeded lies/tells; null = Math.random
   update(dt: number, car: CarSample): NavEvent[];
   view(): NavView;
 }
@@ -220,6 +252,9 @@ export interface Navigator {
 
 export type PackageKind = 'normal' | 'fragile' | 'urgent' | 'heavy' | 'passenger';
 export type PassengerId = 'teyze' | 'abi' | 'plaza' | 'tourist' | 'grandpa' | 'bride' | 'student';
+// Hidden order surprises (rolled when an order starts): ex = the dropoff changes mid-route; chain = at the dropoff the
+// package goes back to the shop; sarma = teyze knows ONE real shortcut; phone_dead = YOLDAŞ dies, the passenger navigates.
+export type OrderTwist = 'ex' | 'chain' | 'sarma' | 'phone_dead';
 
 export interface ItemDef {
   id: string;
@@ -245,7 +280,11 @@ export interface OrderOffer {
   tipMax: number;
   customer?: L10n; // who ordered (shown on the ticket); for passengers, the passenger's name
   note?: L10n; // flavour note: "Ring twice, the dog is asleep"
+  twist?: OrderTwist;
+  customerPortrait?: CustomerPortrait; // shop orders only; passengers have their own portraits
 }
+
+export type CustomerPortrait = 'aunt' | 'uncle' | 'woman' | 'office' | 'kid'; // ui/customers/<p>_{happy,angry}.png
 
 export interface ActiveOrder {
   offer: OrderOffer;
@@ -254,20 +293,26 @@ export interface ActiveOrder {
   tipNow: number; // current tip before multiplier
   packageHealth: number; // 0..100 condition: fragile health, heavy box condition, passenger comfort; 100 otherwise
   tipBonus: number; // ₺ added after the multiplier at delivery (passenger reactions); may be negative, final tip clamps at 0
+  twistDone?: boolean; // the order's twist has happened
+  insured?: boolean; // YOLDAŞ Insurance capped a hit from a fake street it sent the car into
 }
 
 export interface DeliveryResult {
   offer: OrderOffer;
-  stars: number; // 1..5
-  fare: number;
-  tip: number; // tipNow × multiplier × tipMul
+  stars: number; // 1..5: the worse of time and condition (passenger mood moves it ±1)
+  fare: number; // baseFare + trustBonus (0 if ruined)
+  tip: number; // tipNow × condition share × multiplier × tipMul + tipBonus
   ruined: boolean;
   late: boolean;
+  condition: number; // 0..100 packageHealth at the door (100 for normal/urgent)
+  trustBonus: number; // ₺ of the fare paid by the compliance multiplier
+  lateBy: number; // s past expectedTime, 0 when on time
+  customerPortrait?: CustomerPortrait; // = offer.customerPortrait: UI shows <p>_happy (≥ 4★) / <p>_angry
 }
 
 export type UpdateId =
-  | 'reverse_lr' | 'sponsored' | 'silent' | 'honesty' | 'rhyme' | 'beta_voice' | 'ai' | 'speedrun' | 'offline'
-  | 'drift_analytics' | 'passenger_rating' | 'live_traffic';
+  | 'reverse_lr' | 'sponsored' | 'silent' | 'honesty' | 'rhyme' | 'beta_voice' | 'ai' | 'offline' | 'drift_analytics'
+  | 'confidence' | 'crowdsourced' | 'premium' | 'teyze_voice' | 'merge';
 
 export interface ShiftModifiers {
   tipMul: number;
@@ -275,7 +320,6 @@ export interface ShiftModifiers {
   tellChanceMul: number;
   multiplierGainMul: number;
   timeBudgetMul: number;
-  adIncome: number; // money per delivery
   callDistance: number; // m before the node at which a command is spoken
   swapLeftRight: boolean;
   silent: boolean;
@@ -283,6 +327,15 @@ export interface ShiftModifiers {
   rude: boolean;
   betaVoice: boolean;
   hideDistance: boolean;
+  honest: boolean; // Honesty Patch: no lies (one delivery)
+  sponsored: boolean; // orders detour past a sponsor shop
+  oldMap: boolean; // 1987 Map: old street names, more fake-street lies
+  confidence: boolean; // lines state a (lying) % certainty
+  crowd: boolean; // some directions are user comments
+  premium: boolean; // perfect for a while, then some directions locked
+  teyzeVoice: boolean; // landmark directions
+  merge: boolean; // two personas alternate, one of them lies
+  phoneDead: boolean; // per order (phone_dead twist): YOLDAŞ is silent and shows nothing
   driftCashMul: number; // × ₺ paid per banked drift point
   passengerMul: number; // × passenger tip reactions (both ways); > 1 also makes passenger offers likelier
   trafficMul: number; // × ambient traffic density
@@ -294,7 +347,6 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   tellChanceMul: 1,
   multiplierGainMul: 1,
   timeBudgetMul: 1,
-  adIncome: 0,
   callDistance: 40,
   swapLeftRight: false,
   silent: false,
@@ -302,6 +354,15 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   rude: false,
   betaVoice: false,
   hideDistance: false,
+  honest: false,
+  sponsored: false,
+  oldMap: false,
+  confidence: false,
+  crowd: false,
+  premium: false,
+  teyzeVoice: false,
+  merge: false,
+  phoneDead: false,
   driftCashMul: 1,
   passengerMul: 1,
   trafficMul: 1,
@@ -313,7 +374,8 @@ export interface UpdateDef {
   desc: L10n; // effect, one short line, e.g. "Left and right swapped. ×2 tips"
   card: string; // 'ui/cards/reverse_lr.png'
   line: LineId; // spoken when installed
-  mods: Partial<ShiftModifiers>; // muls multiply (tipMul bonuses add), booleans OR, adIncome adds, callDistance takes the min
+  mods: Partial<ShiftModifiers>; // muls multiply (tipMul bonuses add), booleans OR, callDistance takes the min
+  oneOrder?: boolean; // expires when the next order is resolved (delivered or cancelled)
 }
 
 export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'free';
@@ -342,6 +404,15 @@ export interface ShiftSummary {
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
   bestDrift: number; // all-time best drift score (localStorage)
+  unfinished: { item: ItemDef; phase: 'toPickup' | 'toDropoff' } | null; // order still running when the shift ended
+  daily?: number; // Daily Route number when this was a daily run
+  rating: number; // courier rating at the end of the shift (0..5)
+}
+
+export interface DailyStatus {
+  day: number; // today's Daily Route number (UTC days since the epoch, starting at 1)
+  played: boolean; // today's one attempt has been started
+  summary?: ShiftSummary; // its result, once finished (absent if the attempt was abandoned)
 }
 
 export interface ShiftState {
@@ -363,6 +434,7 @@ export interface ShiftState {
   continueUsed: boolean;
   unranked: boolean;
   pendingEnd: EndReason | null; // set while phase === 'continue'
+  daily: number | null; // Daily Route number of the running shift, null for a regular shift
 }
 
 export type ShiftEvent =
@@ -372,6 +444,7 @@ export type ShiftEvent =
   | { type: 'mods'; mods: ShiftModifiers }
   | { type: 'difficulty'; level: number }
   | { type: 'placeCar'; spawn: Spawn }
+  | { type: 'layout'; seed: number; daily?: boolean } // before a shift/FTUE/free drive starts: main calls traps.reroll(seed) and nav.setSeed(daily ? seed : null)
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
   | { type: 'pickedUp' }
   | { type: 'delivered'; result: DeliveryResult }
@@ -388,6 +461,8 @@ export interface Shift {
   startFtue(): void; // phase 'ftue'
   startShift(): void; // full reset, phase 'board'
   startFree(): void; // phase 'free'
+  startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
+  dailyStatus(): DailyStatus;
   toTitle(): void; // phase 'title'
   pickOffer(index: number): void; // board → driving
   pickUpdate(index: number): void; // update → board
@@ -395,7 +470,7 @@ export interface Shift {
   update(dt: number, car: CarSample): void; // no-op unless phase is ftue/driving/free
   onNavEvent(e: NavEvent): void;
   applyDamage(points: number): void; // ignored in ftue/free
-  acceptContinue(): void; // 'continue' → car to ≥ 50 % or rating to ≥ 3.5, unranked, resume where the shift stopped
+  acceptContinue(): void; // 'continue' → car to ≥ 50 % or rating to ≥ 3.5, unranked, resume where the shift stopped (never in a daily)
   declineContinue(): void; // 'continue' → shiftEnd with the pending reason
   adjustTip(delta: number): void; // ₺ into the active order's tipBonus (driving + order only), emits tipAdjust
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire

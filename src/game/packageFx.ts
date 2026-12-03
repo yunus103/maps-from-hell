@@ -245,14 +245,14 @@ export function createPackageFx(voice: Voice): PackageFx {
         break;
       }
       case 'packageRuined':
+        // main plays the item's break sound (fx/juice breakSfx).
         fx.push({ type: 'shake', strength: 1 }, { type: 'pkgWobble', strength: 1 });
-        playSfx('boo');
         break;
       case 'delivered': {
         const r = e.result;
         if (r.stars >= 5) playSfx('cheer');
         else if (r.stars <= 1 && !r.ruined) playSfx('boo', 0.7);
-        if (r.tip > 0) playSfx('cash', 0.8);
+        // The receipt's coin count-up covers the cash sound.
         // Passengers say goodbye themselves (passengers.ts).
         if (r.offer.package !== 'passenger' && Math.random() < CUSTOMER_LINE_CHANCE) {
           if (r.offer.id !== orderId) pitch = CUSTOMER_PITCH[0] + Math.random() * (CUSTOMER_PITCH[1] - CUSTOMER_PITCH[0]);

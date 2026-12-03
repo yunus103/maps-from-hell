@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshBuilder } from '../meshBuilder';
-import { worldMaterial } from '../palette';
+import { PALETTE, swatchUV, worldMaterial, type Swatch } from '../palette';
 import { QUALITY } from '../quality';
 
 // Shared bits of the ambient agents: low-poly geometry in the world palette, one material, collision groups.
@@ -47,15 +48,140 @@ export function createAgentMaterial(): THREE.MeshStandardMaterial {
   return mat;
 }
 
+// GLB car variants (assets/raw/car/build_traffic.py). Their material names are palette swatches, plus 'paint'
+// for the tinted body. Vehicle pools spread their slots over the pool's variants (slot i -> variant i % n);
+// until the models load, or if any fails, the pool draws the box geometry below.
+const POOLS = { car: ['sedan', 'hatch', 'taxi', 'van'], dolmus: ['dolmus'] } as const;
+type Pool = keyof typeof POOLS;
+type PoolGeometryData = { pool: Pool; lights: boolean };
+const models = new Map<string, THREE.Object3D>();
+const pending: VariantInstancedMesh[] = [];
+export const trafficModelsReady: Promise<void> = Promise.all(
+  [...POOLS.car, ...POOLS.dolmus].map((name) =>
+    new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/traffic/${name}.glb`).then((g) => models.set(name, g.scene)),
+  ),
+).then(
+  () => pending.splice(0).forEach((m) => m.attachVariants()),
+  (err) => {
+    models.clear();
+    console.warn('traffic models failed to load; keeping box cars', err);
+  },
+);
+
+const variantCache = new Map<string, THREE.BufferGeometry>();
+// One geometry in the agent format (position, normal, palette uv, paint flag) from a variant's GLB.
+function variantGeometry(name: string, lights: boolean): THREE.BufferGeometry {
+  const key = `${name}:${lights}`;
+  let geo = variantCache.get(key);
+  if (geo) return geo;
+  const root = models.get(name)!;
+  root.updateMatrixWorld(true);
+  const parts: THREE.BufferGeometry[] = [];
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const matName = (o.material as THREE.Material).name;
+    const isPaint = matName === 'paint';
+    let swatch = (isPaint ? 'white' : matName) as Swatch;
+    if (!(swatch in PALETTE)) swatch = 'metal';
+    if (swatch === 'lamp' && !lights) swatch = 'white';
+    const src = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', src.attributes.position);
+    g.setAttribute('normal', src.attributes.normal);
+    g.setIndex(src.index);
+    const n = src.attributes.position.count;
+    const [u, v] = swatchUV(swatch);
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) uv.set([u, v], i * 2);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('paint', new THREE.Float32BufferAttribute(new Float32Array(n).fill(isPaint ? 1 : 0), 1));
+    parts.push(g);
+  });
+  geo = mergeGeometries(parts)!;
+  variantCache.set(key, geo);
+  return geo;
+}
+
+const hiddenMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
+const tmpMatrix = new THREE.Matrix4();
+const tmpColor = new THREE.Color();
+
+// Keeps the single-InstancedMesh API traffic.ts/parked.ts use, but routes each slot to a child InstancedMesh
+// per variant. The parent stays the record of every slot so the children can be filled whenever they arrive.
+class VariantInstancedMesh extends THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material> {
+  private variants?: THREE.InstancedMesh[]; // unset while the parent itself draws the box fallback
+
+  constructor(
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    count: number,
+    private readonly data: PoolGeometryData,
+  ) {
+    super(geo, mat, count);
+  }
+
+  attachVariants() {
+    const names = POOLS[this.data.pool];
+    const n = names.length;
+    const slots = this.instanceMatrix.count;
+    this.variants = names.map((name, v) => {
+      const mesh = new THREE.InstancedMesh(variantGeometry(name, this.data.lights), this.material, Math.ceil(slots / n));
+      mesh.frustumCulled = false;
+      mesh.castShadow = this.castShadow;
+      mesh.receiveShadow = true;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (let k = 0; k < mesh.count; k++) {
+        const i = k * n + v;
+        mesh.setMatrixAt(k, i < slots ? (this.getMatrixAt(i, tmpMatrix), tmpMatrix) : hiddenMatrix);
+        if (this.instanceColor && i < slots) mesh.setColorAt(k, (this.getColorAt(i, tmpColor), tmpColor));
+      }
+      this.add(mesh);
+      return mesh;
+    });
+    this.count = 0; // the box fallback stops drawing; the children take over
+  }
+
+  setMatrixAt(i: number, m: THREE.Matrix4) {
+    super.setMatrixAt(i, m);
+    const v = this.variants;
+    if (!v) return this;
+    const mesh = v[i % v.length];
+    mesh.setMatrixAt(Math.floor(i / v.length), m);
+    mesh.instanceMatrix.needsUpdate = true;
+    return this;
+  }
+
+  setColorAt(i: number, c: THREE.Color) {
+    super.setColorAt(i, c);
+    const v = this.variants;
+    if (!v) return this;
+    const mesh = v[i % v.length];
+    mesh.setColorAt(Math.floor(i / v.length), c);
+    mesh.instanceColor!.needsUpdate = true;
+    return this;
+  }
+}
+
 export function createInstanced(geo: THREE.BufferGeometry, mat: THREE.Material, count: number, shadows: boolean): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(geo, mat, Math.max(count, 1));
+  const data = geo.userData.pool as PoolGeometryData | undefined;
+  const slots = Math.max(count, 1);
+  const mesh = data ? new VariantInstancedMesh(geo, mat, slots, data) : new THREE.InstancedMesh(geo, mat, slots);
   mesh.count = count;
   // Instances move all over the map; bounds would be stale and culling saves nothing at this scale.
   mesh.frustumCulled = false;
   mesh.castShadow = shadows && QUALITY.agentShadows;
   mesh.receiveShadow = true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  if (mesh instanceof VariantInstancedMesh) {
+    if (models.size) mesh.attachVariants();
+    else pending.push(mesh);
+  }
   return mesh;
+}
+
+function poolGeometry(geo: THREE.BufferGeometry, data: PoolGeometryData): THREE.BufferGeometry {
+  geo.userData.pool = data;
+  return geo;
 }
 
 const wheels = (b: MeshBuilder, halfW: number, z: number[], r: number) => {
@@ -67,7 +193,7 @@ const wheels = (b: MeshBuilder, halfW: number, z: number[], r: number) => {
 export function sedanGeometry(lights: boolean): THREE.BufferGeometry {
   const { L, W } = SEDAN;
   const [hl, hw] = [L / 2, W / 2];
-  return agentGeometry((f, p) => {
+  return poolGeometry(agentGeometry((f, p) => {
     wheels(f, hw, [-1.35, 1.35], 0.33);
     p.boxWorld(-hw, hw, 0.3, 0.86, -hl, hl, 'white'); // lower body
     p.boxWorld(-hw + 0.04, hw - 0.04, 0.86, 0.95, -1.2, 0.95, 'white'); // waist under the glass
@@ -79,14 +205,14 @@ export function sedanGeometry(lights: boolean): THREE.BufferGeometry {
       f.boxWorld(x - 0.2, x + 0.2, 0.58, 0.72, hl - 0.02, hl + 0.03, lights ? 'lamp' : 'white');
       f.boxWorld(x - 0.2, x + 0.2, 0.62, 0.74, -hl - 0.03, -hl + 0.02, 'red');
     }
-  });
+  }), { pool: 'car', lights });
 }
 
 // Yellow Istanbul dolmuş (minibus), 5.4 m, facing +Z.
 export function dolmusGeometry(): THREE.BufferGeometry {
   const { L, W } = DOLMUS;
   const [hl, hw] = [L / 2, W / 2];
-  return agentGeometry((f) => {
+  return poolGeometry(agentGeometry((f) => {
     wheels(f, hw, [-1.75, 1.8], 0.36);
     f.boxWorld(-hw, hw, 0.35, 1.3, -hl, hl - 0.75, 'yellow'); // body
     f.boxWorld(-hw + 0.05, hw - 0.05, 0.35, 1.1, hl - 0.75, hl, 'yellow'); // nose
@@ -101,7 +227,7 @@ export function dolmusGeometry(): THREE.BufferGeometry {
       f.boxWorld(x - 0.2, x + 0.2, 0.7, 0.86, hl - 0.02, hl + 0.03, 'lamp');
       f.boxWorld(x - 0.12, x + 0.12, 0.7, 1.0, -hl - 0.03, -hl + 0.02, 'red');
     }
-  });
+  }), { pool: 'dolmus', lights: true });
 }
 
 // Pedestrian body (legs + torso + arms) facing +Z, feet at y = 0. Shirt and arms are paint.

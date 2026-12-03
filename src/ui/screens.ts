@@ -1,4 +1,6 @@
-import type { EndReason, L10n, OrderOffer, ScreenActions, Screens, ShiftState, ShiftSummary, UpdateDef } from '../game/types';
+import type {
+  DailyStatus, EndReason, L10n, OrderOffer, ScreenActions, Screens, ShiftState, ShiftSummary, UpdateDef,
+} from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, pic } from './hud';
@@ -7,8 +9,11 @@ const ICON = 'ui/icons/';
 // Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
 const UPD_FB: Partial<Record<string, { icon: string; accent: string }>> = {
   drift_analytics: { icon: 'drift.svg', accent: 'var(--orange)' },
-  passenger_rating: { icon: 'passenger.svg', accent: 'var(--teal)' },
-  live_traffic: { icon: 'traffic.svg', accent: 'var(--gold)' },
+  confidence: { icon: 'star.svg', accent: 'var(--gold)' },
+  crowdsourced: { icon: 'passenger.svg', accent: '#2a9d8f' },
+  premium: { icon: 'coin.svg', accent: 'var(--gold)' },
+  teyze_voice: { icon: 'passenger.svg', accent: '#e4b9a9' },
+  merge: { icon: 'multiplier.svg', accent: 'var(--orange)' },
 };
 // A new screen ignores input this long, so a key mashed for the previous screen can't pick blind here.
 const INPUT_GRACE_MS = 600;
@@ -30,7 +35,15 @@ function mmss(sec: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-export function createScreens(root: HTMLElement, actions: ScreenActions): Screens {
+// Hooks main owns beyond ScreenActions: the share card and the Daily Route.
+export type ScreenExtras = {
+  share(): Promise<'shared' | 'saved' | 'cancelled'>;
+  dailyStatus(): DailyStatus;
+  startDaily(): void;
+  receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
+};
+
+export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
   const layer = el('div', 'screens', root);
 
   let state: ShiftState | null = null;
@@ -79,6 +92,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
   // ---------- title ----------
   function buildTitle() {
     const sc = screen('scr-home');
+    // Set from here so the path resolves against the page like every other ui/ asset.
+    sc.style.setProperty('--key-art', 'url(ui/brand/key_art.jpg)');
     const col = el('div', 'title-col', sc);
     const lang = getLang();
     const logoWrap = el('div', `title-logo logo-${lang}`, col);
@@ -90,6 +105,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
     const btns = el('div', 'title-btns', col);
     button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
+    dailyButton(btns);
     const row = el('div', 'title-row', col);
     langToggle(row);
     const best = readRecord('mfh.best');
@@ -109,7 +125,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
     }
     el('p', 'controls', col, tx(S.controls));
 
-    const side = el('div', 'title-side', sc);
+    const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
     if (hired) {
       const c = el('div', 'contract', side);
       pic('ui/brand/app_icon.png', '📍', 'contract-ico', c);
@@ -121,6 +137,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
       el('div', 'bubble', m, tx(S.app_tagline));
       pic('ui/yoldas/idle.gif', '📍', 'mascot-img', m);
     }
+  }
+
+  // Played with a result: the button reopens it. Played and abandoned: locked until tomorrow.
+  function dailyButton(parent: HTMLElement) {
+    const d = extras.dailyStatus();
+    let label = tx(S.daily_btn, { n: d.day });
+    if (d.played && d.summary) {
+      const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
+      label = `${label} · ${total} · ★ ${d.summary.rating.toFixed(1)}`;
+    } else if (d.played) label = `${label} · ${tx(S.daily_tomorrow)}`;
+    const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
+    if (d.played && !d.summary) b.disabled = true;
+    el('p', 'daily-hint', parent, tx(S.daily_hint));
   }
 
   // ---------- order board ----------
@@ -148,6 +177,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
       pic(ICON + 'heavy.svg', '📦', 'badge-ico', b);
       el('span', '', b, tx(S.badge_heavy));
     }
+    if (o.twist) el('span', 'badge badge-twist', badges, `❗ ${tx(S.badge_twist)}`);
     if (o.package === 'passenger') {
       const b = el('span', 'badge badge-passenger', badges);
       pic(ICON + 'passenger.svg', '🧍', 'badge-ico', b);
@@ -278,7 +308,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
   }
 
   // ---------- continue (one per shift, after towed / fired) ----------
-  function buildContinue(reason: EndReason) {
+  function buildContinue(reason: EndReason, daily: boolean) {
     const towed = reason === 'towed';
     const sc = screen(`scr-continue end-${reason}`);
     const card = el('div', 'cont', sc);
@@ -299,10 +329,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
     el('span', '', warn, tx(S.cont_perk_unranked));
 
     const btns = el('div', 'cont-btns', card);
-    const yes = button(btns, S.cont_yes, 'Enter', actions.continueShift, 'btn-primary btn-big btn-cont');
-    yes.prepend(pic(ICON + 'continue.svg', '▶', 'btn-ico'));
-    yes.querySelector('.btn-label')?.append(el('small', 'btn-sub', undefined, tx(S.cont_yes_sub)));
-    button(btns, S.cont_no, 'Esc', actions.declineContinue, 'btn-secondary');
+    // A Daily Route is one try: no continue, only the way out.
+    if (!daily) {
+      const yes = button(btns, S.cont_yes, 'Enter', actions.continueShift, 'btn-primary btn-big btn-cont');
+      yes.prepend(pic(ICON + 'continue.svg', '▶', 'btn-ico'));
+      yes.querySelector('.btn-label')?.append(el('small', 'btn-sub', undefined, tx(S.cont_yes_sub)));
+    }
+    button(btns, S.cont_no, 'Esc', actions.declineContinue, daily ? 'btn-primary btn-big' : 'btn-secondary');
+    if (daily) return;
     // Where the rewarded ad will go (game/ads.ts); for now the continue is free.
     const ad = el('div', 'ad-chip', btns);
     pic(ICON + 'watch_ad.svg', '📺', 'ad-chip-ico', ad);
@@ -310,13 +344,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
   }
 
   // ---------- shift end ----------
-  function buildEnd(sum: ShiftSummary, rating: number) {
+  function buildEnd(sum: ShiftSummary) {
+    const rating = sum.rating;
     const sc = screen(`scr-end end-${sum.reason}`);
     const slip = el('div', 'slip', sc);
     const head = el('div', 'slip-head', slip);
     const icon = sum.reason === 'fired' ? 'suspended.svg' : sum.reason === 'towed' ? 'wrecked.svg' : 'timer.svg';
     pic(ICON + icon, sum.reason === 'towed' ? '🚗' : sum.reason === 'fired' ? '🚫' : '🌇', 'slip-ico', head);
-    el('div', 'slip-kicker', head, `YOLDAŞ · ${tx(S.slip_title)}`);
+    el('div', 'slip-kicker', head, sum.daily ? tx(S.daily_header, { n: sum.daily }) : `YOLDAŞ · ${tx(S.slip_title)}`);
     const title = sum.reason === 'fired' ? S.end_fired : sum.reason === 'towed' ? S.end_towed : S.end_time;
     const subT = sum.reason === 'fired' ? S.end_fired_sub : sum.reason === 'towed' ? S.end_towed_sub : S.end_time_sub;
     el('h2', 'slip-title', head, tx(title));
@@ -331,6 +366,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
     };
     row(tx(S.row_deliveries), String(sum.deliveries));
     row(tx(S.row_cancelled), String(sum.cancelled));
+    if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.item.name), 'neg');
     row(tx(S.row_fares), money(sum.fares));
     row(tx(S.row_tips), money(sum.tips));
     if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
@@ -366,6 +402,23 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
     const btns = el('div', 'end-btns', sc);
     button(btns, S.new_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     button(btns, S.to_title, 'Esc', actions.quitToTitle, 'btn-secondary');
+    shareBtn = button(btns, S.share, 'S', doShare, 'btn-secondary btn-share');
+    shareBtn.onclick = doShare;
+  }
+
+  // Not routed through act(): sharing keeps the screen, and the share sheet needs this click's user activation.
+  let shareBtn: HTMLButtonElement | null = null;
+  function doShare() {
+    const b = shareBtn;
+    const label = b?.querySelector('.btn-label');
+    extras.share().then(
+      (r) => {
+        if (r === 'saved' && label) label.textContent = tx(S.share_saved);
+      },
+      () => {
+        if (label) label.textContent = tx(S.share_failed);
+      },
+    );
   }
 
   // ---------- render / keys ----------
@@ -380,10 +433,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
     return parts.join('|');
   }
 
-  function build(s: ShiftState) {
+  // relang: the same screen rebuilt for a language switch. It keeps its input grace clock and skips the entry
+  // animations, so the click that follows the switch lands on a still layout.
+  function build(s: ShiftState, relang: boolean) {
     layer.textContent = '';
     locked = false;
-    builtAt = performance.now();
+    if (!relang) builtAt = performance.now();
+    layer.classList.toggle('relang', relang);
     layer.dataset.phase = s.phase;
     switch (s.phase) {
       case 'title':
@@ -399,16 +455,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
         buildPause();
         break;
       case 'continue':
-        if (s.pendingEnd) buildContinue(s.pendingEnd);
+        if (s.pendingEnd) buildContinue(s.pendingEnd, s.daily !== null);
         break;
       case 'shiftEnd':
-        if (s.summary) buildEnd(s.summary, s.rating);
+        if (s.summary) buildEnd(s.summary);
         break;
       default:
         break;
     }
     layer.classList.toggle('show', layer.childElementCount > 0);
   }
+
+  // keyOf puts the language second.
+  const withoutLang = (key: string) => key.split('|').filter((_, i) => i !== 1).join('|');
 
   function render(s: ShiftState) {
     state = s;
@@ -417,15 +476,24 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
       hired = prevPhase === 'ftue' && s.phase === 'title' ? true : s.phase === 'title' ? hired : false;
       prevPhase = s.phase;
     }
+    // startShift opens the board before the new layout is applied; its offers arrive a frame or two later.
+    // Keep whatever is on screen until then rather than flashing an empty board.
+    if (s.phase === 'board' && s.offers.length === 0) return;
+    // A menu coming up right after a delivery waits until the receipt has played out (or was tapped away).
+    const afterDelivery = s.phase === 'update' || s.phase === 'board' || s.phase === 'shiftEnd' || s.phase === 'title';
+    if (afterDelivery && s.phase !== layer.dataset.phase && performance.now() < extras.receiptUntil()) return;
     const key = keyOf(s);
     if (key !== builtKey) {
+      const relang = withoutLang(key) === withoutLang(builtKey) && builtKey !== '';
       builtKey = key;
-      build(s);
+      build(s, relang);
     }
   }
 
   window.addEventListener('keydown', (e) => {
     if (!state || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    // The screen for this phase isn't built yet (receipt still up, or the board waiting for offers): no blind picks.
+    if (state.phase !== layer.dataset.phase && state.phase !== 'ftue' && state.phase !== 'driving' && state.phase !== 'free') return;
     const s = state;
     const k = e.key;
     const n = k === '1' || k === '2' || k === '3' ? Number(k) - 1 : -1;
@@ -435,6 +503,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
       case 'title':
         if (k === 'Enter') act(actions.startShift);
         else if (lower === 'f') act(actions.freeDrive);
+        else if (lower === 'd' && !(extras.dailyStatus().played && !extras.dailyStatus().summary)) act(extras.startDaily);
         else if (lower === 'l') toggleLang();
         else handled = false;
         break;
@@ -453,13 +522,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions): Screen
         else handled = false;
         break;
       case 'continue':
-        if (k === 'Enter') act(actions.continueShift);
+        if (k === 'Enter' && s.daily === null) act(actions.continueShift);
         else if (k === 'Escape') act(actions.declineContinue);
         else handled = false;
         break;
       case 'shiftEnd':
         if (k === 'Enter') act(actions.startShift);
         else if (k === 'Escape') act(actions.quitToTitle);
+        else if (lower === 's') doShare();
         else handled = false;
         break;
       default:

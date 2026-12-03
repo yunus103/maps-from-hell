@@ -10,6 +10,8 @@ type Key = keyof typeof touchInput;
 const ARROW_LEFT = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>';
 const ARROW_RIGHT = '<svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" /></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>';
+// A glyph, not a speaker outline: the speaker read as "mute".
+const HORN = '<span class="cbtn-glyph">📯</span>';
 const RESET = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /></svg>';
 
 const root = document.documentElement;
@@ -26,7 +28,7 @@ addEventListener('contextmenu', (e) => {
 
 const portrait = matchMedia('(orientation: portrait)');
 
-export function createTouchControls(ui: HTMLElement, pause: () => void) {
+export function createTouchControls(ui: HTMLElement, pause: () => void, horn: () => void) {
   const pad = el('div', 'touch', ui);
   const corner = el('div', 'corner', ui);
   const releases: (() => void)[] = [];
@@ -74,36 +76,26 @@ export function createTouchControls(ui: HTMLElement, pause: () => void) {
     b.onclick = onTap;
   }
 
-  // Left thumb owns one zone: side comes from x vs the zone centre, the top row adds the handbrake, and both are
-  // re-read on every move, so the thumb can rock left/right or slide up into a handbrake without lifting.
+  // Left thumb owns one zone: side comes from x vs the zone centre, re-read on every move, so the thumb can rock
+  // left/right without lifting. The handbrake sits with the pedals so steering and handbrake work at once.
   const steer = el('div', 'touch-steer', pad);
-  const hand = el('div', 'tbtn tbtn-hand', steer);
-  const handLabel = el('span', 'tbtn-label', hand);
-  const relabelHand = () => (handLabel.textContent = tx(S.touch_handbrake));
-  relabelHand();
-  onLangChange(relabelHand);
   const left = el('div', 'tbtn tbtn-left', steer);
   left.innerHTML = ARROW_LEFT;
   const right = el('div', 'tbtn tbtn-right', steer);
   right.innerHTML = ARROW_RIGHT;
-  const presses = new Map<number, { side: number; hand: boolean }>();
+  const presses = new Map<number, number>(); // pointer → side
   const syncSteer = () => {
     const all = [...presses.values()];
-    touchInput.left = all.some((p) => p.side < 0);
-    touchInput.right = all.some((p) => p.side > 0);
-    touchInput.handbrake = all.some((p) => p.hand);
+    touchInput.left = all.some((side) => side < 0);
+    touchInput.right = all.some((side) => side > 0);
     left.classList.toggle('on', touchInput.left);
     right.classList.toggle('on', touchInput.right);
-    hand.classList.toggle('on', touchInput.handbrake);
   };
   const readSteer = (e: PointerEvent) => {
     const r = steer.getBoundingClientRect();
     const dx = e.clientX - (r.left + r.width / 2);
     const dead = r.width * 0.06;
-    presses.set(e.pointerId, {
-      side: Math.abs(dx) < dead ? 0 : Math.sign(dx),
-      hand: e.clientY < hand.getBoundingClientRect().bottom,
-    });
+    presses.set(e.pointerId, Math.abs(dx) < dead ? 0 : Math.sign(dx));
     syncSteer();
   };
   steer.addEventListener('pointerdown', (e) => {
@@ -131,8 +123,10 @@ export function createTouchControls(ui: HTMLElement, pause: () => void) {
   });
 
   const pedals = el('div', 'touch-pedals', pad);
+  hold(pedals, 'handbrake', 'tbtn-hand', S.touch_handbrake);
   hold(pedals, 'brake', 'tbtn-brake', S.touch_brake);
   hold(pedals, 'gas', 'tbtn-gas', S.touch_gas);
+  tap('cbtn-horn', S.touch_horn, HORN, horn);
   tap('cbtn-reset', S.touch_reset, RESET, queueReset);
   tap('cbtn-pause', S.touch_pause, PAUSE, pause);
 

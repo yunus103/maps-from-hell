@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { worldMaterial } from './palette';
-import { QUALITY } from './quality';
+import { MOBILE, QUALITY } from './quality';
+import { setLampPools } from './world/lampPools';
 
 const DEG = Math.PI / 180;
 const SHADOW_EXTENT = 35;
@@ -18,9 +19,17 @@ const LAMP_CONE = 1.15; // radians: lights the road and sidewalks, not the upper
 // pool size never changes (no shader recompiles). Every lens still glows through the world material.
 const LAMP_POOL = QUALITY.lampLights;
 const LAMP_REFRESH_MS = 500;
-const HEADLIGHT = { color: 0xfff2d8, range: 45, angle: 0.45, penumbra: 0.6, y: 0.75, z: 2.3, aim: 14 };
-// Soft light hovering above and behind the car so it never turns into a black hole at night (a game cheat, not a real light).
-const CAR_FILL = { color: 0xdfe6ff, range: 9, y: 3.2, z: -3 };
+// Car lens brightness (unlit materials; > 1 blooms): base + glow × per-glow, tail lights × brake while braking.
+const HEAD_PER_GLOW = 0.5;
+const TAIL_PER_GLOW = 0.35;
+const BRAKE_MUL = 1.9;
+// boost: × lightParams.headlights; at the preset value alone the pool vanished next to the street lamps.
+const HEADLIGHT = { color: 0xfff2d8, range: 50, angle: 0.62, penumbra: 0.45, y: 0.8, z: 2.3, aim: 12, boost: 2.5 };
+// Soft light above the car so it never turns into a black hole at night (a game cheat, not a real light). Straight
+// overhead, not behind: from behind it put a specular hot spot on the paint right where the chase camera looks.
+const CAR_FILL = { color: 0xdfe6ff, range: 10, y: 4.5, z: 0.5 };
+// Phones: an additive light cone painted on the road instead of the spot light.
+const CONE = { near: 2.4, far: 17, nearW: 2.2, farW: 9, y: 0.06, opacity: 0.55 };
 
 const DAY = {
   // Istanbul summer afternoon: warm white sun, near-neutral shadows with a warm ground bounce,
@@ -127,6 +136,42 @@ const skyMaterial = new THREE.ShaderMaterial({
 });
 
 // `lamps` are street-lamp lens positions; `car` carries the headlight.
+// A trapezoid on the road ahead of the car with a soft texture: bright near the bumper, fading out and sideways.
+function headlightCone(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  const along = g.createLinearGradient(0, 128, 0, 0);
+  along.addColorStop(0, 'rgba(255,240,210,1)');
+  along.addColorStop(1, 'rgba(255,240,210,0)');
+  g.fillStyle = along;
+  g.fillRect(0, 0, 64, 128);
+  // Fade the sides with a horizontal mask.
+  g.globalCompositeOperation = 'destination-in';
+  const across = g.createLinearGradient(0, 0, 64, 0);
+  across.addColorStop(0, 'rgba(0,0,0,0)');
+  across.addColorStop(0.5, 'rgba(0,0,0,1)');
+  across.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = across;
+  g.fillRect(0, 0, 64, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const { near, far, nearW, farW, y } = CONE;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([
+    -nearW / 2, y, near, nearW / 2, y, near, farW / 2, y, far, -farW / 2, y, far,
+  ], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setIndex([0, 2, 1, 0, 3, 2]);
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 1;
+  mesh.visible = false;
+  return mesh;
+}
+
 export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: THREE.Object3D) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 32, 16), skyMaterial);
   sky.frustumCulled = false;
@@ -170,11 +215,39 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     });
   }
   assignLamps(new THREE.Vector3());
+  // Phones skip the headlight spot: another per-pixel light for a cone the glowing lenses already suggest.
   const h = HEADLIGHT;
-  const headlight = new THREE.SpotLight(h.color, 0, h.range, h.angle, h.penumbra, 1.2);
-  headlight.position.set(0, h.y, h.z);
-  headlight.target.position.set(0, 0, h.aim);
-  car.add(headlight, headlight.target);
+  const headlight = MOBILE ? null : new THREE.SpotLight(h.color, 0, h.range, h.angle, h.penumbra, 1);
+  if (headlight) {
+    headlight.position.set(0, h.y, h.z);
+    headlight.target.position.set(0, 0, h.aim);
+    car.add(headlight, headlight.target);
+  }
+  const cone = MOBILE ? headlightCone() : null;
+  if (cone) car.add(cone);
+
+  // The GLB car's lens materials ('head', 'tail'); the code-built fallback has none, so this stays empty there.
+  const lensMats: { mat: THREE.MeshBasicMaterial; base: THREE.Color; tail: boolean }[] = [];
+  function collectLenses() {
+    if (lensMats.length) return;
+    const seen = new Set<THREE.Material>();
+    car.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshBasicMaterial) || seen.has(o.material)) return;
+      const name = o.material.name;
+      if (name !== 'head' && name !== 'tail') return;
+      seen.add(o.material);
+      lensMats.push({ mat: o.material, base: o.material.color.clone(), tail: name === 'tail' });
+    });
+  }
+  let braking = false;
+  function applyLenses() {
+    collectLenses();
+    const glow = lightParams.glow;
+    for (const l of lensMats) {
+      const k = l.tail ? (1 + glow * TAIL_PER_GLOW) * (braking ? BRAKE_MUL : 1) : 1 + glow * HEAD_PER_GLOW;
+      l.mat.color.copy(l.base).multiplyScalar(k);
+    }
+  }
   const fill = new THREE.PointLight(CAR_FILL.color, 0, CAR_FILL.range, 2);
   fill.position.set(0, CAR_FILL.y, CAR_FILL.z);
   car.add(fill);
@@ -212,9 +285,15 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     fog.far = p.fogFar;
 
     worldMaterial.emissiveIntensity = p.glow;
+    setLampPools(Math.min(p.glow / 3, 1));
     for (const l of lampLights) l.intensity = p.lampIntensity;
-    headlight.intensity = p.headlights;
+    if (headlight) headlight.intensity = p.headlights * h.boost;
+    if (cone) {
+      (cone.material as THREE.MeshBasicMaterial).opacity = CONE.opacity * Math.min(p.glow / 3, 1);
+      cone.visible = p.glow > 0.05;
+    }
     fill.intensity = p.carFill;
+    applyLenses();
   }
 
   function setPreset(name: string) {
@@ -253,5 +332,11 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   }
 
   apply();
-  return { apply, follow, setPreset, setTimeOfDay };
+  function setBraking(on: boolean) {
+    if (on === braking) return;
+    braking = on;
+    applyLenses();
+  }
+
+  return { apply, follow, setPreset, setTimeOfDay, setBraking };
 }

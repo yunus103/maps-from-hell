@@ -83,8 +83,9 @@ export interface Pedestrians {
 
 export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material: THREE.Material): Pedestrians {
   const { nodes, edges } = graph;
-  const ok = agentEdges(graph);
-  const okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
+  // Fakes change per layout (traps.reroll); reset() picks up the current one.
+  let ok = agentEdges(graph);
+  let okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
   const count = QUALITY.peds;
   const bodies = createInstanced(pedBodyGeometry(), material, count, true);
   const heads = createInstanced(pedHeadGeometry(), material, count, true);
@@ -347,6 +348,8 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
       heads.instanceMatrix.needsUpdate = true;
     },
     reset(x, z) {
+      ok = agentEdges(graph);
+      okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
       for (const p of peds) spawn(p, x, z);
     },
   };

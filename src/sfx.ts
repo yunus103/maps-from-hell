@@ -1,10 +1,25 @@
-// Synthesised one-shot sound cues (WebAudio, no files).
-import { audioOut } from './audio';
+// One-shot sound cues: synthesised (WebAudio, no files) and sampled (public/audio/sfx, ElevenLabs), the synth as fallback.
+import { audioOut, audioUrl, fetchBuffer, playSampleBuffer } from './audio';
 
 export type SfxId =
   | 'crack' | 'squish' | 'thud_box' | 'tick' | 'cheer' | 'boo'
   | 'bank' | 'chain_up' | 'chain_lost' | 'near_miss' | 'bonus'
   | 'horn' | 'ped_hey' | 'bonk' | 'pigeons' | 'wrench' | 'cash';
+
+export type SampleId =
+  | 'crunch_light' | 'crunch_heavy' | 'glass_break' | 'cake_splat' | 'horn_tr' | 'tea_clink'
+  | 'coin' | 'stamp' | 'whoosh' | 'pigeons_flutter';
+
+// Synth cue played while a sample is still loading (or missing).
+const SAMPLE_FALLBACK: Record<SampleId, SfxId> = {
+  crunch_light: 'thud_box', crunch_heavy: 'thud_box', glass_break: 'crack', cake_splat: 'squish', horn_tr: 'horn',
+  tea_clink: 'wrench', coin: 'cash', stamp: 'thud_box', whoosh: 'near_miss', pigeons_flutter: 'pigeons',
+};
+// Synth cues that sound better as a sample once it has loaded.
+const SYNTH_UPGRADE: Partial<Record<SfxId, SampleId>> = {
+  horn: 'horn_tr', pigeons: 'pigeons_flutter', cash: 'coin', squish: 'cake_splat', near_miss: 'whoosh',
+};
+const SAMPLE_GAIN = 0.8;
 
 const MAX_VOICES = 8;
 const BUS_GAIN = 0.9;
@@ -252,12 +267,34 @@ const CUES: Record<SfxId, (t: number, g: number) => number> = {
   },
 };
 
-export function playSfx(id: SfxId, gain = 1): void {
+const samples = new Map<SampleId, AudioBuffer | null>(); // null = loading or failed
+
+// Starts loading every sample; playSfx also does this on its first call.
+export function preloadSfx() {
+  if (samples.size) return;
+  for (const id of Object.keys(SAMPLE_FALLBACK) as SampleId[]) {
+    samples.set(id, null);
+    fetchBuffer(audioUrl(`sfx/${id}.mp3`)).then((b) => samples.set(id, b));
+  }
+}
+
+const isSample = (id: SfxId | SampleId): id is SampleId => id in SAMPLE_FALLBACK;
+
+export function playSfx(id: SfxId | SampleId, gain = 1): void {
   const o = audioOut();
   if (!o) return;
   if (ctx !== o.ac) setup(o.ac, o.out);
+  preloadSfx();
   const t = o.ac.currentTime;
   for (let i = ends.length - 1; i >= 0; i--) if (ends[i] <= t) ends.splice(i, 1);
   if (ends.length >= MAX_VOICES) return;
-  ends.push(t + CUES[id](t, gain));
+  const sample = isSample(id) ? id : SYNTH_UPGRADE[id];
+  const buf = sample && samples.get(sample);
+  if (buf) {
+    playSampleBuffer(buf, gain * SAMPLE_GAIN * BUS_GAIN);
+    ends.push(t + buf.duration);
+    return;
+  }
+  const synth = isSample(id) ? SAMPLE_FALLBACK[id] : id;
+  ends.push(t + CUES[synth](t, gain));
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
 export const CAR_DIMS = { L: 4.5, W: 1.85, H: 0.72, cabL: 2.1, cabH: 0.62, cabZ: -0.25, wheelR: 0.38 };
@@ -32,11 +33,34 @@ const TAIL = 0xff3048;
 const PAINT = 0xffffff;
 const PAINT_SHADE = 0x999999;
 
+export type Livery = 'courier' | 'taxi' | 'yoldas';
+
 export type CarModel = {
   group: THREE.Group;
-  wheels: { pivot: THREE.Group; spin: THREE.Mesh }[];
+  wheels: { pivot: THREE.Group; spin: THREE.Object3D }[];
   paint: THREE.MeshStandardMaterial;
+  livery: Livery;
 };
+
+// The hero sedan (assets/raw/car/build_sedan.py). Until it arrives, or if it fails, cars show the code-built
+// box sedan below and swap in place once it loads; awaiting this before creating the car avoids the swap.
+let sedan: THREE.Group | null = null;
+export const carModelReady: Promise<void> = new GLTFLoader()
+  .loadAsync(`${import.meta.env.BASE_URL}models/car/sedan.glb`)
+  .then(
+    (gltf) => void (sedan = gltf.scene),
+    (err) => console.warn('sedan.glb failed to load; keeping the code-built car', err),
+  );
+
+const LIVERIES: Record<Livery, { paint: string; oddDoor: boolean; show: string[] }> = {
+  courier: { paint: '#5a9be8', oddDoor: true, show: ['courier_box', 'sticker'] },
+  taxi: { paint: '#e2b231', oddDoor: false, show: ['taxi_sign', 'taxi_checker'] },
+  yoldas: { paint: '#2a9d8f', oddDoor: false, show: ['courier_box', 'yoldas_band'] },
+};
+const LIVERY_PARTS = ['courier_box', 'sticker', 'taxi_sign', 'taxi_checker', 'yoldas_band'];
+const WHEEL_INSET = 0.04; // GLB wheel sits a little inside the layout x so it tucks under the body
+// Unlit lenses, as on the code-built car.
+const LENS: Record<string, number> = { head: 0xf2e6c0, tail: 0xd8323f, amber: 0xe8902e, taxi_sign: 0xf2d24a };
 
 function tint(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const c = new THREE.Color(color);
@@ -89,7 +113,8 @@ function lowerBody(): THREE.BufferGeometry[] {
   return parts;
 }
 
-export function createCarModel(): CarModel {
+// Code-built box sedan; returns the meshes to drop when the GLB swaps in.
+function buildFallback(group: THREE.Group, paint: THREE.MeshStandardMaterial) {
   const pillarZ = cabZ + cabL * 0.36 * 0.72;
   const paintGeo = mergeGeometries([
     ...lowerBody(),
@@ -112,29 +137,127 @@ export function createCarModel(): CarModel {
     box(0.4, 0.18, 0.02, -lx, ly, -L / 2 - 0.02, TAIL),
   ]);
 
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, color: modelParams.paint });
   const trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const lamps = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xd8d0c0 });
 
-  const group = new THREE.Group();
   const body = new THREE.Mesh(paintGeo, paint);
   const trimMesh = new THREE.Mesh(trimGeo, trim);
   for (const m of [body, trimMesh]) {
     m.castShadow = true;
     m.receiveShadow = true;
   }
-  group.add(body, trimMesh, new THREE.Mesh(lampGeo, lamps));
+  const lampMesh = new THREE.Mesh(lampGeo, lamps);
+  group.add(body, trimMesh, lampMesh);
+  return [body, trimMesh, lampMesh];
+}
 
+export function createCarModel(): CarModel {
+  const group = new THREE.Group();
+  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, color: modelParams.paint });
   const wheelGeo = wheelGeometry();
+  const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
   const wheels = WHEEL_LAYOUT.map(({ x, z }) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, wheelR, z);
-    const spin = new THREE.Mesh(wheelGeo, trim);
+    const spin = new THREE.Mesh(wheelGeo, wheelMat);
     spin.castShadow = true;
     pivot.add(spin);
     group.add(pivot);
-    return { pivot, spin };
+    return { pivot, spin: spin as THREE.Object3D };
+  });
+  const model: CarModel = { group, wheels, paint, livery: 'courier' };
+  if (sedan) useSedan(model, sedan);
+  else {
+    const fallback = buildFallback(group, paint);
+    carModelReady.then(() => {
+      if (!sedan) return;
+      group.remove(...fallback);
+      useSedan(model, sedan);
+    });
+  }
+  return model;
+}
+
+// Clones the GLB into the model: shared paint, transparent glass, unlit lenses, wheels moved into the pivots.
+function useSedan(model: CarModel, template: THREE.Group) {
+  const { group, paint } = model;
+  const root = template.clone(true);
+  paint.vertexColors = false;
+  paint.needsUpdate = true;
+  const materials = new Map<string, THREE.Material>();
+  const swap = (m: THREE.Material): THREE.Material => {
+    if (m.name === 'paint') return paint;
+    let out = materials.get(m.name);
+    if (!out) {
+      if (m.name in LENS) out = new THREE.MeshBasicMaterial({ color: LENS[m.name] });
+      else if (m.name === 'glass') {
+        out = (m as THREE.MeshStandardMaterial).clone();
+        Object.assign(out, { transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+      } else {
+        out = m.clone();
+        (out as THREE.MeshStandardMaterial).metalness = 0; // no env map in the scene: metal would render near black
+      }
+      out.name = m.name;
+      materials.set(m.name, out);
+    }
+    return out;
+  };
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const m = swap(o.material);
+    o.material = m;
+    o.castShadow = m.name !== 'glass';
+    o.receiveShadow = true;
+    if (m.name === 'door_alt') o.userData.oddDoor = m; // setLivery swaps it for paint and back
+  });
+  root.getObjectByName('passenger')!.visible = false;
+
+  const wheel = root.getObjectByName('wheel')!;
+  for (const name of ['wheel', 'wheel_preview_0', 'wheel_preview_1', 'wheel_preview_2']) root.getObjectByName(name)?.removeFromParent();
+  wheel.position.set(0, 0, 0);
+  model.wheels.forEach((w, i) => {
+    const side = Math.sign(WHEEL_LAYOUT[i].x);
+    const spin = new THREE.Group();
+    const tyre = wheel.clone();
+    tyre.position.x = -side * WHEEL_INSET;
+    if (side < 0) tyre.rotation.y = Math.PI; // hubcap faces outward
+    spin.add(tyre);
+    w.pivot.remove(w.spin);
+    w.pivot.add(spin);
+    w.spin = spin;
   });
 
-  return { group, wheels, paint };
+  group.add(root);
+  showLiveryParts(model);
+}
+
+// Material/visibility swap only; the code-built fallback just takes the paint colour.
+export function setLivery(model: CarModel, livery: Livery) {
+  const l = LIVERIES[livery];
+  model.livery = livery;
+  modelParams.paint = l.paint; // car.applyParams() re-reads it
+  model.paint.color.set(l.paint);
+  showLiveryParts(model);
+}
+
+function showLiveryParts(model: CarModel) {
+  const l = LIVERIES[model.livery];
+  for (const name of LIVERY_PARTS) {
+    const part = model.group.getObjectByName(name);
+    if (part) part.visible = l.show.includes(name);
+  }
+  model.group.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.userData.oddDoor) o.material = l.oddDoor ? o.userData.oddDoor : model.paint;
+  });
+}
+
+// Shows a passenger in the front seat, shirt tinted `color`; null hides it.
+export function setPassengerSeated(model: CarModel, color: number | null) {
+  const p = model.group.getObjectByName('passenger');
+  if (!p) return;
+  p.visible = color !== null;
+  if (color === null) return;
+  p.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material.name === 'passenger_clothes') (o.material as THREE.MeshStandardMaterial).color.setHex(color);
+  });
 }

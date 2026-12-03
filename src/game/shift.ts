@@ -1,11 +1,17 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DeliveryResult, EndReason, GamePhase, NavEvent, Place, RoadGraph, Shift, ShiftEvent,
-  ShiftState, ShiftSummary, Spawn, TargetKind, Voice,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, NavEvent, OrderOffer, OrderTwist, Place, RoadGraph,
+  Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
-import { ITEMS, buildOffer, deliver, isLate, makeOffers, shouldCancel, startOrder, tipAt, updatePackage } from './orders';
+import {
+  EXPECTED_SPEED, ITEMS, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, makeOffers, resetOrderMemory, routeLeg,
+  shouldCancel, startOrder, tipAt, updatePackage,
+} from './orders';
 import { combineUpdates, updateChoices } from './updates';
 import { tx } from './lang';
+import { resetLineMemory } from './lines';
+import { TWIST_LINES } from './customers';
+import { FTUE_SEED } from '../world/district';
 
 const SHIFT_SECONDS = 480;
 const START_HOUR = 9;
@@ -23,8 +29,26 @@ const RATING_WEIGHT = 0.15;
 const FIRE_RATING = 3.0;
 const CANCEL_STARS = 1;
 const REPAIR_PER_POINT = 2; // ₺ per health point
-const DISCOVERY_BONUS = 20; // ₺
-const UPDATE_CAP = 5;
+const DISCOVERY_BONUS = 5; // ₺, first hit of a fake street YOLDAŞ sent you into: a joke reward, not income
+const UPDATE_CAP = 6; // persistent updates; one-order patches don't count
+// Twists: about one or two per shift.
+const TWIST_CHANCE = 0.22;
+const TWIST_MAX = 2;
+const TWIST_FORCE_AFTER = 4; // orders started without a twist before one is forced
+const EX_DELAY = 7; // s into the dropoff leg before the customer changes the address
+const EX_MIN_LEG = 80; // m
+const EX_MAX_LEG = 320;
+const TWIST_SLACK = 8; // s added on top of a twist leg's time
+// Sponsored Route: detour this much longer (m) past a shop; half the extra time is added to the budget.
+const SPONSOR_MIN_EXTRA = 20;
+const SPONSOR_MAX_EXTRA = 220;
+const SPONSOR_TIME_SHARE = 0.5;
+// YOLDAŞ Insurance: following a lie into a fake street is the joke, not the end of the order. The crash's package
+// damage (over a short window, the impact can span frames) is capped and can't ruin it; a package ruined later on
+// that order costs half the rating.
+const INSURE_WINDOW = 0.6; // s after the hit
+const INSURE_MAX_LOSS = 35; // condition points that hit may take
+const INSURED_RATING_SHARE = 0.5;
 const FTUE_PICKUP_HINT_DIST = 25; // m
 const FTUE_TELL_HINT_DELAY = 3; // s after the scripted crash
 const RESULT_HOLD = 2.5; // s on the road with the delivery/cancel result before the next screen
@@ -40,6 +64,35 @@ const REPAIR_EVENT_EVERY = 1; // s: mechanic spending is reported at most once p
 const FTUE_KEY = 'mfh.ftue.v1';
 const BEST_KEY = 'mfh.best';
 const BEST_DRIFT_KEY = 'mfh.bestDrift';
+
+const layoutSeed = (rand: () => number) => 1 + Math.floor(rand() * 0x7ffffffe); // never FTUE_SEED (0)
+
+// Daily Route: the same seeded run for everyone on a UTC day, one attempt each.
+const DAILY_KEY = 'mfh.daily';
+const DAILY_EPOCH = Date.UTC(2026, 0, 1);
+const DAY_MS = 86_400_000;
+export const dailyNumber = (now = Date.now()): number => Math.floor((now - DAILY_EPOCH) / DAY_MS) + 1;
+
+// mulberry32: small, fast, good enough for gameplay rolls.
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function readDaily(): { day: number; summary?: ShiftSummary } | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(DAILY_KEY) ?? 'null');
+    return v && typeof v.day === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 const CONTINUE_LINE = { en: "Want to continue? It's free. For now.", tr: 'Devam etmek ister misin? Ücretsiz. Şimdilik.' };
 const PED_LINE = { en: 'That was a pedestrian. They have ratings too.', tr: 'O bir yayaydı. Onların da puanı var.' };
@@ -76,6 +129,7 @@ function clockText(t01: number): string {
 }
 
 export function createShift(graph: RoadGraph, voice: Voice, rand: () => number = Math.random): Shift {
+  let rnd = rand; // the daily run swaps in its seeded stream
   const state: ShiftState = {
     phase: 'title',
     pausedFrom: null,
@@ -95,6 +149,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     continueUsed: false,
     unranked: false,
     pendingEnd: null,
+    daily: null,
   };
   let events: ShiftEvent[] = [];
 
@@ -129,6 +184,15 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let afterHold: (() => void) | null = null;
   let carX = graph.spawn.x;
   let carZ = graph.spawn.z;
+  let carHeading = graph.spawn.heading;
+  let twists = 0;
+  let ordersStarted = 0;
+  let legClock = 0; // s since the current leg started
+  let insureT = 0; // s of the current insurance window left
+  let insureLeft = 0; // condition points the window may still take
+  // The 'layout' event is applied by main after drain(); a board built before that would use the old fakes.
+  let layoutInFlight = false;
+  let boardPending = false;
 
   const emit = (e: ShiftEvent) => events.push(e);
   const placeById = (id: number): Place => graph.places.find((p) => p.id === id)!;
@@ -145,8 +209,38 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function placeCar(spawn: Spawn) {
     carX = spawn.x;
     carZ = spawn.z;
+    carHeading = spawn.heading;
     emit({ type: 'placeCar', spawn });
   }
+
+  function emitLayout(seed: number) {
+    emit({ type: 'layout', seed });
+    layoutInFlight = true;
+  }
+
+  const here = () => carPos(graph, carX, carZ, carHeading);
+
+  // Updates plus the active order's own modifiers (phone_dead), sent to everyone who listens.
+  function syncMods() {
+    const o = state.order;
+    const phoneDead = o?.offer.twist === 'phone_dead' && o.phase === 'toDropoff';
+    state.mods = { ...combineUpdates(state.activeUpdates), phoneDead };
+    emit({ type: 'mods', mods: state.mods });
+  }
+
+  // Honesty Patch and friends last one order.
+  function expireOneOrder() {
+    if (!state.activeUpdates.some((u) => u.oneOrder)) return;
+    state.activeUpdates = state.activeUpdates.filter((u) => !u.oneOrder);
+    voice.say('re_honesty_over');
+  }
+
+  function customerSpeaker(offer: OrderOffer): Speaker {
+    const name = offer.customer ?? { en: 'Customer', tr: 'Müşteri' };
+    return { kind: 'customer', label: { en: `📞 ${name.en}`, tr: `📞 ${name.tr}` }, pitch: 1, rate: 1.1, voiceRank: 1 };
+  }
+
+  const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
 
   function setMultiplier(value: number) {
     const delta = value - state.multiplier;
@@ -161,25 +255,89 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function clearOrder() {
+    const phoneWasDead = state.mods.phoneDead;
     state.order = null;
     emit({ type: 'navScript', script: null });
     setTarget(null, null);
+    if (phoneWasDead) {
+      syncMods();
+      voice.say('re_phone_back');
+    }
   }
 
   function activate(order: ActiveOrder) {
     state.order = order;
     lateSaid = false;
     comboSaid = false;
+    legClock = 0;
     setTarget(order.offer.pickup, 'pickup');
   }
 
   function toBoard() {
-    state.offers = makeOffers(graph, graph.nearestNode(carX, carZ), rand, state.mods);
+    state.offers = makeOffers(graph, here(), rnd, state.mods);
     setPhase('board');
   }
 
+  function rollTwist(offer: OrderOffer): OrderTwist | undefined {
+    ordersStarted++;
+    if (twists >= TWIST_MAX) return undefined;
+    const forced = twists === 0 && ordersStarted > TWIST_FORCE_AFTER;
+    if (!forced && rnd() >= TWIST_CHANCE) return undefined;
+    twists++;
+    const pid = offer.item.passenger;
+    if (pid === 'teyze') return 'sarma';
+    if (pid) return 'phone_dead';
+    if (offer.package === 'urgent') return 'ex';
+    return rnd() < 0.5 ? 'ex' : 'chain';
+  }
+
+  // Re-route the active order to `place` for its dropoff (twists): the budget and fare grow with the new leg.
+  function redirect(order: ActiveOrder, place: Place, customer: L10n, yoldasLine: 'twist_ex' | 'twist_chain') {
+    const leg = routeLeg(graph, here(), place);
+    const o = order.offer;
+    order.offer = {
+      ...o,
+      dropoff: place,
+      expectedTime: Math.max(o.expectedTime, order.elapsed + legSeconds(leg) + TWIST_SLACK),
+      baseFare: o.baseFare + Math.round(distanceFare(leg.length)),
+    };
+    order.twistDone = true;
+    legClock = 0;
+    voice.sayText(customer, { speaker: customerSpeaker(o), critical: true });
+    voice.say(yoldasLine === 'twist_ex' ? 're_addr_change' : 're_chain');
+    setTarget(place, 'dropoff');
+  }
+
+  function exTwist(order: ActiveOrder) {
+    const o = order.offer;
+    const homes = graph.places
+      .filter((p) => p.kind === 'home' && p !== o.dropoff && p !== o.pickup)
+      .filter((p) => {
+        const d = routeLeg(graph, here(), p).length;
+        return d >= EX_MIN_LEG && d <= EX_MAX_LEG;
+      });
+    if (!homes.length) {
+      order.twistDone = true;
+      return;
+    }
+    redirect(order, pickOne(homes), pickOne(TWIST_LINES.ex), 'twist_ex');
+  }
+
+  // Sponsored Route: a shop just off the way from the pickup to the dropoff.
+  function sponsorFor(o: OrderOffer): { place: Place; extra: number } | null {
+    const direct = graph.placeDist(o.pickup, o.dropoff);
+    const options = graph.places
+      .filter((p) => p.kind === 'shop' && p !== o.pickup && p !== o.dropoff)
+      .map((p) => ({ place: p, extra: graph.placeDist(o.pickup, p) + graph.placeDist(p, o.dropoff) - direct }))
+      .filter((c) => c.extra >= SPONSOR_MIN_EXTRA && c.extra <= SPONSOR_MAX_EXTRA)
+      .sort((a, b) => a.extra - b.extra)
+      .slice(0, 3);
+    return options.length ? pickOne(options) : null;
+  }
+
   function toUpdateOrBoard() {
-    state.updateChoices = state.activeUpdates.length < UPDATE_CAP ? updateChoices(state.activeUpdates, rand) : [];
+    const persistent = state.activeUpdates.filter((u) => !u.oneOrder).length;
+    state.updateChoices = persistent < UPDATE_CAP ? updateChoices(state.activeUpdates, rnd) : [];
     if (state.updateChoices.length === 0) return toBoard();
     voice.say('shift_update');
     setPhase('update');
@@ -204,11 +362,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     then?.();
   }
 
-  function rate(stars: number) {
-    state.rating = Math.min(5, Math.max(0, state.rating + (stars - state.rating) * RATING_WEIGHT));
+  function rate(stars: number, share = 1) {
+    state.rating = Math.min(5, Math.max(0, state.rating + (stars - state.rating) * RATING_WEIGHT * share));
   }
 
   function endShift(reason: EndReason) {
+    const o = state.order;
+    const unfinished = o ? { item: o.offer.item, phase: o.phase } : null;
     voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
     const repairBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
     const total = Math.round(fares + tips + adIncome + discoveryBonus + driftCash - repairs - repairBill); // may be negative
@@ -224,7 +384,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       reason, deliveries: state.deliveries, cancelled, fares, tips, adIncome, discoveries, discoveryBonus, repairBill,
       total, bestMultiplier, trusted, liesDodged, liesFollowed, best,
       driftScore: drift, bestChain, driftCash, repairs: Math.round(repairs), pedsHit, unranked: state.unranked, bestDrift,
+      unfinished, rating: state.rating,
     };
+    if (state.daily !== null) {
+      summary.daily = state.daily;
+      writeKey(DAILY_KEY, JSON.stringify({ day: state.daily, summary }));
+    }
     state.summary = summary;
     state.pendingEnd = null;
     resumeAfterContinue = null;
@@ -238,7 +403,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   // A lost life offers the one continue per shift; `resume` is where play goes on if it is accepted.
   function failOrContinue(reason: 'fired' | 'towed', resume: () => void) {
-    if (state.continueUsed) return endShift(reason);
+    if (state.continueUsed || state.daily !== null) return endShift(reason); // the daily has no continue
     state.pendingEnd = reason;
     resumeAfterContinue = resume;
     voice.sayText(CONTINUE_LINE, { mood: 'sarcastic', emoji: '🔁❓', critical: true });
@@ -256,7 +421,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function acceptContinue() {
     const resume = resumeAfterContinue;
-    if (state.phase !== 'continue' || !resume) return;
+    if (state.phase !== 'continue' || !resume || state.daily !== null) return;
     // Restore whichever life is out, so a double failure can't end the shift right after the continue.
     if (state.health <= 0 || state.pendingEnd === 'towed') state.health = Math.max(state.health, CONTINUE_HEALTH);
     if (state.rating < FIRE_RATING || state.pendingEnd === 'fired') state.rating = Math.max(state.rating, CONTINUE_RATING);
@@ -277,15 +442,32 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function pickUp(order: ActiveOrder) {
     order.phase = 'toDropoff';
+    legClock = 0;
     emit({ type: 'pickedUp' });
     // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too.
     voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') } });
-    if (state.phase === 'driving' && state.mods.adIncome > 0) voice.say('ad_kebab');
+    if (state.phase === 'driving' && order.offer.twist === 'phone_dead') {
+      voice.say('re_phone_dead');
+      syncMods();
+    }
+    const sponsor = state.phase === 'driving' && state.mods.sponsored ? sponsorFor(order.offer) : null;
+    if (sponsor) {
+      order.offer = {
+        ...order.offer,
+        expectedTime: order.offer.expectedTime + (SPONSOR_TIME_SHARE * sponsor.extra) / EXPECTED_SPEED,
+      };
+      emit({ type: 'navScript', script: { via: sponsor.place, viaLine: 'ad_sponsor' } });
+    }
     setTarget(order.offer.dropoff, 'dropoff');
   }
 
-  function complete(order: ActiveOrder): DeliveryResult {
-    const result = deliver(order, state.multiplier, state.mods);
+  function complete(order: ActiveOrder, ftue = false): DeliveryResult {
+    let result = deliver(order, state.multiplier, state.mods);
+    // The FTUE is not timed and teaches by lying: "You're hired!" always comes with a clean result.
+    if (ftue) {
+      const o = order.offer;
+      result = { ...result, stars: 5, late: false, lateBy: 0, fare: o.baseFare, tip: o.tipMax, trustBonus: 0, condition: 100 };
+    }
     emit({ type: 'delivered', result });
     clearOrder();
     return result;
@@ -293,23 +475,22 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function finishDelivery(order: ActiveOrder) {
     const result = complete(order);
-    const ad = state.mods.adIncome;
     fares += result.fare;
     tips += result.tip;
-    adIncome += ad;
-    state.money += result.fare + result.tip + ad;
-    if (ad > 0) emit({ type: 'money', amount: ad, reason: 'ad' });
-    rate(result.stars);
+    state.money += result.fare + result.tip;
+    rate(result.stars, result.ruined && order.insured ? INSURED_RATING_SHARE : 1);
     voice.say(
       result.ruined ? 're_cake_ruined' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star' : 're_tip',
     );
     state.deliveries++;
     emit({ type: 'difficulty', level: state.deliveries });
+    expireOneOrder();
+    syncMods();
     if (!checkEnd(toUpdateOrBoard)) hold(RESULT_HOLD, toUpdateOrBoard);
   }
 
   function finishFtue(order: ActiveOrder) {
-    complete(order);
+    complete(order, true);
     voice.say('ftue_hired');
     writeKey(FTUE_KEY, '1');
     hold(FTUE_RESULT_HOLD, toTitle);
@@ -323,7 +504,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.multiplier = 1;
     clearOrder();
     emit({ type: 'cancelled' });
-    if (!checkEnd(toBoard)) hold(RESULT_HOLD, toBoard);
+    expireOneOrder();
+    syncMods();
+    // A bad order still earns the next update: the shift should not stall on a rough start.
+    if (!checkEnd(toUpdateOrBoard)) hold(RESULT_HOLD, toUpdateOrBoard);
   }
 
   function inZone(car: CarSample, p: Place): boolean {
@@ -334,8 +518,22 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const order = state.order;
     if (!order) return;
     order.elapsed += dt;
+    legClock += dt;
     order.tipNow = tipAt(order);
-    if (order.phase === 'toDropoff' && updatePackage(order, car, dt)) emit({ type: 'packageRuined' });
+    if (order.phase === 'toDropoff') {
+      const before = order.packageHealth;
+      let ruined = updatePackage(order, car, dt);
+      insureT -= dt;
+      if (insureT > 0 && order.packageHealth < before) {
+        const loss = Math.min(before - order.packageHealth, insureLeft);
+        if (before - order.packageHealth > loss && !order.insured) voice.say('re_insured');
+        order.insured = true;
+        insureLeft -= loss;
+        order.packageHealth = Math.max(1, before - loss);
+        ruined = false;
+      }
+      if (ruined) emit({ type: 'packageRuined' });
+    }
     // Passenger comfort ran out: they get out, which counts as a cancel.
     if (!ftue && order.offer.package === 'passenger' && order.packageHealth <= 0) return cancelOrder();
 
@@ -349,16 +547,19 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (!ftue) {
       if (!lateSaid && isLate(order)) {
         lateSaid = true;
-        voice.say('re_late');
+        if (!state.mods.phoneDead) voice.say('re_late');
       }
       if (shouldCancel(order)) return cancelOrder();
+      if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY) exTwist(order);
     }
 
     if (order.phase === 'toPickup') {
       if (inZone(car, order.offer.pickup)) pickUp(order);
     } else if (inZone(car, order.offer.dropoff)) {
       if (ftue) finishFtue(order);
-      else finishDelivery(order);
+      else if (order.offer.twist === 'chain' && !order.twistDone) {
+        redirect(order, order.offer.pickup, pickOne(TWIST_LINES.chain), 'twist_chain');
+      } else finishDelivery(order);
     }
   }
 
@@ -380,6 +581,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.continueUsed = false;
     state.unranked = false;
     state.pendingEnd = null;
+    state.daily = null;
+    rnd = rand;
     resumeAfterContinue = null;
     driftScore = bestChain = driftCash = repairs = pedsHit = 0;
     penaltyCooldown = repairPending = repairClock = 0;
@@ -387,6 +590,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     bestMultiplier = 1;
     trusted = liesDodged = liesFollowed = 0;
     eveningSaid = lateSaid = comboSaid = false;
+    twists = ordersStarted = 0;
+    boardPending = false;
+    resetLineMemory();
     clearHold();
     emit({ type: 'mods', mods: state.mods });
     emit({ type: 'difficulty', level: 0 });
@@ -398,10 +604,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     ftuePickupSaid = false;
     ftueHintTimer = -1;
     ftueHintDone = false;
+    emitLayout(FTUE_SEED); // the scripted lie needs the FTUE layout's fake street
     placeCar(f.spawn);
     const doner = ITEMS.find((i) => i.id === 'doner')!;
     const offer = buildOffer(
-      graph, graph.nearestNode(f.spawn.x, f.spawn.z), doner, placeById(f.pickup), placeById(f.dropoff), false, state.mods,
+      graph, here(), doner, placeById(f.pickup), placeById(f.dropoff), false, state.mods,
     );
     emit({
       type: 'navScript',
@@ -412,16 +619,52 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function startShift() {
+    startRun(null);
+  }
+
+  function dailyStatus(): DailyStatus {
+    const day = dailyNumber();
+    const stored = readDaily();
+    const played = stored?.day === day;
+    return { day, played, summary: played ? stored?.summary : undefined };
+  }
+
+  function startDaily() {
+    const status = dailyStatus();
+    if (status.played) {
+      // One attempt a day: show what it scored (an abandoned attempt has no summary and just goes back to the title).
+      clearOrder();
+      clearHold();
+      if (!status.summary) return toTitle();
+      state.summary = status.summary;
+      setPhase('shiftEnd');
+      return;
+    }
+    writeKey(DAILY_KEY, JSON.stringify({ day: status.day })); // the attempt counts from the start: no quit-and-retry
+    startRun(status.day);
+  }
+
+  function startRun(daily: number | null) {
     resetShiftState();
+    state.daily = daily;
+    rnd = daily === null ? rand : seededRandom(daily);
+    resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
     clearOrder();
+    const seed = layoutSeed(rnd);
+    emit({ type: 'layout', seed, daily: daily !== null });
+    layoutInFlight = true;
     placeCar(graph.spawn);
     voice.say('shift_start'); // also announces the board, so it plays while the board is open
-    toBoard();
+    // The board is built in update() once main has applied the new layout.
+    state.offers = [];
+    boardPending = true;
+    setPhase('board');
   }
 
   function startFree() {
     clearOrder();
     clearHold();
+    emitLayout(layoutSeed(rand));
     placeCar(graph.spawn);
     state.pausedFrom = null;
     setPhase('free');
@@ -440,7 +683,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.offers = [];
     voice.drop('shift_start');
     setPhase('driving');
-    activate(startOrder(offer));
+    activate(startOrder({ ...offer, twist: rollTwist(offer) }));
   }
 
   function pickUpdate(index: number) {
@@ -449,8 +692,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.activeUpdates = [...state.activeUpdates, u];
     state.updateChoices = [];
     voice.drop('shift_update');
-    state.mods = combineUpdates(state.activeUpdates);
-    emit({ type: 'mods', mods: state.mods });
+    syncMods();
     voice.say(u.line);
     toBoard();
   }
@@ -467,10 +709,15 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function update(dt: number, car: CarSample) {
+    if (boardPending && !layoutInFlight && state.phase === 'board') {
+      boardPending = false;
+      toBoard();
+    }
     const phase = state.phase;
     if (phase !== 'ftue' && phase !== 'driving' && phase !== 'free') return;
     carX = car.x;
     carZ = car.z;
+    carHeading = car.heading;
     if (phase === 'free') return;
 
     if (phase === 'ftue') {
@@ -514,7 +761,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
           setMultiplier(1);
           break;
         case 'ignoreTruth':
-          setMultiplier(1);
+          // Skipping a safe detour only costs one step: it's a time-for-trust trade, not a betrayal.
+          setMultiplier(e.detour ? Math.max(1, state.multiplier - MULT_STEP) : 1);
           break;
         case 'ignoreLie':
           break;
@@ -525,7 +773,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
           ftueHintDone = true;
           ftueHintTimer = FTUE_TELL_HINT_DELAY;
         }
-      } else if (e.first) {
+      } else {
+        if (e.followed && state.order?.phase === 'toDropoff') {
+          insureT = INSURE_WINDOW;
+          insureLeft = INSURE_MAX_LOSS;
+        }
+        if (!e.first || !e.followed) return;
         discoveries++;
         discoveryBonus += DISCOVERY_BONUS;
         state.money += DISCOVERY_BONUS;
@@ -585,11 +838,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function drain(): ShiftEvent[] {
     const out = events;
     events = [];
+    layoutInFlight = false; // main applies everything drained, the layout included, before the next update
     return out;
   }
 
   return {
-    state, startFtue, startShift, startFree, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
+    state, startFtue, startShift, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
     acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, drain,
   };
 }

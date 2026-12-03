@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from './meshBuilder';
 import { swatchUV, AWNINGS, FACADES, type Swatch } from './palette';
 import { SAT_DIR, acUnit, chimney, dish, hangingSign, laundry, solarHeater, wallBracket } from './props';
+import { MOBILE } from './quality';
 
 // Modular Istanbul buildings. A facade is assembled per bay and floor from window, balcony,
 // shop front and entrance modules; details stick out a few cm so AO and shadows catch them.
@@ -137,12 +138,18 @@ function windowAt(b: Box, uc: number, y0: number, w: number, h: number, o: Windo
   const t = 0.07; // frame bar width
   const d = 0.09; // frame depth
   if (o.sove) b(uc - hw - 0.16, uc + hw + 0.16, y0 - 0.16, y0 + h + 0.16, 0, 0.03, 'trim');
-  b(uc - hw, uc + hw, y0, y0 + h, 0, 0.05, o.glass);
-  b(uc - hw - t, uc - hw, y0 - t, y0 + h + t, 0, d, o.frame);
-  b(uc + hw, uc + hw + t, y0 - t, y0 + h + t, 0, d, o.frame);
-  b(uc - hw, uc + hw, y0 + h, y0 + h + t, 0, d, o.frame);
-  b(uc - hw, uc + hw, y0 - t, y0, 0, d, o.frame);
-  if (w > 1.1) b(uc - 0.035, uc + 0.035, y0, y0 + h, 0, d * 0.8, o.frame);
+  if (MOBILE) {
+    // Phones: a frame plate with the glass just proud of it reads the same at their resolution, 2 boxes not 6.
+    b(uc - hw - t, uc + hw + t, y0 - t, y0 + h + t, 0, d * 0.6, o.frame);
+    b(uc - hw, uc + hw, y0, y0 + h, 0, d * 0.6 + 0.005, o.glass);
+  } else {
+    b(uc - hw, uc + hw, y0, y0 + h, 0, 0.05, o.glass);
+    b(uc - hw - t, uc - hw, y0 - t, y0 + h + t, 0, d, o.frame);
+    b(uc + hw, uc + hw + t, y0 - t, y0 + h + t, 0, d, o.frame);
+    b(uc - hw, uc + hw, y0 + h, y0 + h + t, 0, d, o.frame);
+    b(uc - hw, uc + hw, y0 - t, y0, 0, d, o.frame);
+    if (w > 1.1) b(uc - 0.035, uc + 0.035, y0, y0 + h, 0, d * 0.8, o.frame);
+  }
   if (o.sill) b(uc - hw - 0.12, uc + hw + 0.12, y0 - t - 0.06, y0 - t, 0, 0.17, 'trim');
   if (o.shutterBox) b(uc - hw - t, uc + hw + t, y0 + h + t, y0 + h + t + 0.22, 0, 0.14, 'frame');
   if (o.shutter > 0) b(uc - hw, uc + hw, y0 + h * (1 - o.shutter), y0 + h, 0.05, 0.07, 'shutter');
@@ -212,7 +219,7 @@ function balcony(b: Box, u0: number, u1: number, fy: number, style: Style, door:
   } else {
     b(a, c, fy + 0.95, fy + 1.0, D - 0.06, D, 'metal');
     b(a, c, fy + 0.12, fy + 0.16, D - 0.06, D, 'metal');
-    const step = (c - a) / Math.max(1, Math.round((c - a) / 0.28));
+    const step = (c - a) / Math.max(1, Math.round((c - a) / (MOBILE ? 0.5 : 0.28)));
     for (let u = a; u <= c + 0.01; u += step) b(u - 0.015, u + 0.015, fy + 0.02, fy + 0.95, D - 0.05, D - 0.01, 'metal');
     b(a, a + 0.05, fy + 0.95, fy + 1.0, 0, D, 'metal');
     b(c - 0.05, c, fy + 0.95, fy + 1.0, 0, D, 'metal');
@@ -246,8 +253,9 @@ function grow(r: Rect, sides: Side[], d: number): Rect {
   };
 }
 
+// Facade detail starting on the wall plane (z0 = 0) skips its hidden back face.
 const boxFn = (mb: MeshBuilder, frame: THREE.Matrix4): Box => (x0, x1, y0, y1, z0, z1, s) =>
-  mb.boxIn(frame, x0, x1, y0, y1, z0, z1, s);
+  mb.boxIn(frame, x0, x1, y0, y1, z0, z1, s, z0 <= 0.001);
 
 function groundFloor(mb: MeshBuilder, rand: Rand, r: Rect, base: number, side: Side, style: Style, front: boolean) {
   const { frame, width: W } = facadeFrame(r, base, side);
@@ -307,6 +315,13 @@ function upperFloors(mb: MeshBuilder, rand: Rand, r: Rect, base: number, side: S
         const D = style.balconyDepth;
         // Posts sit just inside the balcony's side walls so the rack reads as standing on the floor.
         if (rand() < 0.3) laundry(b, rand, u0 + 0.3, u1 - 0.3, fy + 0.02, fy + 1.8, D - 0.35);
+        if (rand() < 0.3) {
+          // Planter box hung on the outside of the rail, geraniums or herbs spilling over.
+          const m = (u0 + u1) / 2 + (rand() - 0.5) * 0.4;
+          const w = (u1 - u0) * 0.25;
+          b(m - w, m + w, fy + 0.72, fy + 0.94, D, D + 0.22, 'kiremit');
+          b(m - w + 0.04, m + w - 0.04, fy + 0.94, fy + 1.2, D + 0.02, D + 0.22, rand() < 0.5 ? 'hedge' : 'yesil');
+        }
         if (facesSat && rand() < 0.15) dish(mb, worldAt(u1 - 0.45, fy + 1.0, D - 0.1));
         continue;
       }

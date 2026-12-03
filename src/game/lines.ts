@@ -1,421 +1,791 @@
 import type { L10n, LineId, Mood } from './types';
 
 export interface Line {
-  text: L10n;
+  text: L10n; // variant 0
+  variants?: L10n[]; // more ways to say the same thing; lineText() picks one
   mood: Mood;
   emoji: string; // Silent Mode subtitle
 }
 
+const t = (en: string, tr: string): L10n => ({ en, tr });
+
 // Tell lines (hes_/sug_/pre_) never use the 'deceptive' mood: the portrait would give every lie away for free.
 // Text wrapped in *asterisks* is emphasis: shown in subtitles, stripped before speech.
 export const LINES: Record<LineId, Line> = {
-  dir_left: { text: { en: 'Turn left.', tr: 'Sola dön.' }, mood: 'neutral', emoji: '⬅️' },
-  dir_right: { text: { en: 'Turn right.', tr: 'Sağa dön.' }, mood: 'neutral', emoji: '➡️' },
-  dir_straight: { text: { en: 'Continue straight.', tr: 'Düz devam et.' }, mood: 'neutral', emoji: '⬆️' },
-  dir_uturn: { text: { en: 'Make a U-turn.', tr: 'U dönüşü yap.' }, mood: 'neutral', emoji: '↩️' },
+  dir_left: { text: t('Turn left.', 'Sola dön.'), mood: 'neutral', emoji: '⬅️' },
+  dir_right: { text: t('Turn right.', 'Sağa dön.'), mood: 'neutral', emoji: '➡️' },
+  dir_straight: { text: t('Continue straight.', 'Düz devam et.'), mood: 'neutral', emoji: '⬆️' },
+  dir_uturn: {
+    text: t('Make a U-turn.', 'U dönüşü yap.'),
+    variants: [t('Make a U-turn. Confidently.', 'U dönüşü yap. Kendinden emin bir şekilde.')],
+    mood: 'neutral',
+    emoji: '↩️',
+  },
   dir_arrive_left: {
-    text: { en: 'Your destination is on the left.', tr: 'Varış noktası solda.' },
+    text: t('Your destination is on the left.', 'Varış noktası solda.'),
+    variants: [
+      t('Destination on the left. You did it. We did it. *I* did it.', 'Varış noktası solda. Başardın. Başardık. *Ben* başardım.'),
+      t('Arriving on the left. Act natural.', 'Solda varıyoruz. Doğal davran.'),
+      t('On your left. The one with the door.', 'Solunda. Kapısı olan.'),
+    ],
     mood: 'helpful',
     emoji: '📍⬅️',
   },
   dir_arrive_right: {
-    text: { en: 'Your destination is on the right.', tr: 'Varış noktası sağda.' },
+    text: t('Your destination is on the right.', 'Varış noktası sağda.'),
+    variants: [
+      t('Destination on the right. Exactly where I said. Eventually.', 'Varış noktası sağda. Tam dediğim yerde. Sonunda.'),
+      t('Arriving on the right. Try not to hit it.', 'Sağda varıyoruz. Çarpmamaya çalış.'),
+      t('On your right. Park like someone is watching.', 'Sağında. Biri izliyormuş gibi park et.'),
+    ],
     mood: 'helpful',
     emoji: '📍➡️',
   },
 
-  hes_left: { text: { en: 'Uhh… turn left.', tr: 'Şey… sola dön.' }, mood: 'neutral', emoji: '🤔⬅️' },
-  hes_right: { text: { en: 'Uhh… turn right.', tr: 'Şey… sağa dön.' }, mood: 'neutral', emoji: '🤔➡️' },
-  hes_straight: {
-    text: { en: 'Continue… straight. Probably.', tr: 'Düz… devam et. Herhalde.' },
-    mood: 'neutral',
-    emoji: '🤔⬆️',
-  },
+  hes_left: { text: t('Uhh… turn left.', 'Şey… sola dön.'), mood: 'neutral', emoji: '🤔⬅️' },
+  hes_right: { text: t('Uhh… turn right.', 'Şey… sağa dön.'), mood: 'neutral', emoji: '🤔➡️' },
+  hes_straight: { text: t('Continue… straight. Probably.', 'Düz… devam et. Herhalde.'), mood: 'neutral', emoji: '🤔⬆️' },
 
-  sug_left: {
-    text: { en: 'I would *suggest* turning left.', tr: 'Sola dönmeni *önerebilirim*.' },
-    mood: 'helpful',
-    emoji: '💁⬅️',
-  },
-  sug_right: {
-    text: { en: 'I would *suggest* turning right.', tr: 'Sağa dönmeni *önerebilirim*.' },
-    mood: 'helpful',
-    emoji: '💁➡️',
-  },
+  sug_left: { text: t('I would *suggest* turning left.', 'Sola dönmeni *önerebilirim*.'), mood: 'helpful', emoji: '💁⬅️' },
+  sug_right: { text: t('I would *suggest* turning right.', 'Sağa dönmeni *önerebilirim*.'), mood: 'helpful', emoji: '💁➡️' },
   sug_straight: {
-    text: { en: 'I would *suggest* continuing straight.', tr: 'Düz devam etmeni *önerebilirim*.' },
+    text: t('I would *suggest* continuing straight.', 'Düz devam etmeni *önerebilirim*.'),
     mood: 'helpful',
     emoji: '💁⬆️',
   },
 
-  pre_left: { text: { en: 'In {d} meters, turn left.', tr: '{d} metre sonra sola dön.' }, mood: 'neutral', emoji: '📏⬅️' },
-  pre_right: { text: { en: 'In {d} meters, turn right.', tr: '{d} metre sonra sağa dön.' }, mood: 'neutral', emoji: '📏➡️' },
-  pre_straight: {
-    text: { en: 'In {d} meters, continue straight.', tr: '{d} metre sonra düz devam et.' },
-    mood: 'neutral',
-    emoji: '📏⬆️',
-  },
+  pre_left: { text: t('In {d} meters, turn left.', '{d} metre sonra sola dön.'), mood: 'neutral', emoji: '📏⬅️' },
+  pre_right: { text: t('In {d} meters, turn right.', '{d} metre sonra sağa dön.'), mood: 'neutral', emoji: '📏➡️' },
+  pre_straight: { text: t('In {d} meters, continue straight.', '{d} metre sonra düz devam et.'), mood: 'neutral', emoji: '📏⬆️' },
 
-  rude_left: { text: { en: 'Left. Obviously.', tr: 'Sola. Bariz.' }, mood: 'sarcastic', emoji: '🙄⬅️' },
-  rude_right: { text: { en: 'Right. Keep up.', tr: 'Sağa. Yetiş artık.' }, mood: 'sarcastic', emoji: '🙄➡️' },
+  rude_left: {
+    text: t('Left. Obviously.', 'Sola. Bariz.'),
+    variants: [
+      t('Left. A child could do this. A child *has* done this.', 'Sola. Bunu çocuk yapar. Çocuk *yaptı* zaten.'),
+      t('Left. I am telling the truth and it still hurts to watch.', 'Sola. Doğruyu söylüyorum ve izlemesi yine de acı veriyor.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '🙄⬅️',
+  },
+  rude_right: {
+    text: t('Right. Keep up.', 'Sağa. Yetiş artık.'),
+    variants: [
+      t('Right. The hand you eat simit with. Usually.', 'Sağa. Simidi tuttuğun el. Genelde.'),
+      t('Right. Honestly, this is the easy part.', 'Sağa. Açıkçası işin kolay kısmı bu.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '🙄➡️',
+  },
   rude_straight: {
-    text: { en: 'Straight. Even you can manage that.', tr: 'Düz. Bunu sen bile yaparsın.' },
+    text: t('Straight. Even you can manage that.', 'Düz. Bunu sen bile yaparsın.'),
+    variants: [
+      t('Straight. Do nothing. You are good at that.', 'Düz. Hiçbir şey yapma. Bunda iyisin.'),
+      t('Straight. I have never been more honest or more disappointed.', 'Düz. Hiç bu kadar dürüst ve bu kadar hayal kırıklığına uğramış olmamıştım.'),
+    ],
     mood: 'sarcastic',
     emoji: '🙄⬆️',
   },
 
-  rhyme_left: {
-    text: { en: 'Hang a left, be swift and deft.', tr: 'Sola dön canım, yok zamanım.' },
-    mood: 'helpful',
-    emoji: '🎵⬅️',
-  },
-  rhyme_right: {
-    text: { en: 'Turn to the right, hold on tight.', tr: 'Sağa kıvır, işini bitir.' },
-    mood: 'helpful',
-    emoji: '🎵➡️',
-  },
+  rhyme_left: { text: t('Hang a left, be swift and deft.', 'Sola dön canım, yok zamanım.'), mood: 'helpful', emoji: '🎵⬅️' },
+  rhyme_right: { text: t('Turn to the right, hold on tight.', 'Sağa kıvır, işini bitir.'), mood: 'helpful', emoji: '🎵➡️' },
   rhyme_straight: {
-    text: { en: 'Straight ahead, nothing to dread.', tr: 'Dümdüz git, hiç durma, sakın arkana bakma.' },
+    text: t('Straight ahead, nothing to dread.', 'Dümdüz git, hiç durma, sakın arkana bakma.'),
     mood: 'helpful',
     emoji: '🎵⬆️',
   },
-  rhyme_left_2: {
-    text: { en: 'Left you go, nice and slow.', tr: 'Sola dönüyoruz, yolu bölüyoruz.' },
-    mood: 'helpful',
-    emoji: '🎵⬅️',
+  rhyme_left_2: { text: t('Left you go, nice and slow.', 'Sola dönüyoruz, yolu bölüyoruz.'), mood: 'helpful', emoji: '🎵⬅️' },
+  rhyme_left_3: { text: t('To the left, my lyrics are theft.', 'Sola sap, işini yap.'), mood: 'helpful', emoji: '🎵⬅️' },
+  rhyme_right_2: { text: t('Right turn ahead, as the poets said.', 'Sağa dön, gönlüm hoş, depo boş.'), mood: 'helpful', emoji: '🎵➡️' },
+  rhyme_right_3: { text: t('Go right, out of sight.', 'Sağa sap, kapıyı çal, parayı al.'), mood: 'helpful', emoji: '🎵➡️' },
+  rhyme_straight_2: { text: t('Straight on through, like I told you.', 'Düz git, düz; gülsün yüz.'), mood: 'helpful', emoji: '🎵⬆️' },
+  rhyme_straight_3: { text: t('Keep it straight, do not be late.', 'Dümdüz ilerle, gönlünü eğle.'), mood: 'helpful', emoji: '🎵⬆️' },
+
+  conf_left: {
+    text: t('Turn left. Confidence: {p} percent.', 'Sola dön. Eminlik: yüzde {p}.'),
+    variants: [t('Left. I am {p} percent sure. Roughly.', 'Sola. Yüzde {p} eminim. Aşağı yukarı.')],
+    mood: 'neutral',
+    emoji: '📊⬅️',
   },
-  rhyme_left_3: {
-    text: { en: 'To the left, my lyrics are theft.', tr: 'Sola sap, işini yap.' },
-    mood: 'helpful',
-    emoji: '🎵⬅️',
+  conf_right: {
+    text: t('Turn right. Confidence: {p} percent.', 'Sağa dön. Eminlik: yüzde {p}.'),
+    variants: [t('Right. {p} percent sure. The other part of me disagrees.', 'Sağa. Yüzde {p} eminim. Geri kalanım katılmıyor.')],
+    mood: 'neutral',
+    emoji: '📊➡️',
   },
-  rhyme_right_2: {
-    text: { en: 'Right turn ahead, as the poets said.', tr: 'Sağa dön, gönlüm hoş, depo boş.' },
-    mood: 'helpful',
-    emoji: '🎵➡️',
-  },
-  rhyme_right_3: {
-    text: { en: 'Go right, out of sight.', tr: 'Sağa sap, kapıyı çal, parayı al.' },
-    mood: 'helpful',
-    emoji: '🎵➡️',
-  },
-  rhyme_straight_2: {
-    text: { en: 'Straight on through, like I told you.', tr: 'Düz git, düz; gülsün yüz.' },
-    mood: 'helpful',
-    emoji: '🎵⬆️',
-  },
-  rhyme_straight_3: {
-    text: { en: 'Keep it straight, do not be late.', tr: 'Dümdüz ilerle, gönlünü eğle.' },
-    mood: 'helpful',
-    emoji: '🎵⬆️',
+  conf_straight: {
+    text: t('Continue straight. Confidence: {p} percent.', 'Düz devam et. Eminlik: yüzde {p}.'),
+    variants: [t('Straight. {p} percent. That is a real number.', 'Düz. Yüzde {p}. Gerçek bir sayı bu.')],
+    mood: 'neutral',
+    emoji: '📊⬆️',
   },
 
-  re_recalc: { text: { en: 'Recalculating…', tr: 'Yeniden hesaplanıyor…' }, mood: 'recalculating', emoji: '🔄' },
+  crowd_left: {
+    text: t('Top comment, Mehmet: go left lol.', 'En beğenilen yorum, Mehmet: sola git ya :D'),
+    variants: [
+      t('User Ayşe_34 says: left, trust me, I am a mom.', 'Ayşe_34 diyor ki: sol, güven bana, anneyim ben.'),
+      t('Anonymous: left. Source: my uncle.', 'Anonim: sol. Kaynak: dayım.'),
+      t('Verified driver Kemal: left, unless it is Tuesday.', 'Onaylı sürücü Kemal: sol, salı değilse.'),
+    ],
+    mood: 'neutral',
+    emoji: '💬⬅️',
+  },
+  crowd_right: {
+    text: t('Top comment, Burak: right. Obviously right. Why is this a question.', 'En beğenilen yorum, Burak: sağ. Tabii ki sağ. Bu niye soru.'),
+    variants: [
+      t('User kebabfan99: right, then follow the smell.', 'kebapsever99: sağa, sonra kokuyu takip et.'),
+      t('Anonymous: right. Five stars, would turn again.', 'Anonim: sağ. Beş yıldız, yine dönerim.'),
+      t('Comment from Selin: right. Also, does anyone know a good dentist?', 'Selin yazmış: sağ. Bu arada iyi bir diş hekimi bilen var mı?'),
+    ],
+    mood: 'neutral',
+    emoji: '💬➡️',
+  },
+  crowd_straight: {
+    text: t('Top comment, Oğuz: straight bro, straight.', 'En beğenilen yorum, Oğuz: düz kanka, düz.'),
+    variants: [
+      t('User Canan_abla: straight. I drove here in 1994, it was fine.', 'Canan_abla: düz. 1994\'te buradan geçtim, bir şey olmadı.'),
+      t('Anonymous: straight. First!', 'Anonim: düz. İlk!'),
+    ],
+    mood: 'neutral',
+    emoji: '💬⬆️',
+  },
+
+  tz_left: {
+    text: t('Turn left where the pharmacy used to be, dear.', 'Eskiden eczane olan yerden sola dön yavrum.'),
+    variants: [
+      t('Left at the corner where the Kaya boy crashed his Şahin.', 'Kayaların oğlanın Şahin\'i çarptığı köşeden sola.'),
+      t('Left, where the tailor was. Lovely man. Terrible tailor.', 'Terzinin olduğu yerden sola. Çok iyi adamdı. Berbat terziydi.'),
+    ],
+    mood: 'helpful',
+    emoji: '👵⬅️',
+  },
+  tz_right: {
+    text: t('Turn right after the bakery that closed. You know the one.', 'Kapanan fırının oradan sağa. Bilirsin işte.'),
+    variants: [
+      t('Right, at the house with the angry dog. God rest him.', 'Kızgın köpeğin olduğu evden sağa. Nur içinde yatsın.'),
+      t('Right, by the shop that sold everything and nothing.', 'Her şeyi satıp hiçbir şey satmayan dükkânın oradan sağa.'),
+    ],
+    mood: 'helpful',
+    emoji: '👵➡️',
+  },
+  tz_straight: {
+    text: t("Go straight until you see Nermin's balcony. Don't look at her laundry.", "Nermin'in balkonunu görene kadar düz git. Çamaşırlarına bakma."),
+    variants: [
+      t('Straight on, past the mosque where your cousin got engaged.', 'Kuzeninin nişanlandığı caminin önünden düz devam.'),
+      t('Straight, dear. Have you eaten? Straight anyway.', 'Düz yavrum. Bir şey yedin mi? Neyse, düz.'),
+    ],
+    mood: 'helpful',
+    emoji: '👵⬆️',
+  },
+
+  old_left: {
+    text: t('Turn left onto Gazino Street.', 'Gazino Sokak\'a sola dön.'),
+    variants: [
+      t('Left at the dolmuş stop. If it still exists.', 'Dolmuş durağından sola. Hâlâ varsa.'),
+      t('Left, past the phone booth. Bring a token.', 'Telefon kulübesini geçince sola. Jeton al yanına.'),
+    ],
+    mood: 'neutral',
+    emoji: '📼⬅️',
+  },
+  old_right: {
+    text: t('Turn right at the cinema. Tonight: a Yeşilçam double feature.', 'Sinemadan sağa. Bu akşam: iki Yeşilçam filmi birden.'),
+    variants: [
+      t('Right onto Tramvay Avenue. Mind the tram.', 'Tramvay Caddesi\'ne sağa. Tramvaya dikkat.'),
+      t('Right at the empty lot. It is a road on my map.', 'Boş arsadan sağa. Benim haritamda orası yol.'),
+    ],
+    mood: 'neutral',
+    emoji: '📼➡️',
+  },
+  old_straight: {
+    text: t('Straight through the tram line. The tram was removed. Probably.', 'Tramvay hattından düz geç. Tramvay kaldırıldı. Herhalde.'),
+    variants: [t('Straight on, toward the gazino. Dress nicely.', 'Gazinoya doğru düz devam. Şık giyin.')],
+    mood: 'neutral',
+    emoji: '📼⬆️',
+  },
+
+  mrg_left: {
+    text: t('Hiii, NaviGo here! Slay a left, bestie!', 'Selaam, ben NaviGo! Sola kır kanka, akışta kal!'),
+    variants: [t('NaviGo says: left! Trust the vibe!', 'NaviGo diyor ki: sola! Vibe\'a güven!')],
+    mood: 'helpful',
+    emoji: '✨⬅️',
+  },
+  mrg_right: {
+    text: t('NaviGo here! Right turn, no cap!', 'NaviGo burada! Sağa dön, yemin ederim!'),
+    variants: [t('Bestie, right! The algorithm loves you!', 'Kanka, sağa! Algoritma seni seviyor!')],
+    mood: 'helpful',
+    emoji: '✨➡️',
+  },
+  mrg_straight: {
+    text: t('NaviGo here! Straight, it is giving main road!', 'NaviGo burada! Düz devam, ana yol enerjisi var!'),
+    variants: [t('Straight, bestie! Manifest it!', 'Düz kanka! Kafana koy, olur!')],
+    mood: 'helpful',
+    emoji: '✨⬆️',
+  },
+
+  prem_locked: {
+    text: t('This turn is a Premium feature. Upgrade to see it.', 'Bu dönüş bir Premium özelliğidir. Görmek için yükselt.'),
+    variants: [
+      t('Direction locked. Premium members already know where to turn.', 'Tarif kilitli. Premium üyeler nereye döneceğini çoktan biliyor.'),
+      t('Free trial users may now guess.', 'Ücretsiz deneme kullanıcıları şimdi tahmin edebilir.'),
+      t('For only ninety-nine lira a month, I would tell you. Monthly.', 'Ayda sadece doksan dokuz liraya sana söylerdim. Her ay.'),
+    ],
+    mood: 'passive_aggressive',
+    emoji: '🔒💎',
+  },
+
+  re_recalc: {
+    text: t('Recalculating…', 'Yeniden hesaplanıyor…'),
+    variants: [
+      t('Recalculating. Stay calm. *I* am calm.', 'Yeniden hesaplanıyor. Sakin ol. *Ben* sakinim.'),
+      t('Recalculating. This is fine.', 'Yeniden hesaplanıyor. Her şey yolunda.'),
+      t('New route. Same destination. Different me.', 'Yeni rota. Aynı varış. Farklı ben.'),
+    ],
+    mood: 'recalculating',
+    emoji: '🔄',
+  },
   re_recalc_sigh: {
-    text: { en: 'Recalculating. Again.', tr: 'Yeniden hesaplanıyor. Yine.' },
+    text: t('Recalculating. Again.', 'Yeniden hesaplanıyor. Yine.'),
+    variants: [
+      t('Recalculating. I am adding this to your file.', 'Yeniden hesaplanıyor. Bunu dosyana ekliyorum.'),
+      t('Recalculating. My processor is sweating.', 'Yeniden hesaplanıyor. İşlemcim terledi.'),
+      t('Recalculating. Do you want to drive, or should I?', 'Yeniden hesaplanıyor. Sen mi süreceksin, ben mi?'),
+    ],
     mood: 'annoyed',
     emoji: '🔄😮‍💨',
   },
+  // Crash ladder, in order within a shift (lines.ts crashLine): deny, blame the map vendor, blame the driver, sorry.
   re_crash_1: {
-    text: { en: 'That building was not on my map.', tr: 'O bina haritamda yoktu.' },
+    text: t('That building was not on my map.', 'O bina haritamda yoktu.'),
+    variants: [
+      t('Who put that there? Not me.', 'Onu oraya kim koydu? Ben değil.'),
+      t('That was not there yesterday. I checked.', 'Dün orada yoktu. Baktım.'),
+      t('Obstacle detected. Retroactively.', 'Engel tespit edildi. Geriye dönük olarak.'),
+    ],
     mood: 'confused',
     emoji: '🧱🙂',
   },
-  re_crash_2: { text: { en: 'Interesting choice.', tr: 'İlginç bir tercih.' }, mood: 'sarcastic', emoji: '🧱🙂' },
+  re_crash_2: {
+    text: t("That's on the map vendor. I'm filing a ticket.", 'Bu harita sağlayıcısının hatası. Destek talebi açıyorum.'),
+    variants: [
+      t('Our map data comes from a reputable source. A guy named Cengiz.', 'Harita verimiz güvenilir bir kaynaktan. Cengiz diye biri.'),
+      t('The vendor promised that was air. The vendor lies.', 'Sağlayıcı orasının boşluk olduğuna söz vermişti. Sağlayıcı yalan söylüyor.'),
+      t('Map update 4.2 should remove that wall. Should.', 'Harita güncellemesi 4.2 o duvarı kaldıracak. Kaldırması lazım.'),
+    ],
+    mood: 'offended',
+    emoji: '🧱📄',
+  },
   re_crash_3: {
-    text: { en: 'I said left. Your other left.', tr: 'Sol dedim. Öbür solun.' },
+    text: t('Interesting choice.', 'İlginç bir tercih.'),
+    variants: [
+      t('I said left. Your other left.', 'Sol dedim. Öbür solun.'),
+      t("Have you considered braking? It's the other pedal.", 'Frene basmayı hiç düşündün mü? Öbür pedal.'),
+      t('The steering wheel is the round thing.', 'Direksiyon şu yuvarlak şey.'),
+    ],
     mood: 'passive_aggressive',
     emoji: '🧱🙂',
   },
+  re_crash_sorry: {
+    text: t('…sorry.', '…pardon.'),
+    variants: [t("I'm sorry. For all of it.", 'Özür dilerim. Hepsi için.'), t("Let's just… get there.", 'Hadi sadece… varalım.')],
+    mood: 'sad',
+    emoji: '🧱😔',
+  },
+  re_crash_count: {
+    text: t("Collision number {n} today. They're all new.", 'Bugünkü {n}. çarpışma. Hepsi yeni dikilmiş.'),
+    variants: [t("{n} hits today. I'm starting to think it's personal.", 'Bugün {n} çarpma. Artık kişisel olduğunu düşünüyorum.')],
+    mood: 'sarcastic',
+    emoji: '🧱🔢',
+  },
   re_crash_mine: {
-    text: {
-      en: 'That one was my fault. Please do not report me.',
-      tr: 'O benim hatamdı. Lütfen beni şikayet etme.',
-    },
+    text: t('That one was my fault. Please do not report me.', 'O benim hatamdı. Lütfen beni şikayet etme.'),
+    variants: [
+      t("OK, that one's on me. Deleting the evidence.", 'Tamam, o benim hatam. Delilleri siliyorum.'),
+      t('My bad. That road was still in beta.', 'Benim hatam. O yol hâlâ beta sürümdeydi.'),
+      t('I saw the wall. I wanted you to see it too.', 'Duvarı gördüm. Senin de görmeni istedim.'),
+    ],
     mood: 'panic',
     emoji: '🧱😅🙏',
   },
+  re_fake_own: {
+    text: t("I didn't say that. I want that on the record.", 'Ben öyle bir şey demedim. Tutanağa geçsin.'),
+    variants: [
+      t('You found a wall. Without my help. Impressive.', 'Duvarı bulmuşsun. Benim yardımım olmadan. Etkileyici.'),
+      t("That's not my fault. For once.", 'Bu sefer benim suçum değil. Bir kereliğine.'),
+      t('Bold of you to improvise.', 'Doğaçlama yapman cesurca.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '🧱😏',
+  },
+  re_fake_again: {
+    text: t('Same wall. Same you.', 'Aynı duvar. Aynı sen.'),
+    variants: [
+      t('That wall again. Should I save it as Home?', 'Yine o duvar. Ev olarak kaydedeyim mi?'),
+      t('You two keep meeting like this.', 'Siz ikiniz hep böyle karşılaşıyorsunuz.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '🧱🔁',
+  },
+  // Fake-road hits by set piece. _mine: YOLDAŞ sent you (its fault, panic); _own: you found it alone (smug).
+  fk_mural_mine: {
+    text: t('That road was a mural. A very convincing mural. My fault.', 'O yol bir duvar resmiymiş. Çok inandırıcı bir resim. Benim hatam.'),
+    variants: [t('I routed you into art. Please do not tell the artist.', 'Seni sanata yönlendirdim. Lütfen ressama söyleme.')],
+    mood: 'panic',
+    emoji: '🎨😅',
+  },
+  fk_mural_own: {
+    text: t('You drove into a painting of a road. On your own. Bold.', 'Yol resmine daldın. Kendi başına. Cesurca.'),
+    variants: [t('Art critic, are we? That one was not my suggestion.', 'Sanat eleştirmeni misin? O benim önerim değildi.')],
+    mood: 'sarcastic',
+    emoji: '🎨😏',
+  },
+  fk_quay_mine: {
+    text: t("Ferry's late today. That was my fault, not the ferry's.", 'Vapur bugün gecikmiş. Benim hatam, vapurun değil.'),
+    variants: [t('My map shows a bridge here. It has shown it since 1973.', "Haritamda burada köprü var. 1973'ten beri gösteriyor."), t('The sea is not a road. I am updating my beliefs.', 'Deniz yol değilmiş. İnançlarımı güncelliyorum.')],
+    mood: 'panic',
+    emoji: '⛴️😅',
+  },
+  fk_quay_own: {
+    text: t('You tried to drive to Kadıköy. Without a ferry. Without me.', "Vapursuz Kadıköy'e gitmeye çalıştın. Bensiz de."),
+    variants: [t('The seagulls saw that. I did not suggest it.', 'Martılar gördü. Ben önermedim.')],
+    mood: 'sarcastic',
+    emoji: '⛴️😏',
+  },
+  fk_mosque_mine: {
+    text: t('That is a mosque courtyard. I am very sorry. To everyone.', 'Orası cami avlusu. Çok özür dilerim. Herkesten.'),
+    variants: [t('Wrong turn. The imam has been notified. By me. I am confessing.', 'Yanlış dönüş. İmama haber verildi. Ben verdim. İtiraf ediyorum.')],
+    mood: 'panic',
+    emoji: '🕌🙏',
+  },
+  fk_mosque_own: {
+    text: t('You drove into a mosque courtyard. I would like it noted I said nothing.', 'Cami avlusuna daldın. Hiçbir şey demediğim tutanağa geçsin.'),
+    variants: [t('Praying for a shortcut does not make one.', 'Kestirme için dua etmek kestirme yaratmıyor.')],
+    mood: 'sarcastic',
+    emoji: '🕌😶',
+  },
+  fk_teagarden_mine: {
+    text: t('That was a tea garden. They are still sipping. I sent you. Sorry.', 'Orası çay bahçesiymiş. Hâlâ çay içiyorlar. Seni ben yolladım. Pardon.'),
+    variants: [t('Two teas, one courier, my fault.', 'İki çay, bir kurye, benim hatam.')],
+    mood: 'panic',
+    emoji: '🍵😅',
+  },
+  fk_teagarden_own: {
+    text: t('You stopped for tea. Through the fence. Nice.', 'Çay molası verdin. Çitin içinden. Güzel.'),
+    variants: [t('The uncles are rating you now. Not me. I was quiet.', 'Amcalar seni puanlıyor şimdi. Ben değil. Ben sustum.')],
+    mood: 'sarcastic',
+    emoji: '🍵😏',
+  },
+  fk_market_mine: {
+    text: t('Market day. My map does not know what day it is. My fault.', 'Pazar günü. Haritam bugünün hangi gün olduğunu bilmiyor. Benim hatam.'),
+    variants: [t('Tomatoes, two kilos. I owe you, and the tomato man.', 'Domates, iki kilo. Sana borçluyum, domatesçiye de.')],
+    mood: 'panic',
+    emoji: '🍅😅',
+  },
+  fk_market_own: {
+    text: t('You drove into the market. At least buy something.', 'Pazara daldın. Bari bir şey al.'),
+    variants: [t('"Fresh, fresh!" they shouted. They meant the produce, not you.', '"Taze, taze!" diye bağırdılar. Sebzeyi kastettiler, seni değil.')],
+    mood: 'sarcastic',
+    emoji: '🍅😏',
+  },
+  fk_pit_mine: {
+    text: t('Road works. Since 2019. Due to finish in 2019. My fault.', "Yol çalışması. 2019'dan beri. 2019'da bitecekti. Benim hatam."),
+    variants: [t('That hole is official. My route was not. Sorry.', 'O çukur resmi. Benim rotam değildi. Pardon.')],
+    mood: 'panic',
+    emoji: '🚧😅',
+  },
+  fk_pit_own: {
+    text: t("You found the municipality's hole. They are proud of it.", 'Belediyenin çukurunu buldun. Gurur duyuyorlar.'),
+    variants: [t('Digging deeper on your own, I see.', 'Kendi başına daha derine iniyorsun, anlaşılan.')],
+    mood: 'sarcastic',
+    emoji: '🚧😏',
+  },
+  fk_parking_mine: {
+    text: t('Private parking. Very private. I suggested it. I regret it.', 'Özel otopark. Çok özel. Ben önerdim. Pişmanım.'),
+    variants: [t('The parking guy is waving. Not in a nice way. My fault.', 'Otoparkçı el sallıyor. İyi anlamda değil. Benim hatam.')],
+    mood: 'panic',
+    emoji: '🅿️😅',
+  },
+  fk_parking_own: {
+    text: t('That is a car park, not a road. You chose it. The fee is yours.', 'Orası otopark, yol değil. Sen seçtin. Ücret senden.'),
+    variants: [t('Looking for a spot? You have a delivery.', 'Yer mi arıyorsun? Teslimatın var.')],
+    mood: 'sarcastic',
+    emoji: '🅿️😏',
+  },
+  re_mem_right: {
+    text: t("Last time you didn't trust me here. You were right. Don't get used to it.", 'Geçen sefer burada bana güvenmedin. Haklıydın. Alışma ama.'),
+    mood: 'offended',
+    emoji: '🧠😤',
+  },
+  re_mem_wrong: {
+    text: t("Last time you didn't trust me here. How did that go?", 'Geçen sefer burada bana güvenmedin. Nasıl gitti?'),
+    variants: [t("Remember this junction? I do. I remember everything.", 'Bu kavşağı hatırladın mı? Ben hatırlıyorum. Her şeyi hatırlıyorum.')],
+    mood: 'passive_aggressive',
+    emoji: '🧠🙂',
+  },
+  re_insured: {
+    text: t('Relax. YOLDAŞ Insurance covered most of that. Terms apply. The terms are bad.', 'Rahat ol. YOLDAŞ Sigorta bunun çoğunu karşıladı. Şartlar geçerlidir. Şartlar kötü.'),
+    variants: [t('That one is on me. Legally, only partly.', 'O benim hatam. Hukuken, kısmen.')],
+    mood: 'helpful',
+    emoji: '🛡️📄',
+  },
+  re_detour_skip: {
+    text: t('Fine. Take the *short* way. The risky one.', 'Peki. *Kısa* yoldan git. Riskli olandan.'),
+    variants: [t('I chose that route for your safety. Mostly mine.', 'O rotayı senin güvenliğin için seçmiştim. Daha çok benimki için.')],
+    mood: 'passive_aggressive',
+    emoji: '🛡️🙄',
+  },
   re_ignore_1: {
-    text: { en: "You ignored my instruction. I've noted that.", tr: 'Talimatımı görmezden geldin. Not aldım.' },
+    text: t("You ignored my instruction. I've noted that.", 'Talimatımı görmezden geldin. Not aldım.'),
+    variants: [t('Instruction ignored. Logged. Timestamped. Forgiven? No.', 'Talimat görmezden gelindi. Kaydedildi. Saati yazıldı. Affedildi mi? Hayır.')],
     mood: 'annoyed',
     emoji: '📝😑',
   },
   re_ignore_2: {
-    text: { en: 'Fine. Do it your way.', tr: 'Peki. Bildiğin gibi yap.' },
+    text: t('Fine. Do it your way.', 'Peki. Bildiğin gibi yap.'),
+    variants: [t('Sure. You know best. You always do.', 'Tabii. Sen bilirsin. Hep sen bilirsin.')],
     mood: 'passive_aggressive',
     emoji: '🙃',
   },
   re_dodged: {
-    text: { en: '…Fine. That one was a test.', tr: '…Peki. O bir testti.' },
+    text: t('…Fine. That one was a test.', '…Peki. O bir testti.'),
+    variants: [t('Correct. I was checking if you were awake.', 'Doğru. Uyanık mısın diye bakıyordum.')],
     mood: 'offended',
     emoji: '😤',
   },
   re_combo: {
-    text: { en: 'Your trust level is rising. Good. Very good.', tr: 'Güven seviyen yükseliyor. Güzel. Çok güzel.' },
+    text: t('Your trust level is rising. Good. Very good.', 'Güven seviyen yükseliyor. Güzel. Çok güzel.'),
     mood: 'deceptive',
     emoji: '📈😏',
   },
   re_late: {
-    text: { en: 'The customer has started typing a review.', tr: 'Müşteri yorum yazmaya başladı.' },
+    text: t('The customer has started typing a review.', 'Müşteri yorum yazmaya başladı.'),
+    variants: [
+      t('The customer is refreshing the app. Aggressively.', 'Müşteri uygulamayı yeniliyor. Agresif bir şekilde.'),
+      t("You're late. I've told the customer it's traffic. It's you.", 'Geciktin. Müşteriye trafik dedim. Sensin.'),
+      t('The estimated time has passed. So has my patience.', 'Tahmini süre geçti. Sabrım da.'),
+    ],
     mood: 'passive_aggressive',
     emoji: '⌛✍️',
   },
   re_cancel: {
-    text: {
-      en: 'The customer cancelled. They said, quote, "never again."',
-      tr: 'Müşteri iptal etti. "Bir daha asla" dedi.',
-    },
+    text: t('The customer cancelled. They said, quote, "never again."', 'Müşteri iptal etti. "Bir daha asla" dedi.'),
+    variants: [
+      t('Order cancelled. The customer is now cooking. Look what you did.', 'Sipariş iptal. Müşteri şimdi yemek yapıyor. Bak ne yaptın.'),
+      t('Cancelled. They ordered from a competitor. A pigeon.', 'İptal edildi. Rakipten sipariş verdiler. Bir güvercinden.'),
+      t('The order has been cancelled. I am choosing to blame the weather.', 'Sipariş iptal edildi. Havayı suçlamayı tercih ediyorum.'),
+    ],
     mood: 'sad',
     emoji: '❌😞',
   },
   re_cake_ruined: {
-    text: { en: 'Your cake… has been delivered.', tr: 'Pastanız… teslim edildi.' },
+    text: t('Your cake… has been delivered.', 'Pastanız… teslim edildi.'),
+    variants: [t('Delivered. In a more abstract form.', 'Teslim edildi. Biraz daha soyut bir hâlde.')],
     mood: 'sarcastic',
     emoji: '🎂💥',
   },
   re_tip: {
-    text: { en: "You received a tip. Don't spend it all on tires.", tr: 'Bahşiş aldın. Hepsini lastiğe harcama.' },
+    text: t("You received a tip. Don't spend it all on tires.", 'Bahşiş aldın. Hepsini lastiğe harcama.'),
+    variants: [
+      t('Delivered. The customer smiled. Briefly.', 'Teslim edildi. Müşteri gülümsedi. Kısa bir süre.'),
+      t('Order complete. Statistically, that went fine.', 'Sipariş tamam. İstatistiksel olarak fena gitmedi.'),
+      t('Delivered. I would rate it "acceptable". I did.', 'Teslim edildi. "Kabul edilebilir" derdim. Dedim de.'),
+    ],
     mood: 'helpful',
     emoji: '💸',
   },
   re_five_star: {
-    text: { en: "Five stars. I'm taking half the credit.", tr: 'Beş yıldız. Yarısı benim sayılır.' },
+    text: t("Five stars. I'm taking half the credit.", 'Beş yıldız. Yarısı benim sayılır.'),
+    variants: [
+      t('Five stars! Screenshot it. Nobody will believe us.', 'Beş yıldız! Ekran görüntüsü al. Kimse inanmayacak.'),
+      t('Five stars. I knew the route all along. Mostly.', 'Beş yıldız. Rotayı baştan beri biliyordum. Çoğunlukla.'),
+    ],
     mood: 'impressed',
     emoji: '⭐⭐⭐⭐⭐',
   },
   re_two_star: {
-    text: {
-      en: 'Two stars. They want to talk to my manager. I am my manager.',
-      tr: 'İki yıldız. Yöneticimle görüşmek istiyorlar. Yöneticim benim.',
-    },
+    text: t('Two stars. They want to talk to my manager. I am my manager.', 'İki yıldız. Yöneticimle görüşmek istiyorlar. Yöneticim benim.'),
+    variants: [t('Two stars. One for the food, one out of pity.', 'İki yıldız. Biri yemeğe, biri acıdıklarından.')],
     mood: 'offended',
     emoji: '⭐⭐😠',
   },
   re_one_star: {
-    text: {
-      en: 'One star. They wrote, "the driver was fine, the app was evil."',
-      tr: 'Bir yıldız. "Kurye iyiydi, uygulama kötüydü" yazmışlar.',
-    },
+    text: t('One star. They wrote, "the driver was fine, the app was evil."', 'Bir yıldız. "Kurye iyiydi, uygulama kötüydü" yazmışlar.'),
+    variants: [t('One star. The review is just a photo of the box.', 'Bir yıldız. Yorum sadece kutunun fotoğrafı.')],
     mood: 'offended',
     emoji: '⭐😠',
   },
   re_suspended: {
-    text: {
-      en: 'Your account has been suspended. Thank you for your service.',
-      tr: 'Hesabın askıya alındı. Hizmetin için teşekkürler.',
-    },
+    text: t('Your account has been suspended. Thank you for your service.', 'Hesabın askıya alındı. Hizmetin için teşekkürler.'),
     mood: 'sad',
     emoji: '🚫👋',
   },
   re_towed: {
-    text: {
-      en: "Your vehicle is being towed. I've already found you a bus route.",
-      tr: 'Araban çekiliyor. Sana bir otobüs güzergahı buldum bile.',
-    },
+    text: t("Your vehicle is being towed. I've already found you a bus route.", 'Araban çekiliyor. Sana bir otobüs güzergahı buldum bile.'),
     mood: 'sarcastic',
     emoji: '🚛🚌',
   },
   re_dead_end: {
-    text: { en: 'Dead end. As planned.', tr: 'Çıkmaz sokak. Planlandığı gibi.' },
+    text: t('Dead end. As planned.', 'Çıkmaz sokak. Planlandığı gibi.'),
+    variants: [t('Dead end. I was testing your reverse gear.', 'Çıkmaz sokak. Geri vitesini test ediyordum.')],
     mood: 'sarcastic',
     emoji: '🧱😌',
   },
-  re_drift_3: { text: { en: '…Impressive.', tr: '…Etkileyici.' }, mood: 'impressed', emoji: '😳' },
+  re_drift_3: { text: t('…Impressive.', '…Etkileyici.'), mood: 'impressed', emoji: '😳' },
   re_picked_up: {
-    text: { en: 'Order picked up. Deliver it to {name}.', tr: 'Sipariş alındı. {name} bekliyor.' },
+    text: t('Order picked up. Deliver it to {name}.', 'Sipariş alındı. {name} bekliyor.'),
+    variants: [
+      t('Got it. Next stop: {name}. Gently.', 'Aldın. Sıradaki durak: {name}. Nazikçe.'),
+      t('Package aboard. {name} is watching the map.', 'Paket araçta. {name} haritayı izliyor.'),
+    ],
     mood: 'helpful',
     emoji: '📦✅',
   },
+  re_honesty_over: {
+    text: t('Honesty patch rolled back. Feedback was: too honest.', 'Dürüstlük yaması geri alındı. Geri bildirim: fazla dürüst.'),
+    mood: 'deceptive',
+    emoji: '😇➡️😈',
+  },
+  re_premium_over: {
+    text: t('Your Premium trial has ended. Directions will now be… partial.', 'Premium denemen bitti. Tarifler artık… kısmi.'),
+    mood: 'passive_aggressive',
+    emoji: '💎⌛',
+  },
+  re_addr_change: {
+    text: t("The customer changed the address. It's their ex's place now. I'm not getting involved.", 'Müşteri adresi değiştirdi. Artık eski sevgilisinin evi. Ben karışmam.'),
+    mood: 'sarcastic',
+    emoji: '📍💔',
+  },
+  re_chain: {
+    text: t('Wrong size. They want it taken back. I updated the route and my opinion of people.', 'Yanlış beden. Geri götürmeni istiyorlar. Rotayı güncelledim, insanlara bakışımı da.'),
+    mood: 'annoyed',
+    emoji: '📦↩️',
+  },
+  re_phone_dead: {
+    text: t('Battery at one percent. Ask the passenger. Tell them I always—', 'Şarj yüzde bir. Yolcuya sor. Ona de ki ben hep—'),
+    mood: 'panic',
+    emoji: '🪫😱',
+  },
+  re_phone_back: {
+    text: t("I'm back. What did I miss? Don't answer.", 'Geri geldim. Ne kaçırdım? Cevap verme.'),
+    mood: 'confused',
+    emoji: '🔋🙂',
+  },
 
   ftue_1: {
-    text: {
-      en: 'Hello! Your first delivery: the kebab shop. Continue straight.',
-      tr: 'Merhaba! İlk teslimatın: kebapçı. Düz devam et.',
-    },
+    text: t('Hello! Your first delivery: the kebab shop. Continue straight.', 'Merhaba! İlk teslimatın: kebapçı. Düz devam et.'),
     mood: 'helpful',
     emoji: '👋🥙⬆️',
   },
   ftue_2: {
-    text: {
-      en: "Great, you're a natural. Uhh… turn… right. Yes. Right.",
-      tr: 'Harika, doğuştan yeteneklisin. Şey… sağa… dön. Evet. Sağa.',
-    },
+    text: t("Great, you're a natural. Uhh… turn… right. Yes. Right.", 'Harika, doğuştan yeteneklisin. Şey… sağa… dön. Evet. Sağa.'),
     mood: 'neutral',
     emoji: '👍🤔➡️',
   },
   ftue_3: {
-    text: {
-      en: "Recalculating… That's normal. Everything is normal.",
-      tr: 'Yeniden hesaplanıyor… Bu normal. Her şey normal.',
-    },
+    text: t("Recalculating… That's normal. Everything is normal.", 'Yeniden hesaplanıyor… Bu normal. Her şey normal.'),
     mood: 'recalculating',
     emoji: '🔄🙂',
   },
   ftue_hint_tells: {
-    text: {
-      en: 'Tip: when I hesitate or my screen glitches, I might be lying. Might.',
-      tr: 'İpucu: tereddüt ediyorsam ya da ekranım bozuluyorsa yalan söylüyor olabilirim. Olabilirim.',
-    },
+    text: t(
+      'Tip: when I hesitate or my screen glitches, I might be lying. Might. Sometimes I just hesitate.',
+      'İpucu: tereddüt ediyorsam ya da ekranım bozuluyorsa yalan söylüyor olabilirim. Olabilirim. Bazen sadece tereddüt ederim.',
+    ),
     mood: 'deceptive',
     emoji: '🤔🤥',
   },
   ftue_pickup: {
-    text: { en: 'This is the kebab shop. Stop in the zone.', tr: 'Kebapçı burası. Alanda dur.' },
+    text: t('This is the kebab shop. Stop in the zone.', 'Kebapçı burası. Alanda dur.'),
     mood: 'helpful',
     emoji: '🥙🛑',
   },
   ftue_hired: {
-    text: {
-      en: "Delivered. Congratulations, you're hired. No benefits.",
-      tr: 'Teslim edildi. Tebrikler, işe alındın. Sigorta yok.',
-    },
+    text: t("Delivered. Congratulations, you're hired. No benefits.", 'Teslim edildi. Tebrikler, işe alındın. Sigorta yok.'),
     mood: 'helpful',
     emoji: '🎉📄',
   },
 
   shift_start: {
-    text: {
-      en: "Good morning! Your shift has started. Three new orders. Choose wisely. Or don't.",
-      tr: 'Günaydın! Mesain başladı. Üç yeni sipariş. Akıllıca seç. Ya da seçme.',
-    },
+    text: t(
+      "Good morning! Your shift has started. Three new orders. Choose wisely. Or don't.",
+      'Günaydın! Mesain başladı. Üç yeni sipariş. Akıllıca seç. Ya da seçme.',
+    ),
+    variants: [
+      t('Good morning! New day, new streets. Some of them are real.', 'Günaydın! Yeni gün, yeni sokaklar. Bazıları gerçek.'),
+      t('Shift started. I updated the map overnight. You will love it.', 'Mesai başladı. Haritayı gece güncelledim. Bayılacaksın.'),
+    ],
     mood: 'helpful',
     emoji: '☀️🛵',
   },
   shift_board: {
-    text: { en: "Three new orders. Choose wisely. Or don't.", tr: 'Üç yeni sipariş. Akıllıca seç. Ya da seçme.' },
+    text: t("Three new orders. Choose wisely. Or don't.", 'Üç yeni sipariş. Akıllıca seç. Ya da seçme.'),
     mood: 'sarcastic',
     emoji: '📋3️⃣',
   },
   shift_update: {
-    text: {
-      en: 'A new update is available. Installing whether you like it or not.',
-      tr: 'Yeni bir güncelleme var. İstesen de istemesen de yükleniyor.',
-    },
+    text: t('A new update is available. Installing whether you like it or not.', 'Yeni bir güncelleme var. İstesen de istemesen de yükleniyor.'),
+    variants: [
+      t('Update time. Pick one. They are all mandatory.', 'Güncelleme vakti. Birini seç. Hepsi zorunlu.'),
+      t('New update. The changelog just says "improvements".', 'Yeni güncelleme. Değişiklik notunda sadece "iyileştirmeler" yazıyor.'),
+    ],
     mood: 'passive_aggressive',
     emoji: '⬇️⚙️',
   },
   shift_evening: {
-    text: { en: 'The sun is setting. So is your rating.', tr: 'Güneş batıyor. Puanın da.' },
+    text: t('The sun is setting. So is your rating.', 'Güneş batıyor. Puanın da.'),
     mood: 'sarcastic',
     emoji: '🌇📉',
   },
   shift_end: {
-    text: {
-      en: "Shift complete. Thank you for choosing YOLDAŞ. You didn't have a choice.",
-      tr: "Mesai bitti. YOLDAŞ'ı seçtiğin için teşekkürler. Başka seçeneğin yoktu.",
-    },
+    text: t(
+      "Shift complete. Thank you for choosing YOLDAŞ. You didn't have a choice.",
+      "Mesai bitti. YOLDAŞ'ı seçtiğin için teşekkürler. Başka seçeneğin yoktu.",
+    ),
     mood: 'helpful',
     emoji: '🏁🙂',
   },
 
   ad_kebab: {
-    text: {
-      en: 'This route is sponsored by Usta Kebap. Turn left for flavor.',
-      tr: "Bu rota Usta Kebap'ın katkılarıyla. Lezzet için sola dön.",
-    },
+    text: t('This route is sponsored by Usta Kebap. Turn left for flavor.', "Bu rota Usta Kebap'ın katkılarıyla. Lezzet için sola dön."),
     mood: 'helpful',
     emoji: '📢🥙',
   },
   ad_premium: {
-    text: {
-      en: 'Upgrade to YOLDAŞ Premium. Now with twelve percent fewer lakes.',
-      tr: "YOLDAŞ Premium'a geç. Şimdi yüzde on iki daha az gölle.",
-    },
+    text: t('Upgrade to YOLDAŞ Premium. Now with twelve percent fewer lakes.', "YOLDAŞ Premium'a geç. Şimdi yüzde on iki daha az gölle."),
     mood: 'helpful',
     emoji: '📢💎',
   },
+  ad_sponsor: {
+    text: t('This detour is brought to you by {name}. Smell that? That is flavor.', 'Bu sapma {name} katkılarıyla. Kokuyu aldın mı? İşte lezzet.'),
+    variants: [
+      t('You are now passing {name}. Your stomach has been notified.', 'Şu an {name} önünden geçiyorsun. Midene bildirim gönderildi.'),
+      t('{name}: proudly in your way since this morning.', '{name}: bu sabahtan beri gururla yolunuzda.'),
+      t('Slow down. On your side: {name}. Slower. Look at it.', 'Yavaşla. Yanında: {name}. Daha yavaş. Bak.'),
+    ],
+    mood: 'helpful',
+    emoji: '📢🛍️',
+  },
 
   upd_reverse: {
-    text: {
-      en: "Update installed: left and right are now swapped. You're welcome.",
-      tr: 'Güncelleme yüklendi: sağ ve sol yer değiştirdi. Rica ederim.',
-    },
+    text: t("Update installed: left and right are now swapped. You're welcome.", 'Güncelleme yüklendi: sağ ve sol yer değiştirdi. Rica ederim.'),
     mood: 'helpful',
     emoji: '🔀',
   },
   upd_sponsored: {
-    text: {
-      en: 'Sponsored routes enabled. All roads now lead to kebab.',
-      tr: 'Sponsorlu rotalar açık. Artık bütün yollar kebapçıya çıkıyor.',
-    },
+    text: t('Sponsored Routes enabled. Some detours are now delicious.', 'Sponsorlu Rotalar açık. Bazı sapmalar artık lezzetli.'),
     mood: 'helpful',
     emoji: '📢🥙',
   },
   upd_silent: {
-    text: {
-      en: 'Silent mode on. From now on we communicate in emoji.',
-      tr: 'Sessiz mod açık. Bundan sonra emojiyle anlaşıyoruz.',
-    },
+    text: t('Silent mode on. From now on we communicate in emoji. And the arrow is shy.', 'Sessiz mod açık. Bundan sonra emojiyle anlaşıyoruz. Ok da utangaç.'),
     mood: 'neutral',
     emoji: '🤐',
   },
   upd_honesty: {
-    text: { en: 'Honesty patch active. Your driving is mediocre.', tr: 'Dürüstlük yaması aktif. Sürüşün vasat.' },
+    text: t('Honesty patch active for one delivery. Your driving is mediocre.', 'Dürüstlük yaması bir teslimatlığına aktif. Sürüşün vasat.'),
     mood: 'sarcastic',
     emoji: '😐',
   },
   upd_rhyme: {
-    text: {
-      en: 'Turn to the right, hold on tight, the kebab is in sight.',
-      tr: 'Sağa kır direksiyonu, gör kebapçının vitrinini.',
-    },
+    text: t('Turn to the right, hold on tight, the kebab is in sight.', 'Sağa kır direksiyonu, gör kebapçının vitrinini.'),
     mood: 'helpful',
     emoji: '🎵',
   },
   upd_beta: {
-    text: {
-      en: 'Turn… gauche. Links abbiegen. Sola. Sorry.',
-      tr: 'Turn… gauche. Links abbiegen. Sola. Pardon.',
-    },
+    text: t('Turn… gauche. Links abbiegen. Sola. Sorry.', 'Turn… gauche. Links abbiegen. Sola. Pardon.'),
     mood: 'confused',
     emoji: '🌐❓',
   },
   upd_ai: {
-    text: {
-      en: 'AI integration complete. I am now confidently wrong.',
-      tr: 'Yapay zeka entegrasyonu tamamlandı. Artık özgüvenle yanılıyorum.',
-    },
+    text: t('AI integration complete. I am now confidently wrong.', 'Yapay zeka entegrasyonu tamamlandı. Artık özgüvenle yanılıyorum.'),
     mood: 'deceptive',
     emoji: '🤖😎',
   },
   upd_speedrun: {
-    text: {
-      en: 'Speedrun mode. Customers now expect their food yesterday.',
-      tr: 'Speedrun modu. Müşteriler artık siparişini dün bekliyor.',
-    },
+    text: t('Speedrun mode. Customers now expect their food yesterday.', 'Speedrun modu. Müşteriler artık siparişini dün bekliyor.'),
     mood: 'panic',
     emoji: '⏱️🔥',
   },
   upd_offline: {
-    text: {
-      en: 'Offline maps enabled. Distances are now more of a feeling.',
-      tr: 'Çevrimdışı harita açık. Mesafeler artık bir his meselesi.',
-    },
+    text: t('1987 Map installed. Many things were different. Most of them were roads.', '1987 Haritası yüklendi. Birçok şey farklıydı. Çoğu da yoldu.'),
     mood: 'neutral',
-    emoji: '📴',
+    emoji: '📼',
   },
   upd_drift: {
-    text: {
-      en: 'Drift Analytics installed. Your sliding is now monetized. I take thirty percent.',
-      tr: 'Drift Analitiği yüklendi. Kaymaların artık para ediyor. Yüzde otuzu benim.',
-    },
+    text: t(
+      'Drift Analytics installed. Your sliding is now monetized. I take thirty percent.',
+      'Drift Analitiği yüklendi. Kaymaların artık para ediyor. Yüzde otuzu benim.',
+    ),
     mood: 'sarcastic',
     emoji: '📈💨',
   },
   upd_passenger: {
-    text: {
-      en: 'Passenger Rating 2.0. Passengers now rate you. And me. Mostly me.',
-      tr: 'Yolcu Puanı 2.0. Yolcular artık seni puanlıyor. Beni de. En çok beni.',
-    },
+    text: t('Passenger Rating 2.0. Passengers now rate you. And me. Mostly me.', 'Yolcu Puanı 2.0. Yolcular artık seni puanlıyor. Beni de. En çok beni.'),
     mood: 'passive_aggressive',
     emoji: '⭐🧓⭐',
   },
   upd_traffic: {
-    text: {
-      en: 'Live Traffic Beta. More cars. I did not say better cars.',
-      tr: 'Canlı Trafik Beta. Daha çok araba. Daha iyi araba demedim.',
-    },
+    text: t('Live Traffic Beta. More cars. I did not say better cars.', 'Canlı Trafik Beta. Daha çok araba. Daha iyi araba demedim.'),
     mood: 'neutral',
     emoji: '🚗🚕🚙',
   },
+  upd_confidence: {
+    text: t('Confidence Meter installed. I am now one hundred percent sure about everything. Approximately.', 'Güven Ölçer yüklendi. Artık her şeyden yüzde yüz eminim. Aşağı yukarı.'),
+    mood: 'deceptive',
+    emoji: '📊😎',
+  },
+  upd_crowd: {
+    text: t('Crowdsourced Routes enabled. Directions are now written by people like you. Sorry.', 'Kitle Kaynaklı Rotalar açık. Tarifleri artık senin gibi insanlar yazıyor. Kusura bakma.'),
+    mood: 'sarcastic',
+    emoji: '💬👥',
+  },
+  upd_premium: {
+    text: t('Premium Trial activated. Enjoy perfect directions. For now.', 'Premium Deneme etkin. Kusursuz tariflerin tadını çıkar. Şimdilik.'),
+    mood: 'helpful',
+    emoji: '💎✨',
+  },
+  upd_teyze: {
+    text: t('Teyze Voice Pack installed. Have you eaten, dear?', 'Teyze Ses Paketi yüklendi. Bir şey yedin mi yavrum?'),
+    mood: 'helpful',
+    emoji: '👵📦',
+  },
+  upd_merge: {
+    text: t('Merger complete. Please welcome my new colleague. One of us is lying.', 'Birleşme tamamlandı. Yeni meslektaşıma hoş geldin de. Birimiz yalan söylüyor.'),
+    mood: 'deceptive',
+    emoji: '🤝🤥',
+  },
 };
+
+// Variant memory: the last pick per line, so the same line never plays twice in a row.
+const lastPick = new Map<LineId, number>();
+
+export function lineText(id: LineId): L10n {
+  const l = LINES[id];
+  if (!l.variants?.length) return l.text;
+  const all = [l.text, ...l.variants];
+  const last = lastPick.get(id);
+  let i: number;
+  if (last === undefined) i = Math.floor(Math.random() * all.length);
+  else {
+    i = Math.floor(Math.random() * (all.length - 1));
+    if (i >= last) i++;
+  }
+  lastPick.set(id, i);
+  return all[i];
+}
+
+// Crash ladder within a shift: three denials, three vendor blames, three driver blames, then quiet apologies.
+// Every few crashes YOLDAŞ counts them instead.
+const LADDER: LineId[] = ['re_crash_1', 're_crash_2', 're_crash_3', 're_crash_sorry'];
+const LADDER_STEP = 3;
+const COUNT_AT = [4, 8, 12];
+let crashes = 0;
+
+export function crashLine(): { id: LineId; params?: Record<string, number> } {
+  crashes++;
+  if (COUNT_AT.includes(crashes)) return { id: 're_crash_count', params: { n: crashes } };
+  return { id: LADDER[Math.min(LADDER.length - 1, Math.floor((crashes - 1) / LADDER_STEP))] };
+}
+
+// New shift: the ladder and the "today" counts start over.
+export function resetLineMemory() {
+  crashes = 0;
+}

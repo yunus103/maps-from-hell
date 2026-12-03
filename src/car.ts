@@ -23,6 +23,14 @@ const DONUT_YAW_RATE = 1.5;
 const BOOST_EASE = 0.3;
 // Velocity change (m/s) in one physics step, beyond gravity, that counts as a hit.
 const IMPACT_MIN = 2;
+// Rounded collider corners (m): a square nose snagged on poles and parked-car corners; a round one slides off.
+const BOX_ROUND = 0.22;
+// Anti-wedge: pedal held this long while barely moving pops the car loose.
+const STUCK_TIME = 1.5; // s
+const STUCK_SPEED = 0.8; // m/s
+const UNSTICK_PUSH = 2.6; // m/s away from the obstacle
+const UNSTICK_LIFT = 1.2; // m/s up, to unhook from curbs and bumpers
+const UNSTICK_YAW = 1.4; // rad/s
 
 export const carParams = {
   mass: 1200,
@@ -108,7 +116,8 @@ type Wheel = {
   susp: number;
   steer: number;
   spin: number;
-  slip: number;
+  slip: number; // rad
+  grounded: boolean;
 };
 
 const pos = new THREE.Vector3();
@@ -157,6 +166,7 @@ export class Car {
   private boostTime = 0;
   private shiftTimer = 0;
   private driftRamp = 0; // 0..1, eases drift-only forces in and out
+  private stuckTime = 0;
 
   constructor(world: RAPIER.World, scene: THREE.Scene) {
     this.world = world;
@@ -165,7 +175,9 @@ export class Car {
     );
     // Density 0: mass and inertia come only from applyParams.
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(BOX.w / 2, BOX.h / 2, BOX.l / 2).setTranslation(0, BOX.y, 0).setDensity(0)
+      RAPIER.ColliderDesc.roundCuboid(BOX.w / 2 - BOX_ROUND, BOX.h / 2 - BOX_ROUND, BOX.l / 2 - BOX_ROUND, BOX_ROUND)
+        .setTranslation(0, BOX.y, 0)
+        .setDensity(0)
         // Near-zero friction so a scraping body slides instead of snagging; restitution makes hits bounce.
         .setFriction(0.05)
         .setRestitution(0.4)
@@ -180,6 +192,7 @@ export class Car {
       steer: 0,
       spin: 0,
       slip: 0,
+      grounded: false,
     }));
     this.model = createCarModel();
     scene.add(this.model.group);
@@ -217,6 +230,7 @@ export class Car {
     this.driftRamp = 0;
     this.lastVel.set(0, 0, 0);
     this.stats.gear = 1;
+    this.stuckTime = 0;
     for (const w of this.wheels) w.compression = 0;
   }
 
@@ -316,6 +330,7 @@ export class Car {
       this.ray.dir = down;
       const maxLen = p.restLength + CAR_DIMS.wheelR;
       const hit = this.world.castRay(this.ray, maxLen, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC);
+      w.grounded = !!hit;
       if (!hit) {
         w.compression = 0;
         w.susp = p.restLength;
@@ -411,9 +426,53 @@ export class Car {
       if (grounded >= 2) body.applyImpulse(force.copy(fwd).multiplyScalar(p.boostForce * ease * dt), true);
     }
 
+    this.unstick(input, speed, grounded, dt);
+
     Object.assign(stats, { speed, vLong, beta, frontSlip, rearSlip, boosting: this.boostTime > 0 });
     const after = body.linvel();
     this.lastVel.set(after.x, after.y, after.z);
+  }
+
+  // Nose-first into a pole or a parked car, the car could sit pinned with the pedal down until R. After STUCK_TIME
+  // of that, hop it back away from the obstacle with a little yaw so the next try goes around.
+  private unstick(input: DriveInput, speed: number, grounded: number, dt: number) {
+    const pedal = Math.max(input.throttle, input.brake);
+    if (pedal < 0.3 || speed > STUCK_SPEED || grounded < 2) {
+      this.stuckTime = 0;
+      return;
+    }
+    this.stuckTime += dt;
+    if (this.stuckTime < STUCK_TIME) return;
+    this.stuckTime = 0;
+    const away = input.throttle >= input.brake ? -1 : 1;
+    const turn = input.steer !== 0 ? Math.sign(input.steer) : Math.random() < 0.5 ? -1 : 1;
+    const v = this.body.linvel();
+    this.body.setLinvel(
+      { x: v.x + fwd.x * away * UNSTICK_PUSH, y: v.y + UNSTICK_LIFT, z: v.z + fwd.z * away * UNSTICK_PUSH },
+      true,
+    );
+    const av = this.body.angvel();
+    this.body.setAngvel({ x: av.x, y: av.y + turn * UNSTICK_YAW, z: av.z }, true);
+  }
+
+  // Ground contact of wheel i in world space from the interpolated visual pose; false while it is in the air.
+  wheelGround(i: number, out: THREE.Vector3): boolean {
+    const w = this.wheels[i];
+    const g = this.model.group;
+    out.set(w.local.x, HARDPOINT_Y - w.susp - CAR_DIMS.wheelR, w.local.z).applyQuaternion(g.quaternion).add(g.position);
+    return w.grounded;
+  }
+
+  get wheelCount(): number {
+    return this.wheels.length;
+  }
+
+  wheelSlip(i: number): number {
+    return this.wheels[i].slip;
+  }
+
+  isRearWheel(i: number): boolean {
+    return !this.wheels[i].front;
   }
 
   // Shifts by road speed and returns the drive-force multiplier for the current gear and revs.

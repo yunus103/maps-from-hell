@@ -106,8 +106,9 @@ const rnd = (r: number[]) => r[0] + Math.random() * (r[1] - r[0]);
 
 export function createTraffic(scene: THREE.Scene, world: RAPIER.World, graph: RoadGraph, material: THREE.Material, parked: Parked): Traffic {
   const { nodes, edges } = graph;
-  const ok = agentEdges(graph);
-  const okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
+  // Fakes change per layout (traps.reroll); reset() picks up the current one.
+  let ok = agentEdges(graph);
+  let okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
   const nodeBusy = new Int16Array(nodes.length);
   const pool = Math.ceil(QUALITY.traffic * POOL_MUL);
   const sedans = createInstanced(sedanGeometry(true), material, pool - DOLMUS_COUNT, true);
@@ -507,6 +508,8 @@ export function createTraffic(scene: THREE.Scene, world: RAPIER.World, graph: Ro
     },
     setDensity,
     reset(x, z) {
+      ok = agentEdges(graph);
+      okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
       lastX = x;
       lastZ = z;
       for (const c of cars) if (c.active) spawn(c);
