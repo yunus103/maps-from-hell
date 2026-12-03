@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { RoadGraph } from '../game/types';
 import { QUALITY } from '../quality';
 import { AGENT_GROUPS, SEDAN, createInstanced, sedanGeometry } from './agentMesh';
-import { isHorizontal, isRampEdge, nodeHalfAlong, trapEdgeIds } from './roadGraph';
+import { setback, type WorldGraph } from './roadGraph';
 
 // Static cars along the curbs: one InstancedMesh, fixed colliders the player can hit (camera ignores them).
 
 const CURB_OFFSET = 1.1; // car centre from the road edge
-const JUNCTION_CLEAR = 7; // m from the junction box to the nearest bumper: just past the zebra crossing
+const JUNCTION_CLEAR = 7; // m from the cross street's curb line to the nearest bumper: just past the zebra crossing
 const PLACE_CLEAR = 9; // from any place's delivery zone
 const BLOCKER_CLEAR = 15; // from a trap street's blocker (any layout: parked cars are placed once)
 const SPAWN_CLEAR = 10; // from the shift / FTUE start spots
@@ -33,17 +32,13 @@ function mulberry32(seed: number) {
   };
 }
 
-export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: RoadGraph, material: THREE.Material): Parked {
+export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, material: THREE.Material): Parked {
   const rand = mulberry32(SEED);
   const slots: Slot[] = [];
   const spots = [graph.spawn, graph.ftue.spawn];
-  const traps = trapEdgeIds(graph);
   const pos = (s: Slot) => {
     const e = graph.edges[s.edge];
-    const a = graph.nodes[e.a];
-    const off = s.side * (e.width / 2 - CURB_OFFSET);
-    // Same side convention as places: left of +X travel is -Z, left of +Z travel is +X.
-    return isHorizontal(graph, e) ? { x: a.x + s.sA, z: a.z - off } : { x: a.x + off, z: a.z + s.sA };
+    return graph.sample(e.id, s.sA / e.length, s.side * (e.width / 2 - CURB_OFFSET));
   };
 
   for (let tries = 0; tries < MAX_TRIES && slots.length < QUALITY.parked; tries++) {
@@ -51,11 +46,12 @@ export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: Roa
     const side: 1 | -1 = rand() < 0.5 ? 1 : -1;
     const r = rand();
     const color = COLORS[Math.floor(rand() * COLORS.length)]; // drawn every try so both tiers share one sequence
-    if (isRampEdge(graph, e)) continue;
-    const s0 = nodeHalfAlong(graph, e, e.a) + JUNCTION_CLEAR + SEDAN.halfL;
-    const s1 = e.length - nodeHalfAlong(graph, e, e.b) - JUNCTION_CLEAR - SEDAN.halfL;
+    if (e.ramp) continue;
+    const s0 = setback(graph, e.id, e.a) + JUNCTION_CLEAR + SEDAN.halfL;
+    const s1 = e.length - setback(graph, e.id, e.b) - JUNCTION_CLEAR - SEDAN.halfL;
+    if (s1 <= s0) continue;
     const sA = s0 + r * (s1 - s0);
-    if (traps.has(e.id) && Math.abs(sA - e.length / 2) < BLOCKER_CLEAR) continue;
+    if (graph.map.traps.some((t) => t.edge === e.id && Math.abs(sA - t.t * e.length) < BLOCKER_CLEAR)) continue;
     const slot: Slot = { edge: e.id, side, sA, color };
     const p = pos(slot);
     if (graph.places.some((pl) => Math.hypot(pl.x - p.x, pl.z - p.z) < PLACE_CLEAR)) continue;
@@ -68,17 +64,15 @@ export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: Roa
   const m = new THREE.Matrix4();
   const color = new THREE.Color();
   slots.forEach((s, i) => {
-    const e = graph.edges[s.edge];
     const p = pos(s);
-    const h = isHorizontal(graph, e);
     // Parked with the traffic of its side: the right-hand curb of a→b travel (side -1) faces a→b.
-    const heading = (h ? Math.PI / 2 : 0) + (s.side > 0 ? Math.PI : 0);
-    mesh.setMatrixAt(i, m.makeRotationY(heading).setPosition(p.x, 0, p.z));
+    const heading = Math.atan2(p.dirX, p.dirZ) + (s.side > 0 ? Math.PI : 0);
+    mesh.setMatrixAt(i, m.makeRotationY(heading).setPosition(p.x, p.y, p.z));
     mesh.setColorAt(i, color.setHex(s.color));
-    const [hx, hz] = h ? [SEDAN.halfL, SEDAN.halfW] : [SEDAN.halfW, SEDAN.halfL];
     world.createCollider(
-      RAPIER.ColliderDesc.cuboid(hx, SEDAN.halfH, hz)
-        .setTranslation(p.x, SEDAN.halfH, p.z)
+      RAPIER.ColliderDesc.cuboid(SEDAN.halfW, SEDAN.halfH, SEDAN.halfL)
+        .setTranslation(p.x, p.y + SEDAN.halfH, p.z)
+        .setRotation({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) })
         .setFriction(0.2)
         .setCollisionGroups(AGENT_GROUPS),
     );

@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import type { MeshBuilder } from '../meshBuilder';
 import type { Swatch } from '../palette';
 import type { RoadEdge, RoadGraph } from '../game/types';
-import { CURB_H, RAMP_SEG, SIDEWALK, SQUARE_CELL, XS, type Seg } from './district';
-import { findEdge, isHorizontal, nodeHalfAlong, trapEdgeIds } from './roadGraph';
+import { CURB_H, RAMP_SEG, SIDEWALK, SQUARE_CELL, XS, findEdge, isHorizontal, nodeHalfAlong, trapEdgeIds, type Seg } from './district';
 import { MOBILE } from '../quality';
 
 // Street dressing that makes the grid feel lived in: washing lines strung across streets, stray cats, patched

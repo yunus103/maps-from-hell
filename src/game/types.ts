@@ -5,8 +5,10 @@ export type L10n = { en: string; tr: string };
 
 // ---------- Road network (world) ----------
 
-export type NodeId = number; // j * cols + i (i = x index, j = z index)
+export type NodeId = number; // index into RoadGraph.nodes (order comes from the map data)
 export type EdgeId = number;
+export type DistrictId = 'mahalle' | 'carsi' | 'sahil' | 'sanayi' | 'meydan';
+export type SpeedClass = 'alley' | 'street' | 'avenue'; // carriageway 8 | 10 | 12 m
 export type BlockerKind = 'wall' | 'stairs' | 'bollards' | 'mural' | 'quay' | 'mosque' | 'teagarden' | 'market' | 'pit' | 'parking'; // world owns this union; extend freely with new trap set pieces
 export type Turn = 'left' | 'right' | 'straight' | 'uturn';
 
@@ -17,25 +19,46 @@ export interface Traps {
   reroll(seed: number): void;
 }
 
+// World coordinates everywhere: metres, Y up, heading 0 = +Z (three.js frame, not Blender's).
+// Junctions are discs: the junction zone is everything within `radius` of the node centre; an edge's own
+// stretch is the part of its polyline outside both end discs. Roads may curve and slope; at most one edge
+// joins any two nodes.
 export interface RoadNode {
   id: NodeId;
   x: number;
+  y: number; // road surface height at the centre
   z: number;
-  halfX: number; // half size of the intersection box along X (half width of the N-S street)
-  halfZ: number; // half size along Z (half width of the E-W street)
-  edges: EdgeId[]; // incident edges, open and fake; closed segments are not edges
+  radius: number; // junction zone radius (≥ half the widest incident carriageway)
+  edges: EdgeId[]; // incident edges, open and fake
 }
 
 export interface RoadEdge {
   id: EdgeId;
-  a: NodeId; // west (smaller x) or south (smaller z) end
+  a: NodeId;
   b: NodeId;
+  pts: [number, number, number][]; // centreline polyline from node a's centre to node b's centre, ≥ 2 points
+  cum: number[]; // arc length at each pt; cum[0] = 0, cum[last] = length
+  length: number; // along pts
+  width: number; // carriageway width
+  lanes: 1 | 2;
+  oneWay: boolean; // true: legal direction is a→b only (traffic obeys it; the player and YOLDAŞ may not)
+  speed: SpeedClass;
+  district: DistrictId;
+  ramp: boolean; // the jump ramp street: ambient agents never use it
   fake: boolean; // paved and looks like a road, but blocked mid-way; never part of a true route
   blocker: BlockerKind | null; // set when fake
-  blockerX: number; // blocker centre (edge midpoint) when fake, else the midpoint anyway
+  blockerT: number; // blocker centre as an arc-length fraction (0 at a, 1 at b)
+  blockerX: number; // blocker centre when fake, else the edge's arc-length midpoint
   blockerZ: number;
-  width: number; // carriageway width (10 or 12)
-  length: number; // node centre to node centre
+}
+
+// A point on an edge: t is an arc-length fraction, lateral is metres to the left of a→b travel (+ = left).
+export interface EdgeSample {
+  x: number;
+  y: number;
+  z: number;
+  dirX: number; // unit tangent in a→b direction (XZ plane)
+  dirZ: number;
 }
 
 export type RoadPos =
@@ -50,13 +73,16 @@ export type ShopTag =
 export interface Place {
   id: number;
   edge: EdgeId; // never a fake edge
-  t: number;
+  t: number; // arc-length fraction
   side: 1 | -1; // +1 = on the left when driving a→b
   x: number; // zone centre, in the lane next to that curb
+  y: number;
   z: number;
-  kind: 'shop' | 'home' | 'mechanic'; // mechanic = sanayi repair stop; never an order pickup/dropoff
+  // mechanic = sanayi repair stop; garage/dealer = economy placeholders. Only shop/home are order pickups/dropoffs.
+  kind: 'shop' | 'home' | 'mechanic' | 'garage' | 'dealer';
   shop: ShopTag | null;
   name: L10n;
+  district: DistrictId;
 }
 
 export interface Spawn {
@@ -79,13 +105,14 @@ export interface RoadGraph {
   places: Place[];
   spawn: Spawn; // shift start
   ftue: FtueSetup;
-  locate(x: number, z: number): RoadPos;
+  locate(x: number, z: number): RoadPos; // node if inside a junction disc (+ sidewalk), else nearest edge within width/2 + sidewalk
+  sample(edge: EdgeId, t: number, lateral?: number): EdgeSample;
   nearestNode(x: number, z: number): NodeId;
   other(edge: EdgeId, node: NodeId): NodeId;
   dist(a: NodeId, b: NodeId): number; // true shortest path over non-fake edges; Infinity if unreachable
   distToPlace(node: NodeId, place: Place): number; // node → place along true roads
   placeDist(from: Place, to: Place): number;
-  turn(from: NodeId, via: NodeId, to: NodeId): Turn; // driver's view arriving from `from`
+  turn(from: NodeId, via: NodeId, to: NodeId): Turn; // driver's view arriving from `from`; uses the edges' tangents at `via`, not node centres
 }
 
 // ---------- Car snapshot (built by main.ts each frame) ----------
@@ -142,7 +169,9 @@ export type LineId =
   | 'ad_kebab' | 'ad_premium'
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
   | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic' // speedrun/passenger/traffic: cut, unused
-  | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge';
+  | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge'
+  | 'cut_in' // YOLDAŞ cutting herself off for a turn command
+  | 're_crash_burst'; // several crashes in a few seconds
 
 export type Persona = 'a' | 'b'; // Merge Update: two YOLDAŞ voices; 'a' is the usual one
 
@@ -152,8 +181,10 @@ export interface SayOptions {
   priority?: SayPriority; // default 'react'
   params?: Record<string, string | number>;
   hesitant?: boolean; // slower, lower rate (tell)
-  ttl?: number; // s a minor queued line survives, nav cuts included (default: the next nav line or STALE_REACT drops it)
+  ttl?: number; // s a reaction/chatter line may wait for the speaking slot (default: voice.ts REACT_TTL / CHATTER_TTL)
   persona?: Persona; // Merge Update: which of the two YOLDAŞ voices says it (absent = 'a')
+  valid?: () => boolean; // still worth saying? Re-checked while it waits and while it plays; false drops it
+  topic?: string; // reactions on one topic: the latest waiting one wins, a burst folds into the one playing
 }
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
@@ -176,6 +207,8 @@ export interface SayTextOptions {
   params?: Record<string, string | number>;
   ttl?: number; // see SayOptions.ttl
   onPlay?: () => void; // the line started (spoken or shown as a subtitle); never called if it was dropped
+  valid?: () => boolean; // see SayOptions.valid
+  topic?: string; // see SayOptions.topic
 }
 
 export interface Subtitle {
@@ -193,7 +226,8 @@ export interface Voice {
   stop(): void; // cancel speech and subtitle
   flush(): void; // context switch (cancel, continue): cut the current line and drop queued minor lines
   drop(id: LineId): void; // forget a queued line that is out of date
-  update(dt: number): void; // expires subtitles
+  update(dt: number): void; // expires subtitles, picks the next line
+  turnAhead(eta: number | null): void; // navigator: s until the next junction call; chatter waits while it is close
 }
 
 // ---------- Navigator ----------
@@ -407,6 +441,10 @@ export interface ShiftSummary {
   unfinished: { item: ItemDef; phase: 'toPickup' | 'toDropoff' } | null; // order still running when the shift ended
   daily?: number; // Daily Route number when this was a daily run
   rating: number; // courier rating at the end of the shift (0..5)
+  // Garage wallet after this shift was banked, and any loss beyond it that was waived. Absent in summaries stored
+  // by older builds.
+  wallet?: number;
+  forgiven?: number;
 }
 
 export interface DailyStatus {
@@ -475,7 +513,7 @@ export interface Shift {
   adjustTip(delta: number): void; // ₺ into the active order's tipBonus (driving + order only), emits tipAdjust
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
-  repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money
+  repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }
 

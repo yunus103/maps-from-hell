@@ -1,9 +1,8 @@
 // Board balance check on real trap layouts: route lengths, time budgets, fares, repeats and a rough orders-per-shift.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/orderSim.ts')).run();await s.close()})"
-import { createRoadGraph, findEdge } from '../src/world/roadGraph';
-import { TRAP_CANDIDATES, TRAP_COUNT } from '../src/world/district';
+import { readFileSync } from 'node:fs';
+import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
 import { BASE_MODIFIERS } from '../src/game/types';
-import type { RoadGraph } from '../src/game/types';
 import { carPos, legSeconds, makeOffers, routeLeg } from '../src/game/orders';
 import { seededRandom } from '../src/game/shift';
 
@@ -13,9 +12,9 @@ const DRIVER_SPEED_MUL = 1.15; // a decent driver beats the budget's average spe
 
 // Same rules as world/traps.ts reroll (without the set pieces): shuffled candidates, every node keeps two true
 // streets and the map stays connected.
-function applyLayout(graph: RoadGraph & { refresh(): void }, seed: number) {
+function applyLayout(graph: WorldGraph, seed: number) {
   const rand = seededRandom(seed);
-  const edges = TRAP_CANDIDATES.map((c) => findEdge(graph, c.seg));
+  const edges = graph.map.traps.map((c) => graph.edges[c.edge]);
   for (const e of edges) e.fake = false;
   const order = edges.map((_, i) => i).sort(() => rand() - 0.5);
   const fake = new Set<number>();
@@ -33,7 +32,7 @@ function applyLayout(graph: RoadGraph & { refresh(): void }, seed: number) {
     return seen.size === graph.nodes.length;
   };
   for (const i of order) {
-    if (fake.size >= TRAP_COUNT) break;
+    if (fake.size >= graph.map.trapCount) break;
     fake.add(edges[i].id);
     if (!ok()) fake.delete(edges[i].id);
   }
@@ -42,7 +41,7 @@ function applyLayout(graph: RoadGraph & { refresh(): void }, seed: number) {
 }
 
 export async function run() {
-  const graph = createRoadGraph();
+  const graph = createRoadGraph(JSON.parse(readFileSync(`public/${MAP_FILE}`, 'utf8')));
   const rand = seededRandom(7);
   const rows: { kind: string; len: number; t: number; fare: number; tip: number }[] = [];
   let dupShops = 0;

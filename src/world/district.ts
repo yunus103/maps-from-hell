@@ -1,4 +1,4 @@
-import type { BlockerKind, L10n, NodeId, ShopTag, Spawn } from '../game/types';
+import type { BlockerKind, L10n, NodeId, RoadEdge, RoadGraph, ShopTag, Spawn } from '../game/types';
 
 // Layout data of the playable district: a 5x5 street topology (x = 0 and z = 0 are the main avenues) with one
 // street closed (merged block) and several fake streets that are paved but blocked half-way. The spacing is
@@ -55,8 +55,6 @@ export const TRAP_CANDIDATES: { seg: Seg; kinds: [BlockerKind, BlockerKind]; ftu
   { seg: h(2, 0), kinds: ['quay', 'mosque'] },
 ];
 export const TRAP_COUNT = 9;
-// Layout seed of the FTUE: the hand-placed fakes above, so the scripted lie at FTUE.lieNode always works.
-export const FTUE_SEED = 0;
 
 // Segment exists inside the grid and is paved (open or fake).
 export function isOpen(dir: Seg['dir'], i: number, j: number): boolean {
@@ -139,3 +137,25 @@ export const FTUE = {
   lieNode: nodeId(2, 2),
   lieExit: h(1, 2), // west from the centre: the wall
 };
+
+// ---------- Helpers for the legacy visual builders (block.ts, dressing.ts) ----------
+// They only hold for the graph built from public/map/legacy.json: straight, axis-aligned edges on XS × ZS.
+
+export function findEdge(graph: RoadGraph, seg: Seg): RoadEdge {
+  const [ax, az] = [XS[seg.i], ZS[seg.j]];
+  const [bx, bz] = seg.dir === 'h' ? [XS[seg.i + 1], az] : [ax, ZS[seg.j + 1]];
+  return graph.edges.find((e) => {
+    const [a, b] = [graph.nodes[e.a], graph.nodes[e.b]];
+    return a.x === ax && a.z === az && b.x === bx && b.z === bz;
+  })!;
+}
+
+export const isHorizontal = (graph: RoadGraph, e: RoadEdge) => graph.nodes[e.a].z === graph.nodes[e.b].z;
+
+// Half size of node `n`'s junction box along the edge's axis (half width of the crossing street).
+export function nodeHalfAlong(graph: RoadGraph, e: RoadEdge, n: NodeId): number {
+  const nd = graph.nodes[n];
+  return streetWidth(isHorizontal(graph, e) ? nd.x : nd.z) / 2;
+}
+
+export const trapEdgeIds = (graph: RoadGraph) => new Set(TRAP_CANDIDATES.map((c) => findEdge(graph, c.seg).id));

@@ -251,6 +251,24 @@ function showLiveryParts(model: CarModel) {
   });
 }
 
+// Where garage cosmetics sit, from the hero sedan's geometry (assets/raw/car/build_sedan.py; car space: +Z forward,
+// y up). mirror: under the interior mirror, beside the baked-in nazar. rear: top band of the rear glass, just outside
+// it; the glass leans forward by `tilt` rad. roof: on the roof slab, rear half.
+export const ATTACH = {
+  mirror: new THREE.Vector3(0.08, 1.53, 0.27),
+  rear: { pos: new THREE.Vector3(0, 1.54, -1.01), tilt: Math.atan2(0.4, 0.58) },
+  roof: new THREE.Vector3(0, 1.7, -0.62),
+};
+
+// One child group per cosmetic slot; `obj` replaces whatever the slot held (null empties it).
+export function setAttachment(model: CarModel, slot: string, obj: THREE.Object3D | null) {
+  const name = `cosmetic-${slot}`;
+  model.group.getObjectByName(name)?.removeFromParent();
+  if (!obj) return;
+  obj.name = name;
+  model.group.add(obj);
+}
+
 // Shows a passenger in the front seat, shirt tinted `color`; null hides it.
 export function setPassengerSeated(model: CarModel, color: number | null) {
   const p = model.group.getObjectByName('passenger');

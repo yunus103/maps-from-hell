@@ -4,6 +4,8 @@ import type {
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, pic } from './hud';
+import { walletBalance } from '../game/economy';
+import type { GarageTab } from '../game/garageStop';
 
 const ICON = 'ui/icons/';
 // Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
@@ -17,6 +19,13 @@ const UPD_FB: Partial<Record<string, { icon: string; accent: string }>> = {
 };
 // A new screen ignores input this long, so a key mashed for the previous screen can't pick blind here.
 const INPUT_GRACE_MS = 600;
+// Garage copy (the rest of the garage's text lives in ui/garage.ts).
+const GS = {
+  garage: { en: 'Garage', tr: 'Garaj' },
+  wallet: { en: 'Wallet', tr: 'Cüzdan' },
+  row_wallet: { en: 'Wallet now', tr: 'Cüzdanda' },
+  row_forgiven: { en: 'Usta waived the rest', tr: 'Usta kalanı sildi' },
+} satisfies Record<string, L10n>;
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
 function readRecord(key: 'mfh.best' | 'mfh.bestDrift'): number {
@@ -41,6 +50,7 @@ export type ScreenExtras = {
   dailyStatus(): DailyStatus;
   startDaily(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
+  openGarage(tab: GarageTab): void;
 };
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
@@ -105,12 +115,17 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const btns = el('div', 'title-btns', col);
     button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
+    garageButton(btns);
     dailyButton(btns);
     const row = el('div', 'title-row', col);
     langToggle(row);
     const best = readRecord('mfh.best');
     const bestDrift = readRecord('mfh.bestDrift');
     const bests = el('div', 'best-chips', row); // the two records wrap together, never one by one
+    const wc = el('div', 'best-chip', bests);
+    pic(ICON + 'coin.svg', '🪙', 'chip-ico', wc);
+    el('span', 'best-label', wc, tx(GS.wallet));
+    el('span', 'best-val num', wc, money(walletBalance()));
     if (best > 0) {
       const b = el('div', 'best-chip', bests);
       pic(ICON + 'cash.svg', '💵', 'chip-ico', b);
@@ -137,6 +152,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('div', 'bubble', m, tx(S.app_tagline));
       pic('ui/yoldas/idle.gif', '📍', 'mascot-img', m);
     }
+  }
+
+  // Not routed through act(): the garage is an overlay, the screen underneath stays.
+  function garageButton(parent: HTMLElement) {
+    const b = button(parent, GS.garage, 'G', () => undefined, 'btn-secondary btn-garage');
+    b.onclick = () => extras.openGarage('vehicles');
+    return b;
   }
 
   // Played with a result: the button reopens it. Played and abandoned: locked until tomorrow.
@@ -376,6 +398,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_repair), `−${money(sum.repairBill)}`, sum.repairBill > 0 ? 'neg' : '');
     // Repairs can outrun the takings: show the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
+    if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
+    if (sum.wallet !== undefined) row(tx(GS.row_wallet), money(sum.wallet));
     row(tx(S.row_rating), `★ ${rating.toFixed(1)}`, rating < 3 ? 'neg' : '');
     // Unranked shifts never set records: the stored best is shown as is.
     const record = !sum.unranked && sum.total > 0 && sum.total >= sum.best;
@@ -402,6 +426,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const btns = el('div', 'end-btns', sc);
     button(btns, S.new_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     button(btns, S.to_title, 'Esc', actions.quitToTitle, 'btn-secondary');
+    garageButton(btns);
     shareBtn = button(btns, S.share, 'S', doShare, 'btn-secondary btn-share');
     shareBtn.onclick = doShare;
   }
@@ -425,7 +450,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   function keyOf(s: ShiftState): string {
     const parts: (string | number)[] = [s.phase, getLang()];
-    if (s.phase === 'title') parts.push(hired ? 'hired' : '');
+    if (s.phase === 'title') parts.push(hired ? 'hired' : '', Math.round(walletBalance()));
     if (s.phase === 'board') parts.push(s.offers.map((o) => o.id).join(','));
     if (s.phase === 'update') parts.push(s.updateChoices.map((u) => u.id).join(','), s.activeUpdates.length);
     if (s.phase === 'continue') parts.push(s.pendingEnd ?? '-');
@@ -503,6 +528,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       case 'title':
         if (k === 'Enter') act(actions.startShift);
         else if (lower === 'f') act(actions.freeDrive);
+        else if (lower === 'g') extras.openGarage('vehicles');
         else if (lower === 'd' && !(extras.dailyStatus().played && !extras.dailyStatus().summary)) act(extras.startDaily);
         else if (lower === 'l') toggleLang();
         else handled = false;
@@ -530,6 +556,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         if (k === 'Enter') act(actions.startShift);
         else if (k === 'Escape') act(actions.quitToTitle);
         else if (lower === 's') doShare();
+        else if (lower === 'g') extras.openGarage('vehicles');
         else handled = false;
         break;
       default:

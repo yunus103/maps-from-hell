@@ -6,9 +6,10 @@ import { MOBILE } from './quality';
 import { swatchUV, worldMaterial, type Swatch } from './palette';
 import { addBuilding, type Side } from './buildings';
 import { LAMP_POST_HEIGHT, POLE_HEIGHT, cable, lampPost, utilityPole } from './props';
-import type { RoadGraph, Traps } from './game/types';
-import { CLOSED, CURB_H, FTUE_SEED, QUAY_X, RAMP_SEG, RING_DEPTH, ROAD_EDGE, SIDEWALK, SQUARE_CELL, XS, ZS, isOpen, isTrapSeg, streetWidth } from './world/district';
-import { createRoadGraph } from './world/roadGraph';
+import type { Traps } from './game/types';
+import type { MapData } from './world/mapData';
+import { CLOSED, CURB_H, QUAY_X, RAMP_SEG, RING_DEPTH, ROAD_EDGE, SIDEWALK, SQUARE_CELL, XS, ZS, isOpen, isTrapSeg, streetWidth } from './world/district';
+import { FTUE_SEED, createRoadGraph, roadSpot, type WorldGraph } from './world/roadGraph';
 import { BLOCKER_CLEAR } from './world/blockers';
 import { createTraps } from './world/traps';
 import { buildSigns } from './world/signs';
@@ -19,7 +20,8 @@ import { buildDressing } from './world/dressing';
 import { createLampPools } from './world/lampPools';
 
 // Mahalle district: an uneven 5x5 street network (district.ts) closed in by a ring of buildings on three sides
-// and the waterfront on the east.
+// and the waterfront on the east. The visuals here only fit public/map/legacy.json (exported from district.ts);
+// the road graph, traps and signs come from the map data.
 const CURB_W = 0.25; // lighter curb stones along the sidewalk edge
 const BLOCK_DEPTH = 11; // building depth inside a block
 const GROUND_HALF = 260;
@@ -47,7 +49,7 @@ const MOBILE_FACADE_RANGE = 130;
 
 // Collision groups (memberships << 16 | filter). Thin street furniture is in its own group so the
 // chase camera can ignore it instead of zooming in every time a pole passes behind the car.
-const THIN_GROUPS = 0x0002ffff;
+export const THIN_GROUPS = 0x0002ffff;
 export const CAMERA_QUERY_GROUPS = 0xffff0001;
 
 // Seeded so the layout is the same on every load.
@@ -175,8 +177,8 @@ function rampGeometry() {
   return { vertices: new Float32Array(vertices), indices: new Uint32Array(indices), visual };
 }
 
-export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { graph: RoadGraph; traps: Traps } {
-  const graph = createRoadGraph();
+export function createBlock(scene: THREE.Scene, world: RAPIER.World, map: MapData): Track & { graph: WorldGraph; traps: Traps } {
+  const graph = createRoadGraph(map);
   const rand = mulberry32(7);
   const mb = new MeshBuilder();
   const scenery = new MeshBuilder();
@@ -376,7 +378,7 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
     }),
   );
 
-  const traps = createTraps(scene, solid, graph);
+  const traps = createTraps(scene, world, graph);
   traps.reroll(FTUE_SEED); // the fixed layout until main rerolls for a shift
   buildSigns(scene, mb, (x0, x1, y0, y1, z0, z1) => solid(x0, x1, y0, y1, z0, z1, THIN_GROUPS), graph);
 
@@ -392,7 +394,7 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
     scene.add(mesh);
     return mesh;
   };
-  createLampPools(scene, lamps);
+  createLampPools(scene, lamps, () => CURB_H);
   for (const g of chunks(mb.build())) addMesh(g, 'world');
   for (const g of chunks(scenery.build(), SCENERY_CHUNK)) addMesh(g, 'scenery');
 
@@ -419,28 +421,8 @@ export function createBlock(scene: THREE.Scene, world: RAPIER.World): Track & { 
     for (const t of facadeTiles) t.mesh.visible = t.test(camera.position) && t.box.distanceToPoint(camera.position) ** 2 < range2;
   };
 
-  const clamp = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
   return {
-    // Nearest point on any paved street's centre line, moved away from blockers and off the ramp so the car
-    // isn't placed inside them.
-    nearest(x, z) {
-      let best = { x: 0, z: 0, heading: 0 };
-      let bestD = Infinity;
-      for (const e of graph.edges) {
-        const [a, b] = [graph.nodes[e.a], graph.nodes[e.b]];
-        const ns = a.x === b.x;
-        let along = ns ? clamp(z, a.z, b.z) : clamp(x, a.x, b.x);
-        const mid = ns ? e.blockerZ : e.blockerX;
-        if (e.fake && Math.abs(along - mid) < BLOCKER_CLEAR) along = mid + (along < mid ? -BLOCKER_CLEAR : BLOCKER_CLEAR);
-        if (ns && a.x === RAMP.x && along > RAMP.z0 - 3 && along < RAMP.z0 + RAMP_LENGTH + 3) {
-          along = along < RAMP.z0 + RAMP_LENGTH / 2 ? RAMP.z0 - 3 : RAMP.z0 + RAMP_LENGTH + 3;
-        }
-        const spot = ns ? { x: a.x, z: along, heading: 0 } : { x: along, z: a.z, heading: Math.PI / 2 };
-        const d = (spot.x - x) ** 2 + (spot.z - z) ** 2;
-        if (d < bestD) [best, bestD] = [spot, d];
-      }
-      return best;
-    },
+    nearest: (x, z) => roadSpot(graph, x, z, BLOCKER_CLEAR),
     syncProps() {},
     lamps,
     graph,

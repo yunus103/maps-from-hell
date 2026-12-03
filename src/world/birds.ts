@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import type { CarSample, RoadGraph } from '../game/types';
+import type { CarSample } from '../game/types';
 import { QUALITY } from '../quality';
 import { playSfx } from '../sfx';
-import { CURB_H, XS } from './district';
+import { exitDir, type WorldGraph } from './roadGraph';
 import { createInstanced, pigeonGeometry } from './agentMesh';
 
 // Pigeon flocks pecking on junction corners; a car coming past scatters them into the sky. One InstancedMesh.
 
 const FLOCK = 6;
-const FLOCK_NODES = [12, 6, 16, 8, 17, 7]; // inner junctions, in the order flocks are added (12 = the centre)
+const MAX_FLOCKS = 6;
 const CORNER_IN = 1.2; // flock centre from both road edges
 const SPREAD = 1.0; // pecking radius round the centre
 const PECK_WALK = 0.15; // m/s
@@ -28,29 +28,53 @@ const FLY = 1;
 const GONE = 2;
 
 type Bird = { x: number; y: number; z: number; vx: number; vy: number; vz: number; heading: number; phase: number };
-type Flock = { x: number; z: number; state: number; t: number; birds: Bird[] };
+type Flock = { x: number; y: number; z: number; state: number; t: number; birds: Bird[] };
 
 export interface Birds {
   update(dt: number, car: CarSample, live: boolean): void;
   reset(): void;
 }
 
-export function createBirds(scene: THREE.Scene, graph: RoadGraph, material: THREE.Material): Birds {
-  const flockCount = Math.min(Math.floor(QUALITY.birds / FLOCK), FLOCK_NODES.length);
+// Sidewalk corner of node n between two of its streets (picked by node id), CORNER_IN inside both road edges;
+// null when the node has no real corner (dead end, straight through).
+function corner(graph: WorldGraph, n: number): { x: number; z: number } | null {
+  const nd = graph.nodes[n];
+  const corners: { x: number; z: number }[] = [];
+  for (const e1 of nd.edges) {
+    for (const e2 of nd.edges) {
+      const [u, v] = [exitDir(graph, e1, n), exitDir(graph, e2, n)];
+      const cross = u.x * v.z - u.z * v.x;
+      if (cross < 0.5) continue; // one corner per ordered pair, and only real ones
+      // The point CORNER_IN beyond both curb lines: along u by e2's half width, along v by e1's.
+      const a = (graph.edges[e2].width / 2 + CORNER_IN) / cross;
+      const b = (graph.edges[e1].width / 2 + CORNER_IN) / cross;
+      corners.push({ x: nd.x + u.x * a + v.x * b, z: nd.z + u.z * a + v.z * b });
+    }
+  }
+  return corners.length ? corners[n % corners.length] : null;
+}
+
+export function createBirds(scene: THREE.Scene, graph: WorldGraph, material: THREE.Material): Birds {
+  const curbH = graph.map.curbH;
+  // The busiest junctions nearest the middle of the map, in the order flocks are added.
+  const cx = graph.nodes.reduce((s, nd) => s + nd.x, 0) / graph.nodes.length;
+  const cz = graph.nodes.reduce((s, nd) => s + nd.z, 0) / graph.nodes.length;
+  const spots = graph.nodes
+    .filter((nd) => nd.edges.length >= 3)
+    .sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz))
+    .map((nd) => ({ nd, c: corner(graph, nd.id) }))
+    .filter((s) => s.c !== null)
+    .slice(0, MAX_FLOCKS);
+  const flockCount = Math.min(Math.floor(QUALITY.birds / FLOCK), spots.length);
   const mesh = createInstanced(pigeonGeometry(), material, flockCount * FLOCK, false);
   scene.add(mesh);
 
-  // Fixed junction corners; the corner opposite the junction's lamp post (block.ts rotates those).
   const flocks: Flock[] = [];
   for (let f = 0; f < flockCount; f++) {
-    const id = FLOCK_NODES[f];
-    const nd = graph.nodes[id];
-    const [i, j] = [id % XS.length, Math.floor(id / XS.length)];
-    const q = (i + 2 * j) % 4;
-    const [sx, sz] = [q < 2 ? -1 : 1, q % 2 ? -1 : 1];
+    const { nd, c } = spots[f];
     const birds: Bird[] = [];
     for (let b = 0; b < FLOCK; b++) birds.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, heading: 0, phase: 0 });
-    flocks.push({ x: nd.x + sx * (nd.halfX + CORNER_IN), z: nd.z + sz * (nd.halfZ + CORNER_IN), state: GROUND, t: 0, birds });
+    flocks.push({ x: c!.x, y: nd.y + curbH, z: c!.z, state: GROUND, t: 0, birds });
   }
 
   function land(f: Flock) {
@@ -61,7 +85,7 @@ export function createBirds(scene: THREE.Scene, graph: RoadGraph, material: THRE
       const r = Math.sqrt(Math.random()) * SPREAD;
       b.x = f.x + Math.cos(a) * r;
       b.z = f.z + Math.sin(a) * r;
-      b.y = CURB_H;
+      b.y = f.y;
       b.heading = Math.random() * Math.PI * 2;
       b.phase = Math.random() * 6;
     }

@@ -9,9 +9,13 @@ const DEG = Math.PI / 180;
 const HARDPOINT_Y = 0.7;
 // Collision box (centre y in chassis space); also used for the inertia estimate.
 const BOX = { w: CAR_DIMS.W, h: 0.9, l: CAR_DIMS.L, y: 0.85 };
+// Force-like params scale with a vehicle's massScale, so a lighter or heavier body keeps the tuned sedan's balance.
+const MASS_KEYS: CarParamKey[] = ['mass', 'springK', 'damperC', 'engineForce', 'brakeForce', 'reverseForce', 'handbrakeForce', 'boostForce'];
 // How long after a handbrake pull a slide still counts as an intended drift.
 const HANDBRAKE_WINDOW = 0.6;
 const SPAWN_Y = 1;
+const PLACE_PROBE = 60; // m: place() looks for the ground from this high down
+const PLACE_GROUPS = 0xffff0001;
 // Automatic 5-speed box: each gear's top speed as a fraction of maxSpeed (the last is the limiter).
 const GEAR_TOPS = [0.22, 0.38, 0.55, 0.75, 1];
 const UPSHIFT_AT = 0.97; // fraction of the gear's top speed
@@ -95,6 +99,16 @@ export const carParams = {
   airLevel: 20, // 1/s²: how hard the car rights itself while all wheels are off the ground
 };
 
+export type CarParamKey = keyof typeof carParams;
+
+// Per-vehicle physics on top of the tuned carParams: multipliers, plus a body/collider scale (x width, y height, z length).
+export type VehicleSpec = {
+  massScale: number;
+  tune: Partial<Record<CarParamKey, number>>;
+  scale: { x: number; y: number; z: number };
+};
+const SEDAN_SPEC: VehicleSpec = { massScale: 1, tune: {}, scale: { x: 1, y: 1, z: 1 } };
+
 export type CarStats = {
   speed: number;
   vLong: number;
@@ -154,6 +168,10 @@ export class Car {
     impact: 0,
   };
   readonly body: RAPIER.RigidBody;
+  // carParams with the active vehicle's multipliers applied; physics reads only this.
+  readonly params = { ...carParams };
+  private spec = SEDAN_SPEC;
+  private collider: RAPIER.Collider;
   private readonly world: RAPIER.World;
   private readonly wheels: Wheel[];
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
@@ -173,17 +191,7 @@ export class Car {
     this.body = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setTranslation(0, SPAWN_Y, 0).setCcdEnabled(true).setCanSleep(false),
     );
-    // Density 0: mass and inertia come only from applyParams.
-    world.createCollider(
-      RAPIER.ColliderDesc.roundCuboid(BOX.w / 2 - BOX_ROUND, BOX.h / 2 - BOX_ROUND, BOX.l / 2 - BOX_ROUND, BOX_ROUND)
-        .setTranslation(0, BOX.y, 0)
-        .setDensity(0)
-        // Near-zero friction so a scraping body slides instead of snagging; restitution makes hits bounce.
-        .setFriction(0.05)
-        .setRestitution(0.4)
-        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
-      this.body,
-    );
+    this.collider = this.createCollider();
     this.wheels = WHEEL_LAYOUT.map(({ x, z, front }) => ({
       local: new THREE.Vector3(x, HARDPOINT_Y, z),
       front,
@@ -199,10 +207,44 @@ export class Car {
     this.applyParams();
   }
 
+  private box() {
+    const { x, y, z } = this.spec.scale;
+    return { w: BOX.w * x, h: BOX.h * y, l: BOX.l * z, y: BOX.y * y };
+  }
+
+  private createCollider(): RAPIER.Collider {
+    const b = this.box();
+    // Density 0: mass and inertia come only from applyParams.
+    return this.world.createCollider(
+      RAPIER.ColliderDesc.roundCuboid(b.w / 2 - BOX_ROUND, b.h / 2 - BOX_ROUND, b.l / 2 - BOX_ROUND, BOX_ROUND)
+        .setTranslation(0, b.y, 0)
+        .setDensity(0)
+        // Near-zero friction so a scraping body slides instead of snagging; restitution makes hits bounce.
+        .setFriction(0.05)
+        .setRestitution(0.4)
+        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
+      this.body,
+    );
+  }
+
+  // Swaps the vehicle: physics multipliers, collider and wheel track; the model scales to match.
+  setVehicle(spec: VehicleSpec) {
+    this.spec = spec;
+    this.world.removeCollider(this.collider, false);
+    this.collider = this.createCollider();
+    this.wheels.forEach((w, i) => w.local.set(WHEEL_LAYOUT[i].x * spec.scale.x, HARDPOINT_Y, WHEEL_LAYOUT[i].z * spec.scale.z));
+    const { x, y, z } = spec.scale;
+    this.model.group.scale.set(x, y, z);
+    this.applyParams();
+  }
+
   applyParams() {
-    const p = carParams;
+    const p = this.params;
+    for (const k of Object.keys(carParams) as CarParamKey[]) {
+      p[k] = carParams[k] * (MASS_KEYS.includes(k) ? this.spec.massScale : 1) * (this.spec.tune[k] ?? 1);
+    }
     const m = p.mass;
-    const { w, h, l } = BOX;
+    const { w, h, l } = this.box();
     this.yawInertia = (m / 12) * (w * w + l * l) * p.yawInertia;
     this.body.setAdditionalMassProperties(
       m,
@@ -218,11 +260,17 @@ export class Car {
   // Places the car upright at (x, z) facing `heading` (radians, 0 = +Z), at rest.
   place(x: number, z: number, heading: number) {
     quat.setFromAxisAngle(up.set(0, 1, 0), heading);
-    this.body.setTranslation({ x, y: SPAWN_Y, z }, true);
+    // SPAWN_Y above the ground below (x, z): the Blender city has hills. Only main-group colliders count (no
+    // street furniture or parked cars).
+    this.ray.origin = { x, y: PLACE_PROBE, z };
+    this.ray.dir = { x: 0, y: -1, z: 0 };
+    const hit = this.world.castRay(this.ray, PLACE_PROBE * 2, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, PLACE_GROUPS);
+    const y = (hit ? PLACE_PROBE - hit.timeOfImpact : 0) + SPAWN_Y;
+    this.body.setTranslation({ x, y, z }, true);
     this.body.setRotation(quat, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    this.prevPos.set(x, SPAWN_Y, z);
+    this.prevPos.set(x, y, z);
     this.prevQuat.copy(quat);
     this.stats.drifting = false;
     this.stats.driftTime = 0;
@@ -236,7 +284,7 @@ export class Car {
 
   // Call once per fixed step, before world.step().
   step(input: DriveInput, dt: number) {
-    const p = carParams;
+    const p = this.params;
     const body = this.body;
     const stats = this.stats;
     const t = body.translation();
@@ -479,7 +527,7 @@ export class Car {
   // In a drift the gear is held (no power cut mid-slide) and power is gear-independent:
   // the gearing shapes straight-line acceleration, it shouldn't starve a drift.
   private updateGearbox(speedFrac: number, drifting: boolean, dt: number): number {
-    const p = carParams;
+    const p = this.params;
     const stats = this.stats;
     this.shiftTimer = Math.max(this.shiftTimer - dt, 0);
     if (drifting) {

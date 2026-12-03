@@ -8,6 +8,7 @@ import { carParams, type CarStats } from '../car';
 import { CAR_DIMS } from '../carModel';
 import type { DriveInput } from '../input';
 import type { PackageKind } from './types';
+import { activeVehicle } from './vehicles';
 
 const HEAVY_DRAG = 900; // N × throttle, against forward motion (slower acceleration)
 const HEAVY_BRAKE_PUSH = 0.18; // × carParams.brakeForce × brake, pushing forward (longer stops)
@@ -78,7 +79,7 @@ export function createLoad(carGroup: THREE.Object3D): Load {
   }
 
   function step(body: RAPIER.RigidBody, stats: CarStats, input: DriveInput, dt: number) {
-    const target = heavy && !stats.drifting ? 1 : 0;
+    const target = heavy && !stats.drifting ? activeVehicle().heavyLoad : 0;
     ramp = target > ramp ? Math.min(target, ramp + dt / RAMP_TIME) : Math.max(target, ramp - dt / RAMP_TIME);
     if (ramp <= 0) return;
 

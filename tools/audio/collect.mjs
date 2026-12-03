@@ -52,15 +52,19 @@ function yoldasTier(id) {
 
 // Finite values a line's {param} takes at runtime, matching how the call sites format them (read-only mirror):
 // re_picked_up gets the dropoff name without a trailing "." (shift.ts), ad_sponsor a shop name (navigator.ts),
-// re_crash_count the counts in COUNT_AT (lines.ts). {d} (decimetre distances) and {p} (random percent) are
-// effectively continuous and stay on TTS.
-function paramDomains(places) {
+// re_crash_count the counts in COUNT_AT (lines.ts), pre_* the PRECISE_DIST distances and conf_* the CONF_PERCENT
+// values (navigator.ts only says numbers from those lists).
+function paramDomains(places, lines) {
   const nonMech = places.filter((p) => p.kind !== 'mechanic');
   const count = /COUNT_AT\s*=\s*\[([^\]]*)\]/.exec(source('lines.ts'));
   return {
     re_picked_up: { name: nonMech.map((p) => p.name[LANG].replace(/\.$/, '')) },
     ad_sponsor: { name: places.filter((p) => p.kind === 'shop').map((p) => p.name[LANG]) },
     re_crash_count: { n: count ? count[1].split(',').map((x) => x.trim()) : [] },
+    ...Object.fromEntries(['left', 'right', 'straight'].flatMap((dir) => [
+      [`pre_${dir}`, { d: lines.PRECISE_DIST.map((d) => lines.distText(d, LANG)) }],
+      [`conf_${dir}`, { p: lines.CONF_PERCENT.map(String) }],
+    ])),
   };
 }
 
@@ -89,9 +93,10 @@ export async function collect() {
     items.push({ tier, speaker, lang: LANG, text: s, ...extra });
   };
   try {
-    const { LINES } = await server.ssrLoadModule('/src/game/lines.ts');
+    const lines = await server.ssrLoadModule('/src/game/lines.ts');
+    const { LINES } = lines;
     const { PLACES } = await server.ssrLoadModule('/src/world/district.ts');
-    const domains = paramDomains(PLACES);
+    const domains = paramDomains(PLACES, lines);
     for (const [id, line] of Object.entries(LINES)) {
       // Merge Update: mrg_* are said by persona b, which may also say the plain directions (SayOptions.persona).
       const speakers = id.startsWith('mrg_') || line.persona === 'b' ? ['yoldas_b'] : id.startsWith('dir_') ? ['yoldas', 'yoldas_b'] : ['yoldas'];

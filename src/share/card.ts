@@ -1,6 +1,8 @@
 import type { L10n, ShiftSummary } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { deliver } from './output';
+import { activeVehicle } from '../game/vehicles';
+import { equippedCosmetic } from '../game/cosmetics';
 
 // End-of-shift share card: a 1200×630 PNG (the size link previews use) plus a Wordle-style text version.
 
@@ -58,6 +60,19 @@ function portrait(d: ShareData): string {
   return d.summary.rating < 3.5 ? 'sarcastic.png' : 'passive_aggressive.png';
 }
 
+// The ride and its bling: "🛵 Courier Moto · 🧿 Evil eye bead · “ÇARPMA ÇAYIM DÖKÜLÜR”".
+function rideLine(): string {
+  const v = activeVehicle();
+  const bits = [`${v.emoji} ${tx(v.name)}`];
+  for (const slot of ['mirror', 'roof'] as const) {
+    const c = equippedCosmetic(slot);
+    if (c) bits.push(`${c.icon} ${tx(c.name)}`);
+  }
+  const sticker = equippedCosmetic('sticker');
+  if (sticker?.text) bits.push(`“${sticker.text}”`);
+  return bits.join(' · ');
+}
+
 const num = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');
 
 function statLines(d: ShareData): string[] {
@@ -65,7 +80,7 @@ function statLines(d: ShareData): string[] {
   const a = [tx(T.trusted, { n: s.trusted }), tx(T.walls_stat, { n: d.walls })];
   if (d.smashed > 0) a.push(tx(T.smashed_stat, { n: d.smashed }));
   const total = s.total < 0 ? `−₺${num(-s.total)}` : `₺${num(s.total)}`;
-  return [a.join(' · '), [tx(T.drift, { n: num(s.driftScore) }), total, `★ ${s.rating.toFixed(1)}`].join(' · ')];
+  return [a.join(' · '), [tx(T.drift, { n: num(s.driftScore) }), total, `★ ${s.rating.toFixed(1)}`].join(' · '), rideLine()];
 }
 
 // At most MARK_ROWS rows of equal length.

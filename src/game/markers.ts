@@ -57,7 +57,7 @@ export function createMarkers(scene: THREE.Scene, camera: THREE.Camera): Markers
       group.visible = false;
       return;
     }
-    group.position.set(place.x, 0, place.z);
+    group.position.set(place.x, place.y, place.z);
     for (const m of mats) m.color.setHex(COLORS[kind]);
     group.visible = true;
   }

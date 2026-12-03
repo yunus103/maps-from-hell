@@ -12,7 +12,6 @@ import type {
   NodeId,
   Persona,
   Place,
-  RoadGraph,
   SayOptions,
   ShiftModifiers,
   TargetKind,
@@ -22,8 +21,9 @@ import type {
 } from './types';
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
+import { CONF_PERCENT, PRECISE_DIST, distText } from './lines';
 import { seededRandom } from './shift';
-import { SIDEWALK } from '../world/district';
+import { exitDir, setback, type WorldGraph } from '../world/roadGraph';
 
 // A lie is always a fake street not yet found this layout: those are the visible gags, and following one costs a
 // dead end and a reverse. Where no such exit exists YOLDAŞ may instead pick a "safe" detour: an honest but slower
@@ -51,9 +51,12 @@ const PREMIUM_FREE = 60;
 const PREMIUM_LOCK_EVERY = 3;
 // Silent Mode: the arrow only shows this close to the junction.
 const SILENT_ARROW_DIST = 25;
-// Confidence Meter: honest calls claim CONF_TRUE_MIN..99 %, lies anything, often a cocky 97-100.
+// Confidence Meter (values from CONF_PERCENT): honest calls claim CONF_TRUE_MIN..99 %, lies often a cocky
+// CONF_COCKY+, otherwise anything below CONF_LIE_MAX.
 const CONF_TRUE_MIN = 55;
 const CONF_LIE_COCKY = 0.4;
+const CONF_COCKY = 97;
+const CONF_LIE_MAX = 90;
 // Memory: "last time you didn't trust me here".
 const MEMORY_LINE_CHANCE = 0.7;
 const DETOUR_SKIP_LINE_CHANCE = 0.5;
@@ -92,6 +95,7 @@ const URGENT_DIST = 15;
 // Grid streets give many equal-length routes: exits within this of the best cost are equally good (never a "lie").
 const TIE = 1;
 const PASSED_PLACE = 6; // m past the destination before "arrive" becomes "U-turn"
+const ETA_MIN_SPEED = 2; // m/s: a crawling car still counts as approaching the junction (voice chatter hold)
 
 const lieChance = (level: number) => Math.min(0.35, 0.15 + 0.03 * level);
 const tellChance = (level: number) => Math.max(0.55, 0.8 - 0.04 * level);
@@ -122,7 +126,7 @@ const KIND_LINES: Partial<Record<BlockerKind, { mine: LineId; own: LineId }>> = 
   parking: { mine: 'fk_parking_mine', own: 'fk_parking_own' },
 };
 
-export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => number = Math.random): Navigator {
+export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => number = Math.random): Navigator {
   let rnd = rand; // Daily Route swaps in a seeded stream
   let mods: ShiftModifiers = BASE_MODIFIERS;
   let level = 0;
@@ -175,13 +179,12 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
     return v > DIR_MIN_SPEED ? [car.vx / v, car.vz / v] : [Math.sin(car.heading), Math.cos(car.heading)];
   }
 
-  // End of edge `e` the car is moving toward, or null when moving across it.
+  // End of edge `e` the car (at carT) is moving toward, or null when moving across it.
   function towardEnd(e: EdgeId, car: CarSample): NodeId | null {
     const ed = graph.edges[e];
-    const a = graph.nodes[ed.a];
-    const b = graph.nodes[ed.b];
+    const at = graph.sample(e, carT);
     const [dx, dz] = travelDir(car);
-    const d = (dx * (b.x - a.x) + dz * (b.z - a.z)) / Math.hypot(b.x - a.x, b.z - a.z);
+    const d = dx * at.dirX + dz * at.dirZ;
     if (Math.abs(d) < 0.3) return null;
     return d > 0 ? ed.b : ed.a;
   }
@@ -193,9 +196,8 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
     let best = node.edges[0];
     let bestDot = -Infinity;
     for (const e of node.edges) {
-      const o = graph.nodes[graph.other(e, n)];
-      const l = Math.hypot(node.x - o.x, node.z - o.z);
-      const dot = (dx * (node.x - o.x) + dz * (node.z - o.z)) / l;
+      const u = exitDir(graph, e, n);
+      const dot = -dx * u.x - dz * u.z; // arriving along e is the reverse of leaving along it
       if (dot > bestDot) {
         bestDot = dot;
         best = e;
@@ -254,8 +256,9 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
 
   // Confidence Meter: a number that leans true but lies too.
   function confidence(isLie: boolean): number {
-    if (!isLie) return Math.floor(CONF_TRUE_MIN + rnd() * (100 - CONF_TRUE_MIN));
-    return rnd() < CONF_LIE_COCKY ? 97 + Math.floor(rnd() * 4) : Math.floor(30 + rnd() * 60);
+    const cocky = isLie && rnd() < CONF_LIE_COCKY;
+    const pool = CONF_PERCENT.filter((p) => (!isLie ? p >= CONF_TRUE_MIN && p < 100 : cocky ? p >= CONF_COCKY : p < CONF_LIE_MAX));
+    return pool[Math.floor(rnd() * pool.length)];
   }
 
   function setCmd(pub: NavCommand, costs: Map<EdgeId, number>, bestCost: number, line: LineId, opts: SayOptions) {
@@ -412,16 +415,13 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
     heldOutcome = null;
   }
 
-  // Past the junction box and heading along edge x, away from node n.
+  // Past the junction mouth and heading along edge x, away from node n.
   function exitCommitted(n: NodeId, x: EdgeId, car: CarSample): boolean {
     const nd = graph.nodes[n];
-    const o = graph.nodes[graph.other(x, n)];
-    const len = Math.hypot(o.x - nd.x, o.z - nd.z);
-    const [ux, uz] = [(o.x - nd.x) / len, (o.z - nd.z) / len];
+    const { x: ux, z: uz } = exitDir(graph, x, n);
     const depth = (carX - nd.x) * ux + (carZ - nd.z) * uz;
-    const half = Math.abs(ux) > 0.5 ? nd.halfX : nd.halfZ;
     const [dx, dz] = travelDir(car);
-    return depth >= half + SIDEWALK + EXIT_DEPTH && dx * ux + dz * uz > EXIT_DOT;
+    return depth >= setback(graph, x, n) + graph.map.sidewalk + EXIT_DEPTH && dx * ux + dz * uz > EXIT_DOT;
   }
 
   function decide(n: NodeId, x: EdgeId, c: Cmd) {
@@ -520,7 +520,7 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
   function speakCheck() {
     if (!cmd || cmd.spoken) return;
     const d = cmdDistance();
-    // The precise tell is called early so its number (the real distance, to the decimetre) reads odd.
+    // The precise tell is called early so its number (an oddly exact one near the real distance) reads odd.
     const precise = cmd.pub.tell === 'precise' && d !== null;
     if (d !== null && d > mods.callDistance && !precise) return;
     if (fakeQuiet > 0 || (quiet > 0 && (d === null || d > URGENT_DIST))) return;
@@ -530,12 +530,16 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
     if (mods.phoneDead) return;
     const params: Record<string, string | number> = { ...cmd.opts.params };
     if (precise) {
-      cmd.preciseText = fmt1(d);
-      params.d = cmd.preciseText;
+      const said = PRECISE_DIST.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a));
+      cmd.preciseText = distText(said, getLang());
+      params.d = said; // voice.ts formats it for the language it is actually spoken in (Beta Voice may flip it)
       preciseHold = PRECISE_HOLD;
     }
-    voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona });
-    if (cmd.memLine) voice.say(cmd.memLine, { priority: 'react' });
+    // Worth saying until the junction is passed, the route changes or the order ends: all of them replace cmd.
+    const c = cmd;
+    const valid = () => cmd === c;
+    voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid });
+    if (cmd.memLine) voice.say(cmd.memLine, { priority: 'react', valid });
     quiet = QUIET_AFTER_LINE;
     if (cmd.glitch) glitchTime = 0;
   }
@@ -739,6 +743,8 @@ export function createNavigator(graph: RoadGraph, voice: Voice, rand: () => numb
 
       track(dt, car);
       if (target) speakCheck();
+      const d = target ? cmdDistance() : null;
+      voice.turnAhead(d === null ? null : d / Math.max(car.speed, ETA_MIN_SPEED));
       return events;
     },
     view() {

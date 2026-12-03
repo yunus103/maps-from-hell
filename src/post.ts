@@ -2,31 +2,52 @@ import * as THREE from 'three';
 import {
   BloomEffect,
   BrightnessContrastEffect,
+  Effect,
   EffectComposer,
   EffectPass,
   HueSaturationEffect,
   RenderPass,
   SMAAEffect,
+  SMAAPreset,
   ToneMappingEffect,
   ToneMappingMode,
   VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
-import { QUALITY } from './quality';
+import { MOBILE, QUALITY } from './quality';
 
 export const postParams = {
   enabled: true,
-  aoIntensity: 2.5,
+  aoIntensity: 3,
   aoRadius: 2.5, // metres
   bloomIntensity: 0.4,
   bloomThreshold: 0.9, // only near-white highlights bloom
-  saturation: 0.12, // -1..1, AgX mutes colours a little
-  contrast: 0.08,
+  saturation: 0.1, // -1..1
+  contrast: 0.1,
   vignette: 0.3,
+  splitTone: 1, // 0..1: warm highlights, cool shadows
 };
 
+// Warm/cool split grade after tone mapping: a nudge, merged into the same pass as the other effects.
+class SplitToneEffect extends Effect {
+  constructor() {
+    super(
+      'SplitTone',
+      /* glsl */ `
+      uniform float amount;
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+        float l = dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        vec3 tint = mix(vec3(-0.006, 0.0, 0.016), vec3(0.025, 0.008, -0.02), smoothstep(0.15, 0.75, l));
+        outputColor = vec4(inputColor.rgb + tint * amount, inputColor.a);
+      }`,
+      { uniforms: new Map([['amount', new THREE.Uniform(1)]]) },
+    );
+  }
+}
+
 export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
+  // MSAA on the scene render: SMAA alone can't hold thin wires, railings and the roof rack together.
+  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: QUALITY.msaa });
   // Mobile: even half-res AO was ~1/3 of the GPU frame at phone resolution; the sun shadows keep enough depth.
   const ao = QUALITY.ao ? new N8AOPostPass(scene, camera, window.innerWidth, window.innerHeight) : null;
   if (ao) {
@@ -43,17 +64,20 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   const saturation = new HueSaturationEffect();
   const contrast = new BrightnessContrastEffect();
   const vignette = new VignetteEffect({ offset: 0.35 });
+  const splitTone = new SplitToneEffect();
   composer.addPass(new RenderPass(scene, camera));
   if (ao) composer.addPass(ao);
   composer.addPass(
     new EffectPass(
       camera,
       bloom,
-      new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
+      // ACES keeps the black level and saturation; AgX lifted the darks into a grey haze.
+      new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
       saturation,
       contrast,
+      splitTone,
       vignette,
-      new SMAAEffect(),
+      new SMAAEffect({ preset: MOBILE ? SMAAPreset.LOW : SMAAPreset.HIGH }),
     ),
   );
 
@@ -69,6 +93,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     saturation.saturation = p.saturation;
     contrast.contrast = p.contrast;
     vignette.darkness = p.vignette;
+    splitTone.uniforms.get('amount')!.value = p.splitTone;
   }
 
   apply();

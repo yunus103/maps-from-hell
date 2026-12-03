@@ -54,6 +54,17 @@ export function createAgentMaterial(): THREE.MeshStandardMaterial {
 const POOLS = { car: ['sedan', 'hatch', 'taxi', 'van'], dolmus: ['dolmus'] } as const;
 type Pool = keyof typeof POOLS;
 type PoolGeometryData = { pool: Pool; lights: boolean };
+// Signal lamp corners per variant (build_traffic.py `ends`): x = outer lamp centre, y = lamp centre, z = lens face.
+const LAMPS: Record<string, { x: number; y: number; z: number }> = {
+  sedan: { x: 0.63, y: 0.65, z: 2.18 },
+  hatch: { x: 0.6, y: 0.65, z: 1.95 },
+  taxi: { x: 0.63, y: 0.65, z: 2.18 },
+  van: { x: 0.64, y: 0.67, z: 2.15 },
+  dolmus: { x: 0.74, y: 0.81, z: 2.7 },
+};
+const slotVariant = (pool: Pool, slot: number) => POOLS[pool][slot % POOLS[pool].length];
+export const trafficLamps = (pool: Pool, slot: number) => LAMPS[slotVariant(pool, slot)];
+export const isTaxiSlot = (slot: number) => slotVariant('car', slot) === 'taxi';
 const models = new Map<string, THREE.Object3D>();
 const pending: VariantInstancedMesh[] = [];
 export const trafficModelsReady: Promise<void> = Promise.all(

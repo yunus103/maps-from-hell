@@ -290,9 +290,9 @@
 .hint-ico { width: 2.8em; height: 2.8em; }
 .hint-ico.fb { width: auto; height: auto; font-size: 1.6em; }
 
-/* ---- toasts (centre) ---- */
+/* ---- toasts (centre): the stack ends just above the centre stamp (.hud-slam, 42%) and grows upward ---- */
 .hud-toasts {
-  position: absolute; z-index: 3; left: 50%; top: 30%; transform: translateX(-50%);
+  position: absolute; z-index: 3; left: 50%; bottom: calc(58% + 3.6em); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 0.5em;
 }
 .toast {
@@ -315,7 +315,8 @@
   100% { opacity: 0; transform: translateY(-0.8em); }
 }
 
-.hud.has-result .hud-toasts { top: 56%; }
+/* the receipt takes the top: the stack moves below the stamp and grows downward */
+.hud.has-result .hud-toasts { top: calc(42% + 3.6em); bottom: auto; }
 
 /* ---- delivery / cancel result (top-centre, while the shift holds on the road) ---- */
 .hud-result {
@@ -832,7 +833,7 @@ html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="d
   /* left: 50% caps a shrink-to-fit box at half the screen; max-content lets max-width decide instead */
   .hud-sub { font-size: 1.2em; bottom: 1.2em; width: max-content; }
   .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub { font-size: 0.95em; bottom: 0.3em; }
-  .hud-toasts { font-size: 0.8em; top: 26%; }
+  .hud-toasts { font-size: 0.8em; }
   .hud-result { font-size: 0.8em; top: 5.6em; } /* below the order strip */
   .hud-hint { top: 4.5em; }
 

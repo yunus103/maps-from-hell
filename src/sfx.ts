@@ -4,7 +4,8 @@ import { audioOut, audioUrl, fetchBuffer, playSampleBuffer } from './audio';
 export type SfxId =
   | 'crack' | 'squish' | 'thud_box' | 'tick' | 'cheer' | 'boo'
   | 'bank' | 'chain_up' | 'chain_lost' | 'near_miss' | 'bonus'
-  | 'horn' | 'ped_hey' | 'bonk' | 'pigeons' | 'wrench' | 'cash';
+  | 'horn' | 'ped_hey' | 'bonk' | 'pigeons' | 'wrench' | 'cash'
+  | 'horn_bell' | 'horn_truck' | 'horn_wedding' | 'horn_zurna' | 'horn_cucaracha' | 'horn_mehter';
 
 export type SampleId =
   | 'crunch_light' | 'crunch_heavy' | 'glass_break' | 'cake_splat' | 'horn_tr' | 'tea_clink'
@@ -74,6 +75,50 @@ function noise(t: number, dur: number, peak: number, filter: BiquadFilterType, f
   src.start(t, Math.random() * 0.5);
   src.stop(t + dur + 0.02);
   return bq;
+}
+
+const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
+
+// One horn blast: two oscillators at `f` and `f × ratio` through a low-pass, held flat then cut, so a note reads as a
+// horn rather than a synth pluck. vib = vibrato depth as a fraction of f.
+function blast(t: number, f: number, dur: number, peak: number, type: OscillatorType = 'square', ratio = 1.006, cutoff = 2000, vib = 0) {
+  const ac = ctx!;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = cutoff;
+  const e = ac.createGain();
+  e.gain.setValueAtTime(0.0001, t);
+  e.gain.exponentialRampToValueAtTime(peak, t + 0.012);
+  e.gain.setValueAtTime(peak, t + Math.max(0.02, dur - 0.035));
+  e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  lp.connect(e).connect(bus);
+  const lfo = vib > 0 ? ac.createOscillator() : null;
+  if (lfo) lfo.frequency.value = 6.5;
+  for (const r of [1, ratio]) {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.value = f * r;
+    if (lfo) {
+      const depth = ac.createGain();
+      depth.gain.value = f * r * vib;
+      lfo.connect(depth).connect(o.frequency);
+    }
+    o.connect(lp);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+  lfo?.start(t);
+  lfo?.stop(t + dur + 0.02);
+}
+
+// Plays [midi note, length] in sequence with a short gap after each; returns the total length.
+function tune(t: number, notes: [number, number][], play: (t: number, f: number, dur: number) => void, gap = 0.03): number {
+  let at = t;
+  for (const [n, dur] of notes) {
+    play(at, midi(n), dur);
+    at += dur + gap;
+  }
+  return at - t;
 }
 
 // Each cue returns its length in seconds.
@@ -256,6 +301,62 @@ const CUES: Record<SfxId, (t: number, g: number) => number> = {
       noise(t + dt, 0.015, 0.1 * g, 'highpass', 6000);
     }
     return 0.28;
+  },
+  // Novelty horns (garage cosmetics).
+  // Ring-ring: a few fast clapper hits on two inharmonic partials, twice.
+  horn_bell(t, g) {
+    for (const burst of [0, 0.26]) {
+      for (let i = 0; i < 4; i++) {
+        const at = t + burst + i * 0.045;
+        tone('sine', 2650, 2650, at, 0.22, 0.12 * g, 0.001);
+        tone('sine', 4120, 4120, at, 0.12, 0.05 * g, 0.001);
+      }
+    }
+    return 0.6;
+  },
+  // Air horn: two low saws a minor third apart, sagging in at the start.
+  horn_truck(t, g) {
+    const ac = ctx!;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1300;
+    lp.connect(env(ac, t, 1.05, 0.2 * g, 0.04));
+    for (const f of [147, 175, 220]) {
+      const o = ac.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f * 0.94, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.12);
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 1.08);
+    }
+    return 1.08;
+  },
+  // The wedding-convoy rhythm every Istanbul street knows: dıt dıt dıııt, dıt dıt dıt.
+  horn_wedding(t, g) {
+    const hits: [number, number][] = [[0, 0.12], [0.18, 0.12], [0.36, 0.45], [0.95, 0.11], [1.12, 0.11], [1.29, 0.3]];
+    for (const [at, dur] of hits) blast(t + at, 415, dur, 0.11 * g, 'square', 1.2, 1800);
+    return 1.6;
+  },
+  // Zurna: a nasal reed line up and down the Hicaz scale, with vibrato.
+  horn_zurna(t, g) {
+    const notes: [number, number][] = [[74, 0.11], [75, 0.11], [78, 0.11], [79, 0.11], [81, 0.22], [79, 0.11], [78, 0.11], [75, 0.11], [74, 0.38]];
+    return tune(t, notes, (at, f, dur) => blast(at, f, dur, 0.07 * g, 'sawtooth', 1.004, 3200, 0.012), 0.02);
+  },
+  // The public-domain folk tune's opening, on a melody horn.
+  horn_cucaracha(t, g) {
+    const notes: [number, number][] = [[67, 0.11], [67, 0.11], [67, 0.11], [72, 0.36], [76, 0.3], [67, 0.11], [67, 0.11], [67, 0.11], [72, 0.36], [76, 0.3]];
+    return tune(t, notes, (at, f, dur) => blast(at, f, dur, 0.09 * g, 'square', 1.004, 2200), 0.035);
+  },
+  // Marching-band flourish: a big drum on the beat under a brassy harmonic-minor phrase.
+  horn_mehter(t, g) {
+    for (const at of [0, 0.42, 0.84, 1.26]) {
+      tone('sine', 90, 45, t + at, 0.3, 0.45 * g);
+      noise(t + at, 0.08, 0.2 * g, 'lowpass', 600);
+    }
+    noise(t, 0.6, 0.12 * g, 'highpass', 5000); // zil (cymbal)
+    const notes: [number, number][] = [[69, 0.38], [69, 0.17], [72, 0.17], [71, 0.17], [69, 0.17], [68, 0.17], [69, 0.5]];
+    return Math.max(1.6, tune(t, notes, (at, f, dur) => blast(at, f, dur, 0.06 * g, 'sawtooth', 1.005, 1700, 0.006), 0.04));
   },
   // Cha-ching: drawer rattle then two bells.
   cash(t, g) {

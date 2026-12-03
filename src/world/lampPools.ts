@@ -1,14 +1,13 @@
 import * as THREE from 'three';
-import { CURB_H } from './district';
 
 // Night light pools: an additive warm disc on the ground under every street lamp, all in one InstancedMesh (one
 // draw call, no lights). setLampPools(f) fades them with the lighting's night factor (0 = day, 1 = full night).
 
 const RADIUS = 7;
 const PEAK = 0.55; // opacity at full night
-// Just above the sidewalk slabs, so the pool also lights the curb side; on the road it floats 17 cm up, which
-// reads as nothing from a chase camera.
-const Y = CURB_H + 0.02;
+// Pools float just above the sidewalk slabs, so they also light the curb side; on the road that is 17 cm up,
+// which reads as nothing from a chase camera.
+const LIFT = 0.02;
 
 function falloff(): THREE.DataTexture {
   const n = 64;
@@ -37,12 +36,12 @@ const material = new THREE.MeshBasicMaterial({
 });
 let mesh: THREE.InstancedMesh | null = null;
 
-// One pool under each lamp lens position.
-export function createLampPools(scene: THREE.Scene, lamps: THREE.Vector3[]) {
+// One pool under each lamp lens position, on the ground height `ground` gives for it.
+export function createLampPools(scene: THREE.Scene, lamps: THREE.Vector3[], ground: (p: THREE.Vector3, i: number) => number) {
   const geo = new THREE.PlaneGeometry(RADIUS * 2, RADIUS * 2).rotateX(-Math.PI / 2);
   mesh = new THREE.InstancedMesh(geo, material, lamps.length);
   const m = new THREE.Matrix4();
-  lamps.forEach((p, i) => mesh!.setMatrixAt(i, m.makeTranslation(p.x, Y, p.z)));
+  lamps.forEach((p, i) => mesh!.setMatrixAt(i, m.makeTranslation(p.x, ground(p, i) + LIFT, p.z)));
   mesh.instanceMatrix.needsUpdate = true;
   mesh.computeBoundingSphere();
   mesh.name = 'lampPools';

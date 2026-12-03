@@ -1,11 +1,12 @@
 import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions, ShiftModifiers, Speaker, Subtitle, Voice } from './types';
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
-import { LINES, lineText } from './lines';
+import { LINES, distText, lineText } from './lines';
 import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck } from '../audio';
 
 const RATE = 1.05;
 const PITCH = 1.1;
+const PITCH_UP = 1.45; // YOLDAŞ on a system voice not known to be female (pickYoldas found none)
 const HES_RATE = 0.8;
 const HES_PITCH = 1.0;
 const SUB_MIN = 2.5;
@@ -14,13 +15,25 @@ const SUB_TAIL = 1.2;
 const BETA_CHANCE = 0.3;
 const READ_CHARS_PER_S = 14; // how long a line "plays" when it is only a subtitle
 const PENDING_MAX_MS = 10000; // a nav line older than this is not replayed on the first gesture
-const QUEUE_MAX = 4;
-const STALE_REACT = 4; // s a minor react line may wait in the queue before it is out of date and dropped
-// A nav line waits for the reaction that is playing: a short one (shorter than SHORT_LINE) to its end, up to
-// SHORT_MAX_WAIT, a longer one for NAV_MAX_WAIT before it is cut off.
-const NAV_MAX_WAIT = 2;
-const SHORT_LINE = 2.5;
-const SHORT_MAX_WAIT = 4;
+// One speaking slot. Waiting lines are re-judged every frame (their valid() and how long they waited); when the
+// slot frees up the next line is picked by tier: nav > critical > react > chatter.
+const GAP = 0.6; // s of silence between two lines (none between a cut-in and its command)
+// Talk-time cap: YOLDAŞ's own reactions and any chatter only start while less than TALK_CAP of the last
+// TALK_WINDOW seconds was speech. Nav and critical lines ignore it. TALK_CAP = 1 switches it off.
+const TALK_CAP = 0.3;
+const TALK_WINDOW = 20;
+const REACT_TTL = 3; // s a reaction may wait for the slot before it is out of date
+const CHATTER_TTL = 1.5;
+const NAV_TTL = 6; // a nav line without its own valid()
+const CRITICAL_TTL = 30; // safety net only: critical lines are never dropped for waiting
+const NAV_HOLD = 1.5; // a nav line waits for a reaction/chatter line that ends within this; longer ones are cut
+const NAV_HOLD_CRITICAL = 3; // s a nav line waits for a critical line before cutting it
+const CUT_IN_AFTER = 0.6; // s into a YOLDAŞ line before a cut needs a cut-in ("Her neyse—"); earlier it is dropped silently
+const CUT_IN_ETA = 4.5; // s: a closer junction leaves no time for a cut-in (clips run 1.2-3 s) before the command
+const BURST = 3; // s: a reaction on the topic of a line that started this recently is folded into that line
+const BURST_LINE_AT = 2; // folded crash events that turn the playing crash line into re_crash_burst
+const STALE_CUT = 0.8; // s: an out-of-date line with more than this left is cut even when nothing waits
+const CALM_ETA = 8; // s: chatter waits while a junction is this close
 const REPLAY_BEFORE = 0.5; // a cut critical line is replayed if less than this share of it had played
 // A late clip holds its subtitle back this long (or for the line's ttl, if longer) before speechSynthesis takes over.
 const CLIP_WAIT = 1.5;
@@ -28,6 +41,12 @@ const CLIP_CACHE = 64; // decoded clips kept (LRU); compressed bytes are all kep
 const PRELOAD_FIRST = /^(ftue_|dir_|shift_start|shift_board)/; // fetched before the rest of YOLDAŞ
 const PRELOAD_PARALLEL = 4;
 const MANIFEST_RETRY_MS = 20000; // a clip miss re-reads the manifest at most this often (clips generated meanwhile)
+
+// System voice names (Windows/Edge, Chrome, macOS/iOS) known to be female or male.
+const FEMALE =
+  /\b(female|emel|seda|yelda|filiz|zira|hazel|susan|aria|jenny|libby|sonia|maisie|michelle|ana|emma|ava|natasha|clara|catherine|linda|heera|samantha|karen|moira|tessa|fiona|victoria|allison|serena|kate|zoe|nicky|veena|kathy|vicki|google us english)\b/i;
+const MALE =
+  /\b(male|ahmet|tolga|david|mark|george|guy|ryan|christopher|eric|brian|andrew|roger|steffan|william|james|richard|sean|thomas|alex|daniel|fred|tom|oliver|aaron|arthur|gordon|rishi|cem|ralph|bruce|albert)\b/i;
 
 type Fallback = 'no-manifest' | 'no-lang-clips' | 'no-clip' | 'timeout' | 'decode-error';
 
@@ -72,8 +91,8 @@ interface Clip {
   offset: number; // s already played before the current run (pause/resume)
 }
 
-// Lines the player must hear in full: queued behind anything, never dropped, cut only by a nav line that
-// waited NAV_MAX_WAIT (and then replayed if it had barely started).
+// Lines the player must hear in full: never dropped for waiting (only when their valid() says so), cut only by a
+// nav line that waited NAV_HOLD_CRITICAL (and then replayed if they had barely started).
 const CRITICAL = new Set<LineId>([
   'shift_start', 'shift_board', 'shift_update', 'shift_evening', 'shift_end',
   're_tip', 're_five_star', 're_two_star', 're_one_star', 're_cake_ruined', 're_picked_up', 're_cancel', 're_suspended', 're_towed',
@@ -83,20 +102,33 @@ const CRITICAL = new Set<LineId>([
   'upd_drift', 'upd_passenger', 'upd_traffic',
 ]);
 
+// Crash-like reactions share one topic, so a pile-up gets one line.
+function topicOf(id: LineId): string {
+  if (/^(re_crash|re_fake|re_dead_end|fk_)/.test(id)) return 'crash';
+  if (id.startsWith('re_recalc')) return 'recalc';
+  return id;
+}
+
+// 'cut' = the cut-in phrase played when a nav line cuts YOLDAŞ mid-sentence.
+type Tier = SayPriority | 'critical' | 'cut';
+
 interface Request {
   id: LineId | null; // null = free text (sayText)
   free: { text: L10n; o: SayTextOptions } | null;
   opts: SayOptions;
   critical: boolean; // CRITICAL line or sayText({ critical: true })
-  ttl: number; // s it may wait queued through nav cuts; 0 = default rules
+  tier: Tier;
+  ttl: number; // s it may wait for the slot; 0 = the tier's default
   lang: Lang;
-  wait: number; // s spent queued
+  wait: number; // s spent waiting
   seq: number; // order of say() calls
+  valid: (() => boolean) | null;
+  topic: string | null;
+  yoldas: boolean;
 }
 
 interface Playing {
   sub: Subtitle;
-  priority: SayPriority;
   age: number;
   done: boolean; // speech (or the reading estimate) finished; subtitle lingers SUB_TAIL more
   doneAge: number;
@@ -109,6 +141,7 @@ interface Playing {
   tts: ((reason: Fallback) => void) | null; // speaks the line with speechSynthesis (the clip fallback)
   loadWait: number; // s waited for the clip to load; -1 = not waiting (subtitle shown, age running)
   loadLimit: number;
+  talk: { a: number; b: number }; // speech interval for the talk-time cap
 }
 
 interface ClipEntry {
@@ -122,14 +155,20 @@ export function createVoice(): Voice {
   const picked: Record<Lang, SpeechSynthesisVoice | null> = { en: null, tr: null };
   const ranked: Record<Lang, SpeechSynthesisVoice[]> = { en: [], tr: [] }; // picked first, then the other voices
   const warned = new Set<Lang>();
+  const yoldasMale: Record<Lang, boolean> = { en: false, tr: false };
 
   let mods: ShiftModifiers = BASE_MODIFIERS;
   let paused = false;
   let unlocked = false;
   let cur: Playing | null = null;
-  let queue: Request[] = []; // react lines waiting for the current line to finish
-  let navWaiting: Request | null = null; // nav line waiting for a critical line
-  let resumeNav: Request | null = null; // nav said while paused
+  let pending: Request[] = []; // waiting for the slot, in say() order
+  let clock = 0; // s of unpaused voice time
+  let quietSince = -Infinity; // clock the last line ended or was cut
+  let noGap = false; // a cut-in just played: its command follows at once
+  let talk: { a: number; b: number }[] = []; // speech intervals, b = Infinity while playing
+  const topicAt = new Map<string, number>(); // clock a line on the topic started
+  let folded = 0; // crash events folded into the crash line that started last
+  let turnEta: number | null = null;
   let pendingNav: (Request & { token: number; at: number }) | null = null;
   let token = 0;
   let seq = 0;
@@ -197,7 +236,7 @@ export function createVoice(): Voice {
       if (!PRELOAD_FIRST.test(id)) continue;
       const l = LINES[id];
       for (const v of [l.text, ...(l.variants ?? [])]) {
-        const c = clipFor(yoldasKey(l), lang, fill(v[lang]));
+        const c = clipFor(yoldasKey(l), lang, fill(v[lang], undefined, lang));
         if (c) preloadQ.push(c.url);
       }
     }
@@ -231,7 +270,7 @@ export function createVoice(): Voice {
     const lang = getLang();
     const key = persona === 'b' ? 'yoldas_b' : yoldasKey(l);
     for (const v of [l.text, ...(l.variants ?? [])]) {
-      const c = clipFor(key, lang, fill(v[lang], params));
+      const c = clipFor(key, lang, fill(v[lang], params, lang));
       if (c && unlocked) clipBuffer(c.url);
       else if (c) fetchBytes(c.url);
     }
@@ -258,9 +297,17 @@ export function createVoice(): Voice {
     return manifest ? 'no-clip' : 'no-manifest';
   }
 
+  // YOLDAŞ's system voice: one known to be female, else one of unknown gender, else (pitched up) any.
   function pick(lang: Lang): SpeechSynthesisVoice | null {
     const list = (synth?.getVoices() ?? []).filter((v) => v.lang.toLowerCase().startsWith(lang));
-    return list.find((v) => /google/i.test(v.name)) ?? list.find((v) => /natural/i.test(v.name)) ?? list[0] ?? null;
+    const best = (vs: SpeechSynthesisVoice[]) =>
+      vs.find((v) => /natural|online/i.test(v.name)) ?? vs.find((v) => /google/i.test(v.name)) ?? vs[0];
+    const female = list.filter((v) => FEMALE.test(v.name) && !MALE.test(v.name));
+    const unknown = list.filter((v) => !FEMALE.test(v.name) && !MALE.test(v.name));
+    const v = best(female) ?? best(unknown) ?? best(list) ?? null;
+    yoldasMale[lang] = v !== null && MALE.test(v.name) && !FEMALE.test(v.name);
+    if (yoldasMale[lang]) console.info(`[voice] no female "${lang}" speech voice, YOLDAŞ uses ${v!.name} pitched up`);
+    return v;
   }
 
   function loadVoices() {
@@ -306,54 +353,86 @@ export function createVoice(): Voice {
 
   // *Emphasis* markers are stripped everywhere (the HUD shows plain text). A name ending in "." before the
   // template's own "." would read "Apt..".
-  function fill(text: string, params?: Record<string, string | number>): string {
-    if (params) for (const [k, v] of Object.entries(params)) text = text.replaceAll(`{${k}}`, String(v));
+  // Numbers are formatted for the language the line is spoken in ("37,2" in Turkish only).
+  function fill(text: string, params: Record<string, string | number> | undefined, lang: Lang): string {
+    if (params) for (const [k, v] of Object.entries(params)) text = text.replaceAll(`{${k}}`, typeof v === 'number' ? distText(v, lang) : v);
     return text.replaceAll('*', '').replace(/(?<!\.)\.\.(?!\.)/g, '.');
   }
 
-  function busy(): boolean {
-    return cur !== null && !cur.done;
+  const live = (q: Request) => !q.valid || q.valid();
+
+  function maxWait(q: Request): number {
+    if (q.tier === 'nav') return q.valid ? Infinity : NAV_TTL;
+    if (q.tier === 'critical') return CRITICAL_TTL;
+    if (q.tier === 'chatter') return q.ttl || CHATTER_TTL;
+    return q.ttl || REACT_TTL;
   }
 
-  const critical = (p: Playing | null) => p !== null && !p.done && p.req.critical;
-  const holdsNav = (p: Playing | null) => p !== null && !p.done && p.priority === 'react';
-  const navLimit = (p: Playing) => (p.readTime < SHORT_LINE ? SHORT_MAX_WAIT : NAV_MAX_WAIT);
-
-  function finish(p: Playing) {
-    p.done = true;
-    p.doneAge = p.age;
-    next();
+  // Share of the last TALK_WINDOW seconds that was speech.
+  function talkShare(): number {
+    const from = clock - TALK_WINDOW;
+    talk = talk.filter((t) => t.b > from);
+    let s = 0;
+    for (const t of talk) s += Math.min(t.b, clock) - Math.max(t.a, from);
+    return s / TALK_WINDOW;
   }
 
-  function next() {
+  // YOLDAŞ's own reactions and all chatter count against the cap; passengers' reactions and calls do not.
+  const capped = (q: Request) => q.tier === 'chatter' || (q.tier === 'react' && q.yoldas);
+
+  function endLine(p: Playing) {
+    if (!p.done) {
+      p.done = true;
+      p.doneAge = p.age;
+    }
+    p.talk.b = Math.min(p.talk.b, clock);
+    quietSince = clock;
+  }
+
+  // Stops the line now playing; the subtitle goes with it.
+  function cut(p: Playing) {
+    token++;
+    stopAudio();
+    endLine(p);
+    cur = null;
+  }
+
+  // A nav line takes the slot. A critical line that had barely started is said again afterwards; a YOLDAŞ line
+  // already under way ends with a cut-in phrase (time permitting), so the cut sounds like her and not a glitch.
+  function interrupt(p: Playing) {
+    if (p.req.critical && p.age < p.readTime * REPLAY_BEFORE) pending.unshift({ ...p.req, wait: 0 });
+    const midLine = p.req.yoldas && p.age >= CUT_IN_AFTER && (turnEta === null || turnEta >= CUT_IN_ETA);
+    cut(p);
+    noGap = true;
+    if (midLine) play({ ...request('cut_in', {}), tier: 'cut', lang: p.req.lang });
+    else schedule();
+  }
+
+  function schedule() {
     if (paused) return;
-    // Critical lines said before the waiting nav line go first ("Order picked up" before the next turn).
-    const head = queue[0];
-    if (navWaiting && !(head && head.critical && head.seq < navWaiting.seq)) {
-      const n = navWaiting;
-      navWaiting = null;
-      return play(n);
+    pending = pending.filter((q) => live(q) && q.wait <= maxWait(q));
+    const nav = pending.find((q) => q.tier === 'nav') ?? null; // submit keeps only the latest
+    const p = cur && !cur.done ? cur : null;
+    // Out of date mid-line (junction passed, route changed, order over): it makes way for anything waiting, and
+    // stops anyway unless it is nearly done.
+    const left = p ? (p.loadWait >= 0 ? Infinity : p.estimate - p.age) : 0;
+    if (p && !live(p.req) && (pending.length || left > STALE_CUT)) cut(p);
+    else if (p) {
+      if (!nav || p.req.tier === 'nav' || p.req.tier === 'cut') return;
+      const hold = left <= NAV_HOLD || (p.req.tier === 'critical' && nav.wait < NAV_HOLD_CRITICAL);
+      if (!hold) interrupt(p);
+      return;
     }
-    let q = queue.shift();
-    while (q && !q.critical && q.wait > (q.ttl || STALE_REACT)) q = queue.shift();
-    if (q) play(q);
-  }
-
-  function enqueue(req: Request) {
-    if (queue.length >= QUEUE_MAX) {
-      const minor = queue.findIndex((q) => !q.critical);
-      if (minor >= 0) queue.splice(minor, 1);
-      else if (!req.critical) return;
-      else queue.shift();
-    }
-    queue.push(req);
-  }
-
-  // Nav cuts the current line; a critical one that had barely started goes back to the front of the queue.
-  function preemptWithNav(req: Request) {
-    const c = cur;
-    if (c && critical(c) && c.age < c.readTime * REPLAY_BEFORE) queue.unshift({ ...c.req, wait: 0 });
-    play(req);
+    const share = talkShare();
+    const crit = pending.find((q) => q.tier === 'critical');
+    const react = pending.find((q) => q.tier === 'react' && (!capped(q) || share < TALK_CAP));
+    const calm = !nav && !crit && !react && (turnEta === null || turnEta > CALM_ETA) && share < TALK_CAP;
+    const next = nav ?? crit ?? react ?? (calm ? pending.find((q) => q.tier === 'chatter') : undefined);
+    if (!next) return;
+    if (clock - quietSince < GAP && !(noGap && next === nav)) return;
+    noGap = false;
+    pending = pending.filter((q) => q !== next);
+    play(next);
   }
 
   function play(req: Request) {
@@ -366,21 +445,18 @@ export function createVoice(): Voice {
     let emoji: string;
     if (req.id) {
       const line = LINES[req.id];
-      text = fill(lineText(req.id)[lang], req.opts.params);
+      text = fill(lineText(req.id)[lang], req.opts.params, lang);
       mood = line.mood;
       emoji = line.emoji;
     } else {
-      text = fill(req.free!.text[lang], free?.params);
+      text = fill(req.free!.text[lang], free?.params, lang);
       mood = yoldas ? (free?.mood ?? 'neutral') : 'neutral';
       emoji = free?.emoji ?? '…';
     }
     const muted = mods.silent && yoldas; // Silent Mode mutes only YOLDAŞ
-    const priority = req.opts.priority ?? 'react';
+    if (cur && !cur.done) endLine(cur);
     token++;
     stopAudio();
-    if (navWaiting) navWaiting.wait = 0; // its wait limit applies to the line now playing
-    // Minor lines from before a command ("Recalculating…") are out of date once it is spoken.
-    if (priority === 'nav') queue = queue.filter((q) => q.critical || q.seq > req.seq || q.wait < q.ttl);
 
     const key = speakerKey(req, yoldas, speaker);
     const clip = !muted && unlocked ? clipFor(key, lang, text) : null;
@@ -388,7 +464,8 @@ export function createVoice(): Voice {
     if (!muted && unlocked && !clip) logFallback(req, key, text, missReason(lang));
     const readTime = clip ? clip.dur : Math.max(1, text.length / READ_CHARS_PER_S);
     const rate = free ? (speaker?.rate ?? RATE) : req.opts.hesitant ? HES_RATE : RATE;
-    const pitch = free ? (speaker?.pitch ?? PITCH) : req.opts.hesitant ? HES_PITCH : PITCH;
+    const pitch =
+      (free ? (speaker?.pitch ?? PITCH) : req.opts.hesitant ? HES_PITCH : PITCH) + (yoldas && yoldasMale[lang] ? PITCH_UP - PITCH : 0);
     // Free text may come from a slow speaker (the grandpa): its safety-net finish scales with the rate.
     const spoken = free ? Math.max(SUB_MAX - SUB_TAIL, (readTime * RATE) / rate + 1) : SUB_MAX - SUB_TAIL;
     const p: Playing = {
@@ -397,7 +474,6 @@ export function createVoice(): Voice {
         mood,
         speaker: yoldas ? undefined : { kind: speaker.kind, label: tx(speaker.label) },
       },
-      priority,
       age: 0,
       done: false,
       doneAge: 0,
@@ -411,11 +487,15 @@ export function createVoice(): Voice {
       tts: null,
       loadWait: -1,
       loadLimit: Math.max(CLIP_WAIT, req.ttl),
+      talk: { a: clock, b: Infinity },
     };
     cur = p;
+    talk.push(p.talk);
+    if (req.topic) topicAt.set(req.topic, clock);
+    if (req.topic === 'crash') folded = 0;
     free?.onPlay?.();
     const end = () => {
-      if (cur === p && !p.done) finish(p);
+      if (cur === p && !p.done) endLine(p);
     };
 
     p.tts = (reason) => {
@@ -450,7 +530,7 @@ export function createVoice(): Voice {
       return;
     }
     if (!voice || !synth) {
-      if (!unlocked && !muted && priority === 'nav') pendingNav = { ...req, token, at: performance.now() };
+      if (!unlocked && !muted && req.tier === 'nav') pendingNav = { ...req, token, at: performance.now() };
       return;
     }
     p.tts('no-clip');
@@ -474,39 +554,61 @@ export function createVoice(): Voice {
 
   const betaFlip = (lang: Lang): Lang => (mods.betaVoice && Math.random() < BETA_CHANCE ? (lang === 'en' ? 'tr' : 'en') : lang);
 
-  function say(id: LineId, opts: SayOptions = {}) {
-    submit({ id, free: null, opts, critical: CRITICAL.has(id), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()), wait: 0, seq: seq++ });
+  function tierOf(priority: SayPriority | undefined, critical: boolean): Tier {
+    return priority === 'nav' ? 'nav' : critical ? 'critical' : (priority ?? 'react');
   }
 
-  // Same queue and rules as say(). The Beta Voice language flip only applies to YOLDAŞ.
+  function request(id: LineId, opts: SayOptions): Request {
+    const critical = CRITICAL.has(id);
+    return {
+      id, free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
+      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(id), yoldas: true,
+    };
+  }
+
+  function say(id: LineId, opts: SayOptions = {}) {
+    submit(request(id, opts));
+  }
+
+  // Same slot and rules as say(). The Beta Voice language flip only applies to YOLDAŞ.
   function sayText(text: L10n, o: SayTextOptions = {}) {
     const s = o.speaker;
-    const lang = s && s.kind !== 'yoldas' ? (s.lang ?? getLang()) : betaFlip(s?.lang ?? getLang());
+    const yoldas = !s || s.kind === 'yoldas';
+    const lang = yoldas ? betaFlip(s?.lang ?? getLang()) : (s.lang ?? getLang());
     const opts: SayOptions = { priority: o.priority, params: o.params };
-    submit({ id: null, free: { text, o }, opts, critical: !!o.critical, ttl: o.ttl ?? 0, lang, wait: 0, seq: seq++ });
+    const critical = !!o.critical;
+    submit({
+      id: null, free: { text, o }, opts, critical, tier: tierOf(o.priority, critical), ttl: o.ttl ?? 0, lang,
+      wait: 0, seq: seq++, valid: o.valid ?? null, topic: o.topic ?? null, yoldas,
+    });
   }
 
+  // Nothing plays from here: update() picks the next line, after this frame's events (a delivery's new target
+  // has already made the old commands invalid by then).
   function submit(req: Request) {
-    const priority = req.opts.priority ?? 'react';
-    if (paused) {
-      if (priority === 'nav') resumeNav = req;
-      else if (req.critical) enqueue(req);
-      return;
+    if (paused && req.tier !== 'nav' && !req.critical) return;
+    if (req.tier === 'nav') pending = pending.filter((q) => q.tier !== 'nav'); // only the latest command counts
+    if (req.tier === 'react' && req.topic) {
+      const at = topicAt.get(req.topic);
+      if (at !== undefined && clock - at < BURST) {
+        // Folded into the line on it that just started; a real pile-up gets its own line instead.
+        if (req.topic === 'crash' && ++folded === BURST_LINE_AT) burst();
+        return;
+      }
+      pending = pending.filter((q) => !(q.tier === 'react' && q.topic === req.topic));
     }
-    if (priority === 'nav') {
-      // A newer command replaces a waiting one; nav never waits behind chatter.
-      if (holdsNav(cur)) navWaiting = req;
-      else play(req);
-      return;
+    pending.push(req);
+  }
+
+  // Several crashes in a few seconds: the crash line playing (unless it must be heard) makes way for re_crash_burst.
+  function burst() {
+    if (cur && !cur.done && cur.req.id === 're_crash_burst') return;
+    if (cur && !cur.done && cur.req.topic === 'crash' && cur.req.tier !== 'critical') {
+      cut(cur);
+      quietSince = -Infinity;
     }
-    if (priority === 'chatter') {
-      if (!busy() && !queue.length && !navWaiting) play(req);
-      return;
-    }
-    if (busy() && cur?.priority !== 'chatter') return enqueue(req);
-    if (busy() || !queue.length) return play(req); // idle, or only chatter playing
-    enqueue(req);
-    next();
+    pending = pending.filter((q) => q.topic !== 'crash' || q.tier !== 'react');
+    pending.push(request('re_crash_burst', { ttl: REACT_TTL + 1 }));
   }
 
   return {
@@ -528,6 +630,7 @@ export function createVoice(): Voice {
           c.stop = null;
           c.offset += audioTime() - c.startedAt;
         }
+        pending = pending.filter((q) => q.tier === 'nav' || q.critical);
       } else {
         synth?.resume();
         // Still loading: the pending load starts it.
@@ -535,58 +638,43 @@ export function createVoice(): Voice {
         if (buf) {
           const line = cur!;
           startClip(line, buf, () => {
-            if (cur === line && !line.done) finish(line);
+            if (cur === line && !line.done) endLine(line);
           });
         }
-        if (resumeNav) {
-          const r = resumeNav;
-          resumeNav = null;
-          if (r.id) say(r.id, r.opts);
-          else if (r.free) sayText(r.free.text, r.free.o);
-        } else if (!busy()) next();
       }
     },
     drop(id) {
-      queue = queue.filter((q) => q.id !== id);
+      pending = pending.filter((q) => q.id !== id);
     },
     flush() {
-      token++;
-      stopAudio();
+      if (cur && !cur.done) cut(cur);
       cur = null;
-      queue = queue.filter((q) => q.critical);
-      navWaiting = null;
+      pending = pending.filter((q) => q.critical && q.tier !== 'nav');
     },
     stop() {
-      token++;
-      stopAudio();
+      if (cur && !cur.done) cut(cur);
       cur = null;
-      queue = [];
-      navWaiting = null;
-      resumeNav = null;
+      pending = [];
       pendingNav = null;
     },
     update(dt) {
       setMusicDuck(!paused && !!cur && !cur.done && cur.audible);
       if (paused) return;
-      for (const q of queue) q.wait += dt;
-      if (navWaiting) {
-        navWaiting.wait += dt;
-        if (!cur || !holdsNav(cur) || navWaiting.wait >= navLimit(cur)) {
-          const n = navWaiting;
-          navWaiting = null;
-          preemptWithNav(n);
-        }
-      }
-      if (!cur) return;
+      clock += dt;
+      for (const q of pending) q.wait += dt;
       const p = cur;
-      if (p.loadWait >= 0) {
+      if (p && p.loadWait >= 0) {
         p.loadWait += dt;
         if (p.loadWait >= p.loadLimit) p.tts!('timeout');
-        return;
+      } else if (p) {
+        p.age += dt;
+        if (!p.done && p.age >= p.estimate) endLine(p);
+        if (p.done && p.age >= Math.max(SUB_MIN, p.doneAge + SUB_TAIL)) cur = null;
       }
-      p.age += dt;
-      if (!p.done && p.age >= p.estimate) finish(p);
-      if (cur === p && p.done && p.age >= Math.max(SUB_MIN, p.doneAge + SUB_TAIL)) cur = null;
+      schedule();
+    },
+    turnAhead(eta) {
+      turnEta = eta;
     },
   };
 }

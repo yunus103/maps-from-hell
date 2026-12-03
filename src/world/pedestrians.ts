@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import type { CarSample, CityEvent, RoadEdge, RoadGraph } from '../game/types';
+import type { CarSample, CityEvent, RoadEdge } from '../game/types';
 import { QUALITY } from '../quality';
 import { playSfx } from '../sfx';
-import { CURB_H } from './district';
 import { PED_NECK, createInstanced, pedBodyGeometry, pedHeadGeometry } from './agentMesh';
-import { agentEdges, isHorizontal, nodeHalfAlong } from './roadGraph';
+import { agentEdges, exitDir, setback, type WorldGraph } from './roadGraph';
 
 // Sidewalk pedestrians: no colliders (they never stop the car). They walk round the blocks, leap out of the
 // way of a fast car, and a hit sends them flying cartoon-style before they get up and shake a fist.
@@ -63,7 +62,7 @@ type Ped = {
   fz: number;
   tx: number;
   tz: number;
-  y: number;
+  y: number; // above the road surface at the path point
   vx: number;
   vy: number;
   vz: number;
@@ -81,8 +80,9 @@ export interface Pedestrians {
   reset(x: number, z: number): void;
 }
 
-export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material: THREE.Material): Pedestrians {
+export function createPedestrians(scene: THREE.Scene, graph: WorldGraph, material: THREE.Material): Pedestrians {
   const { nodes, edges } = graph;
+  const CURB_H = graph.map.curbH;
   // Fakes change per layout (traps.reroll); reset() picks up the current one.
   let ok = agentEdges(graph);
   let okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
@@ -91,19 +91,19 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
   const heads = createInstanced(pedHeadGeometry(), material, count, true);
   scene.add(bodies, heads);
 
-  const sMin = (e: RoadEdge) => nodeHalfAlong(graph, e, e.a) + WALK_FROM_EDGE;
-  const sMax = (e: RoadEdge) => e.length - nodeHalfAlong(graph, e, e.b) - WALK_FROM_EDGE;
+  // Path ends: where the cross streets' walking lines meet this one (the sidewalk corners).
+  const ends = edges.map((e) => [setback(graph, e.id, e.a, WALK_FROM_EDGE), e.length - setback(graph, e.id, e.b, WALK_FROM_EDGE)]);
+  const sMin = (e: RoadEdge) => ends[e.id][0];
+  const sMax = (e: RoadEdge) => ends[e.id][1];
   const lateral = (e: RoadEdge) => e.width / 2 + WALK_FROM_EDGE;
-  // Unit a→b axis and its left; written to `ax`.
+  // Path point `s` m from node a, `lat` m left of a→b (written to `pt`), with the unit a→b axis there and its
+  // left (written to `ax`).
   const ax = { x: 0, z: 0, lx: 0, lz: 0 };
-  function axis(e: RoadEdge) {
-    const a = nodes[e.a];
-    const b = nodes[e.b];
-    ax.x = (b.x - a.x) / e.length;
-    ax.z = (b.z - a.z) / e.length;
-    // Left of +X travel is −Z, left of +Z travel is +X.
-    ax.lx = ax.z;
-    ax.lz = -ax.x;
+  const pt = { x: 0, y: 0, z: 0 };
+  function at(e: RoadEdge, s: number, lat: number) {
+    const q = graph.sample(e.id, s / e.length, lat);
+    [pt.x, pt.y, pt.z] = [q.x, q.y, q.z];
+    [ax.x, ax.z, ax.lx, ax.lz] = [q.dirX, q.dirZ, q.dirZ, -q.dirX];
   }
 
   const peds: Ped[] = [];
@@ -123,10 +123,8 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
       const e = edges[okIds[Math.floor(Math.random() * okIds.length)]];
       const side: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
       const s = sMin(e) + Math.random() * (sMax(e) - sMin(e));
-      axis(e);
-      const a = nodes[e.a];
-      const x = a.x + ax.x * s + ax.lx * side * lateral(e);
-      const z = a.z + ax.z * s + ax.lz * side * lateral(e);
+      at(e, s, side * lateral(e));
+      const [x, z] = [pt.x, pt.z];
       p.edge = e.id;
       p.side = side;
       p.s = s;
@@ -147,18 +145,16 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
     const e = edges[p.edge];
     const n = p.dir > 0 ? e.b : e.a;
     const nd = nodes[n];
-    axis(e);
-    const a = nodes[e.a];
-    const lat = p.side * lateral(e);
-    const cx = a.x + ax.x * p.s + ax.lx * lat - nd.x; // corner point relative to the node
-    const cz = a.z + ax.z * p.s + ax.lz * lat - nd.z;
+    at(e, p.s, p.side * lateral(e));
+    const [cx, cz] = [pt.x - nd.x, pt.z - nd.z]; // corner point relative to the node
+    const u = exitDir(graph, e.id, n);
     let next = -1;
     if (Math.random() > TURN_BACK) {
       for (const id of nd.edges) {
-        const e2 = edges[id];
-        if (id === p.edge || !ok[id] || isHorizontal(graph, e2) === isHorizontal(graph, e)) continue;
-        const o = nodes[graph.other(id, n)];
-        if ((o.x - nd.x) * cx + (o.z - nd.z) * cz > 0) next = id;
+        if (id === p.edge || !ok[id]) continue;
+        const v = exitDir(graph, id, n);
+        if (Math.abs(u.x * v.z - u.z * v.x) < 0.3) continue; // straight on: across the street, not round the corner
+        if (v.x * cx + v.z * cz > 0) next = id;
       }
     }
     if (next < 0) {
@@ -169,7 +165,7 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
     p.edge = next;
     p.dir = e2.a === n ? 1 : -1;
     p.s = p.dir > 0 ? sMin(e2) : sMax(e2);
-    axis(e2);
+    at(e2, p.s, 0);
     p.side = ax.lx * cx + ax.lz * cz > 0 ? 1 : -1;
   }
 
@@ -235,14 +231,14 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
     }
 
     // ---- state ----
-    axis(e);
+    at(e, p.s, 0);
     if (p.state === WALK) {
       if (!p.standing) {
         p.s += p.dir * p.speed * dt;
         if ((p.dir > 0 && p.s > sMax(e)) || (p.dir < 0 && p.s < sMin(e))) {
           p.s = Math.min(Math.max(p.s, sMin(e)), sMax(e));
           corner(p);
-          axis(edges[p.edge]);
+          at(edges[p.edge], p.s, 0);
         }
         p.phase += p.speed * dt * 5.5;
       }
@@ -316,15 +312,14 @@ export function createPedestrians(scene: THREE.Scene, graph: RoadGraph, material
 
     // ---- world position + instances ----
     const e3 = edges[p.edge];
-    const a = nodes[e3.a];
-    const lat = p.side * lateral(e3);
-    p.x = a.x + ax.x * p.s + ax.lx * lat + p.ox;
-    p.z = a.z + ax.z * p.s + ax.lz * lat + p.oz;
+    at(e3, p.s, p.side * lateral(e3));
+    p.x = pt.x + p.ox;
+    p.z = pt.z + p.oz;
     const shake = p.state === FIST ? Math.sin(p.t * 30) * 0.25 : 0;
     const sway = p.state === WALK && !p.standing ? Math.sin(p.phase) * 0.05 : 0;
     euler.set(p.pitch, p.heading + shake, sway);
     quat.setFromEuler(euler);
-    pos.set(p.x, p.y, p.z);
+    pos.set(p.x, pt.y + p.y, p.z);
     m.compose(pos, quat, one);
     bodies.setMatrixAt(i, m);
     // Phone users look down at the screen.

@@ -4,13 +4,17 @@ import { MOBILE, QUALITY } from './quality';
 import { setLampPools } from './world/lampPools';
 
 const DEG = Math.PI / 180;
-const SHADOW_EXTENT = 35;
-// The shadow box sits ahead of the car, where the chase camera looks: same reach forward as a centred 45 m
-// box, but ~40% less area (and fewer world tiles drawn into the shadow map).
-const SHADOW_AHEAD = 15;
+// Half size of the sun's shadow box: wide enough that the street's building shadows reach well past the car.
+const SHADOW_EXTENT = QUALITY.shadowExtent;
+// The shadow box sits ahead of the car, where the chase camera looks; not so far ahead that its rear edge (shade
+// cut off into sunlight across the street) shows at the bottom of the chase view.
+const SHADOW_AHEAD = 8;
 const SHADOW_MAP_SIZE = QUALITY.shadowMapSize;
-const SUN_DISTANCE = 60; // shadow camera distance from its focus
-const SKY_RADIUS = 900; // inside the camera's far plane
+const SHADOW_STRENGTH = 0.8;
+const FOG_BLUE = 0.22;
+const SUN_DISTANCE = 100; // shadow camera distance from its focus: above the tallest roofs on the hills
+const SKY_RADIUS = 2200; // inside the camera's far plane, beyond the skyline
+const CLOUD_AMOUNT = 0.85;
 
 const LAMP_COLOR = 0xffd59a;
 const LAMP_RANGE = 30;
@@ -23,53 +27,73 @@ const LAMP_REFRESH_MS = 500;
 const HEAD_PER_GLOW = 0.5;
 const TAIL_PER_GLOW = 0.35;
 const BRAKE_MUL = 1.9;
-// boost: × lightParams.headlights; at the preset value alone the pool vanished next to the street lamps.
-const HEADLIGHT = { color: 0xfff2d8, range: 50, angle: 0.62, penumbra: 0.45, y: 0.8, z: 2.3, aim: 12, boost: 2.5 };
+// boost: × lightParams.headlights. A wide, almost all-penumbra cone: a hard rim and a hot centre burned the
+// cobbles and the roofs of parked cars. Aimed far out and dim, so the pool spreads down the road instead of
+// flattening into a cream patch in front of the bumper.
+const HEADLIGHT = { color: 0xffeed4, range: 40, angle: 0.75, penumbra: 1, y: 0.8, z: 2.3, aim: 18, boost: 0.5 };
 // Soft light above the car so it never turns into a black hole at night (a game cheat, not a real light). Straight
 // overhead, not behind: from behind it put a specular hot spot on the paint right where the chase camera looks.
 const CAR_FILL = { color: 0xdfe6ff, range: 10, y: 4.5, z: 0.5 };
 // Phones: an additive light cone painted on the road instead of the spot light.
-const CONE = { near: 2.4, far: 17, nearW: 2.2, farW: 9, y: 0.06, opacity: 0.55 };
+const CONE = { near: 2.4, far: 17, nearW: 2.2, farW: 9, y: 0.06, opacity: 0.4 };
 
 const DAY = {
-  // Istanbul summer afternoon: warm white sun, near-neutral shadows with a warm ground bounce,
-  // clear blue overhead fading into a dusty beige haze at the horizon.
-  sunElevation: 35, // degrees
-  sunAzimuth: 225, // degrees, 0 = +Z
-  sunColor: 0xfff1d8,
-  sunIntensity: 2.5,
-  skyTop: 0x5f9cd4,
-  skyHorizon: 0xe6dcc8,
-  hemiSky: 0xcddff0,
-  hemiGround: 0x9c8466,
-  hemiIntensity: 1.1,
+  // Istanbul summer morning-to-afternoon: warm sun high enough to light the streets between long building
+  // shadows, saturated blue sky over a warm pale haze (style bible). Shade stays near-neutral so the asphalt
+  // reads as a warm material, not a blue-grey slab.
+  sunElevation: 50, // degrees
+  sunAzimuth: 235, // degrees, 0 = +Z
+  sunColor: 0xffd9a6,
+  sunIntensity: 3.2,
+  skyTop: 0x3a8ee6,
+  skyHorizon: 0xe8e0cc,
+  // Sky fill a saturated cool blue: shadows read blue against the golden sun instead of grey.
+  hemiSky: 0xb9c7de,
+  hemiGround: 0xa88158,
+  hemiIntensity: 0.95,
   fogNear: 60,
-  fogFar: 280,
+  fogFar: 300,
   glow: 0, // lit windows and lamp lenses
   lampIntensity: 0, // street-lamp lights
   headlights: 0,
   carFill: 0,
 };
 
+// Shift start: a lower golden sun for long shadows, cooler shade, closer haze.
+const MORNING: typeof DAY = {
+  ...DAY,
+  sunElevation: 36,
+  sunAzimuth: 230,
+  sunColor: 0xffcb85,
+  sunIntensity: 3.3,
+  skyHorizon: 0xf0dcc0,
+  hemiSky: 0xb2c2de,
+  hemiGround: 0xa87a50,
+  fogNear: 50,
+  fogFar: 280,
+};
+
 export const PRESETS: Record<string, typeof DAY> = {
+  morning: MORNING,
   day: DAY,
   // Low orange sun raking the streets against cool blue shade, so the warm light reads instead of
   // turning the whole frame orange.
   sunset: {
-    sunElevation: 8,
-    sunAzimuth: 250,
-    sunColor: 0xffb877,
-    sunIntensity: 2.7,
-    skyTop: 0x4a76b0,
-    skyHorizon: 0xf0bf96,
-    hemiSky: 0xa9b8d2,
-    hemiGround: 0x6a5242,
-    hemiIntensity: 1.0,
-    fogNear: 70,
+    // Golden hour: a strong amber sun still reaching the facades, warm bounce in the shade so nothing goes muddy.
+    sunElevation: 12,
+    sunAzimuth: 245,
+    sunColor: 0xffa052,
+    sunIntensity: 3.4,
+    skyTop: 0x3c6cb8,
+    skyHorizon: 0xf3b886,
+    hemiSky: 0xb7b4d6,
+    hemiGround: 0x8a6046,
+    hemiIntensity: 1.15,
+    fogNear: 90,
     fogFar: 340,
     glow: 1.2,
     lampIntensity: 40,
-    headlights: 30,
+    headlights: 10,
     carFill: 1.5,
   },
   // Blue moonlit night against warm lamps and windows: the cool/warm contrast carries the scene.
@@ -87,16 +111,20 @@ export const PRESETS: Record<string, typeof DAY> = {
     fogFar: 240,
     glow: 3,
     lampIntensity: 150,
-    headlights: 150,
+    headlights: 70,
     carFill: 8,
   },
 };
 
 export const lightParams = { ...DAY };
+// Materials outside the world palette (the Blender city, sea, skyline) follow the lighting through these; called
+// on every apply() with the current params and the direction towards the sun.
+export const lightHooks: ((p: typeof DAY, sunDir: THREE.Vector3) => void)[] = [];
 
 // Shift clock (0 = 09:00, 1 = 19:00) to lighting: day through the afternoon, evening in the last ~45 %.
 const TIME_KEYS: { t: number; p: typeof DAY }[] = [
-  { t: 0, p: DAY },
+  { t: 0, p: MORNING },
+  { t: 0.3, p: DAY },
   { t: 0.55, p: DAY },
   { t: 0.8, p: PRESETS.sunset },
   { t: 1, p: PRESETS.night },
@@ -104,6 +132,7 @@ const TIME_KEYS: { t: number; p: typeof DAY }[] = [
 const COLOR_KEYS = ['sunColor', 'skyTop', 'skyHorizon', 'hemiSky', 'hemiGround'] as const;
 const colorA = new THREE.Color();
 const colorB = new THREE.Color();
+const cloudTint = new THREE.Color();
 
 const skyMaterial = new THREE.ShaderMaterial({
   side: THREE.BackSide,
@@ -114,6 +143,8 @@ const skyMaterial = new THREE.ShaderMaterial({
     horizon: { value: new THREE.Color() },
     sunColor: { value: new THREE.Color() },
     sunDir: { value: new THREE.Vector3() },
+    cloudLit: { value: new THREE.Color() },
+    cloudShade: { value: new THREE.Color() },
   },
   vertexShader: /* glsl */ `
     varying vec3 vDir;
@@ -122,14 +153,35 @@ const skyMaterial = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }`,
   fragmentShader: /* glsl */ `
-    uniform vec3 top, horizon, sunColor, sunDir;
+    uniform vec3 top, horizon, sunColor, sunDir, cloudLit, cloudShade;
     varying vec3 vDir;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int k = 0; k < 4; k++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+      return v;
+    }
     void main() {
       vec3 d = normalize(vDir);
       // Haze hugs the horizon, then clears quickly overhead.
       vec3 c = mix(horizon, top, smoothstep(0.0, 0.45, d.y));
+      // Soft painted clouds on a flat layer, thinning out towards the horizon haze.
+      if (d.y > 0.0) {
+        vec2 uv = d.xz / (d.y + 0.15) * 1.4;
+        float m = smoothstep(0.5, 0.75, fbm(uv)) * smoothstep(0.02, 0.2, d.y) * ${CLOUD_AMOUNT.toFixed(2)};
+        vec3 cloud = mix(cloudShade, cloudLit, smoothstep(0.35, 0.75, fbm(uv * 1.7 + 3.0)));
+        cloud += sunColor * pow(max(dot(d, sunDir), 0.0), 4.0) * 0.3; // rims catching the sun
+        c = mix(c, cloud, m);
+      }
       float s = max(dot(d, sunDir), 0.0);
-      c += sunColor * (smoothstep(0.9994, 0.9997, s) * 2.0 + pow(s, 24.0) * 0.25);
+      // The low sky warms towards the sun; a wide soft glow, then the disc.
+      c = mix(c, sunColor, pow(s, 3.0) * 0.3 * (1.0 - smoothstep(0.0, 0.4, d.y)));
+      c += sunColor * (smoothstep(0.9994, 0.9997, s) * 2.0 + pow(s, 24.0) * 0.25 + pow(s, 6.0) * 0.12);
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -185,6 +237,8 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
+  // Some sky light still reaches a shadow; at full strength a building's shadow on the road read as a black slab.
+  sun.shadow.intensity = SHADOW_STRENGTH;
   Object.assign(sun.shadow.camera, {
     left: -SHADOW_EXTENT,
     right: SHADOW_EXTENT,
@@ -278,9 +332,14 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     u.horizon.value.set(p.skyHorizon);
     u.sunColor.value.set(p.sunColor);
     u.sunDir.value.copy(sunDir);
+    // Clouds catch the sun's colour by day and sink into the sky at night.
+    const day = 1 - Math.min(p.glow / 3, 1);
+    u.cloudLit.value.set(0xffffff).lerp(cloudTint.set(p.sunColor), 0.5).multiplyScalar(0.2 + 0.8 * day);
+    u.cloudShade.value.set(p.skyHorizon).lerp(cloudTint.set(p.skyTop), 0.4).multiplyScalar(0.9);
 
     const fog = scene.fog as THREE.Fog;
-    fog.color.set(p.skyHorizon);
+    // Aerial perspective: distance fades towards a cooler blend of horizon and sky than the warm horizon itself.
+    fog.color.set(p.skyHorizon).lerp(cloudTint.set(p.skyTop), FOG_BLUE);
     fog.near = p.fogNear;
     fog.far = p.fogFar;
 
@@ -294,6 +353,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     }
     fill.intensity = p.carFill;
     applyLenses();
+    for (const hook of lightHooks) hook(p, sunDir);
   }
 
   function setPreset(name: string) {

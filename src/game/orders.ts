@@ -3,6 +3,8 @@ import type {
   RoadGraph, ShiftModifiers, ShopTag,
 } from './types';
 import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
+import { exitDir } from '../world/roadGraph';
+import { activeVehicle, carries, fareMulFor } from './vehicles';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
 // streets) at ~8.5 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
@@ -252,9 +254,8 @@ export function carPos(graph: RoadGraph, x: number, z: number, heading: number):
   const pos = graph.locate(x, z);
   if (pos.kind === 'edge') {
     const e = graph.edges[pos.edge];
-    const a = graph.nodes[e.a];
-    const b = graph.nodes[e.b];
-    const toB = hx * (b.x - a.x) + hz * (b.z - a.z) >= 0;
+    const at = graph.sample(pos.edge, pos.t);
+    const toB = hx * at.dirX + hz * at.dirZ >= 0;
     return { edge: pos.edge, t: pos.t, toward: toB ? e.b : e.a };
   }
   const n = pos.kind === 'node' ? pos.node : graph.nearestNode(x, z);
@@ -263,8 +264,8 @@ export function carPos(graph: RoadGraph, x: number, z: number, heading: number):
   let bestDot = -Infinity;
   for (const id of nd.edges) {
     if (graph.edges[id].fake) continue;
-    const o = graph.nodes[graph.other(id, n)];
-    const dot = (hx * (o.x - nd.x) + hz * (o.z - nd.z)) / Math.hypot(o.x - nd.x, o.z - nd.z);
+    const u = exitDir(graph, id, n);
+    const dot = hx * u.x + hz * u.z;
     if (dot > bestDot) [best, bestDot] = [id, dot];
   }
   return { edge: best, t: graph.edges[best].a === n ? 0 : 1, toward: graph.other(best, n) };
@@ -286,7 +287,8 @@ export function buildOffer(
   const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK) * timeMul * mods.timeBudgetMul;
   const expectedTime = Math.max(MIN_TIME, raw);
   const fare = Math.round(FARE_BASE + FARE_PER_M * routeLength);
-  const fareMul = kind === 'heavy' ? HEAVY_FARE : kind === 'passenger' ? PASSENGER_FARE : 1;
+  const v = activeVehicle();
+  const fareMul = (kind === 'heavy' ? HEAVY_FARE : kind === 'passenger' ? PASSENGER_FARE : 1) * fareMulFor(v, item);
   return {
     id: nextOfferId++,
     item,
@@ -298,7 +300,7 @@ export function buildOffer(
     expectedTime,
     baseFare: Math.round(fare * fareMul),
     // The tip is a share of the distance fare, so heavy/passenger fare bonuses don't compound into it.
-    tipMax: Math.round(TIP_SHARE * fare * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind]),
+    tipMax: Math.round(TIP_SHARE * fare * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind] * v.tipMul),
   };
 }
 
@@ -309,6 +311,7 @@ export function buildOffer(
 export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers): OrderOffer[] {
   const homes = graph.places.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
+  const vehicle = activeVehicle();
   const onBoard = new Set<string>();
   const usedPlaces = new Set<number>();
   const offers: OrderOffer[] = [];
@@ -316,7 +319,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
 
   const shopsFor = (i: ItemDef) => graph.places.filter((p) => p.kind === 'shop' && p.shop === i.shop && free(p));
   const usable = (i: ItemDef) =>
-    !onBoard.has(i.id) && (i.package === 'passenger' ? homes.filter(free).length > 1 : shopsFor(i).length > 0);
+    carries(vehicle, i) && !onBoard.has(i.id) && (i.package === 'passenger' ? homes.filter(free).length > 1 : shopsFor(i).length > 0);
 
   // Items whose shop (or, for rides, some home) is close along the given route come first: short orders, more of them.
   const legTo = new Map<number, number>();
@@ -367,7 +370,8 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   };
 
   slot(['normal'], true);
-  slot(rand() < FRAGILE_SLOT_CHANCE ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
+  const fragileFirst = rand() < FRAGILE_SLOT_CHANCE && !vehicle.heavyFirst; // rand drawn either way (daily determinism)
+  slot(fragileFirst ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
   slot(rand() < PASSENGER_SLOT_CHANCE ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
   for (const o of offers) {
     remember(recentItems, o.item.id, RECENT_ITEMS);

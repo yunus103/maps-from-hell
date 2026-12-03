@@ -1,53 +1,60 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { RoadEdge, RoadGraph } from '../game/types';
+import type { RoadEdge } from '../game/types';
 import { MeshBuilder } from '../meshBuilder';
 import { worldMaterial, type Swatch } from '../palette';
 import { QUALITY } from '../quality';
-import { CURB_H, SIDEWALK, type Seg } from './district';
 import { AGENT_GROUPS } from './agentMesh';
-import { findEdge, isHorizontal } from './roadGraph';
+import { LEGACY, type WorldGraph } from './roadGraph';
 
 // Static street dressing in the world palette, merged into one mesh: simit carts at the curb and sanayi
 // clutter (open garage, tyre stacks, oil drums) at the mechanic places. The 🔧 blade sign comes from signs.ts.
 
 // Simit carts stand at the curb edge of the sidewalk (clear of the pedestrian path), away from poles and lamps.
-const CARTS: { seg: Seg; t: number; side: 1 | -1 }[] = [
-  { seg: { dir: 'v', i: 2, j: 2 }, t: 0.24, side: -1 }, // beside the shift start on the main avenue
-  { seg: { dir: 'h', i: 2, j: 2 }, t: 0.76, side: -1 }, // main east-west avenue, before the ramp junction
-];
+// Edge ids of legacy.json; the Blender city brings its own carts.
+const CARTS: { edge: number; t: number; side: 1 | -1 }[] = LEGACY
+  ? [
+      { edge: 29, t: 0.24, side: -1 }, // beside the shift start on the main avenue
+      { edge: 9, t: 0.76, side: -1 }, // main east-west avenue, before the ramp junction
+    ]
+  : [];
 const CART_LAT = 0.75; // cart centre from the road edge
 const GARAGE = { w: 3.6, h: 2.45, along: -2 }; // opening width / height, centre relative to the place
 const PROP_LAT = 2.15; // tyres and drums: centre from the road edge, against the building line
 
 const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 10);
 
-// Box/cylinder/collider helpers in edge coordinates: `sA` metres from node a, `lat` metres from the centre
-// line towards `side` (same convention as places). Streets are axis-aligned, so world boxes stay axis-aligned.
-function edgeKit(graph: RoadGraph, mb: MeshBuilder, world: RAPIER.World, e: RoadEdge, side: 1 | -1) {
-  const a = graph.nodes[e.a];
-  const h = isHorizontal(graph, e);
-  const toWorld = (sA: number, lat: number): [number, number] => (h ? [a.x + sA, a.z - side * lat] : [a.x + side * lat, a.z + sA]);
-  const extent = (s0: number, s1: number, l0: number, l1: number) => {
-    const [x0, z0] = toWorld(s0, l0);
-    const [x1, z1] = toWorld(s1, l1);
-    return [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)];
-  };
+// Box/cylinder/collider helpers in a street frame anchored at `sA` metres from node a: `s` metres along the
+// street from there, `lat` metres from the centre line towards `side` (same convention as places). The frame
+// follows the street's direction and height at the anchor; props are small enough that curvature doesn't matter.
+function edgeKit(graph: WorldGraph, mb: MeshBuilder, world: RAPIER.World, e: RoadEdge, sA: number, side: 1 | -1) {
+  const at = graph.sample(e.id, sA / e.length);
+  // Local x along a→b, local z to its right (−left): left of a→b is (dirZ, −dirX). `lat` maps to z = −side·lat.
+  const f = new THREE.Matrix4().set(
+    at.dirX, 0, -at.dirZ, at.x,
+    0, 1, 0, at.y,
+    at.dirZ, 0, at.dirX, at.z,
+    0, 0, 0, 1,
+  );
+  const lz = (lat: number) => -side * lat;
+  const yaw = new THREE.Quaternion().setFromRotationMatrix(f);
+  const v = new THREE.Vector3();
   const m = new THREE.Matrix4();
+  const s3 = new THREE.Vector3();
   return {
     box(s0: number, s1: number, l0: number, l1: number, y0: number, y1: number, sw: Swatch) {
-      const [x0, x1, z0, z1] = extent(s0, s1, l0, l1);
-      mb.boxWorld(x0, x1, y0, y1, z0, z1, sw);
+      mb.boxIn(f, Math.min(s0, s1) - sA, Math.max(s0, s1) - sA, y0, y1, Math.min(lz(l0), lz(l1)), Math.max(lz(l0), lz(l1)), sw);
     },
-    cyl(sA: number, lat: number, r: number, y0: number, height: number, sw: Swatch) {
-      const [x, z] = toWorld(sA, lat);
-      mb.shape(unitCyl, m.makeScale(r, height, r).setPosition(x, y0 + height / 2, z), sw);
+    cyl(s: number, lat: number, r: number, y0: number, height: number, sw: Swatch) {
+      v.set(s - sA, y0 + height / 2, lz(lat)).applyMatrix4(f);
+      mb.shape(unitCyl, m.compose(v, yaw, s3.set(r, height, r)), sw);
     },
     solid(s0: number, s1: number, l0: number, l1: number, y0: number, y1: number) {
-      const [x0, x1, z0, z1] = extent(s0, s1, l0, l1);
+      v.set((s0 + s1) / 2 - sA, (y0 + y1) / 2, lz((l0 + l1) / 2)).applyMatrix4(f);
       world.createCollider(
-        RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
-          .setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+        RAPIER.ColliderDesc.cuboid(Math.abs(s1 - s0) / 2, (y1 - y0) / 2, Math.abs(l1 - l0) / 2)
+          .setTranslation(v.x, v.y, v.z)
+          .setRotation(yaw)
           .setFriction(0.2)
           .setCollisionGroups(AGENT_GROUPS),
       );
@@ -58,8 +65,8 @@ function edgeKit(graph: RoadGraph, mb: MeshBuilder, world: RAPIER.World, e: Road
 type Kit = ReturnType<typeof edgeKit>;
 
 // Red-glass simit cart with a striped canopy; `s` along the street, `l` its centre from the street centre line.
-function simitCart(k: Kit, s: number, l: number) {
-  const y = CURB_H;
+function simitCart(k: Kit, s: number, l: number, curbH: number) {
+  const y = curbH;
   k.box(s - 0.6, s + 0.6, l - 0.35, l + 0.35, y + 0.5, y + 0.66, 'red'); // chassis
   k.box(s - 0.55, s + 0.55, l - 0.3, l + 0.3, y + 0.66, y + 1.16, 'glass'); // display case
   k.box(s - 0.58, s + 0.58, l - 0.33, l + 0.33, y + 1.16, y + 1.22, 'red');
@@ -73,9 +80,9 @@ function simitCart(k: Kit, s: number, l: number) {
 }
 
 // Open roller-shutter garage in the facade plus tyres, drums and a toolbox on the sidewalk.
-function sanayi(k: Kit, s: number, edgeLat: number) {
-  const front = edgeLat + SIDEWALK; // building line
-  const y = CURB_H;
+function sanayi(k: Kit, s: number, edgeLat: number, sidewalk: number, curbH: number) {
+  const front = edgeLat + sidewalk; // building line
+  const y = curbH;
   const g0 = s + GARAGE.along - GARAGE.w / 2;
   const g1 = s + GARAGE.along + GARAGE.w / 2;
   k.box(g0, g1, front - 0.12, front - 0.09, y, y + GARAGE.h, 'metal'); // dark workshop interior
@@ -97,16 +104,17 @@ function sanayi(k: Kit, s: number, edgeLat: number) {
   k.solid(s + 2.45, s + 3.7, lat - 0.3, lat + 0.3, y, y + 0.9);
 }
 
-export function buildStreetProps(scene: THREE.Scene, world: RAPIER.World, graph: RoadGraph): THREE.Mesh {
+export function buildStreetProps(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph): THREE.Mesh {
   const mb = new MeshBuilder();
+  const { sidewalk, curbH } = graph.map;
   for (const c of CARTS) {
-    const e = findEdge(graph, c.seg);
-    simitCart(edgeKit(graph, mb, world, e, c.side), c.t * e.length, e.width / 2 + CART_LAT);
+    const e = graph.edges[c.edge];
+    simitCart(edgeKit(graph, mb, world, e, c.t * e.length, c.side), c.t * e.length, e.width / 2 + CART_LAT, curbH);
   }
   for (const p of graph.places) {
     if (p.kind !== 'mechanic') continue;
     const e = graph.edges[p.edge];
-    sanayi(edgeKit(graph, mb, world, e, p.side), p.t * e.length, e.width / 2);
+    sanayi(edgeKit(graph, mb, world, e, p.t * e.length, p.side), p.t * e.length, e.width / 2, sidewalk, curbH);
   }
   const mesh = new THREE.Mesh(mb.build(), worldMaterial);
   mesh.castShadow = QUALITY.agentShadows;

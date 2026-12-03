@@ -1,16 +1,14 @@
 import * as THREE from 'three';
-import type RAPIER from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { MeshBuilder } from '../meshBuilder';
 import { worldMaterial, type Swatch } from '../palette';
-import type { BlockerKind, RoadEdge, RoadGraph } from '../game/types';
-import { CURB_H, SIDEWALK } from './district';
+import type { BlockerKind, RoadEdge } from '../game/types';
+import type { WorldGraph } from './roadGraph';
 
 // Fake-road blockers: whatever ends the "street" YOLDAŞ swears is there. Each spans building line to building
-// line at the edge midpoint, looks the same from both ends and has one solid collider the car can't climb.
+// line at its trap spot (map `traps` t), looks the same from both ends and has one solid collider the car can't climb.
 // Most kinds keep a low or road-like silhouette (painted road, water at street level, tables, a thin barrier
 // arm) so a fake still reads as a through street from the junction and only gives itself away up close.
-
-export type SolidFn = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => RAPIER.Collider;
 
 // Spots for placing the car stay this far from a blocker centre (deepest blocker, the mosque courtyard, + 6 m).
 export const BLOCKER_CLEAR = 11;
@@ -21,8 +19,8 @@ const STAIRS_HALF = LANDING_HALF + STEP.count * STEP.tread;
 const STAIRS_TOP = (STEP.count + 1) * STEP.rise;
 
 // Builders work in a local frame: x across the street (±half), y up, z along it. They return the collider's
-// half depth along z and its height.
-type Builder = (mb: MeshBuilder, f: THREE.Matrix4, half: number, road: number, rand: () => number) => { depth: number; height: number };
+// half depth along z and its height. `curb` is the sidewalk height.
+type Builder = (mb: MeshBuilder, f: THREE.Matrix4, half: number, road: number, rand: () => number, curb: number) => { depth: number; height: number };
 
 const tmp = new THREE.Matrix4();
 const rot = new THREE.Matrix4();
@@ -93,7 +91,7 @@ const bollardGeo = new THREE.CylinderGeometry(0.09, 0.11, 1, 8);
 const bandGeo = new THREE.CylinderGeometry(0.105, 0.105, 0.1, 8);
 
 // Jersey barriers across the road, a striped plank barricade over them, steel bollards across the sidewalks.
-const bollards: Builder = (mb, f, half, road) => {
+const bollards: Builder = (mb, f, half, road, _rand, curb) => {
   const segs = Math.round(road / 2);
   const w = road / segs;
   for (let k = 0; k < segs; k++) {
@@ -112,9 +110,9 @@ const bollards: Builder = (mb, f, half, road) => {
   }
   for (const side of [-1, 1]) {
     for (let x = road / 2 + 0.5; x < half - 0.2; x += 0.9) {
-      tmp.makeTranslation(side * x, CURB_H + 0.5, 0).premultiply(f);
+      tmp.makeTranslation(side * x, curb + 0.5, 0).premultiply(f);
       mb.shape(bollardGeo, tmp, 'metal');
-      tmp.makeTranslation(side * x, CURB_H + 0.82, 0).premultiply(f);
+      tmp.makeTranslation(side * x, curb + 0.82, 0).premultiply(f);
       mb.shape(bandGeo, tmp, 'white');
     }
   }
@@ -226,7 +224,7 @@ const ringGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.3, 8);
 
 // A mosque courtyard wall with a gate on each approach; the courtyard (fountain, dome, minaret) sits between.
 const MOSQUE_HALF = 4.4;
-const mosque: Builder = (mb, f, half) => {
+const mosque: Builder = (mb, f, half, _road, _rand, curb) => {
   const H = 3.2;
   for (const s of [-1, 1]) {
     const [z0, z1] = s > 0 ? [MOSQUE_HALF - 0.6, MOSQUE_HALF] : [-MOSQUE_HALF, -MOSQUE_HALF + 0.6];
@@ -242,7 +240,7 @@ const mosque: Builder = (mb, f, half) => {
     }
   }
   for (const s of [-1, 1]) mb.boxIn(f, s * half - 0.3, s * half + 0.3, 0, H, -MOSQUE_HALF, MOSQUE_HALF, 'krem');
-  mb.boxIn(f, -half, half, 0, CURB_H + 0.02, -MOSQUE_HALF + 0.6, MOSQUE_HALF - 0.6, 'sidewalk'); // courtyard paving
+  mb.boxIn(f, -half, half, 0, curb + 0.02, -MOSQUE_HALF + 0.6, MOSQUE_HALF - 0.6, 'sidewalk'); // courtyard paving
   // Şadırvan: octagonal basin under a small dome on posts.
   mb.shape(ringGeo, at(f, 0, 0.3, 0).multiply(new THREE.Matrix4().makeScale(1, 2, 1)), 'concrete');
   for (const [x, z] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) mb.boxIn(f, x - 0.1, x + 0.1, 0, 2.6, z - 0.1, z + 0.1, 'white');
@@ -266,7 +264,7 @@ const umbrellaGeo = new THREE.ConeGeometry(1.5, 0.5, 8);
 // A tea garden spilled over the street: hedged planters on both approaches, little tables with tea glasses and
 // stools, a samovar counter and two umbrellas. Hip height, so it hides among the sidewalk clutter until close.
 const TEA_HALF = 2.6;
-const teagarden: Builder = (mb, f, half, road, rand) => {
+const teagarden: Builder = (mb, f, half, road, rand, curb) => {
   for (const s of [-1, 1]) {
     const [z0, z1] = s > 0 ? [TEA_HALF - 0.45, TEA_HALF] : [-TEA_HALF, -TEA_HALF + 0.45];
     mb.boxIn(f, -half, half, 0, 0.55, z0, z1, 'concrete');
@@ -287,9 +285,9 @@ const teagarden: Builder = (mb, f, half, road, rand) => {
   }
   // Counter with the samovar on one sidewalk.
   const cx = road / 2 + 1.2;
-  mb.boxIn(f, cx - 0.5, cx + 0.5, CURB_H, CURB_H + 0.95, -1.2, 1.2, 'ahsap');
-  mb.shape(samovarGeo, at(f, cx, CURB_H + 1.25, 0.4), 'metal');
-  mb.shape(glassGeo, at(f, cx, CURB_H + 1.0, -0.4), 'tea');
+  mb.boxIn(f, cx - 0.5, cx + 0.5, curb, curb + 0.95, -1.2, 1.2, 'ahsap');
+  mb.shape(samovarGeo, at(f, cx, curb + 1.25, 0.4), 'metal');
+  mb.shape(glassGeo, at(f, cx, curb + 1.0, -0.4), 'tea');
   for (const x of [-road / 4, road / 4]) {
     mb.shape(legGeo, at(f, x, 1.2, 0).multiply(new THREE.Matrix4().makeScale(1, 3.3, 1)), 'metal');
     mb.shape(umbrellaGeo, at(f, x, 2.45, 0), x < 0 ? 'red' : 'white');
@@ -333,8 +331,8 @@ const lampGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.12, 6);
 // Construction pit: red-white barrier panels on both approaches, a dug-up trench with a dirt heap and a small
 // yellow digger parked in it.
 const PIT_HALF = 3.2;
-const pit: Builder = (mb, f, half, road, rand) => {
-  mb.boxIn(f, -half, half, 0, CURB_H + 0.02, -PIT_HALF + 0.3, PIT_HALF - 0.3, 'dirt');
+const pit: Builder = (mb, f, half, road, rand, curb) => {
+  mb.boxIn(f, -half, half, 0, curb + 0.02, -PIT_HALF + 0.3, PIT_HALF - 0.3, 'dirt');
   for (const s of [-1, 1]) {
     const z = s * (PIT_HALF - 0.15);
     const panels = Math.round((half * 2) / 1.6);
@@ -375,7 +373,7 @@ const pSign: [number, number, number, number][] = [
 
 // Car-park entrance: a striped barrier arm across the road, the attendant's booth on one sidewalk and a rail on
 // the other. A thin line from the junction; the "street" behind it is somebody's otopark.
-const parking: Builder = (mb, f, half, road) => {
+const parking: Builder = (mb, f, half, road, _rand, curb) => {
   const ax = -road / 2 + 0.3;
   mb.boxIn(f, ax - 0.25, ax + 0.25, 0, 1.1, -0.25, 0.25, 'yellow'); // motor housing
   const segs = Math.round((road - 0.5) / 0.6);
@@ -386,23 +384,23 @@ const parking: Builder = (mb, f, half, road) => {
   }
   mb.boxIn(f, road / 2 - 0.15, road / 2, 0, 0.9, -0.05, 0.05, 'metal'); // arm rest
   // Booth.
-  const bx = -road / 2 - SIDEWALK / 2;
-  mb.boxIn(f, bx - 0.8, bx + 0.8, CURB_H, CURB_H + 1, -0.8, 0.8, 'white');
-  mb.boxIn(f, bx - 0.8, bx + 0.8, CURB_H + 1, CURB_H + 2.1, -0.8, 0.8, 'glass');
-  for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) mb.boxIn(f, bx + x - 0.06, bx + x + 0.06, CURB_H + 1, CURB_H + 2.1, z - 0.06, z + 0.06, 'white');
-  mb.boxIn(f, bx - 1, bx + 1, CURB_H + 2.1, CURB_H + 2.3, -1, 1, 'blue');
+  const bx = -(road / 2 + half) / 2; // mid-sidewalk
+  mb.boxIn(f, bx - 0.8, bx + 0.8, curb, curb + 1, -0.8, 0.8, 'white');
+  mb.boxIn(f, bx - 0.8, bx + 0.8, curb + 1, curb + 2.1, -0.8, 0.8, 'glass');
+  for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) mb.boxIn(f, bx + x - 0.06, bx + x + 0.06, curb + 1, curb + 2.1, z - 0.06, z + 0.06, 'white');
+  mb.boxIn(f, bx - 1, bx + 1, curb + 2.1, curb + 2.3, -1, 1, 'blue');
   // Rail across the other sidewalk.
-  for (let x = road / 2 + 0.3; x < half - 0.1; x += 0.7) mb.boxIn(f, x - 0.03, x + 0.03, CURB_H, CURB_H + 1, -0.03, 0.03, 'metal');
-  mb.boxIn(f, road / 2 + 0.25, half - 0.05, CURB_H + 0.95, CURB_H + 1.02, -0.04, 0.04, 'metal');
+  for (let x = road / 2 + 0.3; x < half - 0.1; x += 0.7) mb.boxIn(f, x - 0.03, x + 0.03, curb, curb + 1, -0.03, 0.03, 'metal');
+  mb.boxIn(f, road / 2 + 0.25, half - 0.05, curb + 0.95, curb + 1.02, -0.04, 0.04, 'metal');
   // Blue P sign on a post by the rail.
   const sx = road / 2 + 0.5;
-  mb.boxIn(f, sx - 0.04, sx + 0.04, CURB_H, CURB_H + 2.6, -0.04, 0.04, 'metal');
-  mb.boxIn(f, sx - 0.35, sx + 0.35, CURB_H + 2.3, CURB_H + 3.0, -0.03, 0.03, 'blue');
+  mb.boxIn(f, sx - 0.04, sx + 0.04, curb, curb + 2.6, -0.04, 0.04, 'metal');
+  mb.boxIn(f, sx - 0.35, sx + 0.35, curb + 2.3, curb + 3.0, -0.03, 0.03, 'blue');
   // Letter on both faces, mirrored on the back so it reads from either approach.
   for (const s of [-1, 1]) {
     for (const [x0, x1, y0, y1] of pSign) {
       const [a, b] = [sx + s * x0, sx + s * x1].sort((p, q) => p - q);
-      mb.boxIn(f, a, b, CURB_H + 2.65 + y0, CURB_H + 2.65 + y1, s > 0 ? 0.03 : -0.045, s > 0 ? 0.045 : -0.03, 'white');
+      mb.boxIn(f, a, b, curb + 2.65 + y0, curb + 2.65 + y1, s > 0 ? 0.03 : -0.045, s > 0 ? 0.045 : -0.03, 'white');
     }
   }
   return { depth: 0.35, height: 1.3 };
@@ -415,20 +413,23 @@ export interface SetPiece {
   collider: RAPIER.Collider;
 }
 
-// Builds one blocker of `kind` at edge `e`'s midpoint as its own mesh, hidden and with its collider disabled;
-// traps.ts shows the ones the current layout uses.
-export function buildPiece(scene: THREE.Scene, solid: SolidFn, graph: RoadGraph, e: RoadEdge, kind: BlockerKind): SetPiece {
+// Builds one blocker of `kind` across edge `e` at arc fraction `t`, facing along the street, as its own mesh,
+// hidden and with its collider disabled; traps.ts shows the ones the current layout uses.
+export function buildPiece(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, e: RoadEdge, t: number, kind: BlockerKind): SetPiece {
   const mb = new MeshBuilder();
-  const horizontal = graph.nodes[e.a].z === graph.nodes[e.b].z;
-  const half = e.width / 2 + SIDEWALK;
-  const frame = new THREE.Matrix4().makeTranslation(e.blockerX, 0, e.blockerZ);
-  // Local z along the street: for an E-W street that is world +X.
-  if (horizontal) frame.multiply(rot.makeRotationY(Math.PI / 2));
+  const half = e.width / 2 + graph.map.sidewalk;
+  const at = graph.sample(e.id, t);
+  const yaw = Math.atan2(at.dirX, at.dirZ); // local z along the street
+  const frame = new THREE.Matrix4().makeTranslation(at.x, at.y, at.z).multiply(rot.makeRotationY(yaw));
   let seed = e.id * 7919 + kind.length * 104729 + 1;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const { depth, height } = BUILDERS[kind](mb, frame, half, e.width, rand);
-  const [ax, az] = horizontal ? [depth, half] : [half, depth];
-  const collider = solid(e.blockerX - ax, e.blockerX + ax, 0, height, e.blockerZ - az, e.blockerZ + az);
+  const { depth, height } = BUILDERS[kind](mb, frame, half, e.width, rand, graph.map.curbH);
+  const collider = world.createCollider(
+    RAPIER.ColliderDesc.cuboid(half, height / 2, depth)
+      .setTranslation(at.x, at.y + height / 2, at.z)
+      .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
+      .setFriction(0.2),
+  );
   collider.setEnabled(false);
   const mesh = new THREE.Mesh(mb.build(), worldMaterial);
   mesh.castShadow = true;

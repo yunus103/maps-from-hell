@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
+import type RAPIER from '@dimforge/rapier3d-compat';
 import type { RoadEdge, RoadGraph, Traps } from '../game/types';
-import { FTUE_SEED, TRAP_CANDIDATES, TRAP_COUNT } from './district';
-import { buildPiece, type SetPiece, type SolidFn } from './blockers';
-import { findEdge } from './roadGraph';
+import { buildPiece, type SetPiece } from './blockers';
+import { FTUE_SEED, type WorldGraph } from './roadGraph';
 
 // Chance a candidate uses its second set piece; those are mostly the late-reveal kinds.
 const SECOND_KIND = 0.6;
@@ -38,10 +38,10 @@ function layoutOk(graph: RoadGraph, fake: Set<number>): boolean {
 }
 
 // All candidate set pieces are built once here; reroll only flips visibility, colliders and edge fields.
-export function createTraps(scene: THREE.Scene, solid: SolidFn, graph: RoadGraph & { refresh(): void }): Traps {
-  const traps = TRAP_CANDIDATES.map((c) => {
-    const edge = findEdge(graph, c.seg);
-    const pieces: SetPiece[] = c.kinds.map((k) => buildPiece(scene, solid, graph, edge, k));
+export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph): Traps {
+  const traps = graph.map.traps.map((c) => {
+    const edge = graph.edges[c.edge];
+    const pieces: SetPiece[] = c.kinds.map((k) => buildPiece(scene, world, graph, edge, c.t, k));
     return { c, edge, pieces };
   });
 
@@ -57,7 +57,7 @@ export function createTraps(scene: THREE.Scene, solid: SolidFn, graph: RoadGraph
     const chosen = traps.map(() => -1);
     const fake = new Set<number>();
     for (const i of order) {
-      if (fake.size >= TRAP_COUNT) break;
+      if (fake.size >= graph.map.trapCount) break;
       fake.add(traps[i].edge.id);
       if (layoutOk(graph, fake)) chosen[i] = rand() < SECOND_KIND ? 1 : 0;
       else fake.delete(traps[i].edge.id);
@@ -71,6 +71,10 @@ export function createTraps(scene: THREE.Scene, solid: SolidFn, graph: RoadGraph
         const { c, edge, pieces } = traps[i];
         edge.fake = v >= 0;
         edge.blocker = v >= 0 ? c.kinds[v] : null;
+        edge.blockerT = v >= 0 ? c.t : 0.5;
+        const at = graph.sample(edge.id, edge.blockerT);
+        edge.blockerX = at.x;
+        edge.blockerZ = at.z;
         pieces.forEach((p, k) => {
           p.mesh.visible = k === v;
           p.collider.setEnabled(k === v);

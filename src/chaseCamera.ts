@@ -24,7 +24,14 @@ export const cameraParams = {
   boostFov: 4,
   fovFollow: 4,
   collisionRadius: 0.35, // metres kept between the camera and walls
+  lookDistance: 0, // metres the look point sits ahead of the car along the camera's yaw; flattens the pitch
+  speedPitch: 0, // extra degrees of down-pitch at SPEED_PITCH_FULL
 };
+
+// ?cam=high: a taller, flatter, wider framing to compare against the default (~-7 deg pitch instead of ~-15).
+export function useHighCamera() {
+  Object.assign(cameraParams, { distance: 9.5, height: 4.8, lookDistance: 20, speedPitch: 3, baseFov: 70, maxFovAdd: 10 });
+}
 
 const fwd = new THREE.Vector3();
 const look = new THREE.Vector3();
@@ -41,7 +48,8 @@ const LOOK_AHEAD_FOLLOW = 3; // 1/s
 const PUNCH_DECAY = 4; // 1/s
 const PUNCH_DIST = 0.35; // fraction of the distance a full punch takes away
 const PUNCH_FOV = 9; // degrees
-const REVERSING = -0.5; // m/s of vLong below which the car counts as backing up
+const REVERSING = -0.5;
+const SPEED_PITCH_FULL = 40; // m/s // m/s of vLong below which the car counts as backing up
 
 // Fraction (0..1) of the way from `from` to `to` that a ball of `radius` can travel before hitting the world.
 // agents: also stop at traffic and parked cars (normally they pass through the view without moving the camera).
@@ -89,6 +97,10 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     pull = free < pull ? free : pull + (free - pull) * (1 - Math.exp(-CLEAR_RETURN_RATE * dt));
     camera.position.lerpVectors(pivot, desired, pull);
     look.copy(pivot).add(ahead);
+    look.x += Math.sin(yaw) * p.lookDistance;
+    look.z += Math.cos(yaw) * p.lookDistance;
+    const run = Math.hypot(look.x - camera.position.x, look.z - camera.position.z);
+    look.y -= run * Math.tan(p.speedPitch * DEG * Math.min(stats.speed / SPEED_PITCH_FULL, 1));
     camera.lookAt(look);
 
     // Two detuned sines read as road buzz without the jitter of random noise.

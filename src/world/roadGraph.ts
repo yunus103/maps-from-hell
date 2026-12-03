@@ -1,97 +1,152 @@
-import type { EdgeId, NodeId, Place, RoadEdge, RoadGraph, RoadNode, RoadPos, Turn } from '../game/types';
-import { FTUE, PLACES, RAMP_SEG, SIDEWALK, SPAWN, TRAP_CANDIDATES, XS, ZS, isOpen, nodeId, streetWidth, type Seg } from './district';
+import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, RoadPos, Spawn, Turn } from '../game/types';
+import type { MapData } from './mapData';
 
-// Every edge starts open; traps.reroll() sets the fakes and then calls refresh() to redo the true-route distances.
-export function createRoadGraph(): RoadGraph & { refresh(): void } {
-  const nodes: RoadNode[] = [];
-  for (let j = 0; j < ZS.length; j++) {
-    for (let i = 0; i < XS.length; i++) {
-      nodes.push({ id: nodeId(i, j), x: XS[i], z: ZS[j], halfX: streetWidth(XS[i]) / 2, halfZ: streetWidth(ZS[j]) / 2, edges: [] });
+// The map the game loads: city.json is the Blender city (visuals in cityMap.ts). legacy.json is the old code-built
+// district (tools/map/exportLegacy.ts); its visuals still come from block.ts and the other legacy builders.
+export const MAP_FILE: string = 'map/city.json';
+export const LEGACY = MAP_FILE.endsWith('legacy.json');
+// Layout seed of the FTUE: the map's `ftue` trap candidates, so the scripted lie at ftue.lieNode always works.
+export const FTUE_SEED = 0;
+const TANGENT_REACH = 5; // exitDir: chord from the node centre to this far past its junction disc
+const RAMP_CLEAR = 16; // roadSpot: half the ramp (26 m, centred on its edge) + 3 m
+
+export async function loadMap(): Promise<MapData> {
+  const res = await fetch(`${import.meta.env.BASE_URL}${MAP_FILE}`);
+  if (!res.ok) throw new Error(`${MAP_FILE}: HTTP ${res.status}`);
+  return res.json();
+}
+
+export type WorldGraph = RoadGraph & { map: MapData; refresh(): void };
+
+// Nearest point of edge e's polyline to (x, z) in the XZ plane: arc length from a and distance; written to `proj`.
+const proj = { s: 0, d: 0 };
+function project(e: RoadEdge, x: number, z: number) {
+  proj.d = Infinity;
+  for (let i = 1; i < e.pts.length; i++) {
+    const [p, q] = [e.pts[i - 1], e.pts[i]];
+    const [dx, dz] = [q[0] - p[0], q[2] - p[2]];
+    const l2 = dx * dx + dz * dz;
+    const u = l2 > 0 ? Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1) : 0;
+    const d = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
+    if (d < proj.d) {
+      proj.d = d;
+      proj.s = e.cum[i - 1] + u * (e.cum[i] - e.cum[i - 1]);
     }
   }
+}
 
-  const edges: RoadEdge[] = [];
-  const segEdge = new Map<string, EdgeId>();
-  const addEdge = (seg: Seg) => {
-    if (!isOpen(seg.dir, seg.i, seg.j)) return;
-    const [ai, aj, bi, bj] = seg.dir === 'h' ? [seg.i, seg.j, seg.i + 1, seg.j] : [seg.i, seg.j, seg.i, seg.j + 1];
-    const a = nodes[nodeId(ai, aj)];
-    const b = nodes[nodeId(bi, bj)];
-    const e: RoadEdge = {
-      id: edges.length,
-      a: a.id,
-      b: b.id,
-      fake: false,
-      blocker: null,
-      blockerX: (a.x + b.x) / 2,
-      blockerZ: (a.z + b.z) / 2,
-      width: streetWidth(seg.dir === 'h' ? a.z : a.x),
-      length: Math.hypot(b.x - a.x, b.z - a.z),
+// Every edge starts open; traps.reroll() sets the fakes and then calls refresh() to redo the true-route distances.
+export function createRoadGraph(map: MapData): WorldGraph {
+  const sidewalk = map.sidewalk;
+  const nodes: RoadNode[] = map.nodes.map((n, id) => ({ id, x: n.x, y: n.y, z: n.z, radius: n.radius, edges: [] }));
+  const edges: RoadEdge[] = map.edges.map((d, id) => {
+    const cum = [0];
+    for (let i = 1; i < d.pts.length; i++) {
+      const [p, q] = [d.pts[i - 1], d.pts[i]];
+      cum.push(cum[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]));
+    }
+    nodes[d.a].edges.push(id);
+    nodes[d.b].edges.push(id);
+    return {
+      id, a: d.a, b: d.b, pts: d.pts, cum, length: cum[cum.length - 1], width: d.width, lanes: d.lanes, oneWay: d.oneWay,
+      speed: d.speed, district: d.district, ramp: d.ramp === true, fake: false, blocker: null, blockerT: 0.5, blockerX: 0, blockerZ: 0,
     };
-    edges.push(e);
-    a.edges.push(e.id);
-    b.edges.push(e.id);
-    segEdge.set(`${seg.dir}${seg.i},${seg.j}`, e.id);
-  };
-  for (let j = 0; j < ZS.length; j++) for (let i = 0; i < XS.length - 1; i++) addEdge({ dir: 'h', i, j });
-  for (let i = 0; i < XS.length; i++) for (let j = 0; j < ZS.length - 1; j++) addEdge({ dir: 'v', i, j });
-  const edgeOf = (s: Seg) => segEdge.get(`${s.dir}${s.i},${s.j}`)!;
+  });
+  // XZ bounds per edge, grown by the half width + sidewalk: locate() skips far edges cheaply.
+  const bounds = edges.map((e) => {
+    const r = e.width / 2 + sidewalk;
+    const xs = e.pts.map((p) => p[0]);
+    const zs = e.pts.map((p) => p[2]);
+    return [Math.min(...xs) - r, Math.max(...xs) + r, Math.min(...zs) - r, Math.max(...zs) + r];
+  });
+
+  function sample(edge: EdgeId, t: number, lateral = 0): EdgeSample {
+    const { pts, cum, length } = edges[edge];
+    const s = Math.min(Math.max(t, 0), 1) * length;
+    let i = 1;
+    while (i < pts.length - 1 && cum[i] < s) i++;
+    const [p, q] = [pts[i - 1], pts[i]];
+    const seg = cum[i] - cum[i - 1];
+    const k = seg > 0 ? (s - cum[i - 1]) / seg : 0;
+    const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+    const [dx, dz] = [(q[0] - p[0]) / l, (q[2] - p[2]) / l];
+    // Left of travel is (dz, -dx): facing +Z that is +X.
+    return {
+      x: p[0] + (q[0] - p[0]) * k + dz * lateral,
+      y: p[1] + (q[1] - p[1]) * k,
+      z: p[2] + (q[2] - p[2]) * k - dx * lateral,
+      dirX: dx,
+      dirZ: dz,
+    };
+  }
+  for (const e of edges) {
+    const m = sample(e.id, 0.5);
+    e.blockerX = m.x;
+    e.blockerZ = m.z;
+  }
 
   const other = (edge: EdgeId, node: NodeId) => (edges[edge].a === node ? edges[edge].b : edges[edge].a);
-  const horizontal = (e: RoadEdge) => nodes[e.a].z === nodes[e.b].z;
 
-  // All-pairs shortest paths over true (non-fake) edges; 25 nodes, so Floyd-Warshall per layout is trivial.
+  // All-pairs shortest paths over true (non-fake) edges; Floyd-Warshall per layout is fine up to ~200 nodes.
   const n = nodes.length;
-  let D: number[][] = [];
+  const D = new Float64Array(n * n);
   function refresh() {
-    D = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, k) => (i === k ? 0 : Infinity)));
-    for (const e of edges) if (!e.fake) D[e.a][e.b] = D[e.b][e.a] = e.length;
-    for (let k = 0; k < n; k++)
-      for (let i = 0; i < n; i++)
-        for (let j = 0; j < n; j++) if (D[i][k] + D[k][j] < D[i][j]) D[i][j] = D[i][k] + D[k][j];
+    D.fill(Infinity);
+    for (let i = 0; i < n; i++) D[i * n + i] = 0;
+    for (const e of edges) if (!e.fake && e.length < D[e.a * n + e.b]) D[e.a * n + e.b] = D[e.b * n + e.a] = e.length;
+    for (let k = 0; k < n; k++) {
+      for (let i = 0; i < n; i++) {
+        const ik = D[i * n + k];
+        if (ik === Infinity) continue;
+        for (let j = 0; j < n; j++) if (ik + D[k * n + j] < D[i * n + j]) D[i * n + j] = ik + D[k * n + j];
+      }
+    }
   }
   refresh();
 
-  const places: Place[] = PLACES.map((p, id) => {
-    const edge = edges[edgeOf(p.seg)];
-    const a = nodes[edge.a];
-    const off = p.side * (edge.width / 2 - 2);
-    // Left of +X travel is -Z, left of +Z travel is +X.
-    const [x, z] = horizontal(edge) ? [a.x + p.t * edge.length, a.z - off] : [a.x + off, a.z + p.t * edge.length];
-    return { id, edge: edge.id, t: p.t, side: p.side, x, z, kind: p.kind, shop: p.shop, name: p.name };
+  const places: Place[] = map.places.map((p, id) => {
+    const e = edges[p.edge];
+    const at = sample(p.edge, p.t, p.side * (e.width / 2 - 2));
+    return { id, edge: p.edge, t: p.t, side: p.side, x: at.x, y: at.y, z: at.z, kind: p.kind, shop: p.shop, name: p.name, district: e.district };
   });
 
-  const dist = (a: NodeId, b: NodeId) => D[a][b];
+  const dist = (a: NodeId, b: NodeId) => D[a * n + b];
   function distToPlace(node: NodeId, place: Place) {
     const e = edges[place.edge];
-    return Math.min(D[node][e.a] + place.t * e.length, D[node][e.b] + (1 - place.t) * e.length);
+    return Math.min(dist(node, e.a) + place.t * e.length, dist(node, e.b) + (1 - place.t) * e.length);
   }
 
-  return {
+  const graph: WorldGraph = {
+    map,
     refresh,
     nodes,
     edges,
     places,
-    spawn: SPAWN,
-    ftue: { spawn: FTUE.spawn, pickup: FTUE.pickup, dropoff: FTUE.dropoff, lieNode: FTUE.lieNode, lieExit: edgeOf(FTUE.lieExit) },
+    spawn: map.spawn,
+    ftue: { ...map.ftue },
+    sample,
 
     locate(x, z): RoadPos {
-      // The junction box includes the sidewalk corners: a car hugging the curb straight through must not land in
-      // the cross street's rectangle (those reach out to the sidewalk too).
+      // The disc reaches over the sidewalk corners: a car hugging the curb straight through must not land on the
+      // cross street (whose zone reaches out to the sidewalk too).
+      let node = -1;
+      let best = Infinity;
       for (const nd of nodes) {
-        if (Math.abs(x - nd.x) <= nd.halfX + SIDEWALK && Math.abs(z - nd.z) <= nd.halfZ + SIDEWALK) return { kind: 'node', node: nd.id };
+        const d = Math.hypot(x - nd.x, z - nd.z) - nd.radius;
+        if (d <= sidewalk && d < best) [node, best] = [nd.id, d];
       }
+      if (node >= 0) return { kind: 'node', node };
+      let edge = -1;
+      let t = 0;
+      best = Infinity;
       for (const e of edges) {
-        const a = nodes[e.a];
-        const b = nodes[e.b];
-        const half = e.width / 2 + SIDEWALK; // curb hopping still counts as being on the street
-        if (horizontal(e)) {
-          if (x > a.x + a.halfX && x < b.x - b.halfX && Math.abs(z - a.z) <= half) return { kind: 'edge', edge: e.id, t: (x - a.x) / e.length };
-        } else if (z > a.z + a.halfZ && z < b.z - b.halfZ && Math.abs(x - a.x) <= half) {
-          return { kind: 'edge', edge: e.id, t: (z - a.z) / e.length };
-        }
+        const b = bounds[e.id];
+        if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue;
+        project(e, x, z);
+        // Curb hopping still counts as being on the street.
+        if (proj.d <= e.width / 2 + sidewalk && proj.d < best) [edge, t, best] = [e.id, proj.s / e.length, proj.d];
       }
-      return { kind: 'off' };
+      return edge >= 0 ? { kind: 'edge', edge, t } : { kind: 'off' };
     },
 
     nearestNode(x, z) {
@@ -115,49 +170,70 @@ export function createRoadGraph(): RoadGraph & { refresh(): void } {
     },
 
     turn(from, via, to): Turn {
-      const [f, v, t] = [nodes[from], nodes[via], nodes[to]];
-      let [ix, iz] = [v.x - f.x, v.z - f.z];
-      let [ox, oz] = [t.x - v.x, t.z - v.z];
-      const li = Math.hypot(ix, iz) || 1;
-      const lo = Math.hypot(ox, oz) || 1;
-      [ix, iz, ox, oz] = [ix / li, iz / li, ox / lo, oz / lo];
-      const dot = ix * ox + iz * oz;
+      const ein = nodes[via].edges.find((id) => other(id, via) === from);
+      const eout = nodes[via].edges.find((id) => other(id, via) === to);
+      if (ein === undefined || eout === undefined) return 'straight';
+      const i = exitDir(graph, ein, via);
+      const o = exitDir(graph, eout, via);
+      // Arriving along ein is the reverse of leaving along it.
+      const dot = -i.x * o.x - i.z * o.z;
       if (dot > 0.7) return 'straight';
       if (dot < -0.7) return 'uturn';
       // Left is +X when facing +Z.
-      return iz * ox - ix * oz > 0 ? 'left' : 'right';
+      return -i.z * o.x + i.x * o.z > 0 ? 'left' : 'right';
     },
   };
+  return graph;
 }
 
-// ---------- Helpers for ambient agents (city.ts and friends) ----------
+// ---------- Helpers for agents and placement ----------
 
-// The edge laid on segment `seg` (it must be paved).
-export function findEdge(graph: RoadGraph, seg: Seg): RoadEdge {
-  const [ax, az] = [XS[seg.i], ZS[seg.j]];
-  const [bx, bz] = seg.dir === 'h' ? [XS[seg.i + 1], az] : [ax, ZS[seg.j + 1]];
-  return graph.edges.find((e) => {
-    const [a, b] = [graph.nodes[e.a], graph.nodes[e.b]];
-    return a.x === ax && a.z === az && b.x === bx && b.z === bz;
-  })!;
+// Unit XZ direction of edge e leaving node n, measured just past the junction disc (so a curve's far end
+// doesn't skew it).
+export function exitDir(graph: RoadGraph, e: EdgeId, n: NodeId): { x: number; z: number } {
+  const ed = graph.edges[e];
+  const nd = graph.nodes[n];
+  const s = Math.min(nd.radius + TANGENT_REACH, ed.length / 2) / ed.length;
+  const p = graph.sample(e, ed.a === n ? s : 1 - s);
+  const [dx, dz] = [p.x - nd.x, p.z - nd.z];
+  const l = Math.hypot(dx, dz) || 1;
+  return { x: dx / l, z: dz / l };
 }
 
-export const isRampEdge = (graph: RoadGraph, e: RoadEdge) => findEdge(graph, RAMP_SEG).id === e.id;
+// Arc length from node n's centre along edge e to where the crossing streets' curb lines (pushed out by `pad`)
+// cross it: where the edge's own curb starts. On a square grid this is the crossing street's half width + pad.
+// A node with no crossing street (dead end, straight continuation) uses the edge's own half width.
+export function setback(graph: RoadGraph, e: EdgeId, n: NodeId, pad = 0): number {
+  const u = exitDir(graph, e, n);
+  let best = 0;
+  for (const id of graph.nodes[n].edges) {
+    if (id === e) continue;
+    const v = exitDir(graph, id, n);
+    const cross = Math.abs(u.x * v.z - u.z * v.x);
+    if (cross > 0.3) best = Math.max(best, (graph.edges[id].width / 2 + pad) / cross);
+  }
+  return Math.min(best || graph.edges[e].width / 2 + pad, graph.edges[e].length * 0.45);
+}
 
 // Streets agents may use in the current layout: no fake streets (they end in a blocker) and not the ramp.
-export function agentEdges(graph: RoadGraph): boolean[] {
-  const ramp = findEdge(graph, RAMP_SEG).id;
-  return graph.edges.map((e) => !e.fake && e.id !== ramp);
-}
+export const agentEdges = (graph: RoadGraph): boolean[] => graph.edges.map((e) => !e.fake && !e.ramp);
 
-export const isHorizontal = (graph: RoadGraph, e: RoadEdge) => graph.nodes[e.a].z === graph.nodes[e.b].z;
-
-// Half size of node `n`'s junction box along the edge's axis.
-export function nodeHalfAlong(graph: RoadGraph, e: RoadEdge, n: NodeId): number {
-  return isHorizontal(graph, e) ? graph.nodes[n].halfX : graph.nodes[n].halfZ;
-}
-
-// Edges that may be fake in some layout: build-time placement (parked cars) keeps clear of all their blockers.
-export function trapEdgeIds(graph: RoadGraph): Set<number> {
-  return new Set(TRAP_CANDIDATES.map((c) => findEdge(graph, c.seg).id));
+// Nearest point on any paved street's centre line, facing along it, moved `blockerClear` from a fake street's
+// blocker and off the ramp so the car isn't placed inside them.
+export function roadSpot(graph: RoadGraph, x: number, z: number, blockerClear: number): Spawn {
+  let best: Spawn = { x: 0, z: 0, heading: 0 };
+  let bestD = Infinity;
+  for (const e of graph.edges) {
+    project(e, x, z);
+    let s = proj.s;
+    const avoid = (mid: number, clear: number) => {
+      if (Math.abs(s - mid) < clear) s = mid + (s < mid ? -clear : clear);
+    };
+    if (e.fake) avoid(e.blockerT * e.length, blockerClear);
+    if (e.ramp) avoid(e.length / 2, RAMP_CLEAR);
+    const p = graph.sample(e.id, s / e.length);
+    const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (d < bestD) [best, bestD] = [{ x: p.x, z: p.z, heading: Math.atan2(p.dirX, p.dirZ) }, d];
+  }
+  return best;
 }

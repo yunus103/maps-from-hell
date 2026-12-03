@@ -13,7 +13,6 @@ import type {
   PassengerId,
   PassengerView,
   Place,
-  RoadGraph,
   Shift,
   ShiftEvent,
   ShiftState,
@@ -22,6 +21,7 @@ import type {
   Voice,
 } from './types';
 import { createPassengerFigure } from './passengerFigure';
+import type { WorldGraph } from '../world/roadGraph';
 
 // Direction calls
 const TIE = 1; // m: exits this close to the best cost are equally good (same rule as the navigator)
@@ -422,7 +422,7 @@ interface Call {
 
 export function createPassengers(
   scene: THREE.Scene,
-  graph: RoadGraph,
+  graph: WorldGraph,
   voice: Voice,
   shift: Shift,
   rand: () => number = Math.random,
@@ -557,7 +557,7 @@ export function createPassengers(
   function speakCall(c: Call) {
     if (!ride || !c.text) return;
     c.spoken = true;
-    voice.sayText(c.text, { speaker: ride.def.speaker, priority: 'react', onPlay: () => (c.heard = true) });
+    voice.sayText(c.text, { speaker: ride.def.speaker, priority: 'react', onPlay: () => (c.heard = true), valid: () => call === c });
     talkCd = TALK_GAP;
     if (rand() < YOLDAS_RETORT) yoldas(RETORTS);
   }
@@ -636,17 +636,16 @@ export function createPassengers(
     if (chatterT <= 0) {
       chatterT = CHATTER_MIN + rand() * CHATTER_RANGE;
       const l = pickFresh('chatter', r.def.lines.chatter);
-      if (l) voice.sayText(l, { speaker: r.def.speaker, priority: 'chatter' });
+      if (l) voice.sayText(l, { speaker: r.def.speaker, priority: 'chatter', valid: () => ride === r });
     }
   }
 
   function showFigure(p: Place, color: number) {
-    const e = graph.edges[p.edge];
-    const horizontal = graph.nodes[e.a].z === graph.nodes[e.b].z;
-    // Outward (toward the curb the zone is next to): see roadGraph's place offset.
-    const ox = horizontal ? 0 : p.side;
-    const oz = horizontal ? -p.side : 0;
-    figure.show(p.x + ox * FIGURE_OUT, p.z + oz * FIGURE_OUT, Math.atan2(-ox, -oz), color);
+    const at = graph.sample(p.edge, p.t);
+    // Outward (toward the curb the zone is next to): p.side × the left of a→b, (dirZ, -dirX).
+    const ox = p.side * at.dirZ;
+    const oz = -p.side * at.dirX;
+    figure.show(p.x + ox * FIGURE_OUT, p.y + graph.map.curbH, p.z + oz * FIGURE_OUT, Math.atan2(-ox, -oz), color);
   }
 
   function reset() {

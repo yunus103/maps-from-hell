@@ -3,10 +3,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay } from './debug';
 import { readInput } from './input';
-import { Car, carParams } from './car';
+import { Car } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
-import { createChaseCamera } from './chaseCamera';
+import { createChaseCamera, useHighCamera } from './chaseCamera';
 import { createTrack, type Track } from './track';
 import { CAMERA_QUERY_GROUPS, createBlock } from './block';
 import { createTuning } from './tuning';
@@ -14,7 +14,7 @@ import { nextRadio, playMusic, playSting, setAudioPaused, stopMusic, updateAudio
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { MOBILE, QUALITY } from './quality';
-import type { CarSample, CityEvent, GamePhase, RoadGraph, ScreenActions, Traps } from './game/types';
+import type { CarSample, CityEvent, GamePhase, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
 import { S } from './ui/strings';
 import { createVoice } from './game/voice';
@@ -28,6 +28,8 @@ import { createScreens } from './ui/screens';
 import { createTouchControls, isTouch } from './ui/touch';
 import { createFullscreenButton, createStartGate } from './ui/fullscreen';
 import { createCity } from './world/city';
+import { LEGACY, loadMap, type WorldGraph } from './world/roadGraph';
+import { createCityMap } from './world/cityMap';
 import { createDriftScore } from './game/drift';
 import { createMechanic } from './game/mechanic';
 import { createPackageFx } from './game/packageFx';
@@ -41,6 +43,11 @@ import { breakSfx, createJuice } from './fx/juice';
 import { AGENT_GROUPS, trafficModelsReady } from './world/agentMesh';
 import { playSfx, preloadSfx } from './sfx';
 import { shareCard, type ShareMark } from './share/card';
+import { createGarageLook } from './game/garageLook';
+import { createGarageStop } from './game/garageStop';
+import { createGarage } from './ui/garage';
+import { activeVehicle } from './game/vehicles';
+import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
 
@@ -54,6 +61,7 @@ const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
 const CLOCK_PHASES: GamePhase[] = ['ftue', 'board', 'driving', 'update', 'continue'];
 const NO_CITY_EVENTS: CityEvent[] = [];
+const FREE_CLOCK = 0.5; // free drive's traffic density: midday, outside both rush hours
 const CRASH_LINE_COOLDOWN = 8; // s; also starts on a fake-road hit, which has its own line
 const CRASH_LINE_TTL = 4; // s a crash line may wait out nav lines
 const CONTINUE_GRACE = 3; // s without damage after a continue puts the car back on the road
@@ -89,7 +97,7 @@ const applyPixelRatio = () => renderer.setPixelRatio(Math.min(window.devicePixel
 applyPixelRatio();
 renderer.setSize(window.innerWidth, window.innerHeight);
 // Used only with post off; with post on, the composer renders to targets and tone-maps itself.
-renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 // Post runs several passes per frame; the debug overlay should count all of them.
 renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
@@ -98,7 +106,8 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+// Far enough for the Bosphorus skyline.
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2400);
 camera.position.set(12, 8, 12);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -109,18 +118,16 @@ const post = createPost(renderer, scene, camera);
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 world.timestep = PHYSICS_DT;
 
-const level: Track & { graph?: RoadGraph; traps?: Traps } = params.has('track') ? createTrack(scene, world) : createBlock(scene, world);
+const level: Track & { graph?: WorldGraph; traps?: Traps } = params.has('track')
+  ? createTrack(scene, world)
+  : LEGACY
+    ? createBlock(scene, world, await loadMap())
+    : await createCityMap(scene, world, await loadMap());
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
 // The hero GLB swaps in place if it loads late, but waiting avoids a visible swap; a failure keeps the box car.
 await Promise.all([carModelReady.catch(() => undefined), trafficModelsReady.catch(() => undefined)]);
 const car = new Car(world, scene);
-// ?livery=taxi|yoldas|courier, for screenshots.
-const livery = params.get('livery');
-if (livery === 'taxi' || livery === 'yoldas' || livery === 'courier') {
-  setLivery(car.model, livery satisfies Livery);
-  car.applyParams();
-}
 const SEAT_DEFAULT_COLOR = 0x8a5f3c;
 const lighting = createLighting(scene, level.lamps, car.model.group);
 const juice = createJuice(scene, camera, renderer, car);
@@ -150,6 +157,16 @@ function applyTuning() {
 const gui = createTuning(applyTuning);
 // createTuning loads the saved values; push them into the car, lights and post once.
 applyTuning();
+// After the saved tuning, which would otherwise put the default framing back.
+if (params.get('cam') === 'high') useHighCamera();
+// The garage loadout goes on after the saved tuning, which carries a paint of its own.
+const look = createGarageLook(car);
+// ?livery=taxi|yoldas|courier, for screenshots.
+const livery = params.get('livery');
+if (livery === 'taxi' || livery === 'yoldas' || livery === 'courier') {
+  setLivery(car.model, livery satisfies Livery);
+  car.applyParams();
+}
 gui.addFolder('Render').close().add(renderer, 'toneMappingExposure', 0, 3, 0.01).name('exposure');
 
 // Time of day: picking a preset overwrites the Lighting values (T cycles through them).
@@ -233,19 +250,20 @@ function shareShift() {
   });
 }
 
-function createGame(graph: RoadGraph) {
+function createGame(graph: WorldGraph) {
   const uiRoot = document.getElementById('ui')!;
   const voice = createVoice();
   const nav = createNavigator(graph, voice);
   const shift = createShift(graph, voice);
   const damage = createDamage(scene, car.model.group, car.model.paint);
   const markers = createMarkers(scene, camera);
-  const city = createCity(scene, world, graph);
+  const city = createCity(scene, world, graph, camera, () => (shift.state.phase === 'free' ? FREE_CLOCK : shift.state.clock01));
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
   const passengers = createPassengers(scene, graph, voice, shift);
   const load = createLoad(car.model.group);
+  const garageStop = createGarageStop(scene, graph);
   const actions: ScreenActions = {
     startShift: () => {
       voice.stop();
@@ -276,16 +294,18 @@ function createGame(graph: RoadGraph) {
     share: shareShift,
     dailyStatus: () => shift.dailyStatus(),
     receiptUntil: () => hud.receiptUntil(),
+    openGarage: (tab) => garage.open(tab),
     startDaily: () => {
       voice.stop();
       nav.reset();
       shift.startDaily();
     },
   });
+  const garage = createGarage(uiRoot);
   nav.reset();
   return {
-    voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load,
-    hud, driftMeter, passengerCard, mechPrompt, screens,
+    voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
+    hud, driftMeter, passengerCard, mechPrompt, screens, garage,
   };
 }
 const game = graph ? createGame(graph) : null;
@@ -293,9 +313,10 @@ const game = graph ? createGame(graph) : null;
 let lastHorn = -Infinity;
 function honk() {
   const now = performance.now() / 1000;
-  if (now - lastHorn < HORN_COOLDOWN || (game && !DRIVE_PHASES.includes(game.shift.state.phase))) return;
+  const horn = activeHorn();
+  if (now - lastHorn < Math.max(HORN_COOLDOWN, horn.len ?? 0) || (game && !DRIVE_PHASES.includes(game.shift.state.phase))) return;
   lastHorn = now;
-  playSfx('horn_tr');
+  playSfx(horn.sfx ?? 'horn_tr');
 }
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) honk();
@@ -334,7 +355,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
 });
 
-if (DEV) Object.assign(window, { __mfh: { game, car, renderer, graph, lighting, post, scene } });
+if (DEV) Object.assign(window, { __mfh: { game, car, renderer, graph, lighting, post, scene, camera, controls } });
 
 const fwd = new THREE.Vector3();
 function sampleCar(impact: number): CarSample {
@@ -430,7 +451,7 @@ function updateGame(dt: number, impact: number) {
   const cityEvents = phase === 'paused' || phase === 'title' ? NO_CITY_EVENTS : city.update(dt, sample, live);
   crashLineCooldown -= dt;
   if (live) {
-    let lost = damage.update(dt, impact, shift.state.health);
+    let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul;
     damageGrace -= dt;
     if (damageGrace > 0) lost = 0;
     if (cityEvents.some((e) => e.type === 'trafficHit')) lost *= TRAFFIC_HIT_DAMAGE_MUL;
@@ -482,6 +503,13 @@ function updateGame(dt: number, impact: number) {
   passengers.update(dt, sample, shift.state);
   for (const fx of pkgFx.update(dt, sample, shift.state)) hud.event(fx);
   for (const fx of mechanic.update(dt, sample, shift.state)) hud.event(fx);
+  const stop = game.garageStop.update(dt, sample, shift.state);
+  for (const fx of stop.fx) hud.event(fx);
+  if (stop.open) {
+    shift.setPaused(true);
+    game.garage.open(stop.open, { onRoad: true, order: shift.state.order?.offer.item ?? null, onClose: () => shift.setPaused(false) });
+  }
+  look.update(dt);
   load.update(dt, impact);
   shift.update(dt, sample);
   for (const e of shift.drain()) {
@@ -622,7 +650,7 @@ renderer.setAnimationLoop((time) => {
     playSfx('whoosh');
   }
   wasBoosting = car.stats.boosting;
-  updateAudio(dt, car.stats, simulate ? input.throttle : 0, carParams.maxSpeed, impact);
+  updateAudio(dt, car.stats, simulate ? input.throttle : 0, car.params.maxSpeed, impact);
   updateGame(dt, impact);
 
   lighting.setBraking(simulate && input.brake > 0 && car.stats.vLong > 1);

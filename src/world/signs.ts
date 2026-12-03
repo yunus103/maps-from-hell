@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import type { MeshBuilder } from '../meshBuilder';
-import type { Place, RoadGraph, ShopTag } from '../game/types';
+import type { Place, ShopTag } from '../game/types';
 import { getLang, onLangChange } from '../game/lang';
-import { CURB_H } from './district';
+import type { WorldGraph } from './roadGraph';
 
 // A blade sign on a post at the curb next to every place, perpendicular to the street so it reads while
 // driving towards it. All boards share one canvas atlas and one mesh (one draw call); posts go into the world mesh.
@@ -69,7 +69,7 @@ function drawAtlas(ctx: CanvasRenderingContext2D, places: Place[]) {
   });
 }
 
-export function buildSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Solid, graph: RoadGraph) {
+export function buildSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Solid, graph: WorldGraph) {
   const places = graph.places;
   const rows = Math.ceil(places.length / COLS);
   const canvas = document.createElement('canvas');
@@ -93,31 +93,28 @@ export function buildSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Solid, gr
   const right = new THREE.Vector3();
   const p0 = new THREE.Vector3();
   const p1 = new THREE.Vector3();
+  const plate = new THREE.Matrix4();
 
   places.forEach((p, k) => {
     const e = graph.edges[p.edge];
-    const a = graph.nodes[e.a];
-    const horizontal = a.z === graph.nodes[e.b].z;
-    const along = horizontal ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
-    // Same side convention as the place: left of +X travel is -Z, left of +Z travel is +X.
-    const lat = horizontal ? new THREE.Vector3(0, 0, -p.side) : new THREE.Vector3(p.side, 0, 0);
-    const centre = horizontal ? new THREE.Vector3(p.x + ALONG, 0, a.z) : new THREE.Vector3(a.x, 0, p.z + ALONG);
+    const at = graph.sample(p.edge, p.t + ALONG / e.length);
+    const along = new THREE.Vector3(at.dirX, 0, at.dirZ);
+    // Same side convention as the place: left of a→b is (dirZ, -dirX).
+    const lat = new THREE.Vector3(p.side * at.dirZ, 0, -p.side * at.dirX);
+    const centre = new THREE.Vector3(at.x, 0, at.z);
     const edge = e.width / 2;
-    const y0 = CURB_H + BOARD.y;
+    const curb = at.y + graph.map.curbH;
+    const y0 = curb + BOARD.y;
     const y1 = y0 + BOARD.h;
 
     const foot = centre.clone().addScaledVector(lat, edge + POST_OFF);
     const ph = 0.05;
-    mb.boxWorld(foot.x - ph, foot.x + ph, CURB_H, y1 + 0.05, foot.z - ph, foot.z + ph, 'metal');
-    solid(foot.x - ph, foot.x + ph, CURB_H, y1, foot.z - ph, foot.z + ph);
+    mb.boxWorld(foot.x - ph, foot.x + ph, curb, y1 + 0.05, foot.z - ph, foot.z + ph, 'metal');
+    solid(foot.x - ph, foot.x + ph, curb, y1, foot.z - ph, foot.z + ph);
     // Backing plate between the two printed faces.
-    p0.copy(centre).addScaledVector(lat, edge + BOARD.inner - 0.05);
-    p1.copy(centre).addScaledVector(lat, edge + BOARD.inner + BOARD.w + 0.05);
-    const t = horizontal ? [0.025, 0] : [0, 0.025];
-    mb.boxWorld(
-      Math.min(p0.x, p1.x) - t[0], Math.max(p0.x, p1.x) + t[0], y0 - 0.05, y1 + 0.05,
-      Math.min(p0.z, p1.z) - t[1], Math.max(p0.z, p1.z) + t[1], 'metal',
-    );
+    p0.copy(centre).addScaledVector(lat, edge + BOARD.inner + BOARD.w / 2).setY((y0 + y1) / 2);
+    plate.makeBasis(lat, up, lat.clone().cross(up)).setPosition(p0);
+    mb.box(plate, BOARD.w + 0.1, BOARD.h + 0.1, 0.05, 'metal');
 
     const u0 = (k % COLS) / COLS;
     const u1 = u0 + 1 / COLS;

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { CURB_H } from '../world/district';
 
 // A passenger waiting on the sidewalk at the pickup, waving. Only one exists at a time.
 const WAVE_SPEED = 7; // rad/s
@@ -8,7 +7,7 @@ const WAVE_ANGLE = 0.4; // rad either side of the lean
 const BOB = 0.04; // m
 
 export interface PassengerFigure {
-  show(x: number, z: number, yaw: number, color: number): void; // yaw: facing direction (0 = +Z)
+  show(x: number, y: number, z: number, yaw: number, color: number): void; // y: ground (sidewalk) height; yaw: facing direction (0 = +Z)
   hide(): void;
   update(dt: number): void;
 }
@@ -46,8 +45,8 @@ export function createPassengerFigure(scene: THREE.Scene): PassengerFigure {
   let time = 0;
 
   return {
-    show(x, z, yaw, color) {
-      group.position.set(x, CURB_H, z);
+    show(x, y, z, yaw, color) {
+      group.position.set(x, y, z);
       group.rotation.y = yaw;
       clothes.color.setHex(color);
       group.visible = true;

@@ -11,7 +11,8 @@ import { combineUpdates, updateChoices } from './updates';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
 import { TWIST_LINES } from './customers';
-import { FTUE_SEED } from '../world/district';
+import { FTUE_SEED } from '../world/roadGraph';
+import { bank, spend } from './economy';
 
 const SHIFT_SECONDS = 480;
 const START_HOUR = 9;
@@ -168,6 +169,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let bestChain = 0;
   let driftCash = 0;
   let repairs = 0;
+  let walletRepairs = 0; // the share of `repairs` already paid from the wallet
   let pedsHit = 0;
 
   let resumeAfterContinue: (() => void) | null = null;
@@ -303,8 +305,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     };
     order.twistDone = true;
     legClock = 0;
-    voice.sayText(customer, { speaker: customerSpeaker(o), critical: true });
-    voice.say(yoldasLine === 'twist_ex' ? 're_addr_change' : 're_chain');
+    const valid = () => state.order === order;
+    voice.sayText(customer, { speaker: customerSpeaker(o), critical: true, valid });
+    voice.say(yoldasLine === 'twist_ex' ? 're_addr_change' : 're_chain', { valid });
     setTarget(place, 'dropoff');
   }
 
@@ -386,6 +389,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       driftScore: drift, bestChain, driftCash, repairs: Math.round(repairs), pedsHit, unranked: state.unranked, bestDrift,
       unfinished, rating: state.rating,
     };
+    Object.assign(summary, bank(total + walletRepairs));
     if (state.daily !== null) {
       summary.daily = state.daily;
       writeKey(DAILY_KEY, JSON.stringify({ day: state.daily, summary }));
@@ -444,10 +448,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     order.phase = 'toDropoff';
     legClock = 0;
     emit({ type: 'pickedUp' });
+    // Lines about this order are moot once it is delivered or cancelled.
+    const valid = () => state.order === order;
     // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too.
-    voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') } });
+    voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid });
     if (state.phase === 'driving' && order.offer.twist === 'phone_dead') {
-      voice.say('re_phone_dead');
+      voice.say('re_phone_dead', { valid });
       syncMods();
     }
     const sponsor = state.phase === 'driving' && state.mods.sponsored ? sponsorFor(order.offer) : null;
@@ -526,7 +532,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       insureT -= dt;
       if (insureT > 0 && order.packageHealth < before) {
         const loss = Math.min(before - order.packageHealth, insureLeft);
-        if (before - order.packageHealth > loss && !order.insured) voice.say('re_insured');
+        if (before - order.packageHealth > loss && !order.insured) voice.say('re_insured', { valid: () => state.order === order });
         order.insured = true;
         insureLeft -= loss;
         order.packageHealth = Math.max(1, before - loss);
@@ -547,7 +553,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (!ftue) {
       if (!lateSaid && isLate(order)) {
         lateSaid = true;
-        if (!state.mods.phoneDead) voice.say('re_late');
+        if (!state.mods.phoneDead) voice.say('re_late', { valid: () => state.order === order });
       }
       if (shouldCancel(order)) return cancelOrder();
       if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY) exTwist(order);
@@ -584,7 +590,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.daily = null;
     rnd = rand;
     resumeAfterContinue = null;
-    driftScore = bestChain = driftCash = repairs = pedsHit = 0;
+    driftScore = bestChain = driftCash = repairs = walletRepairs = pedsHit = 0;
     penaltyCooldown = repairPending = repairClock = 0;
     cancelled = fares = tips = adIncome = discoveries = discoveryBonus = 0;
     bestMultiplier = 1;
@@ -829,7 +835,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function repair(points: number, cost: number) {
     if (state.phase !== 'driving' || points <= 0) return;
     state.health = Math.min(100, state.health + points);
-    state.money -= cost;
+    // Today's takings pay first; the rest comes out of the wallet (the mechanic checks it can).
+    const fromShift = Math.min(cost, Math.max(0, state.money));
+    if (cost > fromShift && spend(cost - fromShift)) walletRepairs += cost - fromShift;
+    state.money -= fromShift;
     repairs += cost;
     repairPending += cost;
     if (repairClock <= 0) flushRepair();

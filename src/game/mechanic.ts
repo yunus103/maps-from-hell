@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { CarSample, HudFx, L10n, Mechanic, MechanicState, MechanicView, Place, RoadGraph, Shift, ShiftState, Speaker, Voice } from './types';
 import { playSfx } from '../sfx';
+import { walletBalance } from './economy';
 
 const ZONE_RADIUS = 6; // m, same as order zones
 const STOP_SPEED = 1; // m/s
@@ -114,7 +115,8 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
       }
       return;
     }
-    if (s.money < PRICE) {
+    const funds = Math.max(0, s.money) + walletBalance(); // shift takings first, then the wallet
+    if (funds < PRICE) {
       state = 'broke';
       if (!saidBroke) {
         saidBroke = true;
@@ -123,8 +125,8 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
       return;
     }
     state = 'repairing';
-    const points = Math.min(REPAIR_RATE * dt, FULL_HEALTH - s.health, s.money / PRICE);
-    const cost = Math.min(points * PRICE, s.money);
+    const points = Math.min(REPAIR_RATE * dt, FULL_HEALTH - s.health, funds / PRICE);
+    const cost = Math.min(points * PRICE, funds);
     shift.repair(points, cost);
     spent += cost;
     wrench -= dt;
@@ -214,7 +216,7 @@ function buildMarker(scene: THREE.Scene, p: Place): Marker {
   const fillMat = new THREE.MeshBasicMaterial({ ...common, opacity: FILL_OPACITY });
 
   const group = new THREE.Group();
-  group.position.set(p.x, 0, p.z);
+  group.position.set(p.x, p.y, p.z);
   group.visible = false;
   const beam = new THREE.Mesh(geo.beam, beamMat);
   beam.position.y = BEAM_HEIGHT / 2;

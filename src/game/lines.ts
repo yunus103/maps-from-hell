@@ -1,4 +1,4 @@
-import type { L10n, LineId, Mood } from './types';
+import type { L10n, Lang, LineId, Mood } from './types';
 
 export interface Line {
   text: L10n; // variant 0
@@ -294,6 +294,18 @@ export const LINES: Record<LineId, Line> = {
     variants: [t("{n} hits today. I'm starting to think it's personal.", 'Bugün {n} çarpma. Artık kişisel olduğunu düşünüyorum.')],
     mood: 'sarcastic',
     emoji: '🧱🔢',
+  },
+  // A pile-up (several crash events within voice.ts BURST): replaces the line that was playing.
+  re_crash_burst: {
+    text: t('Again? Seriously?', 'Tekrar mı? Ciddi misin?'),
+    variants: [
+      t('Back to back. At this point it is a talent.', 'Üst üste. Bu artık bir yetenek.'),
+      t('The body shop just added you to favourites.', 'Kaportacı seni favorilere ekledi.'),
+      t('Nice combo. Wrong game.', 'Güzel kombo. Yanlış oyun.'),
+      t('Demolishing the city is not a delivery option.', 'Şehri yıkmak bir teslimat seçeneği değil.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '🧱🧱🧱',
   },
   re_crash_mine: {
     text: t('That one was my fault. Please do not report me.', 'O benim hatamdı. Lütfen beni şikayet etme.'),
@@ -747,12 +759,34 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '👵📦',
   },
+  // Said when a turn command has to cut YOLDAŞ's own line mid-sentence; the command follows straight away.
+  cut_in: {
+    text: t('Anyway, tell you later—', 'Neyse, sonra anlatırım—'),
+    variants: [
+      t('Whatever—', 'Her neyse—'),
+      t('Wait wait wait—', 'Dur dur dur—'),
+      t('We will discuss this later. Now—', 'Bunu sonra konuşuruz. Şimdi—'),
+      t('Interrupting myself. That is how important this is—', 'Kendi lafımı kesiyorum, o kadar önemli—'),
+      t('Forget that. The real issue—', 'Boş ver onu. Asıl mesele—'),
+      t('The rest of this story after the ads—', 'Hikâyenin devamı reklamlardan sonra—'),
+      t('Fine, I will stop. But—', 'Tamam, sustum. Ama—'),
+    ],
+    mood: 'panic',
+    emoji: '✋',
+  },
   upd_merge: {
     text: t('Merger complete. Please welcome my new colleague. One of us is lying.', 'Birleşme tamamlandı. Yeni meslektaşıma hoş geldin de. Birimiz yalan söylüyor.'),
     mood: 'deceptive',
     emoji: '🤝🤥',
   },
 };
+
+// Spoken numbers only come from these lists, so every line with a {d} or {p} can be pre-voiced
+// (tools/audio/collect.mjs expands them). Precise tell: oddly exact distances, the nearest one to the real distance.
+export const PRECISE_DIST = [12.7, 18.3, 23.6, 31.4, 37.2, 46.8, 58.1, 73.9, 137.2];
+// Confidence Meter percentages.
+export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
+export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
 // Variant memory: the last pick per line, so the same line never plays twice in a row.
 const lastPick = new Map<LineId, number>();

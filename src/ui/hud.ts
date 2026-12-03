@@ -57,6 +57,11 @@ const SHAKE_MS = 300;
 const WOBBLE_MS = 450;
 const TIP_FLOAT_MS = 1100;
 const SLAM_MS = 1500;
+// Toast stack above the centre stamp: at most this many (fewer on short screens); a full stack drops its least
+// important toast, or the new one if everything on screen matters more.
+const TOAST_MAX = 3;
+const TOAST_MAX_SHORT = 2;
+const SHORT_SCREEN = 500; // px
 const COUNT_UP_MS = 750;
 const STAR_POP_MS = 110; // between stars
 const STAMP_SFX_MS = 750; // matches the receipt stamp's CSS animation delay
@@ -413,7 +418,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     if (ph === 'driving' || ph === 'ftue') updatePhone(v);
 
     if (ph === 'driving' && s.rating < RATING_WARN && prevRating >= RATING_WARN) {
-      toast(tx(S.toast_rating_low), { kind: 'bad', ms: TELL_TOAST_MS });
+      toast(tx(S.toast_rating_low), { kind: 'bad', ms: TELL_TOAST_MS, priority: 2 });
     }
     cur = s;
     prevRating = s.rating;
@@ -492,8 +497,18 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     hud.classList.remove('has-result');
   }
 
-  // A big rubber stamp slammed across the middle of the screen (fake road, smashed package).
-  function slam(text: string, tone: Tone, sub?: string, icon?: string) {
+  // A big rubber stamp slammed across the middle of the screen (fake road, smashed package). One at a time: a
+  // stamp of lower priority than the one still up is dropped, otherwise the new one replaces it.
+  let slamAnim: Animation | null = null;
+  let slamPriority = 0;
+  let slamCause: Cause | null = null;
+  function slam(text: string, tone: Tone, o: { sub?: string; icon?: string; priority?: number; cause?: Cause | null } = {}) {
+    const { sub, icon } = o;
+    const priority = o.priority ?? 1;
+    if (slamAnim?.playState === 'running' && slamPriority > priority) return;
+    slamAnim?.cancel();
+    slamPriority = priority;
+    slamCause = o.cause ?? null;
     slamBox.textContent = '';
     slamBox.className = `hud-slam slam-${tone}`;
     if (icon?.includes('/')) pic(icon, '📦', 'slam-ico', slamBox);
@@ -501,7 +516,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     el('div', 'slam-text', slamBox, text);
     playSfx('stamp', 0.7);
     if (sub) el('div', 'slam-sub', slamBox, sub);
-    slamBox.animate(
+    slamAnim = slamBox.animate(
       [
         { opacity: 0, transform: 'translate(-50%, -50%) rotate(-8deg) scale(2.4)' },
         { opacity: 1, transform: 'translate(-50%, -50%) rotate(-8deg) scale(0.92)', offset: 0.08 },
@@ -511,6 +526,18 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       ],
       { duration: SLAM_MS, easing: 'ease-out', fill: 'both' },
     );
+  }
+
+  function clearSlam(cause?: Cause) {
+    if (!slamAnim || (cause && slamCause !== cause)) return;
+    slamAnim.cancel();
+    slamAnim = null;
+  }
+
+  // The order is over: its stamp and toasts are out of date.
+  function orderOver() {
+    clearSlam('order');
+    clearToasts('order');
   }
 
   const ratingLine = (after: number) => `${tx(S.res_rating)} ${prevRating.toFixed(1)} → ${after.toFixed(1)}`;
@@ -562,18 +589,47 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
 
   // ---- events: toasts and one-shot animations ----
 
+  // priority: 0 flavour (money, multiplier up), 1 default, 2 must-read (tells, warnings).
+  // cause 'order': goes away when the order ends.
+  type Cause = 'order';
+  type Toast = { node: HTMLElement; main: string; priority: number; cause: Cause | null; timer: number };
+  let shownToasts: Toast[] = [];
+
+  function removeToast(t: Toast) {
+    clearTimeout(t.timer);
+    t.node.remove();
+    shownToasts = shownToasts.filter((x) => x !== t);
+  }
+
+  function clearToasts(cause?: Cause) {
+    for (const t of shownToasts) if (!cause || t.cause === cause) removeToast(t);
+  }
+
   // icon: a file under ui/icons/ (has a '.') or an emoji.
-  function toast(main: string, opts: { sub?: string; icon?: string; kind?: 'good' | 'bad' | 'info'; ms?: number } = {}) {
-    while (toasts.children.length >= 3) toasts.firstElementChild?.remove();
-    const t = el('div', `toast toast-${opts.kind ?? 'info'}`, toasts);
+  function toast(
+    main: string,
+    opts: { sub?: string; icon?: string; kind?: 'good' | 'bad' | 'info'; ms?: number; priority?: number; cause?: Cause } = {},
+  ) {
+    const priority = opts.priority ?? 1;
+    const same = shownToasts.find((t) => t.main === main); // the same message again restarts it, never a copy
+    if (same) removeToast(same);
+    const max = innerHeight < SHORT_SCREEN ? TOAST_MAX_SHORT : TOAST_MAX;
+    while (shownToasts.length >= max) {
+      const weakest = shownToasts.reduce((a, b) => (b.priority < a.priority ? b : a)); // oldest among equals
+      if (weakest.priority > priority) return;
+      removeToast(weakest);
+    }
+    const node = el('div', `toast toast-${opts.kind ?? 'info'}`, toasts);
     const ms = opts.ms ?? TOAST_MS;
-    t.style.animationDuration = `${ms}ms`;
-    if (opts.icon?.includes('.')) pic(ICON + opts.icon, '', 'toast-ico', t);
-    else if (opts.icon) el('span', 'toast-ico fb', t, opts.icon);
-    const body = el('div', 'toast-body', t);
+    node.style.animationDuration = `${ms}ms`;
+    if (opts.icon?.includes('.')) pic(ICON + opts.icon, '', 'toast-ico', node);
+    else if (opts.icon) el('span', 'toast-ico fb', node, opts.icon);
+    const body = el('div', 'toast-body', node);
     el('div', 'toast-main', body, main);
     if (opts.sub) el('div', 'toast-sub', body, opts.sub);
-    setTimeout(() => t.remove(), ms);
+    const t: Toast = { node, main, priority, cause: opts.cause ?? null, timer: 0 };
+    t.timer = window.setTimeout(() => removeToast(t), ms);
+    shownToasts.push(t);
   }
 
   function pulse(e: HTMLElement, frames: Keyframe[], ms: number) {
@@ -656,31 +712,33 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
         flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
         break;
       case 'delivered':
+        orderOver();
         deliveredBanner(e.result);
         break;
       case 'pickedUp':
-        toast(tx(S.toast_picked), { icon: 'pickup.svg', kind: 'good' });
+        toast(tx(S.toast_picked), { icon: 'pickup.svg', kind: 'good', cause: 'order' });
         break;
       case 'cancelled':
+        orderOver();
         cancelledBanner();
         break;
       case 'told': {
         const tell = e.command.tell;
         if (tell && cur?.phase === 'driving' && !toldTells.has(tell)) {
           toldTells.add(tell);
-          toast(tx(S.tell_spotted), { sub: tx(S[`tell_${tell}`]), kind: 'info', ms: TELL_TOAST_MS });
+          toast(tx(S.tell_spotted), { sub: tx(S[`tell_${tell}`]), kind: 'info', ms: TELL_TOAST_MS, priority: 2 });
         }
         break;
       }
       case 'packageRuined': {
         const item = cur?.order?.offer.item;
-        slam(tx(S.stamp_smashed), 'bad', item ? tx(item.name) : tx(S.toast_ruined), item?.icon);
+        slam(tx(S.stamp_smashed), 'bad', { sub: item ? tx(item.name) : tx(S.toast_ruined), icon: item?.icon, priority: 2, cause: 'order' });
         break;
       }
       case 'multiplier':
         if (e.delta > 0) {
           pulse(multBox, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 450);
-          if (Number.isInteger(e.value) && e.value >= 2) toast(`×${e.value}!`, { icon: 'multiplier.svg', kind: 'good' });
+          if (Number.isInteger(e.value) && e.value >= 2) toast(`×${e.value}!`, { icon: 'multiplier.svg', kind: 'good', priority: 0 });
         } else if (e.delta < 0) {
           pulse(
             multBox,
@@ -697,17 +755,18 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
         }
         break;
       case 'money':
-        if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good' });
-        else if (e.reason === 'ad') toast(tx(S.toast_ad, { n: Math.round(e.amount) }), { kind: 'info' });
-        else if (e.reason === 'drift' && e.amount >= 1) toast(tx(S.toast_drift_cash, { n: Math.round(e.amount) }), { icon: 'drift.svg', kind: 'good' });
+        if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });
+        else if (e.reason === 'ad') toast(tx(S.toast_ad, { n: Math.round(e.amount) }), { kind: 'info', priority: 0 });
+        else if (e.reason === 'drift' && e.amount >= 1) toast(tx(S.toast_drift_cash, { n: Math.round(e.amount) }), { icon: 'drift.svg', kind: 'good', priority: 0 });
         break; // 'repair': the mechanic prompt shows the spending
       case 'fakeRoadHit':
         flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
-        slam(tx(S.stamp_not_road), 'bad');
+        slam(tx(S.stamp_not_road), 'bad', { cause: cur?.order ? 'order' : null });
         break;
       case 'phase':
         if (e.phase === 'shiftEnd' || e.phase === 'continue' || e.phase === 'title' || e.phase === 'free') {
-          toasts.textContent = '';
+          clearToasts();
+          clearSlam();
           hideResult();
         }
         if (e.phase === 'shiftEnd') toldTells = new Set();
