@@ -164,7 +164,7 @@ export type LineId =
   | 'fk_mural_mine' | 'fk_mural_own' | 'fk_quay_mine' | 'fk_quay_own' | 'fk_mosque_mine' | 'fk_mosque_own'
   | 'fk_teagarden_mine' | 'fk_teagarden_own' | 'fk_market_mine' | 'fk_market_own' | 'fk_pit_mine' | 'fk_pit_own'
   | 'fk_parking_mine' | 'fk_parking_own'
-  | 'ftue_1' | 'ftue_2' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
+  | 'ftue_1' | 'ftue_2_left' | 'ftue_2_right' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
   | 'shift_start' | 'shift_board' | 'shift_update' | 'shift_evening' | 'shift_end'
   | 'ad_kebab' | 'ad_premium'
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
@@ -257,7 +257,8 @@ export interface NavView {
 
 export interface NavScript {
   firstLine?: LineId; // replaces the line of the first command after setScript
-  forced?: { node: NodeId; exit: EdgeId; line: LineId }; // one-shot scripted lie, no tell
+  // One-shot scripted lie; the line matching the direction the arrow shows from the actual approach.
+  forced?: { node: NodeId; exit: EdgeId; line: { left: LineId; right: LineId } };
   fakeHitLine?: LineId; // replaces re_crash_mine on the next fake-road hit
   via?: Place; // Sponsored Route: route past this place first (lies stay random)
   viaLine?: LineId; // said when passing `via`, param {name}
@@ -572,10 +573,14 @@ export type CityEvent =
   | { type: 'pedHit' }
   | { type: 'trafficHit'; impact: number };
 
+// A pedestrian's shout (hook for voice / HUD); hey, scream, fist, grumble and stop already play their sounds.
+export type CityBark = { kind: 'hey' | 'scream' | 'fist' | 'stop' | 'grumble' | 'simit'; arch: string; x: number; z: number };
+
 export interface City {
   update(dt: number, car: CarSample, live: boolean): CityEvent[]; // live = the car is simulated; events only then
   setDensity(mul: number): void; // ShiftModifiers.trafficMul; 0 = no moving traffic (FTUE)
   reset(x: number, z: number): void; // respawn moving agents at least ~40 m from (x, z)
+  drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
 }
 
 // ---------- Drift scoring (game/drift.ts) ----------

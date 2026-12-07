@@ -22,8 +22,9 @@ import { createBackdrop } from './backdrop';
 // city.glb, collision from city_col.glb. Everything renders through one BatchedMesh per material (a handful of
 // multi-draw calls). Instances are grouped in CHUNK-sized grid cells; each frame a cell's instances are shown or
 // hidden per category by view direction and distance, so BatchedMesh's own per-instance culling (which runs in
-// every pass, shadows included) only walks what is near and in view. Buildings with a K_lod stand-in swap to it
-// as a whole past QUALITY.lodDistance.
+// every pass, shadows included) only walks what is near and in view. Buildings have three tiers: full detail
+// within QUALITY.lodDistance; mid (to QUALITY.midDistance) = their K_lodm / K_lodu atlas-window walls under their
+// own roof, cumbas, shopfront and signs (MID_KEEP), the small dressing dropped; past that the K_lod stand-in.
 
 type Layout = {
   version: 1;
@@ -31,6 +32,7 @@ type Layout = {
   instances: {
     m: number; p: [number, number, number]; r: [number, number, number, number]; s?: [number, number, number]; tint?: number;
     b?: number; // building index
+    k?: 1; // stays in the mid LOD tier (skins: the side walls the street sees)
   }[];
   buildings?: { lod: number /* instance index of its stand-in, -1 = none */; c: [number, number] }[];
 };
@@ -40,10 +42,14 @@ const CHUNK = 64;
 const NEAR_ALWAYS = 40;
 const FRUSTUM_PAD = 20; // cells just outside the view still cast their shadows into it
 const HYSTERESIS = 1.1; // a shown category hides only this much past its range
-const LOD_HYSTERESIS = 0.08; // ± around QUALITY.lodDistance, so a building on the line doesn't flicker
+const LOD_HYSTERESIS = 0.08; // ± around each tier boundary, so a building on the line doesn't flicker
+// Building parts that stay in the mid tier: silhouette, colour blocks and signage.
+// The ground floor stays whole (doors, shutters, garages read at street level and popped when painted).
+const MID_KEEP = ['K_roof', 'K_cumba', 'K_shop', 'K_ground', 'K_sign', 'K_blade', 'K_awning', 'K_ssign', 'K_fascia', 'K_lodm', 'K_lodu'];
+const TIER = { near: 1, mid: 2, far: 4 }; // Item.tier: bit mask of the building tiers an instance shows in
 // Category ranges in metres (× QUALITY.detailRange). Buildings stay until the fog has swallowed them.
-const PROP_RANGE = 80;
-const DETAIL_RANGE = 160;
+const PROP_RANGE = 60; // street props and details past these read as noise at chase cam; perf round 10: 80 / 160
+const DETAIL_RANGE = 120;
 const BUILDING_PAST_FOG = 30;
 const TINT = 0.08; // ± per-building brightness jitter from the layout's tint seed
 const TILE_TRIS = 2000; // bespoke meshes bigger than this are cut into CHUNK tiles so they cull per cell
@@ -57,7 +63,11 @@ const LEAF_WRAP = 0.6;
 const LEAF_AMBIENT = 1.6;
 const CATCH_FLOOR = 8; // m below the sea: something under the water so a car that falls in stops
 // Kit modules that get a post collider: the footprint of their bottom metre, this tall.
-const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyonet', 'K_car', 'K_oil_drum', 'K_bench'];
+// Street clutter too: a car bumps up a curb but stops at a planter, a bin or a parked scooter instead of passing through.
+const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyonet', 'K_car', 'K_oil_drum', 'K_bench', 'K_bus_stop',
+  'K_bus_shelter', 'K_planter', 'K_pot_a', 'K_pot_b', 'K_pot_box', 'K_bucket_flowers', 'K_trash', 'K_simit_cart', 'K_tup_cart',
+  'K_crate_stack', 'K_crate_stand', 'K_scooter', 'K_elecbox', 'K_freezer', 'K_tyre_stack', 'K_pallet_stack', 'K_chairs_plastic',
+  'K_tea_table', 'K_tea_counter', 'K_engine_block', 'K_jerrycans', 'K_pot_fig', 'K_pot_lemon', 'K_pot_snake', 'K_playground'];
 const POST_HEIGHT = 3;
 
 const enum Cat {
@@ -74,7 +84,8 @@ const CATEGORY: [string, Cat][] = [
     'K_graffiti', 'K_poster', 'K_wire', 'K_laundry', 'K_bunting', 'K_stall', 'K_canopy', 'K_container', 'K_kamyonet', 'K_boat', 'K_car', 'K_ticket'].map((p): [string, Cat] => [p, Cat.Detail]),
   ...['K_cat', 'K_crate', 'K_simit', 'K_tea', 'K_stool', 'K_trash', 'K_bucket', 'K_bollard',
     'K_elecbox', 'K_dish', 'K_antenna', 'K_drainpipe', 'K_pot', 'K_freezer', 'K_rail', 'K_quay_rail', 'K_bench', 'K_fisherman',
-    'K_tyre', 'K_pallet', 'K_oil', 'K_jerrycans', 'K_engine', 'K_sacks', 'K_bait'].map((p): [string, Cat] => [p, Cat.Prop]),
+    'K_tyre', 'K_pallet', 'K_oil', 'K_jerrycans', 'K_engine', 'K_sacks', 'K_bait', 'K_scooter', 'K_chairs', 'K_tup', 'K_planter',
+    'K_bus_stop'].map((p): [string, Cat] => [p, Cat.Prop]),
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
@@ -227,8 +238,8 @@ function subset(g: THREE.BufferGeometry, list: number[]): THREE.BufferGeometry {
 }
 
 type Part = { cls: Cls; geo: THREE.BufferGeometry };
-// b: building with a stand-in (-1 = none); standIn: this is that stand-in rather than the full detail.
-type Item = { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; tint?: number; cat: Cat; b: number; standIn: boolean };
+// b: building with a stand-in (-1 = none); tier: TIER mask of the building tiers it shows in.
+type Item = { geo: THREE.BufferGeometry; matrix: THREE.Matrix4; tint?: number; cat: Cat; b: number; tier: number };
 
 // The meshes under `root`, in its frame, sorted by material class.
 function partsOf(root: THREE.Object3D, cutout: Cutout, world = false): Part[] {
@@ -254,21 +265,30 @@ function partsOf(root: THREE.Object3D, cutout: Cutout, world = false): Part[] {
   return parts;
 }
 
-type Entry = { batch: THREE.BatchedMesh; id: number; chunk: Chunk; cat: Cat; b: number; standIn: boolean };
+type Entry = { batch: THREE.BatchedMesh; id: number; chunk: Chunk; cat: Cat; b: number; tier: number };
 type Chunk = { box: THREE.Box3; padded: THREE.Box3; shown: boolean[]; members: Entry[][] };
-type Building = { x: number; z: number; far: boolean; members: Entry[] };
+type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */; members: Entry[] };
 
 function batches(scene: THREE.Scene, items: Record<Cls, Item[]>, mats: Mats, buildings: Building[]) {
   const chunks = new Map<string, Chunk>();
   const sphere = new THREE.Sphere();
+  // Only buildings (with their dressing), the bespoke city and tree leaves cast sun shadows. Street props and
+  // details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they already carry
+  // baked contact blobs, and in the shadow pass they were a large share of the triangles for shadows nobody reads.
+  const groups: [Cls, Item[], boolean][] = [];
   for (const cls of CLASSES) {
-    const list = items[cls];
+    if (cls === 'kit' || cls === 'kit2') {
+      groups.push([cls, items[cls].filter((i) => i.cat === Cat.Building), true]);
+      groups.push([cls, items[cls].filter((i) => i.cat !== Cat.Building), false]);
+    } else groups.push([cls, items[cls], cls === 'leaf']);
+  }
+  for (const [cls, list, shadowCaster] of groups) {
     if (!list.length) continue;
     const uniq = [...new Set(list.map((i) => i.geo))];
     const verts = uniq.reduce((s, g) => s + g.attributes.position.count, 0);
     const indices = uniq.reduce((s, g) => s + g.index!.count, 0);
     const batch = new THREE.BatchedMesh(list.length, verts, indices, mats[cls]);
-    batch.name = `city-${cls}`;
+    batch.name = `city-${cls}${shadowCaster || cls === 'leaf' ? '' : '-nocast'}`;
     const ids = new Map(uniq.map((g) => [g, batch.addGeometry(g)]));
     const color = new THREE.Color();
     for (const it of list) {
@@ -281,14 +301,13 @@ function batches(scene: THREE.Scene, items: Record<Cls, Item[]>, mats: Mats, bui
       let c = chunks.get(key);
       if (!c) chunks.set(key, (c = { box: new THREE.Box3(), padded: new THREE.Box3(), shown: [true, true, true], members: [[], [], []] }));
       c.box.union(sphere.getBoundingBox(new THREE.Box3()));
-      const entry: Entry = { batch, id, chunk: c, cat: it.cat, b: it.b, standIn: it.standIn };
+      const entry: Entry = { batch, id, chunk: c, cat: it.cat, b: it.b, tier: it.tier };
       c.members[it.cat].push(entry);
       if (it.b >= 0) {
         buildings[it.b].members.push(entry);
-        if (it.standIn) batch.setVisibleAt(id, false); // every building starts in full detail
+        if (!(it.tier & TIER.near)) batch.setVisibleAt(id, false); // every building starts in full detail
       }
     }
-    const shadowCaster = cls === 'kit' || cls === 'leaf' || cls === 'kit2';
     batch.castShadow = shadowCaster;
     batch.receiveShadow = cls !== 'shadow';
     // Front-to-back sorting saves overdraw on the opaque batch; the decals and signs aren't worth the sort.
@@ -300,21 +319,36 @@ function batches(scene: THREE.Scene, items: Record<Cls, Item[]>, mats: Mats, bui
   return [...chunks.values()];
 }
 
-const visible = (e: Entry, buildings: Building[]) => e.chunk.shown[e.cat] && (e.b < 0 || buildings[e.b].far === e.standIn);
+const visible = (e: Entry, buildings: Building[]) => e.chunk.shown[e.cat] && (e.b < 0 || (e.tier & (1 << buildings[e.b].tier)) !== 0);
+
+// Next tier for a building at distance d, with a hysteresis band around both boundaries. The full <-> mid swap
+// is the visible one (dressing pops), so in view it happens late: a building in the frustum gets full detail
+// already at IN_VIEW_UP x the near distance on the way in and drops it only past IN_VIEW_DOWN x on the way out;
+// out of view (behind the car, round a corner) it swaps at the plain band, unseen.
+const IN_VIEW_UP = 1.3;
+const IN_VIEW_DOWN = 1.7;
+function nextTier(cur: number, d: number, inView: boolean) {
+  const [n, m, h] = [QUALITY.lodDistance, QUALITY.midDistance, LOD_HYSTERESIS];
+  const up = inView ? n * IN_VIEW_UP : n * (1 - h);
+  const down = inView ? n * IN_VIEW_DOWN : n * (1 + h);
+  if (cur === 0) return d > m * (1 + h) ? 2 : d > down ? 1 : 0;
+  if (cur === 1) return d < up ? 0 : d > m * (1 + h) ? 2 : 1;
+  return d < up ? 0 : d < m * (1 - h) ? 1 : 2;
+}
 
 function cullUpdater(scene: THREE.Scene, chunks: Chunk[], buildings: Building[]) {
   const frustum = new THREE.Frustum();
   const m = new THREE.Matrix4();
   const ranges = [0, DETAIL_RANGE * QUALITY.detailRange, PROP_RANGE * QUALITY.detailRange];
-  const lodIn = QUALITY.lodDistance * (1 - LOD_HYSTERESIS);
-  const lodOut = QUALITY.lodDistance * (1 + LOD_HYSTERESIS);
+  const probe = new THREE.Sphere(new THREE.Vector3(), 9);
   return (camera: THREE.Camera) => {
-    const { x, z } = camera.position;
+    const { x, y, z } = camera.position;
+    frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const b of buildings) {
-      const d = Math.hypot(b.x - x, b.z - z);
-      const far = b.far ? d > lodIn : d > lodOut;
-      if (far === b.far) continue;
-      b.far = far;
+      probe.center.set(b.x, y, b.z);
+      const t = nextTier(b.tier, Math.hypot(b.x - x, b.z - z), frustum.intersectsSphere(probe));
+      if (t === b.tier) continue;
+      b.tier = t;
       for (const e of b.members) e.batch.setVisibleAt(e.id, visible(e, buildings));
     }
     frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -484,9 +518,14 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const p = new THREE.Vector3();
   const s = new THREE.Vector3();
   // Only buildings that have a stand-in swap; the rest (sanayi sheds and yards) stay on the normal culling.
-  const buildings: Building[] = (layout.buildings ?? []).map((b) => ({ x: b.c[0], z: b.c[1], far: false, members: [] }));
+  const buildings: Building[] = (layout.buildings ?? []).map((b) => ({ x: b.c[0], z: b.c[1], tier: 0, members: [] }));
   const hasLod = (layout.buildings ?? []).map((b) => b.lod >= 0);
   const standIns = new Set((layout.buildings ?? []).map((b) => b.lod));
+  const hasMid = hasLod.map(() => false);
+  for (const inst of layout.instances) {
+    const n = layout.modules[inst.m];
+    if (inst.b !== undefined && hasLod[inst.b] && (n.startsWith('K_lodm') || n.startsWith('K_lodu'))) hasMid[inst.b] = true;
+  }
   layout.instances.forEach((inst, index) => {
     const name = layout.modules[inst.m];
     const parts = module(name);
@@ -498,8 +537,15 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const b = inst.b !== undefined && hasLod[inst.b] ? inst.b : -1;
     // Parts of a building with a stand-in (balconies, cumbas, signs, wires...) live and swap with the building.
     const cat = b >= 0 ? Cat.Building : category(name);
-    const standIn = b >= 0 && standIns.has(index);
-    for (const part of parts) items[part.cls].push({ geo: part.geo, matrix, tint: inst.tint, cat, b, standIn });
+    // A building without a mid stand-in (odd floor count) keeps full detail through the mid tier.
+    let tier = TIER.near | TIER.mid | TIER.far;
+    if (b >= 0) {
+      if (standIns.has(index)) tier = hasMid[b] ? TIER.far : TIER.mid | TIER.far;
+      else if (!hasMid[b]) tier = TIER.near | TIER.mid;
+      else if (name.startsWith('K_lodm') || name.startsWith('K_lodu')) tier = TIER.mid;
+      else tier = inst.k || MID_KEEP.some((pre) => name.startsWith(pre)) ? TIER.near | TIER.mid : TIER.near;
+    }
+    for (const part of parts) items[part.cls].push({ geo: part.geo, matrix, tint: inst.tint, cat, b, tier });
     if (name.startsWith('K_lamp_street')) {
       lamps.push(lens(parts).applyMatrix4(matrix));
       lampGround.push(inst.p[1]);
@@ -508,7 +554,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   });
   for (const part of partsOf(city.scene, cutout, true)) {
     const geos = part.geo.index!.count / 3 > TILE_TRIS ? tiles(part.geo) : [part.geo];
-    for (const geo of geos) items[part.cls].push({ geo, matrix: new THREE.Matrix4(), cat: Cat.Building, b: -1, standIn: false });
+    for (const geo of geos) items[part.cls].push({ geo, matrix: new THREE.Matrix4(), cat: Cat.Building, b: -1, tier: 7 });
   }
   const chunks = batches(scene, items, mats, buildings);
   const cull = cullUpdater(scene, chunks, buildings);

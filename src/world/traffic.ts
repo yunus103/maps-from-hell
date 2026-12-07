@@ -4,9 +4,9 @@ import type { CarSample, CityEvent, RoadGraph } from '../game/types';
 import { QUALITY, MOBILE } from '../quality';
 import { worldMaterial } from '../palette';
 import { playSfx } from '../sfx';
-import { AGENT_GROUPS, DOLMUS, SEDAN, createInstanced, dolmusGeometry, isTaxiSlot, sedanGeometry, trafficLamps } from './agentMesh';
+import { AGENT_GROUPS, DOLMUS, MOTO, SEDAN, createInstanced, dolmusGeometry, isTaxiSlot, motoGeometry, sedanGeometry, trafficLamps } from './agentMesh';
 import type { Parked } from './parked';
-import { createTrafficBrain, type TCar, type TrafficView } from './trafficBrain';
+import { createTrafficBrain, type TCar, type TrafficView, type YieldObstacle } from './trafficBrain';
 
 // Draws the ambient traffic (trafficBrain.ts decides everything) and owns its Rapier bodies: kinematic while
 // driving, dynamic for a few seconds after a hard hit so the car gets knocked around. Blinkers, hazards and
@@ -14,9 +14,10 @@ import { createTrafficBrain, type TCar, type TrafficView } from './trafficBrain'
 
 const POOL_MUL = 1.6; // pool = ceil(QUALITY.traffic × this): Live Traffic, rush hour and busy districts add cars
 const DOLMUS_COUNT = MOBILE ? 1 : 2;
+const MOTO_SHARE = 0.1; // of the pool: courier motos weaving through
 const VIEW_FAR = 320; // m: past the fog's far end nothing shows
 const HORN_RANGE = 50;
-const MASS = { car: 900, dolmus: 1800 }; // kg; the player is 1200, so a hard hit shoves a car, not a wall
+const MASS = { car: 900, dolmus: 1800, moto: 220 }; // kg; the player is 1200, so a hard hit shoves a car, not a wall
 const KNOCK_DAMPING = { linear: 0.8, angular: 2 };
 const BLINK_PERIOD = 0.66;
 const BLINK_ON = 0.36;
@@ -32,10 +33,15 @@ const REVERSE_K = 1.6;
 const PER_GLOW = 0.35;
 const COLORS = [0xf2f2f2, 0xb8bcc2, 0x4a4e55, 0x26282c, 0xb3302b, 0x2f5d9a, 0xf2c12e, 0xf2c12e, 0x2f5a44, 0xd8c7a0];
 
+// What pedestrians see of a traffic car (gap acceptance, dodging).
+export type TrafficSample = { x: number; z: number; vx: number; vz: number; heading: number; halfL: number; halfW: number };
+
 export interface Traffic {
   update(dt: number, car: CarSample, live: boolean, out: CityEvent[]): void;
   setDensity(mul: number): void;
   reset(x: number, z: number): void;
+  setYields(list: readonly YieldObstacle[]): void; // crossings to yield to, refreshed by the caller (pedestrians)
+  samples(): readonly TrafficSample[]; // active cars, refreshed by update()
 }
 
 export function createTraffic(
@@ -43,10 +49,13 @@ export function createTraffic(
   camera: THREE.Camera, clock01: () => number,
 ): Traffic {
   const pool = Math.ceil(QUALITY.traffic * POOL_MUL);
-  const carCount = pool - DOLMUS_COUNT;
+  const motoCount = Math.max(1, Math.round(pool * MOTO_SHARE));
+  const carCount = pool - DOLMUS_COUNT - motoCount;
   const brain = createTrafficBrain(graph, {
     cars: carCount,
     dolmus: DOLMUS_COUNT,
+    motos: motoCount,
+    motoDims: MOTO,
     base: QUALITY.traffic,
     carDims: SEDAN,
     dolmusDims: DOLMUS,
@@ -55,11 +64,12 @@ export function createTraffic(
   });
   const sedans = createInstanced(sedanGeometry(true), material, carCount, true);
   const dolmuses = createInstanced(dolmusGeometry(), material, DOLMUS_COUNT, true);
+  const motos = createInstanced(motoGeometry(), material, motoCount, true);
   const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(...LAMP_SIZE), new THREE.MeshBasicMaterial(), pool * 4);
   lamps.frustumCulled = false;
   lamps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   lamps.setColorAt(0, AMBER);
-  scene.add(sedans, dolmuses, lamps);
+  scene.add(sedans, dolmuses, motos, lamps);
 
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const m = new THREE.Matrix4();
@@ -71,7 +81,7 @@ export function createTraffic(
   const zero = { x: 0, y: 0, z: 0 };
 
   const bodies = brain.cars.map((c) => {
-    const dims = c.kind === 'dolmus' ? DOLMUS : SEDAN;
+    const dims = c.kind === 'dolmus' ? DOLMUS : c.kind === 'moto' ? MOTO : SEDAN;
     const body = world.createRigidBody(
       RAPIER.RigidBodyDesc.kinematicPositionBased()
         .setTranslation(0, -50, 0)
@@ -91,7 +101,7 @@ export function createTraffic(
   });
   const shown = brain.cars.map(() => -1); // gen on screen, −1 = hidden
   const dynamic = brain.cars.map(() => false);
-  const meshOf = (c: TCar) => (c.kind === 'dolmus' ? dolmuses : sedans);
+  const meshOf = (c: TCar) => (c.kind === 'dolmus' ? dolmuses : c.kind === 'moto' ? motos : sedans);
   for (const c of brain.cars) meshOf(c).setMatrixAt(c.slot, hidden);
   for (let i = 0; i < pool * 4; i++) lamps.setMatrixAt(i, hidden);
 
@@ -124,6 +134,21 @@ export function createTraffic(
 
   let time = 0;
   const horns: { x: number; z: number }[] = [];
+  const samplePool: TrafficSample[] = brain.cars.map((c) => ({ x: 0, z: 0, vx: 0, vz: 0, heading: 0, halfL: c.halfL, halfW: c.halfW }));
+  const samples: TrafficSample[] = [];
+  function fillSamples() {
+    samples.length = 0;
+    for (const c of brain.cars) {
+      if (!c.active) continue;
+      const q = samplePool[c.id];
+      q.x = c.x;
+      q.z = c.z;
+      q.heading = c.heading;
+      q.vx = Math.sin(c.heading) * c.speed;
+      q.vz = Math.cos(c.heading) * c.speed;
+      samples.push(q);
+    }
+  }
 
   function sync() {
     const glow = worldMaterial.emissiveIntensity;
@@ -181,20 +206,29 @@ export function createTraffic(
 
       // Lamps: [front left, front right, rear left, rear right]; left of a car facing +Z is +X.
       const L = trafficLamps(c.kind, c.slot);
+      const F = L.front;
+      const R = L.rear;
       const left = blinkOn && (c.blink === 1 || c.blink === 3);
       const right = blinkOn && (c.blink === 2 || c.blink === 3);
       const g = 1 + glow * PER_GLOW;
       const tail = c.backT > 0 ? REVERSE_K * g : c.braking ? BRAKE_K * g : glow > 0.05 ? TAIL_K * g : 0;
       const rear = c.backT > 0 ? WHITE : RED;
-      lamp(i * 4, left, AMBER, AMBER_K * g, L.x, L.y, L.z);
-      lamp(i * 4 + 1, right, AMBER, AMBER_K * g, -L.x, L.y, L.z);
-      lamp(i * 4 + 2, left || tail > 0, left ? AMBER : rear, left ? AMBER_K * g : tail, L.x, L.y, -L.z);
-      lamp(i * 4 + 3, right || tail > 0, right ? AMBER : rear, right ? AMBER_K * g : tail, -L.x, L.y, -L.z);
+      if (F) {
+        lamp(i * 4, left, AMBER, AMBER_K * g, F.x, F.y, F.z);
+        lamp(i * 4 + 1, right, AMBER, AMBER_K * g, -F.x, F.y, F.z);
+      } else {
+        lamp(i * 4, false, AMBER, 0, 0, 0, 0);
+        lamp(i * 4 + 1, false, AMBER, 0, 0, 0, 0);
+      }
+      lamp(i * 4 + 2, left || tail > 0, left ? AMBER : rear, left ? AMBER_K * g : tail, R.x, R.y, R.z);
+      lamp(i * 4 + 3, right || tail > 0, right ? AMBER : rear, right ? AMBER_K * g : tail, -R.x, R.y, R.z);
     }
     sedans.instanceMatrix.needsUpdate = true;
     dolmuses.instanceMatrix.needsUpdate = true;
+    motos.instanceMatrix.needsUpdate = true;
     lamps.instanceMatrix.needsUpdate = true;
     lamps.instanceColor!.needsUpdate = true;
+    fillSamples();
   }
 
   return {
@@ -234,5 +268,7 @@ export function createTraffic(
       brain.reset(x, z);
       sync();
     },
+    setYields: brain.setYields,
+    samples: () => samples,
   };
 }

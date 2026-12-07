@@ -8,14 +8,23 @@ import { exitDir, setback } from './roadGraph';
 const LANE_FROM_EDGE = 3; // two-way lane centre = width/2 − 3: 2 m on 10 m streets, 3 m on avenues (clears parked cars)
 const BOX_PAD = 1; // junction paths start/end this far outside the cross streets' curb lines
 const ROUNDABOUT_DEGREE = 5; // no roundabout flag in the map: a node with ≥ 5 streets drives as one
-const CONFLICT_D = 2.6;
-const PATH_STEP = 1.5; // m // m: two junction paths closer than this somewhere conflict
+const CONFLICT_D = 2.6; // m: two junction paths closer than this somewhere conflict
+const UTURN_EDGE = 1.3; // m from the curb a U-turning car's centre stays
+export const UTURN_RUN = 5; // m a mid-block U-turn eases towards the right curb before swinging round
+const REJOIN_INTO = 6; // m
+const REJOIN_CURV = 1 / 3.5; // 1/m
+const SAMPLE = 1; // m: target spacing of path points (obstacle checks sample them, the tangent interpolates)
 export const CLASS_SPEED: Record<SpeedClass, number> = { alley: 6, street: 9, avenue: 12.5 }; // m/s cruise
 export const CLASS_RANK: Record<SpeedClass, number> = { alley: 0, street: 1, avenue: 2 };
 const TURN_COST = 1.5; // s per junction in route costs
 
-// pts: x y z triplets; raw1: index of the second control point (a roundabout path's merge onto the ring)
-export type Path = { key: string; inLane: number; pts: number[]; cum: number[]; len: number; raw1: number };
+// Paths are G1 curves (cubic Béziers sized by turn angle, ring arcs), so a car's heading never jumps.
+// pts: x y z triplets; tan: unit XZ tangent per point; curv: |curvature| per point (1/m, drives turn speeds);
+// raw1: point index where a roundabout path merges onto the ring; endS: a mid-block U-turn's s on the new lane.
+export type Path = {
+  key: string; inLane: number; pts: number[]; tan: number[]; curv: number[]; cum: number[]; len: number; raw1: number; endS: number;
+};
+type Builder = { pts: number[]; tan: number[] };
 
 export const laneId = (edge: number, dir: number) => edge * 2 + (dir > 0 ? 0 : 1);
 
@@ -33,15 +42,41 @@ export function createLanes(graph: RoadGraph) {
   const laneOff = (e: RoadEdge) => (e.oneWay ? (e.lanes === 2 ? e.width / 4 : 0) : Math.max(e.width / 2 - LANE_FROM_EDGE, 1));
   const curbOff = (e: RoadEdge) => e.width / 2 - 1.1;
 
+  // Per-vertex tangents (mean of the adjacent segments): interpolated along a segment they make the lane's
+  // direction and its offset curve continuous across the polyline's corners.
+  const vtan = edges.map((e) => {
+    const t = new Float64Array(e.pts.length * 2);
+    for (let i = 0; i < e.pts.length; i++) {
+      const [p, q] = [e.pts[Math.max(i - 1, 0)], e.pts[Math.min(i + 1, e.pts.length - 1)]];
+      const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+      t[i * 2] = (q[0] - p[0]) / l;
+      t[i * 2 + 1] = (q[2] - p[2]) / l;
+    }
+    return t;
+  });
+
   // Point `s` m along the lane, `off` m right of travel, and the travel direction there.
   const pt = { x: 0, y: 0, z: 0, dx: 0, dz: 0 };
   function lanePoint(e: RoadEdge, dir: number, s: number, off: number) {
-    const q = graph.sample(e.id, dir > 0 ? s / e.length : 1 - s / e.length, -dir * off);
-    pt.x = q.x;
-    pt.y = q.y;
-    pt.z = q.z;
-    pt.dx = dir * q.dirX;
-    pt.dz = dir * q.dirZ;
+    const { pts, cum } = e;
+    const sA = Math.min(Math.max(dir > 0 ? s : e.length - s, 0), e.length);
+    let i = 1;
+    while (i < pts.length - 1 && cum[i] < sA) i++;
+    const seg = cum[i] - cum[i - 1];
+    const k = seg > 0 ? Math.min(Math.max((sA - cum[i - 1]) / seg, 0), 1) : 0;
+    const T = vtan[e.id];
+    let tx = T[i * 2 - 2] + (T[i * 2] - T[i * 2 - 2]) * k;
+    let tz = T[i * 2 - 1] + (T[i * 2 + 1] - T[i * 2 - 1]) * k;
+    const l = Math.hypot(tx, tz) || 1;
+    tx /= l;
+    tz /= l;
+    const [p, q] = [pts[i - 1], pts[i]];
+    const left = -dir * off; // left of a→b is (tz, −tx)
+    pt.x = p[0] + (q[0] - p[0]) * k + tz * left;
+    pt.y = p[1] + (q[1] - p[1]) * k;
+    pt.z = p[2] + (q[2] - p[2]) * k - tx * left;
+    pt.dx = dir * tx;
+    pt.dz = dir * tz;
     return pt;
   }
 
@@ -57,20 +92,97 @@ export function createLanes(graph: RoadGraph) {
   }
 
   const cache = new Map<string, Path>();
-  function finish(key: string, inLane: number, raw: number[]): Path {
-    // At most PATH_STEP between points: obstacle checks sample the points.
-    const pts = raw.slice(0, 3);
-    let raw1 = 0;
-    for (let i = 3; i < raw.length; i += 3) {
-      const n = Math.max(1, Math.ceil(Math.hypot(raw[i] - raw[i - 3], raw[i + 2] - raw[i - 1]) / PATH_STEP));
-      for (let k = 1; k <= n; k++) for (let j = 0; j < 3; j++) pts.push(raw[i - 3 + j] + ((raw[i + j] - raw[i - 3 + j]) * k) / n);
-      if (i === 3) raw1 = pts.length / 3 - 1;
-    }
+  function finish(key: string, inLane: number, b: Builder, raw1 = 0, endS = 0): Path {
+    const { pts, tan } = b;
+    const n = pts.length / 3;
     const cum = [0];
-    for (let i = 3; i < pts.length; i += 3) cum.push(cum[cum.length - 1] + Math.hypot(pts[i] - pts[i - 3], pts[i + 2] - pts[i - 1]));
-    const p = { key, inLane, pts, cum, len: Math.max(cum[cum.length - 1], 0.5), raw1 };
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]));
+    // Turning angle between neighbouring tangents over the arc between them.
+    const curv: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const [i0, i1] = [Math.max(i - 1, 0), Math.min(i + 1, n - 1)];
+      const ds = cum[i1] - cum[i0];
+      const ang = Math.abs(Math.atan2(tan[i0 * 2] * tan[i1 * 2 + 1] - tan[i0 * 2 + 1] * tan[i1 * 2], tan[i0 * 2] * tan[i1 * 2] + tan[i0 * 2 + 1] * tan[i1 * 2 + 1]));
+      curv.push(ds > 1e-3 ? ang / ds : 0);
+    }
+    const p = { key, inLane, pts, tan, curv, cum, len: Math.max(cum[n - 1], 0.5), raw1, endS };
     cache.set(key, p);
     return p;
+  }
+
+  function push(b: Builder, x: number, y: number, z: number, dx: number, dz: number) {
+    const l = Math.hypot(dx, dz) || 1;
+    b.pts.push(x, y, z);
+    b.tan.push(dx / l, dz / l);
+  }
+
+  // Handle lengths for a cubic from (x0, z0) leaving along u to (x3, z3) arriving along v: where the two tangent
+  // lines meet ahead, a circular-arc fit through the corner; otherwise sized from the chord and the turn angle.
+  function handles(x0: number, z0: number, ux: number, uz: number, x3: number, z3: number, vx: number, vz: number): [number, number] {
+    const [dx, dz] = [x3 - x0, z3 - z0];
+    const chord = Math.hypot(dx, dz);
+    const phi = Math.acos(Math.min(Math.max(ux * vx + uz * vz, -1), 1));
+    const cross = ux * vz - uz * vx;
+    if (Math.abs(cross) > 0.05 && phi > 0.05) {
+      const k0 = (dx * vz - dz * vx) / cross;
+      const k3 = (ux * dz - uz * dx) / cross;
+      if (k0 > 0 && k3 > 0 && k0 < 3 * chord && k3 < 3 * chord) {
+        // A very short handle bunches the whole turn at that end: keep both at a fair share of the chord.
+        const c = ((4 / 3) * Math.tan(phi / 4)) / Math.tan(phi / 2);
+        return [Math.max(k0 * c, chord * 0.25), Math.max(k3 * c, chord * 0.25)];
+      }
+    }
+    const ph = Math.min(Math.max(phi, 0.05), 3);
+    const h = Math.max((chord * (4 / 3) * Math.tan(ph / 4)) / (2 * Math.sin(ph / 2)), 0.3);
+    return [h, h];
+  }
+
+  // Cubic Bézier sampled ~SAMPLE apart with exact tangents; y eases linearly. `skip`: the start point is already in b.
+  function bezier(
+    b: Builder, x0: number, y0: number, z0: number, ux: number, uz: number, x3: number, y3: number, z3: number, vx: number, vz: number,
+    skip: boolean, hs = handles(x0, z0, ux, uz, x3, z3, vx, vz),
+  ) {
+    const [h0, h3] = hs;
+    const [x1, z1, x2, z2] = [x0 + ux * h0, z0 + uz * h0, x3 - vx * h3, z3 - vz * h3];
+    const est = Math.hypot(x1 - x0, z1 - z0) + Math.hypot(x2 - x1, z2 - z1) + Math.hypot(x3 - x2, z3 - z2);
+    const n = Math.max(2, Math.ceil(est / SAMPLE));
+    for (let i = skip ? 1 : 0; i <= n; i++) {
+      const u = i / n;
+      const a = 1 - u;
+      push(
+        b,
+        a * a * a * x0 + 3 * a * a * u * x1 + 3 * a * u * u * x2 + u * u * u * x3,
+        y0 + (y3 - y0) * u,
+        a * a * a * z0 + 3 * a * a * u * z1 + 3 * a * u * u * z2 + u * u * u * z3,
+        3 * a * a * (x1 - x0) + 6 * a * u * (x2 - x1) + 3 * u * u * (x3 - x2),
+        3 * a * a * (z1 - z0) + 6 * a * u * (z2 - z1) + 3 * u * u * (z3 - z2),
+      );
+    }
+  }
+
+  // A wide 180° turn to the left from (x0, along u) to (x3, along −u): ease out towards the right curb over `run` m,
+  // swing round a half circle reaching `rc` m either side of the midline between the two lanes, ease into the far
+  // lane. rc = the lanes' half spacing gives the tightest plain half circle.
+  function uturn(b: Builder, x0: number, y0: number, z0: number, ux: number, uz: number, x3: number, y3: number, z3: number, rc: number, run: number) {
+    const [rx, rz] = [-uz, ux]; // right of travel
+    const q3 = (x3 - x0) * rx + (z3 - z0) * rz; // far lane's lateral (negative: on the left)
+    const a3 = (x3 - x0) * ux + (z3 - z0) * uz;
+    const mid = q3 / 2;
+    const r = Math.max(rc, Math.abs(mid));
+    const at = (a: number, q: number): [number, number] => [x0 + ux * a + rx * q, z0 + uz * a + rz * q];
+    const ym = (y0 + y3) / 2;
+    const [bx, bz] = at(run, mid + r);
+    bezier(b, x0, y0, z0, ux, uz, bx, ym, bz, ux, uz, false, [run * 0.45, run * 0.45]);
+    // Half circle round (run, mid): from its right side through the apex ahead to its left side.
+    const n = Math.max(4, Math.ceil((Math.PI * r) / SAMPLE));
+    for (let k = 1; k <= n; k++) {
+      const t = (Math.PI * k) / n;
+      const [x, z] = at(run + Math.sin(t) * r, mid + Math.cos(t) * r);
+      push(b, x, ym, z, ux * Math.cos(t) - rx * Math.sin(t), uz * Math.cos(t) - rz * Math.sin(t));
+    }
+    const [cx, cz] = at(run, mid - r);
+    const back = run - a3;
+    bezier(b, cx, ym, cz, -ux, -uz, x3, y3, z3, -ux, -uz, true, [back * 0.45, back * 0.45]);
   }
 
   // Path through the end node of lane (e, dir) into lane (next, nextDir).
@@ -84,8 +196,8 @@ export function createLanes(graph: RoadGraph) {
     const [x0, y0, z0, ux, uz] = [pt.x, pt.y, pt.z, pt.dx, pt.dz];
     lanePoint(ne, nextDir, sStart(ne, nextDir), laneOff(ne));
     const [x2, y2, z2, vx, vz] = [pt.x, pt.y, pt.z, pt.dx, pt.dz];
-    const pts: number[] = [];
-    if (roundabout[node.id] && next !== e.id) {
+    const b: Builder = { pts: [], tan: [] };
+    if (roundabout[node.id]) {
       // Circulate keeping the centre on the left (right-hand traffic), easing in and out of the ring.
       const R = Math.max(node.radius * 0.6, 4);
       const a0 = Math.atan2(z0 - node.z, x0 - node.x) - 0.35;
@@ -93,75 +205,58 @@ export function createLanes(graph: RoadGraph) {
       let sweep = a0 - a2;
       while (sweep < 0.3) sweep += Math.PI * 2;
       while (sweep > Math.PI * 2 + 0.3) sweep -= Math.PI * 2;
-      const n = Math.ceil(sweep / 0.3);
-      pts.push(x0, y0, z0);
-      for (let k = 0; k <= n; k++) {
-        const a = a0 - (sweep * k) / n;
-        pts.push(node.x + Math.cos(a) * R, node.y, node.z + Math.sin(a) * R);
+      // Travel along the ring runs with decreasing angle: tangent (sin a, −cos a).
+      const ring = (a: number): [number, number, number, number] => [node.x + Math.cos(a) * R, node.z + Math.sin(a) * R, Math.sin(a), -Math.cos(a)];
+      const [ex, ez, etx, etz] = ring(a0);
+      bezier(b, x0, y0, z0, ux, uz, ex, node.y, ez, etx, etz, false);
+      const raw1 = b.pts.length / 3 - 1;
+      const n = Math.max(2, Math.ceil((sweep * R) / SAMPLE));
+      for (let k = 1; k <= n; k++) {
+        const [x, z, tx, tz] = ring(a0 - (sweep * k) / n);
+        push(b, x, node.y, z, tx, tz);
       }
-      pts.push(x2, y2, z2);
-      return finish(key, laneId(e.id, dir), pts);
+      const [xx, xz, xtx, xtz] = ring(a2);
+      bezier(b, xx, node.y, xz, xtx, xtz, x2, y2, z2, vx, vz, true);
+      return finish(key, laneId(e.id, dir), b, raw1);
     }
-    let x1: number;
-    let z1: number;
-    const cross = ux * vz - uz * vx;
-    const k = ((x2 - x0) * vz - (z2 - z0) * vx) / cross;
     if (next === e.id) {
-      // Dead-end U-turn: swing past the node centre so it has some radius.
-      const reach = 2 * back[e.id][dir > 0 ? 1 : 0] + 2;
-      [x1, z1] = [node.x + ux * reach, node.z + uz * reach];
-    } else if (ux * vx + uz * vz > 0.5 || !(k > 0 && k < 3 * Math.hypot(x2 - x0, z2 - z0))) {
-      [x1, z1] = [(x0 + x2) / 2, (z0 + z2) / 2];
-    } else {
-      [x1, z1] = [x0 + ux * k, z0 + uz * k];
-    }
-    const N = 10;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const [a, b, c] = [(1 - u) * (1 - u), 2 * (1 - u) * u, u * u];
-      pts.push(a * x0 + b * x1 + c * x2, y0 + (y2 - y0) * u, a * z0 + b * z1 + c * z2);
-    }
-    return finish(key, laneId(e.id, dir), pts);
+      // Dead-end U-turn: swing out over the node, using the street's width.
+      uturn(b, x0, y0, z0, ux, uz, x2, y2, z2, e.width / 2 - UTURN_EDGE, UTURN_RUN);
+    } else bezier(b, x0, y0, z0, ux, uz, x2, y2, z2, vx, vz, false);
+    return finish(key, laneId(e.id, dir), b);
   }
 
   // Mid-block U-turn from s on lane (e, dir) into the opposite lane; ends at s' = length − s on (e, −dir).
   function uturnPath(e: RoadEdge, dir: number, s: number): Path {
     const l = laneOff(e);
-    const R = 4.5;
-    const ctrl = [
-      [s, l], [s + R, l], [s + R, -l], [s, -l],
-    ];
-    const P = ctrl.map(([ss, off]) => {
-      lanePoint(e, dir, Math.min(ss, e.length), off);
-      return [pt.x, pt.y, pt.z];
-    });
-    const pts: number[] = [];
-    const N = 12;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const w = [(1 - u) ** 3, 3 * (1 - u) ** 2 * u, 3 * (1 - u) * u * u, u ** 3];
-      for (let c = 0; c < 3; c++) pts.push(w[0] * P[0][c] + w[1] * P[1][c] + w[2] * P[2][c] + w[3] * P[3][c]);
-    }
+    lanePoint(e, dir, s, l);
+    const [x0, y0, z0, ux, uz] = [pt.x, pt.y, pt.z, pt.dx, pt.dz];
+    lanePoint(e, dir, s, -l);
+    const b: Builder = { pts: [], tan: [] };
+    uturn(b, x0, y0, z0, ux, uz, pt.x, pt.y, pt.z, e.width / 2 - UTURN_EDGE, UTURN_RUN);
     const key = `u${laneId(e.id, dir)}@${s.toFixed(1)}`;
-    const p = finish(key, -1, pts);
+    const p = finish(key, -1, b, 0, e.length - s);
     cache.delete(key); // one-off
     return p;
   }
 
   // From a free pose (after a knock) onto lane (e, dir) at its start, leaving along `heading`.
+  // It ends REJOIN_INTO m into the lane (endS) so a car standing close to the lane start still gets a gentle curve.
   function rejoinPath(x: number, y: number, z: number, heading: number, e: RoadEdge, dir: number): Path {
-    const q = lanePoint(e, dir, sStart(e, dir), laneOff(e));
-    const [x3, y3, z3, dx, dz] = [q.x, q.y, q.z, q.dx, q.dz];
-    const k = Math.hypot(x3 - x, z3 - z) / 3;
-    const P = [[x, z], [x + Math.sin(heading) * k, z + Math.cos(heading) * k], [x3 - dx * k, z3 - dz * k], [x3, z3]];
-    const pts: number[] = [];
-    const N = 10;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const w = [(1 - u) ** 3, 3 * (1 - u) ** 2 * u, 3 * (1 - u) * u * u, u ** 3];
-      pts.push(w[0] * P[0][0] + w[1] * P[1][0] + w[2] * P[2][0] + w[3] * P[3][0], y + (y3 - y) * u, w[0] * P[0][1] + w[1] * P[1][1] + w[2] * P[2][1] + w[3] * P[3][1]);
+    const [hx, hz] = [Math.sin(heading), Math.cos(heading)];
+    let p: Path;
+    // Too tight a curve (it stands close to the lane start or across it): aim further down the lane.
+    for (let into = REJOIN_INTO; ; into += REJOIN_INTO) {
+      const endS = Math.max(Math.min(sStart(e, dir) + into, sEnd(e, dir)), sStart(e, dir));
+      const q = lanePoint(e, dir, endS, laneOff(e));
+      const b: Builder = { pts: [], tan: [] };
+      // Long handles: it pulls away along its own heading and lines up well before the lane, like a driver would.
+      const [h0, h3] = handles(x, z, hx, hz, q.x, q.z, q.dx, q.dz);
+      const chord = Math.hypot(q.x - x, q.z - z);
+      bezier(b, x, y, z, hx, hz, q.x, q.y, q.z, q.dx, q.dz, false, [Math.max(h0, chord * 0.5), Math.max(h3, chord * 0.5)]);
+      p = finish('rejoin', -1, b, 0, endS);
+      if (Math.max(...p.curv) < REJOIN_CURV || into >= 4 * REJOIN_INTO || endS >= sEnd(e, dir)) break;
     }
-    const p = finish('rejoin', -1, pts);
     cache.delete('rejoin');
     return p;
   }
@@ -186,7 +281,7 @@ export function createLanes(graph: RoadGraph) {
     return c;
   }
 
-  // Position `d` m along a path, written to `pt` (dx/dz: unit travel direction).
+  // Position `d` m along a path, written to `pt` (dx/dz: unit tangent, interpolated between the points').
   function pathPoint(p: Path, d: number) {
     const { pts, cum } = p;
     let i = 1;
@@ -197,9 +292,12 @@ export function createLanes(graph: RoadGraph) {
     pt.x = pts[a] + (pts[b] - pts[a]) * k;
     pt.y = pts[a + 1] + (pts[b + 1] - pts[a + 1]) * k;
     pt.z = pts[a + 2] + (pts[b + 2] - pts[a + 2]) * k;
-    const l = Math.hypot(pts[b] - pts[a], pts[b + 2] - pts[a + 2]) || 1;
-    pt.dx = (pts[b] - pts[a]) / l;
-    pt.dz = (pts[b + 2] - pts[a + 2]) / l;
+    const t = p.tan;
+    const tx = t[i * 2 - 2] + (t[i * 2] - t[i * 2 - 2]) * k;
+    const tz = t[i * 2 - 1] + (t[i * 2 + 1] - t[i * 2 - 1]) * k;
+    const l = Math.hypot(tx, tz) || 1;
+    pt.dx = tx / l;
+    pt.dz = tz / l;
     return pt;
   }
 

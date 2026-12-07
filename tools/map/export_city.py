@@ -197,6 +197,15 @@ for i, o in enumerate(P_objs):
     places.append({"edge": int(prop(o, "edge", -1)), "t": round(float(prop(o, "t", 0.5)), 4),
                    "side": int(prop(o, "side", 1)), "kind": str(prop(o, "kind", "home")), "shop": shop,
                    "name": {"en": str(prop(o, "name_en", "")), "tr": str(prop(o, "name_tr", ""))}})
+# storefront anchors (dress_city.py): ground-front-left of the place's frontage, along / outward unit vectors,
+# frontage length, kind (shop | shed | home) and the door centre along it -> signs.ts name boards
+fronts = json.loads(sc.get("storefronts", "{}"))
+for k, f in fronts.items():
+    ux, uy = f["u"]
+    places[int(k)]["front"] = {"o": game(f["o"]), "u": [r3(ux), 0.0, r3(-uy)], "n": [r3(uy), 0.0, r3(ux)],
+                               "w": f["w"], "kind": f["kind"], "door": f["door"]}
+    if f.get("side"):
+        places[int(k)]["front"]["side"] = f["side"]
 traps = []
 for i, o in enumerate(T_objs):
     kinds = [k.strip() for k in str(prop(o, "kinds", "")).split(",")]
@@ -560,8 +569,9 @@ def export_layout(path):
     from mathutils import Vector
     mods, index, inst, by_name, lod_chk = [], {}, [], {}, {}
     objs = list(bpy.data.collections["DRESSING"].objects)
-    if "DRESSING_LOD" in bpy.data.collections:
-        objs += list(bpy.data.collections["DRESSING_LOD"].objects)
+    for extra in ("DRESSING_MID", "DRESSING_LOD"):   # excluded from renders, still in the game layout
+        if extra in bpy.data.collections:
+            objs += list(bpy.data.collections[extra].objects)
     for o in sorted(objs, key=lambda o: o.name):
         if o.instance_type != "COLLECTION" or not o.instance_collection:
             continue
@@ -586,6 +596,8 @@ def export_layout(path):
             rec["d"] = str(o["d"])
         if "b" in o:
             rec["b"] = int(o["b"])
+        if "k" in o:   # stays in the mid LOD tier (cityMap.ts)
+            rec["k"] = 1
         by_name[o.name] = len(inst)
         inst.append(rec)
     out = {"version": 1, "modules": mods, "instances": inst}

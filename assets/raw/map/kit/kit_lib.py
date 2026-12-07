@@ -412,7 +412,7 @@ K2 = {  # x, y, w, h px; tiles marked in K2_TILE repeat every K2_TILE[name] metr
     "poster_0": (1808, 256, 96, 128), "poster_1": (1936, 256, 96, 128), "poster_2": (1808, 384, 96, 128),
     "poster_3": (1936, 384, 96, 128), "lod_up_a": (1024, 512, 512, 256), "lod_up_b": (1536, 512, 512, 256),
     "lod_gf_a": (1024, 768, 512, 128), "lod_gf_b": (1536, 768, 512, 128), "carpets": (1024, 896, 512, 128),
-    "bags": (1536, 896, 256, 128), "lamps": (1792, 896, 256, 128),
+    "bags": (1536, 896, 256, 128), "lamps": (1792, 896, 256, 128), "durak": (896, 832, 128, 192),
 }
 K2_TILE = {"corr_blue": 2.0, "corr_rust": 2.0, "corr_galv": 2.0, "corr_green": 2.0, "chainlink": 1.0}
 

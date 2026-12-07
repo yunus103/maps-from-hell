@@ -586,7 +586,12 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '👋🥙⬆️',
   },
-  ftue_2: {
+  ftue_2_left: {
+    text: t("Great, you're a natural. Uhh… turn… left. Yes. Left.", 'Harika, doğuştan yeteneklisin. Şey… sola… dön. Evet. Sola.'),
+    mood: 'neutral',
+    emoji: '👍🤔⬅️',
+  },
+  ftue_2_right: {
     text: t("Great, you're a natural. Uhh… turn… right. Yes. Right.", 'Harika, doğuştan yeteneklisin. Şey… sağa… dön. Evet. Sağa.'),
     mood: 'neutral',
     emoji: '👍🤔➡️',

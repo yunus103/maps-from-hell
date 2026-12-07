@@ -55,20 +55,25 @@ def satfn(d):  # near shore pushed more saturated
 # ---- far ribbons: low rolling hills topped with city massing, a few small distant mosques
 far = []
 lights = Layer("skyline_lights", 1000, 0.0)
-for name, r, t, base, amp, seed, col, nm in (("sky_L0c_hills", 1300, 0.80, 88, 36, 5, 0x8aa0c4, 1),
-                                             ("sky_L0b_hills", 1140, 0.70, 74, 34, 7, 0x7f98bc, 2),
-                                             ("sky_L0_hills", 1000, 0.60, 60, 30, 11, 0x7690b6, 3)):
+# four haze bands, near to far: each a dense irregular roofline along its ridge with domes and minarets, the colour
+# stepping from dusty violet toward the warm horizon haze (aerial perspective baked in; the game adds a little more)
+BANDS = (("sky_L0e_hills", 1480, 0.66, 104, 36, 3, 0xcdbfc2, 5, (-64, -30, 4, 38, 70)),
+         ("sky_L0c_hills", 1320, 0.54, 92, 34, 5, 0xbcaebb, 4, (-58, -12, 21, 47, 66)),
+         ("sky_L0b_hills", 1160, 0.42, 78, 32, 7, 0xa59bb2, 3, (-44, -3, 30, 58)),
+         ("sky_L0_hills", 1000, 0.30, 62, 30, 11, 0x8c88a6, 2, (-31, 9, 36, 52)))
+for name, r, t, base, amp, seed, col, nm, mdeg in BANDS:
     L = Layer(name, r, t)
     L.base = col
     s1 = arc(r, 76)
     f = make_hill(base, amp, seed, -s1, s1, freq=(0.0016, 0.006))
     hill_strip(L, f, -s1, s1, (col, col), seed=seed, flat=True)
-    if nm > 1:
-        S3.massing(L, lights, f, -s1, s1, random.Random(nm), hmax=18, sc=1.1)
-        rg_ = random.Random(nm + 10)
-        for deg, k_, mins in ((-31, 0.8, [(-24, 38)]), (33, 0.75, [(26, 40)]), (52, 0.85, [(-22, 36), (22, 46)])):
-            sm = arc(r, deg) + rg_.uniform(-80, 80)
-            S3.mini_mosque(L, sm, f(sm) - 2, k_ * (1.15 if nm == 3 else 1.0), mins)
+    S3.massing(L, lights, f, -s1, s1, random.Random(nm), hmax=22, sc=1.15)
+    rg_ = random.Random(nm + 10)
+    for deg in mdeg:
+        sm = arc(r, deg) + rg_.uniform(-60, 60)
+        k_ = (r / 1000.0) * rg_.uniform(0.7, 1.0)
+        mins = rg_.choice(([(-24, 38)], [(-22, 36), (22, 46)], [(-26, 40), (26, 40)], [(24, 34)]))
+        S3.mini_mosque(L, sm, f(sm) - 2, k_, mins)
     far.append(L)
 sky_objs = [Lx.build() for Lx in far]
 lights_obj = lights.build(lights=True)
@@ -129,14 +134,14 @@ gL = gc.L
 gtp = lambda u: smooth(0, 120, u) * smooth(0, 160, gL - u)
 gvmax = lambda u: 200 * gtp(u)
 gland = S3.Land(gc, gvmax, lambda u, v: 1.5 + 60 * math.sin(math.pi * min(1.0, v / (gvmax(u) + 1.0) * 0.92)) ** 0.8 * gtp(u) ** 0.6 * (0.75 + 0.25 * math.sin(u * 0.025)))
-gland.add_pad(140, 100, 24)
+gland.add_pad(140, 100, 12)
 gland.build(mp, S3.terrain_color)
 x, y, yaw = gc.world(140, 100)
 mp.frame(0, 0, x, y, yaw, 1.3, gland.h(140, 100))
 S3.galata3d(mp, 0.0)
-gplaced = S3.city(mp, ml, gland, random.Random(41), 8, gL - 8, 4, 200, [(140, 100, 40)], dens=0.95, per=(2, 4),
+gplaced = S3.city(mp, ml, gland, random.Random(41), 8, gL - 8, 4, 200, [(140, 100, 15)], dens=1.1, per=(2, 4),
                   step_u=(34, 50), step_v=(28, 40))
-S3.trees(mp, gland, rg, gplaced, 16, gL - 16, 14, [(140, 100, 40)])
+S3.trees(mp, gland, rg, gplaced, 16, gL - 16, 22, [(140, 100, 15)])
 
 # -- near Asian shore on the left: yali row on the quay, terraces and clusters behind
 lpts = [(-390 * math.sin(ANG(a)), 390 * math.cos(ANG(a))) for a in range(66, 2, -3)]

@@ -5,7 +5,7 @@
   "speakers": {
     "yoldas": { "voice": "mBUB5zYuPwfVE6DTcEjf", "name": "Eda Atlas", "role": "YOLDAŞ (persona a): bright corporate commercial voice", "stability": 0.5, "similarity": 0.75, "moodTags": true },
     "yoldas_b": { "voice": "IuRRIAcbQK5AQk1XevPj", "name": "Doga - Upbeat and Rich", "role": "YOLDAŞ persona b (Merge Update): upbeat broadcast male", "stability": 0.5, "similarity": 0.75, "moodTags": true },
-    "teyze": { "voice": "gyxPK6bLXQAkBSCeAKvk", "name": "Sultan - Theatrical", "role": "Ayşe Teyze", "stability": 0.35, "similarity": 0.75 },
+    "teyze": { "voice": "qLdPxFtPuffoxx5gieBJ", "name": "Sibel Malkoç", "role": "Ayşe Teyze", "stability": 0.35, "similarity": 0.75 },
     "abi": { "voice": "rSuyucEH95GpZEfLV0AM", "name": "Can Seçkin - Breathy and Deep", "role": "Emre Abi", "stability": 0.45, "similarity": 0.75 },
     "plaza": { "voice": "qiYSibuYxMVcoiWBNsky", "name": "Veyzel - Energetic", "role": "Plazacı Kerem", "stability": 0.45, "similarity": 0.75 },
     "grandpa": { "voice": "QAABwpMjK3YR9pYW5FDO", "name": "Recep Sağlık - Mature, Deep", "role": "Nuri Dede", "stability": 0.5, "similarity": 0.75 },

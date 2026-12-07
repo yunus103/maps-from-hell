@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { activeVehicle } from './game/vehicles';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
 export const CAR_DIMS = { L: 4.5, W: 1.85, H: 0.72, cabL: 2.1, cabH: 0.62, cabZ: -0.25, wheelR: 0.38 };
@@ -23,6 +25,7 @@ export const WHEEL_LAYOUT = [
 ];
 
 export const modelParams = { paint: '#5a9be8' };
+const PAINT_SHADING = 0.5; // 0: flat paint colour, 1: full baked vertex shading
 
 const GLASS = 0x2b3350;
 const DARK = 0x22202b;
@@ -34,33 +37,79 @@ const PAINT = 0xffffff;
 const PAINT_SHADE = 0x999999;
 
 export type Livery = 'courier' | 'taxi' | 'yoldas';
+export type Socket = 'mirror' | 'rear' | 'roof' | 'horn';
 
 export type CarModel = {
-  group: THREE.Group;
+  group: THREE.Group; // car.ts drives its transform (and its scale, for placeholder vehicles)
+  body: THREE.Group; // everything visual; tilted for the moto's lean
   wheels: { pivot: THREE.Group; spin: THREE.Object3D }[];
   paint: THREE.MeshStandardMaterial;
   livery: Livery;
+  root: THREE.Object3D | null; // the GLB clone or the code-built fallback
+  file: string | null; // GLB under models/vehicles/ that `root` came from; null = code-built fallback
+  want: string | null; // GLB asked for, possibly still loading
+  leans: boolean; // two-wheeler: garageLook leans `body` into corners
+  respray: boolean; // a bought paint: the courier livery's odd-coloured door goes too
+  dims: ModelDims;
 };
 
-// The hero sedan (assets/raw/car/build_sedan.py). Until it arrives, or if it fails, cars show the code-built
-// box sedan below and swap in place once it loads; awaiting this before creating the car avoids the swap.
-let sedan: THREE.Group | null = null;
-export const carModelReady: Promise<void> = new GLTFLoader()
-  .loadAsync(`${import.meta.env.BASE_URL}models/car/sedan.glb`)
-  .then(
-    (gltf) => void (sedan = gltf.scene),
-    (err) => console.warn('sedan.glb failed to load; keeping the code-built car', err),
-  );
-
-const LIVERIES: Record<Livery, { paint: string; oddDoor: boolean; show: string[] }> = {
-  courier: { paint: '#5a9be8', oddDoor: true, show: ['courier_box', 'sticker'] },
-  taxi: { paint: '#e2b231', oddDoor: false, show: ['taxi_sign', 'taxi_checker'] },
-  yoldas: { paint: '#2a9d8f', oddDoor: false, show: ['courier_box', 'yoldas_band'] },
+// Measured from the shown model, in model space (before the group's placeholder scale), for effects that sit on it.
+export type ModelDims = {
+  bounds: THREE.Box3; // body without wheels, livery parts or passenger
+  wheelR: number[]; // visual wheel radius per physics wheel (WHEEL_LAYOUT order)
+  hood: { y: number; z0: number; z1: number } | null; // flat paint panel ahead of the windscreen; null on a moto
 };
-const LIVERY_PARTS = ['courier_box', 'sticker', 'taxi_sign', 'taxi_checker', 'yoldas_band'];
-const WHEEL_INSET = 0.04; // GLB wheel sits a little inside the layout x so it tucks under the body
-// Unlit lenses, as on the code-built car.
-const LENS: Record<string, number> = { head: 0xf2e6c0, tail: 0xd8323f, amber: 0xe8902e, taxi_sign: 0xf2d24a };
+
+// The code-built car's measurements.
+const FALLBACK_DIMS: ModelDims = {
+  bounds: new THREE.Box3(new THREE.Vector3(-W / 2, SKIRT_Y, -L / 2), new THREE.Vector3(W / 2, Y0 + H + cabH, L / 2)),
+  wheelR: [wheelR, wheelR, wheelR, wheelR],
+  hood: { y: Y0 + H, z0: 0.9, z1: L / 2 },
+};
+
+// Player vehicle GLBs (assets/raw/vehicles/build_*.py, Draco). The sedan doubles as the placeholder for vehicles
+// without a model yet. Until it arrives, or if it fails, cars show the code-built box sedan below.
+export const DEFAULT_MODEL = 'sedan.glb';
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`));
+const loading = new Map<string, Promise<void>>();
+const loaded = new Map<string, THREE.Group | null>(); // null = failed
+export function loadVehicleModel(file: string): Promise<void> {
+  let p = loading.get(file);
+  if (!p) {
+    p = loader.loadAsync(`${import.meta.env.BASE_URL}models/vehicles/${file}`).then(
+      (gltf) => void loaded.set(file, gltf.scene),
+      (err) => {
+        loaded.set(file, null);
+        console.warn(`${file} failed to load`, err);
+      },
+    );
+    loading.set(file, p);
+  }
+  return p;
+}
+// The placeholder plus the vehicle the save starts in, so the first frame already shows the right one.
+const startModel = activeVehicle().model;
+export const carModelReady: Promise<void> = Promise.all([
+  loadVehicleModel(DEFAULT_MODEL),
+  startModel ? loadVehicleModel(startModel) : undefined,
+]).then(() => undefined);
+
+const LIVERIES: Record<Livery, { paint: string; show: string[] }> = {
+  courier: { paint: '#5a9be8', show: ['courier_box', 'roof_rack', 'sticker', 'door_alt'] },
+  taxi: { paint: '#e2b231', show: ['taxi_sign', 'taxi_checker'] },
+  yoldas: { paint: '#2a9d8f', show: ['courier_box', 'roof_rack', 'yoldas_band'] },
+};
+const LIVERY_PARTS = ['courier_box', 'roof_rack', 'sticker', 'taxi_sign', 'taxi_checker', 'yoldas_band', 'door_alt'];
+// Livery parts that share the roof socket: a roof cosmetic replaces them.
+const ROOF_PARTS = ['courier_box', 'taxi_sign'];
+// GLB wheel nodes per physics wheel (WHEEL_LAYOUT order); a two-wheeler's right-side slots stay empty.
+const WHEEL_NODES = [['wheel_FL', 'wheel_F'], ['wheel_FR'], ['wheel_RL', 'wheel_R'], ['wheel_RR']];
+// Unlit lenses shared by every vehicle, named as lighting.ts expects ('head', 'tail'): it caches them once and
+// scales their colour for night glow and braking.
+const LENS: Record<string, THREE.MeshBasicMaterial> = {
+  lens_front: new THREE.MeshBasicMaterial({ name: 'head', color: 0xf2e6c0 }),
+  lens_rear: new THREE.MeshBasicMaterial({ name: 'tail', color: 0xd8323f }),
+};
 
 function tint(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const c = new THREE.Color(color);
@@ -113,8 +162,9 @@ function lowerBody(): THREE.BufferGeometry[] {
   return parts;
 }
 
-// Code-built box sedan; returns the meshes to drop when the GLB swaps in.
-function buildFallback(group: THREE.Group, paint: THREE.MeshStandardMaterial) {
+// Code-built box sedan, wheels included; replaced by the GLB once it loads.
+function buildFallback(model: CarModel) {
+  const { paint } = model;
   const pillarZ = cabZ + cabL * 0.36 * 0.72;
   const paintGeo = mergeGeometries([
     ...lowerBody(),
@@ -146,92 +196,150 @@ function buildFallback(group: THREE.Group, paint: THREE.MeshStandardMaterial) {
     m.castShadow = true;
     m.receiveShadow = true;
   }
-  const lampMesh = new THREE.Mesh(lampGeo, lamps);
-  group.add(body, trimMesh, lampMesh);
-  return [body, trimMesh, lampMesh];
+  const root = new THREE.Group();
+  root.add(body, trimMesh, new THREE.Mesh(lampGeo, lamps));
+  model.body.add(root);
+  model.root = root;
+
+  const wheelGeo = wheelGeometry();
+  const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  model.wheels.forEach(({ pivot, spin }, i) => {
+    pivot.position.set(WHEEL_LAYOUT[i].x, wheelR, WHEEL_LAYOUT[i].z);
+    const tyre = new THREE.Mesh(wheelGeo, wheelMat);
+    tyre.castShadow = true;
+    spin.add(tyre);
+  });
 }
 
 export function createCarModel(): CarModel {
   const group = new THREE.Group();
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, color: modelParams.paint });
-  const wheelGeo = wheelGeometry();
-  const wheelMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
-  const wheels = WHEEL_LAYOUT.map(({ x, z }) => {
+  const body = new THREE.Group();
+  group.add(body);
+  // Light clearcoat: a second, sharper highlight that reads as lacquer. One material per car, so the extra shader
+  // cost stays small.
+  const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.36, clearcoat: 0.25, clearcoatRoughness: 0.2, color: modelParams.paint });
+  // The baked vertex colour (AO × height gradient) only shades the paint halfway: at full strength it stacked on
+  // the scene's own shading and N8AO, and light paints read dull and dark in the chase view.
+  paint.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, ${PAINT_SHADING.toFixed(2)});`);
+  };
+  const wheels = WHEEL_LAYOUT.map(() => {
     const pivot = new THREE.Group();
-    pivot.position.set(x, wheelR, z);
-    const spin = new THREE.Mesh(wheelGeo, wheelMat);
-    spin.castShadow = true;
+    const spin = new THREE.Group();
     pivot.add(spin);
-    group.add(pivot);
-    return { pivot, spin: spin as THREE.Object3D };
+    body.add(pivot);
+    return { pivot, spin };
   });
-  const model: CarModel = { group, wheels, paint, livery: 'courier' };
-  if (sedan) useSedan(model, sedan);
-  else {
-    const fallback = buildFallback(group, paint);
-    carModelReady.then(() => {
-      if (!sedan) return;
-      group.remove(...fallback);
-      useSedan(model, sedan);
-    });
-  }
+  const model: CarModel = { group, body, wheels, paint, livery: 'courier', root: null, file: null, want: null, leans: false, respray: false, dims: FALLBACK_DIMS };
+  if (!loaded.get(DEFAULT_MODEL)) buildFallback(model);
+  setVehicleModel(model, DEFAULT_MODEL);
   return model;
 }
 
-// Clones the GLB into the model: shared paint, transparent glass, unlit lenses, wheels moved into the pivots.
-function useSedan(model: CarModel, template: THREE.Group) {
-  const { group, paint } = model;
+// Shows `file` (models/vehicles/) on the model, loading it first if needed; a model that failed to load shows the
+// placeholder sedan. Cosmetics move over to the new model's sockets.
+export function setVehicleModel(model: CarModel, file: string) {
+  model.want = file;
+  if (model.file === file) return;
+  const template = loaded.get(file);
+  if (template === undefined) {
+    void loadVehicleModel(file).then(() => model.want === file && setVehicleModel(model, file));
+    return;
+  }
+  const t = template ?? loaded.get(DEFAULT_MODEL);
+  if (t) useModel(model, file, t);
+}
+
+const sharedMats = new Map<THREE.Material, THREE.Material>();
+function swapMaterial(m: THREE.Material, paint: THREE.Material): THREE.Material {
+  if (m.name === 'paint') return paint; // keeps vertex colours: AO/brightness × the paint colour
+  // Anything else keeps the GLB's map (baked atlas) and vertex colours (AO on top), both set by GLTFLoader.
+  if (m.name in LENS) return LENS[m.name];
+  let out = sharedMats.get(m);
+  if (!out) {
+    out = m.clone();
+    if (m.name === 'glass') Object.assign(out, { transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
+    else (out as THREE.MeshStandardMaterial).metalness = 0; // no env map in the scene: metal would render near black
+    sharedMats.set(m, out);
+  }
+  return out;
+}
+
+// Clones the GLB into the model: shared paint, transparent glass, unlit lenses, wheel nodes moved into the pivots.
+function useModel(model: CarModel, file: string, template: THREE.Group) {
   const root = template.clone(true);
-  paint.vertexColors = false;
-  paint.needsUpdate = true;
-  const materials = new Map<string, THREE.Material>();
-  const swap = (m: THREE.Material): THREE.Material => {
-    if (m.name === 'paint') return paint;
-    let out = materials.get(m.name);
-    if (!out) {
-      if (m.name in LENS) out = new THREE.MeshBasicMaterial({ color: LENS[m.name] });
-      else if (m.name === 'glass') {
-        out = (m as THREE.MeshStandardMaterial).clone();
-        Object.assign(out, { transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
-      } else {
-        out = m.clone();
-        (out as THREE.MeshStandardMaterial).metalness = 0; // no env map in the scene: metal would render near black
-      }
-      out.name = m.name;
-      materials.set(m.name, out);
-    }
-    return out;
-  };
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    const m = swap(o.material);
-    o.material = m;
-    o.castShadow = m.name !== 'glass';
+    o.material = swapMaterial(o.material, model.paint);
+    o.castShadow = o.material.name !== 'glass';
     o.receiveShadow = true;
-    if (m.name === 'door_alt') o.userData.oddDoor = m; // setLivery swaps it for paint and back
   });
-  root.getObjectByName('passenger')!.visible = false;
+  model.leans = !root.getObjectByName('wheel_FR');
+  model.dims = measure(root, model.leans);
+  const passenger = root.getObjectByName('passenger');
+  if (passenger) passenger.visible = false;
 
-  const wheel = root.getObjectByName('wheel')!;
-  for (const name of ['wheel', 'wheel_preview_0', 'wheel_preview_1', 'wheel_preview_2']) root.getObjectByName(name)?.removeFromParent();
-  wheel.position.set(0, 0, 0);
-  model.wheels.forEach((w, i) => {
-    const side = Math.sign(WHEEL_LAYOUT[i].x);
-    const spin = new THREE.Group();
-    const tyre = wheel.clone();
-    tyre.position.x = -side * WHEEL_INSET;
-    if (side < 0) tyre.rotation.y = Math.PI; // hubcap faces outward
-    spin.add(tyre);
-    w.pivot.remove(w.spin);
-    w.pivot.add(spin);
-    w.spin = spin;
+  // Physics puts each pivot at a hub of the sedan's wheel radius; a smaller wheel hangs lower in its spin group so
+  // it still touches the ground. Wheel nodes carry their hub position and no rotation.
+  model.wheels.forEach(({ pivot, spin }, i) => {
+    spin.clear();
+    const node = WHEEL_NODES[i].map((n) => root.getObjectByName(n)).find((n) => n);
+    if (!node) return;
+    node.removeFromParent();
+    pivot.position.copy(node.position);
+    spin.position.y = node.position.y - wheelR;
+    node.position.set(0, 0, 0);
+    spin.add(node);
   });
 
-  group.add(root);
+  const cosmetics: THREE.Object3D[] = [];
+  model.body.traverse((o) => o.name.startsWith('cosmetic-') && cosmetics.push(o));
+  if (model.root) model.body.remove(model.root);
+  model.body.add(root);
+  model.root = root;
+  model.file = file;
+  model.body.rotation.set(0, 0, 0);
+  for (const c of cosmetics) socketOf(model, c.userData.socket).add(c);
   showLiveryParts(model);
 }
 
-// Material/visibility swap only; the code-built fallback just takes the paint colour.
+const NOT_BODY = [...LIVERY_PARTS, 'passenger'];
+const _v = new THREE.Vector3();
+const _box = new THREE.Box3();
+function measure(root: THREE.Object3D, leans: boolean): ModelDims {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3();
+  const meshes: THREE.Mesh[] = [];
+  const skip = (o: THREE.Object3D | null): boolean => !!o && (NOT_BODY.includes(o.name) || o.name.startsWith('wheel_') || skip(o.parent));
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || skip(o)) return;
+    o.geometry.computeBoundingBox();
+    bounds.union(_box.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld));
+    meshes.push(o);
+  });
+  // Hood: the highest paint near the centre line between 45% and 85% of the way to the nose.
+  let hood: ModelDims['hood'] = null;
+  if (!leans) {
+    const z0 = bounds.max.z * 0.45;
+    const z1 = bounds.max.z * 0.85;
+    let y = -Infinity;
+    for (const m of meshes) {
+      if ((m.material as THREE.Material).name !== 'paint') continue;
+      const pos = m.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        _v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+        if (_v.z > z0 && _v.z < z1 && Math.abs(_v.x) < 0.35) y = Math.max(y, _v.y);
+      }
+    }
+    if (y > -Infinity) hood = { y, z0, z1 };
+  }
+  const radii = WHEEL_NODES.map((names) => names.map((n) => root.getObjectByName(n)).find((n) => n)?.position.y ?? wheelR);
+  return { bounds, wheelR: radii, hood };
+}
+
+export const socketOf = (model: CarModel, s: Socket): THREE.Object3D => model.root?.getObjectByName(`socket_${s}`) ?? model.body;
+
+// Visibility of the livery parts plus the paint colour; the code-built fallback just takes the paint.
 export function setLivery(model: CarModel, livery: Livery) {
   const l = LIVERIES[livery];
   model.livery = livery;
@@ -241,37 +349,34 @@ export function setLivery(model: CarModel, livery: Livery) {
 }
 
 function showLiveryParts(model: CarModel) {
-  const l = LIVERIES[model.livery];
+  const show = LIVERIES[model.livery].show;
+  const load = model.body.getObjectByName('cosmetic-load');
+  const roofItem = model.body.getObjectByName('cosmetic-roof');
+  if (roofItem) roofItem.visible = !load;
+  const roofTaken = !!(roofItem || load);
   for (const name of LIVERY_PARTS) {
-    const part = model.group.getObjectByName(name);
-    if (part) part.visible = l.show.includes(name);
+    const part = model.root?.getObjectByName(name);
+    const hidden = (roofTaken && ROOF_PARTS.includes(name)) || (model.respray && name === 'door_alt');
+    if (part) part.visible = show.includes(name) && !hidden;
   }
-  model.group.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.userData.oddDoor) o.material = l.oddDoor ? o.userData.oddDoor : model.paint;
-  });
 }
 
-// Where garage cosmetics sit, from the hero sedan's geometry (assets/raw/car/build_sedan.py; car space: +Z forward,
-// y up). mirror: under the interior mirror, beside the baked-in nazar. rear: top band of the rear glass, just outside
-// it; the glass leans forward by `tilt` rad. roof: on the roof slab, rear half.
-export const ATTACH = {
-  mirror: new THREE.Vector3(0.08, 1.53, 0.27),
-  rear: { pos: new THREE.Vector3(0, 1.54, -1.01), tilt: Math.atan2(0.4, 0.58) },
-  roof: new THREE.Vector3(0, 1.7, -0.62),
-};
-
-// One child group per cosmetic slot; `obj` replaces whatever the slot held (null empties it).
-export function setAttachment(model: CarModel, slot: string, obj: THREE.Object3D | null) {
+// One object per cosmetic slot, parented to a socket of the vehicle (sockets are authored per GLB, see the vehicle
+// GLB contract); `obj` replaces whatever the slot held (null empties it).
+export function setAttachment(model: CarModel, slot: string, socket: Socket, obj: THREE.Object3D | null) {
   const name = `cosmetic-${slot}`;
-  model.group.getObjectByName(name)?.removeFromParent();
-  if (!obj) return;
-  obj.name = name;
-  model.group.add(obj);
+  model.body.getObjectByName(name)?.removeFromParent();
+  if (obj) {
+    obj.name = name;
+    obj.userData.socket = socket;
+    socketOf(model, socket).add(obj);
+  }
+  showLiveryParts(model);
 }
 
 // Shows a passenger in the front seat, shirt tinted `color`; null hides it.
 export function setPassengerSeated(model: CarModel, color: number | null) {
-  const p = model.group.getObjectByName('passenger');
+  const p = model.root?.getObjectByName('passenger');
   if (!p) return;
   p.visible = color !== null;
   if (color === null) return;

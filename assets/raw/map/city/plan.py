@@ -36,13 +36,18 @@ STYLE = {
     "meydan": dict(w={4: 2, 6: 4, 8: 5}, fl=[3, 3, 4, 4], hip=0.3, cumba=0.45, balc=0.35, shop=0.6),
     "sanayi": dict(w={6: 5, 8: 5}, fl=[2, 2, 2], hip=0.4, cumba=0.0, balc=0.1, shop=0.1),
 }
+TW = 0.6  # sahil café terrace wall over the sidewalk top (bespoke.build_courtyards builds it; railing on top here)
 HILL = 2.0  # the land beyond the streets exaggerates B's terrain() so the mahalle hill reads from above
 # Hero landmarks: name -> (x, y, yaw deg, scale). Positions follow B's LM_* anchors except the ferry terminal,
 # which moves onto the ferry-avenue axis (hub -> RE -> e2 -> Q5) so the avenue ends on it.
-LANDMARKS = {"mosque": (24.0, 228.0, 0.0, 1.55), "clocktower": (30.0, 26.0, 0.0, 1.0),
+# The mosque stands across E_37 from its precinct (the precinct triangle is too small for it: at 24, 228 it sat
+# on E_37 and on both diagonal streets), on a terrace cut into the hill (land_h), >= 6 m clear of every roadway.
+LANDMARKS = {"mosque": (24.0, 288.0, 0.0, 1.45), "clocktower": (30.0, 26.0, 0.0, 1.0),
              "planetree": (-24.0, 100.0, 0.0, 1.5), "ferry_terminal": (262.0, 23.0, 9.0, 1.8),
              "monument": (0.0, 0.0, 0.0, 1.0)}
 PLANE_TREE_SCALE = 2.2  # K_tree_plane (10.8 m) on the Çınaraltı ring: ~24 m tall, ~21 m across
+AVLU = (-18.5, 18.5, -23.8, 14.0)   # mosque platform, landmark-local (x0, x1, y0, y1) x its scale
+AVLU_RAISE = 1.8                    # over the street in front: retaining wall + steps
 LM_RADIUS = {"mosque": 30.0, "clocktower": 9.0, "planetree": 14.0, "ferry_terminal": 22.0, "monument": 0.0}
 DECO_ICON = {"tea": ["tea", "coffee"], "kuafor": ["scissors"], "terzi": ["spool", "scissors"],
              "bufe": ["simit", "coffee", "doner"], "lokanta": ["fish", "doner", "bread"], "cayocagi": ["tea"],
@@ -62,7 +67,8 @@ SIGN_ICON = {"lastikci": "tyre", "kaporta": "car", "boya": "car", "yedek_parca":
              "sanayi": "wrench", "oto_tamir": "wrench", "garaj": "car", "galeri": "car"}
 YARD_PROPS = ["K_pallet_stack", "K_oil_drums", "K_tyre_stack", "K_engine_block", "K_jerrycans", "K_pallet",
               "K_tyre_stack_low", "K_oil_drum"]
-POTS = ["K_pot_a", "K_pot_b", "K_pot_box", "K_bucket_flowers", "K_pot_a", "K_pot_b"]
+POTS = ["K_pot_a", "K_pot_b", "K_pot_box", "K_bucket_flowers", "K_pot_teneke_a", "K_pot_teneke_b", "K_pot_fig",
+        "K_pot_snake", "K_pot_lemon", "K_pot_a"]
 BG_FLOORS = {"mahalle": [2, 3, 3, 4], "carsi": [2, 3, 3], "sahil": [3, 4, 4], "meydan": [3, 4, 4], "sanayi": [2, 2]}
 
 
@@ -171,6 +177,13 @@ class Planner:
         self.shed_hist = []  # last sanayi units (w, colour, state): no repeat within 3 lots
         self.sign_hist = []  # last sanayi boards: no repeat within 2
         self.towers = []  # sanayi street-end markers: (x, y, z, "chimney" | "water_tower")
+        # game places: where each one's storefront stands (signs.ts mounts its name board / blade there), keyed by
+        # place index: o = ground-front-left of the frontage, u = along it, w = its length, kind = shop | shed | home
+        self.storefronts = {}
+        self.cur_place = None   # the place whose building module() is building (named: floor 0 kept clear)
+        self.pavilions = []     # stand-alone storefronts on squares / the quay: polygons the square dressing avoids
+        self.mid_keep = set()   # instance indices that stay in the mid LOD tier (skins), exported as k = 1
+        self.extras = []        # bespoke pieces dress_city builds: ("sebil", (x, y), z)
         self._places()
         self._coverage()
         self.trap_zones = self._traps()
@@ -217,6 +230,9 @@ class Planner:
         return False
 
     def land_h(self, p):
+        return self.mosque_terrace(p, self.land_natural(p))
+
+    def land_natural(self, p):
         """Ground height of the land beyond the streets (city.glb's land mesh uses the same function): the
         sidewalk edge height near the network, easing into the exaggerated hill further out."""
         best, bi = 1e18, 0
@@ -232,6 +248,33 @@ class Planner:
         t = min(max((d - 6.0) / 70.0, 0.0), 1.0)
         t = t * t * (3 - 2 * t)
         return (self.netz[bi] + CH) * (1 - t) + (HILL * L.terrain(p[0], p[1]) + CH) * t
+
+    def mosque_platform(self):
+        """The mosque's raised avlu (forecourt + the ground under the mosque): world rect (x0, x1, y0, y1) and its
+        top z, AVLU_RAISE over the street in front. bespoke.build_mosque_avlu walls it in (steps at the front)."""
+        x, y, _, s = LANDMARKS["mosque"]
+        if not hasattr(self, "_mz"):
+            self._mz = self.land_natural((x, y + AVLU[2] * s - 4.0)) + AVLU_RAISE
+        return (x + AVLU[0] * s, x + AVLU[1] * s, y + AVLU[2] * s, y + AVLU[3] * s), self._mz
+
+    def platform_loops(self, band=0.7, step=3.0):
+        """Constraint loops for the land mesh: the platform edge at its top and a ring `band` outside it on the
+        natural ground; the retaining walls stand on the band."""
+        (x0, x1, y0, y1), top = self.mosque_platform()
+        def ring(o, zf):
+            cs = [(x0 - o, y0 - o), (x1 + o, y0 - o), (x1 + o, y1 + o), (x0 - o, y1 + o)]
+            out = []
+            for a, b in zip(cs, cs[1:] + cs[:1]):
+                n = max(1, int(math.hypot(b[0] - a[0], b[1] - a[1]) / step))
+                for i in range(n):
+                    q = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+                    out.append((q[0], q[1], zf(q)))
+            return out
+        return [ring(0.0, lambda q: top), ring(band, self.land_natural)]
+
+    def mosque_terrace(self, p, h):
+        (x0, x1, y0, y1), top = self.mosque_platform()
+        return top if x0 <= p[0] <= x1 and y0 <= p[1] <= y1 else h
 
     def near_landmark(self, p, pad=0.0):
         for k, (x, y, _, sc) in LANDMARKS.items():
@@ -278,7 +321,7 @@ class Planner:
         self.inst.append((name, tuple(round(v, 3) for v in loc), round(yaw, 5),
                           tuple(round(v, 4) for v in scale), round(tint, 3), d, self.cur_b))
 
-    def begin_bldg(self, poly, d, lod=None):
+    def begin_bldg(self, poly, d, lod=None, shop=False, mid=True):
         """Start a building: later puts carry its id until end_bldg(). lod = (W, floors, colour, loc, yaw, scale,
         tint) adds the matching K_lod stand-in (same footprint, floors, colour)."""
         b = len(self.buildings)
@@ -294,6 +337,11 @@ class Planner:
                                   tuple(round(v, 4) for v in sc), round(t, 3), d, b))
         self.buildings.append(rec)
         self.cur_b = b
+        if lod and mid and 2 <= lod[1] <= 4:
+            # mid LOD (cityMap: 45..140 m): atlas-window walls under the building's own roof / cumbas / signs;
+            # over a shopfront module (shop) the walls start at the first floor
+            W, fl, col, loc, yaw, sc, t = lod
+            self.put(f"K_lodu_w{W}_f{fl}_{col}", loc, yaw, sc, t, d)   # over the kept ground floor (shop or not)
         return b
 
     def end_bldg(self):
@@ -504,6 +552,7 @@ class Planner:
                     self.corner(pc)
                 else:
                     self.piece(pc, blk)
+        self.pavilions_for_places()
         self.background()
         self.infill()
         self.sanayi_towers()
@@ -517,7 +566,168 @@ class Planner:
         self.sea_terrace()
         self.islands_at_hub()
         self.skin_exposed()
+        self.clear_landmark_footprints()
+        self.clear_roadways()
         return self
+
+    def clear_roadways(self, margin=0.3):
+        """Building collision boxes never reach into a roadway: a corner vertex inside an edge's half width (+margin)
+        is pushed out across the curb (the drivable-corridor check in review found sheds and a çarşı corner up to
+        0.4 m into the carriageway)."""
+        grid = Grid(8.0)
+        for e in self.city.edges:
+            s_ = 0.0
+            while s_ <= e.L:
+                p, tn = e.pos(s_), e.tan(s_)
+                grid.add(p[:2], (p, left(tn), e.h))
+                s_ += 1.0
+        moved = 0
+        for k, (poly, zb, zt, d) in enumerate(self.col):
+            new = []
+            for v in poly:
+                q = v
+                for _, (p, n, h) in grid.near(v, 3.0):
+                    lat = (q[0] - p[0]) * n[0] + (q[1] - p[1]) * n[1]
+                    along = math.hypot(q[0] - p[0] - n[0] * lat, q[1] - p[1] - n[1] * lat)
+                    if along <= 0.6 and abs(lat) < h + margin:
+                        sg = 1.0 if lat >= 0 else -1.0
+                        q = (q[0] + n[0] * (sg * (h + margin) - lat), q[1] + n[1] * (sg * (h + margin) - lat))
+                        moved += 1
+                new.append(q)
+            # a box side can still cut the carriageway between its corners (diagonal sheds at junctions): shrink
+            # it about its centre until no curb-line sample of a nearby edge is inside
+            cx = sum(q[0] for q in new) / len(new)
+            cy = sum(q[1] for q in new) / len(new)
+            for _ in range(12):
+                if not any(G.point_in_poly((p[0] + n[0] * sg * h, p[1] + n[1] * sg * h), new)
+                           for _, (p, n, h) in grid.near((cx, cy), 14.0) for sg in (-1.0, 1.0)):
+                    break
+                new = [(cx + (q[0] - cx) * 0.95, cy + (q[1] - cy) * 0.95) for q in new]
+                moved += 1
+            self.col[k] = (new, zb, zt, d)
+        self.notes.append(f"roadway clear: {moved} collider fixes") if moved else None
+
+    def clear_landmark_footprints(self):
+        """Nothing loose inside the mosque's footprint: it stands on blockout street E_37 (closed in the game
+        graph, tools/map/export_city.py), whose lamps and curb life were planned like any street's."""
+        (x0, x1, y0, y1), _ = self.mosque_platform()
+        x0, x1, y0, y1 = x0 - 3.0, x1 + 3.0, y0 - 4.5, y1 + 3.0   # + the front steps, a clear margin
+        inside = lambda q: x0 <= q[0] <= x1 and y0 <= q[1] <= y1
+        # buildings touching the avlu (a blue block stood against the rear wall): dropped whole
+        drop_b = {b.get("b") for b in self.bldgs if b.get("b") is not None and
+                  (any(inside(q) for q in b["poly"]) or any(G.point_in_poly(c, b["poly"]) for c in
+                                                             ((x0, y0), (x1, y0), (x1, y1), (x0, y1))))}
+        drop_poly = [b["poly"] for b in self.bldgs if b.get("b") in drop_b]
+        self.col = [c for c in self.col if [tuple(q[:2]) for q in c[0]] not in drop_poly]
+        self.bldgs = [b for b in self.bldgs if b.get("b") not in drop_b]
+        # their K_lod stand-ins go too (buildings[].lod indexes self.lods: renumber)
+        lods = [(i, l) for i, l in enumerate(self.lods) if l[6] not in drop_b]
+        new_i = {i: n for n, (i, _) in enumerate(lods)}
+        self.lods = [l for _, l in lods]
+        for bi, r in enumerate(self.buildings):
+            r["lod"] = new_i.get(r["lod"], -1) if bi not in drop_b else -1
+        keep = []
+        for k, it in enumerate(self.inst):
+            if it[6] in drop_b or (it[6] is None and inside(it[1])):
+                continue
+            keep.append((k, it))
+        # mid_keep holds planner indices: renumber it with the survivors
+        old = {k: n for n, (k, _) in enumerate(keep)}
+        self.mid_keep = {old[k] for k in self.mid_keep if k in old}
+        self.inst = [it for _, it in keep]
+
+    # ---------------- places with no frontage (on a square, the quay promenade): a stand-alone storefront ----------------
+    def in_pavilion(self, p, pad=1.5):
+        return any(G.dist_to_polyline(p, poly + [poly[0]]) < pad or G.point_in_poly(p, poly) for poly in self.pavilions)
+
+    def pavilions_for_places(self):
+        """Every game place needs a building the player can see. Places facing an open square or the promenade
+        (no block frontage, so the street dressing skipped them) get a stand-alone one: a single-storey shop
+        pavilion with a hip roof (shops, mechanics), a narrow two-storey house (homes)."""
+        rng = self.rng
+        for pl in self.places:
+            if pl["i"] in self.storefronts:
+                continue
+            e = self.city.edges[pl["edge"]]
+            s_ = pl["t"] * e.L
+            p, tn = e.pos(s_), e.tan(s_)
+            nl = left(tn)
+            away = (nl[0] * pl["side"], nl[1] * pl["side"])
+            u = (away[1], -away[0])                  # left(u) == away: the facade faces the street
+            f = (p[0] + away[0] * (e.h + SW), p[1] + away[1] * (e.h + SW))
+            d = G.district_at(f)
+            kind = pl["kind"]
+            if kind == "shop":
+                tag, W = pl["shop"], SHOP_W[pl["shop"]]
+            elif kind == "mechanic":
+                tag, W = "mechanic", 8
+            else:
+                tag, W = None, 6
+            # the hero repair bay 10 m wide, narrow shops stretched to 6 m: a lone pavilion has to fill the chase view
+            sx = 1.25 if tag == "mechanic" else (1.5 if tag and W == 4 else 1.0)
+            Ws = W * sx
+            # depth: as deep as the land allows (the promenade ends at the sea), 3.5 .. 10 m
+            dep = 10.0 if not tag else 6.0
+            while dep > 3.5 and any(G.in_water((f[0] + away[0] * dep + u[0] * x, f[1] + away[1] * dep + u[1] * x))
+                                    for x in (-Ws / 2, 0, Ws / 2)) or                     self.near_landmark((f[0] + away[0] * dep, f[1] + away[1] * dep)):
+                dep -= 0.5
+            if dep <= 3.5:
+                self.notes.append(f"no room for {pl['name']}")
+                continue
+            sy = dep / D
+            a = (f[0] - u[0] * Ws / 2, f[1] - u[1] * Ws / 2)
+            z0 = e.z(s_) + CH
+            P = self.frame(a, u, sx, sy, z0)
+            yaw = math.atan2(u[1], u[0])
+            poly = [P(0, 0, 0)[:2], P(W, 0, 0)[:2], P(W, D, 0)[:2], P(0, D, 0)[:2]]
+            self.pavilions.append(poly)
+            c = self.pick_colour(f)
+            t = rng.random()
+            sc = (sx, sy, 1.0)
+            if tag:
+                top = GF
+                self.begin_bldg(poly, d)
+                nm = f"K_shop_w{W}_{tag}" + ("" if tag == "mechanic" else "_n")
+                self.put(nm, P(0, 0, 0), yaw, sc, t, d)
+                self.put(f"K_roof_flat_w{W}", P(0, 0, GF), yaw, sc, t, d)   # parapet: the name board stands on it
+                # side = depth: signs.ts paints the name big on both side walls, which face the oncoming traffic
+                # (the mechanic has its roof board instead: three copies of the name stacked up was too many)
+                self.storefronts[pl["i"]] = dict(o=P(0, 0, 0), u=u, w=Ws, kind="shop", door=0.0,
+                                                 side=0.0 if tag == "mechanic" else dep)
+                if tag != "mechanic":
+                    self.trade_goods(P, W, yaw, d, tag)
+                    self.plants(P, 0.5, yaw, d)
+                    side_props = [("K_crate_stack", 0.0), ("K_planter", 0.0)]
+                else:   # the yard spills round the sides: engine on a pallet, drums, tyres, jerrycans
+                    side_props = [("K_engine_block", 0.3), ("K_tyre_stack", 0.0), ("K_oil_drums", 0.0),
+                                  ("K_pallet_stack", 0.0), ("K_tyre_stack_low", 0.0), ("K_jerrycans", 0.0)]
+                # free-standing: its side walls are seen across the square, give them street life (the painted
+                # name board takes the middle of each wall: ivy at the back corners, goods stacked along the foot)
+                for k_, (xs, rs) in enumerate(((-1, -math.pi / 2), (1, math.pi / 2))):
+                    xw = 0.0 if xs < 0 else W
+                    self.put("K_ivy", P(xw, D * 0.88, GF), yaw + rs, d=d)
+                    for j, (nm_, _) in enumerate(side_props[k_::2]):
+                        self.put(nm_, P(xw + xs * 0.75 / sx, D * (0.2 + 0.3 * j), 0), yaw + rs + rng.uniform(-0.2, 0.2), d=d)
+                self.put("K_drainpipe_h10", P(W - 0.12, 0, 0), yaw, (1, 1, GF / 10), t, d)
+                fl = 0
+            else:
+                fl = 2
+                top = GF + fl * FH
+                self.begin_bldg(poly, d, (W, fl, c, P(0, 0, 0), yaw, sc, t))
+                self.put(f"K_ground_w{W}_{c}" + rng.choice(["", "_b"]), P(0, 0, 0), yaw, sc, t, d)
+                self.put(f"K_facade_w{W}_f{fl}_{c}_{self.facade_var(W, fl, c, d)}", P(0, 0, 0), yaw, sc, t, d)
+                self.put(self.roof_name(W, True), P(0, 0, top), yaw, sc, t, d)
+                self.storefronts[pl["i"]] = dict(o=P(0, 0, 0), u=u, w=float(W), kind="home", door=DOOR[W])
+                self.plants(P, DOOR[W] + 1.0, yaw, d)
+                if rng.random() < 0.5:
+                    self.put("K_balcony_w3_b", P(WX[W][1], 0, GF + FH), yaw, (1, 1, 1), t, d)
+            self.col.append((poly, z0 - 1.5, z0 + top, d))
+            self.add_bldg(poly, z0, fl, top, "pavilion", d, True, c)   # free-standing: dressed on all sides, no skins
+            for k in range(0, W + 1, 2):
+                self.fronts.add(P(k, 0, 0)[:2], (c, z0 + top, d))
+            self.end_bldg()
+            if tag == "mechanic":   # rooftop sign on steel legs over the parapet: reads over the parked cars
+                self.put("K_roofsign_oto_tamir", P(W / 2, 1.6, GF + 0.15), yaw, (1.2, 1.0, 1.2), d=d)
 
     # ---------------- open squares: meydan plaza, Çınaraltı tea garden, mosque precinct ----------------
     @staticmethod
@@ -544,7 +754,7 @@ class Planner:
             while s < inset.L - 2:
                 p = inset.at(s)
                 z = self.ground_z(blk, p)
-                if not self.in_trap_zone(p, 10) and not self.near_landmark(p, 2):
+                if not self.in_trap_zone(p, 10) and not self.near_landmark(p, 2) and not self.in_pavilion(p, 5.0):
                     if k % 2 == 0 and which == 1:
                         self.put("K_tree_park", (p[0], p[1], z), rng.uniform(0, 6.28), (1.0, 1.0, rng.uniform(0.9, 1.1)),
                                  rng.random(), d)
@@ -559,8 +769,9 @@ class Planner:
                 x, y, yaw_d, sc_ = LANDMARKS["planetree"]
                 self.put("K_tree_plane", (x, y, self.ground_z(blk, (x, y)) + 0.65 * sc_), math.radians(yaw_d + 20),
                          (PLANE_TREE_SCALE,) * 3, 0.5, d)
-            if which == 2:
-                continue  # the mosque fills its precinct
+            if which == 2:   # the old precinct, across E_37 from the mosque now: a neighbourhood meydan
+                self.precinct_meydan(blk, d)
+                continue
             # tea garden / café tables in a ring round the landmark
             r0 = 15.0 if which == 0 else 11.0
             n = 10 if which == 0 else 8
@@ -568,7 +779,7 @@ class Planner:
                 a = 2 * math.pi * i / n + rng.uniform(-0.15, 0.15)
                 r = r0 + rng.uniform(-1, 2.5)
                 p = (centre[0] + math.cos(a) * r, centre[1] + math.sin(a) * r)
-                if not G.point_in_poly(p, blk["foot"]):
+                if not G.point_in_poly(p, blk["foot"]) or self.in_pavilion(p):
                     continue
                 z = self.ground_z(blk, p)
                 yaw = a + math.pi / 2
@@ -579,9 +790,70 @@ class Planner:
             if which == 0:
                 for a in (0.6, 2.4, 4.1):
                     p = (centre[0] + math.cos(a) * 24, centre[1] + math.sin(a) * 24)
-                    if G.point_in_poly(p, blk["foot"]):
+                    if G.point_in_poly(p, blk["foot"]) and not self.in_pavilion(p):
                         self.put("K_simit_cart", (p[0], p[1], self.ground_z(blk, p)), a, d=d)
             self.put("K_cat_loaf", (centre[0] + 6.0, centre[1] - 2.0, self.ground_z(blk, centre)), 1.0, d=d)
+
+    def precinct_meydan(self, blk, d):
+        """Plane tree with a ring of benches in the middle, a small sebil fountain toward the mosque, a çay
+        garden with parasols and a counter, the simit cart, a kids' corner, planters round the edge. Only inside
+        the 3 m inset of the square, so nothing reaches the streets."""
+        rng = self.rng
+        inset = G.offset_poly(blk["foot"], 3.0)
+        ok = lambda q, r=0.0: G.point_in_poly(q, inset) and G.dist_to_polyline(q, inset + inset[:1]) > r
+        z = lambda q: self.ground_z(blk, q)
+        cx = sum(q[0] for q in blk["foot"]) / len(blk["foot"])
+        cy = sum(q[1] for q in blk["foot"]) / len(blk["foot"])
+        c = (cx, cy)
+        self.put("K_tree_plane", (cx, cy, z(c)), rng.uniform(0, 6.28), (PLANE_TREE_SCALE * 0.75,) * 3, 0.5, d)
+        for i in range(7):
+            a = 2 * math.pi * i / 7
+            q = (cx + math.cos(a) * 5.5, cy + math.sin(a) * 5.5)
+            if ok(q, 1.0):
+                self.put("K_bench", (q[0], q[1], z(q)), a + math.pi / 2, d=d)   # backs to the tree trunk
+        mx, my = LANDMARKS["mosque"][:2]
+        u = norm((mx - cx, my - cy))
+        side = (-u[1], u[0])
+        xs, ys = [q[0] for q in inset], [q[1] for q in inset]
+        cand = [(x_, y_) for x_ in [min(xs) + 1.0 * i for i in range(int(max(xs) - min(xs)) + 1)]
+                for y_ in [min(ys) + 1.0 * j for j in range(int(max(ys) - min(ys)) + 1)]
+                if ok((x_, y_), 2.2) and math.hypot(x_ - cx, y_ - cy) > 7.5]
+        taken = [c]
+        def spot(dirv, clear):
+            """The free candidate furthest along dirv (unit, from the tree), clear of what is placed."""
+            best = None
+            for q in cand:
+                if not ok(q, clear) or any(math.hypot(q[0] - t[0], q[1] - t[1]) < clear + 2.5 for t in taken):
+                    continue
+                sc_ = (q[0] - cx) * dirv[0] + (q[1] - cy) * dirv[1] - 0.15 * math.hypot(q[0] - cx, q[1] - cy)
+                if best is None or sc_ > best[0]:
+                    best = (sc_, q)
+            if best:
+                taken.append(best[1])
+                return best[1]
+        q = spot(u, 3.0)   # sebil toward the mosque
+        if q:
+            self.extras.append(("sebil", q, z(q)))
+        for nm, dirv, cl in (("K_tea_counter", side, 2.0), ("K_simit_cart", (-side[0], -side[1]), 1.5),
+                             ("K_playground", (-u[0], -u[1]), 2.8)):
+            q = spot(dirv, cl)
+            if q:
+                self.put(nm, (q[0], q[1], z(q)), math.atan2(cy - q[1], cx - q[0]) - math.pi / 2, d=d)
+        for i in range(6):   # çay garden round the counter's side
+            q = spot((side[0] * 0.8 + u[0] * 0.6 * (1 if i % 2 else -1), side[1] * 0.8 + u[1] * 0.6 * (1 if i % 2 else -1)), 1.2)
+            if not q:
+                continue
+            self.put("K_tea_table", (q[0], q[1], z(q)), 0.0, d=d)
+            self.put(["K_parasol_red", "K_parasol_green"][i % 2], (q[0], q[1], z(q)), 0.0, d=d)
+            for sgn in (-1, 1):
+                self.put("K_stool", (q[0] + sgn * 0.8, q[1], z(q)), rng.uniform(0, 6.28), d=d)
+        line = Line(inset + inset[:1])
+        s_ = 3.0
+        while s_ < line.L - 2:   # planters with the odd pot cluster round the edge
+            q = line.at(s_)
+            if not self.in_trap_zone(q, 8):
+                self.put("K_planter", (q[0], q[1], z(q)), rng.uniform(0, 6.28), d=d)
+            s_ += 7.5
 
     # ---------------- courtyards: trees, small annexes, tanks (the overview showed empty voids) ----------------
     def courtyards(self):
@@ -649,8 +921,8 @@ class Planner:
             cx = sum(q[0] for q in core) / n
             cy = sum(q[1] for q in core) / n
             d = blk["district"]
-            # wall top: ivy every ~3 m, pots between; stairs where the wall faces a street
-            acc, stairs = 0.0, []
+            # low wall top (bespoke.TERRACE_WALL): a teal railing along it, potted flowers on the coping now and then,
+            # ivy spilling over here and there
             for i in range(n):
                 p, q = core[i], core[(i + 1) % n]
                 L_ = math.hypot(q[0] - p[0], q[1] - p[1])
@@ -660,60 +932,92 @@ class Planner:
                 inward = left(u) if dot(left(u), (cx - p[0], cy - p[1])) > 0 else (-left(u)[0], -left(u)[1])
                 x_ax = (inward[1], -inward[0])   # local +y = inward, so the module faces out over the sidewalk
                 yaw = math.atan2(x_ax[1], x_ax[0])
-                m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
-                ztop = (p[2] + q[2]) / 2 + CH + 1.9
-                acc += L_
-                if acc >= 3.0:
-                    acc = 0.0
-                    if rng.random() < 0.7:
-                        self.put("K_ivy", (m[0] - inward[0] * 0.02, m[1] - inward[1] * 0.02, ztop + 0.1), yaw, d=d)
-                    else:
-                        self.put(rng.choice(["K_pot_box", "K_pot_a", "K_pot_b"]),
-                                 (m[0] + inward[0] * 0.5, m[1] + inward[1] * 0.5, ztop), yaw, d=d)
-                out = (m[0] - inward[0] * 4.0, m[1] - inward[1] * 4.0)
-                if L_ > 1.5 and cl.near(out, 6.0) and not self.in_trap_zone(m) and \
-                        all(math.hypot(m[0] - s_[0], m[1] - s_[1]) > 25 for s_ in stairs) and self.in_corridor([m], 6.0):
-                    stairs.append(m)
-                    o = (m[0] - x_ax[0] * 1.3, m[1] - x_ax[1] * 1.3)
-                    self.put("K_steps_rail", (o[0], o[1], (p[2] + q[2]) / 2 + CH), yaw, d=d)
-                    for k in (-1, 1):   # pots flanking the stair foot
-                        self.put(rng.choice(POTS), (o[0] + x_ax[0] * (1.3 + k * 1.8) - inward[0] * 0.6,
-                                                     o[1] + x_ax[1] * (1.3 + k * 1.8) - inward[1] * 0.6,
-                                                     (p[2] + q[2]) / 2 + CH), 0.0, d=d)
+                if not self.in_corridor([((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)]):
+                    continue
+                k = max(1, round(L_ / 4.0))
+                for j in range(k):
+                    a_ = (p[0] + (q[0] - p[0]) * j / k + inward[0] * 0.15, p[1] + (q[1] - p[1]) * j / k + inward[1] * 0.15)
+                    zt = p[2] + (q[2] - p[2]) * (j + 0.5) / k + CH + TW + 0.12
+                    self.put("K_quay_rail_4", (a_[0], a_[1], zt), math.atan2(u[1], u[0]), (L_ / k / 4.0, 1, 1), d=d)
+                    m = (a_[0] + (q[0] - p[0]) / k / 2, a_[1] + (q[1] - p[1]) / k / 2)
+                    r = rng.random()
+                    if r < 0.3:
+                        self.put("K_ivy", (m[0] - inward[0] * 0.17, m[1] - inward[1] * 0.17, zt - 0.02), yaw, d=d)
+                    elif r < 0.6:
+                        self.put(rng.choice(["K_pot_a", "K_pot_b"]), (m[0] + inward[0] * 0.25, m[1] + inward[1] * 0.25, zt),
+                                 0.0, d=d)
+                self.put("K_quay_rail_end", (q[0] + inward[0] * 0.15, q[1] + inward[1] * 0.15, q[2] + CH + TW + 0.12), 0.0,
+                         (0.55, 0.55, 1.0), d=d)
             # terrace furniture on a grid inside the core
             foot2 = [q[:2] for q in core]
             loop = foot2 + [foot2[0]]
             zc = sum(q[2] for q in core) / n + CH
             xs, ys = [q[0] for q in foot2], [q[1] for q in foot2]
-            y = min(ys) + 3.0
+            y = min(ys) + 2.6
             yaw_sea = math.atan2(cu[0], -cu[1])   # benches: front (-y) toward the sea
+            # string lights round the terrace on timber poles just inside the wall corners
+            poles = []
+            for q in core:
+                v = (cx - q[0], cy - q[1])
+                lv = math.hypot(*v) or 1.0
+                poles.append((q[0] + v[0] / lv * 0.9, q[1] + v[1] / lv * 0.9))
+            for i, pp in enumerate(poles):
+                qq = poles[(i + 1) % n]
+                Lp = math.hypot(qq[0] - pp[0], qq[1] - pp[1])
+                if Lp < 3.0:
+                    continue
+                self.put("K_festoon_pole", (pp[0], pp[1], zc), 0.0, d=d)
+                self.put("K_festoon_10", (pp[0], pp[1], zc + 3.25), math.atan2(qq[1] - pp[1], qq[0] - pp[0]), (Lp / 10.0, 1, 1), d=d)
+            for i in range(0, n // 2, 2):   # and a few strings criss-crossing over the tables (more alias into a band)
+                pp, qq = poles[i], poles[(i + n // 2) % n]
+                Lp = math.hypot(qq[0] - pp[0], qq[1] - pp[1])
+                if Lp > 4.0:
+                    self.put("K_festoon_10", (pp[0], pp[1], zc + 3.25), math.atan2(qq[1] - pp[1], qq[0] - pp[0]),
+                             (Lp / 10.0, 1, 1.4), d=d)
+            # the çay counter at the back of the terrace (landward), facing the sea
+            pts_in = [(x_, y_) for x_ in range(int(min(xs)), int(max(xs)) + 1) for y_ in range(int(min(ys)), int(max(ys)) + 1)
+                      if G.point_in_poly((x_, y_), foot2) and G.dist_to_polyline((x_, y_), loop) > 3.0]
+            counters = []
+            if pts_in:   # one at the landward back, one on the side street's flank, where the street sees it
+                c1 = min(pts_in, key=lambda q: dot(cu, (q[0] - ax, q[1] - ay)) + 0.3 * abs(cross(cu, (q[0] - ax, q[1] - ay))))
+                c2 = max(pts_in, key=lambda q: abs(cross(cu, (q[0] - ax, q[1] - ay))))
+                counters = [c1] + ([c2] if math.hypot(c2[0] - c1[0], c2[1] - c1[1]) > 8 else [])
+                for c_ in counters:
+                    self.put("K_tea_counter", (c_[0], c_[1], zc), yaw_sea, d=d)
+            par = ["K_parasol_red", "K_parasol_blue", "K_parasol_green"]
             while y < max(ys):
                 x = min(xs) + 3.0
                 while x < max(xs):
                     pt = (x + rng.uniform(-0.8, 0.8), y + rng.uniform(-0.8, 0.8))
-                    x += 5.5
-                    if not G.point_in_poly(pt, foot2) or G.dist_to_polyline(pt, loop) < 2.2:
+                    x += 3.6
+                    if not G.point_in_poly(pt, foot2) or G.dist_to_polyline(pt, loop) < 1.8:
+                        continue
+                    if any(math.hypot(pt[0] - c_[0], pt[1] - c_[1]) < 3.2 for c_ in counters):
                         continue
                     lat = abs(cross(cu, (pt[0] - ax, pt[1] - ay)))
                     r = rng.random()
-                    if lat > 6.5 and r < 0.45:
+                    if lat > 6.5 and r < 0.12:
                         self.put("K_tree_park", (pt[0], pt[1], zc), rng.uniform(0, 6.28),
                                  (1.0, 1.0, rng.uniform(0.85, 1.05)), rng.random(), d)
-                    elif r < 0.62:
+                    elif r < 0.12:   # on the view axis: planters split the plaza into café rooms
+                        self.put("K_planter", (pt[0], pt[1], zc), yaw_sea, d=d)
+                    elif r < 0.78:
                         self.put("K_tea_table", (pt[0], pt[1], zc), yaw_sea, d=d)
+                        if rng.random() < 0.7:
+                            self.put(par[int(pt[0] * 7 + pt[1] * 3) % 3], (pt[0], pt[1], zc), 0.0, d=d)
                         for k in (-0.85, 0.85):
                             self.put("K_stool", (pt[0] + cu[1] * k, pt[1] - cu[0] * k, zc), yaw_sea + rng.uniform(-0.4, 0.4),
                                      d=d)
-                    elif r < 0.8:
+                    elif r < 0.84:
                         self.put("K_bench", (pt[0], pt[1], zc), yaw_sea, d=d)
-                    elif r < 0.9:
+                    elif r < 0.92:
                         self.put(rng.choice(POTS), (pt[0], pt[1], zc), rng.uniform(0, 6.28), d=d)
                     elif r < 0.95:
                         self.put(rng.choice(["K_cat_sit", "K_cat_loaf", "K_cat_sit_white"]), (pt[0], pt[1], zc),
                                  rng.uniform(0, 6.28), d=d)
                     else:
                         self.put("K_simit_cart", (pt[0], pt[1], zc), yaw_sea, d=d)
-                y += 5.5
+                y += 3.6
 
     # ---------------- splitter islands where the four hub avenues meet the roundabout ----------------
     def islands_at_hub(self):
@@ -769,14 +1073,14 @@ class Planner:
                         tt, uu = cross(q, w) / den, cross(q, dr) / den
                         if 3.0 < tt < 160 and 0 <= uu <= 1 and (best is None or tt < best[0]):
                             best = (tt, j, k)
-                if best and best[2] != 0 and self.bldgs[best[1]]["kind"] not in ("shed", "corner"):
+                if best and best[2] != 0 and self.bldgs[best[1]]["kind"] not in ("shed", "corner", "pavilion"):
                     targets[(best[1], best[2])] = "vista"
         # b) side walls left bare next to a street (pasaj gaps, row ends, chamfer joints)
         for i, b in enumerate(self.bldgs):
-            if b["kind"] not in ("street", "bg"):
-                continue
+            # a home pavilion's back (wall 2) is blank: on a square edge it can face the next street
+            walls = (1, 3) if b["kind"] in ("street", "bg") else (2,) if b["kind"] == "pavilion" and b["fl"] else ()
             poly = b["poly"]
-            for k in (1, 3):
+            for k in walls:
                 a, c = poly[k], poly[(k + 1) % 4]
                 L_ = math.hypot(c[0] - a[0], c[1] - a[1])
                 if L_ < 4.5:
@@ -811,6 +1115,7 @@ class Planner:
         x = 0.0
         yaw = math.atan2(u[1], u[0])
         self.cur_b = b.get("b")
+        i0 = len(self.inst)
         # depth: as deep as the building allows behind this wall, so the facade relief (sills, cornices,
         # shutters) is not squashed flat; the module's back part stays inside the building box
         c2 = poly[(k + 2) % 4]
@@ -838,6 +1143,9 @@ class Planner:
                     self.put(self.rng.choice(["K_cumba_a", "K_cumba_b"]), P(self.rng.choice(WX[W]), 0, GF), yaw,
                              (1, 1, 1), 0.5, b["d"])
             x += W * kx
+        # a skin is the wall the street sees (its own colour / quoins): it stays in the mid LOD tier, where the
+        # mid box's plain side wall would otherwise swap in
+        self.mid_keep.update(range(i0, len(self.inst)))
         self.end_bldg()
         self.skins += 1
 
@@ -927,8 +1235,8 @@ class Planner:
             midf = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             if blk["outer"]:
                 if not (self.covered((midf[0] + n[0] * 1.2, midf[1] + n[1] * 1.2))
-                        or self.covered((midf[0] + n[0] * 3.5, midf[1] + n[1] * 3.5))):
-                    continue  # B's pasajlar, stair lanes and edge gaps stay open
+                        or self.covered((midf[0] + n[0] * 3.5, midf[1] + n[1] * 3.5))) and not (pay and pay[0] == "shop"):
+                    continue  # B's pasajlar, stair lanes and edge gaps stay open (a named shop still gets its front)
             elif any(math.hypot(midf[0] + n[0] * 2 - gx, midf[1] + n[1] * 2 - gy) < gr for gx, gy, gr in L.GAPS):
                 continue  # inner blocks: only the authored pocket gaps (B's lots there are just partitions)
             if self.in_corridor([a, b, (a[0] + n[0] * D, a[1] + n[1] * D), (b[0] + n[0] * D, b[1] + n[1] * D)]):
@@ -976,7 +1284,9 @@ class Planner:
                 opts = [t for t in DECO_SHOPS[d] if SHOP_W[t] == W]
                 if opts:
                     gtype, tag = "deco", self.rng.choice(opts)
+            self.cur_place = pay[1] if pay and pay[0] in ("shop", "home") else None
             self.module(a, u, W, sx, sy, z0, d, bld, gtype, tag, line, s0, s1, blk)
+            self.cur_place = None
 
     def module(self, a, u, W, sx, sy, z0, d, bld, gtype, tag, line, s0, s1, blk):
         rng = self.rng
@@ -984,15 +1294,25 @@ class Planner:
         P = self.frame(a, u, sx, sy, z0)
         c, n_fl, t = bld["c"], bld["fl"], bld["tint"]
         sc = (sx, sy, 1.0)
-        self.begin_bldg([P(0, 0, 0), P(W, 0, 0), P(W, D, 0), P(0, D, 0)], d, (W, n_fl, c, P(0, 0, 0), yaw, sc, t))
+        self.begin_bldg([P(0, 0, 0), P(W, 0, 0), P(W, D, 0), P(0, D, 0)], d, (W, n_fl, c, P(0, 0, 0), yaw, sc, t),
+                        shop=gtype in ("shop", "deco"))
+        named = self.cur_place
+        if named:
+            self.storefronts[named["i"]] = dict(o=P(0, 0, 0), u=u, w=W * sx, kind="shop" if gtype == "shop" else "home",
+                                                door=DOOR[W] * sx)
         # ground floor
         if gtype in ("shop", "deco"):
-            self.put(f"K_shop_w{W}_{tag}", P(0, 0, 0), yaw, sc, t, d)
+            nm = f"K_shop_w{W}_{tag}" + ("_n" if named and self.has(f"K_shop_w{W}_{tag}_n") else "")
+            self.put(nm, P(0, 0, 0), yaw, sc, t, d)
+        elif named:
+            gv = "_b" if rng.random() < 0.5 else ""   # door at DOOR[W]: the name plate goes over it
+            self.prev["gv"] = gv
+            self.put(f"K_ground_w{W}_{c}{gv}", P(0, 0, 0), yaw, sc, t, d)
         else:
             # rotate the residential ground floor: plain / plinth / garage / plain door / small shop / shuttered
             # shop, never the neighbour's
             g = f"K_ground_w{W}_{c}"
-            opts = [("", 3), ("_b", 2.5), ("_c", 1.2), ("_d", 2.5), ("_e", 1.2), ("_f", 1.0)]
+            opts = [("", 2), ("_b", 2.0), ("_c", 1.2), ("_d", 2.2), ("_e", 1.6), ("_f", 1.6)]
             opts = [(v, w) for v, w in opts if v != self.prev.get("gv") and (v == "" or self.has(g + v))]
             r = rng.random() * sum(w for _, w in opts)
             for gv, w in opts:
@@ -1003,6 +1323,9 @@ class Planner:
             self.put(g + gv, P(0, 0, 0), yaw, sc, t, d)
             if gv in ("_c", "_d", "_e", "_f"):
                 gtype = "plain"  # own door / shopfront / garage: no grilles or ground dressing over it
+            elif rng.random() < 0.5:   # bare plinths read procedural: a tag sprayed under a window, over the plinth
+                ax = rng.choice([a for k_, a in GROUND_WINS[W]])
+                self.put(f"K_graffiti_{rng.choice('ab')}", P(ax, -0.07, 0.12), yaw, (0.45, 1.0, 0.5), d=d)
         var = self.facade_var(W, n_fl, c, d)
         self.prev["var"] = var
         self.put(f"K_facade_w{W}_f{n_fl}_{c}_{var}", P(0, 0, 0), yaw, sc, t, d)
@@ -1016,7 +1339,7 @@ class Planner:
             if rng.random() < 0.4:
                 self.put("K_antenna", P(W * 0.65, 6.0, top), yaw, d=d)
         elif rng.random() < 0.25:
-            self.put("K_dish", P(W * 0.3, 1.2, top + 0.9), yaw + rng.uniform(-0.6, 0.6), d=d)
+            rng.uniform(-0.6, 0.6)   # (keeps the rng stream) no dish on pitched roofs: it floated off the slope
         for k in range(int(W * sx / 2) + 1):
             self.fronts.add(P(min(W, k * 2 / sx), 0, 0)[:2], (c, z0 + top, d))
         poly = [P(0, 0, 0)[:2], P(W, 0, 0)[:2], P(W, D, 0)[:2], P(0, D, 0)[:2]]
@@ -1028,18 +1351,25 @@ class Planner:
         pc = self.prev.get("cumba")
         p_cumba = S["cumba"] * ((0.6 if d == "mahalle" else 0.35) if pc else 1.0)
         cumba = None
+        if named:
+            busy |= {(ax, 0) for ax in WX[W]}   # the name board / blade band over the ground floor stays clear
         if var != "c" and W >= 6 and rng.random() < p_cumba:
             ax = rng.choice(WX[W])
-            opts = [nm for nm in ("K_cumba_a", "K_cumba_b", "K_cumba_c") if nm != pc and (nm != "K_cumba_c" or n_fl >= 3)]
+            opts = [nm for nm in ("K_cumba_a", "K_cumba_b", "K_cumba_c") if nm != pc and (nm != "K_cumba_c" or (n_fl >= 3 and not named))]
             cumba = rng.choice(opts)
             if cumba == "K_cumba_c":
                 self.put(cumba, P(ax, 0, GF), yaw, (1, 1, 1), t, d)
                 busy |= {(ax, 0), (ax, 1)}
             else:
                 f = 0 if rng.random() < 0.6 else rng.choice(list(range(min(n_fl, 3))))   # first floor first
-                self.put(cumba, P(ax, 0, GF + f * FH), yaw, (1, 1, 1), t, d)
-                busy.add((ax, f))
-        elif var != "c" and W == 4 and n_fl >= 3 and pc != "K_cumba_d" and rng.random() < p_cumba:
+                if named:
+                    f = max(1, f) if n_fl > 1 else -1
+                if f < 0:
+                    cumba = None
+                if cumba:
+                    self.put(cumba, P(ax, 0, GF + f * FH), yaw, (1, 1, 1), t, d)
+                    busy.add((ax, f))
+        elif not named and var != "c" and W == 4 and n_fl >= 3 and pc != "K_cumba_d" and rng.random() < p_cumba:
             cumba = "K_cumba_d"
             self.put(cumba, P(2.0, 0, GF + FH * rng.choice([0, 1])), yaw, (1, 1, 1), t, d)
             busy.add((2.0, 1))
@@ -1056,7 +1386,7 @@ class Planner:
                     busy.add((ax, f))
         pd = {"mahalle": 0.42, "carsi": 0.38, "sahil": 0.3, "meydan": 0.25, "sanayi": 0.2}[d]
         for f in range(n_fl):
-            if any((ax, f) in busy for ax in WX[W]) and W < 8:
+            if any((ax, f) in busy for ax in WX[W]) and (W < 8 or (named and f == 0)):
                 continue
             if rng.random() < pd:
                 if var == "c":
@@ -1076,10 +1406,12 @@ class Planner:
                                             GF + f * FH + rng.uniform(1.9, 2.5)), yaw, d=d)
         if d in ("mahalle", "carsi", "meydan", "sahil") and rng.random() < (0.5 if d == "mahalle" else 0.33):
             lf = rng.choice([0, 0, 1, min(2, n_fl - 1)])   # low enough to read from the chase camera
+            if named:
+                lf = max(1, min(lf, n_fl - 1))
             self.put("K_laundry_w3", P(max(0.3, WX[W][0] - 1.4), 0, GF + FH * lf + 0.25), yaw,
                      (min(1.0, (W - 0.6) / 3) * sx, 1, 1), t, d)
         if rng.random() < 0.33 and not self.prev.get("swag"):
-            zz = rng.choice([GF - 0.15, GF + FH - 0.2, GF + 2 * FH - 0.2]) + rng.uniform(-0.1, 0.6)
+            zz = rng.choice([GF - 0.15, GF + FH - 0.2, GF + 2 * FH - 0.2] if not named else [GF + FH - 0.2]) + rng.uniform(-0.1, 0.6)
             self.put("K_wire_wall_8", P(0, 0, min(zz, top - 0.8)), yaw, (W * sx / 8, 1, 1), t, d)
             self.prev["swag"] = True
         else:
@@ -1101,7 +1433,7 @@ class Planner:
                     for kind, a_ in GROUND_WINS[W]:
                         if rng.random() < 0.6:
                             self.put("K_grille", P(a_, 0, 1.0), yaw, d=d)
-                if rng.random() < 0.5:
+                if rng.random() < 0.5 and not named:
                     self.put("K_lamp_wall", P(DOOR[W] + rng.choice((-0.85, 0.85)) + rng.uniform(-0.1, 0.1), 0,
                                               rng.uniform(2.8, 3.2)), yaw, d=d)
             if d in ("mahalle", "carsi", "sahil") and rng.random() < 0.55:
@@ -1125,11 +1457,14 @@ class Planner:
                 self.put(rng.choice(["K_cat_sit", "K_cat_sit_white", "K_cat_loaf"]),
                          P(rng.uniform(0.5, W - 0.5), -0.4, 0.0), yaw + rng.uniform(-0.8, 0.8), d=d)
         elif gtype == "shop":
-            word, icon = SHOP_SIGN[tag]
-            if tag == "grocer" and "Greengrocer" in str(self._pin_name(line, s0, s1)):
-                word = "manav"
-            self.put(f"K_blade_{word}", P(0.2, 0, 3.75), yaw, d=d)
-            self.put(f"K_sign_{icon}", P(W - 0.25, 0, 4.6), yaw, d=d)
+            if not named:
+                word, icon = SHOP_SIGN[tag]
+                if tag == "grocer" and "Greengrocer" in str(self._pin_name(line, s0, s1)):
+                    word = "manav"
+                self.put(f"K_blade_{word}", P(0.2, 0, 3.75), yaw, d=d)
+                self.put(f"K_sign_{icon}", P(W - 0.25, 0, 4.6), yaw, d=d)
+            else:
+                self.trade_goods(P, W, yaw, d, tag)
             if rng.random() < 0.5:
                 self.plants(P, rng.uniform(0.4, W - 0.4), yaw, d)
         elif gtype == "deco":
@@ -1165,10 +1500,27 @@ class Planner:
                     self.put("K_stool", P(x + 0.8, -1.4, 0), yaw + rng.uniform(-0.5, 0.5), d=d)
             if tag == "bufe" and self.has("K_freezer") and rng.random() < 0.7:
                 self.put("K_freezer", P(W - 0.8, -0.6, 0), yaw, d=d)
-        if rng.random() < (0.35 if d == "carsi" else 0.12):
+        if not named and rng.random() < (0.35 if d == "carsi" else 0.12):
             ic = rng.choice(["tea", "coffee", "fish", "simit", "bread", "doner", "scissors", "spool"])
             self.put(f"K_sign_{ic}", P(rng.choice([0.25, W - 0.25]), 0, rng.uniform(4.0, 5.2)), yaw, d=d)
         self.end_bldg()
+
+    TRADE_GOODS = {"kebab": ["K_chairs_plastic_b"], "lahmacun": ["K_crate_stack", "K_chairs_plastic_a"],
+                   "bakery": ["K_crate_stack", "K_aframe_simit"], "grocer": ["K_crate_stand", "K_crate_orange", "K_crate_green"],
+                   "icecream": ["K_chairs_plastic_a"], "pharmacy": ["K_planter"], "florist": ["K_bucket_flowers", "K_bucket_flowers"],
+                   "electronics": ["K_crate_stack"], "petshop": ["K_sacks"], "stationery": ["K_crate_stand"]}
+
+    def trade_goods(self, P, W, yaw, d, tag):
+        """A named shop spills its trade onto the sidewalk (beyond the module's own window goods)."""
+        if self.in_trap_zone(P(W / 2, -1.0, 0)):
+            return
+        rng = self.rng
+        goods = self.TRADE_GOODS.get(tag, [])
+        for k, nm in enumerate(goods):
+            x = 0.9 + k * 1.1
+            if x > W - 1.9:
+                break
+            self.put(nm, P(x, -1.25 - (0.1 if nm.startswith("K_chairs") else 0.0), 0), yaw + rng.uniform(-0.2, 0.2), d=d)
 
     def plants(self, P, x, yaw, d):
         """A cluster of 2-4 pots / buckets by a door or shop window (instead of one lonely pot)."""
@@ -1197,8 +1549,9 @@ class Planner:
         yaw = math.atan2(u[1], u[0])
         z0 = P0[2] + CH
         Pf = self.frame(P0, u, 1.0, 1.0, z0)
+        # corner pieces (chamfer, quoins on both fronts) don't fit a mid box: full detail until the far stand-in
         self.begin_bldg([Pf(0, 0, 0), Pf(W, 0, 0), Pf(W, D, 0), Pf(0, D, 0)], d,
-                        (W, n_fl, c, Pf(0, 0, 0), yaw, (1.0, 1.0, 1.0), t))
+                        (W, n_fl, c, Pf(0, 0, 0), yaw, (1.0, 1.0, 1.0), t), mid=False)
         self.put(f"K_ground_corner_w{W}_{c}", Pf(0, 0, 0), yaw, tint=t, d=d)
         self.put(f"K_corner_w{W}_f{n_fl}_{c}", Pf(0, 0, 0), yaw, tint=t, d=d)
         top = GF + n_fl * FH
@@ -1273,7 +1626,7 @@ class Planner:
         yaw = math.atan2(u[1], u[0])
         n = left(u)
         if d != "sanayi":
-            self.garage(a, u, length, dep, z0, d, kind)
+            self.garage(a, u, length, dep, z0, d, kind, place)
             return
         dep = min(max(dep, 8.0), 18.0)
         sy = min(1.4, max(0.7, dep / 12.0))
@@ -1312,15 +1665,18 @@ class Planner:
                 continue
             self.shed_hist.append((w, col, st))
             self.put(f"K_shed_w{w}_{col}_{st}", P(0, 0, 0), yaw, (kx, sy, 1.0), rng.random(), d)
+            if place:
+                self.storefronts[place["i"]] = dict(o=P(0, 0, 0), u=u, w=w * kx, kind="shed", door=0.0)
             if street:
-                word = WORK_SIGN.get(kind) if place else (rng.choice([w_ for w_ in SANAYI_SIGNS if w_ not in self.sign_hist[-2:]])
+                word = None if place else (rng.choice([w_ for w_ in SANAYI_SIGNS if w_ not in self.sign_hist[-2:]])
                                                            if rng.random() < 0.6 else None)
                 if word:
                     self.sign_hist.append(word)
                 if word:
                     self.put(f"K_ssign_{word}", P(w / 2, -0.05, 4.25), yaw, d=d)
                 if word and rng.random() < 0.65 or place:
-                    self.put(f"K_sicon_{SIGN_ICON.get(word or 'sanayi', 'wrench')}_hang", P(0.15, 0, 3.75), yaw, d=d)
+                    ic = SIGN_ICON.get(word or WORK_SIGN.get(kind, "sanayi"), "wrench")
+                    self.put(f"K_sicon_{ic}_hang", P(0.15, 0, 3.75), yaw, d=d)
                 if w == 8 and rng.random() < 0.6:
                     self.put(f"K_poster_{rng.randrange(4)}", P(5.6, -0.03, rng.uniform(0.9, 1.4)), yaw, d=d)
                 if not busy:
@@ -1373,7 +1729,7 @@ class Planner:
             self.put(rng.choice(["K_pallet_stack", "K_oil_drums", "K_tyre_stack_low", "K_pallet"]),
                      P(rng.uniform(1.0, w - 1.0), rng.uniform(1.5, 3.5), 0), rng.uniform(0, 6.28), d=d)
 
-    def garage(self, a, u, length, dep, z0, d, kind):
+    def garage(self, a, u, length, dep, z0, d, kind, place=None):
         """Workshop outside the sanayi: garage-door ground floor (K_ground_*_c) under two kit floors, with its
         OTO TAMIR / GARAJ / GALERI board over the door."""
         rng = self.rng
@@ -1386,16 +1742,23 @@ class Planner:
         P = self.frame(a, u, sx, sy, z0)
         t = rng.random()
         poly = [P(0, 0, 0)[:2], P(W, 0, 0)[:2], P(W, D, 0)[:2], P(0, D, 0)[:2]]
-        self.begin_bldg(poly, d, (W, n_fl, c, P(0, 0, 0), yaw, (sx, sy, 1), t))
-        self.put(f"K_ground_w{W}_{c}_c", P(0, 0, 0), yaw, (sx, sy, 1), t, d)
+        mech = kind == "mechanic" and self.has(f"K_shop_w{W}_mechanic")
+        self.begin_bldg(poly, d, (W, n_fl, c, P(0, 0, 0), yaw, (sx, sy, 1), t), shop=mech)
+        if mech:   # the neighbourhood mechanic: open bay, car with its bonnet up, tyres, oil cans (one kit module)
+            self.put(f"K_shop_w{W}_mechanic", P(0, 0, 0), yaw, (sx, sy, 1), t, d)
+        else:
+            self.put(f"K_ground_w{W}_{c}_c", P(0, 0, 0), yaw, (sx, sy, 1), t, d)
         self.put(f"K_facade_w{W}_f{n_fl}_{c}_{self.facade_var(W, n_fl, c, d)}", P(0, 0, 0), yaw, (sx, sy, 1), t, d)
         top = GF + n_fl * FH
         self.put(self.roof_name(W, True), P(0, 0, top), yaw, (sx, sy, 1), t, d)
-        gx = 3.2 if W == 6 else 5.65  # garage-door centre of K_ground_*_c
-        self.put(f"K_ssign_{WORK_SIGN.get(kind, 'oto_tamir')}", P(gx, -0.05, 2.8), yaw, d=d)
-        self.put(f"K_sicon_{SIGN_ICON[WORK_SIGN.get(kind, 'oto_tamir')]}_hang", P(0.2, 0, 3.4), yaw, d=d)
+        if place:
+            self.storefronts[place["i"]] = dict(o=P(0, 0, 0), u=u, w=W * sx, kind="shop", door=0.0)
+        if not mech:
+            gx = 3.2 if W == 6 else 5.65  # garage-door centre of K_ground_*_c
+            self.put(f"K_ssign_{WORK_SIGN.get(kind, 'oto_tamir')}", P(gx, -0.05, 2.8), yaw, d=d)
+            self.put(f"K_sicon_{SIGN_ICON[WORK_SIGN.get(kind, 'oto_tamir')]}_hang", P(0.2, 0, 3.4), yaw, d=d)
         front = P(W / 2, -1.0, 0)
-        if not self.in_trap_zone(front):
+        if not mech and not self.in_trap_zone(front):
             self.put("K_tyre_stack", P(0.7, -0.6, 0), rng.uniform(0, 6.28), d=d)
             self.put(rng.choice(["K_oil_drum", "K_jerrycans", "K_tyre_stack_low"]), P(W - 0.9, -0.6, 0),
                      yaw + rng.uniform(-0.4, 0.4), d=d)
@@ -1601,6 +1964,10 @@ class Planner:
     # ---------------- street furniture ----------------
     def street_props(self):
         rng = self.rng
+        # named storefronts keep their signs (wall board, blade, side boards, the mechanic's roof board) clear of
+        # lamp heads: no lamp within the frontage + 2.5 m of its middle
+        sf_mid = [(sf["o"][0] + sf["u"][0] * sf["w"] / 2, sf["o"][1] + sf["u"][1] * sf["w"] / 2, sf["w"] / 2 + 2.5)
+                  for sf in self.storefronts.values()]
         for e in self.city.edges:
             d = e.district
             spacing = 26.0 if e.speed == "avenue" else (22.0 if e.speed == "street" else 20.0)
@@ -1611,6 +1978,9 @@ class Planner:
                     nl = left(tn)
                     nrm = (nl[0] * side, nl[1] * side)  # away from the road
                     q = (p[0] + nrm[0] * (e.h + 0.45), p[1] + nrm[1] * (e.h + 0.45))
+                    if any(math.hypot(q[0] - m[0], q[1] - m[1]) < m[2] for m in sf_mid):
+                        s += 3.0   # slide past the storefront
+                        continue
                     if not self.in_trap_zone(q) and not (e.quay and side == -1 and False):
                         x_ax = (nrm[1], -nrm[0])  # local x such that local +y = away from the road
                         yaw = math.atan2(x_ax[1], x_ax[0])
@@ -1674,6 +2044,8 @@ class Planner:
                                 self.put("K_stool", (q[0] + x_ax[0] * dx, q[1] + x_ax[1] * dx, z), yaw, d="sahil")
                             qa = (q[0] + x_ax[0] * 2.2, q[1] + x_ax[1] * 2.2)
                             self.put("K_aframe_tea", (qa[0], qa[1], z), yaw + rng.uniform(-0.4, 0.4), d="sahil")
+                        elif k % 6 == 3:   # İETT stop: shelter open to the road, back to the sea
+                            self.put("K_bus_shelter", (q[0], q[1], z), yaw, d="sahil")
                         elif r2 < 0.75:   # bench facing the sea
                             self.put("K_bench", (q[0], q[1], z), math.atan2(sea[0], -sea[1]), d="sahil")
                         else:
@@ -1687,15 +2059,56 @@ class Planner:
         """Lower-frame life along the kerbs (sidewalk edge, never the carriageway): cats, crates, sacks, simit
         carts, A-frame boards, bins; tyres / drums / jerrycans in the sanayi. Clear of lamps, traps and the ramp."""
         rng = self.rng
+        sc_ = ["K_scooter_box", "K_scooter_blue", "K_scooter_white", "K_scooter_mustard", "K_scooter_green_dark"]
         kinds = {
             "mahalle": ["K_cat_sit", "K_cat_loaf", "K_cat_sit_white", "K_crate_orange", "K_crate_green", "K_sacks",
-                        "K_trash", "K_bucket_flowers", "K_crate_stand"],
+                        "K_trash", "K_bucket_flowers", "K_crate_stand", "K_tup_cart", "K_planter"] + sc_,
+            "carsi": ["K_cat_sit", "K_cat_loaf", "K_crate_red", "K_sacks", "K_trash", "K_crate_stand",
+                      "K_bucket_flowers"] + sc_,
             "meydan": ["K_simit_cart", "K_aframe_tea", "K_aframe_simit", "K_trash", "K_cat_sit", "K_crate_stand",
-                       "K_cat_loaf", "K_bucket_flowers"],
-            "sahil": ["K_aframe_tea", "K_cat_sit_white", "K_simit_cart", "K_cat_loaf", "K_trash", "K_crate_red"],
+                       "K_cat_loaf", "K_bucket_flowers", "K_planter", "K_planter"] + sc_,
+            "sahil": ["K_aframe_tea", "K_cat_sit_white", "K_simit_cart", "K_cat_loaf", "K_trash", "K_crate_red",
+                      "K_planter"] + sc_[:3],
             "sanayi": ["K_tyre_stack_low", "K_oil_drum", "K_jerrycans", "K_pallet", "K_tyre_stack", "K_trash",
-                       "K_oil_drums", "K_cat_sit"],
+                       "K_oil_drums", "K_cat_sit", "K_scooter_box"],
         }
+        # by the house fronts: plastic chair sets, crate stacks, the gas seller's cart (where nothing stands yet)
+        wall = {"mahalle": ["K_chairs_plastic_a", "K_chairs_plastic_b", "K_crate_stack", "K_tup_cart", "K_cat_loaf"],
+                "carsi": ["K_chairs_plastic_a", "K_crate_stack", "K_chairs_plastic_b"],
+                "meydan": ["K_chairs_plastic_a", "K_crate_stack"], "sahil": ["K_chairs_plastic_b", "K_crate_stack"]}
+        BLDG = ("K_ground", "K_facade", "K_shop", "K_roof", "K_lod", "K_corner", "K_shed", "K_corr", "K_dress", "K_wire",
+                "K_laundry", "K_bunting", "K_cumba", "K_balcony", "K_ac", "K_drainpipe", "K_pot_hanging", "K_sign",
+                "K_blade", "K_lamp_wall", "K_dish", "K_antenna", "K_water_tank", "K_tree_plane")
+        taken = Grid(4.0)
+        for it in self.inst:
+            if not it[0].startswith(BLDG):
+                taken.add(it[1][:2], it[0])
+        sf_pts = []
+        for sf in self.storefronts.values():   # named storefronts keep a clear sidewalk in front of their signs
+            o, u_, w_ = sf["o"], sf["u"], sf["w"]
+            sf_pts.append((o[0] + u_[0] * w_ / 2, o[1] + u_[1] * w_ / 2, w_ / 2 + 1.5))
+        for e in self.city.edges:
+            d = e.district
+            if d not in wall:
+                continue
+            for side in (1, -1):
+                s = e.ra + rng.uniform(4, 12)
+                while s < e.L - e.rb - 4:
+                    p, tn = e.pos(s), e.tan(s)
+                    nl = left(tn)
+                    nrm = (nl[0] * side, nl[1] * side)
+                    s += rng.uniform(11, 20)
+                    q = (p[0] + nrm[0] * (e.h + SW - 0.75), p[1] + nrm[1] * (e.h + SW - 0.75))
+                    front = (p[0] + nrm[0] * (e.h + SW), p[1] + nrm[1] * (e.h + SW))
+                    fr = self.fronts.near(front, 2.5)
+                    if not fr or any(it[0] == "shed" for _, it in fr) or self.in_trap_zone(q) or taken.near(q, 1.6) \
+                            or any(math.hypot(q[0] - x, q[1] - y) < r for x, y, r in sf_pts):
+                        continue
+                    nm = rng.choice(wall[d])
+                    x_ax = (nrm[1], -nrm[0])
+                    yaw = math.atan2(x_ax[1], x_ax[0]) + rng.uniform(-0.4, 0.4)
+                    self.put(nm, (q[0], q[1], e.z(s) + CH), yaw, d=d)
+                    taken.add(q, nm)
         for e in self.city.edges:
             d = e.district
             if d not in kinds:
@@ -1706,11 +2119,11 @@ class Planner:
                     p, tn = e.pos(s), e.tan(s)
                     nl = left(tn)
                     nrm = (nl[0] * side, nl[1] * side)
-                    s += rng.uniform(6, 10) if d != "sahil" else rng.uniform(9, 14)
+                    s += rng.uniform(4.5, 8) if d != "sahil" else rng.uniform(7, 11)
                     q = (p[0] + nrm[0] * (e.h + 0.75), p[1] + nrm[1] * (e.h + 0.75))
                     if e.quay and G.in_water((p[0] + nrm[0] * 30, p[1] + nrm[1] * 30)):
                         continue   # the promenade side has its own life
-                    if self.in_trap_zone(q) or any(math.hypot(q[0] - a[0], q[1] - a[1]) < 2.2 for a in self.lamp_pts):
+                    if self.in_trap_zone(q) or any(math.hypot(q[0] - a[0], q[1] - a[1]) < 2.2 for a in self.lamp_pts)                             or any(math.hypot(q[0] - x, q[1] - y) < r for x, y, r in sf_pts):
                         continue
                     nm = rng.choice(kinds[d])
                     if nm in ("K_simit_cart", "K_tyre_stack", "K_oil_drums") and (d == "sanayi" and self.near_ramp(q)):
@@ -1719,11 +2132,34 @@ class Planner:
                     yaw = math.atan2(x_ax[1], x_ax[0])
                     if nm.startswith("K_cat"):
                         yaw = rng.uniform(0, 6.28)
+                    elif nm.startswith("K_scooter"):   # parked along the kerb, either way round
+                        yaw += rng.choice((0.0, math.pi)) + rng.uniform(-0.2, 0.2)
+                        q = (p[0] + nrm[0] * (e.h + 0.55), p[1] + nrm[1] * (e.h + 0.55))
                     elif nm == "K_simit_cart":
                         yaw += math.pi / 2
                     else:
                         yaw += rng.uniform(-0.3, 0.3)
                     self.put(nm, (q[0], q[1], e.z(s) + CH), yaw, d=d)
+        self.bus_stops()
+
+    def bus_stops(self):
+        """İETT stop poles along the avenues and longer streets (plate facing the traffic), clear of lamps,
+        traps and the places' fronts."""
+        for e in self.city.edges:
+            if e.district == "sanayi" or e.quay or e.speed == "alley" or e.L < 60:
+                continue
+            side = 1 if e.id % 2 else -1
+            for s in (e.L * 0.4, e.L * 0.6, e.L * 0.5):
+                p, tn = e.pos(s), e.tan(s)
+                nl = left(tn)
+                nrm = (nl[0] * side, nl[1] * side)
+                q = (p[0] + nrm[0] * (e.h + 0.4), p[1] + nrm[1] * (e.h + 0.4))
+                if self.in_trap_zone(q) or any(math.hypot(q[0] - a[0], q[1] - a[1]) < 3.0 for a in self.lamp_pts) or \
+                        any(math.hypot(q[0] - pl["front"][0], q[1] - pl["front"][1]) < 12 for pl in self.places):
+                    continue
+                x_ax = (nrm[1], -nrm[0])
+                self.put("K_bus_stop", (q[0], q[1], e.z(s) + CH), math.atan2(x_ax[1], x_ax[0]) + math.pi / 2, d=e.district)
+                break
 
     def covered_bazaar(self):
         """The covered çarşı street: K_canopy_fabric_6 bays between B's arcade posts (one bay per 5 m post

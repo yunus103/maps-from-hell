@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import type { Damage } from './types';
+import type { CarModel } from '../carModel';
 
 const DAMAGE_MIN_IMPACT = 6; // m/s Δv; drift wall taps (2–5) are free
 const DAMAGE_PER_MS = 1.6; // health points per m/s above the threshold
 const DAMAGE_COOLDOWN = 0.25; // s
 const POOL = 24;
-// Car-local, above the hood surface (body top is y ≈ 1.06): puffs spawned inside the body stayed hidden.
-const HOOD = new THREE.Vector3(0, 1.35, 1.5);
+// Puffs start this far above the hood (inside the body they stayed hidden); a moto smokes from its engine, at this
+// fraction of its height.
+const SMOKE_ABOVE_HOOD = 0.3; // m
+const MOTO_ENGINE_Y = 0.4;
 const SMOKE_LIGHT_BELOW = 50; // health
 const SMOKE_DARK_BELOW = 25;
 const PUFF_INTERVAL_LIGHT = 0.2; // s
@@ -24,15 +27,14 @@ const HIT_BURST = 8; // puffs on a damaging hit
 const COLOR_LIGHT = 0xe6e3de;
 const COLOR_DARK = 0x3d3936;
 const COLOR_DUST = 0xa59d92;
-// Visual-only popped hood (no physics): hinged at the windscreen, lifts more as health drops. The GLB sedan's
-// own 'hood' node is used when present; the box below stands in on the code-built car.
-const HOOD_PIVOT = new THREE.Vector3(0, 1.07, 0.9);
-const HOOD_SIZE = { w: 1.6, h: 0.04, d: 1.3 };
+// Visual-only popped hood (no physics): a paint panel over the model's measured hood (carModel dims), hinged at the
+// windscreen, lifting more as health drops. Built 1 m square, scaled to the hood. Motos have none.
+const HOOD_SIZE = { w: 1, h: 0.04, d: 1 };
+const HOOD_WIDTH = 0.85; // × body width
 const HOOD_POP_BELOW = 50; // health
 const HOOD_ANGLE_MIN = 0.2; // rad at HOOD_POP_BELOW
 const HOOD_ANGLE_MAX = 0.55; // rad at 0 health
 const SOOT_BELOW = 25;
-const GLB_HOOD_SLOPE = 0.062; // rad the sedan hood falls towards the front
 
 interface Puff {
   sprite: THREE.Sprite;
@@ -78,15 +80,15 @@ function makeHood(paint: THREE.Material): { pivot: THREE.Group; soot: THREE.Mesh
   soot.position.set(0, HOOD_SIZE.h + 0.005, HOOD_SIZE.d * 0.55);
   hood.add(soot);
   const pivot = new THREE.Group();
-  pivot.position.copy(HOOD_PIVOT);
   pivot.add(hood);
   pivot.visible = false;
   return { pivot, soot };
 }
 
-export function createDamage(scene: THREE.Scene, car: THREE.Object3D, paint: THREE.Material): Damage {
-  const hoodPart = makeHood(paint);
-  car.add(hoodPart.pivot);
+export function createDamage(scene: THREE.Scene, model: CarModel): Damage {
+  const car = model.group;
+  const hoodPart = makeHood(model.paint);
+  model.body.add(hoodPart.pivot);
   const tex = softDot();
   const puffs: Puff[] = [];
   for (let i = 0; i < POOL; i++) {
@@ -107,33 +109,31 @@ export function createDamage(scene: THREE.Scene, car: THREE.Object3D, paint: THR
   let emitTimer = 0;
   const hood = new THREE.Vector3();
   const back = new THREE.Vector3();
-  // The sedan GLB may swap in after this runs, so look for its hood until found.
-  let glbHood: { pivot: THREE.Object3D; soot: THREE.Mesh } | null = null;
-  function findGlbHood() {
-    const pivot = car.getObjectByName('hood');
-    if (!pivot) return null;
-    const soot = makeSoot(1.4, 0.9);
-    soot.rotation.x = -Math.PI / 2 + GLB_HOOD_SLOPE;
-    soot.position.set(0, -0.03, 0.75); // just above the sloped top
-    pivot.add(soot);
-    return { pivot, soot };
+  // Re-read every time: the vehicle (and so its hood) can change between calls.
+  function showHood(health: number) {
+    const h = model.dims.hood;
+    const popped = !!h && health < HOOD_POP_BELOW;
+    const part = hoodPart.pivot;
+    part.visible = popped;
+    hoodPart.soot.visible = popped && health < SOOT_BELOW;
+    if (!h || !popped) return;
+    const { bounds } = model.dims;
+    part.position.set(0, h.y, h.z0);
+    part.children[0].scale.set((bounds.max.x - bounds.min.x) * HOOD_WIDTH, 1, h.z1 - h.z0);
+    const k = 1 - Math.max(0, health) / HOOD_POP_BELOW;
+    part.rotation.x = -(HOOD_ANGLE_MIN + (HOOD_ANGLE_MAX - HOOD_ANGLE_MIN) * k);
   }
 
-  function showHood(health: number) {
-    glbHood ??= findGlbHood();
-    const popped = health < HOOD_POP_BELOW;
-    const k = 1 - Math.max(0, health) / HOOD_POP_BELOW;
-    const part = glbHood ?? hoodPart;
-    hoodPart.pivot.visible = !glbHood && popped;
-    part.pivot.rotation.x = popped ? -(HOOD_ANGLE_MIN + (HOOD_ANGLE_MAX - HOOD_ANGLE_MIN) * k) : 0;
-    part.soot.visible = health < SOOT_BELOW;
+  function smokeAt(out: THREE.Vector3) {
+    const h = model.dims.hood;
+    if (h) return out.set(0, h.y + SMOKE_ABOVE_HOOD, (h.z0 + h.z1) / 2);
+    return out.set(0, model.dims.bounds.max.y * MOTO_ENGINE_Y, 0);
   }
 
   function emit(color: number, spread: number) {
     const p = puffs[next];
     next = (next + 1) % POOL;
-    hood.copy(HOOD);
-    car.localToWorld(hood);
+    car.localToWorld(smokeAt(hood));
     p.sprite.position.copy(hood);
     p.mat.color.setHex(color);
     p.age = 0;

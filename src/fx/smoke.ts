@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // Chunky cartoon puffs: one Points draw call, a ring buffer that overwrites the oldest puff when full.
-// Discs with a soft rim and a lit top-left, so they read as cotton balls rather than fog.
+// Soft-edged discs with a lit top-left, so they read as cotton balls rather than fog.
 
 const VERT = /* glsl */ `
 attribute float aSize;
@@ -25,7 +25,8 @@ void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r = dot(p, p);
   if (r > 1.0 || vAlpha < 0.003) discard;
-  float rim = 1.0 - smoothstep(0.7, 1.0, r);
+  // Soft all the way out (no hard rim): big puffs over the car read as solid discs otherwise.
+  float rim = pow(1.0 - r, 1.6);
   // gl_PointCoord.y runs downward: light from the top-left, a darker band at the bottom-right.
   float shade = 0.78 + 0.22 * smoothstep(0.6, -0.6, p.x * 0.6 + p.y * 0.8);
   gl_FragColor = vec4(vColor * shade, vAlpha * rim);

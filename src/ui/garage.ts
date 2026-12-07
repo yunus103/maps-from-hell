@@ -10,8 +10,9 @@ import {
 } from '../game/economy';
 import { VEHICLES, VEHICLE_ORDER, activeVehicle, carries, type VehicleDef } from '../game/vehicles';
 import { COSMETICS, SLOTS, SLOT_NAMES, equippedCosmetic, type CosmeticDef } from '../game/cosmetics';
-import { playSfx } from '../sfx';
+import { hornDown, hornUp, playSfx } from '../sfx';
 import { el, money, pic } from './hud';
+import { setGarageFocus, showGaragePreview } from './garagePreview';
 
 const t = (en: string, tr: string): L10n => ({ en, tr });
 const G = {
@@ -43,6 +44,7 @@ const G = {
 const BAR_KEYS = ['speed', 'handling', 'toughness', 'cargo'] as const;
 // Slots that can be left empty get a "none" chip first.
 const OPTIONAL: Slot[] = ['mirror', 'sticker', 'roof'];
+const HORN_PREVIEW_MS = 450; // held horns sound this long in the preview; tunes play through
 
 export type GarageOpts = {
   onClose?: () => void;
@@ -107,21 +109,7 @@ export function createGarage(root: HTMLElement) {
   function preview(parent: HTMLElement) {
     const v = activeVehicle();
     const box = el('div', 'gar-preview', parent);
-    const car = el('div', 'pv-car', box);
-    car.style.setProperty('--paint', equippedCosmetic('paint')?.color || v.paint);
-    const roof = equippedCosmetic('roof');
-    if (roof) el('div', 'pv-roof', car, roof.icon);
-    const cab = el('div', 'pv-cab', car);
-    const glass = el('div', 'pv-glass', cab);
-    const sticker = equippedCosmetic('sticker');
-    if (sticker?.text) el('div', 'pv-sticker', glass, sticker.text);
-    const mirror = equippedCosmetic('mirror');
-    if (mirror) el('div', 'pv-charm', glass, mirror.icon);
-    el('div', 'pv-body', car);
-    el('div', 'pv-plate', car, '34 YLD 34');
-    const wheels = el('div', 'pv-wheels', car);
-    el('i', '', wheels);
-    el('i', '', wheels);
+    showGaragePreview(el('div', 'pv-stage', box));
     const cap = el('div', 'pv-caption', box);
     el('span', 'pv-veh', cap, `${v.emoji} ${tx(v.name)}`);
     const horn = equippedCosmetic('horn');
@@ -146,7 +134,10 @@ export function createGarage(root: HTMLElement) {
     const price = isOn ? tx(G.on) : !c || c.price === 0 ? tx(G.stock) : owned ? tx(G.owned) : money(c.price);
     el('span', `gar-chip-price num${!owned ? ' is-price' : ''}`, text, price);
     b.onclick = () => {
-      if (c?.sfx) playSfx(c.sfx);
+      if (c?.sfx) {
+        hornDown(c.sfx);
+        setTimeout(hornUp, HORN_PREVIEW_MS);
+      }
       if (isOn || short > 0) return;
       if (!c || c.price === 0) return equip(slot, null);
       if (owned) return equip(slot, c.id);
@@ -160,8 +151,13 @@ export function createGarage(root: HTMLElement) {
     const grid = el('div', 'gar-cos', parent);
     preview(grid);
     const list = el('div', 'gar-slots', grid);
+    // Mouse only: a touch fires pointerleave right after the tap, which would undo it.
+    list.onpointerleave = (e) => e.pointerType === 'mouse' && setGarageFocus(null);
     for (const slot of SLOTS) {
       const sec = el('section', 'gar-slot', list);
+      // Hover, touch or keyboard focus on a slot turns the preview camera to it.
+      sec.onpointerenter = sec.onpointerdown = () => setGarageFocus(slot);
+      sec.addEventListener('focusin', () => setGarageFocus(slot));
       el('h3', 'gar-slot-title', sec, tx(SLOT_NAMES[slot]));
       const row = el('div', 'gar-chips', sec);
       if (OPTIONAL.includes(slot)) chip(row, slot, null);
@@ -238,6 +234,7 @@ export function createGarage(root: HTMLElement) {
     open(at: GarageTab, o: GarageOpts = {}) {
       opts = o;
       tab = at;
+      setGarageFocus(null);
       open = true;
       wrap.textContent = '';
       build();

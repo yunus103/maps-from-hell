@@ -1,18 +1,29 @@
-// Puts the garage loadout on the player's car: active vehicle (physics + placeholder scale/tint) and the cosmetic
-// meshes, rebuilt whenever the save changes. Mirror charms swing with the car.
+// Puts the garage loadout on a car model: active vehicle (model, placeholder scale, paint) and the cosmetic meshes on
+// the model's sockets. The player's car also gets the vehicle physics, rebuilt whenever the save changes; mirror
+// charms swing with it and two-wheelers lean into corners.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Car } from '../car';
-import { ATTACH, modelParams, setAttachment } from '../carModel';
+import { DEFAULT_MODEL, modelParams, setAttachment, setVehicleModel, type CarModel } from '../carModel';
 import { onEconomyChange } from './economy';
 import { activeVehicle, type VehicleDef } from './vehicles';
 import { equippedCosmetic } from './cosmetics';
+import { cameraParams } from '../chaseCamera';
 
 const SWING_K = 60; // spring
 const SWING_D = 3.5; // damping
 const SWING_PER_ACCEL = 0.035; // rad per m/s² of lateral/longitudinal acceleration
 const SWING_MAX = 0.9; // rad
-const STICKER = { w: 1.3, h: 0.17, px: 1024 };
+const LEAN_MAX = 0.6; // rad
+const LEAN_RATE = 8; // 1/s, how fast the lean follows the corner
+// Rear sticker size per model (m), sized to the free area around socket_rear.
+const STICKER: Record<string, { w: number; h: number }> = {
+  'sedan.glb': { w: 1.3, h: 0.17 },
+  'moto.glb': { w: 0.44, h: 0.19 }, // delivery box back panel
+  'van.glb': { w: 1.2, h: 0.18 }, // across the rear doors
+  'patpat.glb': { w: 1.2, h: 0.16 }, // trailer tailgate
+};
+const STICKER_PX_PER_M = 790;
 
 function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   const c = new THREE.Color(color);
@@ -107,39 +118,83 @@ const ROOF: Record<string, () => THREE.Object3D> = {
   },
 };
 
-function stickerMesh(text: string): THREE.Object3D {
-  const c = document.createElement('canvas');
-  c.width = STICKER.px;
-  c.height = Math.round((STICKER.px * STICKER.h) / STICKER.w);
-  const g = c.getContext('2d')!;
-  let px = c.height * 0.8;
-  const font = () => `italic 900 ${px}px "Nunito", "Segoe UI", system-ui, sans-serif`;
-  g.font = font();
-  while (g.measureText(text).width > c.width * 0.96 && px > 10) {
-    px -= 2;
-    g.font = font();
+// Splits `words` into at most `n` lines of similar length.
+function wrap(words: string[], n: number): string[] {
+  const target = words.join(' ').length / n;
+  const out: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && next.length > target * 1.15 && out.length < n - 1) {
+      out.push(cur);
+      cur = w;
+    } else cur = next;
   }
+  out.push(cur);
+  return out;
+}
+
+// Plane facing the socket's -Z, as big a text as fits in up to three lines.
+function stickerMesh(text: string, size: { w: number; h: number }): THREE.Object3D {
+  const c = document.createElement('canvas');
+  c.width = Math.max(512, Math.round(size.w * STICKER_PX_PER_M));
+  c.height = Math.round((c.width * size.h) / size.w);
+  const g = c.getContext('2d')!;
+  const font = (px: number) => `italic 900 ${px}px "Nunito", "Segoe UI", system-ui, sans-serif`;
+  g.font = font(100);
+  let best = { px: 0, lines: [text] };
+  for (let n = 1; n <= 3; n++) {
+    const lines = wrap(text.split(' '), n);
+    const widest = Math.max(...lines.map((l) => g.measureText(l).width));
+    const px = Math.min((100 * c.width * 0.94) / widest, (c.height * 0.85) / n);
+    if (px > best.px * 1.05) best = { px, lines };
+  }
+  const { px, lines } = best;
+  g.font = font(px);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
   g.lineWidth = px * 0.18;
   g.strokeStyle = '#26221f';
-  g.strokeText(text, c.width / 2, c.height / 2);
   g.fillStyle = '#fff4d6';
-  g.fillText(text, c.width / 2, c.height / 2);
+  lines.forEach((l, i) => {
+    const y = c.height / 2 + (i - (lines.length - 1) / 2) * px;
+    g.strokeText(l, c.width / 2, y);
+    g.fillText(l, c.width / 2, y);
+  });
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   const plane = new THREE.Mesh(
-    new THREE.PlaneGeometry(STICKER.w, STICKER.h),
+    new THREE.PlaneGeometry(size.w, size.h),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.2, toneMapped: false }),
   );
   plane.rotation.y = Math.PI; // faces backwards
-  const holder = new THREE.Group();
-  holder.position.copy(ATTACH.rear.pos);
-  holder.rotation.x = ATTACH.rear.tilt;
-  holder.add(plane);
-  return holder;
+  return plane;
+}
+
+const ONE = { x: 1, y: 1, z: 1 };
+export const paintOf = (v: VehicleDef): string => equippedCosmetic('paint')?.color || v.paint;
+
+// Vehicle model, paint and equipped cosmetics onto `model`; returns the mirror charm (null if none).
+export function dressModel(model: CarModel, v: VehicleDef): THREE.Object3D | null {
+  setVehicleModel(model, v.model ?? DEFAULT_MODEL);
+  const s = v.model ? ONE : v.spec.scale;
+  model.group.scale.set(s.x, s.y, s.z);
+  model.paint.color.set(paintOf(v));
+  model.respray = !!equippedCosmetic('paint')?.color;
+
+  const mirror = equippedCosmetic('mirror');
+  const charm = mirror ? MIRROR[mirror.id]() : null;
+  setAttachment(model, 'mirror', 'mirror', charm);
+
+  const sticker = equippedCosmetic('sticker');
+  const size = STICKER[v.model ?? DEFAULT_MODEL] ?? STICKER[DEFAULT_MODEL];
+  setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size) : null);
+
+  const roof = equippedCosmetic('roof');
+  setAttachment(model, 'roof', 'roof', roof ? ROOF[roof.id]() : null);
+  return charm;
 }
 
 export function createGarageLook(car: Car) {
@@ -149,32 +204,38 @@ export function createGarageLook(car: Car) {
   const local = new THREE.Vector3();
   const inv = new THREE.Quaternion();
   let swingX = 0, swingZ = 0, velX = 0, velZ = 0;
+  let lean = 0;
 
   function apply() {
     const v = activeVehicle();
-    modelParams.paint = equippedCosmetic('paint')?.color || v.paint;
+    modelParams.paint = paintOf(v);
     if (v !== vehicle) {
       vehicle = v;
       car.setVehicle(v.spec); // also re-applies the paint
     } else car.applyParams();
+    charm = dressModel(car.model, v);
+    cameraParams.vehicleScale = v.camScale;
+  }
 
-    const mirror = equippedCosmetic('mirror');
-    charm = mirror ? MIRROR[mirror.id]() : null;
-    if (charm) charm.position.copy(ATTACH.mirror);
-    setAttachment(car.model, 'mirror', charm);
-
-    const sticker = equippedCosmetic('sticker');
-    setAttachment(car.model, 'sticker', sticker?.text ? stickerMesh(sticker.text) : null);
-
-    const roof = equippedCosmetic('roof');
-    const roofObj = roof ? ROOF[roof.id]() : null;
-    roofObj?.position.copy(ATTACH.roof);
-    setAttachment(car.model, 'roof', roofObj);
+  // Visual only: leans into the turn by the angle that balances the cornering acceleration (speed × yaw rate).
+  function updateLean(dt: number) {
+    const body = car.model.body;
+    if (!car.model.leans) {
+      lean = 0;
+      body.rotation.z = 0;
+      return;
+    }
+    const lat = car.stats.vLong * car.body.angvel().y;
+    const target = Math.max(-LEAN_MAX, Math.min(LEAN_MAX, -Math.atan(lat / 9.81)));
+    lean += (target - lean) * (1 - Math.exp(-LEAN_RATE * dt));
+    body.rotation.z = lean;
   }
 
   // Pendulum on the car's acceleration in its own frame: brake and it swings forward, turn and it swings out.
   function update(dt: number) {
-    if (!charm || dt <= 0) return;
+    if (dt <= 0) return;
+    updateLean(dt);
+    if (!charm) return;
     const v = car.body.linvel();
     inv.copy(car.model.group.quaternion).invert();
     local.set(v.x, v.y, v.z).applyQuaternion(inv);

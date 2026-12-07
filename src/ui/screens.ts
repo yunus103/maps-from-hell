@@ -4,6 +4,7 @@ import type {
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, pic } from './hud';
+import { buildSettingsPanel } from './settingsPanel';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 
@@ -314,7 +315,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // ---------- pause ----------
   function buildPause() {
     const sc = screen('scr-pause');
-    const p = el('div', 'panel', sc);
+    const row = el('div', 'pause-row', sc);
+    const p = el('div', 'panel', row);
     pic(ICON + 'pause.svg', '⏸', 'panel-ico', p);
     el('h2', 'scr-title', p, tx(S.paused));
     el('p', 'scr-sub', p, tx(S.paused_sub));
@@ -327,6 +329,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     for (const t of [S.tell_hesitate, S.tell_suggest, S.tell_precise, S.tell_glitch]) el('li', '', list, tx(t));
     langToggle(p);
     el('p', 'controls', p, tx(S.controls));
+    buildSettingsPanel(row);
   }
 
   // ---------- continue (one per shift, after towed / fired) ----------

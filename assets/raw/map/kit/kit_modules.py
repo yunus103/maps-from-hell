@@ -565,9 +565,13 @@ def hang_sign(g, F, a, z, icon, arm=1.2, tilt=0.0):
     g.glob = save
 
 
-def shop(tag, name=""):
+def shop(tag, name="", named=False):
+    # named: a game place's storefront; the game mounts its own name board over the fascia cap and a name blade at
+    # the left edge, so the stacked second board, the upper hanging icons and the generic blade stay off.
     S = SHOPS[tag]
     extras, word2, blade, card = SHOP_SIGNS[tag]
+    if named:
+        extras, word2, blade = [], None, None
     W = S["w"]
     g = G(glob=True, ao=True, tint=tint_for(name))
     F = F0

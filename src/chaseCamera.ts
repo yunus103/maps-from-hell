@@ -7,30 +7,39 @@ const MAX_DRIFT_YAW = 70 * DEG;
 
 // Higher and further back than a hood-hugging chase cam: the road and the traffic ahead must stay visible over the car.
 export const cameraParams = {
-  distance: 7.8,
-  height: 3.4,
+  distance: 6.2,
+  height: 2.9,
   lookHeight: 1.3,
   distPerSpeed: 0.05,
   lookAhead: 0.22, // metres the look point leads the car per m/s, along its travel direction
   maxLookAhead: 7,
-  yawFollow: 5,
+  yawFollow: 8,
   driftYawBlend: 0.5, // 0: look where the car points, 1: look where it travels
   driftLookFollow: 1.5, // how fast the camera eases into the drift angle; low = no snap at drift start
   speedShake: 0.025, // metres of camera shake at top speed
   impactShake: 0.04, // metres of camera shake per m/s of collision impact
-  baseFov: 62,
+  baseFov: 66,
   fovPerSpeed: 0.35,
-  maxFovAdd: 14,
+  maxFovAdd: 12,
   boostFov: 4,
   fovFollow: 4,
   collisionRadius: 0.35, // metres kept between the camera and walls
-  lookDistance: 0, // metres the look point sits ahead of the car along the camera's yaw; flattens the pitch
-  speedPitch: 0, // extra degrees of down-pitch at SPEED_PITCH_FULL
+  lookDistance: 8, // metres the look point sits ahead of the car along the camera's yaw; flattens the pitch
+  vehicleScale: 1, // × distance and height, set per vehicle (VehicleDef.camScale)
+  speedPitch: 2, // extra degrees of down-pitch at SPEED_PITCH_FULL
 };
 
-// ?cam=high: a taller, flatter, wider framing to compare against the default (~-7 deg pitch instead of ~-15).
-export function useHighCamera() {
-  Object.assign(cameraParams, { distance: 9.5, height: 4.8, lookDistance: 20, speedPitch: 3, baseFov: 70, maxFovAdd: 10 });
+// ?cam=<preset> to compare framings in play. The default ("a") is closer and lower than the Dec 3 one ("old").
+const CAMERA_PRESETS: Record<string, Partial<typeof cameraParams>> = {
+  b: { distance: 5.4, height: 2.5, lookDistance: 10, baseFov: 68 }, // tighter, car fills more of the frame
+  c: { distance: 6.8, height: 3.2, lookDistance: 10, baseFov: 66 }, // a touch wider than the default
+  old: { distance: 7.8, height: 3.4, lookDistance: 0, speedPitch: 0, baseFov: 62, maxFovAdd: 14 },
+  high: { distance: 9.5, height: 4.8, lookDistance: 20, speedPitch: 3, baseFov: 70, maxFovAdd: 10 },
+};
+
+export function useCameraPreset(name: string) {
+  const preset = CAMERA_PRESETS[name];
+  if (preset) Object.assign(cameraParams, preset);
 }
 
 const fwd = new THREE.Vector3();
@@ -54,6 +63,51 @@ const SPEED_PITCH_FULL = 40; // m/s // m/s of vLong below which the car counts a
 // Fraction (0..1) of the way from `from` to `to` that a ball of `radius` can travel before hitting the world.
 // agents: also stop at traffic and parked cars (normally they pass through the view without moving the camera).
 export type Clearance = (from: THREE.Vector3, to: THREE.Vector3, radius: number, agents: boolean) => number;
+
+// See-through cone: city fragments between the camera and the car (tree crowns, arcades, awnings — anything the
+// clearance cast lets the camera pass) are dithered away, so the camera never sits blind inside them. Walls don't
+// need it: the cast keeps the camera out of them. Radius (m) at the camera end and at the car end; the cone stops
+// short of the car so the road under it stays.
+const CUT = { camR: 1.3, carR: 0.5, end: 0.92 };
+let cutUpdated = -Infinity;
+const cutUniforms = {
+  uCutTarget: { value: new THREE.Vector3() }, // the car's look pivot in view space
+  // Off once the chase camera stops updating (free cam, menus with another camera).
+  uCutOn: { get value() { return performance.now() - cutUpdated < 200 ? 1 : 0; } },
+};
+const CUT_VERT = 'varying vec3 vCutView;';
+const CUT_FRAG = `uniform vec3 uCutTarget;
+uniform float uCutOn;
+varying vec3 vCutView;`;
+const CUT_TEST = `if ( uCutOn > 0.5 ) {
+  float cutT = clamp( dot( vCutView, uCutTarget ) / dot( uCutTarget, uCutTarget ), 0.0, 1.0 );
+  float cutR = mix( ${CUT.camR.toFixed(2)}, ${CUT.carR.toFixed(2)}, cutT );
+  float cutD = length( vCutView - uCutTarget * cutT );
+  float cutK = smoothstep( cutR, cutR * 0.55, cutD ) * smoothstep( ${CUT.end.toFixed(2)}, ${(CUT.end - 0.12).toFixed(2)}, cutT );
+  float cutN = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  if ( cutN < cutK ) discard;
+}`;
+
+// Adds the see-through cone to a built-in lit/unlit material, keeping any shader tweak it already has.
+export function addCameraCutout(m: THREE.Material) {
+  const prev = m.onBeforeCompile;
+  const key = `${prev.toString()}|camcut`;
+  m.onBeforeCompile = (shader, renderer) => {
+    prev.call(m, shader, renderer);
+    Object.assign(shader.uniforms, cutUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>
+${CUT_VERT}`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCutView = mvPosition.xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+${CUT_FRAG}`)
+      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+${CUT_TEST}`);
+  };
+  m.customProgramCacheKey = () => key;
+  m.needsUpdate = true;
+}
 
 function dampAngle(from: number, to: number, rate: number, dt: number): number {
   const diff = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -84,10 +138,10 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     ahead.lerp(desired.set(vel.x * lead, 0, vel.z * lead), 1 - Math.exp(-LOOK_AHEAD_FOLLOW * dt));
 
     punch *= Math.exp(-PUNCH_DECAY * dt);
-    const dist = (p.distance + stats.speed * p.distPerSpeed) * (1 - PUNCH_DIST * punch);
+    const dist = (p.distance * p.vehicleScale + stats.speed * p.distPerSpeed) * (1 - PUNCH_DIST * punch);
     desired.set(
       target.position.x - Math.sin(yaw) * dist,
-      target.position.y + p.height * (1 - 0.3 * punch),
+      target.position.y + p.height * p.vehicleScale * (1 - 0.3 * punch),
       target.position.z - Math.cos(yaw) * dist,
     );
     pivot.copy(target.position).setY(target.position.y + p.lookHeight);
@@ -117,6 +171,10 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     // The punch bypasses the easing so it lands on the frame it is called.
     camera.fov = fovNow - PUNCH_FOV * punch;
     camera.updateProjectionMatrix();
+
+    camera.updateMatrixWorld();
+    cutUniforms.uCutTarget.value.copy(pivot).applyMatrix4(camera.matrixWorldInverse);
+    cutUpdated = performance.now();
   }
 
   return {

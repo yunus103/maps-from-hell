@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { DriveInput } from './input';
 import { lateralGrip } from './tire';
+import { settings } from './settings';
 import { CAR_DIMS, WHEEL_LAYOUT, WHEEL_TRAVEL, createCarModel, modelParams, type CarModel } from './carModel';
 
 const DEG = Math.PI / 180;
@@ -16,6 +17,13 @@ const HANDBRAKE_WINDOW = 0.6;
 const SPAWN_Y = 1;
 const PLACE_PROBE = 60; // m: place() looks for the ground from this high down
 const PLACE_GROUPS = 0xffff0001;
+const PLACE_MAX_SURFACES = 8;
+const SPAWN_LIFT = 0.15; // m
+const SPAWN_AHEAD = 8; // m of road ahead a reset spot is checked for
+const SPAWN_CAM_R = 0.4; // m, open air the chase camera needs at a reset spot
+const spawnQuat = new THREE.Quaternion();
+const spawnAxis = new THREE.Vector3(0, 1, 0);
+const BEACHED_TIME = 2; // s
 // Automatic 5-speed box: each gear's top speed as a fraction of maxSpeed (the last is the limiter).
 const GEAR_TOPS = [0.22, 0.38, 0.55, 0.75, 1];
 const UPSHIFT_AT = 0.97; // fraction of the gear's top speed
@@ -27,6 +35,15 @@ const DONUT_YAW_RATE = 1.5;
 const BOOST_EASE = 0.3;
 // Velocity change (m/s) in one physics step, beyond gravity, that counts as a hit.
 const IMPACT_MIN = 2;
+// Hits on fixed boxes count at a fraction of their velocity change, by size: small street furniture (café chairs,
+// pots, bollards, posts) barely hurts, plaza furniture (benches, planters: low and up to 2 m across) half;
+// buildings, walls, vehicles and big props count in full.
+const SMALL_PROP_HALF = 0.6; // m, max half-footprint
+const SOFT_HIT = 0.2;
+// No height test: the city's prop colliders are all 3 m tall posts (cityMap POST_HEIGHT), whatever the prop.
+// Vehicles, kiosks and containers are wider than this, buildings aren't boxes.
+const MID_PROP_HALF = 1.0; // m, max half-footprint
+const MID_HIT = 0.5;
 // Rounded collider corners (m): a square nose snagged on poles and parked-car corners; a round one slides off.
 const BOX_ROUND = 0.22;
 // Anti-wedge: pedal held this long while barely moving pops the car loose.
@@ -35,6 +52,15 @@ const STUCK_SPEED = 0.8; // m/s
 const UNSTICK_PUSH = 2.6; // m/s away from the obstacle
 const UNSTICK_LIFT = 1.2; // m/s up, to unhook from curbs and bumpers
 const UNSTICK_YAW = 1.4; // rad/s
+const HOLD_SPEED = 1; // m/s
+const HOLD_DECEL = 2; // m/s², holds slopes up to ~11°
+const SLIP_READ_SPEED = 0.3; // m/s
+const SNAPSHOT_SPEED = 1.5; // m/s
+// ESP (grip assist, settings.esp): no power-over or automatic drifts, a planted rear, tyres that keep most of their
+// grip past the peak, and firmer counter-steer. A handbrake pull still starts a drift on purpose.
+const ESP_REAR_GRIP = 0.2; // extra rear grip multiplier outside a drift
+const ESP_SLIDE_GRIP = 0.97;
+const ESP_ASSIST = 0.9;
 
 export const carParams = {
   mass: 1200,
@@ -120,7 +146,7 @@ export type CarStats = {
   boosting: boolean;
   gear: number;
   rpm: number; // 0..1, idle to redline
-  impact: number; // m/s of velocity change from a collision in the last step, 0 if none
+  impact: number; // m/s of velocity change from a collision in the last step (× SOFT_HIT on small props), 0 if none
 };
 
 type Wheel = {
@@ -145,12 +171,25 @@ const hp = new THREE.Vector3();
 const contact = new THREE.Vector3();
 const point = new THREE.Vector3();
 const wFwd = new THREE.Vector3();
+const linV = new THREE.Vector3();
+const angV = new THREE.Vector3();
+const comV = new THREE.Vector3();
 const wLeft = new THREE.Vector3();
 const vec = new THREE.Vector3();
 const force = new THREE.Vector3();
 const velDir = new THREE.Vector3();
 
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
+
+function propHardness(c: RAPIER.Collider): number {
+  const body = c.parent();
+  if ((body && !body.isFixed()) || c.shapeType() !== RAPIER.ShapeType.Cuboid) return 1;
+  const h = c.halfExtents();
+  if (!h) return 1;
+  const foot = Math.max(h.x, h.z);
+  if (foot < SMALL_PROP_HALF) return SOFT_HIT;
+  return foot <= MID_PROP_HALF ? MID_HIT : 1;
+}
 
 export class Car {
   readonly model: CarModel;
@@ -180,6 +219,7 @@ export class Car {
   private readonly lastVel = new THREE.Vector3();
   private yawInertia = 1;
   private handbrakeWindow = 0;
+  private beachedTime = 0;
   private straightTime = 0;
   private boostTime = 0;
   private shiftTimer = 0;
@@ -258,14 +298,9 @@ export class Car {
   }
 
   // Places the car upright at (x, z) facing `heading` (radians, 0 = +Z), at rest.
-  place(x: number, z: number, heading: number) {
+  place(x: number, z: number, heading: number, refY?: number) {
     quat.setFromAxisAngle(up.set(0, 1, 0), heading);
-    // SPAWN_Y above the ground below (x, z): the Blender city has hills. Only main-group colliders count (no
-    // street furniture or parked cars).
-    this.ray.origin = { x, y: PLACE_PROBE, z };
-    this.ray.dir = { x: 0, y: -1, z: 0 };
-    const hit = this.world.castRay(this.ray, PLACE_PROBE * 2, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, PLACE_GROUPS);
-    const y = (hit ? PLACE_PROBE - hit.timeOfImpact : 0) + SPAWN_Y;
+    const y = this.groundBelow(x, z, refY) + SPAWN_Y;
     this.body.setTranslation({ x, y, z }, true);
     this.body.setRotation(quat, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
@@ -279,7 +314,65 @@ export class Car {
     this.lastVel.set(0, 0, 0);
     this.stats.gear = 1;
     this.stuckTime = 0;
+    this.beachedTime = 0;
     for (const w of this.wheels) w.compression = 0;
+  }
+
+  // Ground height at (x, z). With refY (the height the car was driving at), the upward-facing surface on the vertical
+  // line closest to it: the road, not a roof, awning or arcade over it. The first hit from above had put a reset car
+  // on the mosque roof, or beached on a canopy with its wheels in the air. Without refY, the topmost surface.
+  // Only main-group colliders count (no street furniture or parked cars).
+  private groundBelow(x: number, z: number, refY?: number): number {
+    let top = PLACE_PROBE;
+    let ground: number | null = null;
+    for (let i = 0; i < PLACE_MAX_SURFACES; i++) {
+      this.ray.origin = { x, y: top, z };
+      this.ray.dir = { x: 0, y: -1, z: 0 };
+      const hit = this.world.castRayAndGetNormal(this.ray, top + PLACE_PROBE, false, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, PLACE_GROUPS);
+      if (!hit) break;
+      const y = top - hit.timeOfImpact;
+      if (hit.normal.y > 0.5) {
+        if (refY === undefined) return y;
+        if (ground === null || Math.abs(y - refY) < Math.abs(ground - refY)) ground = y;
+      }
+      top = y - 0.05;
+    }
+    return ground ?? 0;
+  }
+
+  // Whether the car would rest at (x, z) facing `heading` without any static collider inside its box (bollards,
+  // planters, walls, a road drawn through a building), how much open road it has ahead (m, up to SPAWN_AHEAD), and
+  // whether a chase camera `cam.back` m behind and `cam.up` m above the ground has open air and a clear line to the car.
+  spawnCheck(
+    x: number, z: number, heading: number, refY: number | undefined, cam: { back: number; up: number },
+  ): { fits: boolean; ahead: number; camClear: boolean } {
+    const ground = this.groundBelow(x, z, refY);
+    const b = this.box();
+    const flags = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
+    spawnQuat.setFromAxisAngle(spawnAxis, heading);
+    const rot = { x: spawnQuat.x, y: spawnQuat.y, z: spawnQuat.z, w: spawnQuat.w };
+    // Lifted SPAWN_LIFT so the road itself (slopes, cobbles) doesn't count as an overlap.
+    const shape = new RAPIER.Cuboid(b.w / 2, b.h / 2, b.l / 2);
+    const blocked = this.world.intersectionWithShape({ x, y: ground + b.y + SPAWN_LIFT, z }, rot, shape, flags);
+    this.ray.origin = { x, y: ground + b.y + SPAWN_LIFT, z };
+    this.ray.dir = { x: Math.sin(heading), y: 0, z: Math.cos(heading) };
+    const hit = this.world.castRay(this.ray, SPAWN_AHEAD, true, flags);
+    const camPos = { x: x - Math.sin(heading) * cam.back, y: ground + cam.up, z: z - Math.cos(heading) * cam.back };
+    const roof = { x, y: ground + b.y + b.h / 2 + SPAWN_LIFT, z };
+    const toCam = { x: camPos.x - roof.x, y: camPos.y - roof.y, z: camPos.z - roof.z };
+    const camDist = Math.hypot(toCam.x, toCam.y, toCam.z);
+    this.ray.origin = roof;
+    this.ray.dir = { x: toCam.x / camDist, y: toCam.y / camDist, z: toCam.z / camDist };
+    const camBlocked =
+      !!this.world.castRay(this.ray, camDist, true, flags) ||
+      !!this.world.intersectionWithShape(camPos, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Ball(SPAWN_CAM_R), flags);
+    return { fits: !blocked, ahead: hit ? hit.timeOfImpact : SPAWN_AHEAD, camClear: !camBlocked };
+  }
+
+  // True once the car has sat still with a pedal down and fewer than two wheels on the ground for BEACHED_TIME
+  // (resting on its body on a bollard, kerb or roof edge): no wheel force can free it, so main puts it back on the road.
+  needsReset(): boolean {
+    return this.beachedTime >= BEACHED_TIME;
   }
 
   // Call once per fixed step, before world.step().
@@ -298,7 +391,8 @@ export class Car {
     // so what the step changed beyond gravity is contact: a hit.
     const lv = body.linvel();
     const hit = Math.hypot(lv.x - this.lastVel.x, lv.y - this.lastVel.y + 9.81 * dt, lv.z - this.lastVel.z);
-    stats.impact = hit >= IMPACT_MIN ? hit : 0;
+    stats.impact = hit >= IMPACT_MIN ? hit * this.hitHardness() : 0;
+    if (stats.impact < IMPACT_MIN) stats.impact = 0;
 
     up.set(0, 1, 0).applyQuaternion(quat);
     down.copy(up).negate();
@@ -318,13 +412,14 @@ export class Car {
     // driftExitTime so a direction change (angle passing through zero) stays one drift.
     this.handbrakeWindow = input.handbrake ? HANDBRAKE_WINDOW : Math.max(this.handbrakeWindow - dt, 0);
     const powerOver = clamp01((p.powerOversteerMaxSpeed - speed) / 5);
+    const esp = settings.esp;
     const wasDrifting = stats.drifting;
     const yawRate = Math.abs(body.angvel().y);
     if (speed < p.driftMinSpeed || (vLong <= 0 && yawRate < DONUT_YAW_RATE)) {
       stats.drifting = false;
     } else if (!stats.drifting) {
-      const intent = this.handbrakeWindow > 0 || (input.throttle > 0.5 && powerOver > 0);
-      stats.drifting = (intent && absBeta > p.driftEnterDeg * DEG) || absBeta > p.driftAutoEnterDeg * DEG;
+      const intent = this.handbrakeWindow > 0 || (!esp && input.throttle > 0.5 && powerOver > 0);
+      stats.drifting = (intent && absBeta > p.driftEnterDeg * DEG) || (!esp && absBeta > p.driftAutoEnterDeg * DEG);
       this.straightTime = 0;
     } else if (absBeta < p.driftExitDeg * DEG) {
       this.straightTime += dt;
@@ -339,7 +434,7 @@ export class Car {
     let steer = input.steer * maxSteer * (1 + (p.highSpeedSteer - 1) * speedT);
     if (vLong > 0) {
       const start = p.assistStartDeg * DEG;
-      steer += p.driftAssist * beta * clamp01((absBeta - start) / Math.max(start, DEG));
+      steer += (esp && !stats.drifting ? ESP_ASSIST : p.driftAssist) * beta * clamp01((absBeta - start) / Math.max(start, DEG));
     }
     steer = Math.min(Math.max(steer, -maxSteer), maxSteer);
 
@@ -351,7 +446,7 @@ export class Car {
       const over = clamp01((absBeta - p.driftMaxDeg * DEG) / (10 * DEG)) * clamp01((speed - half) / half);
       rearMul += (p.spinGuardGrip - rearMul) * over;
     } else {
-      rearMul = 1 - p.powerOversteer * input.throttle * Math.abs(input.steer) * clamp01(speed / 4.2) * powerOver;
+      rearMul = esp ? 1 + ESP_REAR_GRIP : 1 - p.powerOversteer * input.throttle * Math.abs(input.steer) * clamp01(speed / 4.2) * powerOver;
       rearMul *= 1 + p.highSpeedStability * clamp01((speed - p.powerOversteerMaxSpeed) / 15);
     }
 
@@ -367,6 +462,19 @@ export class Car {
     }
 
     const wheelMass = p.mass / 4;
+    // Auto-hold: no pedal near standstill holds the car, so it doesn't roll off a cambered road.
+    const hold = input.throttle === 0 && input.brake === 0 && speed < HOLD_SPEED ? HOLD_DECEL * p.mass : 0;
+    // Near standstill, contact velocities come from the state before this step's impulses. Read live, each wheel
+    // sees the roll its neighbours' impulses just added, the left/right tyre forces cancel each other, and the real
+    // sideways drift goes undamped: the car crept at rest. Above that speed the live reads stay: the drift feel
+    // (how long a coasting slide lasts) was tuned on them.
+    const snapshot = speed < SNAPSHOT_SPEED;
+    const lin0 = body.linvel();
+    const ang0 = body.angvel();
+    const com0 = body.worldCom();
+    linV.set(lin0.x, lin0.y, lin0.z);
+    angV.set(ang0.x, ang0.y, ang0.z);
+    comV.set(com0.x, com0.y, com0.z);
     let grounded = 0;
     let frontSlip = 0;
     let rearSlip = 0;
@@ -398,11 +506,16 @@ export class Car {
       const s = Math.sin(w.steer);
       wFwd.copy(fwd).multiplyScalar(c).addScaledVector(left, s);
       wLeft.copy(left).multiplyScalar(c).addScaledVector(fwd, -s);
-      const pv = body.velocityAtPoint(contact);
-      vec.set(pv.x, pv.y, pv.z);
+      if (snapshot) vec.subVectors(contact, comV).crossVectors(angV, vec).add(linV);
+      else {
+        const pv = body.velocityAtPoint(contact);
+        vec.set(pv.x, pv.y, pv.z);
+      }
       const vx = vec.dot(wFwd);
       const vy = vec.dot(wLeft);
-      w.slip = Math.atan2(Math.abs(vy), Math.abs(vx));
+      const slip = Math.atan2(Math.abs(vy), Math.abs(vx));
+      // Readouts (debug, screech, skid marks) ignore the meaningless angle of a near-still contact.
+      w.slip = Math.hypot(vx, vy) < SLIP_READ_SPEED ? 0 : slip;
       if (w.front) frontSlip = Math.max(frontSlip, w.slip);
       else rearSlip = Math.max(rearSlip, w.slip);
 
@@ -415,7 +528,7 @@ export class Car {
       const stopLat = (Math.abs(vy) * wheelMass) / dt;
 
       const fDrive = w.front ? 0 : drive / 2;
-      const braking = brake / 4 + (handbrake ? p.handbrakeForce / 2 : 0);
+      const braking = brake / 4 + (handbrake ? p.handbrakeForce / 2 : 0) + hold / 4;
       const resist = Math.abs(vx) * p.rollResistance + braking;
       let fx = fDrive - Math.sign(vx) * Math.min(resist, stopLong);
       fx = Math.min(Math.max(fx, -axleGrip), axleGrip);
@@ -423,7 +536,8 @@ export class Car {
       // Friction circle only for braking: trail-braking eats lateral grip, throttle is handled by rearMul.
       const brakeUse = Math.min(braking, axleGrip);
       const latBudget = Math.sqrt(Math.max(latMaxF * latMaxF - brakeUse * brakeUse, 0));
-      const curve = lateralGrip(w.slip, p.peakSlipDeg * DEG, p.falloffDeg * DEG, p.slideGrip);
+      const slide = esp && !stats.drifting ? Math.max(p.slideGrip, ESP_SLIDE_GRIP) : p.slideGrip;
+      const curve = lateralGrip(slip, p.peakSlipDeg * DEG, p.falloffDeg * DEG, slide);
       const fy = -Math.sign(vy) * Math.min(curve * latMaxF, stopLat, latBudget);
 
       // Raise the application point toward CoM height to tame body roll.
@@ -485,6 +599,7 @@ export class Car {
   // of that, hop it back away from the obstacle with a little yaw so the next try goes around.
   private unstick(input: DriveInput, speed: number, grounded: number, dt: number) {
     const pedal = Math.max(input.throttle, input.brake);
+    this.beachedTime = pedal >= 0.3 && speed < STUCK_SPEED && grounded < 2 ? this.beachedTime + dt : 0;
     if (pedal < 0.3 || speed > STUCK_SPEED || grounded < 2) {
       this.stuckTime = 0;
       return;
@@ -547,6 +662,20 @@ export class Car {
     return geared + (drift - geared) * this.driftRamp;
   }
 
+  // The hardest thing the car touches sideways (1 if nothing identifiable).
+  private hitHardness(): number {
+    let hard = 0;
+    let any = false;
+    this.world.contactPairsWith(this.collider, (other) => {
+      this.world.contactPair(this.collider, other, (m) => {
+        if (m.numContacts() === 0 || Math.abs(m.normal().y) > 0.7) return; // ground, landings
+        any = true;
+        hard = Math.max(hard, propHardness(other));
+      });
+    });
+    return any ? hard : 1;
+  }
+
   // Interpolates between the last two physics states so rendering is smooth at any refresh rate.
   syncVisual(alpha: number) {
     const t = this.body.translation();
@@ -554,12 +683,13 @@ export class Car {
     const g = this.model.group;
     g.position.lerpVectors(this.prevPos, pos.set(t.x, t.y, t.z), alpha);
     g.quaternion.slerpQuaternions(this.prevQuat, quat.set(r.x, r.y, r.z, r.w), alpha);
+    // Spin is tracked for the physics wheel radius; the shown wheel may be smaller (moto) or scaled (placeholder).
     this.wheels.forEach((w, i) => {
       const { pivot, spin } = this.model.wheels[i];
       // Clamped so the wheel stays inside its arch.
       pivot.position.y = Math.min(Math.max(HARDPOINT_Y - w.susp, WHEEL_TRAVEL.min), WHEEL_TRAVEL.max);
       pivot.rotation.y = w.steer;
-      spin.rotation.x = w.spin;
+      spin.rotation.x = (w.spin * CAR_DIMS.wheelR) / (this.model.dims.wheelR[i] * g.scale.y);
     });
   }
 }

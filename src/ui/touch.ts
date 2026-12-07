@@ -4,6 +4,8 @@ import { queueReset, touchInput } from '../input';
 import { S } from './strings';
 import { el } from './hud';
 import { enterFullscreen, fullscreenSupported } from './fullscreen';
+import { SPEAKER, SS } from './settingsPanel';
+import { onSettingsChange, saveSettings, settings } from '../settings';
 
 type Key = keyof typeof touchInput;
 
@@ -28,10 +30,31 @@ addEventListener('contextmenu', (e) => {
 
 const portrait = matchMedia('(orientation: portrait)');
 
-export function createTouchControls(ui: HTMLElement, pause: () => void, horn: () => void) {
+export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (down: boolean) => void) {
   const pad = el('div', 'touch', ui);
   const corner = el('div', 'corner', ui);
   const releases: (() => void)[] = [];
+
+  // Quick mute (every channel), on screen everywhere for mouse and touch; M on the keyboard.
+  const mute = el('button', 'cbtn cbtn-mute', corner);
+  mute.type = 'button';
+  mute.innerHTML = SPEAKER;
+  const toggleMute = () => {
+    settings.muteAll = !settings.muteAll;
+    saveSettings();
+  };
+  const syncMute = () => {
+    mute.setAttribute('aria-pressed', String(settings.muteAll));
+    mute.setAttribute('aria-label', `${tx(SS.mute)} (M)`);
+    mute.title = `${tx(SS.mute)} (M)`;
+  };
+  mute.onclick = toggleMute;
+  addEventListener('keydown', (e) => {
+    if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) toggleMute();
+  });
+  syncMute();
+  onSettingsChange(syncMute);
+  onLangChange(syncMute);
 
   function hold(parent: HTMLElement, key: Key, cls: string, label: L10n) {
     const b = el('div', `tbtn ${cls}`, parent);
@@ -74,6 +97,7 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: ()
     b.innerHTML = svg;
     b.setAttribute('aria-label', tx(label));
     b.onclick = onTap;
+    return b;
   }
 
   // Left thumb owns one zone: side comes from x vs the zone centre, re-read on every move, so the thumb can rock
@@ -126,7 +150,19 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: ()
   hold(pedals, 'handbrake', 'tbtn-hand', S.touch_handbrake);
   hold(pedals, 'brake', 'tbtn-brake', S.touch_brake);
   hold(pedals, 'gas', 'tbtn-gas', S.touch_gas);
-  tap('cbtn-horn', S.touch_horn, HORN, horn);
+  // The horn sounds while held, so it listens to press and release instead of click.
+  const hornBtn = tap('cbtn-horn', S.touch_horn, HORN, () => {});
+  hornBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try {
+      hornBtn.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic or already-ended pointers can't be captured; the press still counts.
+    }
+    horn(true);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) hornBtn.addEventListener(ev, () => horn(false));
+  releases.push(() => horn(false));
   tap('cbtn-reset', S.touch_reset, RESET, queueReset);
   tap('cbtn-pause', S.touch_pause, PAUSE, pause);
 

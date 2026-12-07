@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carParams, type CarStats } from '../car';
-import { CAR_DIMS } from '../carModel';
+import { setAttachment, type CarModel } from '../carModel';
 import type { DriveInput } from '../input';
 import type { PackageKind } from './types';
 import { activeVehicle } from './vehicles';
@@ -18,7 +18,6 @@ const HEAVY_TOP_DRAG = 1500; // N above it
 const RAMP_TIME = 0.4; // s for the forces to fade out (drift, unload) or back in
 // Roof crate
 const CRATE = { w: 1.25, h: 0.5, d: 1.0 };
-const ROOF_Y = CAR_DIMS.wheelR * 0.9 + CAR_DIMS.H + CAR_DIMS.cabH + 0.06;
 const WOBBLE_MIN_IMPACT = 2.5;
 const WOBBLE_KICK = 0.12; // rad/s per m/s of impact
 const WOBBLE_K = 160; // spring
@@ -54,13 +53,11 @@ function crateMesh(): THREE.Mesh {
   return mesh;
 }
 
-export function createLoad(carGroup: THREE.Object3D): Load {
+// The crate sits on the vehicle's roof socket and, while carried, takes the roof from livery boxes and roof cosmetics.
+export function createLoad(model: CarModel): Load {
   const crate = crateMesh();
   const pivot = new THREE.Group(); // rotates about the crate's base so it rocks on the roof
-  pivot.position.set(0, ROOF_Y, CAR_DIMS.cabZ);
   pivot.add(crate);
-  pivot.visible = false;
-  carGroup.add(pivot);
 
   const q = new THREE.Quaternion();
   const fwd = new THREE.Vector3();
@@ -74,7 +71,7 @@ export function createLoad(carGroup: THREE.Object3D): Load {
 
   function setLoad(kind: PackageKind | null) {
     heavy = kind === 'heavy';
-    pivot.visible = heavy;
+    setAttachment(model, 'load', 'roof', heavy ? pivot : null);
     if (!heavy) roll = rollV = pitch = pitchV = 0;
   }
 

@@ -640,12 +640,12 @@ export function createPassengers(
     }
   }
 
-  function showFigure(p: Place, color: number) {
+  function showFigure(p: Place, color: number, who: PassengerId) {
     const at = graph.sample(p.edge, p.t);
     // Outward (toward the curb the zone is next to): p.side × the left of a→b, (dirZ, -dirX).
     const ox = p.side * at.dirZ;
     const oz = -p.side * at.dirX;
-    figure.show(p.x + ox * FIGURE_OUT, p.y + graph.map.curbH, p.z + oz * FIGURE_OUT, Math.atan2(-ox, -oz), color);
+    figure.show(p.x + ox * FIGURE_OUT, p.y + graph.map.curbH, p.z + oz * FIGURE_OUT, Math.atan2(-ox, -oz), color, who);
   }
 
   function reset() {
@@ -680,7 +680,7 @@ export function createPassengers(
       dropoff = order.offer.dropoff;
       comfort = order.packageHealth;
       if (r.aboard) figure.hide();
-      else showFigure(order.offer.pickup, r.def.color);
+      else showFigure(order.offer.pickup, r.def.color, r.id);
       figure.update(dt);
       if (phase !== 'driving') return;
       clock += dt;

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import type { Car } from '../car';
-import { CAR_DIMS } from '../carModel';
 import { MOBILE } from '../quality';
 import type { SampleId } from '../sfx';
 import { createBits, type Bit } from './bits';
@@ -11,6 +10,9 @@ import { createSmoke } from './smoke';
 // debris, the fake-road crash, package breaks and the delivery confetti. All pooled; phones get smaller pools.
 
 const DEG = Math.PI / 180;
+// Pat-pat exhaust: soft sprite puffs per second at idle and at redline, growing from size0 to size1 (m) while they
+// fade out over `life` s. Own small sprite pool: the shared cartoon smoke reads as solid discs at this size.
+const CHUG = { idleRate: 3, revRate: 9, color: 0x3e3b38, pool: 14, size0: 0.12, size1: 0.75, life: 1.3, alpha: 0.6, rise: 1.3 };
 const SMOKE_MAX = MOBILE ? 140 : 380;
 const BITS_MAX = MOBILE ? 140 : 360;
 const SKID_SEGMENTS = MOBILE ? 500 : 1600;
@@ -59,6 +61,22 @@ const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
 
 // A blobby splat: a disc plus a ring of droplets, drawn once and tinted per material.
+// Radial alpha falloff, no hard edge.
+function softPuffTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.45)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function splatTexture(): THREE.Texture {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -94,6 +112,17 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   const puffAcc = new Float32Array(car.wheelCount);
   let flameAcc = 0;
   let wasBoosting = false;
+  let chugAcc = 0;
+  let chugNext = 0;
+  const chugTex = softPuffTexture();
+  const chugs = Array.from({ length: CHUG.pool }, () => {
+    const mat = new THREE.SpriteMaterial({ map: chugTex, color: CHUG.color, transparent: true, depthWrite: false, opacity: 0 });
+    const sprite = new THREE.Sprite(mat);
+    sprite.visible = false;
+    sprite.renderOrder = 2;
+    scene.add(sprite);
+    return { sprite, mat, age: CHUG.life, vel: new THREE.Vector3() };
+  });
 
   const splatTex = splatTexture();
   const splats = Array.from({ length: 3 }, () => {
@@ -167,9 +196,46 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
     }
   }
 
-  // Exhaust position: rear bumper, low.
+  // Half-length of the shown vehicle (model bounds × placeholder scale).
+  const halfL = () => (car.model.dims.bounds.max.z - car.model.dims.bounds.min.z) * g.scale.z * 0.5;
+
+  // Exhaust position: rear bumper, low, a quarter of the width off-centre.
   function exhaust() {
-    return at.copy(g.position).addScaledVector(fwd, -CAR_DIMS.L / 2 - 0.1).addScaledVector(left, -0.45).setY(g.position.y + 0.4);
+    const { bounds } = car.model.dims;
+    const side = (bounds.max.x - bounds.min.x) * g.scale.x * 0.25;
+    return at.copy(g.position).addScaledVector(fwd, bounds.min.z * g.scale.z - 0.1).addScaledVector(left, -side).setY(g.position.y + 0.4);
+  }
+
+  // Vehicles with an `fx_exhaust` empty (the pat-pat's stack) puff soot rings, faster as the engine revs.
+  function chug(dt: number) {
+    const stack = car.model.root?.getObjectByName('fx_exhaust');
+    if (!stack) return;
+    chugAcc += dt * (CHUG.idleRate + (CHUG.revRate - CHUG.idleRate) * car.stats.rpm);
+    if (chugAcc < 1) return;
+    chugAcc %= 1;
+    const p = chugs[chugNext];
+    chugNext = (chugNext + 1) % chugs.length;
+    stack.getWorldPosition(p.sprite.position);
+    const v = car.body.linvel();
+    p.vel.set(v.x * 0.3 + rand(-0.15, 0.15), CHUG.rise * rand(0.8, 1.2), v.z * 0.3 + rand(-0.15, 0.15));
+    p.age = 0;
+    p.sprite.visible = true;
+  }
+
+  function updateChugs(dt: number) {
+    for (const p of chugs) {
+      if (!p.sprite.visible) continue;
+      p.age += dt;
+      if (p.age >= CHUG.life) {
+        p.sprite.visible = false;
+        continue;
+      }
+      const k = p.age / CHUG.life;
+      p.vel.multiplyScalar(Math.exp(-1.5 * dt));
+      p.sprite.position.addScaledVector(p.vel, dt);
+      p.sprite.scale.setScalar(CHUG.size0 + (CHUG.size1 - CHUG.size0) * Math.sqrt(k));
+      p.mat.opacity = CHUG.alpha * Math.min(1, k * 8) * (1 - k); // quick fade-in, long soft fade-out
+    }
   }
 
   function boostFx(dt: number) {
@@ -218,9 +284,11 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       if (simulate && dt > 0) {
         tires(dt, chain, handbrake);
         boostFx(dt);
+        chug(dt);
       }
       if (dt > 0) {
         smoke.update(dt, camera, renderer);
+        updateChugs(dt);
         bits.update(dt);
         updateSplats(dt);
       }
@@ -233,7 +301,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       axes();
       const dir = prevVel.lengthSq() > 1 ? prevVel.clone().normalize() : fwd.clone();
       const gy = groundY();
-      const hit = at.copy(g.position).addScaledVector(dir, CAR_DIMS.L / 2).setY(gy + 0.5);
+      const hit = at.copy(g.position).addScaledVector(dir, halfL()).setY(gy + 0.5);
       const { x, y, z } = hit;
       emitBits(Math.min(6 + impact * 1.5, 36), gy, () => ({
         x, y, z,
@@ -257,7 +325,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       axes();
       const dir = prevVel.lengthSq() > 1 ? prevVel.clone().normalize() : fwd.clone();
       const gy = groundY();
-      const { x, z } = at.copy(g.position).addScaledVector(dir, CAR_DIMS.L / 2 + 0.3);
+      const { x, z } = at.copy(g.position).addScaledVector(dir, halfL() + 0.3);
       emitBits(22, gy, () => {
         const s = rand(0.1, 0.32);
         return {
@@ -328,6 +396,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       bits.clear();
       skids.clear();
       for (const s of splats) s.mesh.visible = false;
+      for (const p of chugs) p.sprite.visible = false;
     },
   };
 }

@@ -22,6 +22,76 @@ CAMERAS = [
     ("sanayi_ramp", (6.2, -140.6, 2.5), (65.5, -131.5, 1.5), None),  # ramp avenue, east
 ]
 FOV_DEG = 70.0
+FOV = {}       # per-view vertical FOV override (deg)
+SUFFIX = ""    # render file suffix, e.g. "_v8" (set by the caller)
+
+# ---- chase-camera views (the game's default chase camera: 6.2 m behind the car, 2.9 m up, ~66 deg, aimed ~8 m
+# ahead), placed on the exported road graph (public/map/city.json, game coords x, y up, z = -Blender y).
+CITY_JSON = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..",
+                                          "public", "map", "city.json"))
+
+
+def _edge_at(e, s):
+    pts = e["pts"]
+    for k in range(len(pts) - 1):
+        a, b = pts[k], pts[k + 1]
+        L = math.dist(a, b)
+        if s <= L or k == len(pts) - 2:
+            f = max(0.0, min(1.0, s / L))
+            p = [a[i] + (b[i] - a[i]) * f for i in range(3)]
+            d = [(b[0] - a[0]) / L, (b[2] - a[2]) / L]
+            return p, d
+        s -= L
+
+
+def chase(edge, s_car, forward=True, lane=1.0, behind=6.2, up=2.9, ahead=8.0, look_h=0.6):
+    """Camera (loc, target) in Blender coords for a car at arc length s_car on `edge`, driving a->b (forward)
+    or b->a, in the right-hand lane `lane` lanes' width off the centre line."""
+    import json
+    e = json.load(open(CITY_JSON, encoding="utf8"))["edges"][edge]
+    L = sum(math.dist(e["pts"][k], e["pts"][k + 1]) for k in range(len(e["pts"]) - 1))
+    s = s_car if forward else L - s_car
+    p, d = _edge_at(e, s)
+    if not forward:
+        d = [-d[0], -d[1]]
+    right = (-d[1], d[0])            # game x/z: right of travel
+    off = lane * e["width"] / 4
+    car = (p[0] + right[0] * off, p[1], p[2] + right[1] * off)
+    cam = (car[0] - d[0] * behind, car[1] + up, car[2] - d[1] * behind)
+    tgt = (car[0] + d[0] * ahead, car[1] + look_h, car[2] + d[1] * ahead)
+    g2b = lambda q: (q[0], -q[2], q[1])
+    return g2b(cam), g2b(tgt)
+
+
+def facing(edge, target_b, back=7.0, up=2.9, look_h=1.2):
+    """Chase-height camera on `edge` at its point nearest the Blender-coords target, stepped `back` m away from it,
+    looking at it."""
+    import json
+    e = json.load(open(CITY_JSON, encoding="utf8"))["edges"][edge]
+    tx, tz = target_b[0], -target_b[1]
+    p = min(e["pts"], key=lambda q: math.hypot(q[0] - tx, q[2] - tz))
+    dx, dz = p[0] - tx, p[2] - tz
+    n = math.hypot(dx, dz)
+    cam = (p[0] + dx / n * back, p[1] + up, p[2] + dz / n * back)
+    return (cam[0], -cam[2], cam[1]), (target_b[0], target_b[1], p[1] + look_h)
+
+
+CHASE_FOV = 66.0
+# round 8 (Dec 4): storefronts, the painted-road trap, the sahil terrace, from the new chase camera
+CHASE_VIEWS = [
+    ("chase_mechanic", lambda: chase(19, 30.0, True)),             # Oto Tamir Hüseyin (pavilion on the Çınaraltı square)
+    ("chase_kirtasiye", lambda: chase(19, 4.0, False)),            # Okul Kırtasiye, opposite side of the same street
+    ("chase_kebab", lambda: chase(24, 12.0, True)),                # Usta Kebap
+    ("chase_mural", lambda: chase(57, 14.0, True)),                # FTUE painted-street trap (preview piece)
+    ("chase_mural_near", lambda: chase(57, 25.0, True)),           # ... 9 m before the wall
+    ("chase_terrace", lambda: facing(79, (161.5, 164.6, 0.0), back=4.0)),  # sahil café terrace over its low wall
+    ("chase_sahil_skyline", lambda: chase(97, 6.0, True)),         # quay avenue: Bosphorus + far shore
+    ("chase_mosque_w", lambda: chase(34, 40.0, True)),             # moved mosque from the west (edge 34 into node 21)
+    ("chase_mosque_avlu", lambda: chase(37, 30.0, True)),          # along E_37 past the avlu wall and steps
+    ("chase_mosque_e", lambda: chase(37, 25.0, False)),            # westbound on E_37 from node 22
+    ("chase_meydan", lambda: chase(24, 45.0, True)),
+    ("chase_mosque_n22", lambda: chase(37, 6.0, False)),           # westbound E_37 just off node 22               # the old precinct meydan, mosque beyond
+]
 
 
 def _setup(sc):

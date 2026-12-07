@@ -1,5 +1,5 @@
 import type { CarSample, CityEvent, DistrictId, RoadGraph } from '../game/types';
-import { CLASS_RANK, CLASS_SPEED, createLanes, laneId, type Path } from './trafficPaths';
+import { CLASS_RANK, CLASS_SPEED, UTURN_RUN, createLanes, laneId, type Path } from './trafficPaths';
 
 // Ambient traffic logic without rendering or physics (traffic.ts draws it and owns the Rapier bodies;
 // tools/trafficSim.ts runs it headless).
@@ -10,7 +10,7 @@ import { CLASS_RANK, CLASS_SPEED, createLanes, laneId, type Path } from './traff
 // junction) and has a personality. Anything surprising is telegraphed with blinkers / hazards / brake lights,
 // and a small director spaces the special events the player can see.
 
-export type Persona = 'normal' | 'aggressive' | 'dolmus' | 'taxi' | 'parker'; // moto courier / truck: add here
+export type Persona = 'normal' | 'aggressive' | 'dolmus' | 'taxi' | 'parker' | 'courier'; // truck: add here
 export type Blink = 0 | 1 | 2 | 3; // off, left, right, hazards
 type Special = 'none' | 'curb' | 'uturn' | 'park';
 type Mode = 'drive' | 'knocked' | 'wreck';
@@ -33,25 +33,51 @@ const LOOK = 40; // m of forward scan
 const ACCEL = 2.8;
 const SOFT_DECEL = 3.5;
 const HARD_DECEL = 9;
-const TURN_SPEED = 4.5;
 const RING_SPEED = 5.5;
 const RING_GAP = 3;
-const RING_HOLD = 4; // m: an entering car's nose waits this far up the entry curve from the ring
+const RING_HOLD = 4;
+const RING_PATIENCE = 5; // s waiting to enter a busy ring before taking a tighter gap
+const RING_GAP_TIGHT = 1.2; // s // m: an entering car's nose waits this far up the entry curve from the ring
 const NARROW = 9; // m: two-way streets narrower than this are entered one at a time at the mouth
 const NARROW_CLEAR = 8; // m from the junction a car coming out keeps the mouth
 const MOUTH_PATIENCE = 2; // s
 const STARVE_T = 5; // s at a stop line before the cross traffic holds back for this car // s: entering cars leave circulating cars at least this
-const LAT_RATE = 1.6; // m/s sideways
+// Lateral moves (lane changes, curb stops, merging back after a knock or a residual offset onto a junction path)
+// are steered: the heading relative to the lane/path (`rel`) turns at most KAPPA per metre driven (less when fast,
+// see Drive.aLat) up to REL_MAX off it. Nothing moves sideways without moving forward, so the heading never jumps.
+const KAPPA = 0.22; // 1/m: tightest steering curvature (≈ 4.5 m radius)
+const REL_MAX: [number, number] = [0.5, 0.18]; // rad off the lane at walking pace, at ≥ 12 m/s
+const APPROACH_DECEL = 2.5; // m/s² planned for slowing into curves
+// Moto couriers filter past queues and double parkers where the road leaves room (see filter()).
+const SPLIT_SLOW = 2.5; // m/s: a blocker slower than this is worth filtering past
+const SPLIT_START = 12; // m: ... when this close
+const SPLIT_LOOK = 30; // m ahead the corridor must be free
+const SPLIT_CLEAR = 0.35; // m between the moto and anything beside it
+const SPLIT_EDGE = 0.45; // m kept from the carriageway edge
+const SPLIT_SIGNAL = 0.5; // s of blinker before pulling out
+const SPLIT_SPEED = 4.5; // m/s past standing traffic
+const SPLIT_REL = 3; // m/s faster than the moving queue beside it
+const SPLIT_END = 3; // m before the stop line a filtering moto waits beside the queue
+const SPLIT_GIVE_UP = 5; // s waiting there before merging back like any car
+const YIELD_GAP = 1.2; // m short of an announced crossing band a yielding car stops
+const YIELD_LANE = 1.5; // m beside a car's flank a person still covers its lane
+const EXIT_ROOM = 2; // m: a crossing closer than its length + this past a junction keeps a car out of the box
 const TELEGRAPH = 1.3; // s of blinker / hazards before a manoeuvre
 const BLINK_AHEAD = 30; // m before a junction the turn signal comes on
 const COMMIT_HOLD = 4; // s stopped while holding a junction claim before giving it back
 const DEADLOCK_T = 6;
+// Spillback: a queue backs up into a junction box, so a car stands in the box behind a chain that ends at moving
+// traffic (no cycle for the deadlock breaker). Unseen, it squeezes on after BOX_STUCK_T; cars waiting at the line
+// behind it take another exit after REROUTE_T.
+const BOX_STUCK_T = 8;
+const REROUTE_T = 8;
 const GHOST_T = 2.5; // deadlock breaker, only with nobody watching: ignore other cars this long
 const BACK_MAX = 4; // m a car backs up to break a deadlock in view
 const GIVE_WAY_T = 3; // s it then waits for the others
 const STANDOFF = 3; // s blocked by the player before backing up
 const BACK_TIME = 2.5;
 const BACK_SPEED = 2;
+const BACK_OUT_SPEED = 3; // m/s reversing out of the player
 const HIT_IMPACT = 3;
 const KNOCK_IMPACT = 5; // m/s: hard enough to knock the car loose (dynamic body)
 const KNOCK_T = 2.5;
@@ -73,6 +99,16 @@ const NEAR_CONFIRM = 0.4;
 const NEAR_COOLDOWN = 3;
 const PLAYER_HALF_W = 0.93;
 const PLAYER_HALF_L = 2.25;
+const PLAYER_CLEAR = 0.35; // m kept from the player's box sideways
+const PLAYER_EDGES = [
+  [PLAYER_HALF_L, PLAYER_HALF_W, -PLAYER_HALF_L, PLAYER_HALF_W],
+  [-PLAYER_HALF_L, PLAYER_HALF_W, -PLAYER_HALF_L, -PLAYER_HALF_W],
+  [-PLAYER_HALF_L, -PLAYER_HALF_W, PLAYER_HALF_L, -PLAYER_HALF_W],
+  [PLAYER_HALF_L, -PLAYER_HALF_W, PLAYER_HALF_L, PLAYER_HALF_W],
+];
+const BACK_ROOM = 0.6; // m kept behind a reversing car
+const PLAYER_STILL = 1; // m/s: slower than this the player counts as parked
+const PLAYER_ROUND_T = 1.5; // s stopped behind a parked player before going round it
 const OT_SIGNAL = 1.0;
 const OT_BACK_GAP = 4; // m past the obstacle before pulling back in
 const DISTRICT_W: Record<DistrictId, number> = { carsi: 1.3, meydan: 1.3, sahil: 1, mahalle: 0.8, sanayi: 0.75 };
@@ -88,13 +124,15 @@ type Drive = {
   yieldMax: number; // s at a stop line before ignoring right-of-way (never conflicts in the junction)
   gapTake: number; // m: a priority car farther than this from its stop line is ignored (0 = never)
   otClear: number; // m of free oncoming lane needed to overtake a stopped car
+  aLat: number; // m/s² of lateral acceleration it takes curves with
 };
 const DRIVE: Record<Persona, Drive> = {
-  normal: { speed: [0.85, 1], headway: 1.3, minGap: 2.5, accel: ACCEL, honkAfter: 3, honkChance: 0.3, honkCd: 7, yieldMax: 2.5, gapTake: 0, otClear: 70 },
-  parker: { speed: [0.85, 1], headway: 1.3, minGap: 2.5, accel: ACCEL, honkAfter: 3, honkChance: 0.3, honkCd: 7, yieldMax: 2.5, gapTake: 0, otClear: 70 },
-  dolmus: { speed: [0.9, 1], headway: 1.1, minGap: 2.2, accel: 2.4, honkAfter: 2, honkChance: 0.5, honkCd: 6, yieldMax: 2, gapTake: 0, otClear: 70 },
-  aggressive: { speed: [1.05, 1.15], headway: 0.7, minGap: 1.4, accel: 3.8, honkAfter: 1.2, honkChance: 0.75, honkCd: 4, yieldMax: 1, gapTake: 10, otClear: 50 },
-  taxi: { speed: [1, 1.1], headway: 0.9, minGap: 1.8, accel: 3.4, honkAfter: 1.5, honkChance: 0.6, honkCd: 5, yieldMax: 1.5, gapTake: 6, otClear: 55 },
+  normal: { speed: [0.85, 1], headway: 1.3, minGap: 2.5, accel: ACCEL, honkAfter: 3, honkChance: 0.3, honkCd: 7, yieldMax: 2.5, gapTake: 0, otClear: 70, aLat: 3 },
+  parker: { speed: [0.85, 1], headway: 1.3, minGap: 2.5, accel: ACCEL, honkAfter: 3, honkChance: 0.3, honkCd: 7, yieldMax: 2.5, gapTake: 0, otClear: 70, aLat: 3 },
+  dolmus: { speed: [0.9, 1], headway: 1.1, minGap: 2.2, accel: 2.4, honkAfter: 2, honkChance: 0.5, honkCd: 6, yieldMax: 2, gapTake: 0, otClear: 70, aLat: 2.4 },
+  aggressive: { speed: [1.05, 1.15], headway: 0.7, minGap: 1.4, accel: 3.8, honkAfter: 1.2, honkChance: 0.75, honkCd: 4, yieldMax: 1, gapTake: 10, otClear: 50, aLat: 4.2 },
+  taxi: { speed: [1, 1.1], headway: 0.9, minGap: 1.8, accel: 3.4, honkAfter: 1.5, honkChance: 0.6, honkCd: 5, yieldMax: 1.5, gapTake: 6, otClear: 55, aLat: 3.6 },
+  courier: { speed: [1.05, 1.2], headway: 0.8, minGap: 1.2, accel: 3.6, honkAfter: 1, honkChance: 0.5, honkCd: 4, yieldMax: 1.5, gapTake: 8, otClear: 50, aLat: 4 },
 };
 const AGGRESSIVE_SHARE = 0.18;
 const PARKER_SHARE = 0.15;
@@ -124,7 +162,7 @@ export interface TrafficView {
 
 export interface TCar {
   id: number;
-  kind: 'car' | 'dolmus';
+  kind: 'car' | 'dolmus' | 'moto';
   slot: number; // instance slot in its kind's mesh
   persona: Persona;
   halfL: number;
@@ -137,8 +175,9 @@ export interface TCar {
   edge: number;
   dir: 1 | -1;
   s: number;
-  lat: number; // m right of the centreline (travel frame)
+  lat: number; // m right of the centreline (travel frame); on a path: m right of the path
   latGoal: number;
+  rel: number; // rad: heading relative to the lane/path tangent, + = pointing right of travel
   path: Path | null; // junction or U-turn path being driven
   pathD: number;
   pathNode: number; // node of the claimed junction, −1 when none
@@ -156,10 +195,9 @@ export interface TCar {
   z: number;
   heading: number;
   pitch: number;
-  hOff: number; // heading offset after a knock, eased out while driving
   blink: Blink;
   braking: boolean;
-  blocker: number; // car index blocking this one, −1 none, −2 the player
+  blocker: number; // car index blocking this one, −1 none, −2 the player, −3 a pedestrian crossing
   waitT: number; // s stopped not by choice
   lineT: number; // s waiting at a stop line
   holdT: number; // s stopped while holding a junction claim
@@ -168,6 +206,7 @@ export interface TCar {
   blockP: number;
   blockedT: number;
   backT: number; // s of reversing left (reverse lights)
+  intoP: boolean; // reversing out of the player (or making room for a car that is): keeps trying while boxed in
   giveWayT: number; // s holding still after backing up for a deadlock
   hitStop: number;
   nearCd: number;
@@ -175,7 +214,8 @@ export interface TCar {
   special: Special;
   phase: number;
   spT: number; // special: phase timer, or time to the next attempt when 'none'
-  ot: number; // overtake: 0 none, 1 signal, 2 out, 3 back in
+  ot: number; // overtake: 0 none, 1 signal, 2 out, 3 back in; 4 a moto filtering
+  splitLat: number; // filtering: lateral spot (travel frame)
   otT: number;
   otPast: number; // s the obstacle's rear is passed at
   otStart: number; // s where it would draw level with the obstacle
@@ -188,7 +228,12 @@ export interface TCar {
   kspin: number;
   kvy: number;
   struck: boolean; // the player actually hit it since it went dynamic
+  yielding: boolean; // braking for an announced crossing (setYields)
 }
+
+// A crossing traffic must yield to: `s` m along the edge from its node a, `halfWidth` m either side of it; `lat`
+// (m left of a→b, optional): where the person is across the street (without it every lane counts as covered).
+export type YieldObstacle = { edge: number; s: number; halfWidth: number; lat?: number };
 
 export interface TrafficStats {
   spawns: number;
@@ -198,6 +243,10 @@ export interface TrafficStats {
   deadlockWait: number; // s summed over broken deadlocks
   deadlockMax: number;
   ghosts: number; // deadlocks broken by squeezing through (only ever with every member unseen)
+  boxStuck: number; // unseen cars stuck in a junction box by spillback that squeezed on
+  reroutes: number; // cars that gave up waiting behind a stuck box and took another exit
+  splits: number; // moto couriers filtering past a blocker
+  splitsSeen: number;
   reversals: number; // deadlocks broken by one car backing up
   specials: { t: number; type: 'uturn' | 'park' | 'curb'; visible: boolean }[];
   knocks: number;
@@ -213,6 +262,8 @@ export type BrainOptions = {
   base: number; // cars at density 1 (QUALITY.traffic)
   carDims: { halfL: number; halfW: number };
   dolmusDims: { halfL: number; halfW: number };
+  motos?: number; // moto courier pool (after the dolmuşes)
+  motoDims?: { halfL: number; halfW: number };
   isTaxi: (slot: number) => boolean; // the car pool's taxi model slots
   curbFree?: (edge: number, side: 1 | -1, sA0: number, sA1: number) => boolean;
   rand?: () => number;
@@ -224,25 +275,26 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   const { nodes, edges } = graph;
   const occ: number[][] = nodes.map(() => []); // cars claiming each junction
   const avenueNode = nodes.map((n) => n.edges.some((id) => edges[id].speed === 'avenue'));
-  const pool = opt.cars + opt.dolmus;
+  const motos = opt.motos ?? 0;
+  const pool = opt.cars + opt.dolmus + motos;
   const cars: TCar[] = [];
   for (let i = 0; i < pool; i++) {
-    const dolmus = i >= opt.cars;
-    const dims = dolmus ? opt.dolmusDims : opt.carDims;
-    const slot = dolmus ? i - opt.cars : i;
+    const kind = i < opt.cars ? 'car' : i < opt.cars + opt.dolmus ? 'dolmus' : 'moto';
+    const dims = kind === 'car' ? opt.carDims : kind === 'dolmus' ? opt.dolmusDims : opt.motoDims!;
+    const slot = kind === 'car' ? i : kind === 'dolmus' ? i - opt.cars : i - opt.cars - opt.dolmus;
     cars.push({
-      id: i, kind: dolmus ? 'dolmus' : 'car', slot, persona: dolmus ? 'dolmus' : opt.isTaxi(slot) ? 'taxi' : 'normal',
+      id: i, kind, slot, persona: kind === 'dolmus' ? 'dolmus' : kind === 'moto' ? 'courier' : opt.isTaxi(slot) ? 'taxi' : 'normal',
       halfL: dims.halfL, halfW: dims.halfW, active: false, gen: 0, mode: 'drive', visible: false, unseenT: 0,
-      edge: 0, dir: 1, s: 0, lat: 0, latGoal: 0, path: null, pathD: 0, pathNode: -1, committed: false,
+      edge: 0, dir: 1, s: 0, lat: 0, latGoal: 0, rel: 0, path: null, pathD: 0, pathNode: -1, committed: false,
       next: 0, nextDir: 1, nextPath: null, route: [], ri: 0, cruise: 8, speed: 0, prevSpeed: 0,
-      x: 0, y: -50, z: 0, heading: 0, pitch: 0, hOff: 0, blink: 0, braking: false,
-      blocker: -1, waitT: 0, lineT: 0, holdT: 0, ignoreAi: 0, hornCd: 0, blockP: 0, blockedT: 0, backT: 0, giveWayT: 0,
-      hitStop: 0, nearCd: 0, nearPending: 0, special: 'none', phase: 0, spT: 0, ot: 0, otT: 0, otPast: 0, otStart: 0,
-      knockT: 0, recoverT: 0, upright: true, kvx: 0, kvz: 0, kspin: 0, kvy: 0, struck: false,
+      x: 0, y: -50, z: 0, heading: 0, pitch: 0, blink: 0, braking: false,
+      blocker: -1, waitT: 0, lineT: 0, holdT: 0, ignoreAi: 0, hornCd: 0, blockP: 0, blockedT: 0, backT: 0, intoP: false, giveWayT: 0,
+      hitStop: 0, nearCd: 0, nearPending: 0, special: 'none', phase: 0, spT: 0, ot: 0, otT: 0, otPast: 0, otStart: 0, splitLat: 0,
+      knockT: 0, recoverT: 0, upright: true, kvx: 0, kvz: 0, kspin: 0, kvy: 0, struck: false, yielding: false,
     });
   }
   const stats: TrafficStats = {
-    spawns: 0, despawns: 0, resetFills: 0, deadlocks: 0, deadlockWait: 0, deadlockMax: 0, ghosts: 0, specials: [],
+    spawns: 0, despawns: 0, resetFills: 0, deadlocks: 0, deadlockWait: 0, deadlockMax: 0, ghosts: 0, boxStuck: 0, reroutes: 0, splits: 0, splitsSeen: 0, specials: [],
     knocks: 0, preKnocks: 0, wrecksUnhit: 0, reversals: 0, recovered: 0, wrecks: 0,
   };
 
@@ -262,6 +314,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   let honks: { x: number; z: number }[] = [];
   let events: CityEvent[] = [];
   let live = false;
+  let yields: readonly YieldObstacle[] = [];
 
   const P = (c: TCar) => DRIVE[c.persona];
   const big = (c: TCar) => c.kind === 'dolmus'; // large vehicles (truck later) keep out of alleys
@@ -290,10 +343,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   function place(c: TCar) {
     if (c.path) {
       const q = L.pathPoint(c.path, c.pathD);
-      c.x = q.x;
+      c.x = q.x - q.dz * c.lat; // right of travel is (−dz, dx)
       c.y = q.y;
-      c.z = q.z;
-      c.heading = Math.atan2(q.dx, q.dz) + c.hOff;
+      c.z = q.z + q.dx * c.lat;
+      c.heading = Math.atan2(q.dx, q.dz) - c.rel;
       const y2 = L.pathPoint(c.path, Math.min(c.pathD + 1.5, c.path.len)).y;
       const y1 = L.pathPoint(c.path, Math.max(c.pathD - 1.5, 0)).y;
       c.pitch = Math.atan2(y2 - y1, 3);
@@ -307,9 +360,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.x = q.x;
     c.y = q.y;
     c.z = q.z;
-    // Lean into lane changes: moving right of travel turns the heading down.
-    const latVel = Math.sign(c.latGoal - c.lat) * (Math.abs(c.latGoal - c.lat) > 0.02 ? LAT_RATE : 0);
-    c.heading = Math.atan2(q.dx, q.dz) - Math.atan2(latVel, Math.max(c.speed, 2)) + c.hOff;
+    c.heading = Math.atan2(q.dx, q.dz) - c.rel;
     c.pitch = Math.atan2(y1 - y0, 3);
   }
 
@@ -399,7 +450,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     const ghost = c.ignoreAi > 0;
     if (!ghost && L.roundabout[node]) {
       // Roundabout: many cars circulate at once (following handles spacing); give way to the ring.
-      const k = ringBusy(c, node, mine, RING_GAP);
+      const k = ringBusy(c, node, mine, ringGap(c));
       if (k >= 0) {
         c.blocker = k;
         return false;
@@ -418,6 +469,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         const op = o.path ?? o.nextPath;
         if (op && L.conflict(op, mine)) {
           c.blocker = id;
+          if (c.lineT > REROUTE_T && o.path && o.speed < 0.5) reroute(c, node);
           return false;
         }
       }
@@ -428,6 +480,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         if (o === c || !o.active || o.path || o.edge !== c.next || o.dir !== c.nextDir) continue;
         if (o.s < room && o.speed < 3) {
           c.blocker = o.id;
+          if (c.lineT > REROUTE_T) reroute(c, node); // its exit street is backed up: go another way
           return false;
         }
       }
@@ -442,6 +495,18 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
           c.blocker = o.id;
           return false;
         }
+      }
+    }
+    // A crossing just past the junction: wait at the line, not in the box.
+    for (const y of yields) {
+      if (y.edge !== c.next) continue;
+      const ne = edges[c.next];
+      const into = (c.nextDir > 0 ? y.s : ne.length - y.s) - y.halfWidth - L.sStart(ne, c.nextDir);
+      // Too close past the junction to wait clear of the box, or closer than c could stop once through it.
+      const stop = (c.speed * c.speed) / (2 * SOFT_DECEL) + YIELD_GAP + c.halfL;
+      if (into < c.halfL * 2 + EXIT_ROOM || mine.len + into < stop) {
+        c.blocker = -3;
+        return false;
       }
     }
     if (!ghost) {
@@ -469,6 +534,27 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     claim(c, node);
     return true;
   }
+
+  // Waited long at the line behind a car stuck in the box: take another exit whose path is clear of everyone
+  // in the junction (the route is re-planned from there).
+  function reroute(c: TCar, node: number) {
+    const e = edges[c.edge];
+    for (const id of nodes[node].edges) {
+      if (id === c.edge || id === c.next || !L.usable(id) || !L.legal(id, node) || (big(c) && edges[id].speed === 'alley')) continue;
+      const p = L.junctionPath(e, c.dir, id, edges[id].a === node ? 1 : -1);
+      if (occ[node].some((k) => { const op = cars[k].path ?? cars[k].nextPath; return op !== null && L.conflict(op, p); })) continue;
+      c.route.length = 0;
+      c.route.push(id);
+      c.ri = 0;
+      c.lineT = 0;
+      stats.reroutes++;
+      planNext(c);
+      return;
+    }
+  }
+
+  // The gap an entering car needs: tighter once it has waited a while (a steady ring stream never leaves 3 s).
+  const ringGap = (c: TCar) => (Math.max(c.lineT, c.waitT) > RING_PATIENCE ? RING_GAP_TIGHT : RING_GAP);
 
   // Another car in the roundabout whose path reaches our merge point within `window` s (or is on it now).
   function ringBusy(c: TCar, node: number, p: Path, window: number): number {
@@ -507,7 +593,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         const inLane = o.mode === 'drive' && !o.path;
         // Lateral gap counts where either car is heading, so a car merging in is an obstacle from the start.
         const latGap = Math.min(Math.abs(o.lat - c.lat), Math.abs(o.latGoal - c.lat), Math.abs(o.lat - c.latGoal));
-        if (!c.path && inLane && o.edge === c.edge && o.dir === c.dir && o.s > c.s && latGap < c.halfW + o.halfW - 0.2) {
+        if (!c.path && inLane && o.edge === c.edge && o.dir === c.dir && o.s > c.s && latGap < wide(c) + wide(o) - 0.2) {
           gap = o.s - c.s - c.halfL - o.halfL; // same lane: arc length, robust on curves
         } else if (!c.path && o.path && o.path.inLane === laneId(c.edge, c.dir)) {
           gap = L.sEnd(edges[c.edge], c.dir) - c.s + o.pathD - c.halfL - o.halfL; // leader already in the junction
@@ -519,8 +605,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         } else if (c.path && o.path && c.path.inLane >= 0 && o.path.inLane === c.path.inLane && o.pathD < c.pathD) {
           continue; // came in behind us from the same lane: ours to lead (a long lap passes close to its own entry)
         } else if (c.path && o.path && c.pathNode >= 0 && o.pathNode === c.pathNode && L.roundabout[c.pathNode]
-          && o.pathD < o.path.cum[o.path.raw1] - o.halfL - RING_HOLD + 1) {
-          continue; // held on its entry curve, clear of the ring
+          && o.path.inLane !== c.path.inLane && o.pathD < o.path.cum[o.path.raw1] - o.halfL - RING_HOLD + 1) {
+          continue; // held on its own entry curve, clear of the ring (one ahead on ours is followed below)
         } else {
           // Through a junction the path itself is the corridor (a straight one sweeps across waiting cars).
           const p = c.path ?? (c.committed ? c.nextPath : null);
@@ -529,7 +615,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
           const left = dx * fz - dz * fx;
           const oncoming = Math.cos(o.heading - c.heading) < -0.5;
           const narrow = oncoming && c.ot === 0 && o.ot === 0; // oncoming traffic in its own lane passes close by
-          if (!c.path && along > 0 && Math.abs(left) <= (narrow ? 1.0 : c.halfW + o.halfW - 0.25)) gap = Math.min(gap, along - c.halfL - o.halfL);
+          // (Not for a car in c's own lane beside its line: lane coordinates judged that above, a straight line misreads
+          // curved streets.)
+          const sameLane = !c.path && inLane && o.edge === c.edge && o.dir === c.dir;
+          if (!c.path && !sameLane && along > 0 && Math.abs(left) <= (narrow && Math.abs(o.rel) < 0.08 ? 1.0 : wide(c) + wide(o) - 0.25)) gap = Math.min(gap, along - c.halfL - o.halfL);
           if (gap === Infinity) continue;
         }
         if (gap < scanOut.gap) {
@@ -538,19 +627,77 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         }
       }
     }
-    const dx = car.x - c.x;
-    const dz = car.z - c.z;
-    const along = dx * fx + dz * fz;
-    const left = dx * fz - dz * fx;
     const front = Math.hypot(car.x - (c.x + fx * c.halfL), car.z - (c.z + fz * c.halfL));
-    if (front < 3.2 || (along > 0 && Math.abs(left) < 1.7)) {
-      const gap = Math.max(0, along - c.halfL - PLAYER_HALF_L);
-      if (front < 3.2 || gap < scanOut.gap) {
-        scanOut.gap = front < 3.2 ? 0 : gap;
-        scanOut.who = -2;
-      }
+    // A moving player near the nose stops c outright; a standing one is judged by its box (c may need to drive out).
+    const gap = front < 3.2 && pSpeed > PLAYER_STILL ? 0 : playerGap(c, car);
+    if (gap < scanOut.gap) {
+      scanOut.gap = gap;
+      scanOut.who = -2;
     }
     return scanOut;
+  }
+
+  // The player's whole box, whatever its heading (parked across the lane, half on the curb, dropped in by a
+  // teleport): bumper gap to the nearest bit of it inside c's corridor ahead, 0 when touching, Infinity if clear.
+  function playerGap(c: TCar, car: CarSample) {
+    const [dx, dz] = [car.x - c.x, car.z - c.z];
+    if (dx * dx + dz * dz > (LOOK + PLAYER_HALF_L + c.halfL) ** 2) return Infinity;
+    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const [ux, uz] = [Math.sin(car.heading), Math.cos(car.heading)];
+    const corridor = c.halfW + PLAYER_CLEAR;
+    const cAlong = dx * fx + dz * fz;
+    if (cAlong < -c.halfL - PLAYER_HALF_L || Math.abs(dx * fz - dz * fx) > corridor + PLAYER_HALF_L) return Infinity; // nowhere near the corridor
+    // Already past its middle: c drives on out of it (backing up is for a player ahead, see intoPlayer).
+    if (cAlong < 0) return Infinity;
+    const from = -c.halfL;
+    let best = Infinity;
+    // Perimeter points ~0.5 m apart: corners (a, b) = (±halfL, ±halfW) walked edge by edge.
+    for (let k = 0; k < 4; k++) {
+      const [a0, b0, a1, b1] = PLAYER_EDGES[k];
+      const n = k % 2 ? 4 : 9;
+      for (let i = 0; i < n; i++) {
+        const a = a0 + ((a1 - a0) * i) / n;
+        const b = b0 + ((b1 - b0) * i) / n;
+        const px = dx + ux * a + uz * b;
+        const pz = dz + uz * a - ux * b;
+        const along = px * fx + pz * fz;
+        if (along > from && Math.abs(px * fz - pz * fx) < corridor) best = Math.min(best, along - c.halfL);
+      }
+    }
+    return best === Infinity ? best : Math.max(0, best);
+  }
+
+  // c's box overlaps the player's with the player's centre ahead of c's: c drove (or was dropped) into it.
+  function intoPlayer(c: TCar, car: CarSample) {
+    const [dx, dz] = [car.x - c.x, car.z - c.z];
+    if (dx * dx + dz * dz > (c.halfL + PLAYER_HALF_L + 0.5) ** 2) return false;
+    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    if (dx * fx + dz * fz < 0) return false;
+    for (const h of [c.heading, c.heading + Math.PI / 2, car.heading, car.heading + Math.PI / 2]) {
+      const [ax, az] = [Math.sin(h), Math.cos(h)];
+      const ext = (hh: number, hl: number, hw: number) => {
+        const [gx, gz] = [Math.sin(hh), Math.cos(hh)];
+        return Math.abs(gx * ax + gz * az) * hl + Math.abs(gz * ax - gx * az) * hw;
+      };
+      if (Math.abs(dx * ax + dz * az) > ext(c.heading, c.halfL, c.halfW) + ext(car.heading, PLAYER_HALF_L, PLAYER_HALF_W) + 0.05) return false;
+    }
+    return true;
+  }
+
+  // Who is within BACK_ROOM of c's rear bumper: −1 nobody, −2 the player, else that car.
+  function behindWho(c: TCar, car: CarSample) {
+    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const blocked = (dx: number, dz: number, hl: number, hw: number) => {
+      const along = dx * fx + dz * fz;
+      return along < 0 && along > -(c.halfL + hl + BACK_ROOM + room) && Math.abs(dx * fz - dz * fx) < c.halfW + hw + 0.2;
+    };
+    let room = 0;
+    for (const o of cars) {
+      room = o.speed; // one second of whatever is still rolling up behind
+      if (o !== c && o.active && blocked(o.x - c.x, o.z - c.z, o.halfL, o.halfW)) return o.id;
+    }
+    room = 0;
+    return blocked(car.x - c.x, car.z - c.z, PLAYER_HALF_L, PLAYER_HALF_W) ? -2 : -1;
   }
 
   // Distance along path p (c is at d0 on it) to where o's footprint comes within c's half width, minus c's half length.
@@ -569,6 +716,9 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     }
     return Infinity;
   }
+
+  // Half width a car takes up across its lane: more while it stands at an angle mid lane change (its tail sticks out).
+  const wide = (c: TCar) => c.halfW + c.halfL * Math.abs(Math.sin(c.rel));
 
   // The chain of blockers ends at the player: a queue the player causes, not a deadlock.
   function waitsOnPlayer(c: TCar) {
@@ -594,7 +744,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       if (!o.path && o.edge === c.edge) {
         const os = o.dir === c.dir ? o.s : e.length - o.s;
         const ol = o.dir === c.dir ? o.lat : -o.lat;
-        if (os > c.s - back && os < c.s + ahead && Math.abs(ol - lat) < 2.2) return false;
+        if (os > c.s - back && os < c.s + ahead && Math.abs(ol - lat) < 2.2 + wide(o) - o.halfW) return false;
       }
       // About to turn into this edge against us.
       // Turning into this edge against us within ~8 s.
@@ -646,6 +796,16 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     nextAttempt(c);
   }
 
+  // The wide U-turn swings curb to curb: both curbs clear over its span (no parked cars, nobody stopped there).
+  function uturnRoom(c: TCar, car: CarSample) {
+    const e = edges[c.edge];
+    const span = UTURN_RUN + e.width / 2 + 2;
+    const sA = c.dir > 0 ? c.s : e.length - c.s;
+    const right: 1 | -1 = c.dir > 0 ? -1 : 1;
+    const curbs = (opt.curbFree?.(e.id, right, sA, sA + c.dir * span) ?? true) && (opt.curbFree?.(e.id, -right as 1 | -1, sA, sA + c.dir * span) ?? true);
+    return curbs && laneFree(c, L.curbOff(e), 3, span, car) && laneFree(c, -L.curbOff(e), span, span, car);
+  }
+
   // Starts a special if this car's turn has come and the spot allows it.
   function trySpecial(c: TCar, car: CarSample) {
     const e = edges[c.edge];
@@ -662,7 +822,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       }
     } else if (c.persona === 'taxi') {
       const ok = !e.oneWay && e.width >= UTURN_MIN_WIDTH && L.usable(e.id) && room > 15 && c.s > L.sStart(e, c.dir) + 12
-        && laneFree(c, L.laneOff(e), 25, 2, car) && laneFree(c, -L.laneOff(e), 40, 40, car);
+        && laneFree(c, L.laneOff(e), 25, 2, car) && laneFree(c, -L.laneOff(e), 40, 40, car) && uturnRoom(c, car);
       if (ok && approve(c, 'uturn')) {
         c.special = 'uturn';
         c.phase = 0;
@@ -696,7 +856,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         c.blink = 2;
         c.latGoal = L.curbOff(e);
         if (L.sEnd(e, c.dir) - c.s < 8) endSpecial(c); // ran out of street: give up
-        else if (Math.abs(c.lat - c.latGoal) < 0.15) {
+        else if (Math.abs(c.lat - c.latGoal) < 0.15 && (Math.abs(c.rel) < 0.02 || c.blockedT > 2)) {
+          // In and straight (rolling until then): its tail must not stick out into the lane.
           if (c.speed < 0.1) {
             c.phase = 2;
             c.spT = rnd(rand, c.persona === 'dolmus' ? DOLMUS_STOP : TAXI_STOP);
@@ -749,13 +910,14 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     if (c.phase === 0) {
       c.blink = 1;
       if (c.spT > 0) return 3;
-      if (!laneFree(c, -L.laneOff(e), 35, 35, car) || L.sEnd(e, c.dir) - c.s < 10) {
+      if (!laneFree(c, -L.laneOff(e), 35, 35, car) || !uturnRoom(c, car) || L.sEnd(e, c.dir) - c.s < 10) {
         endSpecial(c);
         return Infinity;
       }
       c.phase = 1;
       c.path = L.uturnPath(e, c.dir, c.s);
       c.pathD = 0;
+      c.lat -= L.laneOff(e); // the path starts in the lane: keep any residual offset, steered out on it
       return 3;
     }
     c.blink = 1;
@@ -765,6 +927,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   // ---------- spawning ----------
   function personaFor(c: TCar): Persona {
     if (c.kind === 'dolmus') return 'dolmus';
+    if (c.kind === 'moto') return 'courier';
     if (opt.isTaxi(c.slot)) return 'taxi';
     const r = rand();
     return r < AGGRESSIVE_SHARE ? 'aggressive' : r < AGGRESSIVE_SHARE + PARKER_SHARE ? 'parker' : 'normal';
@@ -781,6 +944,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.dir = dir;
     c.s = s;
     c.lat = c.latGoal = L.laneOff(e);
+    c.rel = 0;
     c.path = null;
     c.pathNode = -1;
     c.committed = false;
@@ -789,8 +953,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     const d = P(c);
     c.cruise = CLASS_SPEED[e.speed] * rnd(rand, d.speed);
     c.speed = c.prevSpeed = Math.min(c.cruise * 0.8, CLASS_SPEED[e.speed]);
-    c.hOff = 0;
     c.blink = 0;
+    c.yielding = false;
     c.blocker = -1;
     c.waitT = c.lineT = c.holdT = c.ignoreAi = c.blockP = c.blockedT = c.backT = c.giveWayT = c.hitStop = c.nearPending = 0;
     c.ot = c.otT = c.knockT = c.recoverT = 0;
@@ -966,7 +1130,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         c.dir = dir;
         c.s = s;
         c.lat = lat;
-        c.hOff = off;
+        c.rel = -off; // steers back into the lane as it drives off
         c.route.length = 0;
         c.ri = 0;
         return recover(c);
@@ -994,8 +1158,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.pathNode = node; // claimed once the recovery pause is over
     c.edge = c.next = best;
     c.dir = c.nextDir = dir;
-    c.lat = L.laneOff(e);
-    c.hOff = 0;
+    c.lat = c.rel = 0; // the path starts at its pose, along its heading
     c.route.length = 0;
     c.ri = -1; // leavePath steps it to 0: a fresh route from the lane's end
     recover(c);
@@ -1099,6 +1262,13 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       c.backT = BACK_TIME;
       c.blockP = 0;
     }
+    // Inside a standing player (it parked or was dropped onto this car's nose): back off at once.
+    if (c.backT <= 0) c.intoP = false;
+    if (c.backT <= 0 && pSpeed < PLAYER_STILL && intoPlayer(c, car)) {
+      c.backT = BACK_TIME;
+      c.blockP = 0;
+      c.intoP = true;
+    }
 
     // ---- target speed ----
     let v = c.cruise;
@@ -1118,10 +1288,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     }
     if (c.path) {
       const ring = c.pathNode >= 0 && L.roundabout[c.pathNode];
-      v = Math.min(v, ring ? RING_SPEED : turnSpeed(c, c.path));
+      v = Math.min(v, ring ? RING_SPEED : Infinity, curveSpeed(c, c.path, c.pathD));
       // Still on the entry curve: hold short of the ring while someone comes round.
       const merge = c.path.cum[c.path.raw1];
-      if (ring && c.pathD < merge - c.halfL - RING_HOLD + 0.5 && ringBusy(c, c.pathNode, c.path, RING_GAP) >= 0) {
+      if (ring && c.pathD < merge - c.halfL - RING_HOLD + 0.5 && ringBusy(c, c.pathNode, c.path, ringGap(c)) >= 0) {
         v = Math.min(v, Math.sqrt(2 * SOFT_DECEL * Math.max(0, merge - c.pathD - c.halfL - RING_HOLD)));
       }
     } else {
@@ -1130,7 +1300,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         const side = L.turnSide(e, c.dir, c.next);
         if (side) c.blink = side < 0 ? 1 : 2;
       }
-      if (c.nextPath) v = Math.min(v, Math.sqrt(turnSpeed(c, c.nextPath) ** 2 + 2 * 2.5 * Math.max(0, dEnd - 4)));
+      if (c.nextPath) v = Math.min(v, curveSpeed(c, c.nextPath, -dEnd));
+      if (L.roundabout[L.endNode(e, c.dir)]) v = Math.min(v, Math.sqrt(RING_SPEED ** 2 + 2 * APPROACH_DECEL * dEnd));
       if (!c.committed) {
         const commitAt = Math.max(5, (c.speed * c.speed) / (2 * SOFT_DECEL) + 3);
         if (dEnd < commitAt && c.special === 'none' && c.ot === 0 && !tryCommit(c)) {
@@ -1159,12 +1330,16 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         if (c.spT <= 0 && !c.committed) trySpecial(c, car);
       }
       if (c.special !== 'none') v = Math.min(v, runSpecial(c, dt, car));
-      v = Math.min(v, overtake(c, dt, car));
+      v = Math.min(v, c.kind === 'moto' ? filterPast(c, dt, car) : overtake(c, dt, car));
       if (c.ot === 0 && c.special === 'none') c.latGoal = L.laneOff(e);
     }
     if (c.special === 'uturn' && c.path) v = Math.min(v, runSpecial(c, dt, car));
     if (gap < LOOK) v = Math.min(v, Math.max(0, gap - d.minGap) / d.headway);
     if (gap < d.minGap * 0.6) v = 0;
+    const yv = yieldSpeed(c);
+    c.yielding = yv < v || c.blocker === -3; // −3: held at the line by a crossing past the junction
+    if (c.yielding && c.blocker === -1 && yv < 0.5) c.blocker = -3;
+    v = Math.min(v, yv);
     if (c.hitStop > 0) v = 0;
     if (c.giveWayT > 0 && c.backT <= 0) {
       c.giveWayT -= dt;
@@ -1177,64 +1352,141 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.braking = c.speed < c.prevSpeed - 0.8 * dt || (c.speed < 0.2 && c.active);
 
     // ---- deadlock breaker ----
-    const byChoice = c.special !== 'none' || c.hitStop > 0 || c.recoverT > 0 || c.giveWayT > 0 || waitsOnPlayer(c);
+    const byChoice = c.special !== 'none' || c.yielding || c.hitStop > 0 || c.recoverT > 0 || c.giveWayT > 0 || waitsOnPlayer(c);
     c.waitT = stopped && !byChoice ? c.waitT + dt : 0;
     if (c.waitT > DEADLOCK_T && c.blocker >= 0 && inCycle(c)) breakDeadlock(c, car);
+    else if (c.path && c.committed && c.waitT > BOX_STUCK_T && c.blocker >= 0 && !c.visible && cars[c.blocker].visible === false) {
+      c.ignoreAi = GHOST_T;
+      c.waitT = 0;
+      stats.ghosts++;
+      stats.boxStuck++;
+    }
 
-    // ---- move ----
+    // ---- steer, then move ----
+    const ds = c.backT > 0 ? 0 : c.speed * dt;
+    let fwd = ds;
+    if (ds > 0 || c.rel !== 0) {
+      const err = (c.path ? 0 : c.latGoal) - c.lat;
+      // Steering shares the curvature budget with the path's own bend there (a floor keeps it converging).
+      let kPath = 0;
+      if (c.path) {
+        let i = 0;
+        while (i < c.path.cum.length - 1 && c.path.cum[i] < c.pathD) i++;
+        kPath = c.path.curv[i];
+      }
+      const kap = Math.max(0.03, Math.min(KAPPA, d.aLat / Math.max(c.speed * c.speed, 1e-3)) - kPath);
+      const k = Math.min(Math.max(c.speed - 2, 0) / 10, 1);
+      const relMax = REL_MAX[0] + (REL_MAX[1] - REL_MAX[0]) * k;
+      // Aim at the angle it can still straighten out from by the goal (like braking: rel² ≈ 2 κ |err|).
+      const want = Math.sign(err) * Math.min(relMax, 0.9 * Math.sqrt(2 * kap * Math.abs(err)));
+      c.rel += Math.max(-kap * ds, Math.min(kap * ds, want - c.rel));
+      c.lat += ds * Math.sin(c.rel);
+      fwd = ds * Math.cos(c.rel);
+      if (Math.abs(err) < 0.01 && Math.abs(c.rel) < 0.01) {
+        c.lat += err;
+        if (Math.abs(c.rel) < kap * ds) c.rel = 0; // only as fast as it could steer (no snap at walking pace)
+      }
+    }
     if (c.backT > 0) {
       c.backT -= dt;
       c.speed = 0;
-      if (laneFree(c, c.lat, c.halfL * 2 + 1.5, -c.halfL, car)) c.s = Math.max(L.sStart(e, c.dir), c.s - BACK_SPEED * dt);
-      else c.backT = 0;
+      const w = behindWho(c, car);
+      if (w >= 0) {
+        // Boxed in while backing out of the player: the car behind makes room too (it chains down the queue).
+        const o = cars[w];
+        if (c.intoP && o.mode === 'drive' && o.backT <= 0 && o.speed < 0.5) {
+          o.backT = BACK_TIME;
+          o.intoP = true;
+        } else if (!c.intoP) c.backT = 0;
+      } else if (w === -2) c.backT = 0;
+      else {
+        const back = (c.intoP ? BACK_OUT_SPEED : BACK_SPEED) * dt;
+        if (c.path) c.pathD = Math.max(0, c.pathD - back);
+        else c.s = Math.max(c.intoP ? c.halfL : L.sStart(e, c.dir), c.s - back); // out of the player: into the box if need be
+      } // out of the player: a little into the box if need be
     } else if (c.path) {
-      c.pathD += c.speed * dt;
+      c.pathD += fwd;
       if (c.pathD >= c.path.len) leavePath(c);
     } else {
       const end = L.sEnd(e, c.dir);
-      const s = c.s + c.speed * dt;
+      const s = c.s + fwd;
       if (s >= end && c.committed && c.nextPath) {
         c.path = c.nextPath;
         c.pathD = s - end;
-        c.latGoal = c.lat = L.laneOff(e);
+        c.lat -= L.laneOff(e); // path-relative from here: a residual offset is steered out on the path
+        c.latGoal = 0;
       } else c.s = s >= end ? Math.max(c.s, end) : s;
     }
-    const dl = c.latGoal - c.lat;
-    c.lat += Math.sign(dl) * Math.min(Math.abs(dl), LAT_RATE * dt);
-    if (c.hOff) c.hOff -= c.hOff * Math.min(1, (c.speed * dt) / 5);
     place(c);
   }
 
-  function turnSpeed(c: TCar, p: Path) {
-    // Straight-ish paths keep more speed.
-    const straight = Math.hypot(p.pts[0] - p.pts[p.pts.length - 3], p.pts[2] - p.pts[p.pts.length - 1]) / p.len;
-    return straight > 0.97 ? Math.min(c.cruise, 9) : TURN_SPEED;
+  // Speed cap from the curvature of path p from distance d on it (d < 0: still that far before it), braking into
+  // tighter bits ahead at APPROACH_DECEL.
+  function curveSpeed(c: TCar, p: Path, d: number) {
+    const a = P(c).aLat;
+    let v = Infinity;
+    for (let i = 0; i < p.curv.length; i++) {
+      const ahead = p.cum[i] - d;
+      if (ahead < -1) continue;
+      if (ahead > 40) break;
+      if (p.curv[i] > 1e-3) v = Math.min(v, Math.sqrt(a / p.curv[i] + 2 * APPROACH_DECEL * Math.max(0, ahead)));
+    }
+    return v;
+  }
+
+  // Speed cap for the crossings announced through setYields(): stop YIELD_GAP short of the band, unless already
+  // too close to stop without a hard brake (then it goes through: pedestrians read `yielding` and wait).
+  function yieldSpeed(c: TCar): number {
+    let v = Infinity;
+    for (const y of yields) {
+      let d: number; // front bumper to the near edge of the band
+      let left: number; // c's (or its exit lane's) lateral, m left of a→b
+      if (!c.path && y.edge === c.edge) {
+        d = (c.dir > 0 ? y.s : edges[c.edge].length - y.s) - y.halfWidth - c.s - c.halfL;
+        left = c.dir > 0 ? -c.lat : c.lat;
+      } else if (y.edge === c.next && c.special !== 'uturn' && (c.path || c.nextPath)) {
+        const ne = edges[c.next];
+        const into = (c.nextDir > 0 ? y.s : ne.length - y.s) - L.sStart(ne, c.nextDir);
+        const before = c.path ? c.path.len - c.pathD : L.sEnd(edges[c.edge], c.dir) - c.s + c.nextPath!.len;
+        d = before + into - y.halfWidth - c.halfL;
+        left = c.nextDir > 0 ? -L.laneOff(ne) : L.laneOff(ne);
+      } else continue;
+      if (d > LOOK || d < -c.halfL * 2) continue;
+      // Someone in or next to c's lane: c stops short of the band (front bumper ≥ YIELD_GAP before it) and doesn't
+      // creep. Too late for that (a late or running claim, nose already in the band): it never parks on the spot —
+      // it clears the band, unless the person is right in front of it (then it brakes as hard as it can).
+      const near = y.lat === undefined || Math.abs(y.lat - left) < c.halfW + YIELD_LANE;
+      const direct = y.lat === undefined || Math.abs(y.lat - left) < c.halfW + 0.5;
+      const canStop = d >= 0 && c.speed * c.speed <= 2 * HARD_DECEL * Math.max(d - 0.3, 0);
+      if (near && (canStop || (c.yielding && d >= 0 && c.speed < 1))) v = Math.min(v, Math.sqrt(2 * SOFT_DECEL * Math.max(0, d - YIELD_GAP)));
+      else if (direct) v = 0;
+    }
+    return v;
   }
 
   function leavePath(c: TCar) {
     const over = c.pathD - c.path!.len;
     if (c.special === 'uturn') {
-      const e = edges[c.edge];
-      const q = L.pathPoint(c.path!, c.path!.len);
       c.dir = -c.dir as 1 | -1;
-      c.s = L.project(e, q.x, q.z).sA;
-      if (c.dir < 0) c.s = e.length - c.s;
+      c.s = c.path!.endS + over;
       c.path = null;
       endSpecial(c);
-      c.lat = c.latGoal;
+      c.lat += c.latGoal;
       c.route.length = 0;
       c.ri = 0;
       planNext(c);
       return;
     }
+    const endS = c.path!.key === 'rejoin' ? c.path!.endS : -1;
     release(c);
     c.path = null;
     c.edge = c.next;
     c.dir = c.nextDir;
     c.ri++;
     const e = edges[c.edge];
-    c.s = L.sStart(e, c.dir) + over;
-    c.lat = c.latGoal = L.laneOff(e);
+    c.s = (endS >= 0 ? endS : L.sStart(e, c.dir)) + over;
+    c.latGoal = L.laneOff(e);
+    c.lat += c.latGoal;
     c.cruise = CLASS_SPEED[e.speed] * rnd(rand, P(c).speed);
     planNext(c);
   }
@@ -1246,19 +1498,27 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     const canLane = !e.oneWay || e.lanes === 2;
     if (c.ot === 0) {
       const o = c.blocker >= 0 ? cars[c.blocker] : null;
-      if (!o || !canLane || c.special !== 'none' || c.committed) return Infinity;
-      const parker = o.special === 'park' && o.phase >= 1 && o.edge === c.edge && o.dir === c.dir && !o.path;
-      if (!parker && o.mode === 'drive') return Infinity;
-      // A knocked car's lane fields are stale: place it by distance ahead.
-      const os = c.s + scanOut.gap + c.halfL + o.halfL;
-      const past = os + o.halfL + c.halfL + OT_BACK_GAP;
+      const player = c.blocker === -2 && pSpeed < PLAYER_STILL && c.blockedT > PLAYER_ROUND_T;
+      if ((!o && !player) || !canLane || c.special !== 'none' || c.committed) return Infinity;
+      const parker = o !== null && o.special === 'park' && o.phase >= 1 && o.edge === c.edge && o.dir === c.dir && !o.path;
+      if (o && !parker && o.mode === 'drive') return Infinity;
+      // A knocked car's lane fields are stale: place it by distance ahead (the player: its long side, worst case).
+      const oh = o ? o.halfL : PLAYER_HALF_L;
+      const os = c.s + scanOut.gap + c.halfL + oh;
+      const past = os + oh + c.halfL + OT_BACK_GAP;
       if (past > L.sEnd(e, c.dir) - 2 || scanOut.gap > 12) return Infinity;
       c.ot = 1;
       c.otT = OT_SIGNAL;
       c.otPast = past;
-      c.otStart = os - o.halfL - c.halfL;
+      c.otStart = os - oh - c.halfL;
     }
     if (c.ot === 1) {
+      // The obstacle went away (the player drove off, the parker left): forget it.
+      const w = scanOut.who;
+      if (w === -1 || scanOut.gap > SPLIT_START + 2 || (w === -2 && pSpeed > PLAYER_STILL) || (w >= 0 && cars[w].mode === 'drive' && cars[w].speed > 1)) {
+        c.ot = 0;
+        return Infinity;
+      }
       c.blink = 1;
       c.otT -= dt;
       if (c.otT > 0) return 2;
@@ -1284,8 +1544,128 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     }
     c.blink = 2;
     c.latGoal = L.laneOff(e);
-    if (Math.abs(c.lat - c.latGoal) < 0.1) c.ot = 0;
+    // Back in, or close to the junction: done (a leftover offset is steered out on the junction path; standing at
+    // the line it could not steer at all).
+    if (Math.abs(c.lat - c.latGoal) < 0.1 || L.sEnd(e, c.dir) - c.s < 6) c.ot = 0;
     return 6;
+  }
+
+  // ---------- moto couriers ----------
+  // Lateral spot (travel frame) on c's street where it fits past everything from beside it to SPLIT_LOOK ahead,
+  // nearest its own lane: between the queue and the centre line, or along the curb when no car is parked there.
+  // NaN: no room (or its own lane is free after all).
+  const obs: number[] = [];
+  function splitSpot(c: TCar, car: CarSample): number {
+    const e = edges[c.edge];
+    const home = L.laneOff(e);
+    obs.length = 0;
+    for (const o of cars) {
+      if (o === c || !o.active || o.path || o.edge !== c.edge) continue;
+      const os = o.dir === c.dir ? o.s : e.length - o.s;
+      if (os < c.s - c.halfL - o.halfL - 1 || os > c.s + SPLIT_LOOK) continue;
+      obs.push(o.dir === c.dir ? o.lat : -o.lat, o.halfW);
+    }
+    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const [dx, dz] = [car.x - c.x, car.z - c.z];
+    const along = dx * fx + dz * fz;
+    if (along > -c.halfL - PLAYER_HALF_L - 1 && along < SPLIT_LOOK) obs.push(-(dx * fz - dz * fx) + c.lat, PLAYER_HALF_W + 0.2);
+    // Two-way: at most straddling the centre line (oncoming traffic beyond the look-ahead keeps its lane).
+    const lo = e.oneWay ? -e.width / 2 + c.halfW + SPLIT_EDGE : -0.2;
+    const sA = c.dir > 0 ? c.s : e.length - c.s;
+    const curbFree = opt.curbFree?.(e.id, c.dir > 0 ? -1 : 1, sA, sA + c.dir * SPLIT_LOOK) ?? true;
+    const hi = curbFree ? e.width / 2 - c.halfW - SPLIT_EDGE : L.curbOff(e) - 1 - c.halfW - SPLIT_CLEAR;
+    const fits = (lat: number) => {
+      if (lat < lo || lat > hi) return false;
+      for (let i = 0; i < obs.length; i += 2) if (Math.abs(lat - obs[i]) < obs[i + 1] + c.halfW + SPLIT_CLEAR - 1e-6) return false;
+      return true;
+    };
+    if (fits(home)) return NaN;
+    let best = NaN;
+    for (let i = 0; i < obs.length; i += 2) {
+      for (const side of [-1, 1]) {
+        const lat = obs[i] + side * (obs[i + 1] + c.halfW + SPLIT_CLEAR);
+        if (fits(lat) && !(Math.abs(lat - home) >= Math.abs(best - home))) best = lat;
+      }
+    }
+    return best;
+  }
+
+  // Its own lane free around it (to merge back in): nobody from just behind it to a few metres ahead.
+  function homeFree(c: TCar, car: CarSample) {
+    const e = edges[c.edge];
+    const home = L.laneOff(e);
+    for (const o of cars) {
+      if (o === c || !o.active || o.path || o.edge !== c.edge) continue;
+      const os = o.dir === c.dir ? o.s : e.length - o.s;
+      const ol = o.dir === c.dir ? o.lat : -o.lat;
+      if (Math.abs(ol - home) > o.halfW + c.halfW + SPLIT_CLEAR) continue;
+      // Clear behind and standing (it waits for us), or, once we have waited, rolling slowly with room to stop.
+      if (os < c.s - c.halfL - o.halfL - 0.5 && o.speed < 0.5) continue;
+      if (c.waitT > 2 && os < c.s - c.halfL - o.halfL - 1.5 && o.speed < 3) continue;
+      if (os > c.s - c.halfL - o.halfL - 1.5 && os < c.s + c.halfL + o.halfL + 6) return false;
+    }
+    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const along = (car.x - c.x) * fx + (car.z - c.z) * fz;
+    const right = -((car.x - c.x) * fz - (car.z - c.z) * fx) + c.lat;
+    return !(along > -c.halfL - PLAYER_HALF_L - 1.5 && along < c.halfL + PLAYER_HALF_L + 6 && Math.abs(right - home) < PLAYER_HALF_W + c.halfW + SPLIT_CLEAR);
+  }
+
+  // A courier blocked by standing or crawling traffic (or a double parker, a wreck, the player stopped) rides past
+  // it in the gap beside it, then slots back into its lane where there is room; it never filters into the junction,
+  // waiting beside the queue's head instead. Returns a speed cap.
+  function filterPast(c: TCar, dt: number, car: CarSample): number {
+    const e = edges[c.edge];
+    const dEnd = L.sEnd(e, c.dir) - c.s;
+    if (c.ot === 0) {
+      if (c.committed || c.special !== 'none' || c.blocker === -1 || c.blocker === -3 || scanOut.gap > SPLIT_START) return Infinity;
+      const o = c.blocker >= 0 ? cars[c.blocker] : null;
+      if (o ? o.path || o.edge !== c.edge || (o.mode === 'drive' && o.speed > SPLIT_SLOW) : pSpeed > SPLIT_SLOW) return Infinity;
+      if (dEnd < SPLIT_END + 8) return Infinity;
+      const lat = splitSpot(c, car);
+      if (Number.isNaN(lat)) return Infinity;
+      c.ot = 4;
+      c.otT = SPLIT_SIGNAL;
+      c.otPast = 0;
+      c.splitLat = lat;
+      stats.splits++;
+      if (c.visible) stats.splitsSeen++;
+    }
+    c.blink = c.splitLat < L.laneOff(e) ? 1 : 2;
+    c.otT -= dt;
+    if (c.otT > 0) return 2; // a glance and a blink, rolling
+    // Re-aim along the queue (cars sit at slightly different offsets); none left in the way: back in.
+    if (c.otT < -0.3) {
+      c.otT = 0;
+      const lat = splitSpot(c, car);
+      const home = L.laneOff(e);
+      if (!Number.isNaN(lat) && lat < home === c.splitLat < home) c.splitLat = lat; // never across the queue
+    }
+    c.latGoal = c.splitLat;
+    if (homeFree(c, car) && Math.abs(c.lat - c.splitLat) < 0.4) {
+      // Past them (or a gap opened): slot back in, unless the lane ahead is still crawling.
+      const ahead = scanOut.who >= 0 ? cars[scanOut.who] : null;
+      if (!ahead || dEnd < SPLIT_END + 6 || ahead.speed > SPLIT_SLOW || scanOut.gap > 10) {
+        c.ot = 0;
+        c.blink = c.splitLat < L.laneOff(e) ? 2 : 1;
+        c.latGoal = L.laneOff(e);
+        return SPLIT_SPEED;
+      }
+    }
+    // Waited beside the stop line a while (its lane keeps flowing past): stop filtering and merge like anyone.
+    c.otPast = c.speed < 0.1 && dEnd < SPLIT_END + 1 ? c.otPast + dt : 0;
+    if (c.otPast > SPLIT_GIVE_UP) {
+      c.ot = 0;
+      c.otPast = 0;
+      c.latGoal = L.laneOff(e);
+      return Infinity;
+    }
+    // Beside the queue: a little faster than it, never past its head into the junction.
+    let qv = 0;
+    for (const o of cars) {
+      if (o.active && !o.path && o.edge === c.edge && o.dir === c.dir && o !== c && Math.abs(o.s - c.s) < o.halfL + c.halfL + 3) qv = Math.max(qv, o.speed);
+    }
+    const v = Math.min(SPLIT_SPEED, qv + SPLIT_REL, Math.sqrt(2 * SOFT_DECEL * Math.max(0, dEnd - SPLIT_END)));
+    return Math.abs(c.lat - c.splitLat) < 0.4 ? v : Math.min(v, 3);
   }
 
   function breakDeadlock(c: TCar, car: CarSample) {
@@ -1387,6 +1767,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       for (const c of cars) if (c.active) deactivate(c);
       fill(target());
       cut = true;
+    },
+    // Crossings traffic must yield to this frame (pedestrians); the list is read, not copied, until replaced.
+    setYields(list: readonly YieldObstacle[]) {
+      yields = list;
     },
     knockedPose(c: TCar, x: number, y: number, z: number, heading: number, speed: number, upright: boolean) {
       c.x = x;

@@ -13,7 +13,6 @@ export interface CosmeticDef {
   color?: string; // paint
   text?: string; // sticker slogan, always Turkish on the glass (the name carries the translation)
   sfx?: SfxId | SampleId; // horn
-  len?: number; // horn length in s (honk cooldown)
 }
 
 const t = (en: string, tr: string): L10n => ({ en, tr });
@@ -21,8 +20,8 @@ const paint = (id: string, en: string, tr: string, color: string, price: number)
   ({ id: `paint_${id}`, slot: 'paint', name: t(en, tr), price, icon: '🎨', color });
 const sticker = (id: string, text: string, en: string, price: number): CosmeticDef =>
   ({ id: `sticker_${id}`, slot: 'sticker', name: t(en, text), price, icon: '🏷️', text });
-const horn = (id: string, en: string, tr: string, price: number, icon: string, sfx: SfxId | SampleId, len: number): CosmeticDef =>
-  ({ id: `horn_${id}`, slot: 'horn', name: t(en, tr), price, icon, sfx, len });
+const horn = (id: string, en: string, tr: string, price: number, icon: string, sfx: SfxId | SampleId): CosmeticDef =>
+  ({ id: `horn_${id}`, slot: 'horn', name: t(en, tr), price, icon, sfx });
 
 export const COSMETICS: CosmeticDef[] = [
   // Paint: "stock" is each vehicle's own colour.
@@ -52,13 +51,13 @@ export const COSMETICS: CosmeticDef[] = [
   { id: 'roof_cage', slot: 'roof', name: t('Canary in a cage', 'Kafeste kanarya'), price: 160, icon: '🐤' },
   { id: 'roof_armchair', slot: 'roof', name: t("Grandpa's armchair", 'Dedenin koltuğu'), price: 220, icon: '🛋️' },
   // Horns
-  horn('stock', 'Stock horn', 'Standart korna', 0, '📯', 'horn_tr', 0.6),
-  horn('bell', 'Bicycle bell', 'Bisiklet zili', 40, '🔔', 'horn_bell', 0.6),
-  horn('truck', 'Truck air horn', 'Kamyon kornası', 110, '🚛', 'horn_truck', 1.1),
-  horn('wedding', 'Wedding convoy', 'Düğün konvoyu', 90, '💍', 'horn_wedding', 1.6),
-  horn('zurna', 'Zurna fanfare', 'Zurna', 130, '🎺', 'horn_zurna', 1.5),
-  horn('cucaracha', 'La Cucaracha', 'La Cucaracha', 150, '🪳', 'horn_cucaracha', 1.7),
-  horn('mehter', 'Marching band', 'Mehter', 200, '🥁', 'horn_mehter', 1.8),
+  horn('stock', 'Stock horn', 'Standart korna', 0, '📯', 'horn_tr'),
+  horn('bell', 'Bicycle bell', 'Bisiklet zili', 40, '🔔', 'horn_bell'),
+  horn('truck', 'Truck air horn', 'Kamyon kornası', 110, '🚛', 'horn_truck'),
+  horn('wedding', 'Wedding convoy', 'Düğün konvoyu', 90, '💍', 'horn_wedding'),
+  horn('zurna', 'Zurna fanfare', 'Zurna', 130, '🎺', 'horn_zurna'),
+  horn('cucaracha', 'La Cucaracha', 'La Cucaracha', 150, '🪳', 'horn_cucaracha'),
+  horn('mehter', 'Marching band', 'Mehter', 200, '🥁', 'horn_mehter'),
 ];
 
 export const SLOTS: Slot[] = ['paint', 'mirror', 'sticker', 'roof', 'horn'];

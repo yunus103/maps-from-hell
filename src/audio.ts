@@ -1,4 +1,5 @@
 import type { CarStats } from './car';
+import { onSettingsChange, saveSettings, settings, type Channel } from './settings';
 
 export const audioParams = { volume: 0.6 };
 export const musicParams = { volume: 0.45 };
@@ -6,6 +7,9 @@ export const musicParams = { volume: 0.45 };
 export type MusicTrack = 'title' | 'radio_arabesk' | 'radio_anatolian' | 'radio_lofi';
 export type MusicSting = 'sting_shift_end' | 'jingle_payout' | 'sting_update';
 const RADIO: MusicTrack[] = ['radio_anatolian', 'radio_arabesk', 'radio_lofi'];
+// Station names are brand names, the same in both languages.
+export const RADIO_NAMES = ['Anadolu FM', 'Arabesk 45', 'Boğaz Lo-fi'];
+const MIX_DEFAULT = 0.8; // a channel slider at this value plays the tuned level
 
 const VOICE_GAIN = 1.2; // clips peak around -3 dB
 const MUSIC_FADE = 1.5; // s crossfade between loops
@@ -49,13 +53,14 @@ function init() {
   out.gain.value = audioParams.volume;
   out.connect(ac.destination);
   master = ac.createGain();
+  master.gain.value = channelGain('sfx');
   master.connect(out);
   // Voice and music skip the pause mute: menus have music, and voice pauses itself (voice.ts).
   voiceBus = ac.createGain();
-  voiceBus.gain.value = VOICE_GAIN;
+  voiceBus.gain.value = VOICE_GAIN * channelGain('voice');
   voiceBus.connect(out);
   musicBus = ac.createGain();
-  musicBus.gain.value = musicParams.volume;
+  musicBus.gain.value = musicParams.volume * channelGain('music');
   musicBus.connect(out);
   musicDuck = ac.createGain();
   musicDuck.connect(musicBus);
@@ -159,16 +164,38 @@ function thump(strength: number) {
   noise.stop(t + 0.18);
 }
 
+// The full mix (game sounds, music, voice) at the player's volumes, for the clip recorder.
+export function audioMix(): { ac: AudioContext; out: AudioNode } | null {
+  return ac ? { ac, out } : null;
+}
+
 // For one-shot cues (sfx.ts): they go through the master gain so pause/mute applies to them too.
 export function audioOut(): { ac: AudioContext; out: AudioNode } | null {
   return ac ? { ac, out: master } : null;
 }
 
+// Settings slider × mute flags for one channel (1 = the tuned level).
+function channelGain(ch: Channel): number {
+  return settings.muteAll || settings.mute[ch] ? 0 : settings[ch] / MIX_DEFAULT;
+}
+
+function applyMix() {
+  if (!ac) return;
+  const t = ac.currentTime;
+  master.gain.setTargetAtTime(paused ? 0 : channelGain('sfx'), t, 0.05);
+  musicBus.gain.setTargetAtTime(musicParams.volume * channelGain('music'), t, 0.05);
+  voiceBus.gain.setTargetAtTime(VOICE_GAIN * channelGain('voice'), t, 0.05);
+}
+onSettingsChange(applyMix);
+
+// speechSynthesis volume (0..1) for the voice fallback, which bypasses the voice bus.
+export const ttsVolume = () => Math.min(1, channelGain('voice'));
+
 // Mutes game sounds via the master gain; the engine graph keeps running so resuming is seamless. Music and voice go on.
 export function setAudioPaused(p: boolean) {
   paused = p;
   if (!ac) return;
-  master.gain.setTargetAtTime(p ? 0 : 1, ac.currentTime, 0.05);
+  master.gain.setTargetAtTime(p ? 0 : channelGain('sfx'), ac.currentTime, 0.05);
   out.gain.setTargetAtTime(audioParams.volume, ac.currentTime, 0.05);
 }
 
@@ -310,12 +337,22 @@ export function stopMusic(fade = MUSIC_FADE) {
   loop = null;
 }
 
-// Car radio: the next station after the one playing (the first one if none is). Returns the station.
-export function nextRadio(fade = MUSIC_FADE): MusicTrack {
+// Car radio: starts on the player's saved station.
+export function startRadio(fade = MUSIC_FADE) {
+  playMusic(RADIO[settings.station % RADIO.length], fade);
+}
+
+// Index of the station playing, or null when the radio is off (title music, silence).
+export function radioStation(): number | null {
   const i = wanted ? RADIO.indexOf(wanted) : -1;
-  const track = RADIO[(i + 1) % RADIO.length];
-  playMusic(track, fade);
-  return track;
+  return i >= 0 ? i : null;
+}
+
+// Next/previous station: saved as the preferred one, and tuned in right away if the radio is on.
+export function stepRadio(dir: 1 | -1) {
+  settings.station = (settings.station + dir + RADIO.length) % RADIO.length;
+  saveSettings();
+  if (radioStation() !== null) playMusic(RADIO[settings.station], 0.6);
 }
 
 // One-shot over the music bus; the loop dips under it.
@@ -336,7 +373,7 @@ export async function playSting(sting: MusicSting): Promise<void> {
 
 export function setMusicVolume(v: number) {
   musicParams.volume = v;
-  if (ac) musicBus.gain.setTargetAtTime(v, ac.currentTime, 0.05);
+  applyMix();
 }
 
 // voice.ts holds this on while a line is audible.
@@ -350,7 +387,7 @@ export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSp
   if (!ac) return;
   const t = ac.currentTime;
   if (impact > 0 && !paused) thump(Math.min(impact / IMPACT_FULL, 1));
-  master.gain.setTargetAtTime(paused ? 0 : 1, t, 0.05);
+  master.gain.setTargetAtTime(paused ? 0 : channelGain('sfx'), t, 0.05);
   out.gain.setTargetAtTime(audioParams.volume, t, 0.05);
 
   // Revs come from the car's gearbox so what you hear matches how it pulls.

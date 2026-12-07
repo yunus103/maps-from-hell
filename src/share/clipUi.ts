@@ -26,7 +26,7 @@ export function createClipUi(corner: HTMLElement, clip: ReturnType<typeof create
     pill.classList.add('show');
     pill.classList.toggle('offer', offer);
     clearTimeout(hideTimer);
-    hideTimer = window.setTimeout(() => pill.classList.remove('show'), ms);
+    hideTimer = window.setTimeout(() => pill.classList.remove('show', 'offer'), ms);
   }
 
   async function save() {

@@ -21,6 +21,7 @@ from kit_lib import G, make_materials, set_glow, to_mesh, WORDS, ICONS  # noqa: 
 import sign_atlas  # noqa: E402
 from kit_modules import *  # noqa: E402,F403
 from kit_modules2 import *  # noqa: E402,F403
+from kit_modules3 import *  # noqa: E402,F403
 import kit2_atlas  # noqa: E402
 
 os.makedirs(TEX, exist_ok=True)
@@ -82,6 +83,12 @@ for cname in COLORWAYS:
         emit(f"K_ground_corner_w{W}_{cname}", ground(W, cname, corner=True, name=f"gc{W}{cname}"), "corner")
 for tag, S in SHOPS.items():
     emit(f"K_shop_w{S['w']}_{tag}", shop(tag, name=tag), "shop")
+# named storefronts (game places): no stacked second board / generic blade, the game mounts the name signs
+for tag in ("kebab", "lahmacun", "bakery", "grocer", "icecream", "pharmacy", "florist", "electronics", "petshop", "stationery"):
+    emit(f"K_shop_w{SHOPS[tag]['w']}_{tag}_n", shop(tag, name=tag, named=True), "shop")
+for W in (6, 8):
+    emit(f"K_shop_w{W}_mechanic", mechanic_shop(W), "shop")
+emit("K_roofsign_oto_tamir", roof_sign(), "sanayi_sign")
 for W in (4, 6, 8):
     emit(f"K_roof_hip_w{W}", roof_hip(W), "roof")
     emit(f"K_roof_flat_w{W}", roof_flat(W), "roof")
@@ -184,11 +191,25 @@ SAHIL = {"K_quay_rail_4": p_quay_rail(4.0), "K_quay_rail_end": p_quay_rail(end=T
          "K_sign_iskele": p_sign_iskele(), "K_ticket_booth": p_ticket_booth()}
 for k, v in SAHIL.items():
     emit(k, v, "sahil")
+CLUTTER = {"K_scooter_box": p_scooter("red", True), "K_bus_stop": p_bus_stop(), "K_bus_shelter": p_bus_shelter(),
+           "K_chairs_plastic_a": p_chairs_plastic("a"), "K_chairs_plastic_b": p_chairs_plastic("b"),
+           "K_crate_stack": p_crate_stack(), "K_tup_cart": p_tup_cart(), "K_planter": p_planter(),
+           "K_parasol_red": p_parasol("red"), "K_parasol_blue": p_parasol("blue"), "K_parasol_green": p_parasol("green_dark"),
+           "K_tea_counter": p_tea_counter(), "K_festoon_10": p_festoon(), "K_festoon_pole": p_festoon_pole(),
+           "K_pot_teneke_a": p_teneke(0), "K_pot_teneke_b": p_teneke(1), "K_pot_fig": p_fig_barrel(),
+           "K_pot_snake": p_snake_plant(), "K_pot_lemon": p_lemon_tree(), "K_playground": p_playground()}
+for i, c in enumerate(("blue", "white", "mustard", "green_dark")):
+    CLUTTER[f"K_scooter_{c}"] = p_scooter(c, i % 2 == 1)
+for k, v in CLUTTER.items():
+    emit(k, v, "clutter")
 for cname in COLORWAYS:
     for W in (4, 6, 8):
         for n in (2, 3, 4):
             nm = f"K_lod_w{W}_f{n}_{cname}"
             emit(nm, lod_block(W, n, cname, nm), "lod")
+            for kind in ("lodu",):   # mid LOD walls over the kept ground floor / shopfront
+                nm2 = f"K_{kind}_w{W}_f{n}_{cname}"
+                emit(nm2, lod_mid(W, n, cname, nm2, shop=kind == "lodu"), "lod")
 
 # Kit scene stays tidy: modules live in the KIT tree but are excluded from its view layer.
 KITSC.view_layers[0].layer_collection.children["KIT"].exclude = True
@@ -963,6 +984,71 @@ def lineup_sahil():
     return sc
 
 
+def lineup_round8():
+    # mechanic storefronts + a named shop on a sidewalk strip, street clutter in front; perspective at street level
+    sc = new_scene("Lineup_round8", "lineup", (2400, 1350))
+    x = 0.0
+    for nm in ("K_shop_w6_mechanic", "K_shop_w4_stationery_n", "K_shop_w8_mechanic", "K_shop_w6_kebab_n"):
+        W = int(nm.split("_w")[1][0])
+        place(sc, nm, (x, 0, 0))
+        place(sc, f"K_sidewalk_{W}", (x, 0, 0))
+        x += W
+    g = G()
+    g.box(-2, x + 2, -9, -2.0, -0.4, -0.15, "concrete")
+    g.tile_plane(-2, x + 2, -9, -2.0, -0.149, "asphalt")
+    show_obj(sc, "road", g)
+    for nm, px, py, rz in (("K_scooter_box", 3.0, -2.6, 0.2), ("K_scooter_blue", 9.0, -2.5, -0.3), ("K_bus_shelter", 21.5, -1.85, 0.0),
+                           ("K_chairs_plastic_a", 7.2, -1.2, 0.0), ("K_chairs_plastic_b", 13.0, -1.2, 0.4), ("K_crate_stack", 25.0, -0.6, 0.0),
+                           ("K_tup_cart", 16.0, -1.4, 0.3), ("K_planter", 11.0, -1.7, 0.0), ("K_scooter_mustard", 18.3, -2.6, 0.1),
+                           ("K_parasol_red", 5.0, -6.5, 0.0), ("K_tea_counter", 12.0, -6.0, 0.0), ("K_festoon_pole", 1.0, -8.0, 0.0),
+                           ("K_festoon_pole", 21.0, -8.0, 0.0)):
+        place(sc, nm, (px, py, 0), rz=rz)
+    place(sc, "K_festoon_10", (1.0, -8.0, 3.25))
+    place(sc, "K_roofsign_oto_tamir", (14.0, 0.8, 3.75))
+    cam = bpy.data.objects.new("r8cam", bpy.data.cameras.new("r8cam"))
+    sc.collection.objects.link(cam)
+    cam.data.lens = 24
+    cam.location = (x * 0.5 - 3, -16.0, 3.4)
+    cam.rotation_euler = (math.radians(84), 0, math.radians(-6))
+    sc.camera = cam
+    return sc
+
+
+def lineup_lodmid():
+    # mid-LOD check: the same street row twice, full kit (left) and the mid tier (right) (lodm/lodu walls + the
+    # kept roof, cumbas, shopfront, signs), seen at street level from ~50 m
+    sc = new_scene("Lineup_lodmid", "lineup", (2400, 1100))
+    row = [(6, 3, "coral", None, "K_cumba_a"), (4, 2, "mustard", "K_shop_w4_florist_n", None), (8, 4, "turquoise", None, None),
+           (6, 3, "pink", "K_shop_w6_kebab_n", None), (8, 3, "lilac", None, "K_cumba_b"), (6, 2, "mint", None, None)]
+    y = 0.0
+    for x0, mid in ((0.0, False), (44.0, True)):   # full row left, mid tier right
+        x = x0
+        for W, n, c, shop, cumba in row:
+            top = GF + n * FH
+            if mid:
+                place(sc, f"K_lodu_w{W}_f{n}_{c}", (x, y, 0))
+                if not shop:
+                    place(sc, f"K_ground_w{W}_{c}", (x, y, 0))
+            else:
+                place(sc, f"K_facade_w{W}_f{n}_{c}_a", (x, y, 0))
+                if not shop:
+                    place(sc, f"K_ground_w{W}_{c}", (x, y, 0))
+                place(sc, f"K_dress_floor_w{W}_a", (x, y, GF)) if f"K_dress_floor_w{W}_a" in MODULES else None
+            if shop:
+                place(sc, shop, (x, y, 0))
+            if cumba:
+                place(sc, cumba, (x + W / 2, y, GF + FH))
+            place(sc, f"K_roof_hip_w{W}", (x, y, top))
+            x += W
+    cam = bpy.data.objects.new("lmcam", bpy.data.cameras.new("lmcam"))
+    sc.collection.objects.link(cam)
+    cam.data.lens = 32
+    cam.location = (41.0, -75.0, 3.0)
+    cam.rotation_euler = (math.radians(88), 0, 0)
+    sc.camera = cam
+    return sc
+
+
 def lineup_lod():
     sc = new_scene("Lineup_lod", "lineup", (2400, 1400))
     pts = []
@@ -994,6 +1080,10 @@ if ONLY in (None, "new"):
                ("lineup_grounds", lineup_grounds(), "morning"), ("lineup_roofs", lineup_roofs(), "morning"),
                ("lineup_carsi", lineup_carsi(), "morning"), ("lineup_sahil", lineup_sahil(), "morning"),
                ("lineup_lod", lineup_lod(), "morning")]
+if ONLY in (None, "lodmid"):
+    SCENES += [("lineup_lodmid", lineup_lodmid(), "morning")]
+if ONLY in (None, "r8"):
+    SCENES += [("lineup_round8", lineup_round8(), "morning")]
 if ONLY in (None, "street"):
     SCENES += [("street_morning", street("morning"), "morning"), ("street_evening", street("evening"), "evening")]
 

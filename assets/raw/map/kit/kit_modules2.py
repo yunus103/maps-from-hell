@@ -949,6 +949,39 @@ def p_ticket_booth():
 
 
 # ================================================================== far-LOD blocks
+def lod_mid(W, n, cname, name, shop=False):
+    """Mid-distance stand-in (cityMap shows it 45..140 m, with the building's own roof, cumbas, shopfront and signs
+    kept): the four walls only, painted from the LOD atlas with the bays stretched to the real window rhythm (one
+    atlas bay per kit window: w4 1, w6 2, w8 3), a cornice band. shop: walls start over the ground floor, the real
+    shopfront module stays. The game always uses the shop form (K_lodu): the real ground floor stays too."""
+    g = G()
+    r = random.Random(hsh(name.replace("lodu", "lodm")))
+    col = wall_tint(COLORWAYS[cname]["wall"])
+    up = r.choice(["lod_up_a", "lod_up_b"])
+    gf = r.choice(["lod_gf_a", "lod_gf_b"])
+    top = GF + n * FH
+    bays = {4: 1, 6: 2, 8: 3}[W]
+    for F, L, front in ((F0, W, True), (Fr((W, 0, 0), (0, 1, 0)), D, False), (Fr((W, D, 0), (-1, 0, 0)), W, False),
+                        (Fr((0, D, 0), (0, -1, 0)), D, False)):
+        shade = 1.0 if front else 0.92
+        fu = bays / 4.0 if front else L / 8.0
+        if not shop:
+            g.face([F.p(0, SKIRT, 0), F.p(L, SKIRT, 0), F.p(L, 0, 0), F.p(0, 0, 0)], "stone", tuple(F.n), shade=0.8)
+            g.k2([F.p(0, 0, 0), F.p(L, 0, 0), F.p(L, GF, 0), F.p(0, GF, 0)], gf, tuple(F.n),
+                 ((0, 0), (fu, 0), (fu, 1), (0, 1)), col, shade)
+        f = 0
+        while f < n:
+            k = min(2, n - f)
+            z0, z1 = GF + f * FH, GF + (f + k) * FH
+            g.k2([F.p(0, z0, 0), F.p(L, z0, 0), F.p(L, z1, 0), F.p(0, z1, 0)], up, tuple(F.n),
+                 ((0, 0), (fu, 0), (fu, k / 2), (0, k / 2)), col, shade)
+            f += k
+    g.box(-0.08, W + 0.08, -0.12, D + 0.08, top - 0.3, top, "trim")   # cornice
+    from kit_modules import edges
+    edges(g, F0, W, GF, top - 0.3, dict(COLORWAYS[cname]))   # the colourway's quoins / pilasters, as on the facade
+    return g
+
+
 def lod_block(W, n, cname, name):
     # 1 box + roof, painted facade tiles from kit2 (4 bays x 2 floors per tile), tinted by the wall colour.
     g = G()

@@ -2,7 +2,8 @@ import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions,
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
 import { LINES, distText, lineText } from './lines';
-import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck } from '../audio';
+import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck, ttsVolume } from '../audio';
+import { onSettingsChange } from '../settings';
 
 const RATE = 1.05;
 const PITCH = 1.1;
@@ -323,6 +324,8 @@ export function createVoice(): Voice {
   if (synth) {
     loadVoices();
     synth.addEventListener('voiceschanged', loadVoices);
+    // Muting the voice cuts a system-voice line mid-sentence too (its volume is fixed once it starts).
+    onSettingsChange(() => ttsVolume() === 0 && synth.cancel());
   }
 
   // Chrome rejects speak() before a user gesture: the line is shown as a subtitle and spoken on the first key/click.
@@ -512,6 +515,7 @@ export function createVoice(): Voice {
       u.lang = v.lang;
       u.rate = rate;
       u.pitch = pitch;
+      u.volume = ttsVolume();
       u.onend = end;
       u.onerror = end;
       synth.speak(u);

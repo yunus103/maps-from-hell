@@ -1,6 +1,8 @@
 // Headless traffic check: runs trafficBrain on real trap layouts with a scripted player and chase camera for a few
 // shifts and reports anything popping in or out of view, teleports, AI-AI overlaps, deadlocks, special events the
-// player saw and average speeds. MAP=city.json switches the map (default: the game's MAP_FILE).
+// player saw, average speeds and heading smoothness (per-frame heading jumps, yaw rate vs speed). MAP=city.json
+// switches the map (default: the game's MAP_FILE); MOTOS=n courier count (default 3); YIELD=1 adds standing
+// crossings (yield hook); DEBUG=1 prints the context of every violation.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/trafficSim.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
 import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
@@ -14,6 +16,7 @@ const SHIFT_SECONDS = 480;
 const DT = 1 / 30;
 const POOL = 23; // desktop: ceil(14 × 1.6)
 const DOLMUS = 2;
+const MOTOS = Number(process.env.MOTOS ?? 3); // couriers (not in the game's pool until a traffic moto model exists)
 const CAM_BACK = 7;
 const CAM_UP = 3;
 const CAM_PITCH = 0.17; // rad down
@@ -25,6 +28,17 @@ const STOP_EVERY = 45; // s: a delivery stop
 const STOP_FOR = 6;
 const SPIN_EVERY = 70; // s: the player turns round on the spot (worst case for what the camera sees)
 const KNOCK_EVERY = 90; // s: a hard hit on the nearest car
+// The player stops dead in a car's way (as if teleported there): across its lane, half on the curb, or right on
+// its nose. Traffic must stop short or back off / go round, never stay inside the player.
+const PARKED_EVERY = 40; // s
+const PARKED_FOR = 12;
+const PARKED_KINDS = ['across', 'curb', 'onNose'] as const;
+const STUCK_IN_PLAYER = 3; // s: longest a car may stay inside the player's box (backing out of a deep drop-in)
+// Smooth driving: a driving car's heading may change at most this much in one frame, and its yaw rate stays
+// within what a car on a R_MIN turning circle could do at its speed (moved distance / frame: reversing counts too) (+ YAW_SLACK m/s: no turning on the spot).
+const FRAME_JUMP_MAX = 4; // deg
+const R_MIN = { car: 2.25, dolmus: 2.25, moto: 1.5 }; // m (cars: the tightest acute street corners are ≈ 2.3 m)
+const YAW_SLACK = 0.5; // m/s
 
 function applyLayout(graph: WorldGraph, seed: number) {
   const rand = seededRandom(seed);
@@ -55,9 +69,10 @@ function applyLayout(graph: WorldGraph, seed: number) {
 }
 
 // Rectangles (centre, heading, half sizes) overlap? Separating axis test on the four box axes.
-function overlap(a: TCar, b: TCar) {
+type Box = { x: number; z: number; heading: number; halfL: number; halfW: number };
+function overlap(a: Box, b: Box) {
   const axes = [a.heading, a.heading + Math.PI / 2, b.heading, b.heading + Math.PI / 2];
-  const ext = (c: TCar, ax: number, ay: number) => {
+  const ext = (c: Box, ax: number, ay: number) => {
     const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
     return Math.abs(fx * ax + fz * ay) * (c.halfL - 0.1) + Math.abs(fz * ax - fx * ay) * (c.halfW - 0.1);
   };
@@ -72,13 +87,15 @@ function overlap(a: TCar, b: TCar) {
 export async function run() {
   const file = process.env.MAP ? `map/${process.env.MAP}` : MAP_FILE;
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${file}`, 'utf8')));
-  const rand = seededRandom(11);
+  const rand = seededRandom(Number(process.env.SEED ?? 11));
   const brain = createTrafficBrain(graph, {
     cars: POOL - DOLMUS,
     dolmus: DOLMUS,
     base: 14,
     carDims: { halfL: 2.2, halfW: 0.92 },
     dolmusDims: { halfL: 2.7, halfW: 1.0 },
+    motos: MOTOS,
+    motoDims: { halfL: 1.05, halfW: 0.4 },
     isTaxi: (slot) => slot % 4 === 2,
     rand,
   });
@@ -182,6 +199,23 @@ export async function run() {
   let events = 0;
   let minutes = 0;
   let resetFrame = false;
+  const parked = { x: 0, z: 0, heading: 0, halfL: 2.25, halfW: 0.93 };
+  let parkedLeft = 0;
+  let parkedN = 0;
+  let parkedKind: (typeof PARKED_KINDS)[number] = 'across';
+  const inPlayer = cars.map(() => 0); // s a driving car has been overlapping the player
+  const plHits: Record<string, { touches: number; over1s: number; max: number }> = { across: { touches: 0, over1s: 0, max: 0 }, curb: { touches: 0, over1s: 0, max: 0 }, onNose: { touches: 0, over1s: 0, max: 0 }, driving: { touches: 0, over1s: 0, max: 0 } };
+  // Heading smoothness, per driving frame (knocked → driving counted apart: the rejoin).
+  const yaw = { maxJump: 0, maxRate: 0, maxCurv: 0, over4: 0, overRate: 0, frames: 0, rejoinMax: 0, rejoinOver: 0, rejoins: 0 };
+  const jumps: number[] = [];
+  const prevH = cars.map(() => ({ h: 0, mode: 'drive' as string, gen: -1 }));
+  let brainMs = 0;
+  let yieldStopT = 0;
+  let yieldInBand = 0;
+  let yieldCreep = 0;
+  const wasYielding = cars.map(() => 0);
+  const dbg = new Map<string, number>();
+  let dbgN = 0;
 
   for (let shift = 0; shift < SHIFTS; shift++) {
     applyLayout(graph, (shift + 1) * 7919);
@@ -189,10 +223,17 @@ export async function run() {
     brain.setDensity(1);
     brain.reset(pl.x, pl.z);
     resetFrame = true;
+    // YIELD=1: a crossing mid-street on every 4th usable street, busy 8 s of every 20 (staggered), with a person
+    // walking across (lat) — exercises the pedestrian yield hook.
+    const crossAll = process.env.YIELD ? graph.edges.filter((e) => L.usable(e.id) && e.id % 4 === 0).map((e) => ({ edge: e.id, s: e.length / 2, halfWidth: 1.3, lat: 0 })) : [];
+    const crossings: typeof crossAll = [];
+    brain.setYields(crossings);
     let stopLeft = 0;
     let nextStop = STOP_EVERY;
     let nextSpin = SPIN_EVERY;
     let nextKnock = KNOCK_EVERY;
+    let nextParked = PARKED_EVERY / 2;
+    parkedLeft = 0;
     for (let t = 0; t < SHIFT_SECONDS; t += DT) {
       if (t > nextStop) {
         nextStop += STOP_EVERY;
@@ -204,6 +245,33 @@ export async function run() {
         plSpin();
       }
       plStep(DT, stopLeft > 0);
+      crossings.length = 0;
+      for (const y of crossAll) {
+        const k = (t + y.edge * 3.7) % 20;
+        if (k >= 8) continue;
+        const w = graph.edges[y.edge].width;
+        y.lat = w / 2 - (w * k) / 8; // walks from the left curb to the right one
+        crossings.push(y);
+      }
+      if (process.env.PARKED !== '0' && t > nextParked && parkedLeft <= 0) {
+        // Pick a driving car on a lane near the player and park in front of it.
+        const c = cars.find((o) => o.active && o.mode === 'drive' && !o.path && o.special === 'none' && Math.hypot(o.x - pl.x, o.z - pl.z) < 100
+          && L.sEnd(graph.edges[o.edge], o.dir) - o.s > 20);
+        if (c) {
+          nextParked = t + PARKED_EVERY;
+          parkedLeft = PARKED_FOR;
+          parkedKind = PARKED_KINDS[parkedN++ % PARKED_KINDS.length];
+          const e = graph.edges[c.edge];
+          const ahead = parkedKind === 'onNose' ? c.halfL + 1.5 : 12;
+          const lat = parkedKind === 'curb' ? L.laneOff(e) + 1.6 : L.laneOff(e);
+          const q = L.lanePoint(e, c.dir, c.s + ahead, lat);
+          parked.x = q.x;
+          parked.z = q.z;
+          parked.heading = Math.atan2(q.dx, q.dz) + (parkedKind === 'across' ? Math.PI / 2 : 0);
+        } else nextParked = t + 1;
+      }
+      parkedLeft -= DT;
+      if (parkedLeft > 0) Object.assign(pl, { x: parked.x, z: parked.z, heading: parked.heading, speed: 0 });
       cam = { x: pl.x - Math.sin(pl.heading) * CAM_BACK, y: CAM_UP, z: pl.z - Math.cos(pl.heading) * CAM_BACK, fx: Math.sin(pl.heading), fz: Math.cos(pl.heading) };
       const sample: CarSample = {
         x: pl.x, z: pl.z, vx: Math.sin(pl.heading) * pl.speed, vz: Math.cos(pl.heading) * pl.speed, heading: pl.heading,
@@ -211,7 +279,7 @@ export async function run() {
       };
       let scripted = -1;
       // A hard hit: the sample sits beside the nearest driving car for one frame.
-      if (t > nextKnock) {
+      if (t > nextKnock && parkedLeft <= 0) {
         let best: TCar | null = null;
         for (const c of cars) if (c.active && c.mode === 'drive' && (!best || (c.x - pl.x) ** 2 + (c.z - pl.z) ** 2 < (best.x - pl.x) ** 2 + (best.z - pl.z) ** 2)) best = c;
         if (best && Math.hypot(best.x - pl.x, best.z - pl.z) < 80) {
@@ -236,7 +304,9 @@ export async function run() {
       }
       out.length = 0;
       horns.length = 0;
+      const t0 = performance.now();
       brain.update(DT, sample, view, t / SHIFT_SECONDS, true, out, horns);
+      brainMs += performance.now() - t0;
       for (const c of cars) {
         if (c.mode === 'knocked' && wasDrive[c.id] && c.id !== scripted) physics[c.id].upright = true;
         wasDrive[c.id] = c.mode === 'drive';
@@ -260,9 +330,47 @@ export async function run() {
             }
           }
         }
+        const h = prevH[c.id];
+        if (!resetFrame && c.active && h.gen === c.gen && c.mode === 'drive') {
+          const jump = Math.abs(Math.atan2(Math.sin(c.heading - h.h), Math.cos(c.heading - h.h))) * (180 / Math.PI);
+          if (h.mode === 'drive') {
+            const rate = (jump * Math.PI) / 180 / DT;
+            yaw.frames++;
+            jumps.push(jump);
+            yaw.maxJump = Math.max(yaw.maxJump, jump);
+            yaw.maxRate = Math.max(yaw.maxRate, jump / DT);
+            if (c.speed > 1) yaw.maxCurv = Math.max(yaw.maxCurv, rate / c.speed);
+            if (jump > FRAME_JUMP_MAX) yaw.over4++;
+            if (rate > (Math.max(c.speed, p.speed, Math.hypot(c.x - p.x, c.z - p.z) / DT) + YAW_SLACK) / R_MIN[c.kind]) yaw.overRate++;
+            if (process.env.DEBUG && (jump > FRAME_JUMP_MAX || rate > (Math.max(c.speed, p.speed, Math.hypot(c.x - p.x, c.z - p.z) / DT) + YAW_SLACK) / R_MIN[c.kind])) {
+              const k = `${jump > FRAME_JUMP_MAX ? 'J' : 'R'} ${c.kind} ${c.path ? (c.path.key[0] === 'u' ? 'uturn' : c.path.key === 'rejoin' ? 'rejoin' : c.pathNode >= 0 && L.roundabout[c.pathNode] ? 'ring' : 'junction') : 'lane'} ot${c.ot} ${c.special} back${c.backT > 0 ? 1 : 0}`;
+              dbg.set(k, (dbg.get(k) ?? 0) + 1);
+              if (jump <= FRAME_JUMP_MAX && dbgN++ < 8) console.log('RATE', k, jump.toFixed(2), 'moved', Math.hypot(c.x - p.x, c.z - p.z).toFixed(3), 'v', c.speed.toFixed(2), 'rel', c.rel.toFixed(3), 'lat', c.lat.toFixed(2), '>', c.latGoal.toFixed(2), 'special', c.special, c.phase, 'backT', c.backT.toFixed(2), 'blockedT', c.blockedT.toFixed(1));
+              if (jump > FRAME_JUMP_MAX && dbgN++ < 8) console.log(k, jump.toFixed(1), 'v', c.speed.toFixed(2), p.speed.toFixed(2), 'rel', c.rel.toFixed(2), 'lat', c.lat.toFixed(2), 'pathD', c.pathD.toFixed(2), c.path?.key);
+            }
+          } else {
+            yaw.rejoins++;
+            yaw.rejoinMax = Math.max(yaw.rejoinMax, jump);
+            if (jump > FRAME_JUMP_MAX) yaw.rejoinOver++;
+          }
+        }
+        Object.assign(h, { h: c.heading, mode: c.mode, gen: c.active ? c.gen : -1 });
         Object.assign(p, { active: c.active, gen: c.gen, x: c.x, z: c.z, seen: vis, speed: c.speed });
         if (!c.active) continue;
         m.active++;
+        if (c.yielding && c.speed < 0.1) yieldStopT += DT;
+        wasYielding[c.id] = c.yielding ? wasYielding[c.id] + DT : 0;
+        const live = crossings.find((y) => y.edge === c.edge);
+        if (live && c.mode === 'drive' && !c.path) {
+          const mid = graph.edges[c.edge].length / 2;
+          const left = c.dir > 0 ? -c.lat : c.lat;
+          // Driving on through a busy crossing while the person is in or next to its lane.
+          if (Math.abs(c.s - mid) < live.halfWidth + c.halfL && c.speed > 0.5 && Math.abs(live.lat - left) < c.halfW + 1.5) {
+            yieldInBand++;
+            if (wasYielding[c.id] > 1) yieldCreep++; // had already stopped/slowed for it: creeping in
+            if (process.env.DEBUG && yieldInBand % 200 === 1) console.log('INBAND', c.kind, (c.s - mid).toFixed(2), 'yielding', c.yielding, 'blk', c.blocker, c.blocker >= 0 ? `${cars[c.blocker].edge === c.edge} s${(cars[c.blocker].s - mid).toFixed(1)} v${cars[c.blocker].speed.toFixed(1)}` : '', 'ot', c.ot, c.special, 'dEnd', (L.sEnd(graph.edges[c.edge], c.dir) - c.s).toFixed(1));
+          }
+        }
         if (c.mode === 'drive' && !c.path) {
           const s = spd[graph.edges[c.edge].speed];
           s.sum += c.speed;
@@ -275,7 +383,18 @@ export async function run() {
         const player = root === -2 || (root >= 0 && cars[root].mode !== 'drive');
         stopT[c.id] = c.speed < 0.1 && !byChoice && !player ? stopT[c.id] + DT : 0;
         m.maxStop = Math.max(m.maxStop, stopT[c.id]);
-        if (Math.abs(stopT[c.id] - 20) < DT / 2) m.longStops++;
+        if (Math.abs(stopT[c.id] - 20) < DT / 2) {
+          m.longStops++;
+          if (process.env.DEBUG) {
+            const b = c.blocker >= 0 ? cars[c.blocker] : null;
+            if (c.ot === 4) for (const o of cars) if (o !== c && o.active && !o.path && o.edge === c.edge && Math.abs(o.s - c.s) < 12) console.log('   near', o.kind, 'dir', o.dir === c.dir, 'ds', (o.s - c.s).toFixed(1), 'lat', o.lat.toFixed(2), 'v', o.speed.toFixed(1), 'blk', o.blocker, 'com', o.committed, 'line', o.lineT.toFixed(1), 'ot', o.ot, 'yield', o.yielding);
+            for (let k = c.blocker, n = 0; k >= 0 && n < 8; k = cars[k].blocker, n++) {
+              const b = cars[k];
+              console.log('   chain', k, b.kind, b.path?.key ?? `e${b.edge}d${b.dir} dEnd ${(L.sEnd(graph.edges[b.edge], b.dir) - b.s).toFixed(1)}`, 'pathD', b.pathD.toFixed(1), 'v', b.speed.toFixed(2), 'blk', b.blocker, 'com', b.committed, 'node', b.pathNode, 'ot', b.ot, 'wait', b.waitT.toFixed(1), 'ghost', b.ignoreAi.toFixed(1), 'lat', b.lat.toFixed(2), 'rel', b.rel.toFixed(2));
+            }
+            console.log('LONGSTOP', c.kind, c.path?.key ?? `e${c.edge} dEnd ${(L.sEnd(graph.edges[c.edge], c.dir) - c.s).toFixed(1)}`, 'ot', c.ot, 'com', c.committed, 'blk', c.blocker, b ? `${b.kind} ${b.path?.key ?? `e${b.edge}`} ot${b.ot} v${b.speed.toFixed(1)} mode ${b.mode} ${b.special}` : '');
+          }
+        }
         if (player && c.speed < 0.1) m.playerStops += DT;
       }
       for (let i = 0; i < cars.length; i++) {
@@ -288,9 +407,27 @@ export async function run() {
           }
           if (touching.has(key)) continue;
           touching.add(key);
+          if (process.env.DEBUG) {
+            const d = (c: TCar) => `${c.kind}/${c.persona} ${c.path ? c.path.key : `e${c.edge}d${c.dir} s${c.s.toFixed(1)}`} lat${c.lat.toFixed(2)}>${c.latGoal.toFixed(2)} rel${c.rel.toFixed(2)} v${c.speed.toFixed(1)} ot${c.ot} ${c.special}${c.phase} blk${c.blocker} rec${c.recoverT > 0 ? 1 : 0} com${c.committed ? 1 : 0}`;
+            console.log('OVERLAP', d(a), '|', d(b));
+          }
           if (a.ignoreAi > 0 || b.ignoreAi > 0) m.ghostOverlaps++;
           else m.overlaps++;
         }
+      }
+      // ---- AI cars inside the player's box ----
+      const pbox = { x: pl.x, z: pl.z, heading: pl.heading, halfL: 2.25, halfW: 0.93 };
+      const bucket = plHits[parkedLeft > 0 ? parkedKind : 'driving'];
+      for (const c of cars) {
+        const ins = !resetFrame && c.active && c.mode === 'drive' && overlap(pbox, c);
+        if (ins && inPlayer[c.id] === 0) bucket.touches++;
+        inPlayer[c.id] = ins ? inPlayer[c.id] + DT : 0;
+        if (Math.abs(inPlayer[c.id] - (process.env.AT ? Number(process.env.AT) : 1)) < DT / 2) {
+          bucket.over1s++;
+          if (process.env.DEBUG) for (const o of cars) if (o !== c && o.active && Math.hypot(o.x - c.x, o.z - c.z) < 10) console.log('   nb', o.kind, o.path?.key ?? `e${o.edge}d${o.dir} s${o.s.toFixed(1)}`, 'd', Math.hypot(o.x - c.x, o.z - c.z).toFixed(1), 'v', o.speed.toFixed(1), 'backT', o.backT.toFixed(1), 'intoP', o.intoP, 'blk', o.blocker, 'mode', o.mode);
+          if (process.env.DEBUG) console.log('INPLAYER', parkedLeft > 0 ? parkedKind : 'driving', c.kind, c.path?.key ?? `e${c.edge} s${c.s.toFixed(1)}`, 'v', c.speed.toFixed(1), 'backT', c.backT.toFixed(2), 'blk', c.blocker, 'mode', c.mode, 'ot', c.ot, 'pl', pl.x.toFixed(1), pl.z.toFixed(1), 'car', c.x.toFixed(1), c.z.toFixed(1), 'plspeed', pl.speed.toFixed(1), 'sStart', c.path ? '-' : L.sStart(graph.edges[c.edge], c.dir).toFixed(1), 'phead', (pl.heading - c.heading).toFixed(2), 'pathD', c.pathD.toFixed(1));
+        }
+        bucket.max = Math.max(bucket.max, inPlayer[c.id]);
       }
       resetFrame = false;
     }
@@ -313,5 +450,18 @@ export async function run() {
   const gaps = seenSpecial.filter((s) => s.type !== 'curb').map((s, i, a) => (i ? s.t - a[i - 1].t : Infinity)).filter((g) => g < Infinity);
   console.log(`seen U-turn/park events: ${perMin(gaps.length + (gaps.length ? 1 : 0))}/min, min gap ${gaps.length ? Math.min(...gaps).toFixed(0) : '-'}s`);
   console.log(`knocks ${st.knocks} (+${st.preKnocks} early): recovered ${st.recovered}, wrecks ${st.wrecks} (${st.wrecksUnhit} never hit); honks within 50 m ${perMin(honks)}/min; city events ${events}`);
+  jumps.sort((a, b) => a - b);
+  const pct = (q: number) => (jumps.length ? jumps[Math.min(jumps.length - 1, Math.floor(q * jumps.length))] : 0).toFixed(2);
+  const pass = yaw.over4 === 0 && yaw.overRate === 0 && yaw.rejoinOver === 0;
+  console.log(`HEADING ${pass ? 'PASS' : 'FAIL'}: max jump/frame ${yaw.maxJump.toFixed(1)}° (p99 ${pct(0.99)}°, p99.9 ${pct(0.999)}°), frames > ${FRAME_JUMP_MAX}° ${yaw.over4} / ${yaw.frames}`);
+  console.log(`  max yaw rate ${yaw.maxRate.toFixed(0)}°/s, max yaw/speed ${yaw.maxCurv.toFixed(3)} 1/m (R ${(1 / Math.max(yaw.maxCurv, 1e-6)).toFixed(1)} m), frames over (v + ${YAW_SLACK})/R_min (car ${R_MIN.car} m, moto ${R_MIN.moto} m) ${yaw.overRate}; rejoins ${yaw.rejoins}: max snap ${yaw.rejoinMax.toFixed(1)}°, > ${FRAME_JUMP_MAX}° ${yaw.rejoinOver}`);
+  if (process.env.DEBUG) console.log([...dbg].sort((a, b) => b[1] - a[1]).slice(0, 20));
+  if (process.env.YIELD) console.log(`yield: car-seconds standing for crossings ${yieldStopT.toFixed(0)}, car-frames driving through a busy crossing next to the person ${yieldInBand} (after yielding > 1 s, i.e. creeping: ${yieldCreep}; the rest could not stop when it switched on)`);
+  console.log(`brain.update ${((brainMs / m.frames) * 1000).toFixed(0)} µs/frame avg`);
+  // 'driving': the scripted player has no physics and rams cars itself (in game the bodies push apart); not gated.
+  const plPass = Object.entries(plHits).every(([k, v]) => k === 'driving' || v.max < STUCK_IN_PLAYER);
+  console.log(`PLAYER BOX ${plPass ? 'PASS' : 'FAIL'}: ` + Object.entries(plHits).map(([k, v]) => `${k} touches ${v.touches}, stuck > 1 s ${v.over1s}, longest ${v.max.toFixed(1)}s`).join('; '));
+  console.log(`spillback: stuck in a box squeezed on unseen ${st.boxStuck}, took another exit ${st.reroutes}`);
+  console.log(`moto couriers filtered past blockers ${st.splits} times (${perMin(st.splits)}/min), seen ${st.splitsSeen}`);
   console.log('avg speed m/s:', Object.entries(spd).map(([k, v]) => `${k} ${v.n ? (v.sum / v.n).toFixed(1) : '-'}`).join(', '));
 }

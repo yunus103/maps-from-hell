@@ -12,9 +12,11 @@ export interface VehicleDef {
   blurb: L10n;
   emoji: string;
   price: number;
-  // GLB under public/models/vehicles/; null = the hero sedan scaled by spec.scale and tinted `paint` as a placeholder.
+  // GLB under public/models/vehicles/ (true size: spec.scale only sizes the physics box); null = the hero sedan
+  // scaled by spec.scale and tinted `paint` as a placeholder.
   model: string | null;
   paint: string; // stock colour
+  camScale: number; // × chase-camera distance, so small and big vehicles fill the frame alike
   spec: VehicleSpec;
   damageMul: number; // × health lost per hit
   heavyLoad: number; // × the heavy-package drag and brake push (load.ts)
@@ -39,8 +41,9 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     blurb: t('Takes anything, drifts like a dream, complains like a sedan.', 'Her şeyi alır, rüya gibi drift atar, sedan gibi söylenir.'),
     emoji: '🚗',
     price: 0,
-    model: null,
+    model: 'sedan.glb',
     paint: '#5a9be8',
+    camScale: 1,
     spec: { massScale: 1, tune: {}, scale: { x: 1, y: 1, z: 1 } },
     damageMul: 1,
     heavyLoad: 1,
@@ -57,15 +60,18 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     blurb: t('Zips through traffic. Folds like paper.', 'Trafiğin arasından süzülür. Kâğıt gibi katlanır.'),
     emoji: '🛵',
     price: 900,
-    model: null,
+    model: 'moto.glb',
     paint: '#d9452e',
+    camScale: 0.8,
     spec: {
       massScale: 0.55,
+      // Box and wheelbase match moto.glb (0.72 m wide, ~1.95 m long); the yaw inertia and steer multipliers make up
+      // for the short box so it turns like the earlier, sedan-sized tune (headless sim: same radii within ~20%).
       tune: {
-        engineForce: 1.35, maxSpeed: 1.12, maxSteerDeg: 1.15, highSpeedSteer: 1.25, yawInertia: 0.7, frontGrip: 1.08,
+        engineForce: 1.35, maxSpeed: 1.12, maxSteerDeg: 0.8, highSpeedSteer: 1.25, yawInertia: 1.6, frontGrip: 1.08,
         comHeight: 0.85, rollReduce: 1.8, boostForce: 1.2,
       },
-      scale: { x: 0.5, y: 0.95, z: 0.78 },
+      scale: { x: 0.39, y: 1, z: 0.434 },
     },
     damageMul: 1.6,
     heavyLoad: 1,
@@ -86,15 +92,16 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     blurb: t('Washing machines? Bring them. Drifting? No.', 'Çamaşır makinesi mi? Getir. Drift mi? Hayır.'),
     emoji: '🚐',
     price: 1500,
-    model: null,
-    paint: '#e8e4da',
+    model: 'van.glb',
+    paint: '#f0dcb0',
+    camScale: 1.12,
     spec: {
       massScale: 1.6,
       tune: {
         engineForce: 0.78, maxSpeed: 0.78, yawInertia: 1.35, rearGrip: 1.15, handbrakeGrip: 1.5, driftAssist: 0.4,
         powerOversteer: 0.3, highSpeedStability: 2, comHeight: 1.25, maxSteerDeg: 0.92,
       },
-      scale: { x: 1.08, y: 1.3, z: 1.18 },
+      scale: { x: 1.04, y: 1.3, z: 1.07 }, // van.glb body 1.92 × 4.8 m; same wheelbase as the sedan
     },
     damageMul: 0.65,
     heavyLoad: 0.25,
@@ -115,15 +122,16 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     blurb: t('65 km/h of pure respect. Traffic makes way.', 'Saatte 65 km saf saygı. Trafik ona yol verir.'),
     emoji: '🚜',
     price: 2400,
-    model: null,
-    paint: '#3f8f3a',
+    model: 'patpat.glb',
+    paint: '#7a8a2e',
+    camScale: 1,
     spec: {
       massScale: 2.2,
       tune: {
         engineForce: 1.1, maxSpeed: 0.4, maxSteerDeg: 1.15, yawInertia: 1.2, driftAssist: 0.3, powerOversteer: 0,
         frontGrip: 1.1, rearGrip: 1.25,
       },
-      scale: { x: 1.12, y: 1.35, z: 0.82 },
+      scale: { x: 1.02, y: 1.35, z: 0.855 }, // patpat.glb tractor + trailer, 1.88 × 3.85 m
     },
     damageMul: 0.4,
     heavyLoad: 0,

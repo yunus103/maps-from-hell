@@ -27,6 +27,7 @@ const BUS_GAIN = 0.9;
 
 let ctx: AudioContext | null = null;
 let bus: GainNode;
+let target: AudioNode; // where cues connect: the bus, or a horn voice while one is being built
 let noiseBuf: AudioBuffer;
 const ends: number[] = []; // end times of the cues still sounding
 
@@ -35,6 +36,7 @@ function setup(ac: AudioContext, out: AudioNode) {
   bus = ac.createGain();
   bus.gain.value = BUS_GAIN;
   bus.connect(out);
+  target = bus;
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
   const ch = noiseBuf.getChannelData(0);
   for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
@@ -46,7 +48,7 @@ function env(ac: AudioContext, t: number, dur: number, peak: number, attack = 0.
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  g.connect(bus);
+  g.connect(target);
   return g;
 }
 
@@ -91,7 +93,7 @@ function blast(t: number, f: number, dur: number, peak: number, type: Oscillator
   e.gain.exponentialRampToValueAtTime(peak, t + 0.012);
   e.gain.setValueAtTime(peak, t + Math.max(0.02, dur - 0.035));
   e.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  lp.connect(e).connect(bus);
+  lp.connect(e).connect(target);
   const lfo = vib > 0 ? ac.createOscillator() : null;
   if (lfo) lfo.frequency.value = 6.5;
   for (const r of [1, ratio]) {
@@ -214,7 +216,7 @@ const CUES: Record<SfxId, (t: number, g: number) => number> = {
     e.gain.exponentialRampToValueAtTime(0.12 * g, t + 0.01);
     e.gain.setValueAtTime(0.12 * g, t + 0.27);
     e.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
-    lp.connect(e).connect(bus);
+    lp.connect(e).connect(target);
     for (const f of [415, 498]) {
       const o = ac.createOscillator();
       o.type = 'square';
@@ -398,4 +400,85 @@ export function playSfx(id: SfxId | SampleId, gain = 1): void {
   }
   const synth = isSample(id) ? SAMPLE_FALLBACK[id] : id;
   ends.push(t + CUES[synth](t, gain));
+}
+
+// ---------- Player horn ----------
+// Press starts it at once and release ends it. The stock and truck horns hold a tone for as long as the button is
+// down; novelty horns play their phrase through, and a new press cuts the old one and starts over.
+
+const HORN_TAP_MIN = 0.08; // s: a quick tap still sounds as a short "tak"
+const HORN_RELEASE = 0.04; // s
+const HORN_CUT = 0.015; // s, fade of a voice cut by a new press
+
+type HornVoice = { gain: GainNode; release: ((t: number) => void) | null; minEnd: number };
+let hornVoice: HornVoice | null = null;
+
+// Held tone: oscillators at `freqs` through a low-pass and a nasal band boost; returns its release.
+function heldHorn(t: number, out: GainNode, freqs: number[], type: OscillatorType, peak: number, cutoff: number, sag: number) {
+  const ac = ctx!;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = cutoff;
+  const nasal = ac.createBiquadFilter();
+  nasal.type = 'peaking';
+  nasal.frequency.value = 1100;
+  nasal.Q.value = 1.2;
+  nasal.gain.value = 6;
+  const e = ac.createGain();
+  e.gain.setValueAtTime(0.0001, t);
+  e.gain.exponentialRampToValueAtTime(peak, t + 0.008);
+  lp.connect(nasal).connect(e).connect(out);
+  const oscs = freqs.map((f) => {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f * sag, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.06);
+    o.connect(lp);
+    o.start(t);
+    return o;
+  });
+  return (at: number) => {
+    e.gain.cancelScheduledValues(at);
+    e.gain.setValueAtTime(peak, at);
+    e.gain.exponentialRampToValueAtTime(0.0001, at + HORN_RELEASE);
+    for (const o of oscs) o.stop(at + HORN_RELEASE + 0.02);
+  };
+}
+
+// Stock: the dual-tone city-car horn (a major third). Truck: a low air-horn chord that sags in.
+const HELD: Partial<Record<SfxId | SampleId, (t: number, out: GainNode) => (at: number) => void>> = {
+  horn_tr: (t, out) => heldHorn(t, out, [415, 523], 'square', 0.1, 2400, 0.97),
+  horn: (t, out) => heldHorn(t, out, [415, 523], 'square', 0.1, 2400, 0.97),
+  horn_truck: (t, out) => heldHorn(t, out, [147, 175, 220], 'sawtooth', 0.18, 1300, 0.94),
+};
+
+export function hornDown(id: SfxId | SampleId) {
+  const o = audioOut();
+  if (!o) return;
+  if (ctx !== o.ac) setup(o.ac, o.out);
+  const t = o.ac.currentTime;
+  if (hornVoice) {
+    hornVoice.release?.(t);
+    const old = hornVoice.gain;
+    old.gain.setTargetAtTime(0, t, HORN_CUT / 3);
+    setTimeout(() => old.disconnect(), 200);
+  }
+  const gain = o.ac.createGain();
+  gain.connect(bus);
+  const held = HELD[id];
+  if (held) {
+    hornVoice = { gain, release: held(t, gain), minEnd: t + HORN_TAP_MIN };
+    return;
+  }
+  target = gain;
+  const len = CUES[isSample(id) ? SAMPLE_FALLBACK[id] : id](t, 1);
+  target = bus;
+  hornVoice = { gain, release: null, minEnd: t };
+  setTimeout(() => gain.disconnect(), (len + 0.5) * 1000);
+}
+
+export function hornUp() {
+  if (!hornVoice?.release || !ctx) return;
+  hornVoice.release(Math.max(ctx.currentTime, hornVoice.minEnd));
+  hornVoice.release = null;
 }

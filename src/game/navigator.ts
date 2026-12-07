@@ -12,6 +12,7 @@ import type {
   NodeId,
   Persona,
   Place,
+  RoadPos,
   SayOptions,
   ShiftModifiers,
   TargetKind,
@@ -72,12 +73,22 @@ const REVEAL_DIST = 8;
 // An exit counts once the car is this far past the junction box and moving along the new street.
 const EXIT_DEPTH = 2;
 const EXIT_DOT = 0.5;
+const GUESS_DOT = 0.85; // heading and position both this aligned with an exit = visibly taking it
 const PRECISE_HOLD = 4; // s the phone shows the exact number that was spoken
 const SIGH_COOLDOWN = 10;
 const RHYMES = ['', '_2', '_3'] as const; // Rhyme Engine variants per direction
 const FLIP_HOLD = 0.6;
+// Turning back only counts once the car has really lost this much ground along the street: heading alone flips
+// on every swerve across an open square, where travel and street direction are unrelated.
+const FLIP_BACK = 6;
 const DIR_MIN_SPEED = 1.5;
 const OFF_LOST = 2;
+// Off the street zones (meydan plaza, quay promenade, a pavement shortcut) but this close to a street's centre
+// line the car is not lost. It stays on the street it was on (open squares sit between several streets and
+// hopping between them thrashed the arrow) until it has passed the junction ahead or is much nearer a street leaving it.
+const WIDE_REACH = 40;
+const WIDE_CUT = 2;
+const WIDE_END = 0.5; // m: projection this close to the street's end = level with the junction
 const RECALC_SHOW = 1.5;
 const FAKE_HIT_RADIUS = 9;
 const FAKE_HIT_IMPACT = 3;
@@ -153,6 +164,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   let carT = 0; // position along `edge`
   let offTime = 0;
   let flipTime = 0;
+  let bestProg = 0; // most metres made along `edge` toward `upcoming` since the command was issued
+  // Exit the car is visibly taking at the junction it is in or just leaving, before the exit commits: the phone
+  // already counts down to the next call instead of up from the junction behind.
+  let passing: { node: NodeId; exit: EdgeId } | null = null;
 
   let upcoming: NodeId | null = null;
   let cmd: Cmd | null = null;
@@ -173,6 +188,51 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   let roll: { n: NodeId; ein: EdgeId; meant: EdgeId; tell: TellKind | null; crowd: boolean; detour: boolean; persona: Persona } | null = null;
 
   const incident = (e: EdgeId, n: NodeId) => graph.edges[e].a === n || graph.edges[e].b === n;
+
+  // Distance from (x, z) to edge e's centre line and the arc-length fraction of the nearest point.
+  function project(e: EdgeId, x: number, z: number): { d: number; t: number } {
+    const { pts, cum, length } = graph.edges[e];
+    let d = Infinity;
+    let s = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [p, q] = [pts[i - 1], pts[i]];
+      const [dx, dz] = [q[0] - p[0], q[2] - p[2]];
+      const l2 = dx * dx + dz * dz;
+      const u = l2 > 0 ? Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1) : 0;
+      const di = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
+      if (di < d) [d, s] = [di, cum[i - 1] + u * (cum[i] - cum[i - 1])];
+    }
+    return { d, t: s / length };
+  }
+
+  // Street position for a car out on an open square or the promenade, null when it is really lost (which shows
+  // Recalculating for as long as it lasts).
+  function wideLocate(x: number, z: number): RoadPos | null {
+    const nearest = (ids: Iterable<EdgeId>): RoadPos | null => {
+      let pos: RoadPos | null = null;
+      let bestD = WIDE_REACH;
+      for (const id of ids) {
+        const p = project(id, x, z);
+        if (p.d < bestD) [pos, bestD] = [{ kind: 'edge', edge: id, t: p.t }, p.d];
+      }
+      return pos;
+    };
+    const all = () => nearest(graph.edges.map((e) => e.id));
+    if (edge === null) return all();
+    const keep = project(edge, x, z);
+    // Onward: the streets leaving the junction ahead, so passing it out here still counts as taking an exit.
+    const ids = upcoming !== null && incident(edge, upcoming) ? graph.nodes[upcoming].edges.filter((id) => id !== edge) : [];
+    // Only once the car is level with the junction or past it, or (a corner cut across a square) at most half as
+    // far from the onward street: a looser rule hopped street to street round a square.
+    const atEnd = upcoming !== null && (graph.edges[edge].b === upcoming ? keep.t : 1 - keep.t) > 1 - WIDE_END / graph.edges[edge].length;
+    const onward = nearest(ids);
+    if (onward?.kind === 'edge' && (atEnd || keep.d > WIDE_CUT * project(onward.edge, x, z).d)) return onward;
+    // Deep in a square, out of the street's reach but not lost: hold it until the car rejoins a street.
+    return keep.d < WIDE_REACH || all() ? { kind: 'edge', edge, t: keep.t } : null;
+  }
+
+  // Metres along edge e from its far end toward node n (grows as the car nears n).
+  const progress = (e: EdgeId, n: NodeId) => (graph.edges[e].b === n ? carT : 1 - carT) * graph.edges[e].length;
 
   function travelDir(car: CarSample): [number, number] {
     const v = Math.hypot(car.vx, car.vz);
@@ -276,6 +336,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   function issue(n: NodeId, ein: EdgeId) {
     upcoming = n;
     flipTime = 0;
+    bestProg = incident(ein, n) ? progress(ein, n) : 0;
     hidden = null;
     if (via && via.edge === ein) {
       // On the sponsor's street: the ad plays on the way past, routing goes on to the real target.
@@ -335,6 +396,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     let line: LineId | null = null;
     let tell: TellKind | null = null;
     let isScripted = false;
+    let forcedLines: { left: LineId; right: LineId } | null = null;
     const forced = script?.forced;
     const opts: SayOptions = {};
     const rolled = !scripted() && roll !== null && roll.n === n && roll.ein === ein && exits.includes(roll.meant);
@@ -347,7 +409,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     }
     if (script && forced && forced.node === n && exits.includes(forced.exit)) {
       meant = forced.exit;
-      line = forced.line;
+      forcedLines = forced.line;
       script = { ...script, forced: undefined };
       // The FTUE lie carries the two loudest tells so the hint that follows refers to something the player saw.
       tell = 'hesitate';
@@ -380,6 +442,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     const isLie = !detour && (costs.get(meant) ?? Infinity) > bestCost + TIE;
     let said = turnTo(meant);
     if (mods.swapLeftRight) said = said === 'left' ? 'right' : said === 'right' ? 'left' : said;
+    // The scripted line names the direction, so it must be the one the arrow shows; otherwise the generic hesitant call.
+    if (forcedLines && (said === 'left' || said === 'right')) line = forcedLines[said];
 
     // No tells on user comments, on the merged personas (the voice is the tell) or while honesty is guaranteed.
     const tellsOff = crowd || mods.merge || mods.honest || premiumPerfect() || mods.phoneDead;
@@ -483,30 +547,57 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   function resolveInNode(n: NodeId, car: CarSample) {
     needResolve = false;
     releaseOutcome();
-    const ein = entryEdge(n, car);
+    // The street the car was last on is where it came from; heading lies inside a roundabout or across a square.
+    const ein = edge !== null && incident(edge, n) ? edge : entryEdge(n, car);
     carT = graph.edges[ein].b === n ? 1 : 0;
     issue(n, ein);
   }
 
   function flipCheck(x: EdgeId, car: CarSample, dt: number) {
     const t = towardEnd(x, car);
-    if (t === null || t === upcoming) {
+    if (upcoming !== null && incident(x, upcoming)) bestProg = Math.max(bestProg, progress(x, upcoming));
+    // Obeying "Make a U-turn" is not a recalculation, nor is turning back early on a fake street.
+    const wasUturn = cmd?.pub.said === 'uturn' || hidden === x;
+    const lostGround = upcoming === null || !incident(x, upcoming) || bestProg - progress(x, upcoming) >= FLIP_BACK;
+    if (t === null || t === upcoming || (!wasUturn && !lostGround)) {
       flipTime = 0;
       return;
     }
     flipTime += dt;
     if (flipTime < FLIP_HOLD) return;
-    // Obeying "Make a U-turn" is not a recalculation, nor is turning back early on a fake street.
-    const wasUturn = cmd?.pub.said === 'uturn' || hidden === x;
     releaseOutcome();
     issue(t, x);
     if (!wasUturn) recalc();
   }
 
+  // Exit of junction n the car is out along and heading down (not the street it came in on). Both must line up:
+  // circling a roundabout lines the heading up with each spoke in turn, but never the position.
+  function guessExit(n: NodeId, car: CarSample): EdgeId | null {
+    const nd = graph.nodes[n];
+    const [dx, dz] = travelDir(car);
+    const r = Math.hypot(carX - nd.x, carZ - nd.z) || 1;
+    for (const x of nd.edges) {
+      if (x === edge) continue;
+      const u = exitDir(graph, x, n);
+      if (dx * u.x + dz * u.z > GUESS_DOT && ((carX - nd.x) * u.x + (carZ - nd.z) * u.z) / r > GUESS_DOT) return x;
+    }
+    return null;
+  }
+
+  function pinDistance(place: Place): number {
+    return Math.max(Math.abs(place.t - carT) * graph.edges[place.edge].length, Math.hypot(carX - place.x, carZ - place.z));
+  }
+
   function cmdDistance(): number | null {
     if (!cmd || !target) return null;
+    if (passing && cmd.pub.node === passing.node && !graph.edges[passing.exit].fake) {
+      if (target.edge === passing.exit) return pinDistance(target);
+      const next = graph.nodes[graph.other(passing.exit, passing.node)];
+      return Math.hypot(carX - next.x, carZ - next.z);
+    }
     if (cmd.pub.said === 'uturn') return null;
-    if (cmd.pub.said === 'arrive') return Math.abs(target.t - carT) * graph.edges[target.edge].length;
+    // Never closer than the pin itself: out on a square beside the street the along-street figure alone undercounts.
+    if (cmd.pub.said === 'arrive') return pinDistance(target);
     if (cmd.pub.node < 0) return null;
     const n = graph.nodes[cmd.pub.node];
     return Math.hypot(carX - n.x, carZ - n.z);
@@ -586,7 +677,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   }
 
   function track(dt: number, car: CarSample) {
-    const pos = graph.locate(car.x, car.z);
+    passing = null;
+    let pos = graph.locate(car.x, car.z);
+    if (pos.kind === 'off' && offTime <= OFF_LOST) pos = wideLocate(car.x, car.z) ?? pos;
     if (pos.kind === 'off') {
       offTime += dt;
       return;
@@ -596,6 +689,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
 
     if (pos.kind === 'node') {
       exitNode = pos.node;
+      const ex = guessExit(pos.node, car);
+      if (ex !== null) passing = { node: pos.node, exit: ex };
       if (target && (needResolve || lost)) {
         const wasResolve = needResolve;
         resolveInNode(pos.node, car);
@@ -613,7 +708,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       resolveOnEdge(x, car);
       if (lost && !wasResolve) recalc();
     } else if (exitNode !== null && incident(x, exitNode)) {
-      if (!exitCommitted(exitNode, x, car)) return; // still in the junction's mouth: keep the exit pending
+      if (!exitCommitted(exitNode, x, car)) {
+        passing = { node: exitNode, exit: x };
+        return; // still in the junction's mouth: keep the exit pending
+      }
       onExit(exitNode, x);
     } else if (x !== edge && edge !== null && upcoming !== null && incident(x, upcoming) && incident(edge, upcoming)) {
       onExit(upcoming, x); // corner cut across the sidewalk, never touched the intersection box

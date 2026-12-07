@@ -393,6 +393,32 @@ def lamps(rng, w, h):
     return img, emi, a
 
 
+def durak(w, h):
+    # İETT stop plate: blue field with a white bus pictogram over a white panel of route-number rows.
+    img = np.broadcast_to(hex3(0xfbf7ee), (h, w, 3)).copy()
+    Y, X = np.mgrid[0:h, 0:w]
+    top = Y < h * 0.56
+    img[top] = hex3(0x1f5fb4)
+    img[(Y >= h * 0.56) & (Y < h * 0.56 + 6)] = hex3(0xd0302a)
+    # bus front: rounded body, windscreen, wheels, headlights
+    cx, y0, y1, bw = w / 2, 16, 92, 34
+    body = (np.abs(X - cx) < bw) & (Y > y0) & (Y < y1)
+    corner = ((np.abs(X - cx) > bw - 8) & (Y < y0 + 8)) & ~(np.hypot(np.abs(X - cx) - (bw - 8), Y - (y0 + 8)) < 8)
+    img[body & ~corner] = hex3(0xfbf7ee)
+    img[(np.abs(X - cx) < bw - 7) & (Y > y0 + 12) & (Y < y0 + 44)] = hex3(0x1f5fb4)
+    img[(np.abs(X - cx) < bw - 2) & (Y > y0 + 3) & (Y < y0 + 8)] = hex3(0x1f5fb4)
+    for sx in (-1, 1):
+        img[np.hypot(X - (cx + sx * (bw - 12)), Y - (y1 - 14)) < 5] = hex3(0xf8c628)
+        img[(np.abs(X - (cx + sx * (bw - 9))) < 6) & (Y >= y1) & (Y < y1 + 12)] = hex3(0xfbf7ee)
+    # route rows: number chip + text bars
+    for i in range(4):
+        yy = int(h * 0.56) + 18 + i * 19
+        img[(Y > yy) & (Y < yy + 11) & (X > 10) & (X < 38)] = hex3((0xd0302a, 0x1f5fb4, 0x2d8c4a, 0x22262c)[i])
+        img[(Y > yy + 2) & (Y < yy + 9) & (X > 44) & (X < 44 + 40 + (i * 23) % 36)] = hex3(0x3a3e46)
+    img[(X < 3) | (X >= w - 3) | (Y < 3) | (Y >= h - 3)] = hex3(0x9aa2aa)
+    return img
+
+
 def build_kit2(path_col, path_emit, tmp_signs):
     rng = np.random.default_rng(23)
     img = np.zeros((AH2, AW2, 3))
@@ -427,6 +453,7 @@ def build_kit2(path_col, path_emit, tmp_signs):
                 a[max(0, yb - L):yb, xx:xx + 2] = 1
         put(nm, c, a)
     put("chainlink", *chainlink(128))
+    put("durak", durak(128, 192), np.ones((192, 128)), durak(128, 192) * 0.25)
     for k in range(4):
         put(f"poster_{k}", *poster(rng, 96, 128, k))
     for nm, kind, fl in (("lod_up_a", "a", 2), ("lod_up_b", "b", 2), ("lod_gf_a", "gf", 1), ("lod_gf_b", "gf", 1)):

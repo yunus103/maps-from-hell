@@ -207,7 +207,7 @@ def road_details(g, e, tile, in_trap):
                                   _pt(e, ss + 0.03, l + 0.17, 0.013), _pt(e, ss - 0.03, l + 0.17, 0.013)], "steel", 0.6,
                               (0, 1))
             s += r.uniform(14, 22)
-    n_p = {"cobble": 3, "cobble_warm": 2}.get(tile, 1)
+    n_p = 0   # puddles off: the sky-tinted sheen read as glass shards on the cobbles (round-8 critique)
     for i in range(r.randint(0, n_p)):   # puddles
         s, l = r.uniform(a, b), r.uniform(-e.h + 0.8, e.h - 0.8)
         c = _pt(e, s, l, 0.0)
@@ -398,6 +398,9 @@ def build_sidewalks(blocks):
     return g
 
 
+TERRACE_WALL = PL.TW  # sahil café terrace wall over the sidewalk top (m); plan.sea_terrace adds the railing
+
+
 def build_courtyards(blocks, in_corridor=lambda pts: False):
     """Inner-block ground behind the buildings, the open squares and the hedged garden walls of the block cores.
     Where a sea-view corridor opens a block to the street, the core is a paved terrace behind a stone-clad
@@ -434,15 +437,16 @@ def build_courtyards(blocks, in_corridor=lambda pts: False):
                        (p[0], p[1], p[2] + ch + 1.0)]
                 m = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)
                 if terrace and in_corridor([m]):
-                    # stone-clad retaining wall: coursed stone to the terrace edge, a pale coping on top
-                    g.face([(p[0], p[1], p[2] - 0.5), (q[0], q[1], q[2] - 0.5), (q[0], q[1], q[2] + ch + 1.9),
-                            (p[0], p[1], p[2] + ch + 1.9)], "stone", None, (-0.5, 2.5), 1.0)
-                    for zc in (0.7, 1.35):
-                        g.face([(p[0], p[1], p[2] + ch + zc), (q[0], q[1], q[2] + ch + zc),
-                                (q[0], q[1], q[2] + ch + zc + 0.05), (p[0], p[1], p[2] + ch + zc + 0.05)],
-                               "stone_light", None, (0, 3), 0.85)
-                    g.face([(p[0], p[1], p[2] + ch + 1.9), (q[0], q[1], q[2] + ch + 1.9),
-                            (q[0], q[1], q[2] + ch + 2.05), (p[0], p[1], p[2] + ch + 2.05)], "stone_light", None, (0, 3),
+                    # low stone-clad terrace wall (TERRACE_WALL over the sidewalk, a railing on top: plan.sea_terrace)
+                    # so the café terrace reads from the chase camera instead of hiding behind a 2 m wall
+                    tw = ch + TERRACE_WALL
+                    g.face([(p[0], p[1], p[2] - 0.5), (q[0], q[1], q[2] - 0.5), (q[0], q[1], q[2] + tw),
+                            (p[0], p[1], p[2] + tw)], "stone", None, (-0.5, 1.0), 1.0)
+                    g.face([(p[0], p[1], p[2] + ch + 0.3), (q[0], q[1], q[2] + ch + 0.3),
+                            (q[0], q[1], q[2] + ch + 0.35), (p[0], p[1], p[2] + ch + 0.35)],
+                           "stone_light", None, (0, 3), 0.85)
+                    g.face([(p[0], p[1], p[2] + tw), (q[0], q[1], q[2] + tw),
+                            (q[0], q[1], q[2] + tw + 0.12), (p[0], p[1], p[2] + tw + 0.12)], "stone_light", None, (0, 3),
                            1.0)
                     continue
                 g.face(pts, "stone", None, (0, 3), 0.95)
@@ -456,7 +460,7 @@ def _ss(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def build_land(ex, land_h):
+def build_land(ex, land_h, loops=()):
     """The land beyond the street network: a terrain-following CDT mesh (B's plate was one flat-ish ngon), with
     the promenade along the quay tiled in pavers."""
     ch = L.CURB_H
@@ -465,6 +469,13 @@ def build_land(ex, land_h):
     net2 = [p[:2] for p in net] + [net[0][:2]]
     netz = [p[2] for p in net] + [net[0][2]]
     verts, edges, zs = [], [], []
+    for lp in loops:   # extra constraint loops with their own heights (the mosque platform edge + its wall band)
+        b = len(verts)
+        for p in lp:
+            verts.append((p[0], p[1]))
+            zs.append(p[2])
+        edges += [(b + i, b + (i + 1) % len(lp)) for i in range(len(lp))]
+    loop_polys = [[p[:2] for p in lp] for lp in loops]
     for loop in (outer, net):
         b = len(verts)
         coast_pts = set((round(c[0], 3), round(c[1], 3)) for c in LG.COAST)
@@ -484,7 +495,7 @@ def build_land(ex, land_h):
         while x < max(xs):
             q = (x + (step / 2 if int(y / step) % 2 else 0), y)
             if LG.point_in_poly(q, out2) and not LG.point_in_poly(q, net2) and \
-                    LG.dist_to_polyline(q, net2) > 3 and LG.dist_to_polyline(q, LG.COAST) > 3:
+                    LG.dist_to_polyline(q, net2) > 3 and LG.dist_to_polyline(q, LG.COAST) > 3 and                     not any(LG.point_in_poly(q, lp) or LG.dist_to_polyline(q, lp + lp[:1]) < 2.0 for lp in loop_polys):
                 verts.append(q)
                 zs.append(land_h(q))
             x += step
@@ -831,23 +842,19 @@ def build_ferry_terminal():
         g.box(cx - 2.1, cx + 2.1, cy - 2.1, cy + 2.1, 10.5, 11.0, "stone_light", zr=zr)
         for F in (Fr((cx - 1.9, cy - 1.9, 0), (1, 0, 0)), Fr((cx - 1.9, cy + 1.9, 0), (0, -1, 0))):
             g.fbox(F, 1.3, 2.5, 7.8, 9.8, 0.0, 0.02, "glass", skip=("back",), zr=zr)
-        _pyramid(g, cx, cy, 11.0, 2.3, 3.2, "roof_dark")
-        g.cyl(cx, cy, 14.2, 15.4, 0.05, 4, "yellow", smooth_=False)
+        _dome(g, cx, cy, 11.0, 1.9, "steel", squash=0.8, seg=14)   # lead domelets: Ottoman iskele, not a town hall
+        g.cyl(cx, cy, 12.4, 13.4, 0.05, 4, "yellow", smooth_=False)
     # central clock tower on the avenue front, with an arched entrance under it
     tx = -7.0
-    g.box(tx - 1.0, tx + 3.0, -2.4, 2.4, 0.15, 17.0, "white", zr=zr)
-    g.box(tx - 1.2, tx + 3.2, -2.6, 2.6, 17.0, 17.5, "stone_light", zr=zr)
-    g.box(tx - 0.8, tx + 2.8, -2.2, 2.2, 17.5, 19.6, "white", zr=zr)
+    g.box(tx - 1.0, tx + 3.0, -2.4, 2.4, 0.15, 13.0, "white", zr=zr)
+    g.box(tx - 1.2, tx + 3.2, -2.6, 2.6, 13.0, 13.5, "stone_light", zr=zr)
     F = Fr((tx - 1.0, 2.4, 0), (0, -1, 0))
     g.fbox(F, 1.0, 3.8, 0.15, 4.4, 0.0, 0.02, "glass", skip=("back",), zr=zr)
     g.fbox(F, 0.8, 4.0, 4.4, 4.7, 0.0, 0.15, "stone_light", skip=("back",), zr=zr)
-    _clock(g, F, 2.4, 14.6, 1.55, zr)
-    _clock(g, Fr((tx + 3.0, -2.4, 0), (0, 1, 0)), 2.4, 14.6, 1.55, zr)
-    for sy in (-1, 1):
-        _clock(g, Fr((tx - 1.0 if sy < 0 else tx + 3.0, sy * 2.4, 0), (sy, 0, 0)), 2.0, 14.6, 1.35, zr)
-    _pyramid(g, tx + 1.0, 0.0, 19.6, 2.6, 5.5, "roof_dark")
-    g.cyl(tx + 1.0, 0.0, 25.0, 26.8, 0.06, 4, "yellow", smooth_=False)
-    g.sphere((tx + 1.0, 0.0, 25.4), 0.2, 8, 4, "yellow")
+    _clock(g, F, 2.4, 10.8, 1.3, zr)   # one face, toward the avenue
+    _dome(g, tx + 1.0, 0.0, 13.5, 2.3, "steel", squash=0.85, seg=16)
+    g.cyl(tx + 1.0, 0.0, 15.4, 17.0, 0.06, 4, "yellow", smooth_=False)
+    g.sphere((tx + 1.0, 0.0, 15.9), 0.2, 8, 4, "yellow")
     # canopy toward the pier (+x) on cast-iron columns
     g.box(7.0, 17.0, -6.0, 6.0, 5.2, 5.5, "wood_mid", zr=zr)
     g.box(6.9, 17.2, -6.2, 6.2, 5.5, 5.7, "white", zr=zr)
@@ -940,3 +947,74 @@ def build_water_tower():
     g.cyl(0, 0, 21.5, 22.2, 3.25, 16, "red", zr=zr)
     g.cyl(0, 0, 24.5, 27.0, 3.3, 16, "steel", r1=0.2, zr=zr)
     return g
+
+
+def build_mosque_avlu(rect, top, natural, road_z):
+    """The mosque's raised forecourt (avlu), world coordinates: stone retaining walls round the platform rect (front
+    over the street with steps up the middle and a railing; sides / back holding the hill), paving, a şadırvan
+    (ablution fountain) on the axis, cypresses at the corners and along the hill above the walls."""
+    x0, x1, y0, y1 = rect
+    g = G(ao=True)
+    zr = (road_z - 1, top + 12)
+    cx = (x0 + x1) / 2
+    STEP_W, STEP_D, BAND = 6.0, 3.2, 0.7
+    # paving
+    g.box(x0, x1, y0, y1, top - 0.08, top + 0.02, "stone_light", skip=("bottom",), zr=zr)
+    # retaining walls on the band outside the edge, 2 m panels following the ground
+    def wall(a, b, out, front=False):
+        L_ = math.hypot(b[0] - a[0], b[1] - a[1])
+        n = max(1, int(L_ / 2.0))
+        for i in range(n):
+            p = (a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)
+            q = (a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n)
+            if front and abs((p[0] + q[0]) / 2 - cx) < STEP_W / 2:
+                continue
+            m = ((p[0] + q[0]) / 2 + out[0] * BAND, (p[1] + q[1]) / 2 + out[1] * BAND)
+            nat = natural(m)
+            lo, hi = min(top, nat) - 0.6, max(top + (0.45 if front else 0.15), nat + 0.3)
+            xs = sorted((p[0], q[0], p[0] + out[0] * BAND, q[0] + out[0] * BAND))
+            ys = sorted((p[1], q[1], p[1] + out[1] * BAND, q[1] + out[1] * BAND))
+            g.box(xs[0], xs[-1], ys[0], ys[-1], lo, hi, "stone", zr=zr)
+            g.box(xs[0] - 0.05, xs[-1] + 0.05, ys[0] - 0.05, ys[-1] + 0.05, hi, hi + 0.12, "stone_light", zr=zr)
+    wall((x0, y0), (x1, y0), (0, -1), front=True)
+    wall((x1, y0), (x1, y1), (1, 0))
+    wall((x1, y1), (x0, y1), (0, 1))
+    wall((x0, y1), (x0, y0), (-1, 0))
+    # steps up the middle of the front, flanked by low cheek walls
+    n = 9
+    for i in range(n):
+        z = road_z + (top - road_z) * (i + 1) / n
+        yy = y0 - STEP_D + STEP_D * i / n
+        g.box(cx - STEP_W / 2, cx + STEP_W / 2, yy, y0, z - (top - road_z) / n, z, "stone_light", zr=zr)
+    for sx in (-1, 1):
+        xx = cx + sx * (STEP_W / 2 + 0.3)
+        g.box(xx - 0.3, xx + 0.3, y0 - STEP_D, y0, road_z - 0.3, top + 0.45, "stone", zr=zr)
+    # railing on the front wall (teal, posts every 2 m) either side of the steps
+    for a0, a1 in ((x0, cx - STEP_W / 2 - 0.6), (cx + STEP_W / 2 + 0.6, x1)):
+        g.box(a0, a1, y0 - BAND / 2 - 0.03, y0 - BAND / 2 + 0.03, top + 1.45, top + 1.52, "teal_dark", zr=zr)
+        k = int((a1 - a0) / 2.0)
+        for i in range(k + 1):
+            xx = a0 + (a1 - a0) * i / max(1, k)
+            g.box(xx - 0.04, xx + 0.04, y0 - BAND / 2 - 0.04, y0 - BAND / 2 + 0.04, top + 0.57, top + 1.5, "teal_dark", zr=zr)
+    # şadırvan: octagonal basin, eight posts, a wide lead roof with a small dome, on the axis
+    sy = y0 + 4.2
+    g.cyl(cx, sy, top, top + 0.7, 2.0, 8, "stone_light", smooth_=False, zr=zr)
+    g.cyl(cx, sy, top + 0.62, top + 0.72, 1.75, 8, "sea", smooth_=False, zr=zr)
+    g.cyl(cx, sy, top + 0.7, top + 1.6, 0.55, 8, "stone", smooth_=False, zr=zr)
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        g.cyl(cx + 2.35 * math.cos(a), sy + 2.35 * math.sin(a), top, top + 3.0, 0.12, 6, "stone_light", zr=zr)
+    g.cyl(cx, sy, top + 3.0, top + 3.9, 3.1, 8, "steel", r1=1.3, smooth_=False, zr=zr)
+    _dome(g, cx, sy, top + 3.9, 1.3, "steel", squash=0.9, seg=12)
+    # cypresses: forecourt corners and along the hill above the side / back walls
+    def cypress(x, y, z, h):
+        g.cyl(x, y, z, z + 0.6, 0.18, 6, "wood_dark", zr=zr)
+        g.cyl(x, y, z + 0.5, z + h, 0.85, 8, "plant_dark", r1=0.05, zr=zr)
+    for xx in (x0 + 2.0, x1 - 2.0):
+        cypress(xx, y0 + 2.0, top, 8.5)
+    for t in range(1, 6):
+        for xx, yy in ((x0 - 2.5, y0 + (y1 - y0) * t / 6), (x1 + 2.5, y0 + (y1 - y0) * t / 6),
+                       (x0 + (x1 - x0) * t / 6, y1 + 2.5)):
+            cypress(xx, yy, natural((xx, yy)) - 0.2, 7.0 + (t % 2) * 2.0)
+    return g
+

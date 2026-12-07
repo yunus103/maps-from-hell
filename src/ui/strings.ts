@@ -7,8 +7,8 @@ export const S = {
   free_drive: { en: 'Free drive', tr: 'Serbest sürüş' },
   best_payout: { en: 'Best payout', tr: 'En iyi kazanç' },
   controls: {
-    en: 'W/↑ gas · S/↓ brake · A/D steer · Space handbrake · R reset · Esc pause',
-    tr: 'W/↑ gaz · S/↓ fren · A/D direksiyon · Boşluk el freni · R sıfırla · Esc duraklat',
+    en: 'W/↑ gas · S/↓ brake · A/D steer · Space handbrake · H horn · R reset · B/N radio · M mute · Esc pause',
+    tr: 'W/↑ gaz · S/↓ fren · A/D direksiyon · Boşluk el freni · H korna · R sıfırla · B/N radyo · M sessiz · Esc duraklat',
   },
   hint_drive: {
     en: 'W/↑ gas · A/D steer · Space handbrake · R reset',

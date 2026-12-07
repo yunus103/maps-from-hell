@@ -1,17 +1,22 @@
-import { audioOut } from '../audio';
+import { audioMix } from '../audio';
 import { MOBILE } from '../quality';
 import { deliver } from './output';
 
-// Rolling gameplay clip: the game canvas is composited with the subtitle and a logo watermark into a small canvas,
-// which two MediaRecorders record in staggered CYCLE-second runs. Only a whole recording is a playable file
-// (later webm chunks lack headers), so saving stops the recorder that has run longest, giving the last
-// CYCLE/2..CYCLE seconds, and restarts it.
+// Rolling gameplay clip: the game canvas is composited with the subtitle and a logo watermark into a 720p (mobile 540p) canvas,
+// which RUNS MediaRecorders record in staggered CYCLE-second runs. Only a whole recording is a playable file
+// (later chunks lack headers), so saving stops the recorder that has run longest. With runs
+// CYCLE/RUNS apart, that one always holds the last CYCLE·(RUNS-1)/RUNS .. CYCLE seconds:
+// 10–20 s. Two runs, not more: each is its own hardware encode session, and consumer GPUs cap those (a third
+// can fall back to a software encoder competing with the game for CPU).
 
-const CYCLE = 20; // s per recorder run; the two are CYCLE/2 apart, so a save holds at least CYCLE/2 s
+const RUNS = 2;
+const CYCLE = 20; // s per recorder run
 const MIN_CLIP = 3; // s; right after enabling, save whatever is there once it's this long
+// Height of the composite; the width follows the game's aspect, capped so ultrawide stays a sane frame.
 const HEIGHT = MOBILE ? 540 : 720;
-const FPS = MOBILE ? 24 : 30;
-const BITRATE = MOBILE ? 2_500_000 : 5_000_000;
+const MAX_WIDTH = MOBILE ? 960 : 1280;
+const FPS = MOBILE ? 30 : 60;
+const BITRATE = MOBILE ? 4_000_000 : 8_000_000;
 // avc3 first: avc1 recorders error out when the canvas size changes mid-recording (Chrome).
 const MIME_TYPES = ['video/mp4;codecs=avc3', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 const FONT = '"Nunito", "Segoe UI", system-ui, sans-serif';
@@ -35,10 +40,18 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
 
   // Returns true when the composite size changed.
   function size(): boolean {
-    const w = Math.round((HEIGHT * source.width) / Math.max(source.height, 1) / 2) * 2;
-    if (canvas.width === w && canvas.height === HEIGHT) return false;
+    const aspect = source.width / Math.max(source.height, 1);
+    // Never upscale a low-resolution canvas (resolution fallback): that only spends bitrate on blur.
+    let h = Math.min(HEIGHT, source.height);
+    let w = h * aspect;
+    if (w > MAX_WIDTH) [w, h] = [MAX_WIDTH, MAX_WIDTH / aspect];
+    w = Math.round(w / 2) * 2;
+    h = Math.round(h / 2) * 2;
+    if (canvas.width === w && canvas.height === h) return false;
     canvas.width = w;
-    canvas.height = HEIGHT;
+    canvas.height = h;
+    // The default 'low' smoothing aliases badly when a 1440p canvas is shrunk to 720p.
+    g.imageSmoothingQuality = 'high';
     return true;
   }
 
@@ -47,19 +60,21 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
     const run: Run = { rec, chunks: [], started: performance.now(), onDone: null };
     rec.ondataavailable = (e) => e.data.size > 0 && run.chunks.push(e.data);
     rec.onstop = () => {
-      run.onDone?.(new Blob(run.chunks, { type: mime }));
-      // Replace this run with a fresh one (unless recording was switched off meanwhile).
+      run.onDone?.(new Blob(run.chunks, { type: mime!.split(';')[0] }));
+      // frame() starts its replacement on the stagger grid (CYCLE/RUNS after the newest run), so the runs stay
+      // evenly spaced even after a save cut one short.
       const i = runs.indexOf(run);
-      if (i >= 0 && enabled) runs[i] = startRun();
+      if (i >= 0) runs.splice(i, 1);
     };
     rec.start(1000);
     return run;
   }
 
-  // Game sounds (engine, SFX) ride along when the audio graph exists; speech synthesis can't be captured.
+  // The whole Web Audio mix (game sounds, radio, voice clips) rides along at the player's volumes once the graph
+  // exists; the speechSynthesis fallback can't be captured.
   function attachAudio() {
     if (audioTrack || !stream) return;
-    const a = audioOut();
+    const a = audioMix();
     if (!a) return;
     const dest = a.ac.createMediaStreamDestination();
     a.out.connect(dest);
@@ -75,7 +90,7 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
       stream = canvas.captureStream(FPS);
       attachAudio();
       runs = [startRun()];
-      // The second run starts half a cycle later; frame() handles the stagger.
+      // Each further run starts CYCLE/RUNS later; frame() handles the stagger.
     } else {
       const old = runs;
       runs = [];
@@ -128,8 +143,10 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
 
     // Call right after the game rendered, in the same frame (the WebGL buffer is only readable until then).
     frame(now: number, sub: Subtitle) {
-      if (!enabled || now - lastFrame < 1000 / FPS - 2) return;
-      lastFrame = now;
+      const interval = 1000 / FPS;
+      if (!enabled || now - lastFrame < interval) return;
+      // Advance on the FPS grid so a 165 Hz game still feeds a steady FPS, not every third frame.
+      lastFrame = Math.max(lastFrame + interval, now - interval);
       attachAudio();
       // A resize (window, resolution fallback) restarts the recorders: encoders don't take a new frame size well.
       if (size()) {
@@ -149,7 +166,8 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
         g.drawImage(logo, 16, 16, (logo.naturalWidth / logo.naturalHeight) * h, h);
         g.globalAlpha = 1;
       }
-      if (runs.length === 1 && (now - runs[0].started) / 1000 >= CYCLE / 2) runs.push(startRun());
+      const newest = runs[runs.length - 1];
+      if (runs.length < RUNS && (!newest || (now - newest.started) / 1000 >= CYCLE / RUNS)) runs.push(startRun());
       for (const r of runs) if ((now - r.started) / 1000 >= CYCLE && r.rec.state === 'recording') r.rec.stop();
     },
 

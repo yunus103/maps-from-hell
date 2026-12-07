@@ -339,6 +339,23 @@ def arches(m, y, x0, x1, z, step, w=2.2, h=4.2, c=0x2c3a4e):
             lt.fq(cx, y - 0.1, w * 0.8, z + 0.3, z + h - 0.3, LIGHT)
 
 
+def side_arches(m, x, sgn, y0, y1, z, step, w=2.2, h=4.2, c=0x2c3a4e):
+    """arches() for a wall on the plane x facing sgn * x: the blank side walls read as slabs from an angle."""
+    n = max(1, int((y1 - y0) / step))
+    c0, c1 = rgb(c), mix(rgb(c), (0.5, 0.55, 0.65), 0.4)
+    for i in range(n):
+        cy = y0 + (y1 - y0) * (i + 0.5) / n
+        a, b = (cy - w / 2, cy + w / 2) if sgn > 0 else (cy + w / 2, cy - w / 2)
+        m.face([(x, a, z), (x, b, z), (x, b, z + h), (x, a, z + h)], [c0, c0, c1, c1])
+
+
+def sides(m, hw, hd, z, rows, step=6.5):
+    """Arch rows on both side walls (x = +-hw) of a hall reaching y = -hd .. hd."""
+    for sgn in (-1, 1):
+        for zz, h in rows:
+            side_arches(m, sgn * (hw + 0.05), sgn, -hd + 4, hd - 4, z + zz, step, 2.0, h)
+
+
 def court(m, cx, cy, z, w, d, wh=7.0, spacing=8.0, stone=0xe0d4b6, lead=LEAD):
     t = 2.6
     m.box(cx, cy - d / 2, w, t, z - 40, z + wh, stone)
@@ -346,6 +363,8 @@ def court(m, cx, cy, z, w, d, wh=7.0, spacing=8.0, stone=0xe0d4b6, lead=LEAD):
     for sx in (-1, 1):
         m.box(cx + sx * w / 2, cy, t, d, z - 40, z + wh, stone)
     arches(m, cy - d / 2 - t / 2 - 0.05, cx - w / 2 + 3, cx + w / 2 - 3, z + 0.6, 6.0)
+    for sgn in (-1, 1):   # side walls of the forecourt arcade too
+        side_arches(m, cx + sgn * (w / 2 + t / 2 + 0.05), sgn, cy - d / 2 + 3, cy + d / 2 - 3, z + 0.6, 6.0)
     for yy in (cy - d / 2, cy + d / 2):
         for i in range(int(w / spacing)):
             m.dome(cx - w / 2 + spacing * (i + 0.5) + (w - int(w / spacing) * spacing) / 2, yy, z + wh, 2.5, 2.5, 2.2, 8, 3, lead)
@@ -359,6 +378,7 @@ def suleymaniye(m, z):
     m.box(0, 0, 62, 50, z - 18, z + H, STONE)
     arches(m, -hd - 0.05, -hw + 4, hw - 4, z + 3.5, 6.5, 2.0, 5.0)
     arches(m, -hd - 0.05, -hw + 4, hw - 4, z + 11.5, 6.5, 2.0, 4.2)
+    sides(m, hw, hd, z, ((3.5, 5.0), (11.5, 4.2)))
     m.box(0, 0, 63, 51, z + H, z + H + 1.0, 0xf3ead4)
     domed(m, 0, 0, z + H + 1, 13.5, 16, 8, seg=14)
     for sx, f in ((1, "+x"), (-1, "-x")):
@@ -378,6 +398,7 @@ def blue(m, z):
     m.box(0, 0, 48, 48, z - 18, z + H, 0xe6e3da)
     arches(m, -24.05, -20, 20, z + 3.2, 6.0, 2.0, 5.0)
     arches(m, -24.05, -20, 20, z + 10.5, 6.0, 2.0, 4.0)
+    sides(m, 24, 24, z, ((3.2, 5.0), (10.5, 4.0)), 6.0)
     m.box(0, 0, 49, 49, z + H, z + H + 0.9, 0xf3ead4)
     domed(m, 0, 0, z + H + 0.9, 12.5, 14, 6.5, seg=14, stone=0xe6e3da)
     for sx, f in ((1, "+x"), (-1, "-x")):
@@ -398,6 +419,7 @@ def yeni(m, z):
     H = 14
     m.box(0, 0, 40, 36, z - 18, z + H, 0xe9dcc2)
     arches(m, -18.05, -15, 15, z + 3.0, 5.5, 2.0, 4.6)
+    sides(m, 20, 18, z, ((3.0, 4.6), (9.0, 3.2)), 5.5)
     m.box(0, 0, 41, 37, z + H, z + H + 0.8, 0xf3ead4)
     domed(m, 0, 0, z + H + 0.8, 9.5, 11, 4.5, seg=12)
     for sx, f in ((1, "+x"), (-1, "-x")):
@@ -413,6 +435,8 @@ def yeni(m, z):
     # bazaar: long low hall with a row of small domes
     m.box(52, -6, 74, 14, z - 18, z + 8.5, 0xe6c9a8)
     arches(m, -13.05, 18, 86, z + 1.0, 5.0, 2.2, 4.0)
+    for sgn in (-1, 1):
+        side_arches(m, 52 + sgn * 37.05, sgn, -12, 0, z + 1.0, 5.0, 2.2, 4.0)
     for i in range(9):
         m.dome(52 - 32 + i * 8, -6, z + 8.5, 3.6, 3.6, 3.4, 6, 2, LEAD)
 
@@ -423,6 +447,7 @@ def ayasofya(m, z):
     for i in range(-2, 3):
         m.frustum(i * 13, -27 - 2.2, 7.0, 5.0, 5.6, 3.0, z - 18, z + H - 5, 0xd2926c)
     arches(m, -27.05, -29, 29, z + 4, 6.5, 2.2, 5.0)
+    sides(m, 32, 27, z, ((4.0, 5.0), (12.5, 4.0)))
     m.box(0, 0, 65, 55, z + H, z + H + 1.0, 0xe9d2b4)
     domed(m, 0, 0, z + H + 1, 15, 10.5, 4.5, color=0x8791a0, seg=16, stone=0xdc9f78)
     for sx, f in ((1, "+x"), (-1, "-x")):
@@ -434,6 +459,7 @@ def ayasofya(m, z):
 def small(m, z, kind):
     m.box(0, 0, 17, 15, z - 18, z + 8.5, 0xefe3c8)
     arches(m, -7.55, -6, 6, z + 2.6, 4.0, 1.6, 3.4)
+    sides(m, 8.5, 7.5, z, ((2.6, 3.4),), 4.0)
     domed(m, 0, 0, z + 8.5, 5.2, 6.0, 2.5, seg=10, stone=0xefe3c8)
     if kind == 0:
         minaret3d(m, 10.5, -6, z, 30, 1.2, 1)

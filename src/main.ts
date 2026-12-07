@@ -6,11 +6,11 @@ import { readInput } from './input';
 import { Car } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
-import { createChaseCamera, useHighCamera } from './chaseCamera';
+import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } from './chaseCamera';
 import { createTrack, type Track } from './track';
 import { CAMERA_QUERY_GROUPS, createBlock } from './block';
 import { createTuning } from './tuning';
-import { nextRadio, playMusic, playSting, setAudioPaused, stopMusic, updateAudio } from './audio';
+import { playMusic, playSting, setAudioPaused, startRadio, stopMusic, updateAudio } from './audio';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { MOBILE, QUALITY } from './quality';
@@ -41,7 +41,7 @@ import { createPassengerCard } from './ui/passengerCard';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
 import { breakSfx, createJuice } from './fx/juice';
 import { AGENT_GROUPS, trafficModelsReady } from './world/agentMesh';
-import { playSfx, preloadSfx } from './sfx';
+import { hornDown, hornUp, playSfx, preloadSfx } from './sfx';
 import { shareCard, type ShareMark } from './share/card';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
@@ -80,13 +80,15 @@ const BOOST_PUNCH = 0.25;
 const CRUNCH_LIGHT = 7; // m/s
 const CRUNCH_HEAVY = 14; // m/s
 const CRUNCH_GAP = 0.25; // s, so a scrape along a wall doesn't machine-gun crunches
-const HORN_COOLDOWN = 0.6; // s
 const PAYOUT_JINGLE_DELAY = 1500; // ms after the shift-end sting, once the slip has printed
 // The camera's clearance cast normally ignores traffic and parked cars; when backing up it includes them.
 const CAMERA_AGENT_GROUPS = (CAMERA_QUERY_GROUPS | (AGENT_GROUPS >>> 16)) >>> 0;
-// Resolution fallback: averaging slower than this (~45 fps) over the window drops the pixel ratio one step.
-const SLOW_FRAME = 0.022; // s
+// Resolution fallback with hysteresis: averaging under 55 fps over 2 s drops the pixel ratio one step; over 75 fps
+// for 5 s climbs one back. The gap keeps it from hovering at a single threshold.
+const SLOW_FRAME = 1 / 55; // s
 const SLOW_WINDOW = 2; // s
+const FAST_FRAME = 1 / 75; // s
+const FAST_WINDOW = 5; // s
 
 await RAPIER.init();
 
@@ -149,6 +151,21 @@ const chase = createChaseCamera(camera, (from, to, radius, agents) => {
   );
   return hit ? hit.time_of_impact : 1;
 });
+// The city's own materials (not the car's) get the camera's see-through cone for crowns and arcades.
+const CUTOUT_TYPES = new Set(['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambertMaterial', 'MeshPhongMaterial', 'MeshToonMaterial', 'MeshBasicMaterial', 'MeshMatcapMaterial']);
+{
+  const carMats = new Set<THREE.Material>();
+  car.model.group.traverse((o) => (o as THREE.Mesh).material && carMats.add((o as THREE.Mesh).material as THREE.Material));
+  const cityMats = new Set<THREE.Material>();
+  scene.traverse((o) => {
+    const mat = (o as THREE.Mesh).material;
+    for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+      const builtIn = CUTOUT_TYPES.has(m.type); // every built-in mesh material; custom shaders (sky, sea) excluded
+      if (builtIn && !carMats.has(m)) cityMats.add(m);
+    }
+  });
+  cityMats.forEach(addCameraCutout);
+}
 function applyTuning() {
   car.applyParams();
   lighting.apply();
@@ -158,7 +175,7 @@ const gui = createTuning(applyTuning);
 // createTuning loads the saved values; push them into the car, lights and post once.
 applyTuning();
 // After the saved tuning, which would otherwise put the default framing back.
-if (params.get('cam') === 'high') useHighCamera();
+useCameraPreset(params.get('cam') ?? '');
 // The garage loadout goes on after the saved tuning, which carries a paint of its own.
 const look = createGarageLook(car);
 // ?livery=taxi|yoldas|courier, for screenshots.
@@ -201,7 +218,7 @@ addEventListener('keydown', (e) => {
 
 let freeCam = false;
 addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyC' || e.repeat) return;
+  if (!DEV || e.code !== 'KeyC' || e.repeat) return;
   freeCam = !freeCam;
   controls.enabled = freeCam;
   if (freeCam) controls.target.copy(car.model.group.position);
@@ -219,21 +236,34 @@ window.addEventListener('resize', () => {
   post.setSize(window.innerWidth, window.innerHeight);
 });
 
-// Only steps down: stepping back up would oscillate around the threshold.
 let frameTime = 0;
 let frameCount = 0;
+let fastTime = 0; // s spent continuously over FAST_FRAME's rate, judged per SLOW_WINDOW
 function watchFrameRate(dt: number) {
-  // Stalls (tab switch, loading) aren't a slow GPU. Desktop has a single step, so this never fires there.
-  if (dt > 0.25 || pixelRatioStep === QUALITY.pixelRatios.length - 1) return;
+  // Stalls (tab switch, loading) aren't a slow GPU.
+  if (dt > 0.25) return;
   frameTime += dt;
   frameCount++;
   if (frameTime < SLOW_WINDOW) return;
-  if (frameTime / frameCount > SLOW_FRAME) {
-    pixelRatioStep++;
+  const avg = frameTime / frameCount;
+  const last = QUALITY.pixelRatios.length - 1;
+  let step = pixelRatioStep;
+  if (avg > SLOW_FRAME && step < last) {
+    step++;
+    fastTime = 0;
+  } else if (avg < FAST_FRAME && step > 0) {
+    fastTime += frameTime;
+    if (fastTime >= FAST_WINDOW) {
+      step--;
+      fastTime = 0;
+    }
+  } else fastTime = 0;
+  if (step !== pixelRatioStep) {
+    pixelRatioStep = step;
     applyPixelRatio();
     post.setSize(window.innerWidth, window.innerHeight);
     // A phone already at its lowest resolution can't also afford compositing the clip buffer.
-    if (MOBILE && pixelRatioStep === QUALITY.pixelRatios.length - 1) clipWanted = false;
+    if (MOBILE) clipWanted = pixelRatioStep !== last;
   }
   frameTime = 0;
   frameCount = 0;
@@ -255,14 +285,14 @@ function createGame(graph: WorldGraph) {
   const voice = createVoice();
   const nav = createNavigator(graph, voice);
   const shift = createShift(graph, voice);
-  const damage = createDamage(scene, car.model.group, car.model.paint);
+  const damage = createDamage(scene, car.model);
   const markers = createMarkers(scene, camera);
   const city = createCity(scene, world, graph, camera, () => (shift.state.phase === 'free' ? FREE_CLOCK : shift.state.clock01));
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
   const passengers = createPassengers(scene, graph, voice, shift);
-  const load = createLoad(car.model.group);
+  const load = createLoad(car.model);
   const garageStop = createGarageStop(scene, graph);
   const actions: ScreenActions = {
     startShift: () => {
@@ -309,18 +339,18 @@ function createGame(graph: WorldGraph) {
   };
 }
 const game = graph ? createGame(graph) : null;
-// Horn (H / touch button): flavour only, gated to driving and rate-limited.
-let lastHorn = -Infinity;
-function honk() {
-  const now = performance.now() / 1000;
-  const horn = activeHorn();
-  if (now - lastHorn < Math.max(HORN_COOLDOWN, horn.len ?? 0) || (game && !DRIVE_PHASES.includes(game.shift.state.phase))) return;
-  lastHorn = now;
-  playSfx(horn.sfx ?? 'horn_tr');
+// Horn (H / touch button): sounds from press to release; flavour only, gated to driving.
+function honk(down: boolean) {
+  if (!down) hornUp();
+  else if (!game || DRIVE_PHASES.includes(game.shift.state.phase)) hornDown(activeHorn().sfx ?? 'horn_tr');
 }
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyH' && !e.repeat) honk();
+  if (e.code === 'KeyH' && !e.repeat) honk(true);
 });
+addEventListener('keyup', (e) => {
+  if (e.code === 'KeyH') honk(false);
+});
+addEventListener('blur', () => honk(false));
 const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
 createFullscreenButton(touchUi.corner);
 // Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
@@ -338,11 +368,6 @@ if (game) {
 const preload = () => preloadSfx();
 addEventListener('keydown', preload, { once: true });
 addEventListener('pointerdown', preload, { once: true });
-// N: next radio station while driving.
-addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyN' || e.repeat || !game || !radioOn || !DRIVE_PHASES.includes(game.shift.state.phase)) return;
-  nextRadio();
-});
 
 // Esc/P toggle pause; Enter/Q on the pause screen and every menu key belong to the screens module.
 addEventListener('keydown', (e) => {
@@ -382,20 +407,60 @@ let accumulator = 0;
 let clockLit = false; // lightParams currently come from the shift clock, not the preset
 let crashLineCooldown = 0;
 let damageGrace = 0;
+const FALL_RESPAWN_Y = -3; // m: the car is under the world
+const RESET_STEP = 3; // m between candidate reset spots along an edge
+const RESET_TRIES = 40; // nearest candidates tested
+const RESET_AHEAD = 6; // m of open road wanted in front of a reset car
+const RESET_JUNCTION_MARGIN = 4; // m beyond a node's radius where reset spots aren't picked
 let hitStop = 0; // s of frozen simulation left
 let crunchCooldown = 0;
 let radioOn = false;
 let wasBoosting = false;
 
-// R reset and continue: the nearest road point, facing along the road.
+// R reset and continue: the nearest road spot the car fits in, facing along the lane.
 function resetToRoad() {
-  const { x, z } = car.model.group.position;
-  const spot = level.nearest(x, z);
-  // nearest() only knows the road axis: keep whichever of its two directions the car was facing.
+  const { x, y, z } = car.model.group.position;
+  // The road surface nearest the height the car was at (not a roof over it); a car under the world gets the top one.
+  const refY = y > FALL_RESPAWN_Y ? y : undefined;
   fwd.set(0, 0, 1).applyQuaternion(car.model.group.quaternion);
-  const flip = fwd.x * Math.sin(spot.heading) + fwd.z * Math.cos(spot.heading) < 0;
-  car.place(spot.x, spot.z, spot.heading + (flip ? Math.PI : 0));
+  const spot = resetSpot(x, z, refY);
+  car.place(spot.x, spot.z, spot.heading, refY);
   game?.nav.relocate();
+}
+
+// Road samples nearest first (fake and ramp edges skipped). Each gets a heading: a one-way street's (a roundabout
+// ring's) legal direction, else whichever way the car was facing, flipped if that way is blocked within RESET_AHEAD.
+// The first spot the car's box fits in wins, preferring open road ahead; nothing fits → the old nearest point.
+function resetSpot(x: number, z: number, refY: number | undefined): { x: number; z: number; heading: number } {
+  const facing = (h: number) => fwd.x * Math.sin(h) + fwd.z * Math.cos(h) >= 0;
+  const fallback = level.nearest(x, z);
+  if (!graph) return { ...fallback, heading: facing(fallback.heading) ? fallback.heading : fallback.heading + Math.PI };
+  // Never inside a junction disc (the roundabout's centre is a node with a kiosk on it).
+  const inJunction = (px: number, pz: number) => graph.nodes.some((n) => Math.hypot(px - n.x, pz - n.z) < n.radius + RESET_JUNCTION_MARGIN);
+  const cam = { back: cameraParams.distance * cameraParams.vehicleScale, up: cameraParams.height * cameraParams.vehicleScale };
+  const cands: { x: number; z: number; heading: number; oneWay: boolean; d: number }[] = [];
+  for (const e of graph.edges) {
+    if (e.fake || e.ramp) continue;
+    const n = Math.max(1, Math.round(e.length / RESET_STEP));
+    for (let i = 0; i <= n; i++) {
+      const p = graph.sample(e.id, i / n);
+      if (inJunction(p.x, p.z)) continue;
+      cands.push({ x: p.x, z: p.z, heading: Math.atan2(p.dirX, p.dirZ), oneWay: e.oneWay, d: (p.x - x) ** 2 + (p.z - z) ** 2 });
+    }
+  }
+  cands.sort((a, b) => a.d - b.d);
+  let fitting: { x: number; z: number; heading: number } | null = null;
+  for (const c of cands.slice(0, RESET_TRIES)) {
+    const headings = c.oneWay ? [c.heading] : facing(c.heading) ? [c.heading, c.heading + Math.PI] : [c.heading + Math.PI, c.heading];
+    for (const heading of headings) {
+      const check = car.spawnCheck(c.x, c.z, heading, refY, cam);
+      if (!check.fits) break; // the box test doesn't depend on which way it faces
+      if (!check.camClear) continue; // the chase camera would sit inside a wall or kiosk: black screen
+      if (check.ahead >= RESET_AHEAD) return { x: c.x, z: c.z, heading };
+      fitting ??= { x: c.x, z: c.z, heading };
+    }
+  }
+  return fitting ?? { ...fallback, heading: facing(fallback.heading) ? fallback.heading : fallback.heading + Math.PI };
 }
 
 // Title music on the title, the car radio once driving starts (kept through the boards between orders),
@@ -409,7 +474,7 @@ function musicFor(phase: GamePhase) {
     stopMusic();
   } else if ((phase === 'driving' || phase === 'free') && !radioOn) {
     radioOn = true;
-    nextRadio();
+    startRadio();
   } else if (phase === 'update') {
     playSting('sting_update');
   } else if (phase === 'shiftEnd') {
@@ -617,7 +682,10 @@ renderer.setAnimationLoop((time) => {
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !game || DRIVE_PHASES.includes(game.shift.state.phase);
   touchUi.setVisible(simulate);
-  if (input.reset && simulate) resetToRoad();
+  // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
+  if (simulate && (input.reset || car.needsReset())) resetToRoad();
+  // Safety net: fell through a gap in the city mesh (quay edges, slopes) — back onto the nearest road.
+  if (simulate && car.body.translation().y < FALL_RESPAWN_Y) resetToRoad();
 
   let impact = 0; // strongest hit across this frame's physics steps
   // Hit-stop holds the physics (and the effects) for a beat; the rest of the frame runs as usual.

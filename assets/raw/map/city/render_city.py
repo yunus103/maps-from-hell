@@ -130,15 +130,23 @@ def setup():
         print("fog disabled:", ex)
 
 
-setup()
-os.makedirs(OUT, exist_ok=True)
-for name, loc, target, ortho in cameras.CAMERAS:
-    if name == "overview_legend" or (ARGS and name not in ARGS):
-        continue
-    cameras._camera(sc, name, loc, target, ortho)
-    sc.render.use_compositing = not ortho  # no fog on the top-down overview
-    sc.render.resolution_x, sc.render.resolution_y = (1400, 1400) if ortho else (1600, 900)
-    sc.render.resolution_percentage = 100
-    sc.render.filepath = os.path.join(OUT, name + ".png")
-    bpy.ops.render.render(write_still=True)
-    print("RENDERED", sc.render.filepath)
+def main():
+    setup()
+    os.makedirs(OUT, exist_ok=True)
+    for name, loc, target, ortho in cameras.CAMERAS:
+        if name == "overview_legend" or (ARGS and name not in ARGS):
+            continue
+        cameras._camera(sc, name, loc, target, ortho)
+        sc.render.use_compositing = not ortho  # no fog on the top-down overview
+        sc.render.resolution_x, sc.render.resolution_y = (1400, 1400) if ortho else (1600, 900)
+        sc.render.resolution_percentage = 100
+        cam = sc.camera.data
+        if cam.type == "PERSP" and name in cameras.FOV:   # per-view FOV (chase-camera views)
+            cam.angle_y = math.radians(cameras.FOV[name])
+        sc.render.filepath = os.path.join(OUT, name + cameras.SUFFIX + ".png")
+        bpy.ops.render.render(write_still=True)
+        print("RENDERED", sc.render.filepath)
+
+
+if __name__ == "__main__":   # tools/map/render_mural.py imports setup() only
+    main()

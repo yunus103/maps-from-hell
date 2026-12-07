@@ -5,6 +5,7 @@ import type {
   ShiftState, Voice,
 } from './types';
 import { playSfx } from '../sfx';
+import { settings } from '../settings';
 
 const RAD2DEG = 180 / Math.PI;
 const LINK_TIME = 1.8; // s after a drift ends in which the next drift links into the chain
@@ -26,6 +27,8 @@ const PARK_MIN_TIME = 0.5; // s at angle and speed within the current drift
 const PARK_NEAR = 15; // m from the zone centre
 const ROUTE_STYLE_BONUS = 600;
 const ROUTE_STYLE_WINDOW = 3; // s between drifting through the called junction and the decision
+// ESP is the assisted mode: drifts (handbrake-started only) score at half rate, so switching it off pays.
+const ESP_SCORE = 0.5;
 const RISK_FRAGILE = 1.5;
 const RISK_HEAVY = 1.25;
 const BIG_BANK = 15000;
@@ -191,7 +194,7 @@ export function createDriftScore(graph: RoadGraph, voice: Voice, rand: () => num
         const absDeg = Math.abs(car.beta) * RAD2DEG;
         if (absDeg >= PARK_MIN_DEG && car.speed >= PARK_MIN_SPEED) parkReal += dt;
         if (parkReal >= PARK_MIN_TIME && nearZone(car, state)) parkAt = now;
-        points += absDeg * car.speed * dt * (1 + LONG_DRIFT_GAIN * Math.min(car.driftTime, LONG_DRIFT_CAP));
+        points += absDeg * car.speed * dt * (1 + LONG_DRIFT_GAIN * Math.min(car.driftTime, LONG_DRIFT_CAP)) * (settings.esp ? ESP_SCORE : 1);
         if (cmdNode >= 0) {
           const pos = graph.locate(car.x, car.z);
           if (pos.kind === 'node' && pos.node === cmdNode) {

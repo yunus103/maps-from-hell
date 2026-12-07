@@ -618,7 +618,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     );
     emit({
       type: 'navScript',
-      script: { firstLine: 'ftue_1', forced: { node: f.lieNode, exit: f.lieExit, line: 'ftue_2' }, fakeHitLine: 'ftue_3' },
+      script: { firstLine: 'ftue_1', forced: { node: f.lieNode, exit: f.lieExit, line: { left: 'ftue_2_left', right: 'ftue_2_right' } }, fakeHitLine: 'ftue_3' },
     });
     setPhase('ftue');
     activate(startOrder(offer));

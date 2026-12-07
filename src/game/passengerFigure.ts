@@ -1,65 +1,73 @@
-import * as THREE from 'three';
+import type * as THREE from 'three';
+import { createPedCrowd, pickLook, type PedPose } from '../world/pedRig';
+import type { Archetype } from '../world/pedCast';
+import type { PassengerId } from './types';
 
-// A passenger waiting on the sidewalk at the pickup, waving. Only one exists at a time.
-const WAVE_SPEED = 7; // rad/s
-const WAVE_LEAN = 0.35; // rad outward from straight up
-const WAVE_ANGLE = 0.4; // rad either side of the lean
-const BOB = 0.04; // m
+// A passenger waiting on the sidewalk at the pickup, hailing with a raised hand: one of the street cast
+// (world/pedRig.ts), so waiting customers look like everybody else. Only one exists at a time.
+
+const WHO: Record<PassengerId, Archetype> = {
+  teyze: 'teyze', abi: 'genc_m', plaza: 'business', tourist: 'genc_f', grandpa: 'amca', bride: 'kadin', student: 'genc_m',
+};
+// Without the id, passengers are told apart by their clothes colour (passengers.ts PASSENGERS[id].color).
+const CAST: Record<number, Archetype> = {
+  0x7a4b8c: 'teyze', 0x1f1f24: 'genc_m', 0x2f4a6d: 'business', 0xe3a33b: 'genc_f', 0x5b4a36: 'amca', 0xf2efe9: 'kadin', 0x3f7f6a: 'genc_m',
+};
 
 export interface PassengerFigure {
-  show(x: number, y: number, z: number, yaw: number, color: number): void; // y: ground (sidewalk) height; yaw: facing direction (0 = +Z)
+  // y: ground (sidewalk) height; yaw: facing direction (0 = +Z); who: which passenger (else guessed from the colour)
+  show(x: number, y: number, z: number, yaw: number, color: number, who?: PassengerId): void;
   hide(): void;
   update(dt: number): void;
 }
 
 export function createPassengerFigure(scene: THREE.Scene): PassengerFigure {
-  const group = new THREE.Group();
-  group.visible = false;
-  scene.add(group);
-
-  const clothes = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2b2a33, roughness: 0.9 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xd9a77e, roughness: 0.7 });
-
-  const body = new THREE.Group(); // bobs; feet stay on the curb
-  group.add(body);
-  const part = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number, parent: THREE.Object3D = body) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.y = y;
-    m.castShadow = true;
-    parent.add(m);
-    return m;
+  const crowd = createPedCrowd(scene, 1, true);
+  let seed = 1;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
   };
-  part(new THREE.BoxGeometry(0.42, 0.8, 0.26), dark, 0.4); // legs
-  part(new THREE.CylinderGeometry(0.24, 0.3, 0.72, 10), clothes, 1.16); // torso
-  part(new THREE.SphereGeometry(0.19, 12, 10), skin, 1.72); // head
-  part(new THREE.BoxGeometry(0.11, 0.6, 0.11), clothes, 1.15).position.x = 0.31; // resting arm
-
-  // Waving arm pivots at the shoulder.
-  const shoulder = new THREE.Group();
-  shoulder.position.set(-0.3, 1.45, 0);
-  body.add(shoulder);
-  part(new THREE.BoxGeometry(0.11, 0.6, 0.11), clothes, 0.3, shoulder);
-  part(new THREE.SphereGeometry(0.075, 8, 6), skin, 0.62, shoulder);
-
+  const pose: PedPose = {
+    arch: 'genc_m', kid: false, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, clipA: 'stop', tA: 0, clipB: 'stop', tB: 0, mix: 0,
+    look: new Float32Array(18),
+  };
+  let shown = false;
+  let lastColor = -1;
   let time = 0;
 
   return {
-    show(x, y, z, yaw, color) {
-      group.position.set(x, y, z);
-      group.rotation.y = yaw;
-      clothes.color.setHex(color);
-      group.visible = true;
+    show(x, y, z, yaw, color, who) {
+      if (color !== lastColor) {
+        lastColor = color;
+        pose.arch = (who && WHO[who]) ?? CAST[color] ?? 'genc_m';
+        seed = 1 + (color % 100000);
+        pickLook(pose.arch, false, rand, pose.look);
+        // the outfit colour is the passenger's own
+        const c = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255].map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        pose.look.set(c, 0);
+      }
+      pose.x = x;
+      pose.y = y;
+      pose.z = z;
+      pose.yaw = yaw;
+      shown = true;
     },
     hide() {
-      group.visible = false;
+      shown = false;
+      crowd.draw([pose], 0);
     },
     update(dt) {
-      if (!group.visible) return;
       time += dt;
-      // The arm points up at rotation 0; +z leans it outward (it hangs on the -x side).
-      shoulder.rotation.z = WAVE_LEAN + WAVE_ANGLE * Math.sin(time * WAVE_SPEED);
-      body.position.y = BOB * Math.abs(Math.sin(time * WAVE_SPEED * 0.5));
+      // hail for four seconds, a breather, hail again (0.3 s crossfades)
+      const ph = time % 6;
+      const hailing = ph < 4;
+      const since = hailing ? ph : ph - 4;
+      pose.clipB = hailing ? 'stop' : 'idle';
+      pose.clipA = hailing ? 'idle' : 'stop';
+      pose.mix = Math.min(1, since / 0.3);
+      pose.tA = pose.tB = time;
+      crowd.draw([pose], shown ? 1 : 0);
     },
   };
 }

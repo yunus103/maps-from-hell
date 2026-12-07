@@ -52,6 +52,15 @@ TRIS = {n: sum(len(p.vertices) - 2 for p in c.objects[0].data.polygons) for n, c
 P = PL.Planner(MODS.keys(), TRIS).run_all()
 print("planned", len(P.inst), "instances; notes", sorted(set(P.notes))[:20])
 
+# trap kinds follow layout.TRAPS (edited after the blockout was built; the T_ empties carry them to the export)
+for i, (_a, _b, _t, kinds, _f) in enumerate(PL.L.TRAPS):
+    bpy.data.objects[f"T_{i}"]["kinds"] = ",".join(kinds)
+# storefront anchors for the game's place signs (export_city.py -> city.json places[i].front)
+sc["storefronts"] = __import__("json").dumps({str(k): dict(o=[round(v, 3) for v in r["o"]], u=[round(v, 5) for v in r["u"]],
+                                                          w=round(r["w"], 3), kind=r["kind"], door=round(r["door"], 3),
+                                                          side=round(r.get("side", 0.0), 2))
+                                             for k, r in P.storefronts.items()})
+
 # ---------------- clear B's rendered city + building collision ----------------
 CITY, COL = bpy.data.collections["CITY"], bpy.data.collections["COL"]
 for o in list(CITY.objects):
@@ -102,7 +111,19 @@ rng = __import__("random").Random(77)
 add_obj("city_road", BS.build_roads(city, P.in_trap_zone))
 add_obj("city_sidewalk", BS.build_sidewalks(blocks))
 add_obj("city_courtyards", BS.build_courtyards(blocks, lambda pts: P.in_corridor(pts, 12.0)))
-land = add_obj("city_land", BS.build_land(ex, P.land_h))
+land = add_obj("city_land", BS.build_land(ex, P.land_h, P.platform_loops()))
+# the mosque's raised avlu: retaining walls, steps, şadırvan, cypresses (plan.mosque_platform)
+_rect, _top = P.mosque_platform()
+_road = _top - PL.AVLU_RAISE
+add_obj("lm_mosque_avlu", BS.build_mosque_avlu(_rect, _top, P.land_natural, _road))
+# small sebil fountain on the precinct meydan (the roundabout's sebil at 0.42: drum = the basin rim)
+_extra_col = []
+for kind, (ex_, ey_), ez_ in P.extras:
+    if kind == "sebil":
+        so = add_obj("sq_sebil", BS.build_monument(), loc=(ex_, ey_, ez_))
+        so.scale = (0.42, 0.42, 0.42)
+        r_ = PL.L.ISLAND_R * 0.42
+        _extra_col.append(([(ex_ - r_, ey_ - r_), (ex_ + r_, ey_ - r_), (ex_ + r_, ey_ + r_), (ex_ - r_, ey_ + r_)], ez_ - 0.5, ez_ + 5.0))
 add_obj("city_ground", BS.build_ground())
 add_obj("city_quay_wall", BS.build_quay())
 add_obj("city_piers", BS.build_piers())
@@ -115,8 +136,8 @@ add_obj("city_islands", BS.build_islands(P.islands))
 sq = {i: b for b in blocks if b["square"] for i, s in enumerate(PL.L.SQUARES) if PL.G.point_in_poly(s, b["curb"])}
 LMS = {
     # name: (builder, ground z fn, collision boxes [(x0, y0, x1, y1, z1)], vista targets [(x, y, z)])
-    "mosque": (BS.build_mosque, lambda p: PL.Planner.ground_z(sq[2], p),
-               [(-11, -17.3, 11, 11, 30), (-14.5, -14.5, -11.3, -11.3, 46), (11.3, -14.5, 14.5, -11.3, 46)],
+    "mosque": (BS.build_mosque, P.land_h,   # on its own terrace (plan.mosque_terrace), across E_37 from the precinct
+               [(-11, -11.3, 11, 11, 30), (-14.5, -14.5, -11.3, -11.3, 46), (11.3, -14.5, 14.5, -11.3, 46)],
                [(0, 0, 21), (-12.9, -12.9, 45), (12.9, -12.9, 45), (0, 0, 15)]),
     "clocktower": (BS.build_clocktower, lambda p: PL.Planner.ground_z(sq[0], p), [(-4.2, -4.2, 4.2, 4.2, 31)],
                    [(0, 0, 18.5), (0, 0, 26), (0, 0, 12)]),
@@ -124,10 +145,24 @@ LMS = {
                   [(-1.0, -1.0, 1.0, 1.0, 10), (-5.2, -5.2, 5.2, 5.2, 0.65)], [(0, 0, 12), (0, 0, 15), (3, 3, 9)]),
     "ferry_terminal": (BS.build_ferry_terminal, P.land_h, [(-8, -10, 8, 10, 12), (-8, -2.6, -3.8, 2.6, 26)],
                        [(-6, 0, 22), (-6, 0, 14.6), (-6, 8.2, 12)]),
-    "monument": (BS.build_monument, lambda p: 0.0, [], [(0, 0, 11), (0, 0, 8), (0, 0, 5)]),
+    # the planted island drum and the sebil are solid (two crossed squares ~ the circle): no driving over the flowers
+    "monument": (BS.build_monument, lambda p: 0.0,
+                 [(-PL.L.ISLAND_R * 0.9, -PL.L.ISLAND_R * 0.9, PL.L.ISLAND_R * 0.9, PL.L.ISLAND_R * 0.9, 1.2),
+                  (-4.4, -4.4, 4.4, 4.4, 12)],
+                 [(0, 0, 11), (0, 0, 8), (0, 0, 5)]),
+}
+# Overhead / see-through parts (porticos, canopies and their columns): COL_arcade_landmarks, solid for the car but
+# in THIN_GROUPS, which the chase camera's clearance cast ignores (cityMap.ts: COL_arcade*), so driving under the
+# mosque portico no longer pulls the camera into the car. (x0, y0, x1, y1, z0, z1), landmark-local.
+THIN = {
+    "mosque": [(x - 0.35, -17.15, x + 0.35, -16.45, 0.0, 5.4) for x in (-9.6, -3.25, 3.25, 9.6)]
+              + [(-9.9, -17.2, 9.9, -11.0, 5.4, 8.4)],
+    "ferry_terminal": [(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 0.15, 5.2) for x in (11.0, 16.5) for y in (-5.6, 5.6)]
+                      + [(6.9, -6.2, 17.2, 6.2, 5.2, 5.7)],
 }
 lm_world = {}
 lmc = []
+lmt = []
 for name, (build, zfn, boxes, targets) in LMS.items():
     x, y, yaw_d, scl = PL.LANDMARKS[name]
     z = zfn((x, y))
@@ -137,7 +172,18 @@ for name, (build, zfn, boxes, targets) in LMS.items():
     W = lambda lx, ly: (x + (lx * ca - ly * sa) * scl, y + (lx * sa + ly * ca) * scl)
     for x0, y0, x1, y1, z1 in boxes:
         lmc.append(([W(x0, y0), W(x1, y0), W(x1, y1), W(x0, y1)], z - 1.0, z + z1 * scl))
+    for x0, y0, x1, y1, z0_, z1 in THIN.get(name, []):
+        lmt.append(([W(x0, y0), W(x1, y0), W(x1, y1), W(x0, y1)], z + z0_ * scl, z + z1 * scl))
     lm_world[name] = (ob, [(*W(tx, ty), z + tz * scl) for tx, ty, tz in targets])
+
+# monument island: the second square of the drum, turned 45 deg; splitter islands: planted, solid to 1 m
+R9 = PL.L.ISLAND_R * 0.9 * math.sqrt(2)
+mx, my = PL.LANDMARKS["monument"][:2]
+lmc.append(([(mx + R9 * math.cos(a), my + R9 * math.sin(a)) for a in (0, math.pi / 2, math.pi, 1.5 * math.pi)], -1.0, 1.2))
+for (cx, cy), u, ln, w, z in P.islands:
+    n_ = PL.left(u)
+    pts = [(-ln / 2 + 0.6, -w / 2), (ln / 2 - 0.6, -w / 2), (ln / 2 - 0.6, w / 2), (-ln / 2 + 0.6, w / 2)]
+    lmc.append(([(cx + u[0] * a + n_[0] * b, cy + u[1] * a + n_[1] * b) for a, b in pts], z - 0.5, z + 1.0))
 
 for i, (x, y, z, kind) in enumerate(P.towers):
     add_obj(f"sanayi_{kind}_{i}", BS.build_chimney() if kind == "chimney" else BS.build_water_tower(), loc=(x, y, z - 0.5),
@@ -146,11 +192,13 @@ for i, (x, y, z, kind) in enumerate(P.towers):
 # ---------------- DRESSING: collection instances of the linked kit ----------------
 # DRESSING_LOD holds the K_lod stand-ins of the dressed buildings (same footprint, floors, colour); excluded from
 # the view layer so renders show the full buildings, exported into city_layout.json with the building ids.
-def instance_coll(cname, recs, prefix, exclude=False):
+def instance_coll(cname, recs, prefix, exclude=False, keep=()):
     co = bpy.data.collections.get(cname) or bpy.data.collections.new(cname)
     if co.name not in sc.collection.children:
         sc.collection.children.link(co)
-    for k, (name, loc, yaw, scale, tint, d, b) in enumerate(recs):
+    for k, rec in enumerate(recs):
+        name, loc, yaw, scale, tint, d, b = rec[1]
+        k = rec[0]
         e = bpy.data.objects.new(f"{prefix}{k:05d}_{name}", None)
         e.instance_type = "COLLECTION"
         e.instance_collection = MODS[name]
@@ -162,12 +210,17 @@ def instance_coll(cname, recs, prefix, exclude=False):
         e["d"] = d
         if b is not None:
             e["b"] = b
+        if k in keep:
+            e["k"] = 1
         co.objects.link(e)
     sc.view_layers[0].layer_collection.children[co.name].exclude = exclude
 
 
-instance_coll("DRESSING", P.inst, "I")
-instance_coll("DRESSING_LOD", P.lods, "L", exclude=True)
+MID = ("K_lodm", "K_lodu")   # mid-LOD walls (game only, cityMap tiers): excluded like the stand-ins
+# (index, record): the index is the planner's, so P.mid_keep (skins kept in the mid LOD tier) still matches
+instance_coll("DRESSING", [(i, r) for i, r in enumerate(P.inst) if not r[0].startswith(MID)], "I", keep=P.mid_keep)
+instance_coll("DRESSING_MID", [(i, r) for i, r in enumerate(P.inst) if r[0].startswith(MID)], "M", exclude=True)
+instance_coll("DRESSING_LOD", list(enumerate(P.lods)), "L", exclude=True)
 # buildings[b] = {lod: name of the stand-in empty or "", c: [x, y] Blender}; the exporter maps names to indices
 sc["buildings"] = __import__("json").dumps([{"lod": (f"L{r['lod']:05d}_{P.lods[r['lod']][0]}" if r["lod"] >= 0 else ""),
                                              "c": [round(r["c"][0], 2), round(r["c"][1], 2)]} for r in P.buildings])
@@ -185,7 +238,11 @@ for b in blocks:
         zt = max(p[2] for p in b["core"]) + PL.CH + 1.9
         cores.append(([p[:2] for p in b["core"]], z - 0.5, zt))
 prism_mesh("COL_block_cores", cores, COL)
-prism_mesh("COL_landmarks", lmc, COL)
+# avlu: solid platform (front wall + steps), the car stays on the street
+_x0, _x1, _y0, _y1 = _rect
+lmc.append(([(_x0, _y0 - 3.4), (_x1, _y0 - 3.4), (_x1, _y1), (_x0, _y1)], _road - 1.0, _top + 0.45))
+prism_mesh("COL_landmarks", lmc + _extra_col, COL)
+prism_mesh("COL_arcade_landmarks", lmt, COL)
 cl = bpy.data.objects.new("COL_land", land.data.copy())
 cl.data.materials.clear()
 COL.objects.link(cl)

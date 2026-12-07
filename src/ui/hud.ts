@@ -5,6 +5,8 @@ import type {
 import { onLangChange, tx } from '../game/lang';
 import { S } from './strings';
 import { playSfx } from '../sfx';
+import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
+import { SS } from './settingsPanel';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -48,7 +50,7 @@ const FACE = 'ui/yoldas/';
 const TOAST_MS = 1600;
 const HINT_MS = 10000;
 const HINT_HIDE_KMH = 8;
-const RESULT_MS = 2600; // ≈ shift RESULT_HOLD
+const RESULT_MS = 4000; // the next menu waits for this (screens.ts), so the payout celebration always plays out
 const FTUE_RESULT_MS = 4000;
 const TELL_TOAST_MS = 4500;
 const HIT_TOAST_MIN = 3; // HP; smaller hits only flash
@@ -66,6 +68,7 @@ const COUNT_UP_MS = 750;
 const STAR_POP_MS = 110; // between stars
 const STAMP_SFX_MS = 750; // matches the receipt stamp's CSS animation delay
 const COIN_TICK_MS = 90;
+const LONG_NAME = 16; // chars; longer place names get a smaller font on the phone card
 // Package cell bar turns red below this condition (heavy: the 4-star cap, passenger: the 3-star cap).
 const PKG_DANGER: Record<PackageKind, number> = { normal: 0, fragile: 35, urgent: 0, heavy: 50, passenger: 40 };
 const PKG_LABEL: Record<PackageKind, L10n> = {
@@ -73,7 +76,7 @@ const PKG_LABEL: Record<PackageKind, L10n> = {
 };
 type Tone = 'good' | 'bad' | 'info' | 'late';
 
-type Part = 'status' | 'order' | 'phone' | 'speed' | 'hint';
+type Part = 'status' | 'order' | 'phone' | 'speed' | 'hint' | 'radio';
 const VISIBLE: Record<GamePhase, Part[]> = {
   title: [],
   board: [],
@@ -82,8 +85,8 @@ const VISIBLE: Record<GamePhase, Part[]> = {
   paused: [], // replaced by the phase it was paused from
   continue: [],
   ftue: ['phone', 'speed', 'hint'],
-  driving: ['status', 'order', 'phone', 'speed'],
-  free: ['speed'],
+  driving: ['status', 'order', 'phone', 'speed', 'radio'],
+  free: ['speed', 'radio'],
 };
 
 const TURN_SRC: Record<string, string> = {
@@ -208,11 +211,41 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   const hint = el('div', 'hud-part hud-hint', hud);
   pic(ICON + 'wasd.svg', '⌨', 'hint-ico', hint);
   const hintText = el('span', 'hint-text', hint);
+  // Car radio (bottom-left): station name with prev/next; hidden while the radio is off.
+  const radio = el('div', 'hud-part hud-radio', hud);
+  tag(radio, SS.radio);
+  const radioPrev = el('button', 'radio-btn', radio, '◀');
+  const radioLcd = el('div', 'radio-lcd', radio);
+  const radioEq = el('span', 'radio-eq', radioLcd);
+  for (let i = 0; i < 3; i++) el('i', '', radioEq);
+  const radioName = el('span', 'radio-name', radioLcd);
+  const radioNext = el('button', 'radio-btn', radio, '▶');
+  el('kbd', 'kbd', radio, 'N');
+  for (const [b, dir] of [[radioPrev, -1], [radioNext, 1]] as const) {
+    b.type = 'button';
+    b.onclick = () => stepRadio(dir);
+  }
+  let radioShown: number | null | undefined;
+  function updateRadio() {
+    const st = radioStation();
+    if (st === radioShown) return;
+    setClass(radio, 'off', st === null);
+    if (st !== null) {
+      radioName.textContent = RADIO_NAMES[st];
+      if (radioShown != null) pulse(radioLcd, [{ filter: 'brightness(1.6)' }, { filter: 'none' }], 400);
+    }
+    radioShown = st;
+  }
+  addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code === 'KeyN') stepRadio(1);
+    else if (e.code === 'KeyB') stepRadio(-1);
+  });
   const toasts = el('div', 'hud-toasts', hud);
   const result = el('div', 'hud-result', hud);
   const slamBox = el('div', 'hud-slam', hud);
 
-  const parts: Record<Part, HTMLElement> = { status, order, phone, speed, hint };
+  const parts: Record<Part, HTMLElement> = { status, order, phone, speed, hint, radio };
 
   // A line already on screen keeps the language it was spoken in: hide it after a switch instead of showing a
   // stale Turkish line under an English UI.
@@ -223,6 +256,8 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     pkgTag.textContent = tx(pkgLabel);
     lock.textContent = `🔒 ${tx(S.premium_locked)}`;
     deadText.textContent = tx(S.phone_dead);
+    radioPrev.setAttribute('aria-label', tx(SS.prev));
+    radioNext.setAttribute('aria-label', tx(SS.next));
   }
   relabel();
   onLangChange(() => {
@@ -270,6 +305,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   let ftueStart = 0;
   let hintDone = false;
 
+  const isMenu = (p: GamePhase) => VISIBLE[p].length === 0;
   function applyPhase(s: ShiftState) {
     const effective = s.phase === 'paused' ? s.pausedFrom ?? 'driving' : s.phase;
     const key = `${effective}|${s.phase === 'paused'}`;
@@ -279,6 +315,11 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       hintDone = false;
     }
     shownPhase = key;
+    // Road feedback never outlives the drive: menus and a new shift start clean.
+    if (isMenu(effective)) {
+      clearToasts();
+      clearSlam();
+    }
     const vis = VISIBLE[effective];
     for (const p of Object.keys(parts) as Part[]) parts[p].classList.toggle('show', vis.includes(p));
     hud.classList.toggle('is-paused', s.phase === 'paused');
@@ -375,7 +416,9 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     if (kind && o) {
       setSrc(targetIco, ICON + (kind === 'pickup' ? 'pickup.svg' : 'destination.svg'));
       setText(targetLabel, tx(kind === 'pickup' ? S.pickup : S.dropoff));
-      setText(targetName, tx(kind === 'pickup' ? o.offer.pickup.name : o.offer.dropoff.name));
+      const name = tx(kind === 'pickup' ? o.offer.pickup.name : o.offer.dropoff.name);
+      setText(targetName, name);
+      setClass(targetName, 'long', name.length > LONG_NAME);
       setClass(targetRow, 'is-pickup', kind === 'pickup');
     }
 
@@ -389,6 +432,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   function update(v: HudView) {
     const s = v.shift;
     applyPhase(s);
+    updateRadio();
     const ph = hud.dataset.phase;
 
     if (staleSub !== null && !(v.subtitle && sameLine(v.subtitle.text, staleSub))) staleSub = null;
@@ -526,6 +570,11 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       ],
       { duration: SLAM_MS, easing: 'ease-out', fill: 'both' },
     );
+    // Cancel (back to the hidden base style) on finish, and on a timer in case the animation never finishes
+    // (a stalled document timeline would otherwise leave the stamp on screen for good).
+    const anim = slamAnim;
+    anim.onfinish = () => anim.cancel();
+    window.setTimeout(() => anim.cancel(), SLAM_MS + 500);
   }
 
   function clearSlam(cause?: Cause) {
