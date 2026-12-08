@@ -24,14 +24,14 @@ const DESKTOP_BASE = { lampLights: 16, shadowMapSize: 2048, softShadows: true, a
 const MOBILE_BASE = { lampLights: 4, shadowMapSize: 1024, softShadows: true, ao: false, msaa: 0, bloom: true, traffic: 6, peds: 10, parked: 12, birds: 6, agentShadows: false, detailRange: 0.55, lodDistance: 45, midDistance: 100, anisotropy: 8, shadowExtent: 34 };
 const TABLE = {
   desktop: {
-    low: { ...DESKTOP_BASE, pixelRatios: [1.25, 1], lampLights: 4, shadowMapSize: 1024, msaa: 0, traffic: 10, peds: 18, parked: 18, birds: 10, agentShadows: false },
+    low: { ...DESKTOP_BASE, pixelRatios: [1.25, 1], lampLights: 4, shadowMapSize: 1024, msaa: 0, traffic: 12, peds: 22, parked: 22, birds: 14, agentShadows: false },
     medium: { ...DESKTOP_BASE, pixelRatios: [1.5, 1.25], lampLights: 8 },
     high: { ...DESKTOP_BASE, pixelRatios: [2, 1.5], ao: true },
   },
   mobile: {
     // Hard-edged shadows (no PCF taps); the lamps' ground pools stay, only the real spot lights go.
-    low: { ...MOBILE_BASE, pixelRatios: [1.5], lampLights: 0, softShadows: false, bloom: false, traffic: 4, peds: 6, parked: 8, birds: 4 },
-    medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5], lampLights: 2, traffic: 5, peds: 8, parked: 10, birds: 5 },
+    low: { ...MOBILE_BASE, pixelRatios: [1.5], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
+    medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5], lampLights: 2 },
     high: { ...MOBILE_BASE, pixelRatios: [2.5, 2] },
   },
 };
