@@ -1,9 +1,17 @@
+import { settings, type GraphicsTier } from './settings';
+
 // A mid-range phone GPU is roughly 10-20x slower than a desktop one and its fill cost grows with DPR², so
 // touch (coarse-pointer) devices get a lighter tier; desktop keeps the full one. ?mobile forces it for testing.
 // Guarded so node tools (voice pipeline, sims) can import modules that read QUALITY.
 export const MOBILE =
   typeof matchMedia !== 'undefined' &&
   (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('mobile'));
+
+// The player's graphics tier: the saved choice, else a device guess (also what the first-launch screen preselects).
+export function guessTier(): GraphicsTier {
+  return MOBILE ? 'medium' : 'high';
+}
+export const TIER: GraphicsTier = settings.graphics ?? guessTier();
 
 export const QUALITY = MOBILE
   ? // Measured at 844×390: 16 lamp lights and N8AO were the two big per-pixel costs after resolution.

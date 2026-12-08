@@ -11,7 +11,14 @@ export const settings = {
   muteAll: false,
   station: 0, // index into the radio list
   esp: true, // grip assist: new players get a planted car; drifting is opt-in
+  // null until the first-launch screen saves a choice; quality.ts reads it once at load, so a change needs a reload.
+  graphics: null as GraphicsTier | null,
+  clip: null as boolean | null, // null: platform default (desktop on, mobile off)
+  fpsCap: 60 as FpsCap, // 0 = uncapped
 };
+
+export type GraphicsTier = 'low' | 'medium' | 'high';
+export type FpsCap = 0 | 30 | 60;
 
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
