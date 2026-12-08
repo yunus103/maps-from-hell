@@ -148,8 +148,9 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
 
   setGain(!!ao);
 
-  const bloom = new BloomEffect({ mipmapBlur: true });
-  sanitizeBloomInput(bloom, gain);
+  // Low phones skip bloom: its mip chain is several extra passes at phone resolution.
+  const bloom = QUALITY.bloom ? new BloomEffect({ mipmapBlur: true }) : null;
+  if (bloom) sanitizeBloomInput(bloom, gain);
   const saturation = new HueSaturationEffect();
   const contrast = new BrightnessContrastEffect();
   const vignette = new VignetteEffect({ offset: 0.35 });
@@ -161,7 +162,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     new EffectPass(
       camera,
       new SanitizeEffect(gain),
-      bloom,
+      ...(bloom ? [bloom] : []),
       // ACES keeps the black level and saturation; AgX lifted the darks into a grey haze.
       new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }),
       saturation,
@@ -187,8 +188,10 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       ao.configuration.aoRadius = p.aoRadius;
       ao.configuration.distanceFalloff = p.aoRadius * 0.4;
     }
-    bloom.intensity = p.bloomIntensity;
-    bloom.luminanceMaterial.threshold = p.bloomThreshold;
+    if (bloom) {
+      bloom.intensity = p.bloomIntensity;
+      bloom.luminanceMaterial.threshold = p.bloomThreshold;
+    }
     saturation.saturation = p.saturation;
     contrast.contrast = p.contrast;
     vignette.darkness = p.vignette;

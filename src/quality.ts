@@ -1,52 +1,57 @@
-import { settings, type GraphicsTier } from './settings';
+import { settings, type FpsCap, type GraphicsTier } from './settings';
 
 // A mid-range phone GPU is roughly 10-20x slower than a desktop one and its fill cost grows with DPR², so
-// touch (coarse-pointer) devices get a lighter tier; desktop keeps the full one. ?mobile forces it for testing.
+// touch (coarse-pointer) devices get their own tier table. ?mobile forces it for testing.
 // Guarded so node tools (voice pipeline, sims) can import modules that read QUALITY.
+const URL_PARAMS = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 export const MOBILE =
-  typeof matchMedia !== 'undefined' &&
-  (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('mobile'));
+  typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || URL_PARAMS.has('mobile'));
 
 // The player's graphics tier: the saved choice, else a device guess (also what the first-launch screen preselects).
 export function guessTier(): GraphicsTier {
   return MOBILE ? 'medium' : 'high';
 }
-export const TIER: GraphicsTier = settings.graphics ?? guessTier();
+// ?tier=low|medium|high: dev override for testing, not saved.
+const URL_TIER = URL_PARAMS.get('tier');
+export const TIER: GraphicsTier =
+  URL_TIER === 'low' || URL_TIER === 'medium' || URL_TIER === 'high' ? URL_TIER : (settings.graphics ?? guessTier());
 
-export const QUALITY = MOBILE
-  ? // Measured at 844×390: 16 lamp lights and N8AO were the two big per-pixel costs after resolution.
-    { pixelRatios: [1.5, 1.25, 1], lampLights: 4, shadowMapSize: 1024, ao: false, traffic: 6, peds: 10, parked: 12, birds: 6, agentShadows: false, detailRange: 0.55, lodDistance: 35, midDistance: 100, anisotropy: 8, shadowExtent: 34, msaa: 0 }
-  : { pixelRatios: [2, 1.5, 1.25, 1], lampLights: 16, shadowMapSize: 2048, ao: true, traffic: 14, peds: 28, parked: 26, birds: 18, agentShadows: true, detailRange: 1, lodDistance: 60, midDistance: 240, anisotropy: 16, shadowExtent: 42, msaa: 2 };
+// pixelRatios: the tier's resolution and the one step adaptive quality may take under it (each capped at the
+// screen's DPR). ao/msaa: the tier's start; adaptive quality may turn them off, never on past the tier.
+// Desktop never shortens a draw distance between tiers: lower tiers save on resolution, AO, MSAA, lights and NPCs.
+// Phones: measured at 844×390, 16 lamp lights and N8AO were the two big per-pixel costs after resolution.
+const DESKTOP_BASE = { lampLights: 16, shadowMapSize: 2048, softShadows: true, ao: false, msaa: 2, bloom: true, traffic: 14, peds: 28, parked: 26, birds: 18, agentShadows: true, detailRange: 1, lodDistance: 60, midDistance: 240, anisotropy: 16, shadowExtent: 42 };
+const MOBILE_BASE = { lampLights: 4, shadowMapSize: 1024, softShadows: true, ao: false, msaa: 0, bloom: true, traffic: 6, peds: 10, parked: 12, birds: 6, agentShadows: false, detailRange: 0.55, lodDistance: 45, midDistance: 100, anisotropy: 8, shadowExtent: 34 };
+const TABLE = {
+  desktop: {
+    low: { ...DESKTOP_BASE, pixelRatios: [1.25, 1], lampLights: 4, shadowMapSize: 1024, msaa: 0, traffic: 10, peds: 18, parked: 18, birds: 10, agentShadows: false },
+    medium: { ...DESKTOP_BASE, pixelRatios: [1.5, 1.25], lampLights: 8 },
+    high: { ...DESKTOP_BASE, pixelRatios: [2, 1.5], ao: true },
+  },
+  mobile: {
+    // Hard-edged shadows (no PCF taps); the lamps' ground pools stay, only the real spot lights go.
+    low: { ...MOBILE_BASE, pixelRatios: [1.5], lampLights: 0, softShadows: false, bloom: false, traffic: 4, peds: 6, parked: 8, birds: 4 },
+    medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5], lampLights: 2, traffic: 5, peds: 8, parked: 10, birds: 5 },
+    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2] },
+  },
+};
 
-// Runtime quality steps, best first. Each step changes one thing; the cheap toggles (AO, MSAA) sit between the
-// resolution steps because a resolution change reallocates every post target (a 55-90 ms hitch).
+export const QUALITY = TABLE[MOBILE ? 'mobile' : 'desktop'][TIER];
+
+// Runtime quality steps, best first. Each step changes one thing: AO off, then MSAA off, then the tier's one
+// resolution step last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).
 export type QualityLevel = { pixelRatio: number; ao: boolean; msaa: number };
-// One more resolution step under the tier's list, so a weak phone or iGPU still holds 30 fps.
-const FLOOR_RATIO = 0.75;
-// Render pixels the first frame may use: a 1080p screen at DPR 2 was ~17 ms GPU on an RTX 4060 laptop. Higher
-// resolutions stay on the ladder above the start, for the probes to reach on hardware that has the room.
-const START_PIXELS = MOBILE ? 1.3e6 : 4.2e6;
 
-// AO goes right after the start resolution, MSAA after the next one, both before the floor step.
-export function qualityLadder(dpr: number, cssPixels: number): { levels: QualityLevel[]; start: number } {
-  const ratios = [...new Set([...QUALITY.pixelRatios, FLOOR_RATIO].map((r) => Math.min(dpr, r)))];
-  let first = ratios.findIndex((r) => cssPixels * r * r <= START_PIXELS);
-  if (first < 0) first = ratios.length - 1;
-  const msaaAt = Math.max(first, Math.min(first + 1, ratios.length - 2));
-  const levels: QualityLevel[] = [];
-  let start = 0;
-  let ao = QUALITY.ao;
-  let msaa = QUALITY.msaa;
-  ratios.forEach((pixelRatio, i) => {
-    if (i === first) start = levels.length;
-    levels.push({ pixelRatio, ao, msaa });
-    if (i === first && ao) levels.push({ pixelRatio, ao: (ao = false), msaa });
-    if (i === msaaAt && msaa > 0) levels.push({ pixelRatio, ao, msaa: (msaa = 0) });
-  });
-  return { levels, start };
+export function qualityLadder(dpr: number): QualityLevel[] {
+  const [top, step] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(dpr, r)))];
+  const levels: QualityLevel[] = [{ pixelRatio: top, ao: QUALITY.ao, msaa: QUALITY.msaa }];
+  if (QUALITY.ao) levels.push({ pixelRatio: top, ao: false, msaa: QUALITY.msaa });
+  if (QUALITY.msaa > 0) levels.push({ pixelRatio: top, ao: false, msaa: 0 });
+  if (step !== undefined) levels.push({ pixelRatio: step, ao: false, msaa: 0 });
+  return levels;
 }
 
-// Frame-time driven level picker. The target is 60 fps: on 120/144 Hz screens anything at or above 60 is fine (no
+// Frame-time driven level picker. The target is 60 fps (30 under a 30 fps cap): on 120/144 Hz screens anything at or above 60 is fine (no
 // chasing the refresh rate, which is what made the old switcher oscillate there). A 60 Hz screen caps frame time at
 // 16.7 ms, so headroom can't be seen there: going back up is a probe, and a probe that fails doubles that level's
 // wait, so a machine near a threshold settles instead of hitching back and forth. Fails fade out over time.
@@ -55,7 +60,7 @@ export function qualityLadder(dpr: number, cssPixels: number): { levels: Quality
 // frames locked to one interval that dropping levels doesn't change: after LOCK_DROPS such drops that interval
 // becomes the target and the probes win the levels back. Learned while driving, not measured at startup, where
 // loading still owns the main thread.
-const TARGET_60 = 1 / 60; // s
+const capTarget = (fpsCap: FpsCap) => (fpsCap === 30 ? 1 / 30 : 1 / 60); // s; uncapped still aims at 60
 const WINDOW = 2; // s of driving frames per verdict
 const SLOW = 1.12; // mean frame time over target × this (< ~54 fps) drops a level
 const OK = 1.05; // at or under this a window counts as holding the target
@@ -81,8 +86,8 @@ const LOCKED = 0.04; // mean within this fraction of the window's fastest frame:
 const LOCK_SAME = 0.05; // two locked windows this close count as the same interval
 const LOCK_DROPS = 2; // drops that didn't move a locked interval before it's taken as the display's
 
-export function createAdaptiveQuality(levels: QualityLevel[], start: number, apply: (l: QualityLevel, index: number) => void) {
-  let target = TARGET_60;
+export function createAdaptiveQuality(levels: QualityLevel[], start: number, fpsCap: FpsCap, apply: (l: QualityLevel, index: number) => void) {
+  let target = capTarget(fpsCap);
   let level = start;
   let sum = 0;
   let frames = 0;
@@ -206,6 +211,15 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, app
     },
     // Drops the window in progress and ignores the next s of driving frames. Called after a tab switch, focus
     // change, resize or a menu: the first frames after those are stalls or throttled, not the GPU's pace.
+    // The player's fps cap changed: a new target, and any interval learned as the display's is relearned.
+    setCap(cap: FpsCap) {
+      target = capTarget(cap);
+      lockedAt = 0;
+      lockDrops = 0;
+      good = 0;
+      slowRun = 0;
+      clearWindow();
+    },
     hold(s: number) {
       hold = Math.max(hold, s);
       clearWindow();

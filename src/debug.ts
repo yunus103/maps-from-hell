@@ -45,7 +45,7 @@ export function createDebugOverlay(renderer: THREE.WebGLRenderer) {
 // ---------------------------------------------------------------------------------------------------------------
 // ?perf probe: frame-time stats, spike log with context, black-frame detector, GPU timer, scripted routes.
 // Quality A/B overrides ride on the URL and are applied here, at import time, before any module reads QUALITY:
-//   ?perf&ao=0&msaa=0&pr=1&lamps=0&shadow=1024&traffic=0&peds=0&dpr=1.5&black
+//   ?perf&ao=0&msaa=0&lamps=0&shadow=1024&traffic=0&peds=0&dpr=1.5&black  (?pr=X and ?tier= work without ?perf)
 // Console (free drive first): await __perf.bench('tour') → report at a fixed 60 Hz sim clock (use this when the window
 // may be occluded); __perf.run('tour') uses real rAF; then __perf.spikes(), gpuSpikes(), byDistrict(), blackShots().
 // Also start()/stop()/report(), route(name|nodeIds, speed), lite(name) (real rAF pacing only), black(on), stopRoute().
@@ -57,7 +57,6 @@ if (PERF) {
   const q = QUALITY as { -readonly [K in keyof typeof QUALITY]: (typeof QUALITY)[K] };
   if (num('ao') === 0) q.ao = false;
   if (num('msaa') !== null) q.msaa = num('msaa')!;
-  if (num('pr') !== null) q.pixelRatios = [num('pr')!];
   if (num('lamps') !== null) q.lampLights = num('lamps')!;
   if (num('shadow') !== null) q.shadowMapSize = num('shadow')!;
   if (num('traffic') !== null) q.traffic = num('traffic')!;

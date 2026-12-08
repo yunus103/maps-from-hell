@@ -13,7 +13,8 @@ import { createTuning } from './tuning';
 import { playMusic, playSting, setAudioPaused, startRadio, stopMusic, updateAudio } from './audio';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
-import { MOBILE, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
+import { QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
+import { onSettingsChange, settings } from './settings';
 import type { CarSample, CityEvent, GamePhase, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
 import { S } from './ui/strings';
@@ -93,17 +94,19 @@ bootProgress(0.1);
 // toggle) and cost a 4x buffer plus a resolve every frame at full resolution.
 // No depth buffer either: every scene render goes into post's targets, the canvas only gets full-screen passes.
 const renderer = new THREE.WebGLRenderer({ antialias: false, depth: false });
-const ladder = qualityLadder(window.devicePixelRatio, window.innerWidth * window.innerHeight);
-// ?q=<level> pins a ladder level (and the probe's ?pr= pins the resolution): both turn the adaptation off.
-const pinnedLevel = params.has('q') ? Math.min(Math.max(Number(params.get('q')) || 0, 0), ladder.levels.length - 1) : null;
-const ADAPTIVE = pinnedLevel === null && !params.has('pr');
-let qualityLevel = ladder.levels[pinnedLevel ?? ladder.start];
-renderer.setPixelRatio(qualityLevel.pixelRatio);
+const ladder = qualityLadder(window.devicePixelRatio);
+// ?q=<level> pins a ladder level, ?pr=<ratio> renders at exactly that pixel ratio (whatever the tier and the screen's
+// DPR): both turn the adaptation off.
+const pinnedLevel = params.has('q') ? Math.min(Math.max(Number(params.get('q')) || 0, 0), ladder.length - 1) : null;
+const pinnedPr = Number(params.get('pr')) || null;
+const ADAPTIVE = pinnedLevel === null && pinnedPr === null;
+let qualityLevel = ladder[pinnedLevel ?? 0];
+renderer.setPixelRatio(pinnedPr ?? qualityLevel.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 // Post runs several passes per frame; the debug overlay should count all of them.
 renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = QUALITY.softShadows ? THREE.PCFShadowMap : THREE.BasicShadowMap;
 document.body.appendChild(renderer.domElement);
 {
   // Hybrid laptops often run the browser on the integrated GPU; bug reports need to show which one it was.
@@ -273,10 +276,9 @@ function applyQuality(l: QualityLevel, index: number) {
   post.setMsaa(l.msaa);
   qualityLevel = l;
   if (PERF) console.log(`[perf] quality -> ${index} ${JSON.stringify(l)} at ${Math.round(performance.now())} ms`);
-  // A phone already at its lowest resolution can't also afford compositing the clip buffer.
-  if (MOBILE) clipWanted = index !== ladder.levels.length - 1;
 }
-const quality = createAdaptiveQuality(ladder.levels, pinnedLevel ?? ladder.start, applyQuality);
+const quality = createAdaptiveQuality(ladder, pinnedLevel ?? 0, settings.fpsCap, applyQuality);
+onSettingsChange(() => quality.setCap(settings.fpsCap));
 // Background, refocus and resize frames are throttled or stalled: they must never count as a slow GPU.
 const QUALITY_HOLD = 1.5; // s
 for (const ev of ['blur', 'focus', 'resize'] as const) addEventListener(ev, () => quality.hold(QUALITY_HOLD));
@@ -369,7 +371,7 @@ const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.
 createFullscreenButton(touchUi.corner);
 // Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
 // ?noclip turns it off (perf A/B reference).
-let clipWanted = !params.has('noclip') && !(MOBILE && quality.level === ladder.levels.length - 1);
+const clipWanted = !params.has('noclip');
 // The EN logo is the transparent one; the TR file has an opaque box.
 const clip = createClipRecorder(renderer.domElement, () => 'ui/brand/logo_en.png');
 const CLIP_PHASES: GamePhase[] = [...DRIVE_PHASES, 'paused'];
@@ -423,9 +425,9 @@ let lastTime: number | null = null;
 let clipSubFor: unknown = null;
 let clipSub: { who: string; text: string } | null = null;
 // Menus, pause and the title render at most this often: a full scene + post at 165 Hz behind a menu only heats
-// the GPU. Driving stays uncapped.
+// the GPU. Driving follows the player's fps cap (settings.fpsCap, 0 = uncapped).
 const MENU_FRAME_MS = 1000 / 30;
-let lastMenuFrame = 0;
+let lastPacedFrame = 0;
 let wasSimulating = false;
 const lastSafe = new THREE.Vector3();
 let accumulator = 0;
@@ -766,21 +768,21 @@ const warmStart = performance.now();
 await warmUpShaders();
 bootProgress(0.95);
 let booted = false;
-if (PERF) Object.assign(window, { __quality: { quality, ladder, warmMs: Math.round(performance.now() - warmStart), progsAfterWarm: renderer.info.programs?.length, readyAt: Math.round(performance.now()) } });
-if (PERF) console.log(`[perf] warmUpShaders ${Math.round(performance.now() - warmStart)} ms, programs ${renderer.info.programs?.length}, quality level ${quality.level}/${ladder.levels.length - 1}`);
+if (PERF) Object.assign(window, { __quality: { quality, ladder, tier: QUALITY, warmMs: Math.round(performance.now() - warmStart), progsAfterWarm: renderer.info.programs?.length, readyAt: Math.round(performance.now()) } });
+if (PERF) console.log(`[perf] warmUpShaders ${Math.round(performance.now() - warmStart)} ms, programs ${renderer.info.programs?.length}, quality level ${quality.level}/${ladder.length - 1}`);
 
 renderer.setAnimationLoop((time) => {
   // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
   if (game && touchUi.isPortrait()) game.shift.setPaused(true);
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !game || DRIVE_PHASES.includes(game.shift.state.phase);
-  // Skipped menu frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a
-  // 165 Hz display still lands on ~30 fps, not every 6th frame.
-  if (simulate) lastMenuFrame = time;
-  else if (booted) {
-    if (time - lastMenuFrame < MENU_FRAME_MS - 1) return;
-    lastMenuFrame = Math.max(lastMenuFrame + MENU_FRAME_MS, time - MENU_FRAME_MS);
-  }
+  // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
+  // display still lands on ~30 (or ~60) fps, not every 6th frame. The 1 ms slack keeps a 60 Hz display at 60.
+  const frameMs = !booted ? 0 : !simulate ? MENU_FRAME_MS : settings.fpsCap ? 1000 / settings.fpsCap : 0;
+  if (frameMs) {
+    if (time - lastPacedFrame < frameMs - 1) return;
+    lastPacedFrame = Math.max(lastPacedFrame + frameMs, time - frameMs);
+  } else lastPacedFrame = time;
   // The first frames after a menu (or the boot) carry its hitches.
   if (simulate && !wasSimulating) quality.hold(QUALITY_HOLD);
   wasSimulating = simulate;
