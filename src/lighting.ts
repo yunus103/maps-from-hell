@@ -13,6 +13,19 @@ THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begi
   'RE_Direct( directLight,',
   'if ( directLight.visible ) RE_Direct( directLight,',
 );
+// And out of a lamp's range nothing else of the spot is needed either: its distance falloff is exactly zero there, so
+// return before the normalize and cone maths. Same image (max 1/255 rounding); night ~1.2 ms GPU less at 1440p on an
+// iGPU, where most pixels are out of reach of all 16 lamps.
+const SPOT_INFO = 'vec3 lVector = spotLight.position - geometryPosition;';
+THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replace(
+  SPOT_INFO,
+  `${SPOT_INFO}
+		if ( spotLight.distance > 0.0 && dot( lVector, lVector ) >= spotLight.distance * spotLight.distance ) {
+			light.color = vec3( 0.0 );
+			light.visible = false;
+			return;
+		}`,
+);
 // Half size of the sun's shadow box: wide enough that the street's building shadows reach well past the car.
 const SHADOW_EXTENT = QUALITY.shadowExtent;
 // The shadow box sits ahead of the car, where the chase camera looks; not so far ahead that its rear edge (shade
@@ -374,14 +387,22 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     for (const hook of lightHooks) hook(p, sunDir);
   }
 
+  // Shift clock of the last setTimeOfDay apply. A step of TIME_STEP (~0.05 s of an 8-minute shift) turns the sun by
+  // at most ~0.05° (shadow edges move less than one shadow-map texel) and colours by under 1/255, so the clock only
+  // re-runs apply() and its hooks every few frames instead of every frame.
+  const TIME_STEP = 1e-4;
+  let appliedT = NaN;
   function setPreset(name: string) {
     Object.assign(lightParams, PRESETS[name]);
+    appliedT = NaN;
     apply();
   }
 
-  // Blends between the time-of-day keyframes; cheap enough to call every frame.
+  // Blends between the time-of-day keyframes.
   function setTimeOfDay(t01: number) {
     const t = Math.min(Math.max(t01, 0), 1);
+    if (Math.abs(t - appliedT) < TIME_STEP) return;
+    appliedT = t;
     let k = 0;
     while (k < TIME_KEYS.length - 2 && t > TIME_KEYS[k + 1].t) k++;
     const [a, b] = [TIME_KEYS[k], TIME_KEYS[k + 1]];

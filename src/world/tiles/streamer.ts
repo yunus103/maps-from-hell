@@ -1,4 +1,5 @@
 import type { TileKey, TileManifest } from './tileTypes';
+import { hyp } from '../../hyp';
 
 // Keeps the streamed city's tiles loaded around a focus (the car): a render ring that reaches past the fog, pushed
 // ahead along the velocity, and a smaller collider ring that grows with speed. Tiles leave a ring only past its
@@ -116,7 +117,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   const byDistance = (a: State<D>, b: State<D>) => a.d - b.d;
 
   const dist = (s: State<D>, x: number, z: number) =>
-    Math.hypot(Math.max(s.minX - x, 0, x - s.maxX), Math.max(s.minZ - z, 0, z - s.maxZ));
+    hyp(Math.max(s.minX - x, 0, x - s.maxX), Math.max(s.minZ - z, 0, z - s.maxZ));
 
   // Wanted / kept flags for every tile near the focus or already active.
   let ex = 0, ez = 0, ax = 0, az = 0, cx = 0, cz = 0;
@@ -138,7 +139,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   function evaluate(x: number, z: number, vx: number, vz: number) {
     rs = rings();
     stamp++;
-    const sp = Math.hypot(vx, vz);
+    const sp = hyp(vx, vz);
     const ahead = Math.min(sp * rs.ahead, MAX_AHEAD);
     const colAhead = Math.min(sp * rs.colAhead, MAX_AHEAD);
     const ux = sp > 0 ? vx / sp : 0;

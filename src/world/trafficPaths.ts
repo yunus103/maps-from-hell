@@ -1,5 +1,6 @@
 import type { RoadEdge, RoadGraph, SpeedClass } from '../game/types';
 import { exitDir, setback } from './roadGraph';
+import { hyp } from '../hyp';
 
 // Pure lane geometry, junction paths and routing for the ambient traffic (no three.js / Rapier, so the headless
 // tools/trafficSim.ts can run it). A lane is (edge, dir): dir +1 = a→b. `s` is metres from the lane's start node
@@ -48,7 +49,7 @@ export function createLanes(graph: RoadGraph) {
     const t = new Float64Array(e.pts.length * 2);
     for (let i = 0; i < e.pts.length; i++) {
       const [p, q] = [e.pts[Math.max(i - 1, 0)], e.pts[Math.min(i + 1, e.pts.length - 1)]];
-      const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+      const l = hyp(q[0] - p[0], q[2] - p[2]) || 1;
       t[i * 2] = (q[0] - p[0]) / l;
       t[i * 2 + 1] = (q[2] - p[2]) / l;
     }
@@ -67,10 +68,10 @@ export function createLanes(graph: RoadGraph) {
     const T = vtan[e.id];
     let tx = T[i * 2 - 2] + (T[i * 2] - T[i * 2 - 2]) * k;
     let tz = T[i * 2 - 1] + (T[i * 2 + 1] - T[i * 2 - 1]) * k;
-    const l = Math.hypot(tx, tz) || 1;
+    const l = hyp(tx, tz) || 1;
     tx /= l;
     tz /= l;
-    const [p, q] = [pts[i - 1], pts[i]];
+    const p = pts[i - 1], q = pts[i];
     const left = -dir * off; // left of a→b is (tz, −tx)
     pt.x = p[0] + (q[0] - p[0]) * k + tz * left;
     pt.y = p[1] + (q[1] - p[1]) * k;
@@ -96,7 +97,7 @@ export function createLanes(graph: RoadGraph) {
     const { pts, tan } = b;
     const n = pts.length / 3;
     const cum = [0];
-    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]));
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + hyp(pts[i * 3] - pts[i * 3 - 3], pts[i * 3 + 2] - pts[i * 3 - 1]));
     // Turning angle between neighbouring tangents over the arc between them.
     const curv: number[] = [];
     for (let i = 0; i < n; i++) {
@@ -111,7 +112,7 @@ export function createLanes(graph: RoadGraph) {
   }
 
   function push(b: Builder, x: number, y: number, z: number, dx: number, dz: number) {
-    const l = Math.hypot(dx, dz) || 1;
+    const l = hyp(dx, dz) || 1;
     b.pts.push(x, y, z);
     b.tan.push(dx / l, dz / l);
   }
@@ -120,7 +121,7 @@ export function createLanes(graph: RoadGraph) {
   // lines meet ahead, a circular-arc fit through the corner; otherwise sized from the chord and the turn angle.
   function handles(x0: number, z0: number, ux: number, uz: number, x3: number, z3: number, vx: number, vz: number): [number, number] {
     const [dx, dz] = [x3 - x0, z3 - z0];
-    const chord = Math.hypot(dx, dz);
+    const chord = hyp(dx, dz);
     const phi = Math.acos(Math.min(Math.max(ux * vx + uz * vz, -1), 1));
     const cross = ux * vz - uz * vx;
     if (Math.abs(cross) > 0.05 && phi > 0.05) {
@@ -144,7 +145,7 @@ export function createLanes(graph: RoadGraph) {
   ) {
     const [h0, h3] = hs;
     const [x1, z1, x2, z2] = [x0 + ux * h0, z0 + uz * h0, x3 - vx * h3, z3 - vz * h3];
-    const est = Math.hypot(x1 - x0, z1 - z0) + Math.hypot(x2 - x1, z2 - z1) + Math.hypot(x3 - x2, z3 - z2);
+    const est = hyp(x1 - x0, z1 - z0) + hyp(x2 - x1, z2 - z1) + hyp(x3 - x2, z3 - z2);
     const n = Math.max(2, Math.ceil(est / SAMPLE));
     for (let i = skip ? 1 : 0; i <= n; i++) {
       const u = i / n;
@@ -252,7 +253,7 @@ export function createLanes(graph: RoadGraph) {
       const b: Builder = { pts: [], tan: [] };
       // Long handles: it pulls away along its own heading and lines up well before the lane, like a driver would.
       const [h0, h3] = handles(x, z, hx, hz, q.x, q.z, q.dx, q.dz);
-      const chord = Math.hypot(q.x - x, q.z - z);
+      const chord = hyp(q.x - x, q.z - z);
       bezier(b, x, y, z, hx, hz, q.x, q.y, q.z, q.dx, q.dz, false, [Math.max(h0, chord * 0.5), Math.max(h3, chord * 0.5)]);
       p = finish('rejoin', -1, b, 0, endS);
       if (Math.max(...p.curv) < REJOIN_CURV || into >= 4 * REJOIN_INTO || endS >= sEnd(e, dir)) break;
@@ -268,10 +269,10 @@ export function createLanes(graph: RoadGraph) {
     let c = conflicts.get(key);
     if (c !== undefined) return c;
     c = false;
-    const [p, q] = [a.pts, b.pts];
+    const p = a.pts, q = b.pts;
     for (let i = 0; i < p.length && !c; i += 3) {
       for (let j = 0; j < q.length; j += 3) {
-        if (Math.abs(p[i] - q[j]) < CONFLICT_D && Math.hypot(p[i] - q[j], p[i + 2] - q[j + 2]) < CONFLICT_D) {
+        if (Math.abs(p[i] - q[j]) < CONFLICT_D && hyp(p[i] - q[j], p[i + 2] - q[j + 2]) < CONFLICT_D) {
           c = true;
           break;
         }
@@ -288,14 +289,14 @@ export function createLanes(graph: RoadGraph) {
     while (i < cum.length - 1 && cum[i] < d) i++;
     const seg = cum[i] - cum[i - 1];
     const k = seg > 0 ? Math.min(Math.max((d - cum[i - 1]) / seg, 0), 1) : 0;
-    const [a, b] = [(i - 1) * 3, i * 3];
+    const a = (i - 1) * 3, b = i * 3;
     pt.x = pts[a] + (pts[b] - pts[a]) * k;
     pt.y = pts[a + 1] + (pts[b + 1] - pts[a + 1]) * k;
     pt.z = pts[a + 2] + (pts[b + 2] - pts[a + 2]) * k;
     const t = p.tan;
     const tx = t[i * 2 - 2] + (t[i * 2] - t[i * 2 - 2]) * k;
     const tz = t[i * 2 - 1] + (t[i * 2 + 1] - t[i * 2 - 1]) * k;
-    const l = Math.hypot(tx, tz) || 1;
+    const l = hyp(tx, tz) || 1;
     pt.dx = tx / l;
     pt.dz = tz / l;
     return pt;
@@ -311,7 +312,7 @@ export function createLanes(graph: RoadGraph) {
       const l2 = dx * dx + dz * dz;
       const u = l2 > 0 ? Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1) : 0;
       const [rx, rz] = [x - p[0] - dx * u, z - p[2] - dz * u];
-      const d = Math.hypot(rx, rz);
+      const d = hyp(rx, rz);
       if (d < proj.d) {
         const l = Math.sqrt(l2) || 1;
         proj.d = d;

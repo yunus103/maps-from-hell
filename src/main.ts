@@ -40,7 +40,7 @@ import { createDriftMeter } from './ui/driftMeter';
 import { createPassengerCard } from './ui/passengerCard';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
 import { breakSfx, createJuice } from './fx/juice';
-import { AGENT_GROUPS, trafficModelsReady } from './world/agentMesh';
+import { AGENT_GROUPS, batchedDepth, trafficModelsReady } from './world/agentMesh';
 import { pendingPedMeshes } from './world/pedRig';
 import { hornDown, hornUp, playSfx, preloadSfx } from './sfx';
 import { shareCard, type ShareMark } from './share/card';
@@ -106,6 +106,17 @@ renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.appendChild(renderer.domElement);
+{
+  // Hybrid laptops often run the browser on the integrated GPU; bug reports need to show which one it was.
+  // Chrome masks RENDERER and needs the debug extension; Firefox returns the real (sanitised) string directly.
+  const gl = renderer.getContext();
+  let gpu = String(gl.getParameter(gl.RENDERER));
+  if (/webkit|mozilla/i.test(gpu)) {
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    if (ext) gpu = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL));
+  }
+  console.info(`[gpu] ${gpu}`);
+}
 
 const scene = new THREE.Scene();
 
@@ -169,7 +180,10 @@ const chase = createChaseCamera(camera, (from, to, radius, agents) => {
 const CUTOUT_TYPES = new Set(['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshLambertMaterial', 'MeshPhongMaterial', 'MeshToonMaterial', 'MeshBasicMaterial', 'MeshMatcapMaterial']);
 {
   const carMats = new Set<THREE.Material>();
-  car.model.group.traverse((o) => (o as THREE.Mesh).material && carMats.add((o as THREE.Mesh).material as THREE.Material));
+  car.model.group.traverse((o) => {
+    const mat = (o as THREE.Mesh).material;
+    for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) carMats.add(m);
+  });
   const cityMats = new Set<THREE.Material>();
   scene.traverse((o) => {
     const mat = (o as THREE.Mesh).material;
@@ -264,6 +278,10 @@ function applyQuality(l: QualityLevel, index: number) {
   if (MOBILE) clipWanted = index !== ladder.levels.length - 1;
 }
 const quality = createAdaptiveQuality(ladder.levels, pinnedLevel ?? ladder.start, applyQuality);
+// Background, refocus and resize frames are throttled or stalled: they must never count as a slow GPU.
+const QUALITY_HOLD = 1.5; // s
+for (const ev of ['blur', 'focus', 'resize'] as const) addEventListener(ev, () => quality.hold(QUALITY_HOLD));
+document.addEventListener('visibilitychange', () => quality.hold(QUALITY_HOLD));
 
 // What the share card needs beyond the shift summary, collected from events since the last layout reroll.
 const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
@@ -351,7 +369,8 @@ addEventListener('blur', () => honk(false));
 const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
 createFullscreenButton(touchUi.corner);
 // Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
-let clipWanted = !(MOBILE && quality.level === ladder.levels.length - 1);
+// ?noclip turns it off (perf A/B reference).
+let clipWanted = !params.has('noclip') && !(MOBILE && quality.level === ladder.levels.length - 1);
 // The EN logo is the transparent one; the TR file has an opaque box.
 const clip = createClipRecorder(renderer.domElement, () => 'ui/brand/logo_en.png');
 const CLIP_PHASES: GamePhase[] = [...DRIVE_PHASES, 'paused'];
@@ -378,7 +397,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
 });
 
-if (DEV) Object.assign(window, { __mfh: { game, car, renderer, graph, lighting, post, scene, camera, controls } });
+if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls } });
 
 const fwd = new THREE.Vector3();
 function sampleCar(impact: number): CarSample {
@@ -401,6 +420,14 @@ function sampleCar(impact: number): CarSample {
 }
 
 let lastTime: number | null = null;
+// The clip's subtitle, rebuilt only when the voice line changes (not a regex + object every frame).
+let clipSubFor: unknown = null;
+let clipSub: { who: string; text: string } | null = null;
+// Menus, pause and the title render at most this often: a full scene + post at 165 Hz behind a menu only heats
+// the GPU. Driving stays uncapped.
+const MENU_FRAME_MS = 1000 / 30;
+let lastMenuFrame = 0;
+let wasSimulating = false;
 const lastSafe = new THREE.Vector3();
 let accumulator = 0;
 let clockLit = false; // lightParams currently come from the shift clock, not the preset
@@ -695,6 +722,12 @@ async function warmUpShaders() {
       await Promise.allSettled(batch);
       if (cancelled) return;
     }
+    // See agentMesh's batchedDepth: the city's batched casters share it too (alpha-tested ones get their own anyway).
+    scene.traverse((o) => {
+      const b = o as THREE.BatchedMesh;
+      const m = b.material as THREE.MeshStandardMaterial;
+      if (b.isBatchedMesh && b.castShadow && !b.customDepthMaterial && !(m.alphaTest > 0 && (m.map || m.alphaMap)) && !m.displacementMap) b.customDepthMaterial = batchedDepth;
+    });
     scene.traverse((o) => {
       saved.push([o, o.visible, o.frustumCulled]);
       o.visible = true;
@@ -738,14 +771,24 @@ if (PERF) Object.assign(window, { __quality: { quality, ladder, warmMs: Math.rou
 if (PERF) console.log(`[perf] warmUpShaders ${Math.round(performance.now() - warmStart)} ms, programs ${renderer.info.programs?.length}, quality level ${quality.level}/${ladder.levels.length - 1}`);
 
 renderer.setAnimationLoop((time) => {
+  // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
+  if (game && touchUi.isPortrait()) game.shift.setPaused(true);
+  // Menus and pause freeze the car: no physics steps, no reset.
+  const simulate = !game || DRIVE_PHASES.includes(game.shift.state.phase);
+  // Skipped menu frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a
+  // 165 Hz display still lands on ~30 fps, not every 6th frame.
+  if (simulate) lastMenuFrame = time;
+  else if (booted) {
+    if (time - lastMenuFrame < MENU_FRAME_MS - 1) return;
+    lastMenuFrame = Math.max(lastMenuFrame + MENU_FRAME_MS, time - MENU_FRAME_MS);
+  }
+  // The first frames after a menu (or the boot) carry its hitches.
+  if (simulate && !wasSimulating) quality.hold(QUALITY_HOLD);
+  wasSimulating = simulate;
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
 
-  // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
-  if (game && touchUi.isPortrait()) game.shift.setPaused(true);
   const input = readInput(dt);
-  // Menus and pause freeze the car: no physics steps, no reset.
-  const simulate = !game || DRIVE_PHASES.includes(game.shift.state.phase);
   touchUi.setVisible(simulate);
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
   if (simulate && (input.reset || car.needsReset())) resetToRoad();
@@ -815,8 +858,12 @@ renderer.setAnimationLoop((time) => {
   }
   const phase = game?.shift.state.phase;
   clip.setEnabled(clipWanted && (simulate || phase === 'paused'));
-  const sub = game?.voice.current();
-  clip.frame(time, sub ? { who: sub.speaker?.label ?? 'YOLDAŞ', text: sub.text.replace(/\*/g, '') } : null);
+  const sub = game?.voice.current() ?? null;
+  if (sub !== clipSubFor) {
+    clipSubFor = sub;
+    clipSub = sub ? { who: sub.speaker?.label ?? 'YOLDAŞ', text: sub.text.replace(/\*/g, '') } : null;
+  }
+  clip.frame(time, clipSub, phase === 'paused');
 
   if (!devVisible) return;
   const s = car.stats;

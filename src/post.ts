@@ -45,6 +45,21 @@ class SplitToneEffect extends Effect {
   }
 }
 
+// n8ao 2.0.1 composites into a full-res target of its own and then copies that into the composer's buffer: a
+// full-res float read and write that only moves pixels. Composite straight into the composer's buffer instead
+// (bit-identical output). The pass is never the last one, so its copy to the screen is never needed.
+type AoInternals = { outputTargetInternal: THREE.WebGLRenderTarget; copyQuad: { render(renderer: THREE.WebGLRenderer): void } };
+function compositeInPlace(ao: N8AOPostPass) {
+  const pass = ao as unknown as AoInternals;
+  pass.outputTargetInternal.dispose();
+  pass.copyQuad.render = () => {};
+  const render = ao.render.bind(ao);
+  ao.render = (renderer, inputBuffer, outputBuffer, deltaTime, stencilTest) => {
+    pass.outputTargetInternal = outputBuffer!;
+    render(renderer, inputBuffer, outputBuffer, deltaTime, stencilTest);
+  };
+}
+
 export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   // MSAA on the scene render: SMAA alone can't hold thin wires, railings and the roof rack together.
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: QUALITY.msaa });
@@ -66,6 +81,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     // Auto-detect turns this on for the lamp-glow sprites, which costs two extra full scene renders per frame
     // (and block.ts's facade-tile hook re-shows facades inside them). The sprites don't need AO handling.
     ao.autoDetectTransparency = false;
+    compositeInPlace(ao);
   }
 
   const bloom = new BloomEffect({ mipmapBlur: true });
@@ -85,7 +101,9 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       contrast,
       splitTone,
       vignette,
-      new SMAAEffect({ preset: MOBILE ? SMAAPreset.LOW : SMAAPreset.HIGH }),
+      // MEDIUM, not HIGH: on top of MSAA the two differ by ~0.05/255 on average, invisible in 1:1 crops of wires,
+      // railings and the roof rack; HIGH's longer edge searches cost ~0.4 ms more on an iGPU at 1440p.
+      new SMAAEffect({ preset: MOBILE ? SMAAPreset.LOW : SMAAPreset.MEDIUM }),
     ),
   );
 

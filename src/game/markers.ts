@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splitTwoSided, twoSidedPair } from '../twoSided';
 import type { Markers, Place, TargetKind } from './types';
 
 // Order target: a painted ground decal with ripples (≈ the shift zone), a floating map pin wearing the HUD icon,
@@ -173,6 +174,7 @@ export function createMarkers(scene: THREE.Scene, camera: THREE.Camera): Markers
   const beamGeo = new THREE.PlaneGeometry(BEAM_WIDTH, BEAM_HEIGHT);
   beamGeo.translate(0, BEAM_HEIGHT / 2, 0);
   const beam = new THREE.Mesh(beamGeo, beamMat);
+  splitTwoSided(beam, twoSidedPair(beamMat)); // the halves share beamMat's uniforms
 
   const pin = new THREE.Group();
   const pinMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, fog: false });

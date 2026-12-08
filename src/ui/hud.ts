@@ -41,6 +41,8 @@ const mmss = (sec: number) => {
   const t = Math.max(0, Math.round(sec));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+const pct = (n: number) => `${n}%`;
+const multLabel = (m: number) => `×${m.toFixed(1).replace(/\.0$/, '')}`;
 const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
 
 // ---------- HUD ----------
@@ -273,6 +275,13 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       e.textContent = s;
     }
   }
+  // Numeric fields: compare the number and build the string only when it changed (not a new string every frame).
+  function setNum(e: HTMLElement, v: number, fmt: (v: number) => string) {
+    if (last.get(e) !== v) {
+      last.set(e, v);
+      e.textContent = fmt(v);
+    }
+  }
   function setFrac(e: HTMLElement, f: number) {
     const v = Math.round(Math.max(0, Math.min(1, f)) * 200) / 200; // 0.5 % steps
     if (last.get(e) !== v) {
@@ -328,7 +337,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
 
   function updateStatus(s: ShiftState) {
     setText(clockText, s.clockText);
-    setText(moneyText, money(s.money));
+    setNum(moneyText, Math.round(s.money), money);
     setText(ratingText, s.rating.toFixed(1));
     for (let i = 0; i < 5; i++) {
       const state = s.rating >= i + 0.75 ? 'full' : s.rating >= i + 0.25 ? 'half' : 'empty';
@@ -340,7 +349,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       }
     }
     setFrac(healthFill, s.health / 100);
-    setText(healthText, `${Math.max(0, Math.round(s.health))}%`);
+    setNum(healthText, Math.max(0, Math.round(s.health)), pct);
     setClass(healthChip, 'warn', s.health < 40);
     setClass(ratingChip, 'warn', s.rating < RATING_WARN);
   }
@@ -369,10 +378,10 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     setClass(legDrop, 'active', o.phase === 'toDropoff');
 
     const r = o.elapsed / Math.max(1, offer.expectedTime);
-    setText(tipText, money(Math.max(0, o.tipNow * s.multiplier * s.mods.tipMul + o.tipBonus)));
+    setNum(tipText, Math.round(Math.max(0, o.tipNow * s.multiplier * s.mods.tipMul + o.tipBonus)), money);
     setFrac(tipFill, offer.tipMax > 0 ? o.tipNow / offer.tipMax : 0);
     setClass(tipBox, 'danger', r > 1.5);
-    setText(multText, `×${s.multiplier.toFixed(1).replace(/\.0$/, '')}`);
+    setNum(multText, s.multiplier, multLabel);
     setClass(multBox, 'hot', s.multiplier >= 3);
     if (offer.package === 'fragile' || offer.package === 'heavy' || offer.package === 'passenger') {
       setFrac(pkgFill, o.packageHealth / 100);
@@ -449,7 +458,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       setRich(subText, v.subtitle.text);
     }
 
-    setText(speedVal, String(Math.round(v.speedKmh)));
+    setNum(speedVal, Math.round(v.speedKmh), String);
 
     if (ph === 'ftue') {
       if (!hintDone && (v.speedKmh > HINT_HIDE_KMH || performance.now() - ftueStart > HINT_MS)) hintDone = true;

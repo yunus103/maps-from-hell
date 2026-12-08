@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { QUALITY } from '../quality';
 import { AGENT_GROUPS, SEDAN, createInstanced, sedanGeometry } from './agentMesh';
 import { setback, type WorldGraph } from './roadGraph';
+import { hyp } from '../hyp';
 
 // Static cars along the curbs: one InstancedMesh, fixed colliders the player can hit (camera ignores them).
 
@@ -54,8 +55,8 @@ export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: Wor
     if (graph.map.traps.some((t) => t.edge === e.id && Math.abs(sA - t.t * e.length) < BLOCKER_CLEAR)) continue;
     const slot: Slot = { edge: e.id, side, sA, color };
     const p = pos(slot);
-    if (graph.places.some((pl) => Math.hypot(pl.x - p.x, pl.z - p.z) < PLACE_CLEAR)) continue;
-    if (spots.some((sp) => Math.hypot(sp.x - p.x, sp.z - p.z) < SPAWN_CLEAR)) continue;
+    if (graph.places.some((pl) => hyp(pl.x - p.x, pl.z - p.z) < PLACE_CLEAR)) continue;
+    if (spots.some((sp) => hyp(sp.x - p.x, sp.z - p.z) < SPAWN_CLEAR)) continue;
     if (slots.some((o) => o.edge === e.id && o.side === side && Math.abs(o.sA - sA) < GAP)) continue;
     slots.push(slot);
   }

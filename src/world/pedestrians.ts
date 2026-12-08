@@ -7,6 +7,7 @@ import { dressingFromLayout, type PedDressing } from './pedCast';
 import { createCartMesh, createPedCrowd, pendingPedMeshes, pickLook, type PedPose } from './pedRig';
 import { LEGACY, type WorldGraph } from './roadGraph';
 import { mapPlacements } from './tiles/tileData';
+import { hyp } from '../hyp';
 
 // Istanbul pedestrians: pedBrain.ts decides everything (goals, routes, crossings, reactions, who exists where),
 // pedRig.ts draws them (GPU-skinned instancing). This module feeds the brain the camera view, the player and the
@@ -148,7 +149,7 @@ export function createPedestrians(
         // Nothing drains these yet (drainBarks has no caller): keep only the latest instead of growing forever.
         if (barks.length >= MAX_BARKS) barks.shift();
         barks.push(b);
-        const near = Math.hypot(b.x - car.x, b.z - car.z) < SFX_RANGE;
+        const near = hyp(b.x - car.x, b.z - car.z) < SFX_RANGE;
         if (!near) continue;
         if (b.kind === 'scream') playSfx('bonk');
         else if (b.kind === 'hey' || b.kind === 'fist' || b.kind === 'grumble' || b.kind === 'stop') playSfx('ped_hey', b.kind === 'hey' ? 1 : 0.7);

@@ -2,6 +2,7 @@ import type { CarSample, CityEvent, DistrictId, RoadGraph } from '../game/types'
 import type { MapData } from './mapData';
 import { BAND, WALK_OFF, createPedNav, type Leg, type PedNav, type Side, type Spot } from './pedNav';
 import { CLIP_SPEED, KID_SCALE, type Archetype, type Clip, type PedDressing } from './pedCast';
+import { hyp } from '../hyp';
 
 // Pedestrian logic without rendering (pedestrians.ts draws it, tools/pedSim.ts runs it headless). Design notes:
 // scratchpad ped_design.md. Every ped has a goal (shop, door, bus stop, stall, simit cart queue, chat group, home)
@@ -256,7 +257,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
         const s = r0 + (r1 - r0) * (n ? 0.62 : 0.4);
         if (traps.has(id) || placeNear(id, s, side, 9)) continue;
         const q = nav.at(id, s, 0);
-        if (carts.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 60)) continue;
+        if (carts.some((c) => hyp(c.x - q.x, c.z - q.z) < 60)) continue;
         addCart(id, side, s, 0.55);
         n++;
       }
@@ -271,7 +272,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   if (dressing) {
     for (const st of dressing.stools) {
       let best: { x: number; z: number } | null = null;
-      for (const t of dressing.tables) if (Math.abs(t.x - st.x) < 1.2 && Math.abs(t.z - st.z) < 1.2 && (!best || Math.hypot(t.x - st.x, t.z - st.z) < Math.hypot(best.x - st.x, best.z - st.z))) best = t;
+      for (const t of dressing.tables) if (Math.abs(t.x - st.x) < 1.2 && Math.abs(t.z - st.z) < 1.2 && (!best || hyp(t.x - st.x, t.z - st.z) < hyp(best.x - st.x, best.z - st.z))) best = t;
       if (!best) continue;
       const yaw = Math.atan2(best.x - st.x, best.z - st.z);
       const w = nav.sidewalkOf(st.x, st.z);
@@ -280,11 +281,11 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       else if (!w && graph.locate(st.x, st.z).kind === 'off') plazaSeats.push({ x: st.x + Math.sin(yaw) * SIT_FWD, y: st.y, z: st.z + Math.cos(yaw) * SIT_FWD, yaw, tx: best.x, tz: best.z, taken: -1 });
     }
     for (const c of dressing.counters) {
-      const near = plazaSeats.filter((st) => Math.hypot(st.x - c.x, st.z - c.z) < WAITER_R);
+      const near = plazaSeats.filter((st) => hyp(st.x - c.x, st.z - c.z) < WAITER_R);
       if (near.length < 4) continue;
       // stand on the terrace side of the counter
       const mx = near.reduce((a, st) => a + st.x, 0) / near.length, mz = near.reduce((a, st) => a + st.z, 0) / near.length;
-      const d = Math.hypot(mx - c.x, mz - c.z) || 1;
+      const d = hyp(mx - c.x, mz - c.z) || 1;
       counters.push({ x: c.x + ((mx - c.x) / d) * 0.9, y: c.y, z: c.z + ((mz - c.z) / d) * 0.9, waiter: -1 });
     }
     for (const sh of dressing.shops) {
@@ -388,7 +389,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       const s = r0 + 1 + rand() * (r1 - r0 - 2);
       const side: Side = rand() < 0.5 ? 1 : -1;
       const q = nav.at(id, s, 0);
-      const d = Math.hypot(q.x - fromX, q.z - fromZ);
+      const d = hyp(q.x - fromX, q.z - fromZ);
       if (d >= minD && d <= maxD) return { edge: id, side, s };
     }
     return null;
@@ -410,7 +411,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       const [r0, r1] = nav.sRange(id);
       if (r1 - r0 < 4) continue;
       const q = nav.at(id, (r0 + r1) / 2, 0);
-      if (Math.hypot(q.x - px, q.z - pz) - (r1 - r0) / 2 < SPAWN_MAX + 30) {
+      if (hyp(q.x - px, q.z - pz) - (r1 - r0) / 2 < SPAWN_MAX + 30) {
         nearIds.push(id);
         nearW.push((sum += (r1 - r0) * DISTRICT_W[edges[id].district] * draw[id]));
       }
@@ -418,7 +419,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   }
   function bubbleSpot(minD: number): Spot | null {
     if (!nearIds.length) return null;
-    const sp = Math.hypot(player.vx, player.vz);
+    const sp = hyp(player.vx, player.vz);
     const sum = nearW[nearW.length - 1];
     for (let k = 0; k < 14; k++) {
       const r = rand() * sum;
@@ -435,7 +436,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       const q = nav.at(id, s, 0);
       const dx = q.x - px;
       const dz = q.z - pz;
-      const d = Math.hypot(dx, dz);
+      const d = hyp(dx, dz);
       if (d < minD || d > SPAWN_MAX) continue;
       // Driving: mostly fill ahead, where the player is about to look; behind is left to thin out.
       if (sp > AHEAD_MIN_SPEED && (dx * player.vx + dz * player.vz) / (d * sp) < -0.2 && rand() < 0.8) continue;
@@ -445,7 +446,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   }
   const inRange = (sp: Spot, p: Ped, lo: number, hi: number) => {
     const q = nav.at(sp.edge, sp.s, 0);
-    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    const d = hyp(q.x - p.x, q.z - p.z);
     return d >= lo && d <= hi && nav.ok[sp.edge];
   };
 
@@ -842,8 +843,8 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     const r = R + c.halfL + 0.6;
     if (Math.abs(l) > edges[e].width / 2 + 3) {
       // Not on this street (yet): a car turning in from the junction still counts while it closes in on us.
-      const d = Math.hypot(dx, dz);
-      const sp = Math.hypot(c.vx, c.vz);
+      const d = hyp(dx, dz);
+      const sp = hyp(c.vx, c.vz);
       const closing = -(dx * c.vx + dz * c.vz) / (d || 1);
       if (d > TURN_IN_R || sp < 0.3 || closing < 0.3 * sp) return false;
       out[0] = Math.max(0, (d - r) / sp);
@@ -869,22 +870,30 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     return true;
   }
   const win = [0, 0, 0, 0];
-  const playerCar = () => ({ x: player.x, z: player.z, vx: player.vx, vz: player.vz, halfL: 2.25 });
+  const playerCar = { x: 0, z: 0, vx: 0, vz: 0, halfL: 2.25 };
+  // Reused result (no closure or object per waiting ped per frame): read it before the next gapOk call.
+  const gap = { ok: false, trusting: false };
+  function gapCheck(c: { x: number; z: number; vx: number; vz: number; halfL: number }, decel: number, e: number, s: number, need: number, brakeTrust: boolean) {
+    if (!carWindow(c, e, s, CROSS_HALF, win)) return true;
+    if (win[0] > need) return true;
+    if (brakeTrust && win[0] > 0.8 && win[3] > 1 && (win[3] * win[3]) / (2 * decel) < win[2] - 2) {
+      gap.trusting = true;
+      return true;
+    }
+    return false;
+  }
   // Can a ped who needs `need` seconds go now? brakeTrust: also if every car still has room to stop.
-  function gapOk(e: number, s: number, need: number, brakeTrust: boolean): { ok: boolean; trusting: boolean } {
-    let trusting = false;
-    const check = (c: { x: number; z: number; vx: number; vz: number; halfL: number }, decel: number) => {
-      if (!carWindow(c, e, s, CROSS_HALF, win)) return true;
-      if (win[0] > need) return true;
-      if (brakeTrust && win[0] > 0.8 && win[3] > 1 && (win[3] * win[3]) / (2 * decel) < win[2] - 2) {
-        trusting = true;
-        return true;
-      }
-      return false;
-    };
-    if (!check(playerCar(), PLAYER_DECEL)) return { ok: false, trusting };
-    for (const c of ai) if (!check(c, AI_DECEL)) return { ok: false, trusting };
-    return { ok: true, trusting };
+  function gapOk(e: number, s: number, need: number, brakeTrust: boolean): { readonly ok: boolean; readonly trusting: boolean } {
+    gap.trusting = false;
+    gap.ok = false;
+    playerCar.x = player.x;
+    playerCar.z = player.z;
+    playerCar.vx = player.vx;
+    playerCar.vz = player.vz;
+    if (!gapCheck(playerCar, PLAYER_DECEL, e, s, need, brakeTrust)) return gap;
+    for (const c of ai) if (!gapCheck(c, AI_DECEL, e, s, need, brakeTrust)) return gap;
+    gap.ok = true;
+    return gap;
   }
 
   // ---------- reactions ----------
@@ -895,10 +904,15 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     const l = p.legs[p.li];
     return p.mode === 'nav' && l?.kind === 'cross' && p.crossState === 2 ? l : null;
   };
-  function offAt(p: Ped, x: number, z: number) {
+  // Reused result: read it before the next offAt call.
+  const offOut = { off: 0, s: 0, lat: 0 };
+  function offAt(p: Ped, x: number, z: number): Readonly<typeof offOut> {
     const edge = crossingLeg(p)?.edge ?? p.edge;
     const pr = nav.project(edge, x, z);
-    return { off: pr.lat * p.side - edges[edge].width / 2, s: pr.s, lat: pr.lat };
+    offOut.off = pr.lat * p.side - edges[edge].width / 2;
+    offOut.s = pr.s;
+    offOut.lat = pr.lat;
+    return offOut;
   }
   // Pull a target point back inside [−ROAD_MAX, SIDEWALK_MAX] off the ped's curb. Past either end of the street
   // (a junction, a corner leg) there is no sidewalk line to clamp to: projecting there snapped people metres away.
@@ -918,7 +932,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   // Offset target (x, z) for a reaction, never further than `max` from where the ped stands.
   function reachTo(p: Ped, x: number, z: number, max: number) {
     const dx = x - p.x, dz = z - p.z;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     const k = d > max ? max / d : 1;
     p.toX = p.ox + dx * k;
     p.toZ = p.oz + dz * k;
@@ -934,7 +948,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
 
   // Escape from the line the car drives along: perpendicular, to whichever side clears it best (staying legal).
   function escape(p: Ped, cx: number, cz: number, vx: number, vz: number, halfW: number, need: number): [number, number] {
-    const sp = Math.hypot(vx, vz) || 1;
+    const sp = hyp(vx, vz) || 1;
     const hx = vx / sp, hz = vz / sp;
     const perp = (p.x - cx) * hz - (p.z - cz) * hx; // + = right of the car's travel
     let best: [number, number] = [p.x, p.z];
@@ -943,19 +957,19 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       const mag = Math.min(LEAP_MAX, Math.max(0.8, halfW + need - perp * sg));
       const [tx, tz] = clampTarget(p, p.x + hz * sg * mag, p.z - hx * sg * mag);
       const clear = Math.abs((tx - cx) * hz - (tz - cz) * hx) - halfW;
-      const travel = Math.hypot(tx - p.x, tz - p.z);
+      const travel = hyp(tx - p.x, tz - p.z);
       const score = Math.min(clear, need + 0.5) * 3 - travel * 0.4 - (sg === Math.sign(perp) ? 0 : 0.6);
       if (score > bestScore) [bestScore, best] = [score, [tx, tz]];
     }
     // the clamp can pull a target sideways along the sidewalk: never leap further than LEAP_MAX
     const dx = best[0] - p.x, dz = best[1] - p.z;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     if (d > LEAP_MAX) return [p.x + (dx / d) * LEAP_MAX, p.z + (dz / d) * LEAP_MAX];
     return best;
   }
 
   function threat(p: Ped, c: { x: number; z: number; vx: number; vz: number; heading: number; halfL: number; halfW: number }, isPlayer: boolean) {
-    const sp = Math.hypot(c.vx, c.vz);
+    const sp = hyp(c.vx, c.vz);
     const rx = p.x - c.x, rz = p.z - c.z;
     const d2 = rx * rx + rz * rz;
     if (d2 > THREAT_RANGE * THREAT_RANGE) return;
@@ -969,7 +983,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
         // shoved along, not run over again
         const [tx, tz] = clampTarget(p, p.x + c.vx * frameDt, p.z + c.vz * frameDt, 6);
         const dx = tx - p.x, dz = tz - p.z;
-        const d = Math.hypot(dx, dz);
+        const d = hyp(dx, dz);
         const k = d > Math.min(sp, SHOVE_MAX) * frameDt ? (Math.min(sp, SHOVE_MAX) * frameDt) / d : 1;
         p.ox += dx * k;
         p.oz += dz * k;
@@ -1003,7 +1017,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       }
       if (tta < 2.6 && (isPlayer || p.off < 0.5 || p.legs[p.li]?.kind === 'cross')) {
         const [tx, tz] = escape(p, c.x, c.z, c.vx, c.vz, c.halfW, 1.4);
-        startReact(p, 'scatter', Math.max(0.6, Math.hypot(tx - p.x, tz - p.z) / RUN));
+        startReact(p, 'scatter', Math.max(0.6, hyp(tx - p.x, tz - p.z) / RUN));
         p.toX = p.ox + tx - p.x;
         p.toZ = p.oz + tz - p.z;
         p.minGap = 99;
@@ -1031,11 +1045,11 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
 
   function hit(p: Ped, c: { vx: number; vz: number; x: number; z: number }, sp: number) {
     const rx = p.x - c.x, rz = p.z - c.z;
-    const d = Math.hypot(rx, rz) || 1;
+    const d = hyp(rx, rz) || 1;
     startReact(p, 'tumble', 99);
     p.vx = c.vx * 0.55 + (rx / d) * 1.5;
     p.vz = c.vz * 0.55 + (rz / d) * 1.5;
-    const fly = Math.hypot(p.vx, p.vz);
+    const fly = hyp(p.vx, p.vz);
     if (fly > FLING_MAX) {
       p.vx *= FLING_MAX / fly;
       p.vz *= FLING_MAX / fly;
@@ -1099,8 +1113,8 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
         // the clamp slides the body back, never snaps it (at most the flight speed + 2 m/s this frame)
         const [cx, cz] = clampTarget(p, p.bx + p.ox, p.bz + p.oz, 6);
         const dx = cx - p.bx - p.ox, dz = cz - p.bz - p.oz;
-        const d = Math.hypot(dx, dz);
-        const k = d > 0 ? Math.min(1, ((Math.hypot(p.vx, p.vz) + 2) * dt) / d) : 0;
+        const d = hyp(dx, dz);
+        const k = d > 0 ? Math.min(1, ((hyp(p.vx, p.vz) + 2) * dt) / d) : 0;
         p.ox += dx * k;
         p.oz += dz * k;
         if (d > 0.01) p.vx = p.vz = 0; // stopped by the facade / kerb line: drops there
@@ -1148,9 +1162,9 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     const fx = Math.sin(player.heading), fz = Math.cos(player.heading);
     const along = Math.abs(rx * fx + rz * fz) - 2.25;
     const side = Math.abs(rx * fz - rz * fx) - 0.93;
-    const gap = Math.hypot(Math.max(0, along), Math.max(0, side));
+    const gap = hyp(Math.max(0, along), Math.max(0, side));
     p.minGap = Math.min(p.minGap, gap);
-    const sp = Math.hypot(player.vx, player.vz) || 1;
+    const sp = hyp(player.vx, player.vz) || 1;
     if ((rx * player.vx + rz * player.vz) / sp < -2.8 && p.minGap < NEAR_GAP && p.hitCd <= 0) {
       p.carFast = false;
       if (live && nearCd <= 0) {
@@ -1167,8 +1181,10 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   }
 
   // ---------- navigation step ----------
-  // Peds on the same sidewalk, for avoidance (refilled each frame; the arrays are kept, emptied, to spare the GC).
-  const buckets = new Map<number, number[]>();
+  // Peds on the same sidewalk, for avoidance (refilled each frame). The arrays are kept and refilled up to `n`:
+  // `length = 0` would make V8 drop their backing store and reallocate it on the next push, every frame.
+  type Bucket = { ids: number[]; n: number };
+  const buckets = new Map<number, Bucket>();
   const me: PedCar = { x: 0, z: 0, vx: 0, vz: 0, heading: 0, halfL: 2.25, halfW: 0.93 };
   const bkey = (e: number, side: Side) => e * 2 + (side > 0 ? 1 : 0);
 
@@ -1176,17 +1192,20 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   // everyone coming the other way blocks a slice of the width; walk in the free slice nearest to where we are,
   // keeping right of oncoming people. With no room on the sidewalk, step down onto the street edge, unless a car
   // is near (then wait: "pardon"). Returns a speed factor.
+  // Flat pair lists with their used length (see buckets on why not `length = 0`).
   const blocks: number[] = [];
   const slices: number[] = [];
+  let nBlocks = 0;
+  let nSlices = 0;
   function avoid(p: Ped, dt: number): number {
     const hi = Math.min(BAND[1], nav.wallOff(p.edge, p.side, p.s));
     const list = buckets.get(bkey(p.edge, p.side));
     // Çarşı: a crowded sidewalk spills onto the street edge.
     let crowd = 0;
-    if (list && edges[p.edge].district === 'carsi') for (const j of list) if (Math.abs(peds[j].s - p.s) < 6) crowd++;
+    if (list && edges[p.edge].district === 'carsi') for (let t = 0; t < list.n; t++) if (Math.abs(peds[list.ids[t]].s - p.s) < 6) crowd++;
     const spill = crowd >= 4;
     const lo = spill ? -1.2 : -0.9;
-    blocks.length = 0;
+    nBlocks = 0;
     let factor = 1;
     let nearest = 99;
     const look = 2.6;
@@ -1194,13 +1213,15 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     for (const o of nav.obstacles(p.edge, p.side)) {
       const ds = (o.s - p.s) * p.dir;
       if (ds < -o.r - 0.2 || ds > look + o.r) continue;
-      blocks.push(o.off - o.r - PED_R, o.off + o.r + PED_R);
+      blocks[nBlocks++] = o.off - o.r - PED_R;
+      blocks[nBlocks++] = o.off + o.r + PED_R;
       if (Math.abs(ds) < o.r + 0.1 && Math.abs(o.off - p.off) < o.r + PED_R - 0.05) inside = true;
       else if (Math.abs(o.off - p.off) < o.r + PED_R) nearest = Math.min(nearest, ds - o.r);
     }
     let keepRight = false;
     if (list) {
-      for (const j of list) {
+      for (let t = 0; t < list.n; t++) {
+        const j = list.ids[t];
         if (j === p.id) continue;
         const q = peds[j];
         if (q.leader === p.id || p.leader === q.id) continue;
@@ -1213,16 +1234,17 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
           // slower ahead: overtake if there's room, else tag along
           if (Math.abs(q.off - p.off) < 0.6) factor = Math.min(factor, Math.max(0.4, q.moving / p.speed));
         }
-        blocks.push(q.off - 0.5, q.off + 0.5);
+        blocks[nBlocks++] = q.off - 0.5;
+        blocks[nBlocks++] = q.off + 0.5;
         if (oncoming) keepRight = true;
         if (Math.abs(q.off - p.off) < 0.5) nearest = Math.min(nearest, ds - 0.4);
       }
     }
     // free slices of [lo, hi]
     let goal = Math.min(Math.max(p.homeOff, lo), hi);
-    if (blocks.length) {
+    if (nBlocks) {
       // Flat [a, b] pairs, sorted by a in place (stable, a handful of entries): no per-ped arrays every frame.
-      for (let i = 2; i < blocks.length; i += 2) {
+      for (let i = 2; i < nBlocks; i += 2) {
         const a = blocks[i], b = blocks[i + 1];
         let j = i - 2;
         for (; j >= 0 && blocks[j] > a; j -= 2) {
@@ -1235,16 +1257,22 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       const right = -p.side * p.dir; // + off when the right hand is towards the wall
       // Free slices of [lo, hi] (flat pairs too), then the best-scoring one wide enough to walk (blocks already
       // hold our radius); the first wins a tie.
-      slices.length = 0;
+      nSlices = 0;
       let at = lo;
-      for (let i = 0; i < blocks.length; i += 2) {
-        if (blocks[i] > at) slices.push(at, Math.min(blocks[i], hi));
+      for (let i = 0; i < nBlocks; i += 2) {
+        if (blocks[i] > at) {
+          slices[nSlices++] = at;
+          slices[nSlices++] = Math.min(blocks[i], hi);
+        }
         at = Math.max(at, blocks[i + 1]);
         if (at >= hi) break;
       }
-      if (at < hi) slices.push(at, hi);
+      if (at < hi) {
+        slices[nSlices++] = at;
+        slices[nSlices++] = hi;
+      }
       let bestA = 0, bestB = 0, bestScore = Infinity;
-      for (let i = 0; i < slices.length; i += 2) {
+      for (let i = 0; i < nSlices; i += 2) {
         const a = slices[i], b = slices[i + 1];
         if (b - a < 0.04) continue;
         const sc = sliceScore(p, a, b, spill, keepRight, right);
@@ -1302,7 +1330,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       let d = p.lt;
       let k = 1;
       for (; k < l.pts.length; k++) {
-        const seg = Math.hypot(l.pts[k][0] - l.pts[k - 1][0], l.pts[k][1] - l.pts[k - 1][1]);
+        const seg = hyp(l.pts[k][0] - l.pts[k - 1][0], l.pts[k][1] - l.pts[k - 1][1]);
         if (d <= seg || k === l.pts.length - 1) {
           const u = seg > 0 ? Math.min(1, d / seg) : 1;
           const a = l.pts[k - 1], b = l.pts[k];
@@ -1328,7 +1356,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     if (p.crossState === 0) {
       // step up to the curb slot (or back onto the kerb after a squeeze into the street)
       const dOff = wo - p.off, dS = cs - p.s;
-      const d = Math.hypot(dOff, dS);
+      const d = hyp(dOff, dS);
       const k = d > 0 ? Math.min(1, (LAT_RATE * 1.5 * dt) / d) : 1;
       p.off += dOff * k;
       p.s += dS * k;
@@ -1428,7 +1456,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   // and out of a stopped player car's footprint (+ SEP_CAR), so a mob forms a loose ring, never merged bodies.
   function spread(dt: number) {
     const hx = Math.sin(player.heading), hz = Math.cos(player.heading);
-    const slowCar = Math.hypot(player.vx, player.vz) < 3;
+    const slowCar = hyp(player.vx, player.vz) < 3;
     for (const p of peds) {
       if (!p.active || p.mode === 'fixed') continue;
       const idle = p.react === 'none' && p.mode === 'dwell' && p.seat < 0 && p.chat < 0 && p.cart < 0 && p.vendor < 0;
@@ -1439,7 +1467,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
         if (o === p || !o.active || o.mode === 'fixed') continue;
         const dx = p.x - o.x, dz = p.z - o.z;
         if (Math.abs(dx) > SEP_R || Math.abs(dz) > SEP_R) continue;
-        const d = Math.hypot(dx, dz);
+        const d = hyp(dx, dz);
         if (d >= SEP_R) continue;
         const a = d > 1e-3 ? 1 / d : 0;
         // coincident: split by id so the two go opposite ways
@@ -1461,7 +1489,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
           sz += -hx * sg * out;
         }
       }
-      const m = Math.hypot(sx, sz);
+      const m = hyp(sx, sz);
       if (m < 1e-4) continue;
       const k = Math.min(1, (reacting ? 1.6 : 0.6) * dt / m);
       if (reacting) {
@@ -1512,7 +1540,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       p.tx = q.x;
       p.tz = q.z;
       p.tyaw = Math.atan2(q.dirX, q.dirZ);
-      if (k === 0 && Math.hypot(p.bx - p.tx, p.bz - p.tz) < 0.3) {
+      if (k === 0 && hyp(p.bx - p.tx, p.bz - p.tz) < 0.3) {
         c.serveT -= dt;
         if (c.serveT <= 0) {
           c.serveT = rr(SERVE_T);
@@ -1522,7 +1550,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       }
     }
     const dx = p.tx - p.bx, dz = p.tz - p.bz;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     if (d > 0.05) {
       const st = Math.min(d, Math.min(p.speed, 1.1) * dt);
       setBase(p, p.bx + (dx / d) * st, p.by, p.bz + (dz / d) * st);
@@ -1573,7 +1601,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       p.off = L.off;
     }
     const dx = tx - p.bx, dz = tz - p.bz;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     const v = Math.max(L.moving * 1.25, d > 1.5 ? 2.6 : 1.2);
     const st = Math.min(d, v * dt);
     p.edge = L.edge;
@@ -1595,7 +1623,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       else if (p.moving > 2.4) c = 'run';
       else if (p.moving > 0.25) c = p.kid ? 'walk' : p.walkClip;
       else if (p.mode === 'dwell') {
-        if (p.seat >= 0 && Math.hypot(p.tx - p.bx, p.tz - p.bz) < 0.1) c = 'sit';
+        if (p.seat >= 0 && hyp(p.tx - p.bx, p.tz - p.bz) < 0.1) c = 'sit';
         else if (p.chat >= 0) c = (Math.floor((time + p.id * 3.7) / 4) + p.id) % 2 ? 'talk' : 'idle';
         else if (p.vendor >= 0) c = (Math.floor((time + p.id) / 6) % 3 === 0) ? 'talk' : 'idle';
         else if (p.goal === 'bus' || p.goal === 'door') c = p.rand < 0.4 ? 'phone' : 'idle';
@@ -1677,7 +1705,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     counters.forEach((c, ci) => {
       if (c.waiter >= 0 || (c.x - px) ** 2 + (c.z - pz) ** 2 > PLAZA_R * PLAZA_R) return;
       if (!fill && seenAt(c.x, c.y, c.z)) return;
-      if (plazaSeats.filter((st) => st.taken >= 0 && Math.hypot(st.x - c.x, st.z - c.z) < WAITER_R).length < 2) return;
+      if (plazaSeats.filter((st) => st.taken >= 0 && hyp(st.x - c.x, st.z - c.z) < WAITER_R).length < 2) return;
       let n = 0;
       for (const o of counters) if (o.waiter >= 0) n++;
       if (n >= WAITER_MAX) return;
@@ -1715,7 +1743,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       return plazaLeave(p);
     }
     const dx = p.wx - p.bx, dz = p.wz - p.bz;
-    const d = Math.hypot(dx, dz);
+    const d = hyp(dx, dz);
     const st = Math.min(d, p.speed * dt);
     if (d > 0.02) {
       p.bx += (dx / d) * st;
@@ -1731,13 +1759,13 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   }
   // A table with someone at it, reachable in a straight line clear of the other tables and the seated.
   function waiterTable(p: Ped, c: { x: number; z: number }) {
-    const busy = plazaSeats.filter((st) => st.taken >= 0 && Math.hypot(st.tx - c.x, st.tz - c.z) < WAITER_R);
+    const busy = plazaSeats.filter((st) => st.taken >= 0 && hyp(st.tx - c.x, st.tz - c.z) < WAITER_R);
     for (let k = 0; k < 6 && busy.length; k++) {
       const t = pick(busy);
       const vx = p.bx - t.tx, vz = p.bz - t.tz;
       // stand beside the table, not on a stool: the side square to the stool pair
       const sx = t.x - t.tx, sz = t.z - t.tz;
-      const sl = Math.hypot(sx, sz) || 1;
+      const sl = hyp(sx, sz) || 1;
       let ax = -sz / sl, az = sx / sl;
       if (ax * vx + az * vz < 0) [ax, az] = [-ax, -az];
       const gx = t.tx + ax * 0.75, gz = t.tz + az * 0.75;
@@ -1758,7 +1786,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       if (st.tx !== skipX || st.tz !== skipZ) {
         if (dist2(st.tx, st.tz) < 0.55 * 0.55) return false; // another table
       }
-      if (st.taken >= 0 && dist2(st.x, st.z) < 0.35 * 0.35 && Math.hypot(st.x - bx, st.z - bz) > 0.5) return false;
+      if (st.taken >= 0 && dist2(st.x, st.z) < 0.35 * 0.35 && hyp(st.x - bx, st.z - bz) > 0.5) return false;
     }
     return true;
   }
@@ -1770,7 +1798,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     let best = -1;
     let bd = 130;
     carts.forEach((c, i) => {
-      const d = Math.hypot(c.x - px, c.z - pz);
+      const d = hyp(c.x - px, c.z - pz);
       if (c.vendor < 0 && d < bd && (fill || d > SPAWN_MIN * 0.5)) [best, bd] = [i, d];
     });
     if (best >= 0) spawnVendor(best, fill);
@@ -1798,10 +1826,10 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       if (p.mode === 'fixed') continue; // plaza() decides
       if (p.seen || p.unseenT < UNSEEN_T) continue;
       if (p.follower >= 0 && (peds[p.follower].seen || peds[p.follower].unseenT < UNSEEN_T)) continue;
-      const d = Math.hypot(p.x - px, p.z - pz);
+      const d = hyp(p.x - px, p.z - pz);
       const surplus = n > want + 1 && d > SURPLUS_FAR;
       // Recycle people left behind a driving player so they can be spawned ahead (out of view).
-      const sp = Math.hypot(player.vx, player.vz);
+      const sp = hyp(player.vx, player.vz);
       const behind = sp > AHEAD_MIN_SPEED && d > SURPLUS_FAR * 1.3 && ((p.x - px) * player.vx + (p.z - pz) * player.vz) / (d * sp) < -0.3;
       if (d > DESPAWN_FAR || surplus || behind || p.stuckT > STUCK_T) {
         if (p.stuckT > STUCK_T) stats.stuck++;
@@ -1821,19 +1849,23 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   type Waiter = { x: number; z: number; t: number; idle: number; seen: boolean };
   const waiters: Waiter[] = [];
   const claimPts: number[] = [];
+  let nClaimPts = 0; // used length (see buckets)
   function holds(dt: number) {
-    claimPts.length = 0;
+    nClaimPts = 0;
     for (const p of peds) {
       const l = p.legs[p.li];
       if (!p.active) continue;
-      if ((p.mode === 'nav' && l?.kind === 'cross' && p.crossState === 2) || p.react === 'down' || p.react === 'getup') claimPts.push(p.x, p.z);
+      if ((p.mode === 'nav' && l?.kind === 'cross' && p.crossState === 2) || p.react === 'down' || p.react === 'getup') {
+        claimPts[nClaimPts++] = p.x;
+        claimPts[nClaimPts++] = p.z;
+      }
     }
     for (const w of waiters) w.seen = false;
     const track = (c: { x: number; z: number; vx: number; vz: number; heading: number }) => {
-      if (Math.hypot(c.vx, c.vz) > WAIT_SPEED) return;
+      if (hyp(c.vx, c.vz) > WAIT_SPEED) return;
       const hx = Math.sin(c.heading), hz = Math.cos(c.heading);
       let blocked = false;
-      for (let i = 0; i < claimPts.length && !blocked; i += 2) {
+      for (let i = 0; i < nClaimPts && !blocked; i += 2) {
         const dx = claimPts[i] - c.x, dz = claimPts[i + 1] - c.z;
         blocked = dx * dx + dz * dz < WAIT_R * WAIT_R && dx * hx + dz * hz > -3;
       }
@@ -1875,8 +1907,10 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     return false;
   }
 
+  // Pooled claim objects, overwritten each call (city.ts copies what it needs right away).
+  const claimPool: CrossingClaim[] = [];
   function claims(out: CrossingClaim[]) {
-    out.length = 0;
+    let n = 0;
     for (const p of peds) {
       if (!p.active) continue;
       const l = crossingLeg(p);
@@ -1891,8 +1925,15 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       const v = p.hurry ? RUN : Math.max(p.speed, 0.5);
       const left = l ? (e.width + CURB_WAIT_OFF + p.crossRow * 0.7 + WALK_OFF - p.lt) / v + Math.max(0, p.handT) + p.leadT : 0;
       const s = Math.min(Math.max(pr.s, 0), e.length);
-      out.push({ edgeId: edge, s, halfWidth: lying > 0 ? 1.8 : CROSS_HALF, lat: pr.lat, until: left + Math.max(0, lying) + 0.5 });
+      const c = (claimPool[n] ??= { edgeId: 0, s: 0, halfWidth: 0, lat: 0, until: 0 });
+      c.edgeId = edge;
+      c.s = s;
+      c.halfWidth = lying > 0 ? 1.8 : CROSS_HALF;
+      c.lat = pr.lat;
+      c.until = left + Math.max(0, lying) + 0.5;
+      out[n++] = c;
     }
+    out.length = n;
     return out;
   }
 
@@ -1919,13 +1960,13 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     me.vz = car.vz;
     me.heading = car.heading;
     holds(dt);
-    for (const b of buckets.values()) b.length = 0;
+    for (const b of buckets.values()) b.n = 0;
     for (const p of peds) {
       if (!p.active || p.mode === 'fixed') continue;
       const k = bkey(p.edge, p.side);
       let b = buckets.get(k);
-      if (!b) buckets.set(k, (b = []));
-      b.push(p.id);
+      if (!b) buckets.set(k, (b = { ids: [], n: 0 }));
+      b.ids[b.n++] = p.id;
     }
     for (const p of peds) {
       if (!p.active) continue;
@@ -1948,7 +1989,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
         p.moving = 0;
       } else {
         // walk back onto the path after a dodge / launch
-        const off = Math.hypot(p.ox, p.oz);
+        const off = hyp(p.ox, p.oz);
         if (off > 0.01) {
           const k = Math.min(off, 1.1 * dt) / off;
           p.ox -= p.ox * k;
@@ -1965,7 +2006,7 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
       // stuck: wants to move but doesn't (waiting at a curb, in a queue or for the adult is fine)
       const l = p.legs[p.li];
       const waiting = p.mode === 'dwell' || p.leader >= 0 || (l?.kind === 'cross' && p.crossState === 1) || p.react !== 'none';
-      p.stuckT = !waiting && Math.hypot(p.bx - bx, p.bz - bz) < 0.02 * dt ? p.stuckT + dt : 0;
+      p.stuckT = !waiting && hyp(p.bx - bx, p.bz - bz) < 0.02 * dt ? p.stuckT + dt : 0;
       p.x = p.bx + p.ox;
       p.z = p.bz + p.oz;
       p.y = p.by + p.air + (p.react === 'down' || p.react === 'getup' ? 0.06 : 0); // the lying pose dips a little below its feet

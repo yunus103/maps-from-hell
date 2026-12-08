@@ -1,6 +1,7 @@
 // Garage and dealer places on the map: drive into the ring and stop, and the garage screen opens (main pauses the
 // shift). Like the mechanic, but the interaction is a menu. Works for any map that has 'garage'/'dealer' places.
 import * as THREE from 'three';
+import { splitTwoSided, twoSidedPair } from '../twoSided';
 import type { CarSample, HudFx, L10n, Place, RoadGraph, ShiftState } from './types';
 
 export type GarageTab = 'vehicles' | 'cosmetics';
@@ -38,7 +39,7 @@ export function createGarageStop(scene: THREE.Scene, graph: RoadGraph) {
     const pulse = 1 + 0.25 * Math.sin(time * 2.5);
     for (const m of markers) {
       m.group.visible = shown;
-      m.beam.opacity = 0.22 * pulse;
+      for (const b of m.beam) b.opacity = 0.22 * pulse;
     }
     if (!live) return { open: null, fx };
 
@@ -70,6 +71,10 @@ function buildMarker(scene: THREE.Scene, p: StopPlace) {
   beam.position.y = BEAM_HEIGHT / 2;
   const ring = new THREE.Mesh(new THREE.RingGeometry(RING_INNER, RING_OUTER, 48), new THREE.MeshBasicMaterial({ ...common, opacity: 0.7 }));
   const fill = new THREE.Mesh(new THREE.CircleGeometry(RING_INNER, 48), new THREE.MeshBasicMaterial({ ...common, opacity: 0.12 }));
+  const beamPair = twoSidedPair(beamMat);
+  splitTwoSided(beam, beamPair);
+  splitTwoSided(ring, twoSidedPair(ring.material));
+  splitTwoSided(fill, twoSidedPair(fill.material));
   ring.rotation.x = fill.rotation.x = -Math.PI / 2;
   ring.position.y = fill.position.y = 0.07;
   for (const m of [beam, ring, fill]) {
@@ -77,5 +82,5 @@ function buildMarker(scene: THREE.Scene, p: StopPlace) {
     group.add(m);
   }
   scene.add(group);
-  return { group, beam: beamMat };
+  return { group, beam: beamPair };
 }

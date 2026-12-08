@@ -7,7 +7,8 @@ import { deliver } from './output';
 // (later chunks lack headers), so saving stops the recorder that has run longest. With runs
 // CYCLE/RUNS apart, that one always holds the last CYCLE·(RUNS-1)/RUNS .. CYCLE seconds:
 // 10–20 s. Two runs, not more: each is its own hardware encode session, and consumer GPUs cap those (a third
-// can fall back to a software encoder competing with the game for CPU).
+// can fall back to a software encoder competing with the game for CPU). Run ages count recorded time only: the
+// recorders pause with the game, so a clip never holds a frozen pause frame.
 
 const RUNS = 2;
 const CYCLE = 20; // s per recorder run
@@ -21,7 +22,7 @@ const BITRATE = MOBILE ? 4_000_000 : 8_000_000;
 const MIME_TYPES = ['video/mp4;codecs=avc3', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 const FONT = '"Nunito", "Segoe UI", system-ui, sans-serif';
 
-type Run = { rec: MediaRecorder; chunks: Blob[]; started: number; onDone: ((b: Blob) => void) | null };
+type Run = { rec: MediaRecorder; chunks: Blob[]; age: number; onDone: ((b: Blob) => void) | null };
 
 export type Subtitle = { who: string; text: string } | null;
 
@@ -36,6 +37,7 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
   let runs: Run[] = [];
   let enabled = false;
   let lastFrame = 0;
+  let lastNow = 0;
   let audioTrack: MediaStreamTrack | null = null;
 
   // Returns true when the composite size changed.
@@ -50,14 +52,16 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
     if (canvas.width === w && canvas.height === h) return false;
     canvas.width = w;
     canvas.height = h;
-    // The default 'low' smoothing aliases badly when a 1440p canvas is shrunk to 720p.
-    g.imageSmoothingQuality = 'high';
+    // 'low' (bilinear) on purpose: 'medium'/'high' build a mip chain of the full-resolution game canvas on every
+    // copy, which cost ~12 ms/frame on an iGPU. The shrink is at most ~2:1 (1440p -> 720p), where bilinear
+    // sampling between four source pixels already averages them.
+    g.imageSmoothingQuality = 'low';
     return true;
   }
 
   function startRun(): Run {
     const rec = new MediaRecorder(stream!, { mimeType: mime, videoBitsPerSecond: BITRATE });
-    const run: Run = { rec, chunks: [], started: performance.now(), onDone: null };
+    const run: Run = { rec, chunks: [], age: 0, onDone: null };
     rec.ondataavailable = (e) => e.data.size > 0 && run.chunks.push(e.data);
     rec.onstop = () => {
       run.onDone?.(new Blob(run.chunks, { type: mime!.split(';')[0] }));
@@ -90,6 +94,7 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
       stream = canvas.captureStream(FPS);
       attachAudio();
       runs = [startRun()];
+      lastNow = performance.now();
       // Each further run starts CYCLE/RUNS later; frame() handles the stagger.
     } else {
       const old = runs;
@@ -101,27 +106,37 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
     }
   }
 
+  // The line layout (word wrap with measureText) only changes with the subtitle or the canvas size.
+  let laidWho = '', laidText = '', laidW = 0, laidH = 0;
+  let shown: string[] = [];
+  let boxW = 0;
   function drawSubtitle(sub: Subtitle) {
     if (!sub) return;
     const s = canvas.height / 720;
     const size = Math.round(30 * s);
     g.font = `800 ${size}px ${FONT}`;
     const maxW = canvas.width * 0.8;
-    // Two lines at most, broken on words.
-    const words = `${sub.who}: ${sub.text}`.split(' ');
-    const lines: string[] = [];
-    let line = '';
-    for (const w of words) {
-      const next = line ? `${line} ${w}` : w;
-      if (g.measureText(next).width > maxW && line) {
-        lines.push(line);
-        line = w;
-      } else line = next;
+    if (sub.who !== laidWho || sub.text !== laidText || canvas.width !== laidW || canvas.height !== laidH) {
+      laidWho = sub.who;
+      laidText = sub.text;
+      laidW = canvas.width;
+      laidH = canvas.height;
+      // Two lines at most, broken on words.
+      const words = `${sub.who}: ${sub.text}`.split(' ');
+      const lines: string[] = [];
+      let line = '';
+      for (const w of words) {
+        const next = line ? `${line} ${w}` : w;
+        if (g.measureText(next).width > maxW && line) {
+          lines.push(line);
+          line = w;
+        } else line = next;
+      }
+      lines.push(line);
+      shown = lines.slice(0, 2);
+      boxW = Math.min(maxW, Math.max(...shown.map((l) => g.measureText(l).width))) + 40 * s;
     }
-    lines.push(line);
-    const shown = lines.slice(0, 2);
     const lh = size * 1.3;
-    const boxW = Math.min(maxW, Math.max(...shown.map((l) => g.measureText(l).width))) + 40 * s;
     const boxH = lh * shown.length + 20 * s;
     const x = (canvas.width - boxW) / 2;
     const y = canvas.height - boxH - 30 * s;
@@ -142,9 +157,18 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
     setEnabled,
 
     // Call right after the game rendered, in the same frame (the WebGL buffer is only readable until then).
-    frame(now: number, sub: Subtitle) {
+    // While paused the recorders pause too and nothing is copied.
+    frame(now: number, sub: Subtitle, paused: boolean) {
+      if (!enabled) return;
+      const elapsed = Math.max(0, now - lastNow) / 1000;
+      lastNow = now;
+      for (const r of runs) {
+        if (paused && r.rec.state === 'recording') r.rec.pause();
+        else if (!paused && r.rec.state === 'paused') r.rec.resume();
+        else if (!paused) r.age += elapsed;
+      }
       const interval = 1000 / FPS;
-      if (!enabled || now - lastFrame < interval) return;
+      if (paused || now - lastFrame < interval) return;
       // Advance on the FPS grid so a 165 Hz game still feeds a steady FPS, not every third frame.
       lastFrame = Math.max(lastFrame + interval, now - interval);
       attachAudio();
@@ -167,16 +191,15 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
         g.globalAlpha = 1;
       }
       const newest = runs[runs.length - 1];
-      if (runs.length < RUNS && (!newest || (now - newest.started) / 1000 >= CYCLE / RUNS)) runs.push(startRun());
-      for (const r of runs) if ((now - r.started) / 1000 >= CYCLE && r.rec.state === 'recording') r.rec.stop();
+      if (runs.length < RUNS && (!newest || newest.age >= CYCLE / RUNS)) runs.push(startRun());
+      for (const r of runs) if (r.age >= CYCLE && r.rec.state === 'recording') r.rec.stop();
     },
 
     // Saves the longest-running recording; null when there is nothing long enough yet.
     async save(): Promise<'shared' | 'saved' | 'cancelled' | null> {
-      const now = performance.now();
       const run = runs
-        .filter((r) => r.rec.state === 'recording' && (now - r.started) / 1000 >= MIN_CLIP)
-        .sort((a, b) => a.started - b.started)[0];
+        .filter((r) => r.rec.state !== 'inactive' && r.age >= MIN_CLIP)
+        .sort((a, b) => b.age - a.age)[0];
       if (!run) return null;
       const blob = await new Promise<Blob>((resolve) => {
         run.onDone = resolve;

@@ -24,7 +24,11 @@ export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: World
   const yieldPool: YieldObstacle[] = [];
   const yields: YieldObstacle[] = [];
   traffic.setYields(yields);
-  const birds = createBirds(scene, graph, material);
+  // The birds are a plain InstancedMesh: sharing the material with the vehicles' BatchedMesh made three switch
+  // programs (getParameters + cache key) twice a frame.
+  const birdMaterial = material.clone();
+  birdMaterial.onBeforeCompile = material.onBeforeCompile;
+  const birds = createBirds(scene, graph, birdMaterial);
   // The Blender city dresses its own streets and sanayi workshops.
   if (LEGACY) buildStreetProps(scene, world, graph);
   const events: CityEvent[] = []; // reused every frame: read it before the next update
@@ -32,7 +36,7 @@ export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: World
   return {
     update(dt, car, live) {
       // Headlights glow with the street lamps (the lighting preset drives worldMaterial).
-      material.emissiveIntensity = worldMaterial.emissiveIntensity;
+      material.emissiveIntensity = birdMaterial.emissiveIntensity = worldMaterial.emissiveIntensity;
       events.length = 0;
       yields.length = 0;
       for (const c of peds.crossingClaims()) {

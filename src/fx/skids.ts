@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { splitTwoSided, twoSidedPair } from '../twoSided';
 
 // Skid marks: one ribbon mesh per scene, written as a ring buffer of quads. Each wheel keeps its last edge pair so
 // consecutive quads share edges and the mark reads as one continuous stripe; the oldest quads get overwritten.
@@ -35,6 +36,7 @@ export function createSkids(scene: THREE.Scene, maxSegments: number, wheels: num
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geo, mat);
+  splitTwoSided(mesh, twoSidedPair(mat));
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   scene.add(mesh);
@@ -56,13 +58,23 @@ export function createSkids(scene: THREE.Scene, maxSegments: number, wheels: num
     if (t.on && d < MAX_STEP) {
       const i = next;
       next = (next + 1) % maxSegments;
-      pos.set([t.lx, t.ly, t.lz, t.rx, t.ry, t.rz, rx, yy, rz, lx, yy, lz], i * 12);
-      for (let k = 0; k < 4; k++) col.set([COLOR, COLOR, COLOR, alpha], i * 16 + k * 4);
+      const p = i * 12;
+      pos[p] = t.lx, pos[p + 1] = t.ly, pos[p + 2] = t.lz;
+      pos[p + 3] = t.rx, pos[p + 4] = t.ry, pos[p + 5] = t.rz;
+      pos[p + 6] = rx, pos[p + 7] = yy, pos[p + 8] = rz;
+      pos[p + 9] = lx, pos[p + 10] = yy, pos[p + 11] = lz;
+      for (let k = i * 16; k < i * 16 + 16; k += 4) {
+        col[k] = col[k + 1] = col[k + 2] = COLOR;
+        col[k + 3] = alpha;
+      }
       posAttr.addUpdateRange(i * 12, 12);
       colAttr.addUpdateRange(i * 16, 16);
       posAttr.needsUpdate = colAttr.needsUpdate = true;
     }
-    Object.assign(t, { on: true, lx, ly: yy, lz, rx, ry: yy, rz, cx: x, cz: z });
+    t.on = true;
+    t.lx = lx, t.ly = yy, t.lz = lz;
+    t.rx = rx, t.ry = yy, t.rz = rz;
+    t.cx = x, t.cz = z;
   }
 
   function clear() {

@@ -7,6 +7,7 @@ import { playSfx } from '../sfx';
 import { AGENT_GROUPS, DOLMUS, MOTO, SEDAN, createInstanced, dolmusGeometry, isTaxiSlot, motoGeometry, sedanGeometry, trafficLamps } from './agentMesh';
 import type { Parked } from './parked';
 import { createTrafficBrain, type TCar, type TrafficView, type YieldObstacle } from './trafficBrain';
+import { hyp } from '../hyp';
 
 // Draws the ambient traffic (trafficBrain.ts decides everything) and owns its Rapier bodies: kinematic while
 // driving, dynamic for a few seconds after a hard hit so the car gets knocked around. Blinkers, hazards and
@@ -137,7 +138,8 @@ export function createTraffic(
   const samplePool: TrafficSample[] = brain.cars.map((c) => ({ x: 0, z: 0, vx: 0, vz: 0, heading: 0, halfL: c.halfL, halfW: c.halfW }));
   const samples: TrafficSample[] = [];
   function fillSamples() {
-    samples.length = 0;
+    // Overwritten in place and trimmed after: `length = 0` makes V8 drop and regrow the backing store every frame.
+    let n = 0;
     for (const c of brain.cars) {
       if (!c.active) continue;
       const q = samplePool[c.id];
@@ -146,8 +148,9 @@ export function createTraffic(
       q.heading = c.heading;
       q.vx = Math.sin(c.heading) * c.speed;
       q.vz = Math.cos(c.heading) * c.speed;
-      samples.push(q);
+      samples[n++] = q;
     }
+    samples.length = n;
   }
 
   function sync() {
@@ -244,7 +247,7 @@ export function createTraffic(
         const fx = 2 * (r.x * r.z + r.w * r.y);
         const fz = 1 - 2 * (r.x * r.x + r.y * r.y);
         const upY = 1 - 2 * (r.x * r.x + r.z * r.z);
-        brain.knockedPose(c, t.x, t.y, t.z, Math.atan2(fx, fz), Math.hypot(v.x, v.z), upY > 0.6);
+        brain.knockedPose(c, t.x, t.y, t.z, Math.atan2(fx, fz), hyp(v.x, v.z), upY > 0.6);
       }
       camera.updateMatrixWorld();
       projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -254,7 +257,7 @@ export function createTraffic(
       brain.update(dt, car, view, clock01(), live, out, horns);
       if (live) {
         for (const h of horns) {
-          const gain = 1 - Math.hypot(h.x - car.x, h.z - car.z) / HORN_RANGE;
+          const gain = 1 - hyp(h.x - car.x, h.z - car.z) / HORN_RANGE;
           if (gain > 0) playSfx('horn', gain);
         }
       }

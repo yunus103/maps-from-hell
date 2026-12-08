@@ -218,6 +218,7 @@ export class Car {
   private readonly prevQuat = new THREE.Quaternion();
   private readonly lastVel = new THREE.Vector3();
   private yawInertia = 1;
+  private sag = 0; // m, static spring sag the visual body is raised by
   private handbrakeWindow = 0;
   private beachedTime = 0;
   private straightTime = 0;
@@ -295,6 +296,10 @@ export class Car {
     );
     this.body.setAngularDamping(p.angularDamping);
     this.model.paint.color.set(modelParams.paint);
+    // The springs settle the body below its design height (the road ends up ~10 cm above the origin), so the model is
+    // raised by that static sag; otherwise low bumpers and exhausts sit in the road. Handling is untouched.
+    this.sag = HARDPOINT_Y - p.restLength + (p.mass * (9.81 + p.extraGravity)) / (4 * p.springK) - CAR_DIMS.wheelR;
+    this.model.body.position.y = this.sag;
   }
 
   // Places the car upright at (x, z) facing `heading` (radians, 0 = +Z), at rest.
@@ -689,7 +694,7 @@ export class Car {
     this.wheels.forEach((w, i) => {
       const { pivot, spin } = this.model.wheels[i];
       // Clamped so the wheel stays inside its arch.
-      pivot.position.y = Math.min(Math.max(HARDPOINT_Y - w.susp, WHEEL_TRAVEL.min), WHEEL_TRAVEL.max);
+      pivot.position.y = Math.min(Math.max(HARDPOINT_Y - this.sag - w.susp, WHEEL_TRAVEL.min), WHEEL_TRAVEL.max);
       pivot.rotation.y = w.steer;
       spin.rotation.x = (w.spin * CAR_DIMS.wheelR) / (this.model.dims.wheelR[i] * g.scale.y);
     });

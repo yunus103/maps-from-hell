@@ -1,6 +1,7 @@
 import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, RoadPos, Spawn, Turn } from '../game/types';
 import type { MapData } from './mapData';
 import { assembleGraph, loadTileSet } from './tiles/tileData';
+import { hyp } from '../hyp';
 
 // The map the game loads: city.json is the Blender city (visuals in cityMap.ts). legacy.json is the old code-built
 // district (tools/map/exportLegacy.ts); its visuals still come from block.ts and the other legacy builders.
@@ -32,7 +33,7 @@ function project(e: RoadEdge, x: number, z: number) {
     const dx = q[0] - p[0], dz = q[2] - p[2];
     const l2 = dx * dx + dz * dz;
     const u = l2 > 0 ? Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1) : 0;
-    const d = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
+    const d = hyp(p[0] + dx * u - x, p[2] + dz * u - z);
     if (d < proj.d) {
       proj.d = d;
       proj.s = e.cum[i - 1] + u * (e.cum[i] - e.cum[i - 1]);
@@ -73,7 +74,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
     const p = pts[i - 1], q = pts[i];
     const seg = cum[i] - cum[i - 1];
     const k = seg > 0 ? (s - cum[i - 1]) / seg : 0;
-    const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+    const l = hyp(q[0] - p[0], q[2] - p[2]) || 1;
     const dx = (q[0] - p[0]) / l, dz = (q[2] - p[2]) / l;
     // Left of travel is (dz, -dx): facing +Z that is +X.
     const r = out ?? { x: 0, y: 0, z: 0, dirX: 0, dirZ: 0 };
@@ -137,7 +138,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
       let node = -1;
       let best = Infinity;
       for (const nd of nodes) {
-        const d = Math.hypot(x - nd.x, z - nd.z) - nd.radius;
+        const d = hyp(x - nd.x, z - nd.z) - nd.radius;
         if (d <= sidewalk && d < best) [node, best] = [nd.id, d];
       }
       if (node >= 0) return { kind: 'node', node };
@@ -201,7 +202,7 @@ export function exitDir(graph: RoadGraph, e: EdgeId, n: NodeId): { x: number; z:
   const s = Math.min(nd.radius + TANGENT_REACH, ed.length / 2) / ed.length;
   const p = graph.sample(e, ed.a === n ? s : 1 - s);
   const dx = p.x - nd.x, dz = p.z - nd.z;
-  const l = Math.hypot(dx, dz) || 1;
+  const l = hyp(dx, dz) || 1;
   return { x: dx / l, z: dz / l };
 }
 

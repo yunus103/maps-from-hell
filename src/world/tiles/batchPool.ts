@@ -9,11 +9,16 @@ import * as THREE from 'three';
 // - when there is no free id or slot the batch grows by GROW (setInstanceCount / setGeometrySize: a reallocation
 //   and full upload of that buffer, so rare: the spawn ring sizes it, reserve() adds streaming headroom once);
 // - instance matrices and colours upload only the texture rows touched this frame (flush()).
-// Draw lists: the chunk culling in cityMap.ts already does the view work, so the main passes neither cull nor sort
-// per instance: their list is kept in step with setVisibleAt (append on show, swap-remove on hide) instead of being
-// rebuilt over every instance whenever anything changed (~0.5 ms/frame while driving, fades change something nearly
-// every frame). Shadow casters cull per instance in the shadow pass only (its camera covers ~85 m, far less than what
-// is shown), into a second list swapped in for that pass; it is redone only when visibility or its camera changed.
+// Draw lists: the main list (every shown instance) is kept in step with setVisibleAt (append on show, swap-remove on
+// hide) instead of being rebuilt over every instance whenever anything changed (~0.5 ms/frame while driving, fades
+// change something nearly every frame). The chunk culling in cityMap.ts works per 64 m cell and keeps everything within
+// 40 m drawn whichever way the camera looks (for shadows), so about half of the main list is off screen: the main pass
+// draws a view list instead, the main list filtered by each instance's cached world bounding sphere against the camera
+// frustum (~1.5 M fewer triangles at the spawn view). It is culled with some slack (VIEW_ANGLE / VIEW_PAD), rebuilt
+// only once the camera has turned or moved past it, and follows show / hide in between. Shadow casters cull per
+// instance in the shadow pass only (its camera covers ~85 m, far less than what is shown), into a second list swapped in
+// for that pass: inside the shadow box and, with view culling, only casters whose shadow can fall into the view. It is
+// redone only when visibility, its camera or (past the slack) the view changed.
 const GROW = 1.5;
 const MIN_SLOT = 64;
 // The shadow list is culled against the shadow box grown by SHADOW_SLACK and kept until the box has moved half of
@@ -56,6 +61,8 @@ type DrawList = { starts: Int32Array; counts: Int32Array; count: number; indirec
 const slotSize = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(n, MIN_SLOT)));
 
 export class CityBatch {
+  // ?viewcull=0 (or CityBatch.viewCull = false at runtime): the main pass draws the whole main list, for A/B.
+  static viewCull = new URLSearchParams(location.search).get('viewcull') !== '0';
   readonly mesh: THREE.BatchedMesh;
   grows = 0;
   private readonly bm: Internals;
@@ -67,7 +74,16 @@ export class CityBatch {
   private readonly freeIds: number[] = [];
   private main!: DrawList; // BatchedMesh's own arrays; count is ours (kept by show/hide)
   private shadow!: DrawList;
+  private view!: DrawList; // the main list in the camera frustum, drawn by the main pass
   private current!: DrawList;
+  private viewUploaded = false;
+  private viewStale = true; // the view list needs a full cull (main list rebuilt or re-sorted, culling just turned on)
+  private viewSlot = new Int32Array(0); // instance id → index in the view list, -1 = not in it
+  private readonly viewPl = new Float64Array(24); // the planes the view list was culled with
+  private culled = false; // the main pass drew the view list last frame (the main list's texture may be behind)
+  private spheres = new Float32Array(0); // instance id → world bounding sphere (x, y, z, r)
+  private readonly viewMark = new ViewMark(); // camera when the view list was culled
+  private readonly shadowViewMark = new ViewMark(); // and when the shadow list was
   private slotOf = new Int32Array(0); // instance id → index in the main list, -1 = not in it
   private mainChanged = true;
   private shadowDirty = true;
@@ -104,18 +120,30 @@ export class CityBatch {
       this.use(this.main);
       const e = camera.matrixWorld.elements;
       if (!material.transparent && this.sortedAt.distanceToSquared(scratchV.set(e[12], e[13], e[14])) >= SORT_MOVE ** 2) this.sortNearFirst(e[12], e[13], e[14]);
-      if (!this.mainChanged) return;
-      this.main.indirect.needsUpdate = true;
+      if (!CityBatch.viewCull) {
+        if (this.mainChanged || this.culled) this.main.indirect.needsUpdate = true;
+        this.mainChanged = this.culled = false;
+        this.viewStale = true;
+        return;
+      }
       this.mainChanged = false;
+      this.culled = true;
+      if (this.viewStale || this.viewMark.moved(camera)) {
+        this.viewMark.mark(camera);
+        this.cullView(camera);
+      }
+      this.use(this.view);
     };
-    mesh.onBeforeShadow = (renderer, _object, _camera, shadowCamera, geometry, depthMaterial, group) => {
+    mesh.onBeforeShadow = (renderer, _object, camera, shadowCamera, geometry, depthMaterial, group) => {
       this.use(this.shadow);
       this.shadowAge++;
       const cam = shadowCamera as THREE.OrthographicCamera;
+      const viewCull = CityBatch.viewCull && (camera as THREE.PerspectiveCamera).isPerspectiveCamera === true;
       const moved =
         cam.position.distanceToSquared(this.shadowPos) > (SHADOW_SLACK / 2) ** 2 ||
         cam.quaternion.angleTo(this.shadowQuat) > 0.002 ||
-        !cam.projectionMatrix.equals(this.shadowProj);
+        !cam.projectionMatrix.equals(this.shadowProj) ||
+        (viewCull ? this.shadowViewMark.moved(camera) : this.shadowViewMark.pos.x !== Infinity);
       if (!moved && !(this.shadowDirty && this.shadowAge >= SHADOW_VIS_FRAMES)) return;
       this.shadowPos.copy(cam.position);
       this.shadowQuat.copy(cam.quaternion);
@@ -128,12 +156,133 @@ export class CityBatch {
       cullCam.top += SHADOW_SLACK;
       cullCam.updateProjectionMatrix();
       cullCam.updateMatrixWorld(true);
-      mesh.perObjectFrustumCulled = true;
-      bm._visibilityChanged = true;
-      proto.onBeforeRender.call(mesh, renderer, null as unknown as THREE.Scene, cullCam, geometry, depthMaterial, group);
-      mesh.perObjectFrustumCulled = false;
+      if (viewCull) {
+        this.shadowViewMark.mark(camera);
+        this.cullShadow(cullCam, camera);
+      } else {
+        this.shadowViewMark.pos.set(Infinity, 0, 0);
+        mesh.perObjectFrustumCulled = true;
+        bm._visibilityChanged = true;
+        proto.onBeforeRender.call(mesh, renderer, null as unknown as THREE.Scene, cullCam, geometry, depthMaterial, group);
+        mesh.perObjectFrustumCulled = false;
+      }
       this.shadowDirty = false;
     };
+  }
+
+  // view = the main list's instances whose sphere (+ VIEW_PAD) touches the camera's frustum widened by VIEW_ANGLE, in the
+  // main list's order.
+  private cullView(camera: THREE.Camera) {
+    const pl = this.viewPl;
+    viewPlanes(camera, pl);
+    const ax = pl[0], ay = pl[1], az = pl[2], aw = pl[3], bx = pl[4], by = pl[5], bz = pl[6], bw = pl[7];
+    const cx = pl[8], cy = pl[9], cz = pl[10], cw = pl[11], dx = pl[12], dy = pl[13], dz = pl[14], dw = pl[15];
+    const ex = pl[16], ey = pl[17], ez = pl[18], ew = pl[19], fx = pl[20], fy = pl[21], fz = pl[22], fw = pl[23];
+    const main = this.main;
+    const view = this.view;
+    const ids = main.indirect.image.data as Uint32Array;
+    const vids = view.indirect.image.data as Uint32Array;
+    const slot = this.viewSlot;
+    for (let i = 0; i < view.count; i++) slot[vids[i]] = -1;
+    const { starts, counts } = main;
+    const vs = view.starts, vc = view.counts;
+    const sp = this.spheres;
+    const count = main.count;
+    let n = 0;
+    let first = -1; // first view slot whose instance changed
+    for (let i = 0; i < count; i++) {
+      const id = ids[i];
+      const o = id * 4;
+      const x = sp[o], y = sp[o + 1], z = sp[o + 2], r = -sp[o + 3] - VIEW_PAD;
+      if (
+        ax * x + ay * y + az * z + aw < r ||
+        bx * x + by * y + bz * z + bw < r ||
+        cx * x + cy * y + cz * z + cw < r ||
+        dx * x + dy * y + dz * z + dw < r ||
+        ex * x + ey * y + ez * z + ew < r ||
+        fx * x + fy * y + fz * z + fw < r
+      ) continue;
+      vs[n] = starts[i];
+      vc[n] = counts[i];
+      if (vids[n] !== id) {
+        if (first < 0) first = n;
+        vids[n] = id;
+      }
+      slot[id] = n++;
+    }
+    view.count = n;
+    this.viewStale = false;
+    // Same instances in the same slots (maybe fewer): the texture is still right. Else the whole texture goes up:
+    // ≤ 100 kB, and three's row-range path costs more (it reads GL state back per texture).
+    if (first < 0 && this.viewUploaded) return;
+    view.indirect.needsUpdate = true;
+    this.viewUploaded = true;
+  }
+
+  // A main-list instance just shown: into the view list if it is in the frustum that list was culled with.
+  private viewAdd(id: number, start: number, count: number) {
+    const pl = this.viewPl;
+    const sp = this.spheres;
+    const o = id * 4;
+    const r = -sp[o + 3] - VIEW_PAD;
+    for (let k = 0; k < 24; k += 4) if (pl[k] * sp[o] + pl[k + 1] * sp[o + 1] + pl[k + 2] * sp[o + 2] + pl[k + 3] < r) return;
+    const view = this.view;
+    const n = view.count++;
+    view.starts[n] = start;
+    view.counts[n] = count;
+    (view.indirect.image.data as Uint32Array)[n] = id;
+    this.viewSlot[id] = n;
+    view.indirect.needsUpdate = true;
+  }
+
+  private viewRemove(id: number) {
+    const view = this.view;
+    const at = this.viewSlot[id];
+    if (at < 0) return;
+    const last = --view.count;
+    const ids = view.indirect.image.data as Uint32Array;
+    if (at !== last) {
+      view.starts[at] = view.starts[last];
+      view.counts[at] = view.counts[last];
+      ids[at] = ids[last];
+      this.viewSlot[ids[at]] = at;
+    }
+    this.viewSlot[id] = -1;
+    view.indirect.needsUpdate = true;
+  }
+
+  // The shadow list: main-list instances inside the shadow box `box` whose shadow can land in view. A caster's sphere
+  // swept along the light through the box's whole depth (+ VIEW_PAD) misses the camera's widened frustum if it starts
+  // and ends outside the same plane; its shadow then falls only where the camera doesn't look.
+  private cullShadow(box: THREE.OrthographicCamera, camera: THREE.Camera) {
+    viewPlanes(camera, planes);
+    framePlanes(scratchM.multiplyMatrices(box.projectionMatrix, box.matrixWorldInverse), boxPlanes);
+    const me = box.matrixWorld.elements; // the shadow camera looks down its -z, along the light
+    const len = Math.hypot(me[8], me[9], me[10]);
+    const reach = box.far - box.near;
+    for (let k = 0; k < 6; k++) sweep[k] = (-(planes[k * 4] * me[8] + planes[k * 4 + 1] * me[9] + planes[k * 4 + 2] * me[10]) / len) * reach;
+    const main = this.main;
+    const shadow = this.shadow;
+    const ids = main.indirect.image.data as Uint32Array;
+    const sids = shadow.indirect.image.data as Uint32Array;
+    const sp = this.spheres;
+    let n = 0;
+    outer: for (let i = 0; i < main.count; i++) {
+      const id = ids[i];
+      const o = id * 4;
+      const x = sp[o], y = sp[o + 1], z = sp[o + 2], r = sp[o + 3];
+      for (let k = 0; k < 24; k += 4) if (boxPlanes[k] * x + boxPlanes[k + 1] * y + boxPlanes[k + 2] * z + boxPlanes[k + 3] < -r) continue outer;
+      const rv = -r - VIEW_PAD;
+      for (let k = 0; k < 6; k++) {
+        const d = planes[k * 4] * x + planes[k * 4 + 1] * y + planes[k * 4 + 2] * z + planes[k * 4 + 3];
+        if (d < rv && d + sweep[k] < rv) continue outer;
+      }
+      shadow.starts[n] = main.starts[i];
+      shadow.counts[n] = main.counts[i];
+      sids[n++] = id;
+    }
+    shadow.count = this.bm._multiDrawCount = n;
+    shadow.indirect.needsUpdate = true;
   }
 
   // Batches sit at the origin unmoved, so instance translations are world positions.
@@ -175,7 +324,7 @@ export class CityBatch {
     counts.set(sortCounts.subarray(0, n));
     ids.set(sortIds.subarray(0, n));
     for (let p = 0; p < n; p++) this.slotOf[ids[p]] = p;
-    this.mainChanged = true;
+    this.mainChanged = this.viewStale = true;
   }
 
   private listAdd(id: number) {
@@ -188,6 +337,7 @@ export class CityBatch {
     this.slotOf[id] = n;
     if (this.current === list) this.bm._multiDrawCount = list.count;
     this.mainChanged = this.shadowDirty = true;
+    if (!this.viewStale) this.viewAdd(id, list.starts[n], list.counts[n]);
   }
 
   private listRemove(id: number) {
@@ -205,6 +355,7 @@ export class CityBatch {
     this.slotOf[id] = -1;
     if (this.current === list) this.bm._multiDrawCount = list.count;
     this.mainChanged = this.shadowDirty = true;
+    if (!this.viewStale) this.viewRemove(id);
   }
 
   // From the instances' visibility: after the arrays were reallocated or the index type may have changed.
@@ -213,6 +364,7 @@ export class CityBatch {
     if (this.slotOf.length < this.mesh.maxInstanceCount) this.slotOf = new Int32Array(this.mesh.maxInstanceCount);
     this.slotOf.fill(-1);
     this.main.count = 0;
+    this.viewStale = true;
     for (let i = 0; i < info.length; i++) if (info[i].active && info[i].visible) this.listAdd(i);
     this.sortedAt.set(Infinity, 0, 0);
   }
@@ -225,7 +377,17 @@ export class CityBatch {
     bm._initIndirectTexture();
     const n = this.main.starts.length;
     this.shadow = { starts: new Int32Array(n), counts: new Int32Array(n), count: 0, indirect: bm._indirectTexture };
+    this.view?.indirect.dispose();
+    bm._initIndirectTexture();
+    this.view = { starts: new Int32Array(n), counts: new Int32Array(n), count: 0, indirect: bm._indirectTexture };
+    this.viewUploaded = false;
+    this.viewSlot = new Int32Array(this.mesh.maxInstanceCount).fill(-1);
     bm._indirectTexture = this.main.indirect;
+    if (this.spheres.length < this.mesh.maxInstanceCount * 4) {
+      const sp = new Float32Array(this.mesh.maxInstanceCount * 4);
+      sp.set(this.spheres);
+      this.spheres = sp;
+    }
     this.current = this.main;
     this.shadowDirty = true;
     this.shadowPos.set(Infinity, 0, 0); // the new shadow list is empty: rebuild on the next shadow pass
@@ -276,13 +438,16 @@ export class CityBatch {
 
   add(geometryId: number, matrix: THREE.Matrix4, color: THREE.Color | null): number {
     const mesh = this.mesh;
+    mesh.getBoundingSphereAt(geometryId, scratchS)!.applyMatrix4(matrix); // before the view list sees the instance
     let id = this.freeIds.pop();
     if (id === undefined) {
       if (mesh.instanceCount >= mesh.maxInstanceCount) this.growInstances(Math.ceil(mesh.maxInstanceCount * GROW));
       id = mesh.addInstance(geometryId);
+      this.setSphere(id);
       this.listAdd(id); // addInstance shows it without going through setVisibleAt
     } else {
       mesh.setGeometryIdAt(id, geometryId);
+      this.setSphere(id);
       mesh.setVisibleAt(id, true);
       if (!color || !this.tints) color = WHITE; // the old tint is still there
     }
@@ -291,6 +456,14 @@ export class CityBatch {
     if (color && this.tints) mesh.setColorAt(id, color); // else a fresh id: addInstance wrote white
     this.setFade(id, 1); // a reused id may still hold a fade
     return id;
+  }
+
+  private setSphere(id: number) {
+    const sp = this.spheres;
+    sp[id * 4] = scratchS.center.x;
+    sp[id * 4 + 1] = scratchS.center.y;
+    sp[id * 4 + 2] = scratchS.center.z;
+    sp[id * 4 + 3] = scratchS.radius;
   }
 
   // The instance's LOD fade (colour alpha): 1 opaque; 0..1 fading in, -1..0 fading out (dithered complementarily).
@@ -366,3 +539,64 @@ function upload(renderer: THREE.WebGLRenderer, tex: THREE.DataTexture, rows: Set
 
 const WHITE = new THREE.Color(1, 1, 1);
 const scratchV = new THREE.Vector3();
+const scratchM = new THREE.Matrix4();
+const scratchS = new THREE.Sphere();
+const frustum = new THREE.Frustum();
+const planes = new Float64Array(24);
+const scratchQ = new THREE.Quaternion();
+const boxPlanes = new Float64Array(24);
+const sweep = new Float64Array(6);
+
+// A frustum's planes (inward normal x, y, z, constant) into out.
+function framePlanes(projView: THREE.Matrix4, out: Float64Array) {
+  const pe = frustum.setFromProjectionMatrix(projView).planes;
+  for (let k = 0; k < 6; k++) {
+    out[k * 4] = pe[k].normal.x;
+    out[k * 4 + 1] = pe[k].normal.y;
+    out[k * 4 + 2] = pe[k].normal.z;
+    out[k * 4 + 3] = pe[k].constant;
+  }
+}
+
+// The camera's frustum planes, a symmetric perspective projection widened by VIEW_ANGLE on every side (anything else
+// as it is).
+function viewPlanes(camera: THREE.Camera, out: Float64Array) {
+  scratchM.copy(camera.projectionMatrix);
+  const pm = scratchM.elements;
+  if (pm[11] === -1 && pm[8] === 0 && pm[9] === 0) {
+    pm[0] = 1 / Math.tan(Math.atan(1 / pm[0]) + VIEW_ANGLE);
+    pm[5] = 1 / Math.tan(Math.atan(1 / pm[5]) + VIEW_ANGLE);
+  }
+  framePlanes(scratchM.multiply(camera.matrixWorldInverse), out);
+}
+
+// Where a camera was when a list was culled against it with the VIEW_ANGLE / VIEW_PAD slack.
+class ViewMark {
+  readonly pos = new THREE.Vector3(Infinity, 0, 0);
+  private readonly quat = new THREE.Quaternion();
+  private readonly proj = new THREE.Matrix4();
+  moved(camera: THREE.Camera) {
+    const e = camera.matrixWorld.elements;
+    if (this.pos.distanceToSquared(scratchV.set(e[12], e[13], e[14])) > VIEW_PAD ** 2) return true;
+    // A wider field of view (the chase camera's speed zoom changes it every frame) uses up the angle like a turn.
+    const p = camera.projectionMatrix.elements, q = this.proj.elements;
+    let grow = 0;
+    for (let k = 0; k < 16; k++) {
+      if (p[k] === q[k]) continue;
+      if ((k !== 0 && k !== 5) || p[11] !== -1) return true;
+      grow = Math.max(grow, Math.atan(1 / p[k]) - Math.atan(1 / q[k]));
+    }
+    return this.quat.angleTo(scratchQ.setFromRotationMatrix(camera.matrixWorld)) + grow > VIEW_ANGLE / 2;
+  }
+  mark(camera: THREE.Camera) {
+    const e = camera.matrixWorld.elements;
+    this.pos.set(e[12], e[13], e[14]);
+    this.quat.setFromRotationMatrix(camera.matrixWorld);
+    this.proj.copy(camera.projectionMatrix);
+  }
+}
+// View / shadow list slack: culled against the camera's frustum widened by VIEW_ANGLE on each side, spheres grown by
+// VIEW_PAD; redone once the camera has moved VIEW_PAD or turned (plus widened its fov) by half of VIEW_ANGLE (widening a
+// side by an angle tilts its plane by a bit less than that at the frustum's top and bottom, ~cos(half the fov) of it).
+const VIEW_ANGLE = (4 * Math.PI) / 180;
+const VIEW_PAD = 2; // m

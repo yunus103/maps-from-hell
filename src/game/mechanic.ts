@@ -1,5 +1,6 @@
 // Sanayi (mechanic) stops: drive into the blue ring, stop, and the car is repaired for money while the clock runs.
 import * as THREE from 'three';
+import { splitTwoSided, twoSidedPair } from '../twoSided';
 import type { CarSample, HudFx, L10n, Mechanic, MechanicState, MechanicView, Place, RoadGraph, Shift, ShiftState, Speaker, Voice } from './types';
 import { playSfx } from '../sfx';
 import { walletBalance } from './economy';
@@ -145,7 +146,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
     const pulse = 1 + 0.25 * Math.sin(time * PULSE_SPEED);
     for (const m of markers) {
       m.group.visible = shown;
-      m.beam.opacity = BEAM_OPACITY * pulse;
+      for (const b of m.beam) b.opacity = BEAM_OPACITY * pulse;
       m.ring.scale.setScalar(1 + 0.03 * Math.sin(time * PULSE_SPEED));
     }
 
@@ -197,7 +198,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
 
 interface Marker {
   group: THREE.Group;
-  beam: THREE.MeshBasicMaterial;
+  beam: THREE.MeshBasicMaterial[]; // the two-sided pair (twoSided.ts)
   ring: THREE.Mesh;
 }
 
@@ -224,10 +225,14 @@ function buildMarker(scene: THREE.Scene, p: Place): Marker {
   const fill = new THREE.Mesh(geo.fill, fillMat);
   ring.rotation.x = fill.rotation.x = -Math.PI / 2;
   ring.position.y = fill.position.y = RING_Y;
+  const beamPair = twoSidedPair(beamMat);
+  splitTwoSided(beam, beamPair);
+  splitTwoSided(ring, twoSidedPair(ringMat));
+  splitTwoSided(fill, twoSidedPair(fillMat));
   for (const m of [beam, ring, fill]) {
     m.renderOrder = 3;
     group.add(m);
   }
   scene.add(group);
-  return { group, beam: beamMat, ring };
+  return { group, beam: beamPair, ring };
 }

@@ -1,5 +1,6 @@
 import type { CarSample, CityEvent, DistrictId, RoadGraph } from '../game/types';
 import { CLASS_RANK, CLASS_SPEED, UTURN_RUN, createLanes, laneId, type Path } from './trafficPaths';
+import { hyp } from '../hyp';
 
 // Ambient traffic logic without rendering or physics (traffic.ts draws it and owns the Rapier bodies;
 // tools/trafficSim.ts runs it headless).
@@ -371,7 +372,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     for (let k = 0; k < 5; k++) {
       const n = Math.floor(rand() * nodes.length);
       if (n === from) continue;
-      const d = Math.hypot(nodes[n].x - nodes[from].x, nodes[n].z - nodes[from].z);
+      const d = hyp(nodes[n].x - nodes[from].x, nodes[n].z - nodes[from].z);
       const score = d * (avenueNode[n] ? 1.6 : 1) * (0.6 + rand() * 0.8);
       if (score > bestScore) [best, bestScore] = [n, score];
     }
@@ -411,7 +412,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     const q = L.lanePoint(edges[c.edge], c.dir, L.sEnd(edges[c.edge], c.dir), 0);
     const ux = q.dx, uz = q.dz;
     const vx = o.x - n.x, vz = o.z - n.z;
-    const l = Math.hypot(vx, vz) || 1;
+    const l = hyp(vx, vz) || 1;
     // Right of travel is (−uz, ux).
     return (-uz * vx + ux * vz) / l > 0.35;
   }
@@ -627,7 +628,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         }
       }
     }
-    const front = Math.hypot(car.x - (c.x + fx * c.halfL), car.z - (c.z + fz * c.halfL));
+    const front = hyp(car.x - (c.x + fx * c.halfL), car.z - (c.z + fz * c.halfL));
     // A moving player near the nose stops c outright; a standing one is judged by its box (c may need to drive out).
     const gap = front < 3.2 && pSpeed > PLAYER_STILL ? 0 : playerGap(c, car);
     if (gap < scanOut.gap) {
@@ -1091,7 +1092,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     loosen(c);
     // Push away from the player, roughly the share of the impact a ~900 kg car takes from a 1200 kg one.
     const dx = c.x - car.x, dz = c.z - car.z;
-    const l = Math.hypot(dx, dz) || 1;
+    const l = hyp(dx, dz) || 1;
     const push = car.impact * 0.8;
     c.kvx = Math.sin(c.heading) * c.speed + (dx / l) * push;
     c.kvz = Math.cos(c.heading) * c.speed + (dz / l) * push;
@@ -1146,7 +1147,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       if (!L.usable(id) || !L.legal(id, node)) continue;
       const e = edges[id];
       const q = L.lanePoint(e, e.a === node ? 1 : -1, L.sStart(e, e.a === node ? 1 : -1), L.laneOff(e));
-      if (Math.hypot(q.x - c.x, q.z - c.z) < 3) continue;
+      if (hyp(q.x - c.x, q.z - c.z) < 3) continue;
       const off = Math.abs(wrap(c.heading - Math.atan2(q.x - c.x, q.z - c.z)));
       if (off < bestOff) [best, bestOff] = [id, off];
     }
@@ -1185,7 +1186,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     const dz = car.z - c.z;
     const qa = Math.max(Math.abs(dx * fx + dz * fz) - c.halfL, 0);
     const ql = Math.max(Math.abs(dx * fz - dz * fx) - c.halfW, 0);
-    const gap = Math.hypot(qa, ql);
+    const gap = hyp(qa, ql);
     if (live && car.impact >= HIT_IMPACT && gap < HIT_REACH && c.hitStop <= 0) {
       events.push({ type: 'trafficHit', impact: car.impact });
       c.hitStop = HIT_STOP;

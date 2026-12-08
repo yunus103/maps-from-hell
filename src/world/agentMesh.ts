@@ -141,6 +141,10 @@ const tmpColor = new THREE.Color();
 // variant per pool (~30 draws, each ~20 µs of CPU in three + the browser).
 type AgentBatch = { mesh: THREE.BatchedMesh; geoIds: Map<THREE.BufferGeometry, number>; maxVerts: number; maxIndex: number };
 const agentBatches = new Map<string, AgentBatch>();
+// Shadow pass: three's one shared depth material flips between its batched and plain program (a program lookup,
+// getParameters + cache key) every time the pass goes from a plain caster (the player car) to a BatchedMesh and
+// back. Batched casters get their own copy of it (main.ts gives the city batches the same one).
+export const batchedDepth = new THREE.MeshDepthMaterial();
 
 function agentBatch(mat: THREE.Material, castShadow: boolean, host: THREE.Object3D): AgentBatch {
   const key = `${mat.uuid}:${castShadow}`;
@@ -151,6 +155,7 @@ function agentBatch(mat: THREE.Material, castShadow: boolean, host: THREE.Object
     mesh.perObjectFrustumCulled = false;
     mesh.sortObjects = false; // opaque
     mesh.castShadow = castShadow;
+    mesh.customDepthMaterial = batchedDepth;
     mesh.receiveShadow = true;
     host.add(mesh); // pool hosts sit at the scene root with identity transforms
     agentBatches.set(key, (b = { mesh, geoIds: new Map(), maxVerts: 1, maxIndex: 1 }));

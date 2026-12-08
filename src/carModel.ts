@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { activeVehicle } from './game/vehicles';
+import { splitTwoSided, twoSidedPair } from './twoSided';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
 export const CAR_DIMS = { L: 4.5, W: 1.85, H: 0.72, cabL: 2.1, cabH: 0.62, cabZ: -0.25, wheelR: 0.38 };
@@ -265,14 +266,23 @@ function swapMaterial(m: THREE.Material, paint: THREE.Material): THREE.Material 
   return out;
 }
 
+const glassPairs = new Map<THREE.Material, [THREE.Material, THREE.Material]>();
+function glassPair(m: THREE.Material) {
+  let p = glassPairs.get(m);
+  if (!p) glassPairs.set(m, (p = twoSidedPair(m)));
+  return p;
+}
+
 // Clones the GLB into the model: shared paint, transparent glass, unlit lenses, wheel nodes moved into the pivots.
 function useModel(model: CarModel, file: string, template: THREE.Group) {
   const root = template.clone(true);
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    o.material = swapMaterial(o.material, model.paint);
-    o.castShadow = o.material.name !== 'glass';
+    const m = swapMaterial(o.material, model.paint);
+    o.castShadow = m.name !== 'glass';
     o.receiveShadow = true;
+    if (m.name === 'glass') splitTwoSided(o, glassPair(m));
+    else o.material = m;
   });
   model.leans = !root.getObjectByName('wheel_FR');
   model.dims = measure(root, model.leans);

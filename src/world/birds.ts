@@ -4,6 +4,7 @@ import { QUALITY } from '../quality';
 import { playSfx } from '../sfx';
 import { exitDir, type WorldGraph } from './roadGraph';
 import { createInstanced, pigeonGeometry } from './agentMesh';
+import { hyp } from '../hyp';
 
 // Pigeon flocks pecking on junction corners; a car coming past scatters them into the sky. One InstancedMesh.
 
@@ -61,7 +62,7 @@ export function createBirds(scene: THREE.Scene, graph: WorldGraph, material: THR
   const cz = graph.nodes.reduce((s, nd) => s + nd.z, 0) / graph.nodes.length;
   const spots = graph.nodes
     .filter((nd) => nd.edges.length >= 3)
-    .sort((p, q) => Math.hypot(p.x - cx, p.z - cz) - Math.hypot(q.x - cx, q.z - cz))
+    .sort((p, q) => hyp(p.x - cx, p.z - cz) - hyp(q.x - cx, q.z - cz))
     .map((nd) => ({ nd, c: corner(graph, nd.id) }))
     .filter((s) => s.c !== null)
     .slice(0, MAX_FLOCKS);
@@ -101,14 +102,14 @@ export function createBirds(scene: THREE.Scene, graph: WorldGraph, material: THR
 
   function step(f: Flock, k: number, dt: number, car: CarSample, live: boolean) {
     f.t += dt;
-    const cd = Math.hypot(car.x - f.x, car.z - f.z);
+    const cd = hyp(car.x - f.x, car.z - f.z);
     if (f.state === GROUND && car.speed > SCATTER_SPEED && cd < SCATTER_RANGE) {
       f.state = FLY;
       f.t = 0;
       for (const b of f.birds) {
         let dx = b.x - car.x + (Math.random() - 0.5) * 3;
         let dz = b.z - car.z + (Math.random() - 0.5) * 3;
-        const l = Math.hypot(dx, dz) || 1;
+        const l = hyp(dx, dz) || 1;
         const v = FLY_SPEED[0] + Math.random() * (FLY_SPEED[1] - FLY_SPEED[0]);
         dx /= l;
         dz /= l;
@@ -138,7 +139,7 @@ export function createBirds(scene: THREE.Scene, graph: WorldGraph, material: THR
         b.heading += Math.sin(b.phase * 0.37) * dt; // meander
         b.x += Math.sin(b.heading) * PECK_WALK * dt;
         b.z += Math.cos(b.heading) * PECK_WALK * dt;
-        if (Math.hypot(b.x - f.x, b.z - f.z) > SPREAD) b.heading = Math.atan2(f.x - b.x, f.z - b.z);
+        if (hyp(b.x - f.x, b.z - f.z) > SPREAD) b.heading = Math.atan2(f.x - b.x, f.z - b.z);
         pitch = Math.max(0, Math.sin(b.phase)) * 0.6; // pecking
         scale.x = FOLDED;
       } else {

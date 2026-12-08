@@ -56,9 +56,19 @@ const CLIP = 0.05; // s; one hitch (shader compile, GC, the resize itself) must 
 const STALL = 0.25; // s; tab switches and loads aren't a slow GPU
 const PROBE_WAIT = 30; // s of good windows before trying a level up on a 60 Hz screen
 const PROBE_WAIT_FAST = 8; // s, with measured headroom
-const PROBE_WINDOWS = 2; // windows a probe has to survive
-const HITCHES = 3; // clipped frames that make a failed probe window "disturbed" (GC, tile build): no fail counted
-const FAIL_DECAY = 120; // s of driving that forgive one fail per level
+const PROBE_FAIL_SPAN = 60; // s after a probe in which a drop back still counts as that probe failing
+const HITCHES = 3; // clipped frames that make a window "disturbed" (GC, tile build, browser stall)
+const FAIL_DECAY = 300; // s of driving that forgive one fail per level
+// A resolution step reallocates every post target (a visible hitch), so it needs more evidence than an AO/MSAA
+// toggle: two slow windows in a row (one is enough when far too slow) and a doubled probe wait.
+const RES_SLOW_WINDOWS = 2;
+const VERY_SLOW = 1.4;
+const RES_WAIT_SCALE = 2;
+// Where frame times aren't capped by the display, a probe only goes up when the current frame time times that
+// step's cost would still hold the target. The cost is measured at every switch (the clean windows on both sides);
+// until then a resolution step is guessed by its pixel count and a toggle by this.
+const TOGGLE_COST = 1.1;
+const PREDICT_OK = 0.95; // the predicted time must clear the target by this margin, well away from SLOW
 const LOCKED = 0.04; // mean within this fraction of the window's fastest frame: frames locked to one interval
 const LOCK_SAME = 0.05; // two locked windows this close count as the same interval
 const LOCK_DROPS = 2; // drops that didn't move a locked interval before it's taken as the display's
@@ -70,17 +80,29 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, app
   let frames = 0;
   let fastest = Infinity;
   let hitches = 0;
+  let steadySum = 0; // the window without its clipped frames
+  let steadyFrames = 0;
   let good = 0; // s of consecutive good windows at this level
-  let probing = 0; // windows left in the current probe
+  let slowRun = 0; // consecutive slow windows at this level
+  let sinceProbe = Infinity; // s at this level since a probe brought it here
+  let uncapped = false; // a window showed frames well under the target: headroom is measurable here
+  let before: { level: number; mean: number } | null = null; // the last clean window before a switch
+  let clean = { level: -1, mean: 0 }; // the last window without hitches
   let settle = false; // the window right after a change carries the change's own hitch
   let decay = 0;
   let lockedAt = 0; // interval (s) the last slow window was locked to, 0 = not locked
   let lockDrops = 0;
+  let hold = 0; // s of frames still ignored
   const fails = levels.map(() => 0);
+  // cost[i]: frame time at level i over the time at level i + 1.
+  const guess = levels.map((l, i) => (i + 1 < levels.length && l.pixelRatio !== levels[i + 1].pixelRatio ? (l.pixelRatio / levels[i + 1].pixelRatio) ** 2 : TOGGLE_COST));
+  const cost = [...guess];
 
   function set(i: number) {
+    before = clean.level === level ? { ...clean } : null;
     level = i;
     good = 0;
+    slowRun = 0;
     settle = true;
     apply(levels[i], i);
   }
@@ -102,38 +124,68 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, app
     return true;
   }
 
+  function clearWindow() {
+    sum = 0;
+    frames = 0;
+    fastest = Infinity;
+    hitches = 0;
+    steadySum = 0;
+    steadyFrames = 0;
+  }
+
+  const resStep = (from: number, to: number) => levels[from].pixelRatio !== levels[to].pixelRatio;
+
   function verdict(mean: number) {
     decay += WINDOW;
     if (decay >= FAIL_DECAY) {
       decay = 0;
-      for (let i = 0; i < fails.length; i++) fails[i] = Math.max(0, fails[i] - 1);
+      for (let i = 0; i < fails.length; i++) {
+        fails[i] = Math.max(0, fails[i] - 1);
+        // A cost measured across a scene change can be off: let it drift back to the guess so it gets re-measured.
+        cost[i] += (guess[i] - cost[i]) * 0.5;
+      }
     }
+    sinceProbe += WINDOW;
     if (settle) {
       settle = false;
       return;
     }
+    // Sporadic hitches (GC, tile builds, a browser stall) with steady frames otherwise say nothing about the GPU's
+    // pace: no verdict either way, so nothing switches next to a hitch.
+    const steady = steadyFrames >= frames * 0.75 ? steadySum / steadyFrames : mean;
+    if (hitches >= HITCHES && steady <= target * SLOW) return;
+    if (hitches === 0) clean = { level, mean };
+    if (fastest < target * HEADROOM) uncapped = true;
+    if (before && hitches === 0) {
+      const hi = Math.min(before.level, level);
+      cost[hi] = Math.min(Math.max(hi === level ? mean / before.mean : before.mean / mean, 1), 4);
+    }
+    before = null;
     if (mean > target * SLOW) {
-      if (trackLock(mean)) {
-        good = 0;
-        return;
-      }
-      if (probing > 0 && hitches < HITCHES) fails[level]++;
-      probing = 0;
-      if (level < levels.length - 1) set(level + 1);
+      good = 0;
+      if (trackLock(mean)) return;
+      slowRun++;
+      if (level === levels.length - 1) return;
+      const fromProbe = sinceProbe < PROBE_FAIL_SPAN;
+      if (!fromProbe && resStep(level, level + 1) && slowRun < RES_SLOW_WINDOWS && mean < target * VERY_SLOW) return;
+      if (fromProbe) fails[level]++;
+      sinceProbe = Infinity;
+      set(level + 1);
       return;
     }
+    slowRun = 0;
     lockedAt = 0;
     lockDrops = 0;
-    if (probing > 0) probing--;
     if (mean > target * OK || level === 0) {
       good = 0;
       return;
     }
     good += WINDOW;
-    const wait = (mean < target * HEADROOM ? PROBE_WAIT_FAST : PROBE_WAIT) * 2 ** fails[level - 1];
+    if (uncapped && mean * cost[level - 1] > target * PREDICT_OK) return;
+    const wait = (uncapped ? PROBE_WAIT_FAST : PROBE_WAIT) * (resStep(level, level - 1) ? RES_WAIT_SCALE : 1) * 2 ** fails[level - 1];
     if (good >= wait) {
       set(level - 1);
-      probing = PROBE_WINDOWS;
+      sinceProbe = 0;
     }
   }
 
@@ -144,19 +196,30 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, app
     get target() {
       return target;
     },
+    // Drops the window in progress and ignores the next s of driving frames. Called after a tab switch, focus
+    // change, resize or a menu: the first frames after those are stalls or throttled, not the GPU's pace.
+    hold(s: number) {
+      hold = Math.max(hold, s);
+      clearWindow();
+    },
     // Every driving frame's interval.
     sample(dt: number) {
       if (dt > STALL || dt <= 0) return;
+      if (hold > 0) {
+        hold -= dt;
+        return;
+      }
       if (dt >= CLIP) hitches++;
+      else {
+        steadySum += dt;
+        steadyFrames++;
+      }
       sum += Math.min(dt, CLIP);
       fastest = Math.min(fastest, dt);
       frames++;
       if (sum < WINDOW) return;
       verdict(sum / frames);
-      sum = 0;
-      frames = 0;
-      fastest = Infinity;
-      hitches = 0;
+      clearWindow();
     },
   };
 }

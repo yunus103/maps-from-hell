@@ -25,6 +25,7 @@ import { getLang, tx } from './lang';
 import { CONF_PERCENT, PRECISE_DIST, distText } from './lines';
 import { seededRandom } from './shift';
 import { exitDir, setback, type WorldGraph } from '../world/roadGraph';
+import { hyp } from '../hyp';
 
 // A lie is always a fake street not yet found this layout: those are the visible gags, and following one costs a
 // dead end and a reverse. Where no such exit exists YOLDAŞ may instead pick a "safe" detour: an honest but slower
@@ -195,12 +196,15 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     let d = Infinity;
     let s = 0;
     for (let i = 1; i < pts.length; i++) {
-      const [p, q] = [pts[i - 1], pts[i]];
-      const [dx, dz] = [q[0] - p[0], q[2] - p[2]];
+      const p = pts[i - 1], q = pts[i];
+      const dx = q[0] - p[0], dz = q[2] - p[2];
       const l2 = dx * dx + dz * dz;
       const u = l2 > 0 ? Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1) : 0;
-      const di = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
-      if (di < d) [d, s] = [di, cum[i - 1] + u * (cum[i] - cum[i - 1])];
+      const di = hyp(p[0] + dx * u - x, p[2] + dz * u - z);
+      if (di < d) {
+        d = di;
+        s = cum[i - 1] + u * (cum[i] - cum[i - 1]);
+      }
     }
     return { d, t: s / length };
   }
@@ -213,7 +217,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       let bestD = WIDE_REACH;
       for (const id of ids) {
         const p = project(id, x, z);
-        if (p.d < bestD) [pos, bestD] = [{ kind: 'edge', edge: id, t: p.t }, p.d];
+        if (p.d < bestD) {
+          pos = { kind: 'edge', edge: id, t: p.t };
+          bestD = p.d;
+        }
       }
       return pos;
     };
@@ -235,7 +242,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   const progress = (e: EdgeId, n: NodeId) => (graph.edges[e].b === n ? carT : 1 - carT) * graph.edges[e].length;
 
   function travelDir(car: CarSample): [number, number] {
-    const v = Math.hypot(car.vx, car.vz);
+    const v = hyp(car.vx, car.vz);
     return v > DIR_MIN_SPEED ? [car.vx / v, car.vz / v] : [Math.sin(car.heading), Math.cos(car.heading)];
   }
 
@@ -470,7 +477,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
 
   function blockerDist(x: EdgeId): number {
     const e = graph.edges[x];
-    return Math.hypot(carX - e.blockerX, carZ - e.blockerZ);
+    return hyp(carX - e.blockerX, carZ - e.blockerZ);
   }
 
   function releaseOutcome() {
@@ -575,7 +582,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   function guessExit(n: NodeId, car: CarSample): EdgeId | null {
     const nd = graph.nodes[n];
     const [dx, dz] = travelDir(car);
-    const r = Math.hypot(carX - nd.x, carZ - nd.z) || 1;
+    const r = hyp(carX - nd.x, carZ - nd.z) || 1;
     for (const x of nd.edges) {
       if (x === edge) continue;
       const u = exitDir(graph, x, n);
@@ -585,7 +592,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   }
 
   function pinDistance(place: Place): number {
-    return Math.max(Math.abs(place.t - carT) * graph.edges[place.edge].length, Math.hypot(carX - place.x, carZ - place.z));
+    return Math.max(Math.abs(place.t - carT) * graph.edges[place.edge].length, hyp(carX - place.x, carZ - place.z));
   }
 
   function cmdDistance(): number | null {
@@ -593,14 +600,14 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     if (passing && cmd.pub.node === passing.node && !graph.edges[passing.exit].fake) {
       if (target.edge === passing.exit) return pinDistance(target);
       const next = graph.nodes[graph.other(passing.exit, passing.node)];
-      return Math.hypot(carX - next.x, carZ - next.z);
+      return hyp(carX - next.x, carZ - next.z);
     }
     if (cmd.pub.said === 'uturn') return null;
     // Never closer than the pin itself: out on a square beside the street the along-street figure alone undercounts.
     if (cmd.pub.said === 'arrive') return pinDistance(target);
     if (cmd.pub.node < 0) return null;
     const n = graph.nodes[cmd.pub.node];
-    return Math.hypot(carX - n.x, carZ - n.z);
+    return hyp(carX - n.x, carZ - n.z);
   }
 
   function fmt1(d: number): string {
@@ -636,7 +643,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   }
 
   function checkAd(car: CarSample) {
-    if (!adAt || Math.hypot(car.x - adAt.x, car.z - adAt.z) > VIA_AD_DIST) return;
+    if (!adAt || hyp(car.x - adAt.x, car.z - adAt.z) > VIA_AD_DIST) return;
     if (!mods.phoneDead) voice.say(script?.viaLine ?? 'ad_sponsor', { priority: 'react', params: { name: tx(adAt.name) } });
     adAt = null;
   }
@@ -648,7 +655,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     let bestD = FAKE_HIT_RADIUS;
     for (const e of graph.edges) {
       if (!e.fake) continue;
-      const d = Math.hypot(car.x - e.blockerX, car.z - e.blockerZ);
+      const d = hyp(car.x - e.blockerX, car.z - e.blockerZ);
       if (d < bestD) {
         bestD = d;
         hit = e.id;

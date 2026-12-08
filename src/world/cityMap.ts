@@ -332,7 +332,8 @@ type Chunk = { ix: number; iz: number; box: THREE.Box3; padded: THREE.Box3; show
 // tile: the render tile holding its full / mid parts, null while not loaded (its stand-in then shows at every tier).
 // bounds: all its parts' boxes (any tier): tiers go by the distance to its nearest point, not its centre, so a long
 // block passing beside the camera keeps its detail. box: bounds + LOD_VIEW_PAD, for the in-view test.
-type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */; members: Entry[]; tile: RTile | null; stamp: number; bounds: THREE.Box3; box: THREE.Box3 };
+// slack: metres the camera can move from (sx, sz) before the tier could change, whichever way it looks (0 = check).
+type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */; members: Entry[]; tile: RTile | null; stamp: number; bounds: THREE.Box3; box: THREE.Box3; slack: number; sx: number; sz: number };
 // The instances one streamed tile (or the whole monolithic city) inserted: hidden until the tile is live.
 type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number> };
 type Role = 'part' | 'standIn' | 'skip';
@@ -348,7 +349,7 @@ const BESPOKE_TRIS = 100; // bespoke geometry work costs about one insert per th
 const IDENTITY = new THREE.Matrix4();
 const cell = (v: number) => Math.floor(v / CHUNK);
 const cellKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
-const newBuilding = (c: [number, number]): Building => ({ x: c[0], z: c[1], tier: 0, members: [], tile: null, stamp: 0, bounds: new THREE.Box3(), box: new THREE.Box3() });
+const newBuilding = (c: [number, number]): Building => ({ x: c[0], z: c[1], tier: 0, members: [], tile: null, stamp: 0, bounds: new THREE.Box3(), box: new THREE.Box3(), slack: 0, sx: 0, sz: 0 });
 
 
 // Which building tiers (TIER mask) a placement shows in.
@@ -478,6 +479,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       if (!geo.boundingBox) geo.computeBoundingBox();
       B.bounds.union(box.copy(geo.boundingBox!).applyMatrix4(matrix));
       B.box.copy(B.bounds).expandByScalar(LOD_VIEW_PAD);
+      B.slack = 0;
       B.members.push(e);
       if (!standIn && B.tile !== tile) {
         B.tile = tile;
@@ -584,12 +586,17 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   function setTier(B: Building) {
     if (B.stamp === stamp) return;
     B.stamp = stamp;
+    // The distance moves no more than the camera does: until it has gone `slack`, no band can be crossed.
+    if ((eye.x - B.sx) ** 2 + (eye.z - B.sz) ** 2 < B.slack * B.slack) return;
     const { min, max } = B.bounds;
     const d = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.z - eye.z, 0, eye.z - max.z));
     // Out there only the mid/far boundary (~220-260 m) is near: half of those buildings each frame is plenty.
     if (d > HALF_RATE_TIERS && ((Math.floor(min.x + min.z) ^ stamp) & 1)) return;
     const inView = frustum.intersectsBox(B.box);
     const t = nextTier(B.tier, d, inView);
+    B.slack = Math.max(tierSlack(t, d), 0);
+    B.sx = eye.x;
+    B.sz = eye.z;
     if (t === B.tier) return;
     B.tier = t;
     if (t === 2) nonFar.delete(B);
@@ -676,6 +683,14 @@ function nextTier(cur: number, d: number, inView: boolean) {
   if (cur === 0) return d > m * (1 + h) ? 2 : d > down ? 1 : 0;
   if (cur === 1) return d < up ? 0 : d > m * (1 + h) ? 2 : 1;
   return d < up ? 0 : d < m * (1 - h) ? 1 : 2;
+}
+// How far d is from every bound nextTier could leave `cur` at, in or out of view (<= 0: inside a band where the
+// view decides, check every frame).
+function tierSlack(cur: number, d: number) {
+  const n = QUALITY.lodDistance, m = QUALITY.midDistance, h = LOD_HYSTERESIS;
+  if (cur === 0) return n * (1 + h) - d;
+  if (cur === 1) return Math.min(d - n * IN_VIEW_UP, m * (1 + h) - d);
+  return d - m * (1 - h);
 }
 
 // ---------- Collision ----------

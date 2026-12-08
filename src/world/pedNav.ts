@@ -2,6 +2,7 @@ import type { RoadGraph } from '../game/types';
 import type { MapData } from './mapData';
 import { agentEdges, exitDir, setback } from './roadGraph';
 import type { PedDressing } from './pedCast';
+import { hyp } from '../hyp';
 
 // Where pedestrians may walk and how they get somewhere. Sidewalks are lines `off` m from the curb on both sides
 // of every walkable street; corners C(edge, end, side) sit where two walking lines meet. Links: along a sidewalk,
@@ -98,9 +99,9 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
       oz = pts[i - 1][2] - pts[i - 2][2];
       w = 0.5 * (1 - fromStart / VERTEX_BLEND);
     } else return pt;
-    const l = Math.hypot(ox, oz) || 1;
+    const l = hyp(ox, oz) || 1;
     let nx = q.dirZ * (1 - w) + (oz / l) * w, nz = -q.dirX * (1 - w) - (ox / l) * w;
-    const nl = Math.hypot(nx, nz) || 1;
+    const nl = hyp(nx, nz) || 1;
     nx = nx / nl, nz = nz / nl;
     const cx = q.x - q.dirZ * lat, cz = q.z + q.dirX * lat;
     pt.x = cx + nx * lat;
@@ -109,7 +110,9 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
   }
   const lat = (e: number, side: Side, off: number) => side * (edges[e].width / 2 + off);
 
-  function project(e: number, x: number, z: number) {
+  // Reused result: read it before the next project call.
+  const projOut = { s: 0, lat: 0 };
+  function project(e: number, x: number, z: number): Readonly<typeof projOut> {
     const ed = edges[e];
     let best = Infinity;
     let bs = 0;
@@ -120,7 +123,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
       const l2 = dx * dx + dz * dz || 1;
       const u = Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1);
       const cx = p[0] + dx * u, cz = p[2] + dz * u;
-      const d = Math.hypot(x - cx, z - cz);
+      const d = hyp(x - cx, z - cz);
       if (d < best) {
         best = d;
         bs = ed.cum[i - 1] + u * (ed.cum[i] - ed.cum[i - 1]);
@@ -128,7 +131,9 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
         bl = ((x - cx) * dz - (z - cz) * dx) / l; // left of a→b is (dz, -dx)
       }
     }
-    return { s: bs, lat: bl };
+    projOut.s = bs;
+    projOut.lat = bl;
+    return projOut;
   }
 
   function build() {
@@ -196,7 +201,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
           let d2 = Infinity;
           for (const s2 of [1, -1] as const) {
             const q = at(best, ranges[best][end2], lat(best, s2, WALK_OFF));
-            const d = Math.hypot(q.x - px, q.z - pz);
+            const d = hyp(q.x - px, q.z - pz);
             if (d < d2) [d2, side2] = [d, s2];
           }
           const to = cornerIdx.get(key(best, end2, side2))!;
@@ -279,11 +284,11 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
     if (Math.abs(cr) > 0.25) {
       const t = ((bx - ax) * bdz - (bz - az) * bdx) / cr;
       const ix = ax + adx * t, iz = az + adz * t;
-      if (Math.abs(t) < 20 && Math.hypot(ix - bx, iz - bz) < 20) path = [[ax, az], [ix, iz], [bx, bz]];
+      if (Math.abs(t) < 20 && hyp(ix - bx, iz - bz) < 20) path = [[ax, az], [ix, iz], [bx, bz]];
     }
     if (b.node !== undefined && legalCount(path)) {
       const n = nodes[b.node];
-      const ra = Math.hypot(ax - n.x, az - n.z), rb = Math.hypot(bx - n.x, bz - n.z);
+      const ra = hyp(ax - n.x, az - n.z), rb = hyp(bx - n.x, bz - n.z);
       const t0 = Math.atan2(az - n.z, ax - n.x), t1 = Math.atan2(bz - n.z, bx - n.x);
       let dt = Math.atan2(Math.sin(t1 - t0), Math.cos(t1 - t0));
       const arc = (d: number) => {
@@ -485,7 +490,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
     open,
     lineOfSight(ax, az, bx, bz) {
       // blocked by at least ~4 m of built-up ground (not a thin gap or a grid-edge artefact)
-      const d = Math.hypot(bx - ax, bz - az);
+      const d = hyp(bx - ax, bz - az);
       const n = Math.floor(d / 1.5);
       let run = 0;
       for (let k = 2; k < n - 1; k++) {
