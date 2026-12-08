@@ -4,6 +4,8 @@ import { tx } from '../game/lang';
 import { RADIO_NAMES, stepRadio } from '../audio';
 import { onSettingsChange, saveSettings, settings, type Channel } from '../settings';
 import { el } from './hud';
+import { applyDraft, buildGraphicsOptions, currentDraft, GO } from './graphicsOptions';
+import { TIER } from '../quality';
 
 // Copy for the settings card, the HUD radio and the mute button.
 export const SS = {
@@ -101,6 +103,29 @@ export function buildSettingsPanel(parent: HTMLElement) {
   sw.onclick = () => {
     settings.esp = !settings.esp;
     saveSettings();
+  };
+
+  // Clip and FPS apply at once; a graphics tier is read at page load, so it waits for an explicit reload.
+  const perf = el('div', 'set-perf', card);
+  const draft = currentDraft();
+  const syncReload = () => (reloadRow.hidden = draft.graphics === TIER);
+  buildGraphicsOptions(perf, draft, true, () => {
+    const { graphics } = settings;
+    applyDraft(draft);
+    settings.graphics = graphics; // the tier is only committed by "Apply and reload"
+    saveSettings();
+    syncReload();
+  });
+  const reloadRow = el('div', 'set-reload', perf);
+  el('span', 'set-sub', reloadRow, tx(GO.reload_note));
+  const apply = el('button', 'btn btn-primary set-apply', reloadRow);
+  apply.type = 'button';
+  el('span', 'btn-label', apply, tx(GO.apply));
+  syncReload();
+  apply.onclick = () => {
+    applyDraft(draft);
+    saveSettings();
+    location.reload();
   };
   refresh = () => {
     for (const f of syncs) f();

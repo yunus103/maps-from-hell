@@ -1,5 +1,6 @@
 import { audioMix } from '../audio';
 import { MOBILE } from '../quality';
+import { onSettingsChange, settings } from '../settings';
 import { deliver } from './output';
 
 // Rolling gameplay clip: the game canvas is composited with the subtitle and a logo watermark into a 720p (mobile 540p) canvas,
@@ -88,7 +89,13 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
     if (audioTrack) stream.addTrack(audioTrack);
   }
 
-  function setEnabled(on: boolean) {
+  // The player's switch (null: desktop on, mobile off); the game's own wish (menus, perf fallback) comes on top.
+  const allowed = () => settings.clip ?? !MOBILE;
+  let wanted = false;
+
+  function setEnabled(want: boolean) {
+    wanted = want;
+    const on = want && allowed();
     if (!supported || on === enabled) return;
     enabled = on;
     if (on) {
@@ -107,6 +114,9 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
       audioTrack = null;
     }
   }
+
+  // Toggled in settings: start or stop the recorders right away (main only re-asserts its wish while driving).
+  onSettingsChange(() => setEnabled(wanted));
 
   // The line layout (word wrap with measureText) only changes with the subtitle or the canvas size.
   let laidWho = '', laidText = '', laidW = 0, laidH = 0;
@@ -153,6 +163,7 @@ export function createClipRecorder(source: HTMLCanvasElement, logoSrc: () => str
 
   return {
     supported,
+    allowed,
     get enabled() {
       return enabled;
     },

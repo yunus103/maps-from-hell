@@ -1,5 +1,6 @@
 import { onLangChange, tx } from '../game/lang';
 import { el } from '../ui/hud';
+import { onSettingsChange } from '../settings';
 import { S } from '../ui/strings';
 import { isTouch } from '../ui/touch';
 import type { createClipRecorder } from './clip';
@@ -19,7 +20,9 @@ export function createClipUi(corner: HTMLElement, clip: ReturnType<typeof create
   const relabel = () => btn.setAttribute('aria-label', tx(S.clip));
   relabel();
   onLangChange(relabel);
-  btn.hidden = !clip.supported;
+  const sync = () => (btn.hidden = !clip.supported || !clip.allowed());
+  sync();
+  onSettingsChange(sync);
 
   function note(text: string, ms: number, offer: boolean) {
     pill.textContent = text;

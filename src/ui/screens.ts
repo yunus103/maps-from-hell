@@ -5,6 +5,7 @@ import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, pic } from './hud';
 import { buildSettingsPanel } from './settingsPanel';
+import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 
@@ -56,6 +57,7 @@ export type ScreenExtras = {
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
   const layer = el('div', 'screens', root);
+  createSetupScreen(root);
 
   let state: ShiftState | null = null;
   let builtKey = '';
