@@ -48,6 +48,14 @@ class SplitToneEffect extends Effect {
 export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   // MSAA on the scene render: SMAA alone can't hold thin wires, railings and the roof rack together.
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: QUALITY.msaa });
+  // Only the scene render needs MSAA. The composer gives its second ping-pong buffer the same samples, so AO's full-res
+  // output went into a multisampled target and was resolved (colour and depth) every frame: ~1 ms at 2560x1600.
+  const singleSampleOutput = () => {
+    if (composer.outputBuffer.samples === 0) return;
+    composer.outputBuffer.samples = 0;
+    composer.outputBuffer.dispose();
+  };
+  singleSampleOutput();
   // Mobile: even half-res AO was ~1/3 of the GPU frame at phone resolution; the sun shadows keep enough depth.
   const ao = QUALITY.ao ? new N8AOPostPass(scene, camera, window.innerWidth, window.innerHeight) : null;
   if (ao) {
@@ -98,6 +106,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
 
   apply();
   return {
+    composer, // ?perf per-pass GPU timing
     apply,
     // Without post the renderer tone-maps on its own; render targets skip that, so the two never double up.
     render(dt: number) {
@@ -106,6 +115,16 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
     },
     setSize(w: number, h: number) {
       composer.setSize(w, h);
+    },
+    // Adaptive quality: switching AO off skips the pass, no reallocation.
+    setAo(on: boolean) {
+      if (!ao || ao.enabled === on) return;
+      ao.enabled = on;
+    },
+    // Reallocates the two scene buffers on the next frame (cheaper than a resize, which also redoes AO and bloom).
+    setMsaa(samples: number) {
+      composer.multisampling = samples;
+      singleSampleOutput();
     },
   };
 }

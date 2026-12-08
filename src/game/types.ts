@@ -106,7 +106,7 @@ export interface RoadGraph {
   spawn: Spawn; // shift start
   ftue: FtueSetup;
   locate(x: number, z: number): RoadPos; // node if inside a junction disc (+ sidewalk), else nearest edge within width/2 + sidewalk
-  sample(edge: EdgeId, t: number, lateral?: number): EdgeSample;
+  sample(edge: EdgeId, t: number, lateral?: number, out?: EdgeSample): EdgeSample; // out: filled and returned (no allocation)
   nearestNode(x: number, z: number): NodeId;
   other(edge: EdgeId, node: NodeId): NodeId;
   dist(a: NodeId, b: NodeId): number; // true shortest path over non-fake edges; Infinity if unreachable

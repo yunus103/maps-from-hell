@@ -11,7 +11,7 @@
 | # | Decision | Status |
 |---|---|---|
 | D1 | YOLDAŞ is the courier company's navigation app (gig-economy satire), not a generic GPS | ✅ Decided |
-| D2 | Districts are **handcrafted**; content inside them (orders, events, closures, traffic) is **procedural** | ✅ Decided |
+| D2 | Districts are **handcrafted**; content inside them (orders, events, closures, traffic) is **procedural** | ⛔ Superseded by D15–D18 |
 | D3 | Main mode is **Mesai** (roguelite shift), not an open-world career | ✅ Decided |
 | D4 | Drift is a **core mechanic**: fun on its own, scores points, gives speed boost | ✅ Decided |
 | D5 | Rebuild from scratch; prototype is reference only | ✅ Decided |
@@ -24,6 +24,13 @@
 | D12 | Failure: soft per-order failure; shift ends early on rating < 3.0 or car destroyed; no permanent progress loss (see §4.2) | ✅ Decided |
 | D13 | Continue: max 1 per shift (rewarded ad or Ad-Free Pack), unranked, not in Daily Route | ✅ Decided |
 | D14 | Consumable continue packs (sold separately) | 🟡 Open — recommended against |
+| D15 | Map = the **real European side of Istanbul**, built from OSM data in our own art style, in four layers (see §5) | ✅ Decided (Dec 8 2026) |
+| D16 | Real street layout **inside** districts; empty land **between** districts cut and bridged by shortened, recognizable arteries (D-100, coast road, TEM) | ✅ Decided |
+| D17 | Every shipped district is **open from the start** (simple open world); the map grows through updates, not unlocks | ✅ Decided |
+| D18 | The player picks their **garage district** at the start ("start in your own neighbourhood") | ✅ Decided |
+| D19 | Pilot district: **Beşiktaş**. Rules are tuned there, then applied to other districts by agents | ✅ Decided |
+| D20 | Fast travel (ferry, metrobüs): decided after the pilot, by measured drive times; likely fun moments rather than a necessity | 🟡 Open |
+| D21 | Missions: types decided early, generic jobs generated from map slots, special missions written per district, cross-district story missions later (see §5.3) | 🟡 Proposed |
 
 ---
 
@@ -213,7 +220,41 @@ Progress is never lost. Story deliveries have their own conditions and can be re
 
 ## 5. Districts
 
-Handcrafted layouts. Each has its own **driving character** and its own **YOLDAŞ weakness**.
+> **Dec 8 2026 rework (D15–D21).** The map becomes the real European side of Istanbul. The district character / YOLDAŞ weakness idea in §5.4 stays and maps onto real districts.
+
+### 5.1 Four map layers
+
+| Layer | Contents | Source | Decided by |
+|---|---|---|---|
+| 1. Ground | Drivable roads, sidewalks, coast, green areas | OSM, automatic | Rules, set once on the pilot |
+| 2. Buildings & shops | Every building, ground-floor shops, signs | OSM footprints + our kit, automatic | Rules, set once on the pilot |
+| 3. Signature spots | 3–6 things per district that make people say "that's Beşiktaş" | Made one by one | A short list per district |
+| 4. Gameplay | Delivery points, missions, NPCs, cutscenes | Designed by us | Game design |
+
+### 5.2 Generation rules (tuned on the pilot)
+
+- **Included:** every road a car can really drive on, from avenues to narrow streets.
+- **Excluded:** footpaths, park interiors, stairs, parking lots, private/garden roads. Parks read as tree-lined areas from outside.
+- **Cleanup:** remove tiny dead-end stubs (~20–30 m), soften awkward junctions, widen streets too narrow for a car. Some can stay moto/patpat-only.
+- **Buildings:** only the street-facing facade is detailed; backs and courtyards stay cheap.
+- **Shops:** use the OSM shop type where it exists; otherwise distribute by rule (ground floors of main streets, occasional shops on side streets).
+- **Content density** (shops, NPCs, missions) concentrates on main and fun streets. Quiet streets stay simple but exist, so nobody's street is missing.
+- **Empty land:** forests and fields without roads are dropped (horizon silhouette only). Some become short scenic drives (Belgrad forest, Bosphorus shore). Empty industrial zones become small, dense gameplay areas (oto sanayi, heavy-load jobs).
+- **Fun tweaks** are allowed on top of reality: steeper hills, stair-street shortcuts for motos, tighter alleys.
+
+**Pilot flow:** Beşiktaş generated (layers 1–2) → user drives and reviews screenshots → rules fixed and regenerated → signature list built (e.g. kartal statue and square, çarşı, iskele and ferry, Dolmabahçe silhouette, stadium without logos, Barbaros hill) → gameplay layer. Then a second neighbouring district to prove the seam between districts.
+
+### 5.3 Missions across the map (proposed)
+
+- **Mission types** (delivery, passenger, absurd specials) are decided early, in the design talk, before the map scales.
+- **Generic jobs** are generated automatically from map slots (every shop front or door can be a pickup or drop-off), so new districts get work on day one, including cross-district runs.
+- **Special missions** are written per district as it is built, often staged at its signature spots.
+- **Cross-district story missions** come later, once several districts exist.
+- All mission content is data, so the partner can add it without code.
+
+### 5.4 District character (original idea, kept)
+
+Each district has its own **driving character** and its own **YOLDAŞ weakness**. Real candidates: historic peninsula → Fatih/Eminönü, coast → Beşiktaş/Sarıyer, plaza → Levent/Maslak, industrial → İkitelli/Hadımköy.
 
 | # | District | Driving character | YOLDAŞ weakness |
 |---|---|---|---|

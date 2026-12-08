@@ -42,11 +42,14 @@ export function createAgentMaterial(): THREE.MeshStandardMaterial {
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float paint;').replace(
       '#include <color_vertex>',
-      // Replaces three's color_vertex chunk (r186; vertexColors is on, no batching or vertex alpha).
+      // Replaces three's color_vertex chunk (r186; vertexColors is on, no vertex alpha).
       `vColor = vec4( 1.0 );
 vColor.rgb *= color;
 #ifdef USE_INSTANCING_COLOR
   vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, paint );
+#endif
+#ifdef USE_BATCHING_COLOR
+  vColor.rgb *= mix( vec3( 1.0 ), getBatchingColor( getIndirectIndex( gl_DrawID ) ).rgb, paint );
 #endif`,
     );
   };
@@ -130,14 +133,52 @@ function variantGeometry(name: string, lights: boolean): THREE.BufferGeometry {
   return geo;
 }
 
-const hiddenMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
 const tmpMatrix = new THREE.Matrix4();
 const tmpColor = new THREE.Color();
 
-// Keeps the single-InstancedMesh API traffic.ts/parked.ts use, but routes each slot to a child InstancedMesh
-// per variant. The parent stays the record of every slot so the children can be filled whenever they arrive.
+// Every vehicle pool (traffic cars, dolmuşes, motos, parked cars) that shares a material and shadow setting draws
+// from one BatchedMesh: one multi-draw for the main pass and one for the shadow pass, instead of a draw per
+// variant per pool (~30 draws, each ~20 µs of CPU in three + the browser).
+type AgentBatch = { mesh: THREE.BatchedMesh; geoIds: Map<THREE.BufferGeometry, number>; maxVerts: number; maxIndex: number };
+const agentBatches = new Map<string, AgentBatch>();
+
+function agentBatch(mat: THREE.Material, castShadow: boolean, host: THREE.Object3D): AgentBatch {
+  const key = `${mat.uuid}:${castShadow}`;
+  let b = agentBatches.get(key);
+  if (!b) {
+    const mesh = new THREE.BatchedMesh(1, 1, 1, mat);
+    mesh.frustumCulled = false; // instances roam the map, like the InstancedMeshes before
+    mesh.perObjectFrustumCulled = false;
+    mesh.sortObjects = false; // opaque
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    host.add(mesh); // pool hosts sit at the scene root with identity transforms
+    agentBatches.set(key, (b = { mesh, geoIds: new Map(), maxVerts: 1, maxIndex: 1 }));
+  }
+  return b;
+}
+
+function batchGeometry(b: AgentBatch, geo: THREE.BufferGeometry): number {
+  let id = b.geoIds.get(geo);
+  if (id !== undefined) return id;
+  const verts = geo.attributes.position.count;
+  const index = geo.index!.count;
+  if (verts > b.mesh.unusedVertexCount || index > b.mesh.unusedIndexCount) {
+    b.maxVerts += Math.max(0, verts - b.mesh.unusedVertexCount);
+    b.maxIndex += Math.max(0, index - b.mesh.unusedIndexCount);
+    b.mesh.setGeometrySize(b.maxVerts, b.maxIndex);
+  }
+  id = b.mesh.addGeometry(geo);
+  b.geoIds.set(geo, id);
+  return id;
+}
+
+// Keeps the single-InstancedMesh API traffic.ts/parked.ts use, but routes each slot to an instance of the shared
+// agent BatchedMesh (variant i % n). The parent stays the record of every slot so the batch can be filled whenever
+// the models arrive; once it is, the parent itself stops drawing (layers off; its children still render).
 class VariantInstancedMesh extends THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material> {
-  private variants?: THREE.InstancedMesh[]; // unset while the parent itself draws the box fallback
+  private batch?: THREE.BatchedMesh; // unset while the parent itself draws the box fallback
+  private ids?: Int32Array; // slot -> batch instance
 
   constructor(
     geo: THREE.BufferGeometry,
@@ -150,45 +191,44 @@ class VariantInstancedMesh extends THREE.InstancedMesh<THREE.BufferGeometry, THR
 
   attachVariants() {
     const names = POOLS[this.data.pool];
-    const n = names.length;
     const slots = this.instanceMatrix.count;
-    this.variants = names.map((name, v) => {
-      const mesh = new THREE.InstancedMesh(variantGeometry(name, this.data.lights), this.material, Math.ceil(slots / n));
-      mesh.frustumCulled = false;
-      mesh.castShadow = this.castShadow;
-      mesh.receiveShadow = true;
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      for (let k = 0; k < mesh.count; k++) {
-        const i = k * n + v;
-        mesh.setMatrixAt(k, i < slots ? (this.getMatrixAt(i, tmpMatrix), tmpMatrix) : hiddenMatrix);
-        if (this.instanceColor && i < slots) mesh.setColorAt(k, (this.getColorAt(i, tmpColor), tmpColor));
-      }
-      this.add(mesh);
-      return mesh;
-    });
-    this.count = 0; // the box fallback stops drawing; the children take over
+    const b = agentBatch(this.material, this.castShadow, this);
+    const geoIds = names.map((name) => batchGeometry(b, variantGeometry(name, this.data.lights)));
+    const mesh = b.mesh;
+    const need = mesh.instanceCount + slots;
+    if (need > mesh.maxInstanceCount) mesh.setInstanceCount(need);
+    const ids = new Int32Array(slots);
+    for (let i = 0; i < slots; i++) {
+      ids[i] = mesh.addInstance(geoIds[i % names.length]);
+      this.getMatrixAt(i, tmpMatrix);
+      mesh.setMatrixAt(ids[i], tmpMatrix);
+      mesh.setVisibleAt(ids[i], shown(tmpMatrix));
+      if (this.instanceColor) mesh.setColorAt(ids[i], (this.getColorAt(i, tmpColor), tmpColor));
+    }
+    this.batch = mesh;
+    this.ids = ids;
+    this.count = 0; // the box fallback stops drawing; the batch takes over
+    this.layers.disableAll(); // and skips the parent's (empty) draw: setProgram alone costs ~20 µs per pass
   }
 
   setMatrixAt(i: number, m: THREE.Matrix4) {
     super.setMatrixAt(i, m);
-    const v = this.variants;
-    if (!v) return this;
-    const mesh = v[i % v.length];
-    mesh.setMatrixAt(Math.floor(i / v.length), m);
-    mesh.instanceMatrix.needsUpdate = true;
+    if (!this.batch) return this;
+    const id = this.ids![i];
+    this.batch.setMatrixAt(id, m);
+    this.batch.setVisibleAt(id, shown(m));
     return this;
   }
 
   setColorAt(i: number, c: THREE.Color) {
     super.setColorAt(i, c);
-    const v = this.variants;
-    if (!v) return this;
-    const mesh = v[i % v.length];
-    mesh.setColorAt(Math.floor(i / v.length), c);
-    mesh.instanceColor!.needsUpdate = true;
+    if (this.batch) this.batch.setColorAt(this.ids![i], c);
     return this;
   }
 }
+
+// Callers hide a slot with a zero-scale matrix; a rotation never has a zero column.
+const shown = (m: THREE.Matrix4) => m.elements[0] !== 0 || m.elements[1] !== 0 || m.elements[2] !== 0;
 
 export function createInstanced(geo: THREE.BufferGeometry, mat: THREE.Material, count: number, shadows: boolean): THREE.InstancedMesh {
   const data = geo.userData.pool as PoolGeometryData | undefined;

@@ -4,8 +4,9 @@ import { QUALITY } from '../quality';
 import { playSfx } from '../sfx';
 import { createPedBrain, type CrossingClaim, type PedBark, type PedBrain, type PedCar, type PedView } from './pedBrain';
 import { dressingFromLayout, type PedDressing } from './pedCast';
-import { createCartMesh, createPedCrowd, pickLook, type PedPose } from './pedRig';
+import { createCartMesh, createPedCrowd, pendingPedMeshes, pickLook, type PedPose } from './pedRig';
 import { LEGACY, type WorldGraph } from './roadGraph';
+import { mapPlacements } from './tiles/tileData';
 
 // Istanbul pedestrians: pedBrain.ts decides everything (goals, routes, crossings, reactions, who exists where),
 // pedRig.ts draws them (GPU-skinned instancing). This module feeds the brain the camera view, the player and the
@@ -17,6 +18,7 @@ const POOL_MUL = 1.4; // pool = base × this: rush hour and busy districts add p
 const SEATED_MUL = 0.22; // terrace regulars on top (desktop 22, mobile 8): seated, so cheap
 const VIEW_FAR = 260;
 const SFX_RANGE = 30;
+const MAX_BARKS = 32; // queued for drainBarks()
 
 export interface Pedestrians {
   update(dt: number, car: CarSample, live: boolean, out: CityEvent[]): void;
@@ -55,13 +57,13 @@ export function createPedestrians(
   };
   if (LEGACY) make();
   else {
-    fetch(`${import.meta.env.BASE_URL}map/city_layout.json`)
-      .then((r) => r.json())
+    const dressed = mapPlacements()
       .then((layout) => make(dressingFromLayout(layout)))
       .catch((err) => {
         console.warn('pedestrians: no map dressing, sidewalks treated as empty', err);
         make();
       });
+    pendingPedMeshes.push(dressed); // make() adds the simit carts
   }
 
   // Camera frustum, refreshed each update from the last rendered camera.
@@ -143,6 +145,8 @@ export function createPedestrians(
       view.camZ = camPos.z;
       brain.update(dt, car, traffic(), view, clock01(), live, out);
       for (const b of brain.barks) {
+        // Nothing drains these yet (drainBarks has no caller): keep only the latest instead of growing forever.
+        if (barks.length >= MAX_BARKS) barks.shift();
         barks.push(b);
         const near = Math.hypot(b.x - car.x, b.z - car.z) < SFX_RANGE;
         if (!near) continue;

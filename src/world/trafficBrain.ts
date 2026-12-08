@@ -409,8 +409,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   function rightOf(c: TCar, o: TCar, node: number) {
     const n = nodes[node];
     const q = L.lanePoint(edges[c.edge], c.dir, L.sEnd(edges[c.edge], c.dir), 0);
-    const [ux, uz] = [q.dx, q.dz];
-    const [vx, vz] = [o.x - n.x, o.z - n.z];
+    const ux = q.dx, uz = q.dz;
+    const vx = o.x - n.x, vz = o.z - n.z;
     const l = Math.hypot(vx, vz) || 1;
     // Right of travel is (−uz, ux).
     return (-uz * vx + ux * vz) / l > 0.35;
@@ -559,7 +559,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   // Another car in the roundabout whose path reaches our merge point within `window` s (or is on it now).
   function ringBusy(c: TCar, node: number, p: Path, window: number): number {
     const m = p.raw1;
-    const [ex, ez] = [p.pts[m * 3], p.pts[m * 3 + 2]];
+    const ex = p.pts[m * 3], ez = p.pts[m * 3 + 2];
     for (const id of occ[node]) {
       const o = cars[id];
       const op = o.path ?? o.nextPath;
@@ -640,10 +640,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   // The player's whole box, whatever its heading (parked across the lane, half on the curb, dropped in by a
   // teleport): bumper gap to the nearest bit of it inside c's corridor ahead, 0 when touching, Infinity if clear.
   function playerGap(c: TCar, car: CarSample) {
-    const [dx, dz] = [car.x - c.x, car.z - c.z];
+    const dx = car.x - c.x, dz = car.z - c.z;
     if (dx * dx + dz * dz > (LOOK + PLAYER_HALF_L + c.halfL) ** 2) return Infinity;
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
-    const [ux, uz] = [Math.sin(car.heading), Math.cos(car.heading)];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    const ux = Math.sin(car.heading), uz = Math.cos(car.heading);
     const corridor = c.halfW + PLAYER_CLEAR;
     const cAlong = dx * fx + dz * fz;
     if (cAlong < -c.halfL - PLAYER_HALF_L || Math.abs(dx * fz - dz * fx) > corridor + PLAYER_HALF_L) return Infinity; // nowhere near the corridor
@@ -669,14 +669,14 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
 
   // c's box overlaps the player's with the player's centre ahead of c's: c drove (or was dropped) into it.
   function intoPlayer(c: TCar, car: CarSample) {
-    const [dx, dz] = [car.x - c.x, car.z - c.z];
+    const dx = car.x - c.x, dz = car.z - c.z;
     if (dx * dx + dz * dz > (c.halfL + PLAYER_HALF_L + 0.5) ** 2) return false;
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     if (dx * fx + dz * fz < 0) return false;
     for (const h of [c.heading, c.heading + Math.PI / 2, car.heading, car.heading + Math.PI / 2]) {
-      const [ax, az] = [Math.sin(h), Math.cos(h)];
+      const ax = Math.sin(h), az = Math.cos(h);
       const ext = (hh: number, hl: number, hw: number) => {
-        const [gx, gz] = [Math.sin(hh), Math.cos(hh)];
+        const gx = Math.sin(hh), gz = Math.cos(hh);
         return Math.abs(gx * ax + gz * az) * hl + Math.abs(gz * ax - gx * az) * hw;
       };
       if (Math.abs(dx * ax + dz * az) > ext(c.heading, c.halfL, c.halfW) + ext(car.heading, PLAYER_HALF_L, PLAYER_HALF_W) + 0.05) return false;
@@ -686,7 +686,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
 
   // Who is within BACK_ROOM of c's rear bumper: −1 nobody, −2 the player, else that car.
   function behindWho(c: TCar, car: CarSample) {
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     const blocked = (dx: number, dz: number, hl: number, hw: number) => {
       const along = dx * fx + dz * fz;
       return along < 0 && along > -(c.halfL + hl + BACK_ROOM + room) && Math.abs(dx * fz - dz * fx) < c.halfW + hw + 0.2;
@@ -982,7 +982,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       const e = edges[Math.floor(rand() * edges.length)];
       if (!L.usable(e.id) || rand() * 1.3 > DISTRICT_W[e.district] || (big(c) && e.speed === 'alley')) continue;
       const dir: 1 | -1 = e.oneWay || rand() < 0.5 ? 1 : -1;
-      const [s0, s1] = [L.sStart(e, dir) + 3, L.sEnd(e, dir) - 3];
+      const s0 = L.sStart(e, dir) + 3, s1 = L.sEnd(e, dir) - 3;
       if (s1 <= s0) continue;
       const s = s0 + rand() * (s1 - s0);
       const q = L.lanePoint(e, dir, s, L.laneOff(e));
@@ -992,7 +992,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         if (t < tries * 0.75 && (px - q.x) * q.dx + (pz - q.z) * q.dz <= 0) continue; // mostly lanes heading in
         if (view.visible(q.x, q.y + 0.8, q.z, 4)) continue;
       }
-      const [x, z] = [q.x, q.z];
+      const x = q.x, z = q.z;
       if (cars.some((o) => o.active && (o.x - x) ** 2 + (o.z - z) ** 2 < SPAWN_CLEAR * SPAWN_CLEAR)) continue;
       return { edge: e.id, dir, s };
     }
@@ -1071,10 +1071,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     const dz = car.z - c.z;
     const d2 = dx * dx + dz * dz;
     if (d2 > PRE_RANGE * PRE_RANGE) return false;
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
-    const [rvx, rvz] = [car.vx - fx * c.speed, car.vz - fz * c.speed];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    const rvx = car.vx - fx * c.speed, rvz = car.vz - fz * c.speed;
     if (-(rvx * dx + rvz * dz) / (Math.sqrt(d2) || 1) < PRE_CLOSING || preChecks++ >= PRE_MAX) return false;
-    const [px, pz] = [Math.sin(car.heading), Math.cos(car.heading)];
+    const px = Math.sin(car.heading), pz = Math.cos(car.heading);
     for (const t of PRE_T) {
       for (const k of [-1.3, 0, 1.3]) {
         const qx = dx + rvx * t + px * k;
@@ -1090,7 +1090,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   function knock(c: TCar, car: CarSample) {
     loosen(c);
     // Push away from the player, roughly the share of the impact a ~900 kg car takes from a 1200 kg one.
-    const [dx, dz] = [c.x - car.x, c.z - car.z];
+    const dx = c.x - car.x, dz = c.z - car.z;
     const l = Math.hypot(dx, dz) || 1;
     const push = car.impact * 0.8;
     c.kvx = Math.sin(c.heading) * c.speed + (dx / l) * push;
@@ -1565,8 +1565,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       if (os < c.s - c.halfL - o.halfL - 1 || os > c.s + SPLIT_LOOK) continue;
       obs.push(o.dir === c.dir ? o.lat : -o.lat, o.halfW);
     }
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
-    const [dx, dz] = [car.x - c.x, car.z - c.z];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    const dx = car.x - c.x, dz = car.z - c.z;
     const along = dx * fx + dz * fz;
     if (along > -c.halfL - PLAYER_HALF_L - 1 && along < SPLIT_LOOK) obs.push(-(dx * fz - dz * fx) + c.lat, PLAYER_HALF_W + 0.2);
     // Two-way: at most straddling the centre line (oncoming traffic beyond the look-ahead keeps its lane).
@@ -1604,7 +1604,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       if (c.waitT > 2 && os < c.s - c.halfL - o.halfL - 1.5 && o.speed < 3) continue;
       if (os > c.s - c.halfL - o.halfL - 1.5 && os < c.s + c.halfL + o.halfL + 6) return false;
     }
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     const along = (car.x - c.x) * fx + (car.z - c.z) * fz;
     const right = -((car.x - c.x) * fz - (car.z - c.z) * fx) + c.lat;
     return !(along > -c.halfL - PLAYER_HALF_L - 1.5 && along < c.halfL + PLAYER_HALF_L + 6 && Math.abs(right - home) < PLAYER_HALF_W + c.halfW + SPLIT_CLEAR);
@@ -1714,7 +1714,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       if (o === c || !o.active || o.path || o.edge !== c.edge || o.dir !== c.dir || o.s > c.s || Math.abs(o.lat - c.lat) > 2) continue;
       room = Math.min(room, c.s - o.s - c.halfL - o.halfL);
     }
-    const [fx, fz] = [Math.sin(c.heading), Math.cos(c.heading)];
+    const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     const along = (car.x - c.x) * fx + (car.z - c.z) * fz;
     const side = Math.abs((car.x - c.x) * fz - (car.z - c.z) * fx);
     if (along < 0 && side < 2.5) room = Math.min(room, -along - c.halfL - PLAYER_HALF_L);

@@ -51,8 +51,15 @@ const SHAKE_FROM = 20;
 const SHAKE_FULL = 42;
 const IMPACT_SHAKE_MAX = 0.6;
 const IMPACT_SHAKE_DECAY = 6; // 1/s
-// How fast the camera eases back out after a wall stops blocking it (1/s); pulling in is instant.
-const CLEAR_RETURN_RATE = 8;
+// How fast the camera eases in front of a wall and back out once it stops blocking (1/s). Pulling in is fast but
+// not instant: a pole or a trap wall flicking through the cast used to snap the view.
+const CLEAR_IN_RATE = 14;
+const CLEAR_RETURN_RATE = 5;
+// Pulled in by a wall, the camera stops at this fraction of its distance: closer, it sat inside the car body and
+// the view went black (the cabin from inside). Past this it accepts the wall instead; the see-through cone and
+// back-face culling hide a wall around the camera, nothing hides the cabin.
+const MIN_PULL = 0.5;
+const MAX_DT = 0.1; // s; a stalled frame must not overshoot the easing
 const LOOK_AHEAD_FOLLOW = 3; // 1/s
 const PUNCH_DECAY = 4; // 1/s
 const PUNCH_DIST = 0.35; // fraction of the distance a full punch takes away
@@ -123,8 +130,15 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
   let punch = 0;
   let fovNow: number | null = null;
   const ahead = new THREE.Vector3();
+  const castFrom = new THREE.Vector3();
+  const lastPos = new THREE.Vector3();
+  const lastQuat = new THREE.Quaternion();
+  let lastFov = cameraParams.baseFov;
+  let hasLast = false;
 
-  function update(dt: number, target: THREE.Object3D, stats: CarStats, impact: number, vel: { x: number; z: number }) {
+  function update(rawDt: number, target: THREE.Object3D, stats: CarStats, impact: number, vel: { x: number; z: number }) {
+    // Negative or NaN dt overflowed the exp easing into NaN, and a NaN camera stays black for good.
+    const dt = rawDt > 0 ? Math.min(rawDt, MAX_DT) : 0;
     const p = cameraParams;
     fwd.set(0, 0, 1).applyQuaternion(target.quaternion);
     const heading = Math.atan2(fwd.x, fwd.z);
@@ -145,11 +159,15 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
       target.position.z - Math.cos(yaw) * dist,
     );
     pivot.copy(target.position).setY(target.position.y + p.lookHeight);
-    // Keep the camera out of walls: cast from the car back to where the camera wants to be. Backing up drives the
-    // camera into whatever is behind, so then parked and moving cars block it too.
-    const free = clearance(pivot, desired, p.collisionRadius, stats.vLong < REVERSING);
-    pull = free < pull ? free : pull + (free - pull) * (1 - Math.exp(-CLEAR_RETURN_RATE * dt));
-    camera.position.lerpVectors(pivot, desired, pull);
+    // Keep the camera out of walls: cast at camera height from above the car back to where the camera wants to be.
+    // At that height low boxes, kerbs, parked cars and the ground don't count; only what would really stand
+    // between the camera and the car does. Backing up drives the camera into whatever is behind, so then parked
+    // and moving cars block it too.
+    castFrom.set(target.position.x, desired.y, target.position.z);
+    const free = Math.max(clearance(castFrom, desired, p.collisionRadius, stats.vLong < REVERSING), MIN_PULL);
+    pull += (free - pull) * (1 - Math.exp(-(free < pull ? CLEAR_IN_RATE : CLEAR_RETURN_RATE) * dt));
+    // Pulled in along the ground only: the height stays, so the camera never drops into the car.
+    camera.position.lerpVectors(castFrom, desired, pull);
     look.copy(pivot).add(ahead);
     look.x += Math.sin(yaw) * p.lookDistance;
     look.z += Math.cos(yaw) * p.lookDistance;
@@ -173,8 +191,36 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     camera.updateProjectionMatrix();
 
     camera.updateMatrixWorld();
+    if (!poseValid()) {
+      // Something upstream (car state, dt) went NaN: hold the last good pose and restart the easing from it.
+      yaw = null;
+      fovNow = null;
+      pull = 1;
+      driftLook = 0;
+      impactShake = 0;
+      punch = 0;
+      ahead.set(0, 0, 0);
+      if (hasLast) {
+        camera.position.copy(lastPos);
+        camera.quaternion.copy(lastQuat);
+        camera.fov = lastFov;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+      }
+      return;
+    }
+    lastPos.copy(camera.position);
+    lastQuat.copy(camera.quaternion);
+    lastFov = camera.fov;
+    hasLast = true;
     cutUniforms.uCutTarget.value.copy(pivot).applyMatrix4(camera.matrixWorldInverse);
     cutUpdated = performance.now();
+  }
+
+  function poseValid() {
+    const e = camera.matrixWorld.elements;
+    for (let i = 0; i < 16; i++) if (!Number.isFinite(e[i])) return false;
+    return Number.isFinite(camera.fov);
   }
 
   return {

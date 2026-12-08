@@ -667,6 +667,8 @@ export class Car {
     let hard = 0;
     let any = false;
     this.world.contactPairsWith(this.collider, (other) => {
+      // A streamed tile's collider removed while touching can still be listed for a step, with no JS object.
+      if (!other) return;
       this.world.contactPair(this.collider, other, (m) => {
         if (m.numContacts() === 0 || Math.abs(m.normal().y) > 0.7) return; // ground, landings
         any = true;

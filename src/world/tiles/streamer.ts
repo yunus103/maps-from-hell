@@ -1,0 +1,355 @@
+import type { TileKey, TileManifest } from './tileTypes';
+
+// Keeps the streamed city's tiles loaded around a focus (the car): a render ring that reaches past the fog, pushed
+// ahead along the velocity, and a smaller collider ring that grows with speed. Tiles leave a ring only past its
+// radius + a hysteresis band, so a car driving along a tile border doesn't thrash. Work runs in budgeted slices:
+// fetch + glTF parse happen off the frame (network, Draco workers); building a tile (BatchedMesh inserts, colliders)
+// is a generator stepped until the frame's time or insert budget is spent. A tile shows only once fully built, and
+// colliders under the car are built at once whatever the budget.
+
+export type TileInfo = TileManifest['tiles'][number];
+
+export interface StreamHost<D> {
+  fetch(key: TileKey): Promise<D>;
+  // Render build: yields the instance inserts done since its last yield.
+  build(key: TileKey, data: D): Generator<number, void>;
+  show(key: TileKey): void; // fully built: visible from now
+  unload(key: TileKey): void; // also mid-build
+  colliders(key: TileKey, data: D): Generator<number, void>; // yields colliders created
+  dropColliders(key: TileKey): void;
+}
+
+export type Rings = {
+  load: number; // m from the focus to a tile's bounds within which it is wanted
+  keep: number; // m past which a loaded tile unloads (> load)
+  ahead: number; // s of travel the render ring is pushed ahead
+  col: number; // collider ring radius at rest, m
+  colAhead: number; // s of travel the collider ring stretches ahead
+  colKeep: number; // m of hysteresis on the collider ring
+};
+
+export type StreamStats = {
+  tiles: number;
+  loaded: number; // render built + shown
+  colliders: number; // tiles with colliders
+  fetching: number;
+  pending: number; // wanted (render or colliders) but not done
+  inserts: number; // last frame
+  colliderOps: number; // last frame
+  ms: number; // main-thread stream work, last frame
+  msMax: number; // worst of the last ~2 s
+  loads: number; // tile render builds completed, total
+  unloads: number;
+  emergency: number; // collider builds forced past the budget
+  slowest: { ms: number; what: string }; // longest single unsliced step so far
+};
+
+const BUDGET_MS = 2;
+const BUDGET_INSERTS = 1500;
+const MAX_FETCHES = 4;
+const UNLOADS_PER_FRAME = 1;
+const EMERGENCY_PAD = 24; // m: a tile this close to the focus without colliders is built at once
+const MAX_AHEAD = 250; // m
+const RETRY_MS = 5000; // after a failed fetch
+const RECENT = 120; // frames of msMax
+
+type State<D> = {
+  info: TileInfo;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  data: D | null;
+  fetching: Promise<void> | null;
+  failed: number; // performance.now() of the last failed fetch
+  render: 'none' | 'building' | 'live';
+  build: Generator<number, void> | null;
+  col: 'none' | 'building' | 'live';
+  colGen: Generator<number, void> | null;
+  wantR: boolean;
+  keepR: boolean;
+  wantC: boolean;
+  keepC: boolean;
+  d: number; // to the focus, for priorities
+  stamp: number; // evaluate() visit
+};
+
+export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, rings: () => Rings) {
+  const size = manifest.size;
+  const gridKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
+  const grid = new Map<number, State<D>>();
+  const all: State<D>[] = [];
+  for (const info of manifest.tiles) {
+    const [bx0, , bz0, bx1, , bz1] = info.bounds;
+    const s: State<D> = {
+      info,
+      minX: Math.min(info.ix * size, bx0),
+      maxX: Math.max((info.ix + 1) * size, bx1),
+      minZ: Math.min(info.iz * size, bz0),
+      maxZ: Math.max((info.iz + 1) * size, bz1),
+      data: null, fetching: null, failed: -Infinity, render: 'none', build: null, col: 'none', colGen: null,
+      wantR: false, keepR: false, wantC: false, keepC: false, d: Infinity, stamp: 0,
+    };
+    grid.set(gridKey(info.ix, info.iz), s);
+    all.push(s);
+  }
+  // Tiles whose content reaches past their own square widen the grid search.
+  let reach = 0;
+  for (const s of all) {
+    reach = Math.max(reach, s.info.ix * size - s.minX, s.maxX - (s.info.ix + 1) * size, s.info.iz * size - s.minZ, s.maxZ - (s.info.iz + 1) * size);
+  }
+
+  const stats: StreamStats = {
+    tiles: all.length, loaded: 0, colliders: 0, fetching: 0, pending: 0, inserts: 0, colliderOps: 0, ms: 0, msMax: 0, loads: 0, unloads: 0, emergency: 0, slowest: { ms: 0, what: '' },
+  };
+  const slow = (t: number, what: string, key: TileKey) => {
+    const ms = performance.now() - t;
+    if (ms > stats.slowest.ms) stats.slowest = { ms, what: `${what} ${key}` };
+  };
+  const recent = new Float32Array(RECENT);
+  let frame = 0;
+  let stamp = 0;
+  const active = new Set<State<D>>(); // anything with data, a fetch, a build or colliders
+  // Reused every frame: the per-frame path allocates nothing while no tile is being worked on.
+  const ready: State<D>[] = [];
+  const todo: State<D>[] = [];
+  const byDistance = (a: State<D>, b: State<D>) => a.d - b.d;
+
+  const dist = (s: State<D>, x: number, z: number) =>
+    Math.hypot(Math.max(s.minX - x, 0, x - s.maxX), Math.max(s.minZ - z, 0, z - s.maxZ));
+
+  // Wanted / kept flags for every tile near the focus or already active.
+  let ex = 0, ez = 0, ax = 0, az = 0, cx = 0, cz = 0;
+  let rs: Rings;
+  function visit(s: State<D>) {
+    if (s.stamp === stamp) return;
+    s.stamp = stamp;
+    const d = dist(s, ex, ez);
+    s.d = Math.min(d, dist(s, ax, az));
+    s.wantR = s.d < rs.load;
+    s.keepR = s.wantR || s.d < rs.keep;
+    // Collider ring: a capsule from the focus to where the car will be in colAhead s.
+    let dc = d;
+    for (let k = 1; k <= 3; k++) dc = Math.min(dc, dist(s, ex + ((cx - ex) * k) / 3, ez + ((cz - ez) * k) / 3));
+    s.wantC = dc < rs.col;
+    s.keepC = s.wantC || dc < rs.col + rs.colKeep;
+    if (s.wantR || s.wantC) active.add(s);
+  }
+  function evaluate(x: number, z: number, vx: number, vz: number) {
+    rs = rings();
+    stamp++;
+    const sp = Math.hypot(vx, vz);
+    const ahead = Math.min(sp * rs.ahead, MAX_AHEAD);
+    const colAhead = Math.min(sp * rs.colAhead, MAX_AHEAD);
+    const ux = sp > 0 ? vx / sp : 0;
+    const uz = sp > 0 ? vz / sp : 0;
+    ex = x;
+    ez = z;
+    ax = x + ux * ahead;
+    az = z + uz * ahead;
+    cx = x + ux * colAhead;
+    cz = z + uz * colAhead;
+    for (const s of active) visit(s);
+    const span = Math.max(rs.keep, rs.col + rs.colKeep) + Math.max(ahead, colAhead) + reach;
+    for (let ix = Math.floor((x - span) / size); ix <= Math.floor((x + span) / size); ix++) {
+      for (let iz = Math.floor((z - span) / size); iz <= Math.floor((z + span) / size); iz++) {
+        const s = grid.get(gridKey(ix, iz));
+        if (s) visit(s);
+      }
+    }
+  }
+
+  function startFetches() {
+    let n = 0;
+    for (const s of active) if (s.fetching) n++;
+    if (n >= MAX_FETCHES) return;
+    const now = performance.now();
+    todo.length = 0;
+    for (const s of active) if (!s.data && !s.fetching && (s.wantR || s.wantC) && now - s.failed > RETRY_MS) todo.push(s);
+    if (!todo.length) return;
+    todo.sort(byDistance);
+    for (let i = 0; i < Math.min(todo.length, MAX_FETCHES - n); i++) fetchTile(todo[i]);
+  }
+
+  function fetchTile(s: State<D>): Promise<void> {
+    return (s.fetching = host.fetch(s.info.key).then(
+      (data) => {
+        s.fetching = null;
+        // Left both rings while in flight: drop it.
+        if (s.keepR || s.keepC) s.data = data;
+        else active.delete(s);
+      },
+      (err) => {
+        s.fetching = null;
+        s.failed = performance.now();
+        console.warn(`tiles: ${s.info.key} failed to load`, err);
+      },
+    ));
+  }
+
+  // Steps one tile's render build; false when the budget ran out first.
+  function stepRender(s: State<D>, deadline: number, budget: { inserts: number }): boolean {
+    if (s.render === 'none') {
+      s.render = 'building';
+      s.build = host.build(s.info.key, s.data!);
+    }
+    for (;;) {
+      if (performance.now() > deadline || budget.inserts <= 0) return false;
+      const t = performance.now();
+      const r = s.build!.next();
+      slow(t, 'render', s.info.key);
+      if (r.done) {
+        s.render = 'live';
+        s.build = null;
+        host.show(s.info.key);
+        stats.loads++;
+        return true;
+      }
+      budget.inserts -= r.value;
+      stats.inserts += r.value;
+    }
+  }
+  const budget = { inserts: 0 };
+  const unbudgeted = { inserts: Infinity };
+
+  function stepColliders(s: State<D>, deadline: number) {
+    if (s.col === 'none') {
+      s.col = 'building';
+      s.colGen = host.colliders(s.info.key, s.data!);
+    }
+    for (;;) {
+      if (performance.now() > deadline) return false;
+      const t = performance.now();
+      const r = s.colGen!.next();
+      slow(t, 'colliders', s.info.key);
+      if (r.done) {
+        s.col = 'live';
+        s.colGen = null;
+        return true;
+      }
+      stats.colliderOps += r.value;
+    }
+  }
+
+  function unloadRender(s: State<D>) {
+    const t = performance.now();
+    host.unload(s.info.key);
+    slow(t, 'unload', s.info.key);
+    s.render = 'none';
+    s.build = null;
+    stats.unloads++;
+  }
+
+  function dropCol(s: State<D>) {
+    host.dropColliders(s.info.key);
+    s.col = 'none';
+    s.colGen = null;
+  }
+
+  // Everything near (x, z) loaded and built now, no budget: the spawn ring behind the loading screen, or a teleport.
+  // The caller keeps the stream's focus at (x, z) meanwhile (cityMap's pin), so no frame drops what this loads; a
+  // tile dropped anyway or whose fetch failed is fetched again, a few rounds at most.
+  async function prime(x: number, z: number) {
+    for (let round = 0; round < 3; round++) {
+      evaluate(x, z, 0, 0);
+      todo.length = 0;
+      for (const s of active) if ((s.wantR || s.wantC) && !s.data) todo.push(s);
+      if (!todo.length) break;
+      await Promise.all(todo.map((s) => s.fetching ?? fetchTile(s)));
+    }
+    evaluate(x, z, 0, 0);
+    for (const s of active) {
+      if (!s.data) continue;
+      if (s.wantC && s.col !== 'live') stepColliders(s, Infinity);
+      if (s.wantR && s.render !== 'live') stepRender(s, Infinity, unbudgeted);
+    }
+  }
+
+  // Colliders around (x, z) right now from whatever data is in; false if a tile there has none. (New colliders reach
+  // rapier's scene queries only with the next physics step: cityMap's refreshQueries.)
+  function ensureColliders(x: number, z: number): boolean {
+    const r = rings();
+    let ok = true;
+    for (const s of all) {
+      if (dist(s, x, z) >= r.col) continue;
+      if (!s.data) {
+        ok = false;
+        continue;
+      }
+      if (s.col !== 'live') {
+        active.add(s);
+        stepColliders(s, Infinity);
+        stats.emergency++;
+      }
+    }
+    return ok;
+  }
+
+  function update(x: number, z: number, vx: number, vz: number) {
+    const t0 = performance.now();
+    stats.inserts = 0;
+    stats.colliderOps = 0;
+    evaluate(x, z, vx, vz);
+    startFetches();
+
+    // Leaving: colliders and renders past their hysteresis, a few per frame; data once neither ring keeps it.
+    let unloads = UNLOADS_PER_FRAME;
+    for (const s of active) {
+      if (s.col !== 'none' && !s.keepC) dropCol(s);
+      if (s.render !== 'none' && !s.keepR && unloads > 0) {
+        unloadRender(s);
+        unloads--;
+      }
+      if (!s.keepR && !s.keepC && s.render === 'none' && s.col === 'none' && !s.fetching) {
+        s.data = null;
+        active.delete(s);
+      }
+    }
+
+    ready.length = 0;
+    for (const s of active) if (s.data) ready.push(s);
+    if (ready.length) ready.sort(byDistance);
+    const deadline = t0 + BUDGET_MS;
+    // Colliders under the car can't wait for the budget: all of them first, whatever is ahead in the queue.
+    for (const s of ready) {
+      if (s.wantC && s.col !== 'live' && dist(s, x, z) < EMERGENCY_PAD) {
+        stats.emergency++;
+        stepColliders(s, Infinity);
+      }
+    }
+    for (const s of ready) {
+      if (!s.wantC || s.col === 'live') continue;
+      if (!stepColliders(s, deadline)) break;
+    }
+    // The tile under the car (only unbuilt after a jump) goes in whole; the rest share the budget.
+    budget.inserts = BUDGET_INSERTS;
+    for (const s of ready) {
+      if (!s.wantR || s.render === 'live') continue;
+      if (!stepRender(s, dist(s, x, z) === 0 ? Infinity : deadline, dist(s, x, z) === 0 ? unbudgeted : budget)) break;
+    }
+
+    let fetching = 0;
+    let pending = 0;
+    let loaded = 0;
+    let cols = 0;
+    for (const s of active) {
+      if (s.fetching) fetching++;
+      if ((s.wantR && s.render !== 'live') || (s.wantC && s.col !== 'live')) pending++;
+      if (s.render === 'live') loaded++;
+      if (s.col === 'live') cols++;
+    }
+    stats.fetching = fetching;
+    stats.pending = pending;
+    stats.loaded = loaded;
+    stats.colliders = cols;
+    stats.ms = performance.now() - t0;
+    recent[frame++ % RECENT] = stats.ms;
+    let max = 0;
+    for (let i = 0; i < RECENT; i++) max = Math.max(max, recent[i]);
+    stats.msMax = max;
+  }
+
+  return { update, prime, ensureColliders, stats };
+}
+
+export type Streamer = ReturnType<typeof createStreamer>;

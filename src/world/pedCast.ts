@@ -1,0 +1,49 @@
+// Shared pedestrian vocabulary (no three.js here: tools/pedSim.ts runs the brain headless).
+
+export const ARCHETYPES = ['teyze', 'amca', 'business', 'genc_m', 'genc_f', 'kadin', 'simitci'] as const;
+export type Archetype = (typeof ARCHETYPES)[number];
+export const CLIPS = [
+  'idle', 'walk', 'run', 'fall', 'dive', 'punch', 'clap', 'stop', 'angry', 'talk', 'startle', 'phone', 'walk_back', 'walk_carry', 'walk_phone', 'sit',
+] as const;
+export type Clip = (typeof CLIPS)[number];
+// Ground speed (m/s at 1× playback) of the locomotion clips for an adult: playback rate = speed / this.
+export const CLIP_SPEED: Partial<Record<Clip, number>> = { walk: 1.35, walk_back: 1.35, walk_carry: 1.35, walk_phone: 1.35, run: 3.6 };
+export const KID_SCALE = 0.62;
+
+// What the map's dressing tells the pedestrians (from public/map/city_layout.json kit instances): obstacles on the
+// sidewalks, facade fronts, and the places people gather (simit carts, bus stops, tea-house stools and tables).
+export type PedDressing = {
+  obstacles: { x: number; z: number; r: number }[];
+  facades: { x: number; z: number }[];
+  simit: { x: number; z: number }[];
+  bus: { x: number; z: number }[];
+  stools: { x: number; y: number; z: number }[];
+  tables: { x: number; z: number }[];
+  counters: { x: number; y: number; z: number }[]; // tea counters: the waiter's base
+  shops: { x: number; z: number }[]; // kit shop fronts: shopping goals
+  market: { x: number; z: number }[]; // crates, rails, awnings: where the çarşı crowd gathers
+};
+const OBSTACLE_R: [RegExp, number][] = [
+  [/^K_(lamp_street|bollard|bus_stop|bait_bucket|stool)/, 0.17], [/^K_(aframe|trash|pot_|bucket|jerrycans)/, 0.22],
+  [/^K_(crate|sacks|elecbox|freezer|fisherman|oil_drum|tyre|engine|planter)/, 0.32], [/^K_(tea_table|chairs)/, 0.35],
+  [/^K_tree/, 0.42], [/^K_(simit_cart|tup_cart|rail_|pallet|stall)/, 0.65], [/^K_(bench|scooter)/, 0.7], [/^K_bus_shelter/, 1.3],
+];
+// Sorts the layout's kit instances (module name + game-space position) into PedDressing.
+export function dressingFromLayout(layout: { modules: string[]; instances: { m: number; p: [number, number, number] }[] }): PedDressing {
+  const d: PedDressing = { obstacles: [], facades: [], simit: [], bus: [], stools: [], tables: [], counters: [], shops: [], market: [] };
+  for (const i of layout.instances) {
+    const name = layout.modules[i.m];
+    const [x, y, z] = i.p;
+    if (/^K_(facade|shop|ground|dress_ground|corner)/.test(name)) d.facades.push({ x, z });
+    if (/^K_simit_cart/.test(name)) d.simit.push({ x, z });
+    if (/^K_bus_(stop|shelter)/.test(name)) d.bus.push({ x, z });
+    if (/^K_stool/.test(name)) d.stools.push({ x, y, z });
+    if (/^K_tea_counter/.test(name)) d.counters.push({ x, y, z });
+    if (/^K_shop_/.test(name)) d.shops.push({ x, z });
+    if (/^K_(crate|rail_(bags|carpets|lamps)|tup|awning|stall)/.test(name)) d.market.push({ x, z });
+    if (/^K_tea_table/.test(name)) d.tables.push({ x, z });
+    const r = OBSTACLE_R.find(([re]) => re.test(name));
+    if (r) d.obstacles.push({ x, z, r: r[1] });
+  }
+  return d;
+}

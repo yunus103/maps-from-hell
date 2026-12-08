@@ -4,6 +4,15 @@ import { MOBILE, QUALITY } from './quality';
 import { setLampPools } from './world/lampPools';
 
 const DEG = Math.PI / 180;
+
+// Forward shading evaluates the full BRDF for every light on every fragment. A lamp spot reaches 30 m inside its
+// cone, so for nearly every pixel most of the 18 night lights are out of reach (zero colour, visible = false) and
+// their BRDF only adds zero: skip it. Same image; the night frame was ~2 ms GPU heavier than the day one at 1440p.
+// Patched before any program compiles (this module loads before the renderer draws anything).
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replaceAll(
+  'RE_Direct( directLight,',
+  'if ( directLight.visible ) RE_Direct( directLight,',
+);
 // Half size of the sun's shadow box: wide enough that the street's building shadows reach well past the car.
 const SHADOW_EXTENT = QUALITY.shadowExtent;
 // The shadow box sits ahead of the car, where the chase camera looks; not so far ahead that its rear edge (shade
@@ -150,7 +159,8 @@ const skyMaterial = new THREE.ShaderMaterial({
     varying vec3 vDir;
     void main() {
       vDir = position;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      // On the far plane: drawn after the opaque scene, it only shades pixels nothing else covered.
+      gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww;
     }`,
   fragmentShader: /* glsl */ `
     uniform vec3 top, horizon, sunColor, sunDir, cloudLit, cloudShade;
@@ -227,7 +237,9 @@ function headlightCone(): THREE.Mesh {
 export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: THREE.Object3D) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(SKY_RADIUS, 32, 16), skyMaterial);
   sky.frustumCulled = false;
-  sky.renderOrder = -1;
+  // After every opaque object (renderOrder 0; transparents are a later list anyway): drawn first, the cloud noise was
+  // shaded on every pixel of the screen and then overdrawn (~0.5 ms at 2560x1600).
+  sky.renderOrder = 0.5;
   scene.add(sky);
   scene.fog = new THREE.Fog(0xffffff);
 
@@ -249,8 +261,9 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   });
   scene.add(hemi, sun, sun.target);
 
-  // Lights exist in every preset (intensity 0 by day) so switching never changes the light count,
-  // which would recompile every shader.
+  // By day the lamp, headlight and car-fill lights are hidden, not just dimmed: forward shading pays for every light
+  // on every pixel even at intensity 0 (~25 % of the GPU frame for the lamps alone). That gives exactly two light
+  // setups, lit and unlit; main.ts precompiles both (warmLights), so the dusk switch never compiles a shader.
   const lampLights = lamps.slice(0, LAMP_POOL).map(() => {
     const l = new THREE.SpotLight(LAMP_COLOR, 0, LAMP_RANGE, LAMP_CONE, 0.8, 1.6);
     scene.add(l, l.target);
@@ -305,6 +318,10 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   const fill = new THREE.PointLight(CAR_FILL.color, 0, CAR_FILL.range, 2);
   fill.position.set(0, CAR_FILL.y, CAR_FILL.z);
   car.add(fill);
+  const switched: THREE.Light[] = [...lampLights, fill, ...(headlight ? [headlight] : [])];
+  function showLights(on: boolean) {
+    for (const l of switched) l.visible = on;
+  }
 
   const sunDir = new THREE.Vector3();
   const sunRotation = new THREE.Matrix4();
@@ -352,6 +369,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
       cone.visible = p.glow > 0.05;
     }
     fill.intensity = p.carFill;
+    showLights(p.lampIntensity > 0 || p.headlights > 0 || p.carFill > 0);
     applyLenses();
     for (const hook of lightHooks) hook(p, sunDir);
   }
@@ -398,5 +416,8 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     applyLenses();
   }
 
-  return { apply, follow, setPreset, setTimeOfDay, setBraking };
+  // Shader warm-up only: forces the lit or unlit light setup until the next apply().
+  const warmLights = showLights;
+
+  return { apply, follow, setPreset, setTimeOfDay, setBraking, warmLights };
 }

@@ -21,9 +21,33 @@
         -webkit-tap-highlight-color: transparent;
       }
       canvas { display: block; touch-action: none; }
+      /* Boot screen: plain HTML/CSS so it shows before the bundle loads; src/ui/boot.ts fills the bar and removes it. */
+      #boot {
+        position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 4vh; background: #26221f;
+        transition: opacity 0.35s ease-out;
+      }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot img { width: min(62vw, 46vh); height: auto; filter: drop-shadow(0 0.6vh 0 #000); }
+      #boot .bar {
+        flex: none; /* ui.css's generic .bar has flex: 1, which stretched this to the screen height */
+        width: min(44vw, 34vh); height: 2.2vh; min-height: 12px; box-sizing: border-box;
+        border: 0.45vh solid #f4ecd9; border-radius: 99px; overflow: hidden; background: #504d4b;
+      }
+      #boot .fill {
+        height: 100%; width: 6%; background: #d9702e; border-radius: 99px; transition: width 0.4s ease-out;
+        background-image: repeating-linear-gradient(-45deg, transparent 0 0.8vh, rgba(255, 255, 255, 0.18) 0.8vh 1.6vh);
+        background-size: 2.26vh 2.26vh; animation: boot-stripes 0.6s linear infinite;
+      }
+      @keyframes boot-stripes { to { background-position: 2.26vh 0; } }
+      @media (prefers-reduced-motion: reduce) { #boot .fill { animation: none; } }
     </style>
   </head>
   <body>
+    <div id="boot" role="progressbar" aria-label="Loading">
+      <img src="ui/brand/logo_en.png" alt="Maps From Hell" />
+      <div class="bar"><div class="fill"></div></div>
+    </div>
     <div id="ui"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

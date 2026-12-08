@@ -1,0 +1,92 @@
+import type { MapData } from '../mapData';
+import { indexAnchors } from './anchors';
+import { TILE_FORMAT_VERSION, type FarLayer, type Placement, type Tile, type TileKey, type TileManifest } from './tileTypes';
+
+// The streamed city's small data (tileTypes.ts): manifest, far layer and every tile's JSON, read once at startup.
+// Known limit: all tiles' JSON (placements, graph portion, anchors) is loaded up front; fine for a district, too
+// much for the whole European side, where the graph and placements will need their own coarser index.
+// ?tiles=off forces the old monolithic city even when the tiles exist (for side-by-side comparisons).
+
+export type TileSet = { manifest: TileManifest; far: FarLayer; tiles: Map<TileKey, Tile> };
+
+const dir = () => `${import.meta.env.BASE_URL}map/tiles/`;
+export const tileUrl = (key: TileKey, suffix: '.glb' | '_col.glb') => `${dir()}${key}${suffix}`;
+export const tileFileUrl = (file: string) => `${dir()}${file}`; // manifest.base
+
+// null when missing: Vite answers an unknown path with index.html, so the content type is checked too.
+async function json<T>(url: string): Promise<T | null> {
+  const r = await fetch(url);
+  if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return null;
+  return r.json() as Promise<T>;
+}
+
+let pending: Promise<TileSet | null> | undefined;
+// Any failure (network, bad JSON) falls back to the monolithic city.
+export function loadTileSet(): Promise<TileSet | null> {
+  return (pending ??= (async () => {
+    if (new URLSearchParams(location.search).get('tiles') === 'off') return null;
+    const manifest = await json<TileManifest>(`${dir()}manifest.json`).catch(() => null);
+    if (!manifest) return null;
+    if (manifest.version !== TILE_FORMAT_VERSION) {
+      console.warn(`tiles: manifest version ${manifest.version}, expected ${TILE_FORMAT_VERSION}; using the monolithic city`);
+      return null;
+    }
+    const [far, ...tiles] = await Promise.all([json<FarLayer>(`${dir()}far.json`), ...manifest.tiles.map((t) => json<Tile>(`${dir()}${t.key}.json`))]);
+    if (!far || tiles.some((t) => !t)) {
+      console.warn('tiles: incomplete tile set; using the monolithic city');
+      return null;
+    }
+    const set: TileSet = { manifest, far, tiles: new Map(tiles.map((t) => [t!.key, t!])) };
+    indexAnchors(manifest.size, set.tiles.values());
+    return set;
+  })().catch((err) => {
+    console.warn('tiles: failed to load the tile set; using the monolithic city', err);
+    return null;
+  }));
+}
+
+// Replaces map.nodes / map.edges with the graph assembled from the tiles' portions (global ids). A missing id
+// (gap, or fewer than city.json has), a duplicate or a count differing from city.json's means a broken export:
+// city.json's own graph stays.
+export function assembleGraph(map: MapData, set: TileSet) {
+  const nodes: MapData['nodes'] = [];
+  const edges: MapData['edges'] = [];
+  let dupes = 0;
+  for (const t of set.tiles.values()) {
+    for (const n of t.graph.nodes) {
+      if (nodes[n.id]) dupes++;
+      nodes[n.id] = n.node;
+    }
+    for (const e of t.graph.edges) {
+      if (edges[e.id]) dupes++;
+      edges[e.id] = e.edge;
+    }
+  }
+  let holes = 0;
+  for (let i = 0; i < nodes.length; i++) if (!nodes[i]) holes++;
+  for (let i = 0; i < edges.length; i++) if (!edges[i]) holes++;
+  const expect = map.nodes?.length ? [map.nodes.length, map.edges.length] : null;
+  const counts = expect && (expect[0] !== nodes.length || expect[1] !== edges.length);
+  if (holes || dupes || counts || !nodes.length) {
+    const why = `${holes} missing, ${dupes} duplicate ids, ${nodes.length}/${edges.length} vs city.json ${expect?.join('/') ?? '-'}`;
+    console.warn(`tiles: graph portions don't add up (${why}); keeping city.json's graph`);
+    return;
+  }
+  map.nodes = nodes;
+  map.edges = edges;
+}
+
+// Every kit placement of the city, stand-ins included (all tiles, or city_layout.json without tiles): the same
+// shape the pedestrians' dressingFromLayout() reads.
+export async function mapPlacements(): Promise<{ modules: string[]; instances: Placement[] }> {
+  const set = await loadTileSet();
+  if (!set) {
+    const r = await fetch(`${import.meta.env.BASE_URL}map/city_layout.json`);
+    return r.json();
+  }
+  const instances: Placement[] = [];
+  for (const t of set.tiles.values()) for (const p of t.placements) instances.push(p);
+  for (const b of set.far.buildings) if (b.lod) instances.push(b.lod);
+  for (const f of set.far.fillers) instances.push(f);
+  return { modules: set.manifest.modules, instances };
+}

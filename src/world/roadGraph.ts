@@ -1,5 +1,6 @@
 import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, RoadPos, Spawn, Turn } from '../game/types';
 import type { MapData } from './mapData';
+import { assembleGraph, loadTileSet } from './tiles/tileData';
 
 // The map the game loads: city.json is the Blender city (visuals in cityMap.ts). legacy.json is the old code-built
 // district (tools/map/exportLegacy.ts); its visuals still come from block.ts and the other legacy builders.
@@ -10,10 +11,14 @@ export const FTUE_SEED = 0;
 const TANGENT_REACH = 5; // exitDir: chord from the node centre to this far past its junction disc
 const RAMP_CLEAR = 16; // roadSpot: half the ramp (26 m, centred on its edge) + 3 m
 
+// With a streamed tile set (public/map/tiles) the road graph is assembled from the tiles' portions; the rest of
+// MapData still comes from city.json.
 export async function loadMap(): Promise<MapData> {
-  const res = await fetch(`${import.meta.env.BASE_URL}${MAP_FILE}`);
+  const [res, tiles] = await Promise.all([fetch(`${import.meta.env.BASE_URL}${MAP_FILE}`), LEGACY ? null : loadTileSet()]);
   if (!res.ok) throw new Error(`${MAP_FILE}: HTTP ${res.status}`);
-  return res.json();
+  const map: MapData = await res.json();
+  if (tiles) assembleGraph(map, tiles);
+  return map;
 }
 
 export type WorldGraph = RoadGraph & { map: MapData; refresh(): void };
@@ -23,8 +28,8 @@ const proj = { s: 0, d: 0 };
 function project(e: RoadEdge, x: number, z: number) {
   proj.d = Infinity;
   for (let i = 1; i < e.pts.length; i++) {
-    const [p, q] = [e.pts[i - 1], e.pts[i]];
-    const [dx, dz] = [q[0] - p[0], q[2] - p[2]];
+    const p = e.pts[i - 1], q = e.pts[i];
+    const dx = q[0] - p[0], dz = q[2] - p[2];
     const l2 = dx * dx + dz * dz;
     const u = l2 > 0 ? Math.min(Math.max(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0), 1) : 0;
     const d = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
@@ -42,7 +47,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
   const edges: RoadEdge[] = map.edges.map((d, id) => {
     const cum = [0];
     for (let i = 1; i < d.pts.length; i++) {
-      const [p, q] = [d.pts[i - 1], d.pts[i]];
+      const p = d.pts[i - 1], q = d.pts[i];
       cum.push(cum[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]));
     }
     nodes[d.a].edges.push(id);
@@ -60,24 +65,24 @@ export function createRoadGraph(map: MapData): WorldGraph {
     return [Math.min(...xs) - r, Math.max(...xs) + r, Math.min(...zs) - r, Math.max(...zs) + r];
   });
 
-  function sample(edge: EdgeId, t: number, lateral = 0): EdgeSample {
+  function sample(edge: EdgeId, t: number, lateral = 0, out?: EdgeSample): EdgeSample {
     const { pts, cum, length } = edges[edge];
     const s = Math.min(Math.max(t, 0), 1) * length;
     let i = 1;
     while (i < pts.length - 1 && cum[i] < s) i++;
-    const [p, q] = [pts[i - 1], pts[i]];
+    const p = pts[i - 1], q = pts[i];
     const seg = cum[i] - cum[i - 1];
     const k = seg > 0 ? (s - cum[i - 1]) / seg : 0;
     const l = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
-    const [dx, dz] = [(q[0] - p[0]) / l, (q[2] - p[2]) / l];
+    const dx = (q[0] - p[0]) / l, dz = (q[2] - p[2]) / l;
     // Left of travel is (dz, -dx): facing +Z that is +X.
-    return {
-      x: p[0] + (q[0] - p[0]) * k + dz * lateral,
-      y: p[1] + (q[1] - p[1]) * k,
-      z: p[2] + (q[2] - p[2]) * k - dx * lateral,
-      dirX: dx,
-      dirZ: dz,
-    };
+    const r = out ?? { x: 0, y: 0, z: 0, dirX: 0, dirZ: 0 };
+    r.x = p[0] + (q[0] - p[0]) * k + dz * lateral;
+    r.y = p[1] + (q[1] - p[1]) * k;
+    r.z = p[2] + (q[2] - p[2]) * k - dx * lateral;
+    r.dirX = dx;
+    r.dirZ = dz;
+    return r;
   }
   for (const e of edges) {
     const m = sample(e.id, 0.5);
@@ -195,7 +200,7 @@ export function exitDir(graph: RoadGraph, e: EdgeId, n: NodeId): { x: number; z:
   const nd = graph.nodes[n];
   const s = Math.min(nd.radius + TANGENT_REACH, ed.length / 2) / ed.length;
   const p = graph.sample(e, ed.a === n ? s : 1 - s);
-  const [dx, dz] = [p.x - nd.x, p.z - nd.z];
+  const dx = p.x - nd.x, dz = p.z - nd.z;
   const l = Math.hypot(dx, dz) || 1;
   return { x: dx / l, z: dz / l };
 }

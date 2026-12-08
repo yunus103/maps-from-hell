@@ -1,0 +1,133 @@
+/* ============== settings card (pause), HUD car radio, quick mute ============== */
+
+/* ---- pause: the main panel and the settings card side by side, wrapping on narrow screens ---- */
+.screen.scr-pause { justify-content: flex-start; }
+.pause-row { margin: auto 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1.4em; }
+.set-panel { align-items: stretch; gap: 0.75em; width: min(26em, 100%); padding: 1.6em 1.8em 1.4em; transform: rotate(0.6deg); }
+.set-title { margin: 0 0 0.2em; font-size: 1.5em; font-weight: 900; color: var(--orange-hi); letter-spacing: 0.02em; }
+.set-row { display: flex; align-items: center; gap: 0.7em; }
+.set-label { flex: none; width: 6.8em; font-weight: 900; line-height: 1.1; }
+
+/* painted slider: ink groove, orange fill up to the value, cream knob */
+.set-slider {
+  --v: 0.8;
+  flex: 1; min-width: 0; height: 1.6em; margin: 0; pointer-events: auto; cursor: pointer;
+  appearance: none; -webkit-appearance: none; background: transparent;
+}
+.set-slider::-webkit-slider-runnable-track {
+  height: 0.7em; border-radius: 99px; border: 0.12em solid var(--ink);
+  background: linear-gradient(90deg, var(--orange) calc(var(--v) * 100%), var(--ink) 0);
+}
+.set-slider::-moz-range-track { height: 0.7em; border-radius: 99px; border: 0.12em solid var(--ink); background: var(--ink); }
+.set-slider::-moz-range-progress { height: 0.7em; border-radius: 99px; background: var(--orange); }
+.set-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 1.35em; height: 1.35em; margin-top: -0.42em;
+  border-radius: 50%; background: var(--cream); border: 0.16em solid var(--ink); box-shadow: 0 0.15em 0 var(--ink);
+}
+.set-slider::-moz-range-thumb { width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--cream); border: 0.16em solid var(--ink); }
+.set-slider:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; border-radius: 99px; }
+.set-row.muted .set-slider, .all-muted .set-slider { filter: saturate(0) brightness(0.8); }
+
+.set-mute, .dial-btn, .set-switch {
+  pointer-events: auto; cursor: pointer; flex: none; font: 900 1em var(--font);
+  color: var(--cream); background: transparent; border: 0.15em solid var(--cream); border-radius: 0.6em;
+}
+.set-mute { display: grid; place-items: center; width: 2.2em; height: 2.2em; padding: 0; }
+.set-mute svg, .cbtn-mute svg { width: 70%; height: 70%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.set-mute svg path:first-child, .cbtn-mute svg path:first-child { fill: currentColor; }
+.spk-x { display: none; }
+[aria-pressed="true"] > svg .spk-wave { display: none; }
+[aria-pressed="true"] > svg .spk-x { display: inline; }
+.set-mute[aria-pressed="true"] { background: var(--red); border-color: var(--red); }
+.set-mute:focus-visible, .dial-btn:focus-visible, .set-switch:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.15em; }
+
+/* station dial: a little LCD between two arrow keys */
+.set-dial { flex: 1; min-width: max-content; display: flex; align-items: center; gap: 0.35em; }
+.dial-btn { width: 2em; height: 2em; padding: 0; font-size: 0.9em; }
+.dial-name {
+  flex: 1; min-width: max-content; padding: 0.35em 0.5em; text-align: center; white-space: nowrap; font-size: 0.9em;
+  color: var(--gold); background: var(--ink); border-radius: 0.45em; text-shadow: 0 0 0.5em rgba(240, 180, 60, 0.55);
+}
+
+/* ESP: label + one-line explanation, pill switch */
+.set-esp { margin-top: 0.3em; padding-top: 0.8em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
+.set-esp-text { flex: 1; display: flex; flex-direction: column; gap: 0.2em; }
+.set-esp .set-label { width: auto; }
+.set-sub { font-size: 0.8em; font-weight: 700; opacity: 0.75; line-height: 1.25; }
+.set-switch { position: relative; width: 5.4em; height: 2.2em; padding: 0; border-radius: 99px; }
+.switch-knob {
+  position: absolute; top: 0.15em; left: 0.15em; display: grid; place-items: center;
+  min-width: 3.2em; height: calc(100% - 0.3em); padding: 0 0.4em; font-size: 0.8em; border-radius: 99px;
+  color: var(--ink); background: var(--cream); transition: left 0.15s, background 0.15s;
+}
+.set-switch[aria-checked="true"] { background: var(--green); border-color: var(--green); }
+.set-switch[aria-checked="true"] .switch-knob { left: calc(100% - 3.35em - 0.15em); }
+.set-keys { margin: 0.2em 0 0; font-size: 0.85em; opacity: 0.6; text-align: center; }
+html.is-touch .set-keys { display: none; }
+html.is-touch .set-mute, html.is-touch .dial-btn { width: 44px; height: 44px; }
+html.is-touch .set-switch { height: 44px; }
+
+@media (max-height: 500px) {
+  .screen.scr-pause { padding: 0.8em calc(var(--safe-r) + 1em) 0.8em calc(var(--safe-l) + 1em); }
+  .pause-row { gap: 0.8em; }
+  .set-panel { padding: 1em 1.2em; gap: 0.5em; font-size: 0.9em; }
+}
+
+/* ---- HUD car radio: bottom-left on desktop ---- */
+.hud-radio {
+  position: absolute; left: 1.2em; bottom: 1.4em; width: max-content; white-space: nowrap;
+  display: flex; align-items: center; gap: 0.4em;
+  padding: 0.35em 0.45em; background: var(--cream); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
+}
+.hud-radio.off { opacity: 0; visibility: hidden; }
+.radio-btn {
+  pointer-events: auto; cursor: pointer; display: grid; place-items: center; width: 1.9em; height: 1.9em; padding: 0;
+  font: 900 0.85em var(--font); color: var(--ink); background: var(--paper); border: 0.13em solid var(--ink); border-radius: 0.5em;
+}
+.radio-btn:active { transform: translateY(0.1em); }
+.radio-lcd {
+  display: flex; align-items: center; gap: 0.45em; min-width: max-content; padding: 0.3em 0.6em;
+  color: var(--gold); background: var(--ink); border-radius: 0.5em;
+  box-shadow: inset 0 0.15em 0.4em rgba(0, 0, 0, 0.5); text-shadow: 0 0 0.5em rgba(240, 180, 60, 0.6);
+}
+.radio-name { font-weight: 900; white-space: nowrap; letter-spacing: 0.02em; overflow: visible; }
+.radio-eq { display: flex; align-items: flex-end; gap: 0.12em; height: 0.9em; }
+.radio-eq i { width: 0.2em; height: 100%; background: currentColor; border-radius: 0.1em; transform-origin: bottom; animation: radio-eq 0.9s ease-in-out infinite; }
+.radio-eq i:nth-child(2) { animation-delay: -0.3s; animation-duration: 0.7s; }
+.radio-eq i:nth-child(3) { animation-delay: -0.6s; animation-duration: 1.1s; }
+@keyframes radio-eq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+.hud-radio .kbd { margin-left: 0.1em; }
+html:has(.cbtn-mute[aria-pressed="true"]) .radio-eq i { animation: none; transform: scaleY(0.2); }
+
+/* the clip offer sat bottom-left on desktop: it now rises above the radio */
+html:not(.is-touch) #ui .clip-pill { bottom: 4.6em; }
+
+/* touch: above the steering pad, compact, finger-sized arrows */
+html.is-touch .hud-radio { left: calc(var(--safe-l) + 16px); bottom: calc(var(--safe-b) + var(--tb) + 28px); font-size: 0.85em; }
+html.is-touch .radio-btn { width: 36px; height: 36px; }
+html.is-touch .radio-lcd { min-width: 7em; }
+
+/* ---- quick mute in the corner (always shown) ---- */
+.cbtn-mute[aria-pressed="true"] { color: var(--cream); background: rgba(184, 58, 48, 0.85); border-color: var(--cream); }
+
+/* ---- toast stack: entry/exit motion stays inside the gap, so neighbours never overlap ---- */
+#ui .hud-toasts { gap: 0.7em; }
+#ui .toast { animation-name: toast-stacked; }
+@keyframes toast-stacked {
+  0% { opacity: 0; transform: scale(0.85); }
+  12% { opacity: 1; transform: scale(1.03); }
+  20% { transform: scale(1); }
+  80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+
+/* ---- phone card: shrinks with the viewport width (≈15.5em wide was ~20% of a 1024 px screen) ---- */
+.hud-phone { font-size: min(1em, 1.05vw); }
+@media (max-height: 500px) { .hud-phone { font-size: min(0.9em, 1.25vw); } }
+
+/* ---- phone target name: two lines instead of an ellipsis, a size smaller for long names ---- */
+#ui .target-name {
+  white-space: normal; overflow: hidden; overflow-wrap: anywhere; line-height: 1.1;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+#ui .target-name.long { font-size: 0.85em; }

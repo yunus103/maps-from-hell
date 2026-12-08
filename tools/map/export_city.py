@@ -4,6 +4,7 @@
 #   public/map/city_col.glb (collection COL, no materials)
 # Run headless (the exit code is 1 on a validation error):
 #   blender --background assets/raw/map/city.blend --python-exit-code 1 --python tools/map/export_city.py [-- --no-glb]
+#   (the dressed city: assets/raw/map/city/city_dressed.blend instead of city.blend)
 # Blender Z-up -> game Y-up: x = bx, y = bz, z = -by. Heading 0 = game +Z.
 #
 # Dressed city (assets/raw/map/city/city_dressed.blend, made by assets/raw/map/city/dress_city.py) adds:
@@ -40,6 +41,23 @@
 #   modules city_layout.json references, and its textures are WebP (EXT_texture_webp, alpha kept).
 #   public/map/city_col.glb     (collection COL) collision only: one simple box per building, block cores,
 #                               land, road, sidewalks, quay, piers, stairs, railway, arcade posts, island.
+#   public/map/tiles/           the same city as streamable 128 m tiles (contract: src/world/tiles/tileTypes.ts;
+#                               writer: tools/map/export_tiles.py): manifest.json, far.json, <ix>_<iz>.json,
+#                               <ix>_<iz>.glb (CITY), <ix>_<iz>_col.glb (COL), base.glb (CITY meshes too big to tile,
+#                               export_tiles.BASE = city_ground: uncut, always loaded). Geometry is bisected on the tile borders
+#                               and each triangle goes to the tile of its centroid; pieces keep their source object
+#                               name and materials, same glb settings as city.glb / city_col.glb. Placements go to the
+#                               tile of p, building parts (b) to the tile of their building's centre; each building's
+#                               K_lod stand-in is only in far.json (buildings[b].lod) and the map-edge K_lod filler
+#                               (no b) only in far.json fillers, neither in the tile placements. Graph nodes / edges keep their global ids. Validated against
+#                               the monolithic files (every placement, node, edge, anchor once; triangle count and
+#                               area); tiles/ is only replaced when that passes, else exit code 1.
+#   Anchors (Tile.anchors): one per place, id = its Blender object name P_<n>, type 'shop' for kind shop else
+#                               'delivery', p = the kerb point the game uses (roadGraph.ts places[i]), heading towards
+#                               the storefront side, place = n. Designer anchors: empties in a collection ANCHORS, id =
+#                               the object name (unique, e.g. A_galata_view), custom props: type ('cutscene' |
+#                               'signature' | 'delivery' | 'shop', required), radius (m, optional), place (optional);
+#                               every other str / int / float / bool prop goes to props. Heading = the empty's +Y.
 # Without a DRESSING collection (B's plain city.blend) only the three original files are written, as before.
 # Extra props beyond the mapData.ts conventions: scene["sidewalk"/"curbH"/"trapCount"],
 # FTUE_SPAWN["pickup"/"dropoff"/"lieNode"/"lieExit"], D_<id>["name_en"/"name_tr"].
@@ -643,17 +661,19 @@ DRACO = dict(export_draco_mesh_compression_enable=True, export_draco_mesh_compre
              export_draco_position_quantization=14, export_draco_normal_quantization=10,
              export_draco_texcoord_quantization=12, export_draco_color_quantization=8)
 
+# the tiles use the same settings as the monolithic files
+CITY_GLB = dict(export_texcoords=True, export_vertex_color="ACTIVE", export_image_format="NONE",
+                **dict(DRACO, export_draco_position_quantization=16))
+# collision: same DRACOLoader path as the other two; 18 position bits over the map = ~1 cm
+COL_GLB = dict(DRACO, export_draco_position_quantization=18)
+
 if "--no-glb" not in ARGS:
     if DRESSED:
-        export_glb("CITY", os.path.join(OUT_DIR, "city.glb"), True, export_texcoords=True,
-                   export_vertex_color="ACTIVE", export_image_format="NONE",
-                   **dict(DRACO, export_draco_position_quantization=16))
+        export_glb("CITY", os.path.join(OUT_DIR, "city.glb"), True, **CITY_GLB)
     else:
         export_glb("CITY", os.path.join(OUT_DIR, "city.glb"), True)
     if DRESSED:
-        # collision: same DRACOLoader path as the other two; 18 position bits over the map = ~1 cm
-        export_glb("COL", os.path.join(OUT_DIR, "city_col.glb"), False,
-                   **dict(DRACO, export_draco_position_quantization=18))
+        export_glb("COL", os.path.join(OUT_DIR, "city_col.glb"), False, **COL_GLB)
     else:
         export_glb("COL", os.path.join(OUT_DIR, "city_col.glb"), False)
     if DRESSED:
@@ -661,6 +681,11 @@ if "--no-glb" not in ARGS:
         # only the modules the layout references (incl. the K_lod stand-ins)
         export_kit(os.path.join(OUT_DIR, "kit.glb"), sorted(mods))
         notes.append(f"dressing: {len(inst)} instances of {len(mods)} modules -> city_layout.json, kit.glb")
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from export_tiles import export_tiles
+        notes += export_tiles(OUT_DIR, [o.name for o in P_objs],
+                              lambda path, objs: export_glb(None, path, True, objs, **CITY_GLB),
+                              lambda path, objs: export_glb(None, path, False, objs, **COL_GLB))
 
 # ---------- summary ----------
 per = {d: {"edges": 0, "places": 0, "traps": 0, "ftue": 0, "nodes": 0} for d in DISTRICTS}

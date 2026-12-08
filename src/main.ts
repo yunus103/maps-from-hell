@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { createDebugOverlay } from './debug';
+import { createDebugOverlay, installPerf, PERF } from './debug';
 import { readInput } from './input';
 import { Car } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
@@ -13,7 +13,7 @@ import { createTuning } from './tuning';
 import { playMusic, playSting, setAudioPaused, startRadio, stopMusic, updateAudio } from './audio';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
-import { MOBILE, QUALITY } from './quality';
+import { MOBILE, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
 import type { CarSample, CityEvent, GamePhase, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
 import { S } from './ui/strings';
@@ -29,7 +29,7 @@ import { createTouchControls, isTouch } from './ui/touch';
 import { createFullscreenButton, createStartGate } from './ui/fullscreen';
 import { createCity } from './world/city';
 import { LEGACY, loadMap, type WorldGraph } from './world/roadGraph';
-import { createCityMap } from './world/cityMap';
+import { cityStream, createCityMap } from './world/cityMap';
 import { createDriftScore } from './game/drift';
 import { createMechanic } from './game/mechanic';
 import { createPackageFx } from './game/packageFx';
@@ -41,6 +41,7 @@ import { createPassengerCard } from './ui/passengerCard';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
 import { breakSfx, createJuice } from './fx/juice';
 import { AGENT_GROUPS, trafficModelsReady } from './world/agentMesh';
+import { pendingPedMeshes } from './world/pedRig';
 import { hornDown, hornUp, playSfx, preloadSfx } from './sfx';
 import { shareCard, type ShareMark } from './share/card';
 import { createGarageLook } from './game/garageLook';
@@ -50,6 +51,7 @@ import { activeVehicle } from './game/vehicles';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
+import { bootDone, bootProgress } from './ui/boot';
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -83,20 +85,19 @@ const CRUNCH_GAP = 0.25; // s, so a scrape along a wall doesn't machine-gun crun
 const PAYOUT_JINGLE_DELAY = 1500; // ms after the shift-end sting, once the slip has printed
 // The camera's clearance cast normally ignores traffic and parked cars; when backing up it includes them.
 const CAMERA_AGENT_GROUPS = (CAMERA_QUERY_GROUPS | (AGENT_GROUPS >>> 16)) >>> 0;
-// Resolution fallback with hysteresis: averaging under 55 fps over 2 s drops the pixel ratio one step; over 75 fps
-// for 5 s climbs one back. The gap keeps it from hovering at a single threshold.
-const SLOW_FRAME = 1 / 55; // s
-const SLOW_WINDOW = 2; // s
-const FAST_FRAME = 1 / 75; // s
-const FAST_WINDOW = 5; // s
 
 await RAPIER.init();
+bootProgress(0.1);
 
-// Post renders into its own targets and applies SMAA; canvas MSAA only matters with post off, so phones skip its memory.
-const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE });
-let pixelRatioStep = 0;
-const applyPixelRatio = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITY.pixelRatios[pixelRatioStep]));
-applyPixelRatio();
+// Post renders into its own MSAA target and applies SMAA; a multisampled canvas only mattered with post off (a dev
+// toggle) and cost a 4x buffer plus a resolve every frame at full resolution.
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+const ladder = qualityLadder(window.devicePixelRatio, window.innerWidth * window.innerHeight);
+// ?q=<level> pins a ladder level (and the probe's ?pr= pins the resolution): both turn the adaptation off.
+const pinnedLevel = params.has('q') ? Math.min(Math.max(Number(params.get('q')) || 0, 0), ladder.levels.length - 1) : null;
+const ADAPTIVE = pinnedLevel === null && !params.has('pr');
+let qualityLevel = ladder.levels[pinnedLevel ?? ladder.start];
+renderer.setPixelRatio(qualityLevel.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
 // Used only with post off; with post on, the composer renders to targets and tone-maps itself.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -116,9 +117,21 @@ controls.enableDamping = true;
 controls.enabled = false;
 
 const post = createPost(renderer, scene, camera);
+post.setAo(qualityLevel.ao);
+post.setMsaa(qualityLevel.msaa);
 
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 world.timestep = PHYSICS_DT;
+// rapier 0.21's World.step re-syncs its JS handle maps with every body and collider after each step: a JS callback
+// per collider plus arrays of all of them, ~330 KB of garbage per step with the city's colliders (the biggest
+// allocator in a frame). Nothing here adds or removes bodies inside a step, and createCollider/removeCollider and
+// createRigidBody keep those maps in sync themselves, so only the pipeline step runs. (A future removeRigidBody
+// must be followed by world.bodies.unmapRemovedBodies() and world.colliders.unmapRemovedColliders().)
+world.step = (eventQueue?: RAPIER.EventQueue, hooks?: RAPIER.PhysicsHooks) =>
+  world.physicsPipeline.step(
+    world.gravity, world.integrationParameters, world.islands, world.broadPhase, world.narrowPhase, world.bodies,
+    world.colliders, world.softBodies, world.impulseJoints, world.multibodyJoints, world.ccdSolver, eventQueue, hooks,
+  );
 
 const level: Track & { graph?: WorldGraph; traps?: Traps } = params.has('track')
   ? createTrack(scene, world)
@@ -127,6 +140,7 @@ const level: Track & { graph?: WorldGraph; traps?: Traps } = params.has('track')
     : await createCityMap(scene, world, await loadMap());
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
+bootProgress(0.6);
 // The hero GLB swaps in place if it loads late, but waiting avoids a visible swap; a failure keeps the box car.
 await Promise.all([carModelReady.catch(() => undefined), trafficModelsReady.catch(() => undefined)]);
 const car = new Car(world, scene);
@@ -203,6 +217,7 @@ addEventListener('keydown', (e) => {
 });
 
 const debug = createDebugOverlay(renderer);
+if (PERF) installPerf({ renderer, scene, camera, world, car, post, graph });
 let devVisible = DEV;
 function showDev(v: boolean) {
   devVisible = v;
@@ -236,38 +251,19 @@ window.addEventListener('resize', () => {
   post.setSize(window.innerWidth, window.innerHeight);
 });
 
-let frameTime = 0;
-let frameCount = 0;
-let fastTime = 0; // s spent continuously over FAST_FRAME's rate, judged per SLOW_WINDOW
-function watchFrameRate(dt: number) {
-  // Stalls (tab switch, loading) aren't a slow GPU.
-  if (dt > 0.25) return;
-  frameTime += dt;
-  frameCount++;
-  if (frameTime < SLOW_WINDOW) return;
-  const avg = frameTime / frameCount;
-  const last = QUALITY.pixelRatios.length - 1;
-  let step = pixelRatioStep;
-  if (avg > SLOW_FRAME && step < last) {
-    step++;
-    fastTime = 0;
-  } else if (avg < FAST_FRAME && step > 0) {
-    fastTime += frameTime;
-    if (fastTime >= FAST_WINDOW) {
-      step--;
-      fastTime = 0;
-    }
-  } else fastTime = 0;
-  if (step !== pixelRatioStep) {
-    pixelRatioStep = step;
-    applyPixelRatio();
+function applyQuality(l: QualityLevel, index: number) {
+  if (l.pixelRatio !== qualityLevel.pixelRatio) {
+    renderer.setPixelRatio(l.pixelRatio);
     post.setSize(window.innerWidth, window.innerHeight);
-    // A phone already at its lowest resolution can't also afford compositing the clip buffer.
-    if (MOBILE) clipWanted = pixelRatioStep !== last;
   }
-  frameTime = 0;
-  frameCount = 0;
+  post.setAo(l.ao);
+  post.setMsaa(l.msaa);
+  qualityLevel = l;
+  if (PERF) console.log(`[perf] quality -> ${index} ${JSON.stringify(l)} at ${Math.round(performance.now())} ms`);
+  // A phone already at its lowest resolution can't also afford compositing the clip buffer.
+  if (MOBILE) clipWanted = index !== ladder.levels.length - 1;
 }
+const quality = createAdaptiveQuality(ladder.levels, pinnedLevel ?? ladder.start, applyQuality);
 
 // What the share card needs beyond the shift summary, collected from events since the last layout reroll.
 const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
@@ -339,6 +335,7 @@ function createGame(graph: WorldGraph) {
   };
 }
 const game = graph ? createGame(graph) : null;
+bootProgress(0.75);
 // Horn (H / touch button): sounds from press to release; flavour only, gated to driving.
 function honk(down: boolean) {
   if (!down) hornUp();
@@ -354,10 +351,11 @@ addEventListener('blur', () => honk(false));
 const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
 createFullscreenButton(touchUi.corner);
 // Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
-let clipWanted = true;
+let clipWanted = !(MOBILE && quality.level === ladder.levels.length - 1);
 // The EN logo is the transparent one; the TR file has an opaque box.
 const clip = createClipRecorder(renderer.domElement, () => 'ui/brand/logo_en.png');
-const clipUi = createClipUi(touchUi.corner, clip, () => !game || [...DRIVE_PHASES, 'paused'].includes(game.shift.state.phase));
+const CLIP_PHASES: GamePhase[] = [...DRIVE_PHASES, 'paused'];
+const clipUi = createClipUi(touchUi.corner, clip, () => !game || CLIP_PHASES.includes(game.shift.state.phase));
 if (game) {
   const start = () => (needsFtue() ? game.shift.startFtue() : game.shift.toTitle());
   if (isTouch()) createStartGate(document.getElementById('ui')!, start);
@@ -403,6 +401,7 @@ function sampleCar(impact: number): CarSample {
 }
 
 let lastTime: number | null = null;
+const lastSafe = new THREE.Vector3();
 let accumulator = 0;
 let clockLit = false; // lightParams currently come from the shift clock, not the preset
 let crashLineCooldown = 0;
@@ -423,7 +422,11 @@ function resetToRoad() {
   // The road surface nearest the height the car was at (not a roof over it); a car under the world gets the top one.
   const refY = y > FALL_RESPAWN_Y ? y : undefined;
   fwd.set(0, 0, 1).applyQuaternion(car.model.group.quaternion);
+  // Colliders around the car must exist and be queryable before resetSpot probes the road. Tile data is always
+  // loaded on today's map; a far teleport on a bigger map should await cityStream.placeAt first.
+  cityStream.placeNow(x, z);
   const spot = resetSpot(x, z, refY);
+  cityStream.placeNow(spot.x, spot.z);
   car.place(spot.x, spot.z, spot.heading, refY);
   game?.nav.relocate();
 }
@@ -599,6 +602,7 @@ function updateGame(dt: number, impact: number) {
         nav.setDifficulty(e.level);
         break;
       case 'placeCar':
+        cityStream.placeNow(e.spawn.x, e.spawn.z);
         car.place(e.spawn.x, e.spawn.z, e.spawn.heading);
         // Menus don't step the physics, so without this the board would show the car where the last shift left it.
         car.syncVisual(1);
@@ -672,6 +676,67 @@ function updateGame(dt: number, impact: number) {
   screens.render(shift.state);
 }
 
+// Every program compiled before the first frame: a first compile mid-drive cost 10-250 ms. compileAsync builds the
+// main-pass programs for both light setups (lit and unlit, see lighting.ts) in parallel where the browser can; a
+// real frame per setup with everything shown and unculled then builds what compile() skips (shadow-map depth, post).
+const WARMUP_TIMEOUT = 20000; // ms; a stuck fetch or compile must not keep the game from starting
+async function warmUpShaders() {
+  // After a timeout the unfinished work keeps running in the background; every step checks this first, so a late
+  // tail can't touch the lights, the render target or visibility once the game owns them.
+  let cancelled = false;
+  const saved: [THREE.Object3D, boolean, boolean][] = [];
+  // Scene programs are built for post's float target (no tone mapping, linear output), not for the canvas.
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const work = async () => {
+    // Late GLBs (pedestrians, simit carts) join the scene when they arrive; wait for them, and for what they bring.
+    for (let seen = 0; seen < pendingPedMeshes.length; ) {
+      const batch = pendingPedMeshes.slice(seen);
+      seen = pendingPedMeshes.length;
+      await Promise.allSettled(batch);
+      if (cancelled) return;
+    }
+    scene.traverse((o) => {
+      saved.push([o, o.visible, o.frustumCulled]);
+      o.visible = true;
+      o.frustumCulled = false;
+    });
+    for (const lit of [true, false]) {
+      lighting.warmLights(lit);
+      renderer.setRenderTarget(target);
+      const done = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(null);
+      await done;
+      if (cancelled) return;
+    }
+    // The shadow-map depth programs carry the light counts too, so both setups get a real frame.
+    for (const lit of [true, false]) {
+      lighting.warmLights(lit);
+      post.render(0);
+    }
+  };
+  try {
+    await Promise.race([work(), new Promise((r) => setTimeout(r, WARMUP_TIMEOUT))]);
+  } catch (err) {
+    console.warn('shader warm-up failed; programs will compile on first sight', err);
+  } finally {
+    cancelled = true;
+    for (const [o, visible, culled] of saved) {
+      o.visible = visible;
+      o.frustumCulled = culled;
+    }
+    target.dispose();
+    lighting.apply();
+    renderer.setRenderTarget(null);
+    renderer.clear(); // the warm-up frame showed everything at once
+  }
+}
+const warmStart = performance.now();
+await warmUpShaders();
+bootProgress(0.95);
+let booted = false;
+if (PERF) Object.assign(window, { __quality: { quality, ladder, warmMs: Math.round(performance.now() - warmStart), progsAfterWarm: renderer.info.programs?.length, readyAt: Math.round(performance.now()) } });
+if (PERF) console.log(`[perf] warmUpShaders ${Math.round(performance.now() - warmStart)} ms, programs ${renderer.info.programs?.length}, quality level ${quality.level}/${ladder.levels.length - 1}`);
+
 renderer.setAnimationLoop((time) => {
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
@@ -685,7 +750,16 @@ renderer.setAnimationLoop((time) => {
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
   if (simulate && (input.reset || car.needsReset())) resetToRoad();
   // Safety net: fell through a gap in the city mesh (quay edges, slopes) — back onto the nearest road.
-  if (simulate && car.body.translation().y < FALL_RESPAWN_Y) resetToRoad();
+  const carAt = car.body.translation();
+  if (simulate && carAt.y < FALL_RESPAWN_Y) resetToRoad();
+  // A NaN body (a physics blow-up) would freeze the chase camera on its last pose for good: back to the nearest
+  // road from the last finite spot.
+  if (!Number.isFinite(carAt.x + carAt.y + carAt.z)) {
+    const s = level.nearest(lastSafe.x, lastSafe.z);
+    car.place(s.x, s.z, s.heading);
+    car.syncVisual(1);
+    accumulator = 0;
+  } else lastSafe.set(carAt.x, carAt.y, carAt.z);
 
   let impact = 0; // strongest hit across this frame's physics steps
   // Hit-stop holds the physics (and the effects) for a beat; the rest of the frame runs as usual.
@@ -701,6 +775,8 @@ renderer.setAnimationLoop((time) => {
       accumulator -= PHYSICS_DT;
     }
     car.syncVisual(accumulator / PHYSICS_DT);
+    const cp = car.body.translation(), cv = car.body.linvel();
+    cityStream.focus(cp.x, cp.z, cv.x, cv.z);
     level.syncProps();
   }
   crunchCooldown -= dt;
@@ -730,9 +806,13 @@ renderer.setAnimationLoop((time) => {
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.
-  if (simulate) watchFrameRate(dt);
+  if (simulate && ADAPTIVE) quality.sample(dt);
   renderer.info.reset();
   post.render(dt);
+  if (!booted) {
+    booted = true;
+    bootDone();
+  }
   const phase = game?.shift.state.phase;
   clip.setEnabled(clipWanted && (simulate || phase === 'paused'));
   const sub = game?.voice.current();

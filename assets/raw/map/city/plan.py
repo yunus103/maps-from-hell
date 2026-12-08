@@ -1020,6 +1020,8 @@ class Planner:
                 y += 3.6
 
     # ---------------- splitter islands where the four hub avenues meet the roundabout ----------------
+    # Their collision is dress_city's COL_landmarks box only: an island box in self.col went through
+    # clear_roadways, which pushed its corners out past both curbs into an invisible 0.35 m slab across the avenue.
     def islands_at_hub(self):
         H = self.city.nid["H"]
         for e in self.city.inc[H]:
@@ -1028,8 +1030,6 @@ class Planner:
             s = e.ra + 5.0 if e.a == H else e.L - e.rb - 5.0
             p, u = e.pos(s), e.tan(s)
             self.islands.append(((p[0], p[1]), u, 8.0, 1.5, e.z(s)))
-            self.col.append(([(p[0] + u[0] * sx * 4 + left(u)[0] * sy * 0.75, p[1] + u[1] * sx * 4 + left(u)[1] * sy * 0.75)
-                              for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], e.z(s) - 0.3, e.z(s) + 0.35, "meydan"))
 
     # ---------------- dressed skins on blank walls that face a street or end a street view ----------------
     def _cl_grid(self):
