@@ -378,8 +378,21 @@ const CLIP_PHASES: GamePhase[] = [...DRIVE_PHASES, 'paused'];
 const clipUi = createClipUi(touchUi.corner, clip, () => !game || CLIP_PHASES.includes(game.shift.state.phase));
 if (game) {
   const start = () => (needsFtue() ? game.shift.startFtue() : game.shift.toTitle());
-  if (isTouch()) createStartGate(document.getElementById('ui')!, start);
-  else start();
+  // First launch: the graphics setup overlay comes first, so the FTUE doesn't run (and talk) behind it.
+  let gated = !isTouch();
+  let started = false;
+  const begin = () => {
+    if (started || !gated || settings.graphics === null) return;
+    started = true;
+    start();
+  };
+  onSettingsChange(begin);
+  if (isTouch())
+    createStartGate(document.getElementById('ui')!, () => {
+      gated = true;
+      begin();
+    });
+  else begin();
 }
 
 // Samples load once the first gesture has created the audio context (audio.ts registers its listener first).
