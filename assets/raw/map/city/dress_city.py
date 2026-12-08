@@ -118,12 +118,14 @@ _road = _top - PL.AVLU_RAISE
 add_obj("lm_mosque_avlu", BS.build_mosque_avlu(_rect, _top, P.land_natural, _road))
 # small sebil fountain on the precinct meydan (the roundabout's sebil at 0.42: drum = the basin rim)
 _extra_col = []
+# Collision of round things follows their visible rim: a square round a drum sticks its corners out past the kerb
+# (the roundabout's crossed squares reached 8.3 m over a 6.5 m drum: an invisible wall in the ring lane).
+circle = lambda cx, cy, r, n: [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 for kind, (ex_, ey_), ez_ in P.extras:
     if kind == "sebil":
         so = add_obj("sq_sebil", BS.build_monument(), loc=(ex_, ey_, ez_))
         so.scale = (0.42, 0.42, 0.42)
-        r_ = PL.L.ISLAND_R * 0.42
-        _extra_col.append(([(ex_ - r_, ey_ - r_), (ex_ + r_, ey_ - r_), (ex_ + r_, ey_ + r_), (ex_ - r_, ey_ + r_)], ez_ - 0.5, ez_ + 5.0))
+        _extra_col.append((circle(ex_, ey_, PL.L.ISLAND_R * 0.42, 16), ez_ - 0.5, ez_ + 5.0))
 add_obj("city_ground", BS.build_ground())
 add_obj("city_quay_wall", BS.build_quay())
 add_obj("city_piers", BS.build_piers())
@@ -142,13 +144,12 @@ LMS = {
     "clocktower": (BS.build_clocktower, lambda p: PL.Planner.ground_z(sq[0], p), [(-4.2, -4.2, 4.2, 4.2, 31)],
                    [(0, 0, 18.5), (0, 0, 26), (0, 0, 12)]),
     "planetree": (BS.build_planetree, lambda p: PL.Planner.ground_z(sq[1], p),
-                  [(-1.0, -1.0, 1.0, 1.0, 10), (-5.2, -5.2, 5.2, 5.2, 0.65)], [(0, 0, 12), (0, 0, 15), (3, 3, 9)]),
+                  [(-1.0, -1.0, 1.0, 1.0, 10)], [(0, 0, 12), (0, 0, 15), (3, 3, 9)]),
     "ferry_terminal": (BS.build_ferry_terminal, P.land_h, [(-8, -10, 8, 10, 12), (-8, -2.6, -3.8, 2.6, 26)],
                        [(-6, 0, 22), (-6, 0, 14.6), (-6, 8.2, 12)]),
-    # the planted island drum and the sebil are solid (two crossed squares ~ the circle): no driving over the flowers
+    # the planted island drum (ROUND below) and the sebil are solid: no driving over the flowers
     "monument": (BS.build_monument, lambda p: 0.0,
-                 [(-PL.L.ISLAND_R * 0.9, -PL.L.ISLAND_R * 0.9, PL.L.ISLAND_R * 0.9, PL.L.ISLAND_R * 0.9, 1.2),
-                  (-4.4, -4.4, 4.4, 4.4, 12)],
+                 [(-4.4, -4.4, 4.4, 4.4, 12)],
                  [(0, 0, 11), (0, 0, 8), (0, 0, 5)]),
 }
 # Overhead / see-through parts (porticos, canopies and their columns): COL_arcade_landmarks, solid for the car but
@@ -160,6 +161,8 @@ THIN = {
     "ferry_terminal": [(x - 0.2, y - 0.2, x + 0.2, y + 0.2, 0.15, 5.2) for x in (11.0, 16.5) for y in (-5.6, 5.6)]
                       + [(6.9, -6.2, 17.2, 6.2, 5.2, 5.7)],
 }
+# Round platforms, landmark-local (radius, segments, top): the drum's kerb / the plane tree ring's lip, as built.
+ROUND = {"monument": (PL.L.ISLAND_R, 32, 1.2), "planetree": (5.4, 24, 0.65)}
 lm_world = {}
 lmc = []
 lmt = []
@@ -172,17 +175,18 @@ for name, (build, zfn, boxes, targets) in LMS.items():
     W = lambda lx, ly: (x + (lx * ca - ly * sa) * scl, y + (lx * sa + ly * ca) * scl)
     for x0, y0, x1, y1, z1 in boxes:
         lmc.append(([W(x0, y0), W(x1, y0), W(x1, y1), W(x0, y1)], z - 1.0, z + z1 * scl))
+    if name in ROUND:
+        r_, n_, z1 = ROUND[name]
+        lmc.append((circle(x, y, r_ * scl, n_), z - 1.0, z + z1 * scl))
     for x0, y0, x1, y1, z0_, z1 in THIN.get(name, []):
         lmt.append(([W(x0, y0), W(x1, y0), W(x1, y1), W(x0, y1)], z + z0_ * scl, z + z1 * scl))
     lm_world[name] = (ob, [(*W(tx, ty), z + tz * scl) for tx, ty, tz in targets])
 
-# monument island: the second square of the drum, turned 45 deg; splitter islands: planted, solid to 1 m
-R9 = PL.L.ISLAND_R * 0.9 * math.sqrt(2)
-mx, my = PL.LANDMARKS["monument"][:2]
-lmc.append(([(mx + R9 * math.cos(a), my + R9 * math.sin(a)) for a in (0, math.pi / 2, math.pi, 1.5 * math.pi)], -1.0, 1.2))
+# splitter islands: planted, solid to 1 m, the kerb's pointed hexagon (bespoke.build_islands)
 for (cx, cy), u, ln, w, z in P.islands:
     n_ = PL.left(u)
-    pts = [(-ln / 2 + 0.6, -w / 2), (ln / 2 - 0.6, -w / 2), (ln / 2 - 0.6, w / 2), (-ln / 2 + 0.6, w / 2)]
+    pts = [(-ln / 2, 0), (-ln / 2 + 1.2, -w / 2), (ln / 2 - 1.2, -w / 2), (ln / 2, 0), (ln / 2 - 1.2, w / 2),
+           (-ln / 2 + 1.2, w / 2)]
     lmc.append(([(cx + u[0] * a + n_[0] * b, cy + u[1] * a + n_[1] * b) for a, b in pts], z - 0.5, z + 1.0))
 
 for i, (x, y, z, kind) in enumerate(P.towers):
@@ -238,9 +242,13 @@ for b in blocks:
         zt = max(p[2] for p in b["core"]) + PL.CH + 1.9
         cores.append(([p[:2] for p in b["core"]], z - 0.5, zt))
 prism_mesh("COL_block_cores", cores, COL)
-# avlu: solid platform (front wall + steps), the car stays on the street
+# avlu: solid platform to the front wall's face, plus the steps block (stairs + cheek walls) in the middle: one box
+# out to the steps' foot along the whole front stood 2.7 m proud of the wall. Two prisms (no shared vertex), so each
+# stays its own convex hull (cityMap.ts solids()). Sizes as bespoke.build_mosque_avlu (BAND 0.7, STEP_W 6, STEP_D 3.2).
 _x0, _x1, _y0, _y1 = _rect
-lmc.append(([(_x0, _y0 - 3.4), (_x1, _y0 - 3.4), (_x1, _y1), (_x0, _y1)], _road - 1.0, _top + 0.45))
+_cx = (_x0 + _x1) / 2
+lmc.append(([(_x0, _y0 - 0.7), (_x1, _y0 - 0.7), (_x1, _y1), (_x0, _y1)], _road - 1.0, _top + 0.45))
+lmc.append(([(_cx - 3.6, _y0 - 3.2), (_cx + 3.6, _y0 - 3.2), (_cx + 3.6, _y0 - 0.7), (_cx - 3.6, _y0 - 0.7)], _road - 1.0, _top + 0.45))
 prism_mesh("COL_landmarks", lmc + _extra_col, COL)
 prism_mesh("COL_arcade_landmarks", lmt, COL)
 cl = bpy.data.objects.new("COL_land", land.data.copy())

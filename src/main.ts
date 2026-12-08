@@ -91,7 +91,8 @@ bootProgress(0.1);
 
 // Post renders into its own MSAA target and applies SMAA; a multisampled canvas only mattered with post off (a dev
 // toggle) and cost a 4x buffer plus a resolve every frame at full resolution.
-const renderer = new THREE.WebGLRenderer({ antialias: false });
+// No depth buffer either: every scene render goes into post's targets, the canvas only gets full-screen passes.
+const renderer = new THREE.WebGLRenderer({ antialias: false, depth: false });
 const ladder = qualityLadder(window.devicePixelRatio, window.innerWidth * window.innerHeight);
 // ?q=<level> pins a ladder level (and the probe's ?pr= pins the resolution): both turn the adaptation off.
 const pinnedLevel = params.has('q') ? Math.min(Math.max(Number(params.get('q')) || 0, 0), ladder.levels.length - 1) : null;
@@ -99,8 +100,6 @@ const ADAPTIVE = pinnedLevel === null && !params.has('pr');
 let qualityLevel = ladder.levels[pinnedLevel ?? ladder.start];
 renderer.setPixelRatio(qualityLevel.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
-// Used only with post off; with post on, the composer renders to targets and tone-maps itself.
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
 // Post runs several passes per frame; the debug overlay should count all of them.
 renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;

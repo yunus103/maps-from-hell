@@ -19,6 +19,11 @@ import * as THREE from 'three';
 // instance in the shadow pass only (its camera covers ~85 m, far less than what is shown), into a second list swapped in
 // for that pass: inside the shadow box and, with view culling, only casters whose shadow can fall into the view. It is
 // redone only when visibility, its camera or (past the slack) the view changed.
+// The view and shadow lists are drawn as instanced runs: every instance of one geometry in a list is a single
+// sub-draw (multiDrawElementsInstancedWEBGL) instead of one each. Chrome on Windows (ANGLE on D3D11) replays a
+// multi-draw as one D3D11 draw per entry on the GPU process's main thread: ~5,700 per frame here kept that thread
+// ~100 % busy on an RTX 4060 (5.1 ms/frame of WebGL commands, the renderer stalled waiting on it). Runs are ordered by
+// their first instance in the near-first main list, so the nearest geometry still draws first.
 const GROW = 1.5;
 const MIN_SLOT = 64;
 // The shadow list is culled against the shadow box grown by SHADOW_SLACK and kept until the box has moved half of
@@ -57,12 +62,81 @@ type Internals = {
   _initIndirectTexture(): void;
 };
 type DrawList = { starts: Int32Array; counts: Int32Array; count: number; indirect: THREE.DataTexture };
+// Run list texture: twice as tall as three's square one (which tells the shader apart). Its first half holds, per
+// sub-draw (run), the slot of the run's first instance id; the ids live from `half` on, each run's together.
+type RunList = DrawList & { inst: Int32Array; half: number; idEnd: number };
+
+// getIndirectIndex for run lists: the instance id is at the run's first slot + gl_InstanceID. Square textures (three's
+// own lists, the agents' and peds' batches) read as before.
+{
+  const chunk = THREE.ShaderChunk.batching_pars_vertex;
+  const from = 'int x = i % size;\n\t\tint y = i / size;\n\t\treturn float( texelFetch( batchingIdTexture, ivec2( x, y ), 0 ).r );';
+  const patched = chunk.includes('gl_InstanceID'); // a hot reload runs this again
+  if (!patched && !chunk.includes(from)) throw new Error('batchPool: three batching_pars_vertex changed');
+  if (!patched)
+    THREE.ShaderChunk.batching_pars_vertex = chunk.replace(
+      from,
+      `int k = i;
+\t\tif ( textureSize( batchingIdTexture, 0 ).y != size ) k = int( texelFetch( batchingIdTexture, ivec2( i % size, i / size ), 0 ).r ) + gl_InstanceID;
+\t\treturn float( texelFetch( batchingIdTexture, ivec2( k % size, k / size ), 0 ).r );`,
+    );
+}
+
+function runList(maxInstances: number): RunList {
+  const w = Math.ceil(Math.sqrt(maxInstances));
+  const indirect = new THREE.DataTexture(new Uint32Array(2 * w * w), w, 2 * w, THREE.RedIntegerFormat, THREE.UnsignedIntType);
+  const list = { starts: new Int32Array(maxInstances), counts: new Int32Array(maxInstances), inst: new Int32Array(maxInstances), count: 0, indirect, half: w * w, idEnd: w * w };
+  instanceCounts.set(list.counts, list.inst);
+  return list;
+}
+
+// three draws a BatchedMesh with multiDrawElementsWEBGL(counts, starts) only; a run list's counts array maps to its
+// instance counts, and such draws go out instanced instead.
+const instanceCounts = new WeakMap<Int32Array, Int32Array>();
+// Per context: whether it has WEBGL_multi_draw (without it three draws entry by entry, not instanced).
+const multiDraw = new WeakMap<WebGLRenderingContext | WebGL2RenderingContext, boolean>();
+function instancedMultiDraw(renderer: THREE.WebGLRenderer): boolean {
+  const gl = renderer.getContext();
+  const known = multiDraw.get(gl);
+  if (known !== undefined) return known;
+  const ext = gl.getExtension('WEBGL_multi_draw');
+  multiDraw.set(gl, !!ext);
+  if (!ext) return false;
+  const draw = ext.multiDrawElementsWEBGL.bind(ext);
+  ext.multiDrawElementsWEBGL = (mode, counts, countsOffset, type, offsets, offsetsOffset, n) => {
+    const inst = instanceCounts.get(counts as Int32Array);
+    if (inst) ext.multiDrawElementsInstancedWEBGL(mode, counts, countsOffset, type, offsets, offsetsOffset, inst, 0, n);
+    else draw(mode, counts, countsOffset, type, offsets, offsetsOffset, n);
+  };
+  return true;
+}
+
+// Scratch for building run lists: the list's instances in order (id, index start, index count), each one's run, and
+// per geometry its run in the current build (valid where geoStamp is the build's epoch).
+let visIds = new Uint32Array(0);
+let visStart = new Int32Array(0);
+let visCount = new Int32Array(0);
+let visRun = new Int32Array(0);
+let runFill = new Int32Array(0);
+let geoRun = new Int32Array(0);
+let geoStamp = new Int32Array(0);
+let epoch = 0;
+function visCapacity(n: number) {
+  if (visIds.length >= n) return;
+  visIds = new Uint32Array(n);
+  visStart = new Int32Array(n);
+  visCount = new Int32Array(n);
+  visRun = new Int32Array(n);
+  runFill = new Int32Array(n);
+}
 
 const slotSize = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(n, MIN_SLOT)));
 
 export class CityBatch {
   // ?viewcull=0 (or CityBatch.viewCull = false at runtime): the main pass draws the whole main list, for A/B.
   static viewCull = new URLSearchParams(location.search).get('viewcull') !== '0';
+  // ?instdraw=0 (or CityBatch.instanced = false at runtime): one sub-draw per instance, in the same order, for A/B.
+  static instanced = new URLSearchParams(location.search).get('instdraw') !== '0';
   readonly mesh: THREE.BatchedMesh;
   grows = 0;
   private readonly bm: Internals;
@@ -73,12 +147,14 @@ export class CityBatch {
   private readonly colorRows = new Set<number>();
   private readonly freeIds: number[] = [];
   private main!: DrawList; // BatchedMesh's own arrays; count is ours (kept by show/hide)
-  private shadow!: DrawList;
-  private view!: DrawList; // the main list in the camera frustum, drawn by the main pass
+  private shadow!: RunList;
+  private view!: RunList; // the main list in the camera frustum, drawn by the main pass
+  private grouped = false; // the run lists were built with runs of a geometry (else one run per instance)
   private current!: DrawList;
   private viewUploaded = false;
   private viewStale = true; // the view list needs a full cull (main list rebuilt or re-sorted, culling just turned on)
-  private viewSlot = new Int32Array(0); // instance id → index in the view list, -1 = not in it
+  private viewSlot = new Int32Array(0); // instance id → its id slot in the view list's texture, -1 = not in it
+  private viewRun = new Int32Array(0); // instance id → its run in the view list
   private readonly viewPl = new Float64Array(24); // the planes the view list was culled with
   private culled = false; // the main pass drew the view list last frame (the main list's texture may be behind)
   private spheres = new Float32Array(0); // instance id → world bounding sphere (x, y, z, r)
@@ -116,7 +192,8 @@ export class CityBatch {
       }
       return mesh;
     };
-    mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    mesh.onBeforeRender = (renderer, _scene, camera) => {
+      this.regroup(renderer);
       this.use(this.main);
       const e = camera.matrixWorld.elements;
       if (!material.transparent && this.sortedAt.distanceToSquared(scratchV.set(e[12], e[13], e[14])) >= SORT_MOVE ** 2) this.sortNearFirst(e[12], e[13], e[14]);
@@ -135,6 +212,7 @@ export class CityBatch {
       this.use(this.view);
     };
     mesh.onBeforeShadow = (renderer, _object, camera, shadowCamera, geometry, depthMaterial, group) => {
+      this.regroup(renderer);
       this.use(this.shadow);
       this.shadowAge++;
       const cam = shadowCamera as THREE.OrthographicCamera;
@@ -165,13 +243,21 @@ export class CityBatch {
         bm._visibilityChanged = true;
         proto.onBeforeRender.call(mesh, renderer, null as unknown as THREE.Scene, cullCam, geometry, depthMaterial, group);
         mesh.perObjectFrustumCulled = false;
+        // three wrote one id per entry from slot 0: into run form, one instance each.
+        const s = this.shadow;
+        const d = s.indirect.image.data as Uint32Array;
+        for (let i = bm._multiDrawCount - 1; i >= 0; i--) {
+          d[s.half + i] = d[i];
+          d[i] = s.half + i;
+          s.inst[i] = 1;
+        }
       }
       this.shadowDirty = false;
     };
   }
 
-  // view = the main list's instances whose sphere (+ VIEW_PAD) touches the camera's frustum widened by VIEW_ANGLE, in the
-  // main list's order.
+  // view = the main list's instances whose sphere (+ VIEW_PAD) touches the camera's frustum widened by VIEW_ANGLE, in
+  // runs ordered as the main list.
   private cullView(camera: THREE.Camera) {
     const pl = this.viewPl;
     viewPlanes(camera, pl);
@@ -183,13 +269,12 @@ export class CityBatch {
     const ids = main.indirect.image.data as Uint32Array;
     const vids = view.indirect.image.data as Uint32Array;
     const slot = this.viewSlot;
-    for (let i = 0; i < view.count; i++) slot[vids[i]] = -1;
+    for (let k = view.half; k < view.idEnd; k++) slot[vids[k]] = -1;
     const { starts, counts } = main;
-    const vs = view.starts, vc = view.counts;
     const sp = this.spheres;
     const count = main.count;
+    visCapacity(count);
     let n = 0;
-    let first = -1; // first view slot whose instance changed
     for (let i = 0; i < count; i++) {
       const id = ids[i];
       const o = id * 4;
@@ -202,19 +287,15 @@ export class CityBatch {
         ex * x + ey * y + ez * z + ew < r ||
         fx * x + fy * y + fz * z + fw < r
       ) continue;
-      vs[n] = starts[i];
-      vc[n] = counts[i];
-      if (vids[n] !== id) {
-        if (first < 0) first = n;
-        vids[n] = id;
-      }
-      slot[id] = n++;
+      visIds[n] = id;
+      visStart[n] = starts[i];
+      visCount[n++] = counts[i];
     }
-    view.count = n;
+    const changed = this.build(view, n, true);
     this.viewStale = false;
-    // Same instances in the same slots (maybe fewer): the texture is still right. Else the whole texture goes up:
-    // ≤ 100 kB, and three's row-range path costs more (it reads GL state back per texture).
-    if (first < 0 && this.viewUploaded) return;
+    // Same instances in the same slots (maybe fewer runs): the texture is still right. Else the whole texture goes up:
+    // ≤ 200 kB, and three's row-range path costs more (it reads GL state back per texture).
+    if (!changed && this.viewUploaded) return;
     view.indirect.needsUpdate = true;
     this.viewUploaded = true;
   }
@@ -227,28 +308,118 @@ export class CityBatch {
     const r = -sp[o + 3] - VIEW_PAD;
     for (let k = 0; k < 24; k += 4) if (pl[k] * sp[o] + pl[k + 1] * sp[o + 1] + pl[k + 2] * sp[o + 2] + pl[k + 3] < r) return;
     const view = this.view;
-    const n = view.count++;
-    view.starts[n] = start;
-    view.counts[n] = count;
-    (view.indirect.image.data as Uint32Array)[n] = id;
-    this.viewSlot[id] = n;
+    const at = view.idEnd;
+    if (at >= 2 * view.half) {
+      this.viewStale = true; // no id slot left before the next cull: cull now
+      return;
+    }
+    // A run of its own, after the others.
+    const run = view.count++;
+    const ids = view.indirect.image.data as Uint32Array;
+    view.starts[run] = start;
+    view.counts[run] = count;
+    view.inst[run] = 1;
+    ids[run] = at;
+    ids[at] = id;
+    view.idEnd++;
+    this.viewSlot[id] = at;
+    this.viewRun[id] = run;
     view.indirect.needsUpdate = true;
   }
 
+  // Out of its run (the run's last instance takes its slot); an emptied run is replaced by the last run.
   private viewRemove(id: number) {
     const view = this.view;
     const at = this.viewSlot[id];
     if (at < 0) return;
-    const last = --view.count;
     const ids = view.indirect.image.data as Uint32Array;
-    if (at !== last) {
-      view.starts[at] = view.starts[last];
-      view.counts[at] = view.counts[last];
-      ids[at] = ids[last];
-      this.viewSlot[ids[at]] = at;
+    const slot = this.viewSlot;
+    const runOf = this.viewRun;
+    const r = runOf[id];
+    const end = ids[r] + --view.inst[r];
+    if (at !== end) slot[(ids[at] = ids[end])] = at;
+    slot[id] = -1;
+    if (view.inst[r] === 0) {
+      const last = --view.count;
+      if (r !== last) {
+        view.starts[r] = view.starts[last];
+        view.counts[r] = view.counts[last];
+        view.inst[r] = view.inst[last];
+        ids[r] = ids[last];
+        for (let k = ids[r], e = k + view.inst[r]; k < e; k++) runOf[ids[k]] = r;
+      }
     }
-    this.viewSlot[id] = -1;
     view.indirect.needsUpdate = true;
+  }
+
+  // Fills `list` with the n instances in the vis* scratch: one run per geometry (one per instance when not grouped),
+  // runs in the order of their first instance, each run's ids in list order. Returns whether the texture changed.
+  private build(list: RunList, n: number, isView: boolean): boolean {
+    const info = this.bm._instanceInfo;
+    const grouped = this.grouped;
+    const ids = list.indirect.image.data as Uint32Array;
+    const { starts, counts, inst, half } = list;
+    if (grouped && geoStamp.length < this.bm._geometryInfo.length) {
+      const len = this.bm._geometryInfo.length * 2;
+      geoRun = new Int32Array(len);
+      geoStamp = new Int32Array(len);
+    }
+    epoch++;
+    let runs = 0;
+    for (let v = 0; v < n; v++) {
+      let r: number;
+      const g = grouped ? info[visIds[v]].geometryIndex : 0;
+      if (grouped && geoStamp[g] === epoch) r = geoRun[g];
+      else {
+        r = runs++;
+        starts[r] = visStart[v];
+        counts[r] = visCount[v];
+        inst[r] = 0;
+        if (grouped) {
+          geoStamp[g] = epoch;
+          geoRun[g] = r;
+        }
+      }
+      inst[r]++;
+      visRun[v] = r;
+    }
+    let changed = false;
+    let at = half;
+    for (let r = 0; r < runs; r++) {
+      if (ids[r] !== at) {
+        ids[r] = at;
+        changed = true;
+      }
+      runFill[r] = at;
+      at += inst[r];
+    }
+    const slot = this.viewSlot;
+    const runOf = this.viewRun;
+    for (let v = 0; v < n; v++) {
+      const r = visRun[v];
+      const k = runFill[r]++;
+      const id = visIds[v];
+      if (ids[k] !== id) {
+        ids[k] = id;
+        changed = true;
+      }
+      if (isView) {
+        slot[id] = k;
+        runOf[id] = r;
+      }
+    }
+    list.count = runs;
+    list.idEnd = at;
+    return changed;
+  }
+
+  // Run lists are rebuilt whole when grouping is switched (A/B).
+  private regroup(renderer: THREE.WebGLRenderer) {
+    const grouped = instancedMultiDraw(renderer) && CityBatch.instanced;
+    if (grouped === this.grouped) return;
+    this.grouped = grouped;
+    this.viewStale = true;
+    this.shadowPos.set(Infinity, 0, 0);
   }
 
   // The shadow list: main-list instances inside the shadow box `box` whose shadow can land in view. A caster's sphere
@@ -264,8 +435,8 @@ export class CityBatch {
     const main = this.main;
     const shadow = this.shadow;
     const ids = main.indirect.image.data as Uint32Array;
-    const sids = shadow.indirect.image.data as Uint32Array;
     const sp = this.spheres;
+    visCapacity(main.count);
     let n = 0;
     outer: for (let i = 0; i < main.count; i++) {
       const id = ids[i];
@@ -277,12 +448,12 @@ export class CityBatch {
         const d = planes[k * 4] * x + planes[k * 4 + 1] * y + planes[k * 4 + 2] * z + planes[k * 4 + 3];
         if (d < rv && d + sweep[k] < rv) continue outer;
       }
-      shadow.starts[n] = main.starts[i];
-      shadow.counts[n] = main.counts[i];
-      sids[n++] = id;
+      visIds[n] = id;
+      visStart[n] = main.starts[i];
+      visCount[n++] = main.counts[i];
     }
-    shadow.count = this.bm._multiDrawCount = n;
-    shadow.indirect.needsUpdate = true;
+    if (this.build(shadow, n, false)) shadow.indirect.needsUpdate = true;
+    this.bm._multiDrawCount = shadow.count;
   }
 
   // Batches sit at the origin unmoved, so instance translations are world positions.
@@ -369,20 +540,17 @@ export class CityBatch {
     this.sortedAt.set(Infinity, 0, 0);
   }
 
-  // The main list is BatchedMesh's own; the shadow list a second set of the same size (new after a regrow).
+  // The main list is BatchedMesh's own; the shadow and view lists run lists of the same capacity (new after a regrow).
   private lists() {
     const bm = this.bm;
     this.main = { starts: bm._multiDrawStarts, counts: bm._multiDrawCounts, count: bm._multiDrawCount, indirect: bm._indirectTexture };
     this.shadow?.indirect.dispose();
-    bm._initIndirectTexture();
-    const n = this.main.starts.length;
-    this.shadow = { starts: new Int32Array(n), counts: new Int32Array(n), count: 0, indirect: bm._indirectTexture };
+    this.shadow = runList(this.mesh.maxInstanceCount);
     this.view?.indirect.dispose();
-    bm._initIndirectTexture();
-    this.view = { starts: new Int32Array(n), counts: new Int32Array(n), count: 0, indirect: bm._indirectTexture };
+    this.view = runList(this.mesh.maxInstanceCount);
     this.viewUploaded = false;
     this.viewSlot = new Int32Array(this.mesh.maxInstanceCount).fill(-1);
-    bm._indirectTexture = this.main.indirect;
+    this.viewRun = new Int32Array(this.mesh.maxInstanceCount);
     if (this.spheres.length < this.mesh.maxInstanceCount * 4) {
       const sp = new Float32Array(this.mesh.maxInstanceCount * 4);
       sp.set(this.spheres);

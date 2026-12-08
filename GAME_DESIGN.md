@@ -466,6 +466,52 @@ Built on Turkish car culture:
 
 ## 18. Open Questions
 
+### 18.1 Design agenda (next clean session, as of Dec 8 2026)
+
+Topic A (map/world) is settled in D15–D21 and §5. It may be reopened: the owner has new observations. Each topic below is debated, then written into this doc. Sections other than §5 still describe the older plan (fictional Istanbul, rebuild from scratch) and get updated topic by topic.
+
+**B — Game loop and economy**
+- Economy is too harsh. Timers are ~1 min for 0.4 km, and repair bills wipe out each shift. A new player earns ₺0 in 3 shifts, so the garage is out of reach. A suggested fix is on the table: double the timers for the first 3 orders, make repairs free in shift 1, pay for the tutorial, and keep one cosmetic affordable after a single shift.
+- Mission types and their mix (D21): generic slot jobs, district specials and cross-district jobs.
+- Delivery-point cutscenes, where the player gets out of the car: which mission types use them.
+- Fast travel (D20): ferry, metrobüs, bridges.
+- Progression and reasons to come back. Retention systems themselves come last.
+- Overall fun review. The playtest score was 5/10.
+
+**C — YOLDAŞ and humour**
+- The lies are either too obvious, or a newcomer never notices them at all.
+- The lie mechanic is not taught in the tutorial; today it is explained only in the pause menu.
+- NPC interactions and funny moments.
+- Clippable easter eggs.
+- Small absurd random events.
+- Istanbul ambience sounds. Anything religious, such as ezan-like ambience, needs a separate decision.
+
+**E — Release and growth**
+- Platforms: web, Android, iOS. The competitor is iOS-only.
+- Partner reels and the "your neighbourhood is in the game" hook.
+- Release prep: two Draco decoders are bundled, the JS bundle is 5.9 MB, and the map is ~17.5 MB.
+- Final name (EN and TR).
+
+**D — Visuals and feel**
+- Pedestrians need a full rework: animation, look and behaviour.
+- Moto courier behaviour in traffic.
+- Camera preset: default or `?cam=c`.
+- Vehicle model quality.
+
+### 18.2 Performance decisions (separate from design)
+
+These wait on the owner's own test on the RTX 4060, Chrome, of branch `perf-144` round 3. Each one trades a visible change for speed:
+- Drop SMAA, saving about 2 ms on the 780M.
+- Use 8 lamp spot lights instead of 16.
+- Use a lighter near LOD tier, or move the near tier to 45 m.
+- Make tree crowns cheaper.
+- Pick a render scale for the 175 % laptop panel.
+- Decide whether the clip recorder stays always on. It costs ~2–3.5 ms per frame on the iGPU.
+
+The full perf handoff and agent notes are in `C:\PROJECTS\_backup_maps-from-hell_2026-12-08_preperf\handoff\`.
+
+### 18.3 Older open questions
+
 - Final public name (EN + TR).
 - Visual reference board for lookdev.
 - Voice production: better TTS vs. voice actors; EN voices needed.

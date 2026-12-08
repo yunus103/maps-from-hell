@@ -119,9 +119,13 @@ function materials(kit: THREE.Object3D): Mats {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <lights_physical_pars_fragment>',
+        // Wrap the diffuse term only. The specular must keep three's dotNL irradiance: its visibility term peaks at
+        // 0.5 / 1e-6 where dotNL and dotNV are both 0, which only the dotNL factor cancels. With the wrapped
+        // irradiance a back-lit leaf card seen edge-on put ~1e5 into the half-float buffer (Inf on NVIDIA), and the
+        // bloom spread that over the whole frame as black.
         THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-          'vec3 irradiance = dotNL * directLight.color;',
-          `vec3 irradiance = saturate((dot(geometryNormal, directLight.direction) + ${LEAF_WRAP.toFixed(2)}) / ${(1 + LEAF_WRAP).toFixed(2)}) * directLight.color;`,
+          'reflectedLight.directDiffuse += irradiance *',
+          `reflectedLight.directDiffuse += saturate((dot(geometryNormal, directLight.direction) + ${LEAF_WRAP.toFixed(2)}) / ${(1 + LEAF_WRAP).toFixed(2)}) * directLight.color *`,
         ),
       )
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= ${LEAF_AMBIENT.toFixed(2)};`);

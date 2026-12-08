@@ -16,7 +16,9 @@ const MIN_CLIP = 3; // s; right after enabling, save whatever is there once it's
 // Height of the composite; the width follows the game's aspect, capped so ultrawide stays a sane frame.
 const HEIGHT = MOBILE ? 540 : 720;
 const MAX_WIDTH = MOBILE ? 960 : 1280;
-const FPS = MOBILE ? 30 : 60;
+// 30 everywhere: each captured frame snapshots the full-resolution game canvas and feeds two encoders, which cost
+// an iGPU ~3 ms/frame at 60; a 10-20 s share clip at 30 fps still reads as smooth.
+const FPS = 30;
 const BITRATE = MOBILE ? 4_000_000 : 8_000_000;
 // avc3 first: avc1 recorders error out when the canvas size changes mid-recording (Chrome).
 const MIME_TYPES = ['video/mp4;codecs=avc3', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
