@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { worldMaterial } from './palette';
 import { MOBILE, QUALITY } from './quality';
 import { setLampPools } from './world/lampPools';
+import { createShadowCache } from './shadowCache';
 
 const DEG = Math.PI / 180;
 
@@ -26,12 +27,29 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replac
 			return;
 		}`,
 );
+// ?shadowcache=0: the sun's shadow map re-renders everything every frame (the old way), for A/B.
+const SHADOW_CACHE = new URLSearchParams(location.search).get('shadowcache') !== '0';
+// The static casters' shadow is cached (shadowCache.ts) in a box this much larger than the area that must be covered
+// (shadowExtent around the focus), with the map grown alike so texels stay the same size. It re-renders only once the
+// focus has left the slack, the sun has turned enough to move a shadow tip by SHADOW_POP, or the view has turned.
+const SHADOW_GROW = SHADOW_CACHE ? 1.25 : 1;
 // Half size of the sun's shadow box: wide enough that the street's building shadows reach well past the car.
-const SHADOW_EXTENT = QUALITY.shadowExtent;
+const SHADOW_EXTENT = QUALITY.shadowExtent * SHADOW_GROW;
+const SHADOW_SLACK = SHADOW_EXTENT - QUALITY.shadowExtent; // m the focus may drift from the box centre
+// On a refresh for movement the box centre leads the focus along its drift by this share of the slack, so driving
+// straight on crosses nearly twice the slack before the next one.
+const SHADOW_LEAD = 0.8;
+// Shadow tip of a building this tall may jump at most SHADOW_POP when the sun's stepped direction catches up: every
+// few seconds by day, a few times a second near sunset, when shadows are long and the sun drops fastest.
+const SHADOW_POP_H = 20; // m
+const SHADOW_POP = 0.3; // m
+// The city's 64 m cells far from the camera are drawn (and cast) only while in view (cityMap.ts): turning the view
+// this much re-renders the cached shadow so newly shown cells cast.
+const SHADOW_TURN = (15 * Math.PI) / 180;
 // The shadow box sits ahead of the car, where the chase camera looks; not so far ahead that its rear edge (shade
 // cut off into sunlight across the street) shows at the bottom of the chase view.
 const SHADOW_AHEAD = 8;
-const SHADOW_MAP_SIZE = QUALITY.shadowMapSize;
+const SHADOW_MAP_SIZE = Math.round(QUALITY.shadowMapSize * SHADOW_GROW);
 const SHADOW_STRENGTH = 0.8;
 const FOG_BLUE = 0.22;
 const SUN_DISTANCE = 100; // shadow camera distance from its focus: above the tallest roofs on the hills
@@ -273,6 +291,14 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     far: SUN_DISTANCE + SHADOW_EXTENT * 2,
   });
   scene.add(hemi, sun, sun.target);
+  // The city batches are static casters; everything else that casts (car, traffic, people, props) renders every frame.
+  const shadowCache = SHADOW_CACHE ? createShadowCache(sun, (o) => o.name.startsWith('city-')) : null;
+  if (shadowCache) {
+    sky.onBeforeRender = (renderer) => {
+      shadowCache.attach(renderer);
+      sky.onBeforeRender = () => {};
+    };
+  }
 
   // By day the lamp, headlight and car-fill lights are hidden, not just dimmed: forward shading pays for every light
   // on every pixel even at intensity 0 (~25 % of the GPU frame for the lamps alone). That gives exactly two light
@@ -333,6 +359,9 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   car.add(fill);
   const switched: THREE.Light[] = [...lampLights, fill, ...(headlight ? [headlight] : [])];
   function showLights(on: boolean) {
+    // The shadow pass's depth programs carry the light counts too: a switch renders the static casters again, so the
+    // shader warm-up compiles theirs for both setups.
+    if (switched[0]?.visible !== on) shadowCache?.invalidate();
     for (const l of switched) l.visible = on;
   }
 
@@ -413,21 +442,54 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     apply();
   }
 
-  // The shadow box follows the target in whole shadow-map texels; sub-texel moves make shadow edges crawl.
+  // The sun's direction, rotation and box centre (light space) the shadow map was last rendered with. Without the
+  // cache the box re-centres every frame.
+  const boxDir = new THREE.Vector3();
+  const boxRotation = new THREE.Matrix4();
+  const boxRotationInv = new THREE.Matrix4();
+  const boxCentre = new THREE.Vector3();
+  let boxYaw = 0;
+  let boxSet = false;
+  const tipOf = (d: THREE.Vector3, out: THREE.Vector2) => out.set(d.x, d.z).divideScalar(Math.max(d.y, 0.05));
+  const tipA = new THREE.Vector2();
+  const tipB = new THREE.Vector2();
+  const drift = new THREE.Vector3();
+
+  // The shadow box moves in whole shadow-map texels; sub-texel moves make shadow edges crawl.
   function follow(target: THREE.Vector3, camera: THREE.Camera) {
     const now = performance.now();
     if (now - lampRefresh > LAMP_REFRESH_MS) {
       lampRefresh = now;
       assignLamps(target);
     }
+    sky.position.copy(camera.position);
     camera.getWorldDirection(ahead).setY(0).normalize();
-    focus.copy(target).addScaledVector(ahead, SHADOW_AHEAD).applyMatrix4(sunRotationInv);
+    focus.copy(target).addScaledVector(ahead, SHADOW_AHEAD);
+    shadowCache?.frame();
+    const yaw = Math.atan2(ahead.x, ahead.z);
+    let refresh = !shadowCache || !boxSet;
+    if (!refresh) {
+      const turn = Math.abs(((yaw - boxYaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+      const pop = SHADOW_POP_H * tipOf(sunDir, tipA).distanceTo(tipOf(boxDir, tipB));
+      drift.copy(focus).applyMatrix4(boxRotationInv).sub(boxCentre).setZ(0);
+      refresh = turn > SHADOW_TURN || pop > SHADOW_POP || Math.max(Math.abs(drift.x), Math.abs(drift.y)) > SHADOW_SLACK;
+      // Lead along the drift (taken in the old box's light space; the sun turns far less between refreshes).
+      if (refresh && drift.length() > SHADOW_SLACK / 2) focus.addScaledVector(drift.normalize().applyMatrix4(boxRotation), SHADOW_LEAD * SHADOW_SLACK);
+    }
+    if (!refresh) return;
+    boxSet = true;
+    boxYaw = yaw;
+    boxDir.copy(sunDir);
+    boxRotation.copy(sunRotation);
+    boxRotationInv.copy(sunRotationInv);
+    focus.applyMatrix4(sunRotationInv);
     focus.x = Math.round(focus.x / shadowTexel) * shadowTexel;
     focus.y = Math.round(focus.y / shadowTexel) * shadowTexel;
+    boxCentre.copy(focus);
     focus.applyMatrix4(sunRotation);
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(sunDir, SUN_DISTANCE);
-    sky.position.copy(camera.position);
+    shadowCache?.invalidate();
   }
 
   apply();
