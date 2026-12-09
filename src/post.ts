@@ -29,6 +29,11 @@ export const postParams = {
   splitTone: 1, // 0..1: warm highlights, cool shadows
 };
 
+// Without AO (mobile, non-High tiers, or adaptive quality dropping it) the frame loses N8AO's contact darkening and
+// reads flat next to desktop High. A small push on the grade the effect pass already runs makes up for it at no cost.
+const NO_AO_SATURATION = 0.05;
+const NO_AO_CONTRAST = 0.03;
+
 // Warm/cool split grade after tone mapping: a nudge, merged into the same pass as the other effects.
 class SplitToneEffect extends Effect {
   constructor() {
@@ -192,8 +197,9 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       bloom.intensity = p.bloomIntensity;
       bloom.luminanceMaterial.threshold = p.bloomThreshold;
     }
-    saturation.saturation = p.saturation;
-    contrast.contrast = p.contrast;
+    const noAo = !ao?.enabled;
+    saturation.saturation = p.saturation + (noAo ? NO_AO_SATURATION : 0);
+    contrast.contrast = p.contrast + (noAo ? NO_AO_CONTRAST : 0);
     vignette.darkness = p.vignette;
     splitTone.uniforms.get('amount')!.value = p.splitTone;
   }
@@ -217,6 +223,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
       if (!ao || ao.enabled === on) return;
       ao.enabled = on;
       setGain(on);
+      apply();
       composer.inputBuffer.resolveDepthBuffer = on;
     },
     // Reallocates the two scene buffers on the next frame (cheaper than a resize, which also redoes AO and bloom).
