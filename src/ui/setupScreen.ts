@@ -9,6 +9,9 @@ export function createSetupScreen(root: HTMLElement) {
   if (settings.graphics !== null) return;
   const draft = currentDraft();
   const sc = el('div', 'setup-screen', root);
+  // The boot loader sits above #ui: drop it under the setup so the choices can be made while the city loads.
+  const boot = document.getElementById('boot');
+  boot?.classList.add('under-setup');
   const swallow = (e: KeyboardEvent) => {
     e.stopImmediatePropagation(); // default actions (Tab focus, Enter/Space on a button) still run
   };
@@ -36,6 +39,7 @@ export function createSetupScreen(root: HTMLElement) {
       saveSettings();
       removeEventListener('keydown', swallow, true);
       removeEventListener('keyup', swallow, true);
+      boot?.classList.remove('under-setup');
       if (reload) location.reload();
       else sc.remove();
     };

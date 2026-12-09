@@ -160,6 +160,7 @@ html.is-touch .go-opt { min-height: 44px; }
   display: flex; align-items: center; justify-content: center; padding: 2em 3em;
   background: radial-gradient(ellipse at 50% 40%, rgba(38, 34, 31, 0.9), rgba(26, 23, 21, 0.97) 80%);
 }
+#boot.under-setup { z-index: 9; } /* #ui is 10 */
 .setup-panel { gap: 0.9em; width: min(46em, 100%); margin: auto; }
 .setup-panel .scr-title { font-size: 1.9em; margin: 0; }
 .setup-panel .scr-sub { margin: 0; }
