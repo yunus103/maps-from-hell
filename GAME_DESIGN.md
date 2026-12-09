@@ -498,17 +498,9 @@ Topic A (map/world) is settled in D15–D21 and §5. It may be reopened: the own
 - Camera preset: default or `?cam=c`.
 - Vehicle model quality.
 
-### 18.2 Performance decisions (separate from design)
+### 18.2 Performance (closed Dec 9 2026, in main since Dec 10)
 
-These wait on the owner's own test on the RTX 4060, Chrome, of branch `perf-144` round 3. Each one trades a visible change for speed:
-- Drop SMAA, saving about 2 ms on the 780M.
-- Use 8 lamp spot lights instead of 16.
-- Use a lighter near LOD tier, or move the near tier to 45 m.
-- Make tree crowns cheaper.
-- Pick a render scale for the 175 % laptop panel.
-- Decide whether the clip recorder stays always on. It costs ~2–3.5 ms per frame on the iGPU.
-
-The full perf handoff and agent notes are in `C:\PROJECTS\_backup_maps-from-hell_2026-12-08_preperf\handoff\`.
+The perf trade-offs once listed here were settled by the graphics tiers rather than one global choice: low/medium/high per platform with adaptive quality inside the tier (`src/quality.ts`), a first-launch graphics setup, an fps cap (30/60/unlimited, default 60), a clip recorder toggle (on by default on desktop, off on mobile), lighter tree crowns and a cached sun shadow. Perf is not reopened unless a concrete bug shows up. The tiers table, QA notes and known non-issues are in `C:\PROJECTS\_backup_maps-from-hell_2026-12-08_preperf\handoff\HANDOFF.md` (top section).
 
 ### 18.3 Older open questions
 
