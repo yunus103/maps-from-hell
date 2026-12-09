@@ -278,7 +278,11 @@ function applyQuality(l: QualityLevel, index: number) {
   if (PERF) console.log(`[perf] quality -> ${index} ${JSON.stringify(l)} at ${Math.round(performance.now())} ms`);
 }
 const quality = createAdaptiveQuality(ladder, pinnedLevel ?? 0, settings.fpsCap, applyQuality);
-onSettingsChange(() => quality.setCap(settings.fpsCap));
+// Every settings save (volume, radio...) lands here; only a new cap may reset what the picker has learned.
+let fpsCap = settings.fpsCap;
+onSettingsChange(() => {
+  if (settings.fpsCap !== fpsCap) quality.setCap((fpsCap = settings.fpsCap));
+});
 // Background, refocus and resize frames are throttled or stalled: they must never count as a slow GPU.
 const QUALITY_HOLD = 1.5; // s
 for (const ev of ['blur', 'focus', 'resize'] as const) addEventListener(ev, () => quality.hold(QUALITY_HOLD));

@@ -209,8 +209,6 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
     get target() {
       return target;
     },
-    // Drops the window in progress and ignores the next s of driving frames. Called after a tab switch, focus
-    // change, resize or a menu: the first frames after those are stalls or throttled, not the GPU's pace.
     // The player's fps cap changed: a new target, and any interval learned as the display's is relearned.
     setCap(cap: FpsCap) {
       target = capTarget(cap);
@@ -220,6 +218,8 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
       slowRun = 0;
       clearWindow();
     },
+    // Drops the window in progress and ignores the next s of driving frames. Called after a tab switch, focus
+    // change, resize or a menu: the first frames after those are stalls or throttled, not the GPU's pace.
     hold(s: number) {
       hold = Math.max(hold, s);
       clearWindow();
