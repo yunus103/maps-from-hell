@@ -64,7 +64,8 @@ type Internals = {
 type DrawList = { starts: Int32Array; counts: Int32Array; count: number; indirect: THREE.DataTexture };
 // Run list texture: twice as tall as three's square one (which tells the shader apart). Its first half holds, per
 // sub-draw (run), the slot of the run's first instance id; the ids live from `half` on, each run's together.
-type RunList = DrawList & { inst: Int32Array; half: number; idEnd: number };
+// lo/hi: the texels changed since its last upload, separately for the run half (r) and the id half (i).
+type RunList = DrawList & { inst: Int32Array; half: number; idEnd: number; rLo: number; rHi: number; iLo: number; iHi: number };
 
 // getIndirectIndex for run lists: the instance id is at the run's first slot + gl_InstanceID. Square textures (three's
 // own lists, the agents' and peds' batches) read as before.
@@ -85,9 +86,55 @@ type RunList = DrawList & { inst: Int32Array; half: number; idEnd: number };
 function runList(maxInstances: number): RunList {
   const w = Math.ceil(Math.sqrt(maxInstances));
   const indirect = new THREE.DataTexture(new Uint32Array(2 * w * w), w, 2 * w, THREE.RedIntegerFormat, THREE.UnsignedIntType);
-  const list = { starts: new Int32Array(maxInstances), counts: new Int32Array(maxInstances), inst: new Int32Array(maxInstances), count: 0, indirect, half: w * w, idEnd: w * w };
+  const list = { starts: new Int32Array(maxInstances), counts: new Int32Array(maxInstances), inst: new Int32Array(maxInstances), count: 0, indirect, half: w * w, idEnd: w * w, rLo: 0, rHi: 0, iLo: 0, iHi: 0 };
   instanceCounts.set(list.counts, list.inst);
   return list;
+}
+
+function touch(list: RunList, k: number) {
+  if (k < list.half) {
+    if (list.rLo === list.rHi) list.rHi = (list.rLo = k) + 1;
+    else if (k < list.rLo) list.rLo = k;
+    else if (k >= list.rHi) list.rHi = k + 1;
+  } else if (list.iLo === list.iHi) list.iHi = (list.iLo = k) + 1;
+  else if (k < list.iLo) list.iLo = k;
+  else if (k >= list.iHi) list.iHi = k + 1;
+}
+
+// ?partup=0: the whole run texture goes up whenever it changed, for A/B.
+const partialUpload = new URLSearchParams(location.search).get('partup') !== '0';
+
+// Uploads only the rows holding changed texels (two blocks: runs, ids) instead of the whole texture: a re-cull mostly
+// rewrites a part of it, and small show/hide edits touch a few texels. One texSubImage2D per block; three's own
+// update ranges would be one call per row.
+function flushRuns(renderer: THREE.WebGLRenderer, list: RunList) {
+  if (list.rLo === list.rHi && list.iLo === list.iHi) return;
+  const tex = list.indirect;
+  const props = renderer.properties.get(tex) as { __webglTexture?: WebGLTexture; __version?: number };
+  if (!partialUpload || props.__webglTexture === undefined || props.__version !== tex.version) tex.needsUpdate = true;
+  else {
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const state = renderer.state;
+    const w = tex.image.width;
+    const data = tex.image.data as Uint32Array;
+    state.bindTexture(gl.TEXTURE_2D, props.__webglTexture);
+    state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    state.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    state.pixelStorei(gl.UNPACK_ROW_LENGTH, 0);
+    state.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+    state.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    uploadRows(gl, data, w, list.rLo, list.rHi);
+    uploadRows(gl, data, w, list.iLo, list.iHi);
+  }
+  list.rLo = list.rHi = list.iLo = list.iHi = 0;
+}
+
+function uploadRows(gl: WebGL2RenderingContext, data: Uint32Array, w: number, lo: number, hi: number) {
+  if (lo === hi) return;
+  const y0 = Math.floor(lo / w);
+  const y1 = Math.floor((hi - 1) / w) + 1;
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, w, y1 - y0, gl.RED_INTEGER, gl.UNSIGNED_INT, data, y0 * w);
 }
 
 // three draws a BatchedMesh with multiDrawElementsWEBGL(counts, starts) only; a run list's counts array maps to its
@@ -209,6 +256,7 @@ export class CityBatch {
         this.viewMark.mark(camera);
         this.cullView(camera);
       }
+      flushRuns(renderer, this.view);
       this.use(this.view);
     };
     mesh.onBeforeShadow = (renderer, _object, camera, shadowCamera, geometry, depthMaterial, group) => {
@@ -253,6 +301,7 @@ export class CityBatch {
         }
       }
       this.shadowDirty = false;
+      flushRuns(renderer, this.shadow);
     };
   }
 
@@ -293,10 +342,13 @@ export class CityBatch {
     }
     const changed = this.build(view, n, true);
     this.viewStale = false;
-    // Same instances in the same slots (maybe fewer runs): the texture is still right. Else the whole texture goes up:
-    // ≤ 200 kB, and three's row-range path costs more (it reads GL state back per texture).
+    // Same instances in the same slots (maybe fewer runs): the texture is still right. Else build() marked the changed
+    // texels for flushRuns; the first time, all of it.
     if (!changed && this.viewUploaded) return;
-    view.indirect.needsUpdate = true;
+    if (!this.viewUploaded) {
+      touch(view, 0);
+      touch(view, 2 * view.half - 1);
+    }
     this.viewUploaded = true;
   }
 
@@ -321,10 +373,11 @@ export class CityBatch {
     view.inst[run] = 1;
     ids[run] = at;
     ids[at] = id;
+    touch(view, run);
+    touch(view, at);
     view.idEnd++;
     this.viewSlot[id] = at;
     this.viewRun[id] = run;
-    view.indirect.needsUpdate = true;
   }
 
   // Out of its run (the run's last instance takes its slot); an emptied run is replaced by the last run.
@@ -337,7 +390,10 @@ export class CityBatch {
     const runOf = this.viewRun;
     const r = runOf[id];
     const end = ids[r] + --view.inst[r];
-    if (at !== end) slot[(ids[at] = ids[end])] = at;
+    if (at !== end) {
+      slot[(ids[at] = ids[end])] = at;
+      touch(view, at);
+    }
     slot[id] = -1;
     if (view.inst[r] === 0) {
       const last = --view.count;
@@ -346,10 +402,10 @@ export class CityBatch {
         view.counts[r] = view.counts[last];
         view.inst[r] = view.inst[last];
         ids[r] = ids[last];
+        touch(view, r);
         for (let k = ids[r], e = k + view.inst[r]; k < e; k++) runOf[ids[k]] = r;
       }
     }
-    view.indirect.needsUpdate = true;
   }
 
   // Fills `list` with the n instances in the vis* scratch: one run per geometry (one per instance when not grouped),
@@ -388,6 +444,7 @@ export class CityBatch {
     for (let r = 0; r < runs; r++) {
       if (ids[r] !== at) {
         ids[r] = at;
+        touch(list, r);
         changed = true;
       }
       runFill[r] = at;
@@ -401,6 +458,7 @@ export class CityBatch {
       const id = visIds[v];
       if (ids[k] !== id) {
         ids[k] = id;
+        touch(list, k);
         changed = true;
       }
       if (isView) {
@@ -452,7 +510,7 @@ export class CityBatch {
       visStart[n] = main.starts[i];
       visCount[n++] = main.counts[i];
     }
-    if (this.build(shadow, n, false)) shadow.indirect.needsUpdate = true;
+    this.build(shadow, n, false);
     this.bm._multiDrawCount = shadow.count;
   }
 
