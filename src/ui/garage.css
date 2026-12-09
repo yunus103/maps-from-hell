@@ -2,7 +2,10 @@
 
 .garage {
   position: absolute; inset: 0; z-index: 5;
-  display: grid; place-items: center; padding: 2vh 2vw;
+  /* One track the size of the overlay: the shell's max-height resolves against it, so the body scrolls and the foot
+     (the only way out on touch) stays on screen. An auto track grew with the content. */
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 2vh) calc(env(safe-area-inset-right, 0px) + 2vw) calc(env(safe-area-inset-bottom, 0px) + 2vh) calc(env(safe-area-inset-left, 0px) + 2vw);
   background:
     radial-gradient(ellipse at 50% 40%, rgba(38, 34, 31, 0.45), rgba(38, 34, 31, 0.88) 75%);
   opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s;
@@ -144,6 +147,14 @@
   .gar-preview { position: static; }
   .pv-stage { aspect-ratio: 16 / 10; max-height: 42vh; }
   .gar-sub, .gar-foot-text { display: none; }
+}
+@media (max-height: 520px) {
+  .gar-shell { gap: 0.6em; padding: 0.9em 1.1em 0.8em; }
+  .gar-ico { font-size: 1.3em; }
+  .gar-title { font-size: 1.8em; }
+  .gar-tabs { padding-bottom: 0.5em; }
+  .gar-car-plate { height: 4.4em; }
+  .gar-car-emoji { font-size: 2.8em; }
 }
 @media (max-width: 560px) {
   .gar-cars { grid-template-columns: 1fr; }

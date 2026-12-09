@@ -24,7 +24,8 @@
   z-index: 10;
   font-family: var(--font);
   font-weight: 700;
-  font-size: clamp(13px, 1.5vh, 19px);
+  font-size: clamp(13px, 1.5vh, 24px);
+  font-size: clamp(13px, 1.5dvh, 24px); /* dvh: phone browser bars don't count */
   color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
