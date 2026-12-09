@@ -99,6 +99,9 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
   let slowRun = 0; // consecutive slow windows at this level
   let sinceProbe = Infinity; // s at this level since a probe brought it here
   let uncapped = false; // a window showed frames well under the target: headroom is measurable here
+  // Only without a cap: paced frames on a fast display land unevenly (60 on 165 Hz: 18.2 and 12.1 ms), so a short
+  // one doesn't mean headroom, and the prediction gate below would then block every probe back up.
+  let capped = fpsCap !== 0;
   let before: { level: number; mean: number } | null = null; // the last clean window before a switch
   let clean = { level: -1, mean: 0 }; // the last window without hitches
   let settle = false; // the window right after a change carries the change's own hitch
@@ -168,7 +171,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
     const steady = steadyFrames >= frames * 0.75 ? steadySum / steadyFrames : mean;
     if (hitches >= HITCHES && steady <= target * SLOW) return;
     if (hitches === 0) clean = { level, mean };
-    if (fastest < target * HEADROOM) uncapped = true;
+    if (!capped && fastest < target * HEADROOM) uncapped = true;
     if (before && hitches === 0) {
       const hi = Math.min(before.level, level);
       cost[hi] = Math.min(Math.max(hi === level ? mean / before.mean : before.mean / mean, 1), 4);
@@ -212,6 +215,8 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
     // The player's fps cap changed: a new target, and any interval learned as the display's is relearned.
     setCap(cap: FpsCap) {
       target = capTarget(cap);
+      capped = cap !== 0;
+      uncapped = false;
       lockedAt = 0;
       lockDrops = 0;
       good = 0;
