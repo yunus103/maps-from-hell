@@ -318,6 +318,8 @@ def stadium(T):
         q = (cx + (rx + 11) * math.cos(a + 0.2), cy + (ry + 11) * math.sin(a + 0.2))
         card_tree(g, q[0], q[1], ground(q), rng.uniform(7, 10), rng.uniform(6, 8), rng.uniform(0.85, 1.1))
     ns["add_obj"]("lm_stadium_apron", g)
+    stadium_shell(cx, cy, z0)
+    rx, ry = rx + 2.0, ry + 2.0   # collide on the shell's ribs
     pts = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in [2 * math.pi * i / 24 for i in range(24)]]
     ns["lmc"].append((pts, z0 - 1.0, z0 + 30.0))
     # far stand-in (always loaded with city_ground): a plain oval wall just inside the model's shell
@@ -337,6 +339,35 @@ def stadium(T):
     bm.to_mesh(gr.data)
     bm.free()
     bpy.data.meshes.remove(tmp)
+
+
+def stadium_shell(cx, cy, z0):
+    """Clean facade round the Tripo stadium: the decimated scan reads as crumpled foil at street level, so a ribbed
+    black-and-white cladding ring (glass concourse at the bottom) and a white roof lip hide its outer wall; the
+    scan's bowl and roof still show from above."""
+    g = G()
+    rx, ry, seg = 63.4, 67.0, 56
+    P = lambda a, k, z: (cx + (rx + k) * math.cos(a), cy + (ry + k) * math.sin(a), z)
+    zt = z0 + 21.0
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        n = (math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2), 0)
+        for za, zb, sw in ((z0 - 0.5, z0 + 1.2, "concrete"), (z0 + 1.2, z0 + 5.0, "glassLit"),
+                           (z0 + 5.0, z0 + 6.0, "black"),
+                           (z0 + 6.0, z0 + 14.0, "white"), (z0 + 14.0, z0 + 15.2, "black"),
+                           (z0 + 15.2, z0 + 17.0, "white" if i % 2 else "metal_light"),
+                           (z0 + 17.0, z0 + 18.6, "glassLit"), (z0 + 18.6, zt, "white" if i % 2 else "metal_light")):
+            g.face([P(a0, 0, za), P(a1, 0, za), P(a1, 0, zb), P(a0, 0, zb)], sw, n, (z0, zt), 1.0)
+        # roof lip: outer fascia, white top sloping up inwards, steel underside
+        g.face([P(a0, 1.5, zt), P(a1, 1.5, zt), P(a1, 1.5, zt + 1.6), P(a0, 1.5, zt + 1.6)], "white", n, (zt, zt + 2))
+        g.face([P(a0, 1.5, zt + 1.6), P(a1, 1.5, zt + 1.6), P(a1, -13, zt + 3.2), P(a0, -13, zt + 3.2)], "white",
+               (0, 0, 1), (zt, zt + 4))
+        g.face([P(a0, -13, zt + 2.6), P(a1, -13, zt + 2.6), P(a1, 1.5, zt), P(a0, 1.5, zt)], "steel",
+               (0, 0, -1), (zt, zt + 4))
+        # black rib at the panel joint, standing proud of the cladding
+        c, u = P(a0, 0.5, 0), (-math.sin(a0), math.cos(a0))
+        obox(g, c[:2], u, 0.45, 0.6, z0, zt + 1.2, "black")
+    ns["add_obj"]("lm_stadium_shell", g)
 
 
 # ---------------------------------------------------------------- Dolmabahçe: wall, gates, clock tower, palace
@@ -726,6 +757,78 @@ def lawns(palace_poly):
     print("lawns: faces", n)
 
 
+def park_lawn():
+    """Abbasağa Parkı reads as a park: grass cells over its paving (snapped to the paving below), leaving the edge
+    path ring, two cross paths and the tea garden paved."""
+    pl = getattr(ns["P"], "park_lawn", None)
+    if not pl:
+        return
+    poly, (gx, gy, ghx, ghy) = pl["poly"], pl["garden"]
+    ring = poly + poly[:1]
+    dg = bpy.context.evaluated_depsgraph_get()
+    sc = bpy.context.scene
+
+    def zat(x, y):
+        hit, loc, *_ = sc.ray_cast(dg, Vector((x, y, 200.0)), Vector((0, 0, -1)))
+        return loc.z if hit else ground((x, y))
+
+    def paved(x, y):
+        dd = LG.dist_to_polyline((x, y), ring)
+        return (3.0 < dd < 5.0 or abs(x - gx) < ghx and abs(y - gy) < ghy
+                or abs(x - gx) < 1.4 or abs(y - gy) < 1.4)
+    g = G()
+    xs, ys = [q[0] for q in poly], [q[1] for q in poly]
+    st = 1.5
+    x = min(xs)
+    n = 0
+    while x < max(xs):
+        y = min(ys)
+        while y < max(ys):
+            c = (x + st / 2, y + st / 2)
+            if LG.point_in_poly(c, poly) and LG.dist_to_polyline(c, ring) > 0.8 and not paved(*c):
+                pts = [(x, y), (x + st, y), (x + st, y + st), (x, y + st)]
+                g.face([(px, py, zat(px, py) + 0.05) for px, py in pts], "plant", (0, 0, 1), (-2, 18),
+                       0.9 + 0.1 * math.sin(x * 0.7 + y * 0.4))
+                n += 1
+            y += st
+        x += st
+    ns["add_obj"]("lm_park_lawn", g)
+    print("park lawn cells", n)
+
+
+# corners where cars cutting a roundabout exit hit a courtyard wall at the back of the sidewalk (drive QA, edge KM-B1):
+# the wall and its collider are cut back there, leaving the courtyard paving open
+CORNER_CUTS = [((18.6, -50.3), 5.0)]
+
+
+def corner_cuts():
+    # the core collider (built after dress()) is pulled back from the corner with the wall
+    for b in ns["blocks"]:
+        core = b.get("core")
+        if not core:
+            continue
+        cx = sum(p[0] for p in core) / len(core)
+        cy = sum(p[1] for p in core) / len(core)
+        for i, p in enumerate(core):
+            for c, r in CORNER_CUTS:
+                d = math.hypot(p[0] - c[0], p[1] - c[1])
+                if d < r:
+                    k = min(0.9, (r - d + 1.0) / max(math.hypot(p[0] - cx, p[1] - cy), 1e-3))
+                    core[i] = (p[0] + (cx - p[0]) * k, p[1] + (cy - p[1]) * k) + tuple(p[2:])
+    for name in ("city_courtyards",):
+        o = bpy.data.objects.get(name)
+        if not o:
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        dead = [f for f in bm.faces if any(math.hypot(f.calc_center_median().x - c[0], f.calc_center_median().y - c[1]) < r
+                                           and abs(f.normal.z) < 0.5 for c, r in CORNER_CUTS)]
+        bmesh.ops.delete(bm, geom=dead, context="FACES")
+        bm.to_mesh(o.data)
+        bm.free()
+        print("corner cut", name, len(dead))
+
+
 # ---------------------------------------------------------------- entry
 def dress(globs):
     global ns
@@ -748,6 +851,8 @@ def dress(globs):
     works = road_works()
     fish_counters()
     lawns(palace_poly)
+    park_lawn()
+    corner_cuts()
     import anchors_besiktas as AB
     AB.apply(ns, dict(yildiz_gate=gate, works=works))
     print("BESIKTAS_LANDMARKS_OK", sorted(ns["lm_world"]))

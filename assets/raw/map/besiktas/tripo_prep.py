@@ -22,7 +22,7 @@ MAN = json.load(open(os.path.join(HERE, "tripo_manifest.json"), encoding="utf-8"
 # rest of the map (layout x * 0.33 .. 0.45): 125 x 132 m, 32 m tall instead of the real 230 m.
 # Kartal: the eagle alone, 4.2 m tall (~6.5 m wingspan); the rock under it is built in Blender (dress_besiktas).
 FIT = {
-    "kartal": (4500, ("z", 4.2)),     # kartal + barbaros share a 128 m tile with the mosque: keep it within budget
+    "kartal": (8000, ("z", 4.2)),     # wings shatter below ~8k; barbaros gives up tris instead (shared tile)
     "barbaros": (4500, ("z", 9.0)),
     "iskele": (12000, ("xyz", 30.0, 17.0)),   # the real terminal is lower than the model: 30 m long, 17 m tall
     "saat_kulesi": (10000, ("z", 27.0)),
@@ -31,7 +31,7 @@ FIT = {
 }
 # grade: saturation, value gain, gamma (<1 lifts the darks), tint (linear rgb), tint mix
 GRADE = {
-    "kartal": (0.35, 1.25, 0.85, (0.55, 0.62, 0.72), 0.45),     # brushed steel, a cool sky glint
+    "kartal": (0.2, 1.1, 0.95, (0.36, 0.3, 0.24), 0.8),         # one dark bronze: the scan's colour noise reads as foil
     "barbaros": (1.45, 1.3, 0.8, (0.62, 0.36, 0.16), 0.15),     # warm bronze on a cream stone pedestal
     "iskele": (1.5, 1.35, 0.78, (1.0, 0.86, 0.62), 0.08),
     "saat_kulesi": (1.35, 1.25, 0.85, (1.0, 0.86, 0.62), 0.12),  # warm cream stone
@@ -148,8 +148,8 @@ def prep(spot, path):
     ca.data.foreach_set("color", np.concatenate([col, np.ones((nl, 1))], 1).astype(np.float32).ravel())
     me.color_attributes.active_color = ca
     me.materials.clear()
-    # big hard-surface scans: decimation leaves crumpled facets that flat shading turns into noise
-    smooth = spot in ("stadium", "vapur")
+    # decimation leaves crumpled facets that flat shading turns into noise: smooth normals read clean
+    smooth = True
     for p in me.polygons:
         p.use_smooth = smooth
     ob.name = me.name = "TRIPO_" + spot

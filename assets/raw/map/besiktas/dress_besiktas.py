@@ -74,6 +74,43 @@ def patch(plan):
     P.land_natural = lambda self, p: stadium_level(p, _ln(self, p))
     _wf = P.waterfront
     P.waterfront = lambda self: (coast_reversed(_wf, self), besiktas_props(self))
+    _run = P.run_all
+    P.run_all = lambda self: road_clear(_run(self))
+
+
+# solid loose props (game colliders) that must never stand inside a road's width (drive QA: oil drums in the road)
+SOLID_LOOSE = ("drum", "crate", "pallet", "barrel", "tire", "tyre", "sack", "cylinder", "box", "cart", "shed",
+               "elecbox", "dumpster")
+
+
+def road_clear(self):
+    import json
+    import os
+    man = json.load(open(os.path.join(os.path.dirname(PL.__file__), "..", "kit", "kit_manifest.json")))["modules"]
+    rad = {k: max(abs(v) for v in (m["bbox"][0], m["bbox"][1], m["bbox"][3], m["bbox"][4])) for k, m in man.items()}
+    cl = self._cl_grid()
+    keep, n = [], 0
+    for rec in self.inst:
+        nm, loc = rec[0], rec[1]
+        if rec[6] is None and (any(w in nm.lower() for w in SOLID_LOOSE) or man.get(nm, {}).get("cat", "").endswith("_prop")):
+            r = rad.get(nm, 0.5) * max(rec[3][0], rec[3][1])
+            bad = False
+            for _, eid in cl.near(loc[:2], 20.0):
+                e = self.city.edges[eid]
+                for s_ in e.samples(0, e.L, 1.0):
+                    p = e.pos(s_)
+                    if math.hypot(p[0] - loc[0], p[1] - loc[1]) < e.h + r:   # its footprint reaches past the kerb
+                        bad = True
+                        break
+                if bad:
+                    break
+            if bad:
+                n += 1
+                continue
+        keep.append(rec)
+    self.inst = keep
+    self.notes.append(f"besiktas road clear: {n} loose props out of the carriageway")
+    return self
 
 
 # ---------------------------------------------------------------- helpers
@@ -295,6 +332,11 @@ def iskele_square(self, blk):
                 self.put(nm, (q[0], q[1], z(q)), rng.uniform(0, 6.28), d=d)
                 taken.append(q)
                 break
+    for q in grid_pts(inner, 8.0, rng, 1.0):   # shade trees and bollard pairs over the open paving
+        if ok(q, 1.5) and free(q, 4.0) and math.hypot(q[0] - sx, q[1] - sy) > 15.0:
+            kk = rng.uniform(0.95, 1.2)
+            self.put("K_tree_park", (q[0], q[1], z(q)), rng.uniform(0, 6.28), (kk, kk, kk), rng.random(), d)
+            taken.append(q)
     self.crowd_spots = getattr(self, "crowd_spots", {})
     self.crowd_spots["iskele_square"] = dict(poly=[tuple(q[:2]) for q in inner])
 
@@ -311,7 +353,7 @@ def abbasaga_park(self, blk):
         else:
             self.put("K_tree_park", (p[0], p[1], z(p)), rng.uniform(0, 6.28), (1.0, 1.0, rng.uniform(0.95, 1.2)),
                      rng.random(), d)
-    _edge_ring(self, blk, d, 2.4, 7.5, edge)
+    _edge_ring(self, blk, d, 2.4, 5.5, edge)
     inner = G.offset_poly(blk["foot"], 6.5)
     cx = sum(q[0] for q in inner) / len(inner)
     cy = sum(q[1] for q in inner) / len(inner)
@@ -366,6 +408,8 @@ def abbasaga_park(self, blk):
         s += 13.0
     self.crowd_spots = getattr(self, "crowd_spots", {})
     self.crowd_spots["caybahcesi"] = dict(poly=garden, seats=seats, centre=(cx, cy))
+    # landmarks_besiktas.park_lawn() lays grass over the block, keeping the paths and the garden paved
+    self.park_lawn = dict(poly=[tuple(q[:2]) for q in G.offset_poly(blk["foot"], 1.2)], garden=(cx, cy, 8.5, 7.0))
 
 
 # ---------------------------------------------------------------- Beşiktaş set dressing through the planner
@@ -424,9 +468,9 @@ def promenade(self):
         f = (s - cum[i]) / max(1e-6, cum[i + 1] - cum[i])
         o = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
         sea_yaw = math.atan2(-land[0], land[1]) + math.pi   # bench front (-y) toward the sea
-        for row, dc in enumerate((5.5, 10.5, 17.0, 23.0, 29.0, 35.0)):
+        for row, dc in enumerate((5.5, 10.5, 15.5, 20.0, 24.5, 29.0, 33.5, 38.0, 42.5)):
             q = (o[0] + land[0] * dc + rng.uniform(-0.6, 0.6), o[1] + land[1] * dc + rng.uniform(-0.6, 0.6))
-            if not clear(q, 1.2 if row < 2 else 2.0):
+            if not clear(q, 1.2 if row < 2 else 1.0):
                 continue
             if row == 0:
                 if k % 2 == 0:
@@ -439,25 +483,35 @@ def promenade(self):
                     put("K_bench", q, sea_yaw)
                 elif rng.random() < 0.6:
                     put(rng.choice(["K_planter", "K_planter", "K_pot_fig", "K_bucket_flowers"]), q, rng.uniform(0, 6.28))
+            elif row == 2:   # a second tree row, benches and planters between the trees
+                if k % 2 == 0:
+                    kk = rng.uniform(0.95, 1.2)
+                    put("K_tree_park" if k % 4 == 0 else "K_tree", q, rng.uniform(0, 6.28), (kk, kk, kk))
+                else:
+                    put("K_bench" if rng.random() < 0.5 else "K_planter", q, sea_yaw)
             else:
                 r = rng.random()
-                if r < 0.22:
+                if r < 0.18:
                     kk = rng.uniform(0.9, 1.25)
-                    put("K_tree_park" if r < 0.12 else "K_tree", q, rng.uniform(0, 6.28), (kk, kk, kk))
-                elif r < 0.27:
-                    put("K_simit_cart", q, rng.uniform(0, 6.28))
-                elif r < 0.31:
+                    put("K_tree_park" if r < 0.1 else "K_tree", q, rng.uniform(0, 6.28), (kk, kk, kk))
+                elif r < 0.26:
+                    put("K_simit_cart" if r < 0.23 else "K_tup_cart", q, rng.uniform(0, 6.28))
+                elif r < 0.34:
                     put("K_tea_table", q, rng.uniform(0, 6.28))
                     for sg in (-1, 1):
                         self.put("K_stool", (q[0] + sg * 0.8, q[1], self.land_h(q)), rng.uniform(0, 6.28), d=d)
-                elif r < 0.36:
+                elif r < 0.44:
                     put("K_bench", q, sea_yaw)
-                elif r < 0.41:
-                    put("K_planter", q, rng.uniform(0, 6.28))
-                elif r < 0.43:
+                elif r < 0.54:
+                    put(rng.choice(["K_planter", "K_pot_fig", "K_bucket_flowers"]), q, rng.uniform(0, 6.28))
+                elif r < 0.58:
                     put(rng.choice(["K_cat_sit", "K_cat_loaf", "K_cat_sit_white"]), q, rng.uniform(0, 6.28))
-                elif r < 0.45:
+                elif r < 0.62:
                     put("K_tea_counter", q, sea_yaw)
+                elif r < 0.68:
+                    put(rng.choice(["K_scooter_blue", "K_scooter_white", "K_scooter_mustard"]), q, rng.uniform(0, 6.28))
+                elif r < 0.72:
+                    put("K_trash", q, rng.uniform(0, 6.28))
         k += 1
         s += 5.5
     # Barbaros plaza: a bench ring facing the statue, trees and planters beyond it

@@ -230,13 +230,11 @@ TRAPS = [
     # carsi: the balık pazarı lane, stalls, parking (short grid: its longest lanes)
     ("K1", "K2", 0.5, ("market", "bollards"), True),  # the FTUE lie: the fish-market lane straight up from Köyiçi
     ("N1", "O2", 0.5, ("parking", "mural"), False),
-    ("O1", "O2", 0.5, ("market", "parking"), False),
     ("J9", "K3", 0.5, ("market", "mural"), False),
-    ("J4", "K4", 0.5, ("parking", "market"), False),
-    ("KM", "O1", 0.5, ("market", "bollards"), False),
+    ("KM", "O1", 0.5, ("market", "bollards"), True),  # FTUE: off Kartal Meydanı, next to the spawn
     # Akaretler: stairs between the stepped row houses
-    ("C2", "VT1", 0.5, ("stairs", "wall"), True),
-    ("SS1", "N1", 0.5, ("stairs", "parking"), False),
+    ("VT2", "SP1", 0.5, ("stairs", "wall"), False),
+    ("SS1", "N1", 0.5, ("stairs", "parking"), True),  # FTUE: up from the meydan
     ("VT2", "SS4", 0.5, ("stairs", "wall"), False),
     # stadium gate road
     ("G1", "SP1", 0.5, ("bollards", "wall"), True),
@@ -244,10 +242,10 @@ TRAPS = [
     # iskele / quay
     ("IS", "Q1", 0.5, ("quay", "bollards"), True),
     ("Q1", "C7", 0.5, ("bollards", "parking"), False),
+    ("Qm", "Cm", 0.5, ("bollards", "parking"), False),
     # Sinanpaşa Camii courtyard
     ("C7", "SE1", 0.5, ("mosque", "bollards"), False),
     # Abbasağa: the park tea garden, stairs, the construction pit on the crest
-    ("MY1", "AD1", 0.5, ("teagarden", "wall"), True),  # Abbasağa Parkı
     ("BD1", "MY2", 0.5, ("mural", "stairs"), False),
     ("MY2", "YC1", 0.5, ("pit", "parking"), False),
     ("YC1", "YC2", 0.5, ("parking", "mural"), False),
@@ -256,6 +254,7 @@ TRAPS = [
     ("I3", "I4", 0.5, ("pit", "mural"), False),
     ("I1", "SN3", 0.5, ("parking", "mural"), False),
     ("UZ2", "UZ3", 0.5, ("stairs", "wall"), False),
+    ("UZ3", "IY1", 0.5, ("stairs", "mural"), False),
     # west slope (Çatlakçeşme, Nüzhetiye, Muradiye)
     ("NZ2", "X1", 0.5, ("stairs", "mural"), False),
     ("X1", "X3", 0.5, ("wall", "parking"), False),
@@ -263,6 +262,7 @@ TRAPS = [
     ("NZ2", "NZ3", 0.5, ("parking", "stairs"), False),
     ("SN3", "NZ1", 0.5, ("mural", "parking"), False),
     ("SN2", "SN3", 0.5, ("mural", "stairs"), False),
+    ("N1", "SN2", 0.5, ("parking", "mural"), False),
     # Serencebey side: Yıldız Parkı gate and wall, steep stair alleys
     ("E6", "MV1", 0.5, ("wall", "teagarden"), True),  # Yıldız Parkı gate
     ("MZ2", "E6", 0.5, ("wall", "mural"), False),
