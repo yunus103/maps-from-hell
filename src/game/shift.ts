@@ -625,6 +625,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     clearOrder();
     clearHold();
     resetShiftState();
+    placeCar(graph.spawn);
     setPhase('city');
   }
 

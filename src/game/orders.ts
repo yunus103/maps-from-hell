@@ -18,6 +18,8 @@ const HEAVY_TIME = 1.2;
 const MIN_DROPOFF_DIST = 450; // m route from pickup
 const PASSENGER_MIN_DIST = 450;
 const NEAR_DROPOFF_MAX = 800; // m: short orders (slots B/C) stay under this when they can
+const FALLBACK_DROPOFF_DIST = 90; // m: floor when nothing on the map reaches the full minimum from this pickup
+const FALLBACK_PASSENGER_DIST = 120;
 const NEAR_PICKUP = 200; // m along the given route: items with a shop this close are preferred
 const NEAR_SHOPS = 0.34; // pickups come from the nearer third of the matching shops (at least one)
 const FARE_BASE = 25;
@@ -357,12 +359,17 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
     const pickup = pickPickup(ride ? homes.filter(free) : shopsFor(item));
     const targets = (ride ? graph.places.filter((p) => p.kind !== 'mechanic') : homes).filter((p) => p !== pickup && free(p));
     const minDist = ride ? PASSENGER_MIN_DIST : MIN_DROPOFF_DIST;
-    let candidates = targets
+    const reachable = targets
       .map((h) => ({ h, d: graph.placeDist(pickup, h) }))
-      .filter((c) => c.d >= minDist && c.d < Infinity)
+      .filter((c) => c.d < Infinity)
       .sort((a, b) => a.d - b.d);
-    if (candidates.length === 0) return;
-    if (far) candidates = candidates.slice(Math.floor(candidates.length / 4), Math.ceil((candidates.length * 3) / 5));
+    let candidates = reachable.filter((c) => c.d >= minDist);
+    if (candidates.length === 0) {
+      // Keep the slot: the farthest few above the old minimum instead of an empty board card.
+      const floor = ride ? FALLBACK_PASSENGER_DIST : FALLBACK_DROPOFF_DIST;
+      candidates = reachable.filter((c) => c.d >= floor).slice(-3);
+      if (candidates.length === 0) return;
+    } else if (far) candidates = candidates.slice(Math.floor(candidates.length / 4), Math.ceil((candidates.length * 3) / 5));
     else {
       const near = candidates.filter((c) => c.d <= NEAR_DROPOFF_MAX);
       candidates = near.length ? near : candidates.slice(0, 1);
