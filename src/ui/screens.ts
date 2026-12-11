@@ -53,6 +53,7 @@ export type ScreenExtras = {
   startDaily(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
   openGarage(tab: GarageTab): void;
+  pauseMap?: { mount(parent: HTMLElement): void }; // absent without a road graph
 };
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
@@ -331,6 +332,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     for (const t of [S.tell_hesitate, S.tell_suggest, S.tell_precise, S.tell_glitch]) el('li', '', list, tx(t));
     langToggle(p);
     el('p', 'controls', p, tx(S.controls));
+    extras.pauseMap?.mount(row);
     buildSettingsPanel(row);
   }
 

@@ -7,6 +7,8 @@ import { S } from './strings';
 import { playSfx } from '../sfx';
 import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
 import { SS } from './settingsPanel';
+import { createDestPointer } from './destPointer';
+import { createMoodMeter } from './moodMeter';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -202,6 +204,8 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   const faceImg = el('img', 'face-img', face);
   faceImg.alt = '';
   faceImg.onerror = () => faceImg.classList.add('missing');
+  const moodMeter = createMoodMeter(screen);
+  const destPointer = createDestPointer(hud);
 
   // Subtitles, speed, hint, toasts
   const sub = el('div', 'hud-sub', hud);
@@ -431,11 +435,18 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       setClass(targetRow, 'is-pickup', kind === 'pickup');
     }
 
+    moodMeter.update(nav);
     let faceSrc = 'idle.gif';
+    let angry = false;
     if (nav.glitch) faceSrc = 'glitch.gif';
     else if (icon === 'recalc') faceSrc = 'recalc.gif';
-    else if (v.subtitle && !v.subtitle.speaker) faceSrc = v.subtitle.mood === 'neutral' ? 'talking.gif' : `${v.subtitle.mood}.png`;
+    else if (v.subtitle && !v.subtitle.speaker) {
+      const m = v.subtitle.mood;
+      angry = m === 'angry';
+      faceSrc = m === 'neutral' ? 'talking.gif' : `${angry ? 'annoyed' : m}.png`;
+    }
     setSrc(faceImg, FACE + faceSrc);
+    setClass(face, 'angry', angry);
   }
 
   function update(v: HudView) {
@@ -459,6 +470,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     }
 
     setNum(speedVal, Math.round(v.speedKmh), String);
+    destPointer.update(v.nav, (ph === 'driving' || ph === 'ftue') && !s.mods.hidePointer);
 
     if (ph === 'ftue') {
       if (!hintDone && (v.speedKmh > HINT_HIDE_KMH || performance.now() - ftueStart > HINT_MS)) hintDone = true;
@@ -752,6 +764,9 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     switch (e.type) {
       case 'toast':
         toast(tx(e.text, e.params), { sub: e.sub ? tx(e.sub, e.params) : undefined, icon: e.icon, kind: e.tone });
+        break;
+      case 'wrongDoor':
+        toast(tx(S.toast_wrong_door), { kind: 'bad' });
         break;
       case 'shake':
         shake(e.strength);
