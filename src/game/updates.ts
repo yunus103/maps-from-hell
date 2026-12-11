@@ -136,6 +136,11 @@ export function combineUpdates(list: UpdateDef[]): ShiftModifiers {
     if (d.driftCashMul !== undefined) m.driftCashMul *= d.driftCashMul;
     if (d.passengerMul !== undefined) m.passengerMul *= d.passengerMul;
     if (d.trafficMul !== undefined) m.trafficMul *= d.trafficMul;
+    if (d.spiteMul !== undefined) m.spiteMul *= d.spiteMul;
+    if (d.moodGainMul !== undefined) m.moodGainMul *= d.moodGainMul;
+    if (d.insiderMul !== undefined) m.insiderMul *= d.insiderMul;
+    if (d.revealFakes !== undefined) m.revealFakes += d.revealFakes;
+    m.hidePointer ||= d.hidePointer ?? false;
     if (d.callDistance !== undefined) m.callDistance = Math.min(m.callDistance, d.callDistance);
     m.swapLeftRight ||= d.swapLeftRight ?? false;
     m.silent ||= d.silent ?? false;

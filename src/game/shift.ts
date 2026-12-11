@@ -785,6 +785,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         case 'ignoreLie':
           break;
       }
+    } else if (e.type === 'lieExposed') {
+      if (phase === 'driving') discover('malfunction', e.kind === 'door' ? 'lie_wrong_door' : `lie_${e.kind}`);
     } else if (e.type === 'fakeRoadHit') {
       if (phase === 'ftue') {
         if (!ftueHintDone) {
