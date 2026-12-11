@@ -2,7 +2,7 @@
 
 > **Status:** Living document, v0.1
 > **Supersedes:** `google-maps-from-hell.md` (initial idea) and the V2 prototype design. The prototype stays as a reference only; the game will be rebuilt from scratch.
-> **Pitch:** *Crazy Taxi meets a passive-aggressive AI navigator in a fake Istanbul.*
+> **Pitch:** *Crazy Taxi meets a passive-aggressive AI navigator in a mashed-up Türkiye.*
 
 ---
 
@@ -30,7 +30,24 @@
 | D18 | The player picks their **garage district** at the start ("start in your own neighbourhood") | ✅ Decided |
 | D19 | Pilot district: **Beşiktaş**. Rules are tuned there, then applied to other districts by agents | ✅ Decided |
 | D20 | Fast travel (ferry, metrobüs): decided after the pilot, by measured drive times; likely fun moments rather than a necessity | 🟡 Open |
-| D21 | Missions: types decided early, generic jobs generated from map slots, special missions written per district, cross-district story missions later (see §5.3) | 🟡 Proposed |
+| D21 | Missions: types decided early, generic jobs generated from map slots, special missions written per district, cross-district story missions later (see §5.3) | ⛔ Superseded by D27 |
+| D22 | Map = a **Türkiye mashup**: curated, compressed best parts of several Turkish cities, stitched in a logical frame. Not 1:1 OSM Istanbul (see §5.0) | ✅ Decided (Dec 10 2026); supersedes D15, D16 |
+| D23 | Demo cities: **İstanbul, İzmir, Ankara**. Meme-heavy cities (Karadeniz, Adana, Antep…) are kept for updates | ✅ Decided |
+| D24 | One connected world: cities linked by short, compressed highways with forks; a shift is based in one city; the player picks the start city every shift | ✅ Decided (Dec 11 2026); supersedes D17, D18 |
+| D25 | YOLDAŞ v2: mood, four lie types, trust pays money and relationship, readable mood-flavoured tells (see §2.7) | ✅ Direction set (Dec 10 2026) |
+| D26 | Run upgrades split into cursed **YOLDAŞ updates** and empowering **courier perks**, with synergies and a build guide in the menu (see §4.1) | ✅ Direction set |
+| D27 | Mission layers: procedural orders, real-life twists, regulars, special missions, intercity orders; cutscenes only for regulars and specials (see §5.3) | ✅ Direction set (Dec 11 2026) |
+| D28 | Navigation UI: always-on destination pointer, city map in pause (no route line), minimap only as a perk (see §2.8) | ✅ Decided |
+| D29 | Humour and tone: street Turkish, warm and absurd, no cliché/AI-polite lines, no gore (see §1.1) | ✅ Direction set |
+| D30 | Map build order: **Beşiktaş pilot** first (size, density, signature spots, fake streets tuned there), then the rest of İstanbul, then İzmir and Ankara, then the highways (see §5.0) | ✅ Decided (Dec 11 2026) |
+| D31 | Vehicles: **8 in the demo**, 10+ through updates, each clearly different; Tripo models finished in Blender; no real brand names, logos or exact designs (see §10) | ✅ Direction set |
+| D32 | Persistent progression: stars → courier rank; rank unlocks cards into the run pool, vehicles for purchase, some cosmetics; collections (see §9) | ✅ Direction set |
+| D33 | FTUE opens with a short, voiced, code-driven intro cinematic (YOLDAŞ narrates), then the learn-by-doing first shift (see §8) | ✅ Direction set |
+| D34 | Drift stays an extra: bonus points, penalised on fragile packages, tied into builds through cards. Softens D4 | ✅ Decided |
+| D35 | Language: Turkish fully voiced; English keeps text translation + TTS as today, no English voice-over. Refines D7 | ✅ Decided |
+| D36 | Story (§6) comes after the demo | ✅ Decided |
+
+> Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
 ---
 
@@ -49,6 +66,16 @@ This framing gives us, for free:
 **Core design rule (kept from the original idea):**
 > Build a normal system, then turn the system itself into a character.
 > Normal world + small breakages = funnier than constant screaming absurdity.
+
+### 1.1 Humour and tone (Dec 10 2026)
+
+- **Where the comedy comes from:** systems colliding (YOLDAŞ mood and lies, package type, twists, passengers, NPC reactions, updates) rather than hand-written gags everywhere. Hand-written jokes are kept for regulars, specials and story beats.
+- **Clip test:** would this moment end up in a streamer's clip?
+- **Voice:** colloquial street Turkish. Address words by context (abi, dayı, amca, reis, kral…), accents, light swearing from aggressive characters. Never polite AI Turkish, never cliché city jokes.
+- **Warmth:** recurring characters, a YOLDAŞ who remembers you, affectionate city humour. Mock, never demean.
+- **Slapstick yes, gore no:** no blood, no death. NPCs dodge, fall, get up angry.
+- **Cheap gags first:** voice and physics carry the joke; skip gags that need bespoke animation. Small kindnesses (a çay, a simit) stay verbal.
+- All line lists go to the owner for review before they are voiced.
 
 **Unfair advantage:** Turkish street and car culture (simit, dolmuş, teyze, rear-window stickers, nazar boncuğu, Şahin drift). Nobody else can make this. It must survive localization — think *Untitled Goose Game*'s English village: local flavor reads as charm to a foreign audience.
 
@@ -98,6 +125,48 @@ Package types change how the same route plays:
 ### 2.6 Reporting Fake Roads
 When the player discovers a fake road, they can report it (Waze-style satire). Reports raise the district's **Map Accuracy %** and earn rewards. Weekly YOLDAŞ updates partially re-break the map.
 
+### 2.7 YOLDAŞ v2 (Dec 10 2026 rework, D25)
+
+**Why:** the code review on Dec 10 found one lie type only (an undiscovered fake street), noisy tells (a tell meant a lie only ~68% of the time at level 0), a hidden stress value never voiced, and polite AI-sounding lines. YOLDAŞ stays rule-based (no LLM) but should feel smart and reactive.
+
+**Mood** — Sakin → Alıngan → Sinirli → Küplere binmiş.
+- Ignoring her when she was right makes her angrier, gradually (never a full blow-up inside one delivery): from "sana sağa dön dedim" to "lan, dön dedim!".
+- Catching her lie makes her defensive: excuses, denial.
+- Following her calms her down.
+- Soft carry between shifts: a shift starts near calm, shifted one step by how the last shift ended, never at the angriest level.
+
+**Lie types (demo)** — few mechanics, many presentations.
+
+| Lie | Cost | Presentation variety |
+|---|---|---|
+| Fake street | Dead end, reverse | Blocker kinds (construction, wedding tent, market stall, double-parked van) and her excuses |
+| Self-serving detour | Longer route | App-logic excuses: an update downloading, a "highly rated" street. She is an app, no relatives |
+| Spite lie | Wrong turn on purpose | Only when angry |
+| Wrong door | Wrong end of the right street, or a similar-named address | A "ha Dikilitaş, ha Beşiktaş" style nod |
+
+Traffic trap ("shortcut" into a jam) comes later, once traffic jams exist.
+
+**Fake street rework:** the blocker sits further back from the junction, depending on context, so the car gets up to speed and actually crashes. It must read as the real continuation of the road (a convincing painted wall) or a natural obstacle, never "placed there for the game". YOLDAŞ Insurance keeps capping the package damage from that crash.
+
+**Balance target:** about 1–2 lies per delivery; at most one on a short leg; none on the final approach. A followed lie costs roughly 10–15 s and the order's time budget includes that slack. Hard, never impossible.
+
+**Trust pays twice:**
+1. Money: the compliance multiplier (§2.1) stays.
+2. Relationship: a happy YOLDAŞ gives her lies away more and now and then shares a real shortcut. An angry one is sneakier and spite-lies.
+
+So blind trust feeds the multiplier and the relationship but walks into lies; constant suspicion dodges lies but turns her into an enemy.
+
+**Tells** stay, because without them every junction is a coin flip and a followed lie feels like the game cheated. Early on they are reliable (aim ~90%); later subtler but not random. Noise comes from mood instead of a hidden dice roll (an angry YOLDAŞ also stammers when honest), so players can learn it.
+
+**Memory:** junction memory stays and grows into light cross-shift memory ("yine mi sen?").
+
+### 2.8 Navigation UI (D28)
+
+A full route minimap would kill YOLDAŞ, so:
+1. **Always:** a destination pointer as the crow flies plus distance. No route. A sanity check against her calls, not a solution (streets wind).
+2. **In pause:** the full city map with the destination pin, no route line. Players learn the city and find their own street.
+3. **As a perk:** a driving minimap only through a courier perk card. A cursed update may hide the pointer.
+
 ---
 
 ## 3. Drift
@@ -134,6 +203,8 @@ Drift must be fun even for a player who ignores every order. "Toy first."
 
 A shift is a roguelite run of **5–10 minutes**, sized for a browser session.
 
+> **Dec 11 2026:** leaning toward longer, fuller shifts, roughly **12–15 minutes with 5–6 deliveries**, so each delivery has room for 1–2 lies and a twist. Tuned by playing. A shift is based in the start city the player picks; an intercity order can move it to another city, and it ends wherever it ends.
+
 ```
 Shift starts (morning)
  ├─ Order board: 3 orders, pick 1
@@ -159,6 +230,18 @@ Stackable modifiers, mostly cursed, some with upside. Examples:
 | Beta Voice | New TTS voice, occasionally wrong language |
 
 Combinations generate **systemic comedy**, so not every joke has to be hand-written. Hand-written jokes are reserved for story moments. This is the fix for joke fatigue.
+
+#### 4.1.1 Courier perks and builds (Dec 10 2026, D26)
+
+**Problem:** almost every current update is "+tip % plus an annoyance" and stacking only sums the tip bonuses. Nothing makes the player stronger and nothing combines, so a shift has no sense of growth.
+
+- **Two card families:**
+  - **YOLDAŞ updates:** the cursed risk/reward cards above, kept.
+  - **Courier perks (new):** cards that make you stronger. Examples: *Mahalle Bilgisi* (one fake street shown on the map, or the minimap), *Yalan Avcısı* (cash per dodged lie), *Teyze Ağı* (passengers tell real shortcuts).
+- **Synergies:** cards carry tags that combine, e.g. *AI Integration v2* (twice the lies) + *Yalan Avcısı* = a risky, high-paying lie-hunter build. Each shift can go a different way.
+- **Build guide:** a menu screen listing cards and good combinations. Needs a solid card list first.
+- Persistent progression (vehicles, cosmetics) stays separate from run builds.
+- The full card list is designed in its own session.
 
 ### 4.2 Failure & Damage
 
@@ -220,7 +303,22 @@ Progress is never lost. Story deliveries have their own conditions and can be re
 
 ## 5. Districts
 
-> **Dec 8 2026 rework (D15–D21).** The map becomes the real European side of Istanbul. The district character / YOLDAŞ weakness idea in §5.4 stays and maps onto real districts.
+> **Dec 10–11 2026 rework (D22–D24, D27).** The map becomes a Türkiye mashup instead of the 1:1 European side of Istanbul (D15–D21). §5.0 is current. §5.1–5.2 (OSM layers and generation rules) stay as reference for building street texture inside a district where they still fit; per-city scope is still open. The district character / YOLDAŞ weakness idea in §5.5 stays.
+
+### 5.0 Türkiye mashup (current)
+
+**Why:** Instagram filled up with Istanbul driving and courier games, and *Mesai İstanbul* already owns "the whole of Istanbul, 1:1". A mashup keeps the recognition hook nationwide ("senin şehrin oyunda"), reuses most of the kit across Turkish cities (signs, shops, cables, balconies, dolmuş), offers endless regional humour, and fits the name *Maps From Hell*.
+
+- **Demo cities:** İstanbul, İzmir, Ankara. Three cities so the comments ask "X ne zaman?". Each is full (orders, NPCs, shops everywhere), neither tiny nor huge. Rough estimate per city: 15–25 drop-off doors, 8–12 pickup shops, a drivable area ~1.2–1.8 km across (İstanbul a bit larger). Fixed once mission content is sized.
+- **Curated, not 1:1:** the recognisable, fun parts of each city, compressed. OSM may still supply street texture inside a district.
+- **Proposed districts:** İstanbul: Beşiktaş, Karaköy–Galata, Eminönü (Bosphorus as backdrop). İzmir: Kordon–Alsancak, Konak (Saat Kulesi, Kemeraltı). Ankara: Kızılay, Ulus, Tunalı.
+- **Size (Dec 11 estimate):** today's map is ~450 × 460 m with 60 junctions. A 12–15 min shift needs legs of ~0.8–1.2 km, so a district is ~500–700 m (1.5–2.5× today's map) and İstanbul's three districts ~6–10× today's area, roughly 300–500 junctions.
+- **Signature spots:** whatever the district really has (Beşiktaş: stadium without logos, kartal statue; Karaköy: Galata…), no fixed count.
+- **Build order (D30):** Beşiktaş pilot → rest of İstanbul → İzmir → Ankara → highways. Hand-placed in Blender with our kit; no automatic OSM generation.
+- **One connected world (D24):** cities linked by short, compressed highways with a few forks, signs ("İzmir →") and stops (toll, rest area), so they never feel empty.
+- **Shifts:** the player picks the start city every shift. The order board draws from the city the car is in. Buying vehicles stays a menu action.
+- **Tech notes:** tile streaming already loads only the area around the car. A bigger world needs scalable routing (the all-pairs Floyd–Warshall per layout only works up to ~200 nodes) and a distance-culled far layer.
+- **Later:** per-city garages, more cities as updates, a world-city expansion only as a far-future idea.
 
 ### 5.1 Four map layers
 
@@ -244,15 +342,31 @@ Progress is never lost. Story deliveries have their own conditions and can be re
 
 **Pilot flow:** Beşiktaş generated (layers 1–2) → user drives and reviews screenshots → rules fixed and regenerated → signature list built (e.g. kartal statue and square, çarşı, iskele and ferry, Dolmabahçe silhouette, stadium without logos, Barbaros hill) → gameplay layer. Then a second neighbouring district to prove the seam between districts.
 
-### 5.3 Missions across the map (proposed)
+### 5.3 Missions (Dec 11 2026, D27)
 
-- **Mission types** (delivery, passenger, absurd specials) are decided early, in the design talk, before the map scales.
-- **Generic jobs** are generated automatically from map slots (every shop front or door can be a pickup or drop-off), so new districts get work on day one, including cross-district runs.
-- **Special missions** are written per district as it is built, often staged at its signature spots.
-- **Cross-district story missions** come later, once several districts exist.
-- All mission content is data, so the partner can add it without code.
+| Layer | Share | What |
+|---|---|---|
+| Normal orders | ~70% | Procedural: shop type × package type × customer type × optional twist. Pay rises with risk (distance, fragile, urgent, passenger) |
+| Twists | Some orders | Cheap and real: address change, customer not home (leave it with the kapıcı or a neighbour), "ekmek de alır mısın" extra stop, a basket lowered from a balcony, honk to call the customer down (too much honking and the neighbours shout) |
+| Regulars | Now and then | 2–3 per city, with a home or shop, a voice set and a 3–5 visit arc shown on the order board with name and portrait ("aa, gene mi sen?"). The last visit opens a special mission |
+| Special missions | 3–4 per city | Hand-made, with a cutscene. Sources: YOLDAŞ sulking and sabotaging, passenger vs YOLDAŞ, a regular's finale, real city life (no clichés) |
+| Intercity orders | Rare | At most one per shift, never the first or last order, one of the three board choices, pays well. Three legs: city streets to the highway entrance (lies possible), the highway (forks, exit choices), the destination city. The first one appears in shift 2–3 as a small special |
 
-### 5.4 District character (original idea, kept)
+**Every delivery** gets a small voiced moment (the customer at the door, one line). **Full cutscenes** only for regulars and specials: code-driven (no video), 3–6 s, skippable, built on ~5 shared templates (door, balcony and basket, shop front, inside the car, ...) with each scene as data.
+
+**Map anchors** carry the content so the map is never regenerated for it: pickup shop fronts (main streets and tucked-away spots), drop-off doors (some with balconies or a kapıcı), cutscene spots (camera + character mark), regulars' homes and shops, crowd zones, fake-street candidates.
+
+All mission content is data, so the partner can add it without code. Full lists (orders, twists, regulars, specials) are written in their own session.
+
+### 5.4 NPCs (Dec 10 2026)
+
+- **Fewer, smarter:** crowds follow places (çarşı, iskele, durak, meydan); side streets stay sparse. Crowd zones are map anchors, not random scatter. Also a perf win.
+- **Simple behaviours:** walk to a goal, idle groups (çay, tavla, phone call), cross the road (sometimes jaywalking), react to the car (dodge, fall, get up angry, film you with a phone).
+- **Archetypes:** model + bark set + behaviour. Shared ones (teyze, amca, genç, çocuk, esnaf) plus a few city-specific ones.
+- **Barks:** 3–5 hit shouts per archetype and gender, rare pass-by lines with a cooldown, reactions to the horn and near misses. Roughly 8–10 lines per archetype.
+- **Animation** is a separate asset task done in the NPC session (Tripo bases are an option).
+
+### 5.5 District character (original idea, kept)
 
 Each district has its own **driving character** and its own **YOLDAŞ weakness**. Real candidates: historic peninsula → Fatih/Eminönü, coast → Beşiktaş/Sarıyer, plaza → Levent/Maslak, industrial → İkitelli/Hadımköy.
 
@@ -331,6 +445,8 @@ Time: 2:31
 - The idea is understood before the first minute ends.
 - Name entry, menus, and garage appear **after** the first delivery.
 
+> **Dec 11 2026 (D33):** before the first shift, a short (~30–45 s), skippable, code-driven intro cinematic narrated in YOLDAŞ's voice: who YOLDAŞ is, the company, who you are. Doubles as reel material. The first shift then teaches by doing, no text walls: a lie with a loud tell (already in code), her mood shifting the first time the player ignores her, a one-line explanation at the first card pick.
+
 ---
 
 ## 9. Retention (why come back)
@@ -342,6 +458,8 @@ Time: 2:31
 5. **Weekly Update** — one global YOLDAŞ modifier for everyone each week ("v4.2: now speaks in rhyme"). Live-game feel with minimal content cost.
 6. **Courier Rank** — Intern → Courier → Senior → "Knows the city without GPS."
 7. **Drift leaderboards** per district.
+
+> **Dec 11 2026 (D32), demo focus:** every finished shift adds rank points by its stars. Rank unlocks new perk and update cards into the run pool (run builds and persistent progress feed each other), makes new vehicles purchasable, and sometimes gives a cosmetic. Money buys vehicles, cosmetics and repairs. Collections: malfunctions and regulars' stories ("3/9 hikâye"). No extra currency. Daily Route and Weekly Update come after the demo. Replay drive comes mostly from earning money and buying vehicles, so the economy must make that feel reachable (see §18.1 B).
 
 ---
 
@@ -360,6 +478,8 @@ Vehicles change **play style**, not just stats. Each opens different parts of th
 | **Ambulance** (late) | Traffic clears, but YOLDAŞ enters panic mode |
 
 All vehicles need **accessory sockets** (spoiler, rims, mirror ornament, dashboard item, rear window) for cosmetics.
+
+> **Dec 11 2026 (D31):** the demo ships **8 vehicles**, more through updates. Buying vehicles is a main replay driver, so each must feel clearly different (handling, sound, character), never a recolour. Draft list: moto, patpat, cheap old sedan, enişte minivan (Doblo-like), taxi, panel van, domestic electric SUV (Togg-like), hot hatch, expensive muscle car. Recognisable silhouettes with our own names: no real brand names, logos or exact designs. Models come from Tripo and are finished in Blender: separate wheels, a separate paint material, the cosmetic sockets, LOD, collider, handling tuning. Traffic cars follow the same style rules. The final list is set in the vehicle session.
 
 ---
 
@@ -468,7 +588,9 @@ Built on Turkish car culture:
 
 ### 18.1 Design agenda (next clean session, as of Dec 8 2026)
 
-Topic A (map/world) is settled in D15–D21 and §5. It may be reopened: the owner has new observations. Each topic below is debated, then written into this doc. Sections other than §5 still describe the older plan (fictional Istanbul, rebuild from scratch) and get updated topic by topic.
+**Status Dec 11 2026:** topic A was reopened and settled as the Türkiye mashup (D22–D24, §5.0). Topic C's core is set (YOLDAŞ v2 §2.7, tone §1.1, NPCs §5.4), and so are mission layers (§5.3), run builds (§4.1.1) and navigation UI (§2.8). Later the same day: city scope and build order (D30), vehicles (D31), progression (D32), FTUE intro (D33), drift (D34), language (D35) and story timing (D36). The logic-level design talk is done. Other notes: the radio gets 3–5 new songs; city ambience and voice production happen in the audio session (ElevenLabs, voice director design already approved); traffic follows the Dec 3 decisions plus highway traffic and, later, a jam system. Economy numbers (the harshness fix below) are tuned during implementation. Detailed lists (cards, orders, regulars, lines) and asset work (vehicles, NPC models, Tripo) go to their own sessions. The bullets below are the Dec 8 agenda, kept for the items not yet covered.
+
+Each topic below is debated, then written into this doc. Sections not updated yet still describe the older plan.
 
 **B — Game loop and economy**
 - Economy is too harsh. Timers are ~1 min for 0.4 km, and repair bills wipe out each shift. A new player earns ₺0 in 3 shifts, so the garage is out of reach. A suggested fix is on the table: double the timers for the first 3 orders, make repairs free in shift 1, pay for the tutorial, and keep one cosmetic affordable after a single shift.
