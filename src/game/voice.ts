@@ -103,6 +103,10 @@ const CRITICAL = new Set<LineId>([
   'upd_drift', 'upd_passenger', 'upd_traffic',
 ]);
 
+// YOLDAŞ v2 reactions the player must hear (mood changes, lie punchlines); the navigator gives them a valid() so a
+// late one drops instead of playing out of context.
+const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|door_wrong)/;
+
 // Crash-like reactions share one topic, so a pile-up gets one line.
 function topicOf(id: LineId): string {
   if (/^(re_crash|re_fake|re_dead_end|fk_)/.test(id)) return 'crash';
@@ -565,7 +569,7 @@ export function createVoice(): Voice {
   }
 
   function request(id: LineId, opts: SayOptions): Request {
-    const critical = CRITICAL.has(id);
+    const critical = CRITICAL.has(id) || MUST_HEAR.test(id);
     return {
       id, free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
       wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(id), yoldas: true,

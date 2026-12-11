@@ -104,6 +104,8 @@ const QUIET_AFTER_LINE = 2;
 // The excuse often queues behind the pickup line (critical); valid() already drops it once the junction is passed.
 const DETOUR_WHY_TTL = 8; // s
 const QUIET_AFTER_FAKE_HIT = 2.5;
+// Must-hear punchlines (crash, spite, wrong door) wait for the slot at most this long, then they are out of context.
+const PUNCHLINE_FRESH = 8; // s
 const URGENT_DIST = 15;
 const PASSED_PLACE = 6; // m past the destination before "arrive" becomes "U-turn"
 const ETA_MIN_SPEED = 2; // m/s: a crawling car still counts as approaching the junction (voice chatter hold)
@@ -299,12 +301,18 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     if (!scripted()) mood.apply(cause, mods.moodGainMul);
   }
 
+  let clock = 0; // s of navigator time
+  const fresh = (s: number) => {
+    const until = clock + s;
+    return () => clock < until;
+  };
+
   function syncMood() {
     const l = mood.level();
     if (l === moodShown) return;
     events.push({ type: 'mood', level: l, prev: moodShown });
     voice.setMood(l);
-    react(`${l > moodShown ? 'mood_up' : 'mood_down'}_${l}` as LineId, { topic: 'mood', ttl: MOOD_LINE_TTL });
+    react(`${l > moodShown ? 'mood_up' : 'mood_down'}_${l}` as LineId, { topic: 'mood', ttl: MOOD_LINE_TTL, valid: () => mood.level() === l });
     moodShown = l;
   }
 
@@ -597,7 +605,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       if (rnd() < DETOUR_SKIP_LINE_CHANCE) react(m <= 1 ? 'detour_skip_calm' : 'detour_skip_angry');
     } else if (outcome === 'ignoreTruth' && rnd() < IGNORE_LINE_CHANCE) react(`ign_${m}`);
     else if (outcome === 'dodgeLie' && rnd() < DODGE_LINE_CHANCE) react(`dodge_${m}`);
-    else if (outcome === 'followLie' && c.kind === 'spite') react(m === 3 ? 'spite_won_3' : 'spite_won_2');
+    else if (outcome === 'followLie' && c.kind === 'spite') react(m === 3 ? 'spite_won_3' : 'spite_won_2', { valid: fresh(PUNCHLINE_FRESH) });
     else if (outcome === 'followTruth' && rnd() < FOLLOW_LINE_CHANCE && !mods.phoneDead) voice.say(`fol_${m}`, { priority: 'chatter' });
   }
 
@@ -763,7 +771,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       line = script.fakeHitLine;
       script = { ...script, fakeHitLine: undefined };
     }
-    if (!mods.phoneDead) voice.say(line, { priority: 'react' });
+    if (!mods.phoneDead) voice.say(line, { priority: 'react', valid: fresh(PUNCHLINE_FRESH) });
     quiet = QUIET_AFTER_FAKE_HIT;
     fakeQuiet = QUIET_AFTER_FAKE_HIT;
   }
@@ -933,6 +941,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     update(dt, car) {
       events = carry;
       carry = [];
+      clock += dt;
       quiet -= dt;
       fakeQuiet -= dt;
       fakeCooldown -= dt;
@@ -956,7 +965,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       if (door?.decoy && hyp(car.x - door.decoy.x, car.z - door.decoy.z) < DOOR_REACH) {
         door.decoy = null;
         events.push({ type: 'wrongDoor' }, { type: 'lieExposed', kind: 'door', caught: false });
-        react('door_wrong');
+        react('door_wrong', { valid: fresh(PUNCHLINE_FRESH) });
         needResolve = true;
       }
 

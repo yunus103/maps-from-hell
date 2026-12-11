@@ -147,7 +147,7 @@ export const YOLDAS_LINES = {
   xs_calm: { text: t('We were good yesterday. Let us be good today too, OK?', 'Dün iyiydik. Bugün de iyi olalım, tamam mı?'), mood: 'helpful', emoji: '🙂' },
   xs_fired: { text: t('I got your account reopened. Do not let it happen again.', "Hesabını geri açtırdım. Bi' daha olmasın."), mood: 'sarcastic', emoji: '📋' },
   xs_towed: { text: t('The car got patched up. A little respect for walls this time.', 'Araba toplanmış. Bu sefer duvarlara biraz saygı.'), mood: 'sarcastic', emoji: '🚗' },
-  xs_follower: { text: t('Respect, you always listen to me.', 'Helal olsun, hep beni dinle.'), mood: 'helpful', emoji: '🥹' },
+  xs_follower: { text: t('Respect. Always listen to me like that.', 'Helal olsun, hep beni dinle.'), mood: 'helpful', emoji: '🥹' },
   xs_hunter: { text: t('I think you have figured me out. Let us see what happens today.', "Sen beni çözdün galiba. Bakalım bugün n'olacak."), mood: 'deceptive', emoji: '🕵️' },
 
   // ---- recalculating per mood ----
