@@ -1,5 +1,4 @@
 import type {
-  BlockerKind,
   CarSample,
   DecisionOutcome,
   EdgeId,
@@ -19,30 +18,22 @@ import type {
   TellKind,
   Turn,
   Voice,
+  YoldasMood,
+  LieKind,
 } from './types';
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
 import { CONF_PERCENT, PRECISE_DIST, distText } from './lines';
 import { seededRandom } from './shift';
 import { exitDir, setback, type WorldGraph } from '../world/roadGraph';
+import { YOLDAS_LINES } from './yoldasLines';
+import { createMood, type MoodCause } from './yoldas/mood';
+import { TIE, awayFromTarget, createLiePlan, exitCost, pickDecoy, plannedLies, routeJunctions, type LieCtx } from './yoldas/lies';
+import { honestTellChance, lieTellChance, pickTell, stammerChance, tellLine } from './yoldas/tells';
+import { crossShiftLine, loadMemory, saveMemory } from './yoldas/memory';
 import { hyp } from '../hyp';
 
-// A lie is always a fake street not yet found this layout: those are the visible gags, and following one costs a
-// dead end and a reverse. Where no such exit exists YOLDAŞ may instead pick a "safe" detour: an honest but slower
-// real route, so trusting it buys multiplier at the price of time.
-const LIE_FAKE_MUL = 1.6;
-const DETOUR_CHANCE = 0.1; // + DETOUR_STRESS × stress
-const DETOUR_STRESS = 0.15;
-// Tells are a noisy bet: honest lines hesitate too, more when YOLDAŞ is stressed and as the shift goes on.
-const FALSE_TELL_BASE = 0.12;
-const FALSE_TELL_LEVEL = 0.012;
-const FALSE_TELL_STRESS = 0.08;
-const FALSE_TELL_MAX = 0.25;
-// Stress (0..1): rises with recalculations, crashes into fakes and ignored instructions; decays over time.
-const STRESS_RECALC = 0.2;
-const STRESS_FAKE = 0.3;
-const STRESS_IGNORED = 0.15;
-const STRESS_DECAY = 0.03; // per s
+// Lies come from a per-delivery budget (yoldas/lies.ts); crowd and merge keep their own rules below.
 // Crowdsourced Routes: share of junctions answered by a user comment, and how often the comment is wrong.
 const CROWD_SHARE = 0.4;
 const CROWD_WRONG = 0.4;
@@ -97,20 +88,23 @@ const FAKE_HIT_COOLDOWN = 2;
 // A fake street counts one hit per visit: reversing out or pushing against the blocker re-arms nothing until the
 // car is this far from it.
 const FAKE_HIT_REARM = 25;
-const IGNORE_LINE_CHANCE = 0.4;
-const DODGE_LINE_CHANCE = 0.3;
+const IGNORE_LINE_CHANCE = 0.6;
+const DODGE_LINE_CHANCE = 0.7;
+const FOLLOW_LINE_CHANCE = 0.15;
+// Happy YOLDAŞ: an insider call (guaranteed true) at most once per delivery, and a warning before an unknown fake.
+const INSIDER_CHANCE = 0.3;
+const FAKE_WARN_DIST = 15;
+const DOOR_REACH = 8; // m from the wrong-door decoy that counts as having been fooled
+const MOOD_LINE_TTL = 5;
+const XS_LINE_TTL = 6;
+const DRIVING_SPEED = 2; // m/s: mood cools only while actually driving
 const SIGH_AFTER = 3;
 // The next command waits for YOLDAŞ's previous line to finish, unless the intersection is already close.
 const QUIET_AFTER_LINE = 2;
 const QUIET_AFTER_FAKE_HIT = 2.5;
 const URGENT_DIST = 15;
-// Grid streets give many equal-length routes: exits within this of the best cost are equally good (never a "lie").
-const TIE = 1;
 const PASSED_PLACE = 6; // m past the destination before "arrive" becomes "U-turn"
 const ETA_MIN_SPEED = 2; // m/s: a crawling car still counts as approaching the junction (voice chatter hold)
-
-const lieChance = (level: number) => Math.min(0.35, 0.15 + 0.03 * level);
-const tellChance = (level: number) => Math.max(0.55, 0.8 - 0.04 * level);
 
 interface Cmd {
   pub: NavCommand;
@@ -123,20 +117,13 @@ interface Cmd {
   preciseText: string | null; // precise tell: the distance as spoken, shown on the phone for PRECISE_HOLD
   locked: boolean; // Premium Trial: no direction shown
   memLine: LineId | null; // said right after the command
+  kind: LieKind | null; // budget lie this command tells
 }
 
-const NO_VIEW: NavView = { icon: 'none', distance: null, distanceText: null, glitch: false, target: null };
+const NO_VIEW: Omit<NavView, 'mood' | 'dest' | 'car'> = { icon: 'none', distance: null, distanceText: null, glitch: false, target: null };
 
-// Fake-road hit lines per blocker kind; kinds without their own lines use the generic ones.
-const KIND_LINES: Partial<Record<BlockerKind, { mine: LineId; own: LineId }>> = {
-  mural: { mine: 'fk_mural_mine', own: 'fk_mural_own' },
-  quay: { mine: 'fk_quay_mine', own: 'fk_quay_own' },
-  mosque: { mine: 'fk_mosque_mine', own: 'fk_mosque_own' },
-  teagarden: { mine: 'fk_teagarden_mine', own: 'fk_teagarden_own' },
-  market: { mine: 'fk_market_mine', own: 'fk_market_own' },
-  pit: { mine: 'fk_pit_mine', own: 'fk_pit_own' },
-  parking: { mine: 'fk_parking_mine', own: 'fk_parking_own' },
-};
+type Dir = 'left' | 'right' | 'straight';
+const isDir = (t: Turn): t is Dir => t !== 'uturn';
 
 export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => number = Math.random): Navigator {
   let rnd = rand; // Daily Route swaps in a seeded stream
@@ -150,7 +137,18 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   let fakeSig = ''; // fake edge ids of the layout `discovered` belongs to
   let via: Place | null = null; // Sponsored Route waypoint still ahead
   let adAt: Place | null = null; // sponsor whose ad plays when the car is close
-  let stress = 0;
+  const mood = createMood();
+  let moodShown: YoldasMood = mood.level();
+  const mem = loadMemory();
+  let xsPending = false; // cross-shift line still to say at this shift's first pickup
+  const shiftLies = { followed: 0, dodged: 0 };
+  let onRoute = false; // the car is on the street YOLDAŞ called (mood only cools there)
+  const plan = createLiePlan();
+  let leg: 'none' | 'pickup' | 'dropoff' = 'none';
+  // Wrong door: routing aims at the decoy until the car reaches it (decoy null afterwards).
+  let door: { real: Place; decoy: Place | null } | null = null;
+  let insiderRolled = false;
+  let carHeading = 0;
   let enteredFake: { edge: EdgeId; followed: boolean } | null = null;
   const memory = new Map<NodeId, 'right' | 'wrong'>(); // last distrust at a junction: right = dodged a lie
   let premiumT = 0;
@@ -185,8 +183,12 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   let hidden: EdgeId | null = null; // fake street whose dead end is not revealed yet
   let heldOutcome: { outcome: DecisionOutcome; node: NodeId; detour: boolean } | null = null;
   let events: NavEvent[] = [];
+  let carry: NavEvent[] = []; // raised outside update(), handed out by the next one
   // Lie roll of the current node visit: recalcs and re-resolves reuse it instead of rolling again.
-  let roll: { n: NodeId; ein: EdgeId; meant: EdgeId; tell: TellKind | null; crowd: boolean; detour: boolean; persona: Persona } | null = null;
+  let roll: {
+    n: NodeId; ein: EdgeId; meant: EdgeId; tell: TellKind | null; crowd: boolean; detour: boolean; persona: Persona;
+    kind: LieKind | null; insider: boolean; stammer: boolean;
+  } | null = null;
 
   const incident = (e: EdgeId, n: NodeId) => graph.edges[e].a === n || graph.edges[e].b === n;
 
@@ -273,52 +275,87 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     return best;
   }
 
-  function exitCost(n: NodeId, x: EdgeId, place: Place): number {
-    const e = graph.edges[x];
-    if (e.fake) return Infinity;
-    // distToPlace from the far node would route back along this edge; measure from n directly instead.
-    if (place.edge === x) return (n === e.a ? place.t : 1 - place.t) * e.length;
-    return e.length + graph.distToPlace(graph.other(x, n), place);
-  }
-
-  function react(id: LineId) {
+  function react(id: LineId, opts: SayOptions = {}) {
     if (mods.phoneDead) return;
-    voice.say(id, { priority: 'react' });
+    voice.say(id, { priority: 'react', ...opts });
     quiet = QUIET_AFTER_LINE;
   }
 
   // FTUE scripts keep the session deterministic; a sponsor waypoint alone does not.
   const scripted = () => script !== null && !script.via;
-  const addStress = (d: number) => (stress = Math.min(1, stress + d));
   const premiumPerfect = () => mods.premium && premiumT < PREMIUM_FREE;
+  // Where the budget lies (and the wrong door) may happen at all.
+  const budgetOn = () => !scripted() && !mods.honest && !mods.phoneDead && !premiumPerfect() && !mods.merge && !mods.crowd;
+  // Modifiers whose own voice replaces the mood lines.
+  const flavoured = () => mods.crowd || mods.merge || mods.rude || mods.teyzeVoice || mods.oldMap || mods.confidence || mods.rhyme;
+  // Routing aim: the wrong-door decoy until reached, else the real place (Sponsored Route adds `via` in issue()).
+  const dest = () => door?.decoy ?? target;
+  const lieCtx = (place: Place): LieCtx => ({ graph, place, discovered, mood: mood.level(), spiteMul: mods.spiteMul });
+
+  // Mood changes are frozen during the scripted FTUE.
+  function feel(cause: MoodCause) {
+    if (!scripted()) mood.apply(cause, mods.moodGainMul);
+  }
+
+  function syncMood() {
+    const l = mood.level();
+    if (l === moodShown) return;
+    events.push({ type: 'mood', level: l, prev: moodShown });
+    voice.setMood(l);
+    react(`${l > moodShown ? 'mood_up' : 'mood_down'}_${l}` as LineId, { topic: 'mood', ttl: MOOD_LINE_TTL });
+    moodShown = l;
+  }
+
+  const moodDir = (said: Dir, m: YoldasMood): LineId => (m ? (`md_${said}_${m}` as LineId) : `dir_${said}`);
+  const uturnLine = (): LineId => (mood.level() ? (`md_uturn_${mood.level()}` as LineId) : 'dir_uturn');
+  const arriveLine = (side: 'left' | 'right'): LineId =>
+    mood.level() ? (`md_arrive_${side}_${mood.level()}` as LineId) : side === 'left' ? 'dir_arrive_left' : 'dir_arrive_right';
+
+  const legJunctions = (place: Place) => routeJunctions(graph, graph.nearestNode(carX, carZ), null, place).length;
+
+  function startDelivery(place: Place | null) {
+    mood.startDelivery();
+    insiderRolled = false;
+    door = null;
+    plan.startPickup(plannedLies(level, mods.lieChanceMul, rnd), place ? legJunctions(place) : 0, rnd);
+  }
+
+  function startDropoff(place: Place) {
+    if (leg === 'dropoff') {
+      if (door && door.real !== place) door = null; // the address changed: the decoy belonged to the old one
+      return;
+    }
+    if (leg === 'none') startDelivery(null);
+    leg = 'dropoff';
+    plan.startDropoff(legJunctions(place));
+    if (!budgetOn() || !plan.wantDoor(level, rnd)) return;
+    const decoy = pickDecoy(graph, place, rnd);
+    if (!decoy) return;
+    plan.spendDoor();
+    door = { real: place, decoy };
+    carry.push({ type: 'lie', kind: 'door', node: -1 });
+  }
 
   function fakeSignature(): string {
     return graph.edges.filter((e) => e.fake).map((e) => e.id).join(',');
   }
 
-  function pickTell(said: Turn): TellKind {
-    if (said === 'uturn') return 'glitch';
-    const r = rnd();
-    // Early on the loudest tell (hesitation) dominates so players learn it first.
-    if (level < 3) return r < 0.5 ? 'hesitate' : r < 0.7 ? 'suggest' : r < 0.85 ? 'precise' : 'glitch';
-    return r < 0.25 ? 'hesitate' : r < 0.5 ? 'suggest' : r < 0.75 ? 'precise' : 'glitch';
-  }
-
-  function lineFor(said: Turn, tell: TellKind | null, opts: SayOptions, crowd: boolean): LineId {
-    if (said === 'uturn') return 'dir_uturn';
-    if (tell === 'hesitate') {
-      opts.hesitant = true;
-      return `hes_${said}`;
-    }
-    if (tell === 'suggest') return `sug_${said}`;
-    if (tell === 'precise') return `pre_${said}`;
+  function lineFor(said: Turn, tell: TellKind | null, opts: SayOptions, crowd: boolean, insider: boolean, stammer: boolean): LineId {
+    if (said === 'uturn') return uturnLine();
+    const m = mood.level();
+    if (tell === 'hesitate') opts.hesitant = true;
+    const told = tell ? tellLine(said, tell, m) : null;
+    if (told) return told;
     if (crowd) return `crowd_${said}`;
     if (mods.merge && opts.persona === 'b') return `mrg_${said}`;
     if (mods.rude) return `rude_${said}`;
     if (mods.teyzeVoice) return `tz_${said}`;
     if (mods.oldMap) return `old_${said}`;
     if (mods.confidence) return `conf_${said}`;
-    return mods.rhyme ? `rhyme_${said}${RHYMES[Math.floor(rnd() * RHYMES.length)]}` : `dir_${said}`;
+    if (mods.rhyme) return `rhyme_${said}${RHYMES[Math.floor(rnd() * RHYMES.length)]}`;
+    if (insider) return `ins_${said}`;
+    if (stammer) return `stam_${said}`;
+    return moodDir(said, m);
   }
 
   // Confidence Meter: a number that leans true but lies too.
@@ -334,7 +371,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       opts = {};
     }
     firstLinePending = false;
-    cmd = { pub, costs, bestCost, line, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null };
+    cmd = { pub, costs, bestCost, line, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null };
     glitchTime = -1;
     events.push({ type: 'command', command: pub });
   }
@@ -350,7 +387,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       adAt = via;
       via = null;
     }
-    const place = via ?? target;
+    const place = via ?? dest();
     if (!place) return;
     const e = graph.edges[ein];
 
@@ -358,11 +395,11 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       const towardB = n === e.b;
       const ahead = towardB ? place.t > carT : place.t < carT;
       const pub: NavCommand = { node: -1, said: 'uturn', meantEdge: ein, isLie: false, tell: null, arriveSide: null };
-      if (!ahead) return setCmd(pub, new Map(), 0, 'dir_uturn', {});
+      if (!ahead) return setCmd(pub, new Map(), 0, uturnLine(), {});
       const left = ((place.side === 1) === towardB) !== mods.swapLeftRight;
       pub.said = 'arrive';
       pub.arriveSide = left ? 'left' : 'right';
-      return setCmd(pub, new Map(), 0, left ? 'dir_arrive_left' : 'dir_arrive_right', {});
+      return setCmd(pub, new Map(), 0, arriveLine(pub.arriveSide), {});
     }
 
     // On a fake street heading for the blocker: the far node is unreachable, the only way on is back.
@@ -375,7 +412,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
         if (cmd) cmd.spoken = true;
         return;
       }
-      return setCmd(pub, new Map(), 0, 'dir_uturn', {});
+      return setCmd(pub, new Map(), 0, uturnLine(), {});
     }
 
     let exits = graph.nodes[n].edges.filter((x) => x !== ein);
@@ -384,7 +421,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     let best = exits[0];
     let bestCost = Infinity;
     for (const x of exits) {
-      const c = exitCost(n, x, place);
+      const c = exitCost(graph, n, x, place);
       costs.set(x, c);
       if (c < bestCost) {
         bestCost = c;
@@ -394,7 +431,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     if (bestCost === Infinity) {
       // Only fake exits ahead (a dead end): never point into a blocker.
       const pub: NavCommand = { node: -1, said: 'uturn', meantEdge: ein, isLie: false, tell: null, arriveSide: null };
-      return setCmd(pub, new Map(), 0, 'dir_uturn', {});
+      return setCmd(pub, new Map(), 0, uturnLine(), {});
     }
     const from = graph.other(ein, n);
     const turnTo = (x: EdgeId) => graph.turn(from, n, graph.other(x, n));
@@ -409,6 +446,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     const rolled = !scripted() && roll !== null && roll.n === n && roll.ein === ein && exits.includes(roll.meant);
     let crowd = false;
     let detour = false;
+    let kind: LieKind | null = null;
+    let insider = false;
+    let stammer = false;
     if (mods.merge) {
       // A re-issue at the same junction keeps the voice that made the call.
       persona = rolled && roll ? roll.persona : persona === 'a' ? 'b' : 'a';
@@ -427,21 +467,35 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       tell = roll.tell;
       crowd = roll.crowd;
       detour = roll.detour;
+      kind = roll.kind;
+      insider = roll.insider;
+      stammer = roll.stammer;
     } else if (!scripted()) {
       // Scripted sessions (FTUE) stay deterministic: no random lies or tells.
       const fresh = exits.filter((x) => graph.edges[x].fake && !discovered.has(x));
-      const detours = exits.filter((x) => !graph.edges[x].fake && (costs.get(x) ?? Infinity) > bestCost + TIE && turnTo(x) !== 'uturn');
       const honestNow = mods.honest || mods.phoneDead || premiumPerfect() || (mods.merge && persona !== liar);
       if (!honestNow && mods.crowd && rnd() < CROWD_SHARE) {
         crowd = true;
+        const detours = exits.filter((x) => !graph.edges[x].fake && (costs.get(x) ?? Infinity) > bestCost + TIE && turnTo(x) !== 'uturn');
         const wrong = [...fresh, ...detours];
         if (wrong.length && rnd() < CROWD_WRONG) meant = wrong[Math.floor(rnd() * wrong.length)];
-      } else if (!honestNow) {
-        const p = mods.merge ? MERGE_LIE : lieChance(level) * mods.lieChanceMul * LIE_FAKE_MUL;
-        if (fresh.length && rnd() < p) meant = fresh[Math.floor(rnd() * fresh.length)];
-        else if (detours.length && !mods.merge && rnd() < DETOUR_CHANCE + DETOUR_STRESS * stress) {
-          meant = detours[Math.floor(rnd() * detours.length)];
-          detour = true;
+      } else if (!honestNow && mods.merge) {
+        if (fresh.length && rnd() < MERGE_LIE) meant = fresh[Math.floor(rnd() * fresh.length)];
+      } else if (budgetOn()) {
+        // The final-approach rule is about the real door, also while routing to the wrong-door decoy.
+        const route = routeJunctions(graph, n, ein, target ?? place);
+        if (route[0]?.node === n) {
+          const lie = plan.atJunction(route, lieCtx(place), rnd);
+          if (lie) {
+            meant = lie.exit;
+            kind = lie.kind;
+            detour = kind === 'detour';
+            events.push({ type: 'lie', kind, node: n });
+          } else if (mood.happy() && !insiderRolled && !flavoured() && awayFromTarget(route) && isDir(turnTo(best))) {
+            // One roll per delivery, at its first happy chance: a per-junction roll made it near-certain.
+            insiderRolled = true;
+            insider = rnd() < INSIDER_CHANCE * mods.insiderMul;
+          }
         }
       }
     }
@@ -452,20 +506,26 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     // The scripted line names the direction, so it must be the one the arrow shows; otherwise the generic hesitant call.
     if (forcedLines && (said === 'left' || said === 'right')) line = forcedLines[said];
 
-    // No tells on user comments, on the merged personas (the voice is the tell) or while honesty is guaranteed.
-    const tellsOff = crowd || mods.merge || mods.honest || premiumPerfect() || mods.phoneDead;
+    // No tells on user comments, on the merged personas (the voice is the tell), on insider calls or while honesty is guaranteed.
+    const tellsOff = crowd || insider || mods.merge || mods.honest || premiumPerfect() || mods.phoneDead;
     if (!line && !scripted() && !rolled && !tellsOff) {
-      const falseTell = Math.min(FALSE_TELL_MAX, FALSE_TELL_BASE + FALSE_TELL_LEVEL * level + FALSE_TELL_STRESS * stress);
-      if (rnd() < (isLie ? tellChance(level) * mods.tellChanceMul : falseTell)) tell = pickTell(said);
+      const m = mood.level();
+      // A safe detour is a budget lie too: it carries the lie tells, it just costs less to follow.
+      if (rnd() < (kind ? lieTellChance(level, m, mood.happy(), mods.tellChanceMul) : honestTellChance(m))) tell = pickTell(said, level, rnd);
+      else if (!kind && isDir(said) && rnd() < stammerChance(m)) stammer = true;
     }
-    if (!scripted()) roll = { n, ein, meant, tell, crowd, detour, persona };
-    if (!line) line = lineFor(said, tell, opts, crowd);
+    if (!scripted()) roll = { n, ein, meant, tell, crowd, detour, persona, kind, insider, stammer };
+    if (!line) line = lineFor(said, tell, opts, crowd, insider, stammer);
+    if (insider && !rolled) {
+      events.push({ type: 'insider', node: n });
+    }
     const locked = !scripted() && mods.premium && !premiumPerfect() && ++premiumCalls % PREMIUM_LOCK_EVERY === 0;
     // A locked call designates nothing: node -1 keeps it out of the decisions.
     const pub: NavCommand = { node: locked ? -1 : n, said, meantEdge: meant, isLie: !locked && isLie, tell: locked ? null : tell, arriveSide: null, detour };
     setCmd(pub, costs, bestCost, locked ? 'prem_locked' : line, locked ? {} : opts);
     if (!cmd) return;
     cmd.locked = locked;
+    cmd.kind = kind;
     if (isScripted) cmd.glitch = true;
     if (mods.confidence && !locked) cmd.opts.params = { p: confidence(isLie) };
     const mem = memory.get(n);
@@ -505,25 +565,41 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     // Another exit as short as the meant one is not ignoring the truth (grids are full of ties).
     else if (!c.pub.isLie) outcome = short ? 'followTruth' : 'ignoreTruth';
     else outcome = short ? 'dodgeLie' : 'ignoreLie';
-    if (outcome === 'ignoreTruth' && !detour) {
-      memory.set(n, 'wrong');
-      addStress(STRESS_IGNORED);
-    } else if (outcome === 'dodgeLie') memory.set(n, 'right');
+    if (outcome === 'ignoreTruth' && !detour) memory.set(n, 'wrong');
+    else if (outcome === 'dodgeLie') memory.set(n, 'right');
+    onRoute = outcome === 'followTruth' || outcome === 'followLie';
+    // Following the only way on (a bend) is not trust.
+    if (outcome === 'ignoreTruth' && detour) mood.breakStreak();
+    else if (outcome !== 'ignoreLie' && c.costs.size >= 2) feel(outcome);
+    if (outcome === 'followLie' || outcome === 'dodgeLie') {
+      if (outcome === 'followLie') {
+        mem.liesFollowed++;
+        shiftLies.followed++;
+      } else {
+        mem.liesDodged++;
+        shiftLies.dodged++;
+      }
+      saveMemory(mem);
+    }
     if (graph.edges[x].fake && !discovered.has(x)) {
       heldOutcome = { outcome, node: n, detour }; // released with the dead-end reveal
       return;
     }
     events.push({ type: 'decision', outcome, node: n, detour });
+    const m = mood.level();
     if (detour && outcome === 'ignoreTruth') {
-      if (rnd() < DETOUR_SKIP_LINE_CHANCE) react('re_detour_skip');
-    } else if (outcome === 'ignoreTruth' && rnd() < IGNORE_LINE_CHANCE) react(rnd() < 0.5 ? 're_ignore_1' : 're_ignore_2');
-    else if (outcome === 'dodgeLie' && rnd() < DODGE_LINE_CHANCE) react('re_dodged');
+      if (rnd() < DETOUR_SKIP_LINE_CHANCE) react(m <= 1 ? 'detour_skip_calm' : 'detour_skip_angry');
+    } else if (outcome === 'ignoreTruth' && rnd() < IGNORE_LINE_CHANCE) react(`ign_${m}`);
+    else if (outcome === 'dodgeLie' && rnd() < DODGE_LINE_CHANCE) react(`dodge_${m}`);
+    else if (outcome === 'followLie' && c.kind === 'spite') react(m === 3 ? 'spite_won_3' : 'spite_won_2');
+    else if (outcome === 'followTruth' && rnd() < FOLLOW_LINE_CHANCE && !mods.phoneDead) voice.say(`fol_${m}`, { priority: 'chatter' });
   }
 
   function onExit(n: NodeId, x: EdgeId) {
     releaseOutcome();
     if (graph.edges[x].fake) {
       enteredFake = { edge: x, followed: !!cmd && cmd.pub.node === n && cmd.pub.meantEdge === x };
+      if (!enteredFake.followed && mood.happy() && !discovered.has(x) && blockerDist(x) > FAKE_WARN_DIST) react('fake_warn');
     }
     if (cmd && cmd.pub.node === n) decide(n, x, cmd);
     issue(graph.other(x, n), x);
@@ -533,13 +609,15 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     events.push({ type: 'recalc' });
     recalcShow = RECALC_SHOW;
     recalcs++;
-    addStress(STRESS_RECALC);
+    onRoute = false;
+    feel('recalc');
     // Right after a fake-road crash the crash line already covers it.
     if (fakeQuiet > 0) return;
-    if (recalcs < SIGH_AFTER) react('re_recalc');
+    const m = mood.level();
+    if (recalcs < SIGH_AFTER) react(m ? `recalc_${m}` : 're_recalc');
     else if (sighCooldown <= 0) {
       sighCooldown = SIGH_COOLDOWN;
-      react('re_recalc_sigh');
+      react(m ? `recalc_${m}` : 're_recalc_sigh');
     }
   }
 
@@ -596,15 +674,16 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   }
 
   function cmdDistance(): number | null {
-    if (!cmd || !target) return null;
+    const goal = dest();
+    if (!cmd || !goal) return null;
     if (passing && cmd.pub.node === passing.node && !graph.edges[passing.exit].fake) {
-      if (target.edge === passing.exit) return pinDistance(target);
+      if (goal.edge === passing.exit) return pinDistance(goal);
       const next = graph.nodes[graph.other(passing.exit, passing.node)];
       return hyp(carX - next.x, carZ - next.z);
     }
     if (cmd.pub.said === 'uturn') return null;
     // Never closer than the pin itself: out on a square beside the street the along-street figure alone undercounts.
-    if (cmd.pub.said === 'arrive') return pinDistance(target);
+    if (cmd.pub.said === 'arrive') return pinDistance(goal);
     if (cmd.pub.node < 0) return null;
     const n = graph.nodes[cmd.pub.node];
     return hyp(carX - n.x, carZ - n.z);
@@ -638,6 +717,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     const valid = () => cmd === c;
     voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid });
     if (cmd.memLine) voice.say(cmd.memLine, { priority: 'react', valid });
+    if (cmd.pub.detour) voice.say('detour_why', { priority: 'react', valid });
     quiet = QUIET_AFTER_LINE;
     if (cmd.glitch) glitchTime = 0;
   }
@@ -667,13 +747,12 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     const first = !discovered.has(hit);
     const followed = enteredFake?.edge === hit && enteredFake.followed;
     discovered.add(hit);
-    addStress(STRESS_FAKE);
     events.push({ type: 'fakeRoadHit', edge: hit, first, followed });
-    // YOLDAŞ only blames itself when it sent the car in; otherwise it gets smug.
-    const kind = KIND_LINES[graph.edges[hit].blocker ?? 'wall'];
-    let line: LineId = followed
-      ? first ? (kind?.mine ?? 're_crash_mine') : 're_dead_end'
-      : first ? (kind?.own ?? 're_fake_own') : 're_fake_again';
+    // YOLDAŞ only blames itself when it sent the car in; otherwise it gets smug. Calm, she has an excuse per blocker.
+    const m = mood.level();
+    const fx = `fx_${graph.edges[hit].blocker ?? 'wall'}`;
+    const mine: LineId = m <= 1 && fx in YOLDAS_LINES ? (fx as LineId) : `crash_mine_${m}`;
+    let line: LineId = followed ? (first ? mine : 're_dead_end') : first ? `crash_own_${m}` : 're_fake_again';
     if (script?.fakeHitLine) {
       line = script.fakeHitLine;
       script = { ...script, fakeHitLine: undefined };
@@ -729,9 +808,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       releaseOutcome();
     } else {
       flipCheck(x, car, dt);
-      if (cmd?.pub.said === 'arrive' && x === target.edge) {
+      const goal = dest() ?? target;
+      if (cmd?.pub.said === 'arrive' && x === goal.edge) {
         const towardB = upcoming === graph.edges[x].b;
-        const passed = (towardB ? carT - target.t : target.t - carT) * graph.edges[x].length;
+        const passed = (towardB ? carT - goal.t : goal.t - carT) * graph.edges[x].length;
         if (passed > PASSED_PLACE) issue(upcoming as NodeId, x);
       }
     }
@@ -756,10 +836,20 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
         discovered.clear();
         memory.clear();
       }
+      if (place && kind === 'pickup') {
+        leg = 'pickup';
+        startDelivery(place);
+        if (xsPending && !scripted()) {
+          xsPending = false;
+          const xs = crossShiftLine(mem);
+          if (xs) react(xs, { ttl: XS_LINE_TTL });
+        }
+      } else if (place && kind === 'dropoff') startDropoff(place);
       // The first command of a new leg waits for the line that announced it (pickup, order start).
       quiet = QUIET_AFTER_LINE;
       if (kind !== 'dropoff') recalcs = 0;
       needResolve = place !== null;
+      onRoute = place !== null;
       if (!place) upcoming = null;
     },
     setModifiers(m) {
@@ -798,7 +888,16 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       discovered.clear();
       memory.clear();
       fakeSig = fakeSignature();
-      stress = 0;
+      mood.startShift(mem.lastEndLevel);
+      moodShown = mood.level();
+      voice.setMood(moodShown);
+      xsPending = true;
+      shiftLies.followed = 0;
+      shiftLies.dodged = 0;
+      leg = 'none';
+      door = null;
+      insiderRolled = false;
+      carry = [];
       enteredFake = null;
       via = null;
       adAt = null;
@@ -826,14 +925,16 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       flipTime = 0;
     },
     update(dt, car) {
-      events = [];
+      events = carry;
+      carry = [];
       quiet -= dt;
       fakeQuiet -= dt;
       fakeCooldown -= dt;
       recalcShow -= dt;
       preciseHold -= dt;
       sighCooldown -= dt;
-      stress = Math.max(0, stress - STRESS_DECAY * dt);
+      const cooling = onRoute && !!target && car.speed > DRIVING_SPEED && offTime <= OFF_LOST && recalcShow <= 0;
+      if (!scripted()) mood.tick(dt, cooling);
       if (target && mods.premium) {
         const was = premiumPerfect();
         premiumT += dt;
@@ -842,19 +943,32 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       if (glitchTime >= 0) glitchTime += dt;
       carX = car.x;
       carZ = car.z;
+      carHeading = car.heading;
 
       checkFakeHit(car);
       checkAd(car);
+      if (door?.decoy && hyp(car.x - door.decoy.x, car.z - door.decoy.z) < DOOR_REACH) {
+        door.decoy = null;
+        events.push({ type: 'wrongDoor' });
+        react('door_wrong');
+        needResolve = true;
+      }
 
       track(dt, car);
       if (target) speakCheck();
       const d = target ? cmdDistance() : null;
       voice.turnAhead(d === null ? null : d / Math.max(car.speed, ETA_MIN_SPEED));
+      syncMood();
       return events;
     },
     view() {
-      if (!target) return NO_VIEW;
-      if (mods.phoneDead) return { ...NO_VIEW, target: targetKind };
+      const base = {
+        mood: mood.level(),
+        dest: target ? { x: target.x, z: target.z } : null,
+        car: { x: carX, z: carZ, heading: carHeading },
+      };
+      if (!target) return { ...NO_VIEW, ...base };
+      if (mods.phoneDead) return { ...NO_VIEW, ...base, target: targetKind };
       const recalcing = offTime > OFF_LOST || recalcShow > 0;
       const c = cmd;
       let icon: NavView['icon'] = 'none';
@@ -873,7 +987,27 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       } else if (distance !== null) distanceText = `${Math.round(distance / 5) * 5} m`;
       const glitch =
         glitchTime >= 0 && glitchTime % GLITCH_PERIOD < GLITCH_LEN && Math.floor(glitchTime / GLITCH_FLICKER) % 3 !== 2;
-      return { icon, distance, distanceText, glitch, target: targetKind, locked: c?.locked ?? false };
+      return { icon, distance, distanceText, glitch, target: targetKind, locked: c?.locked ?? false, ...base };
+    },
+    mapInfo() {
+      const hidden = graph.edges.filter((e) => e.fake && !discovered.has(e.id));
+      return { discovered: [...discovered], revealed: hidden.slice(0, mods.revealFakes).map((e) => e.id) };
+    },
+    // Safe after setTarget(null): mood still applies, and a cancel never says door_caught.
+    orderResult(r) {
+      if (door?.decoy && r !== 'cancelled') react('door_caught');
+      door = null;
+      leg = 'none';
+      if (r === 'onTime') feel('onTime');
+      else if (r === 'cancelled') feel('cancelled');
+    },
+    endShift(reason) {
+      mem.shifts++;
+      mem.lastEnd = reason;
+      mem.lastEndLevel = mood.level();
+      mem.lastShiftFollowed = shiftLies.followed;
+      mem.lastShiftDodged = shiftLies.dodged;
+      saveMemory(mem);
     },
   };
 }

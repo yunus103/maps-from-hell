@@ -1,4 +1,4 @@
-import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions, ShiftModifiers, Speaker, Subtitle, Voice } from './types';
+import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions, ShiftModifiers, Speaker, Subtitle, Voice, YoldasMood } from './types';
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
 import { LINES, distText, lineText } from './lines';
@@ -170,6 +170,7 @@ export function createVoice(): Voice {
   const topicAt = new Map<string, number>(); // clock a line on the topic started
   let folded = 0; // crash events folded into the crash line that started last
   let turnEta: number | null = null;
+  let moodLevel: YoldasMood = 0;
   let pendingNav: (Request & { token: number; at: number }) | null = null;
   let token = 0;
   let seq = 0;
@@ -407,7 +408,8 @@ export function createVoice(): Voice {
     const midLine = p.req.yoldas && p.age >= CUT_IN_AFTER && (turnEta === null || turnEta >= CUT_IN_ETA);
     cut(p);
     noGap = true;
-    if (midLine) play({ ...request('cut_in', {}), tier: 'cut', lang: p.req.lang });
+    const cutIn: LineId = moodLevel === 3 ? 'cut_in_3' : moodLevel === 2 ? 'cut_in_2' : 'cut_in';
+    if (midLine) play({ ...request(cutIn, {}), tier: 'cut', lang: p.req.lang });
     else schedule();
   }
 
@@ -679,6 +681,9 @@ export function createVoice(): Voice {
     },
     turnAhead(eta) {
       turnEta = eta;
+    },
+    setMood(level) {
+      moodLevel = level;
     },
   };
 }

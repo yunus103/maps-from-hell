@@ -5,6 +5,7 @@ import type {
 import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
 import { exitDir } from '../world/roadGraph';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
+import { LIE_SLACK_S } from './yoldas/lies';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
 // streets) at ~8.5 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
@@ -284,7 +285,7 @@ export function buildOffer(
   const toDropoff = routeLeg(graph, toPickup.end, dropoff);
   const routeLength = toPickup.length + toDropoff.length;
   const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
-  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK) * timeMul * mods.timeBudgetMul;
+  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * mods.timeBudgetMul;
   const expectedTime = Math.max(MIN_TIME, raw);
   const fare = Math.round(FARE_BASE + FARE_PER_M * routeLength);
   const v = activeVehicle();
