@@ -482,6 +482,7 @@ export interface ShiftState {
   unranked: boolean;
   pendingEnd: EndReason | null; // set while phase === 'continue'
   daily: number | null; // Daily Route number of the running shift, null for a regular shift
+  repairFree: boolean; // first career shift: the mechanic and the end-of-shift bill are free
 }
 
 export type ShiftEvent =
@@ -506,8 +507,8 @@ export type ShiftEvent =
 export interface Shift {
   readonly state: ShiftState;
   startFtue(): void; // phase 'ftue'
-  startShift(): void; // full reset, phase 'city'
-  pickCity(id: CityId): void; // city → board
+  startShift(): void; // full reset, phase 'city' (no run yet)
+  pickCity(id: CityId): void; // phase 'city' only, open cities only: remembers the city, starts the run, → board
   startFree(): void; // phase 'free'
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;

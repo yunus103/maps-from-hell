@@ -7,27 +7,27 @@ import { exitDir } from '../world/roadGraph';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
-// streets) at ~8.5 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
-export const EXPECTED_SPEED = 8.5; // m/s
-const EXPECTED_SLACK = 16; // s
+// streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
+export const EXPECTED_SPEED = 7; // m/s
+const EXPECTED_SLACK = 25; // s
 const JUNCTION_TIME = 0.8; // s per junction passed
 const UTURN_COST = 25; // m-equivalent of turning around mid-street
-const MIN_TIME = 30; // s
+const MIN_TIME = 45; // s
 const URGENT_TIME = 0.85;
 const HEAVY_TIME = 1.2;
-const MIN_DROPOFF_DIST = 90; // m route from pickup
-const PASSENGER_MIN_DIST = 120;
-const NEAR_DROPOFF_MAX = 200; // m: short orders (slots B/C) stay under this when they can
+const MIN_DROPOFF_DIST = 450; // m route from pickup
+const PASSENGER_MIN_DIST = 450;
+const NEAR_DROPOFF_MAX = 800; // m: short orders (slots B/C) stay under this when they can
 const NEAR_PICKUP = 200; // m along the given route: items with a shop this close are preferred
 const NEAR_SHOPS = 0.34; // pickups come from the nearer third of the matching shops (at least one)
-const FARE_BASE = 15;
-const FARE_PER_M = 0.05;
+const FARE_BASE = 25;
+const FARE_PER_M = 0.06;
 const HEAVY_FARE = 1.4;
 const PASSENGER_FARE = 1.3;
 const TIP_SHARE = 0.8;
 const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1.3, urgent: 1.4, heavy: 1.2, passenger: 1 };
 const TIP_LONG = 1.3;
-const LONG_MIN = 500; // m: shortest route that can be a long haul on this map
+const LONG_MIN = 1000; // m: shortest route that can be a long haul on this map
 const LONG_MARGIN = 1.3; // × the board's second-longest route
 // Late tips decay softly to a floor instead of falling off a cliff.
 const TIP_DECAY = 0.7; // share lost over one extra expected time
@@ -274,6 +274,10 @@ export function carPos(graph: RoadGraph, x: number, z: number, heading: number):
 // Seconds an average driver needs for `leg`, before package-kind and modifier scaling.
 export const legSeconds = (leg: Leg): number => leg.length / EXPECTED_SPEED + leg.junctions * JUNCTION_TIME;
 
+// Rank-based head start, set by the shift at run start (1 on the Daily Route so every player sees the same timers).
+let rookieTimeScale = 1;
+export const setRookieTimeScale = (mul: number) => void (rookieTimeScale = mul);
+
 export const distanceFare = (m: number): number => FARE_PER_M * m;
 
 export function buildOffer(
@@ -284,7 +288,7 @@ export function buildOffer(
   const toDropoff = routeLeg(graph, toPickup.end, dropoff);
   const routeLength = toPickup.length + toDropoff.length;
   const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
-  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK) * timeMul * mods.timeBudgetMul;
+  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK) * timeMul * mods.timeBudgetMul * rookieTimeScale;
   const expectedTime = Math.max(MIN_TIME, raw);
   const fare = Math.round(FARE_BASE + FARE_PER_M * routeLength);
   const v = activeVehicle();

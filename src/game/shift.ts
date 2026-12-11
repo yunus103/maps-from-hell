@@ -4,7 +4,7 @@ import type {
   Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
 import {
-  EXPECTED_SPEED, ITEMS, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, makeOffers, resetOrderMemory, routeLeg,
+  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, makeOffers, resetOrderMemory, routeLeg,
   shouldCancel, startOrder, tipAt, updatePackage,
 } from './orders';
 import { combineUpdates, updateChoices } from './updates';
@@ -13,10 +13,12 @@ import { resetLineMemory } from './lines';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { bank, spend } from './economy';
-import type { CityId } from './cities';
+import { cityById, type CityId } from './cities';
+import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 
-const SHIFT_SECONDS = 480;
+const SHIFT_SECONDS = 780;
+export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
 const START_HOUR = 9;
 const SHIFT_HOURS = 10;
 const EVENING_AT = 0.85; // clock01
@@ -31,7 +33,8 @@ const RATING_START = 5;
 const RATING_WEIGHT = 0.15;
 const FIRE_RATING = 3.0;
 const CANCEL_STARS = 1;
-const REPAIR_PER_POINT = 2; // ₺ per health point
+const REPAIR_PER_POINT = 1;
+const REPAIR_CAP_SHARE = 0.3; // end-of-shift bill never exceeds this share of the shift's gross, net of mechanic repairs // ₺ per health point
 const DISCOVERY_BONUS = 5; // ₺, first hit of a fake street YOLDAŞ sent you into: a joke reward, not income
 const UPDATE_CAP = 6; // persistent updates; one-order patches don't count
 // Twists: about one or two per shift.
@@ -132,6 +135,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     unranked: false,
     pendingEnd: null,
     daily: null,
+    repairFree: false,
   };
   let events: ShiftEvent[] = [];
 
@@ -152,6 +156,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let repairs = 0;
   let walletRepairs = 0; // the share of `repairs` already paid from the wallet
   let pedsHit = 0;
+  let starsSum = 0;
+  let ftuePaid = false; // this FTUE run pays out (first completion)
 
   let resumeAfterContinue: (() => void) | null = null;
   let penaltyCooldown = 0;
@@ -354,8 +360,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const o = state.order;
     const unfinished = o ? { item: o.offer.item, phase: o.phase } : null;
     voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
-    const repairBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
-    const total = Math.round(fares + tips + adIncome + discoveryBonus + driftCash - repairs - repairBill); // may be negative
+    const gross = fares + tips + adIncome + discoveryBonus + driftCash;
+    const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
+    const cap = Math.max(0, Math.round(REPAIR_CAP_SHARE * gross - repairs));
+    const repairBill = state.repairFree ? 0 : Math.min(rawBill, cap);
+    const total = Math.round(gross - repairs - repairBill); // may be negative
     const drift = Math.round(driftScore);
     // A continued shift is unranked: show the stored records, never overwrite them.
     const best = state.unranked ? readNum(BEST_KEY) : Math.max(readNum(BEST_KEY), total);
@@ -368,8 +377,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       reason, deliveries: state.deliveries, cancelled, fares, tips, adIncome, discoveries, discoveryBonus, repairBill,
       total, bestMultiplier, trusted, liesDodged, liesFollowed, best,
       driftScore: drift, bestChain, driftCash, repairs: Math.round(repairs), pedsHit, unranked: state.unranked, bestDrift,
-      unfinished, rating: state.rating,
+      unfinished, rating: state.rating, stars: starsSum, city: state.city,
     };
+    if (state.repairFree) summary.repairFree = true;
+    else if (repairBill < rawBill) summary.repairCapped = true;
+    summary.progress = recordShift(starsSum);
     Object.assign(summary, bank(total + walletRepairs));
     if (state.daily !== null) {
       summary.daily = state.daily;
@@ -469,6 +481,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     voice.say(
       result.ruined ? 're_cake_ruined' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star' : 're_tip',
     );
+    starsSum += result.stars;
     state.deliveries++;
     emit({ type: 'difficulty', level: state.deliveries });
     expireOneOrder();
@@ -480,6 +493,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     complete(order, true);
     voice.say('ftue_hired');
     writeText(FTUE_KEY, '1');
+    if (ftuePaid) bank(FTUE_PAY);
     hold(FTUE_RESULT_HOLD, toTitle);
   }
 
@@ -569,9 +583,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.unranked = false;
     state.pendingEnd = null;
     state.daily = null;
+    state.repairFree = false;
     rnd = rand;
     resumeAfterContinue = null;
-    driftScore = bestChain = driftCash = repairs = walletRepairs = pedsHit = 0;
+    driftScore = bestChain = driftCash = repairs = walletRepairs = pedsHit = starsSum = 0;
     penaltyCooldown = repairPending = repairClock = 0;
     cancelled = fares = tips = adIncome = discoveries = discoveryBonus = 0;
     bestMultiplier = 1;
@@ -591,6 +606,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     ftuePickupSaid = false;
     ftueHintTimer = -1;
     ftueHintDone = false;
+    ftuePaid = readText(FTUE_KEY) === null;
     emitLayout(FTUE_SEED); // the scripted lie needs the FTUE layout's fake street
     placeCar(f.spawn);
     const doner = ITEMS.find((i) => i.id === 'doner')!;
@@ -606,10 +622,16 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function startShift() {
-    startRun(null);
+    clearOrder();
+    clearHold();
+    resetShiftState();
+    setPhase('city');
   }
 
-  function pickCity(_id: CityId) {
+  function pickCity(id: CityId) {
+    if (state.phase !== 'city' || !cityById(id).open) return;
+    setLastCity(id);
+    state.city = id;
     startRun(null);
   }
 
@@ -632,12 +654,15 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       return;
     }
     writeJSON(DAILY_KEY, { day: status.day }); // the attempt counts from the start: no quit-and-retry
+    state.city = 'istanbul';
     startRun(status.day);
   }
 
   function startRun(daily: number | null) {
     resetShiftState();
     state.daily = daily;
+    state.repairFree = careerShifts() === 0;
+    setRookieTimeScale(daily === null ? rookieTimeMul() : 1);
     rnd = daily === null ? rand : seededRandom(daily);
     resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
     clearOrder();
@@ -685,6 +710,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     voice.drop('shift_update');
     syncMods();
     voice.say(u.line);
+    discover('malfunction', `card_${u.id}`);
     toBoard();
   }
 
@@ -770,6 +796,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
           insureLeft = INSURE_MAX_LOSS;
         }
         if (!e.first || !e.followed) return;
+        discover('malfunction', 'fake_street');
         discoveries++;
         discoveryBonus += DISCOVERY_BONUS;
         state.money += DISCOVERY_BONUS;
