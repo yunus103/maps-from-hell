@@ -47,10 +47,10 @@ const FAKE_V = 12.5; // m/s (45 km/h) fake-street approach
 
 type Issue = { type: string; edge: number; node?: number; x: number; y: number; z: number; t: number; detail?: string; shot?: string };
 type EdgeResult = { id: number; a: number; b: number; district: string; length: number; width: number; oneWay: boolean; places: string[]; driven: number; issues: number };
-type Trav = { edge: number; from: number; to: number };
+export type Trav = { edge: number; from: number; to: number };
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
-const angDiff = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+export const angDiff = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 const placesOn = (id: number) => graph.map.places.filter((p) => p.edge === id).map((p) => p.name.en);
 
 // ---------- Tour: every edge at least once in a legal direction ----------
@@ -126,10 +126,13 @@ function buildTour(start: number): { tour: Trav[]; unreachable: number[] } {
 
 // ---------- Path: lane-centre polyline through the tour, 1 m samples ----------
 
-type Path = { x: number[]; y: number[]; z: number[]; trav: number[]; vmax: number[]; start: number[]; jump: boolean[] };
+export type Path = { x: number[]; y: number[]; z: number[]; trav: number[]; vmax: number[]; start: number[]; jump: boolean[] };
 
-function lane(e: RoadEdge) {
-  return e.oneWay ? 0 : Math.max(0, Math.min(e.width / 4, e.width / 2 - CURB_CLEAR));
+// Wide streets: the right lane's centre (a little in, clear of the splitter islands at roundabout entries);
+// narrower ones: CURB_CLEAR from the curb, the centre line on narrow streets with cars parked both sides.
+export function lane(e: RoadEdge) {
+  if (e.oneWay) return 0;
+  return e.width >= 12 ? e.width / 4 - 0.3 : Math.max(0, Math.min(e.width / 4, e.width / 2 - CURB_CLEAR));
 }
 function travPoints(t: Trav): [number, number, number][] {
   const e = graph.edges[t.edge];
@@ -148,7 +151,7 @@ function travPoints(t: Trav): [number, number, number][] {
   return out;
 }
 
-function buildPath(tour: Trav[]): Path {
+export function buildPath(tour: Trav[]): Path {
   const P: Path = { x: [], y: [], z: [], trav: [], vmax: [], start: [], jump: [] };
   const push = (p: number[], i: number) => {
     P.x.push(p[0]);
@@ -166,7 +169,7 @@ function buildPath(tour: Trav[]): Path {
     if (prevT && !jump && P.x.length && node.edges.length >= ROUNDABOUT_DEGREE) {
       // Roundabout (trafficPaths.ts rule): circulate on the ring, centre on the left, angle decreasing.
       const k = P.x.length - 1;
-      const R = Math.max(node.radius * 0.6, 4) + 1;
+      const R = Math.max(node.radius * 0.78, 5); // mid-way between the island (traffic ring ~0.6 r) and the outer kerb
       const a0 = Math.atan2(P.z[k] - node.z, P.x[k] - node.x) - 0.35;
       const a2 = Math.atan2(pts[0][2] - node.z, pts[0][0] - node.x) + 0.35;
       let sweep = a0 - a2;
@@ -440,7 +443,10 @@ async function drivePath(from: number, to: number, list: Issue[], onTrav: (i: nu
     const edge = tour[cur].edge;
     const e = graph.edges[edge];
     // Finished travs (the connector into the next one belongs to the next).
-    while (i < to && (i + 1 >= tour.length ? idx >= path.x.length - 2 : idx >= path.start[i + 1])) {
+    // Before a U-turn teleport the next edge's samples run back over this one (other lane), so the end can't be
+    // reached by snapping onto them: within 3 samples of the end counts, or the car overshoots into the junction.
+    const done = (k: number) => (k + 1 >= tour.length ? idx >= path.x.length - 2 : idx >= path.start[k + 1] - (path.jump[k + 1] ? 3 : 0));
+    while (i < to && done(i)) {
       S.results[tour[i].edge].driven++;
       onTrav(i);
       i++;
