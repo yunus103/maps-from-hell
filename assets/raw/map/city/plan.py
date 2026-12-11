@@ -187,15 +187,18 @@ class Planner:
         self._places()
         self._coverage()
         self.trap_zones = self._traps()
-        b4, b5 = L.NODES["b4"], L.NODES["b5"]
-        u = norm((b5[0] - b4[0], b5[1] - b4[1]))
-        start = (b5[0] + u[0] * 40, b5[1] + u[1] * 40)  # past the e5 junction
-        self.corridors = [(start, (start[0] + u[0] * 120, start[1] + u[1] * 120), 9.0)]
+        self.corridors = self.sea_corridors()
         net = self.ex["network"]
         self.net2 = [p[:2] for p in net] + [net[0][:2]]
         self.netz = [p[2] for p in net] + [net[0][2]]
 
     # ---------------- inputs ----------------
+    def sea_corridors(self):
+        b4, b5 = L.NODES["b4"], L.NODES["b5"]
+        u = norm((b5[0] - b4[0], b5[1] - b4[1]))
+        start = (b5[0] + u[0] * 40, b5[1] + u[1] * 40)  # past the e5 junction
+        return [(start, (start[0] + u[0] * 120, start[1] + u[1] * 120), 9.0)]
+
     def _on_edge(self, a, b, t, side=0):
         e = self.city.edge(a, b)
         if self.city.nid[a] != e.a:
@@ -204,7 +207,7 @@ class Planner:
 
     def _places(self):
         self.places = []
-        for i, (a, b, t, side, kind, shop, en, tr) in enumerate(L.PLACES):
+        for i, (a, b, t, side, kind, shop, en, tr, *_) in enumerate(L.PLACES):
             e, t, side = self._on_edge(a, b, t, side)
             s = t * e.L
             p, nl = e.pos(s), left(e.tan(s))
@@ -909,6 +912,8 @@ class Planner:
         """The corridor-opened sahil block: a paved café terrace / park on the plateau behind its stone retaining
         wall. Ivy over the wall, two stairs up from the sidewalks, tea tables and benches looking down the
         corridor to the sea, park trees only off the view axis, pots along the wall top."""
+        if not self.corridors:
+            return
         rng = self.rng
         cl = self._cl_grid()
         (ax, ay), (bx, by), hw = self.corridors[0]
@@ -2272,6 +2277,14 @@ class Planner:
             # sign + booth face the land (local -y toward the quay); benches look out to sea
             ry = yaw - math.pi / 2 if nm != "K_bench" else yaw + (math.pi if side == 1 else 0.0)
             self.put(nm, (c[0], c[1], CH), ry, d="sahil")
+
+
+# Other maps (env MAP_LAYOUT, citygen): assets/raw/map/<MAP>/dress_<MAP>.py overrides the tables above and Planner
+# steps that are tied to the original layout (its patch() runs once, here; the original city never takes this path).
+if G.MAP:
+    import importlib
+    import sys
+    importlib.import_module(f"dress_{G.MAP}").patch(sys.modules[__name__])
 
 
 if __name__ == "__main__":

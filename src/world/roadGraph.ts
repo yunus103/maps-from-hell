@@ -2,10 +2,11 @@ import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, 
 import type { MapData } from './mapData';
 import { assembleGraph, loadTileSet } from './tiles/tileData';
 import { hyp } from '../hyp';
+import { MAP_DIR } from './mapSelect';
 
 // The map the game loads: city.json is the Blender city (visuals in cityMap.ts). legacy.json is the old code-built
 // district (tools/map/exportLegacy.ts); its visuals still come from block.ts and the other legacy builders.
-export const MAP_FILE: string = 'map/city.json';
+export const MAP_FILE: string = `${MAP_DIR}city.json`;
 export const LEGACY = MAP_FILE.endsWith('legacy.json');
 // Layout seed of the FTUE: the map's `ftue` trap candidates, so the scripted lie at ftue.lieNode always works.
 export const FTUE_SEED = 0;
@@ -41,7 +42,7 @@ function project(e: RoadEdge, x: number, z: number) {
   }
 }
 
-// Every edge starts open; traps.reroll() sets the fakes and then calls refresh() to redo the true-route distances.
+// Every edge starts open; traps.reroll() sets the fakes and then calls refresh() to drop the cached true-route trees.
 export function createRoadGraph(map: MapData): WorldGraph {
   const sidewalk = map.sidewalk;
   const nodes: RoadNode[] = map.nodes.map((n, id) => ({ id, x: n.x, y: n.y, z: n.z, radius: n.radius, edges: [] }));
@@ -93,22 +94,147 @@ export function createRoadGraph(map: MapData): WorldGraph {
 
   const other = (edge: EdgeId, node: NodeId) => (edges[edge].a === node ? edges[edge].b : edges[edge].a);
 
-  // All-pairs shortest paths over true (non-fake) edges; Floyd-Warshall per layout is fine up to ~200 nodes.
+  // Shortest paths over true (non-fake) edges, undirected (oneWay ignored). On-demand Dijkstra from one source,
+  // with the trees cached per source (LRU): queries repeat a destination for many nodes (distToPlace with one
+  // place), so dist() reuses a tree of either end and otherwise grows one from b. All-pairs was O(n³) per layout.
   const n = nodes.length;
-  const D = new Float64Array(n * n);
-  function refresh() {
-    D.fill(Infinity);
-    for (let i = 0; i < n; i++) D[i * n + i] = 0;
-    for (const e of edges) if (!e.fake && e.length < D[e.a * n + e.b]) D[e.a * n + e.b] = D[e.b * n + e.a] = e.length;
-    for (let k = 0; k < n; k++) {
-      for (let i = 0; i < n; i++) {
-        const ik = D[i * n + k];
-        if (ik === Infinity) continue;
-        for (let j = 0; j < n; j++) if (ik + D[k * n + j] < D[i * n + j]) D[i * n + j] = ik + D[k * n + j];
+  const adjStart = new Int32Array(n + 1);
+  for (const e of edges) {
+    adjStart[e.a + 1]++;
+    adjStart[e.b + 1]++;
+  }
+  for (let i = 0; i < n; i++) adjStart[i + 1] += adjStart[i];
+  const adjNode = new Int32Array(adjStart[n]);
+  const adjEdge = new Int32Array(adjStart[n]);
+  const fill = adjStart.slice(0, n);
+  for (const e of edges) {
+    adjNode[fill[e.a]] = e.b;
+    adjEdge[fill[e.a]++] = e.id;
+    adjNode[fill[e.b]] = e.a;
+    adjEdge[fill[e.b]++] = e.id;
+  }
+  // Lazy binary heap: a node is expanded once, so at most one push per directed edge plus the source.
+  const heapNode = new Int32Array(adjStart[n] + 1);
+  const heapKey = new Float64Array(adjStart[n] + 1);
+  function grow(src: NodeId, d: Float64Array) {
+    d.fill(Infinity);
+    d[src] = 0;
+    heapNode[0] = src;
+    heapKey[0] = 0;
+    let size = 1;
+    while (size > 0) {
+      const u = heapNode[0], du = heapKey[0];
+      size--;
+      if (size > 0) {
+        const lastN = heapNode[size], lastK = heapKey[size];
+        let i = 0;
+        for (;;) {
+          let c = 2 * i + 1;
+          if (c >= size) break;
+          if (c + 1 < size && heapKey[c + 1] < heapKey[c]) c++;
+          if (heapKey[c] >= lastK) break;
+          heapNode[i] = heapNode[c];
+          heapKey[i] = heapKey[c];
+          i = c;
+        }
+        heapNode[i] = lastN;
+        heapKey[i] = lastK;
+      }
+      if (du > d[u]) continue;
+      for (let j = adjStart[u]; j < adjStart[u + 1]; j++) {
+        const e = edges[adjEdge[j]];
+        if (e.fake) continue;
+        const v = adjNode[j], dv = du + e.length;
+        if (dv >= d[v]) continue;
+        d[v] = dv;
+        let i = size++;
+        while (i > 0) {
+          const p = (i - 1) >> 1;
+          if (heapKey[p] <= dv) break;
+          heapNode[i] = heapNode[p];
+          heapKey[i] = heapKey[p];
+          i = p;
+        }
+        heapNode[i] = v;
+        heapKey[i] = dv;
       }
     }
   }
-  refresh();
+  const TREE_CACHE = 64;
+  const trees = new Map<NodeId, Float64Array>(); // insertion order = LRU order
+  const spare: Float64Array[] = [];
+  let mru = -1;
+  function cachedTree(src: NodeId): Float64Array | undefined {
+    const t = trees.get(src);
+    if (t && src !== mru) {
+      trees.delete(src);
+      trees.set(src, t);
+      mru = src;
+    }
+    return t;
+  }
+  function newTree(src: NodeId): Float64Array {
+    let t = spare.pop();
+    if (trees.size >= TREE_CACHE) {
+      const old = trees.keys().next().value as NodeId;
+      t = trees.get(old);
+      trees.delete(old);
+    }
+    t ??= new Float64Array(n);
+    grow(src, t);
+    trees.set(src, t);
+    mru = src;
+    return t;
+  }
+  function refresh() {
+    for (const t of trees.values()) spare.push(t);
+    trees.clear();
+    mru = -1;
+  }
+
+  // Uniform XZ grid over the junction discs (+ sidewalk), edge bounds and node centres, so locate() and
+  // nearestNode() test only nearby candidates. Cell lists hold ascending ids: ties resolve as a scan in id order.
+  const CELL = 32;
+  const discs = nodes.map((nd) => {
+    const r = nd.radius + sidewalk + 1e-6; // margin: the exact disc test runs on the candidates
+    return [nd.x - r, nd.x + r, nd.z - r, nd.z + r];
+  });
+  let gx0 = Infinity, gx1 = -Infinity, gz0 = Infinity, gz1 = -Infinity;
+  for (const b of [...discs, ...bounds]) {
+    gx0 = Math.min(gx0, b[0]);
+    gx1 = Math.max(gx1, b[1]);
+    gz0 = Math.min(gz0, b[2]);
+    gz1 = Math.max(gz1, b[3]);
+  }
+  const cols = Math.floor((gx1 - gx0) / CELL) + 1;
+  const rows = Math.floor((gz1 - gz0) / CELL) + 1;
+  const cellX = (x: number) => Math.floor((x - gx0) / CELL);
+  const cellZ = (z: number) => Math.floor((z - gz0) / CELL);
+  function cellLists(boxes: number[][]) {
+    const start = new Int32Array(cols * rows + 1);
+    const each = (b: number[], f: (k: number) => void) => {
+      for (let r = cellZ(b[2]); r <= cellZ(b[3]); r++) for (let c = cellX(b[0]); c <= cellX(b[1]); c++) f(r * cols + c);
+    };
+    for (const b of boxes) each(b, (k) => start[k + 1]++);
+    for (let k = 0; k < cols * rows; k++) start[k + 1] += start[k];
+    const items = new Int32Array(start[cols * rows]);
+    const at = start.slice(0, cols * rows);
+    boxes.forEach((b, id) => each(b, (k) => (items[at[k]++] = id)));
+    return { start, items };
+  }
+  const discCells = cellLists(discs);
+  const edgeCells = cellLists(bounds);
+  const nodeCells = cellLists(nodes.map((nd) => [nd.x, nd.x, nd.z, nd.z]));
+
+  function nearestScan(x: number, z: number) {
+    let best = 0;
+    let bestD = Infinity;
+    for (const nd of nodes) {
+      const d = (nd.x - x) ** 2 + (nd.z - z) ** 2;
+      if (d < bestD) [best, bestD] = [nd.id, d];
+    }
+    return best;
+  }
 
   const places: Place[] = map.places.map((p, id) => {
     const e = edges[p.edge];
@@ -116,7 +242,12 @@ export function createRoadGraph(map: MapData): WorldGraph {
     return { id, edge: p.edge, t: p.t, side: p.side, x: at.x, y: at.y, z: at.z, kind: p.kind, shop: p.shop, name: p.name, district: e.district };
   });
 
-  const dist = (a: NodeId, b: NodeId) => D[a * n + b];
+  function dist(a: NodeId, b: NodeId) {
+    if (a === b) return 0;
+    const ta = cachedTree(a);
+    if (ta) return ta[b];
+    return (cachedTree(b) ?? newTree(b))[a];
+  }
   function distToPlace(node: NodeId, place: Place) {
     const e = edges[place.edge];
     return Math.min(dist(node, e.a) + place.t * e.length, dist(node, e.b) + (1 - place.t) * e.length);
@@ -133,11 +264,15 @@ export function createRoadGraph(map: MapData): WorldGraph {
     sample,
 
     locate(x, z): RoadPos {
+      const c = cellX(x), r = cellZ(z);
+      if (!(c >= 0 && c < cols && r >= 0 && r < rows)) return { kind: 'off' };
+      const k = r * cols + c;
       // The disc reaches over the sidewalk corners: a car hugging the curb straight through must not land on the
       // cross street (whose zone reaches out to the sidewalk too).
       let node = -1;
       let best = Infinity;
-      for (const nd of nodes) {
+      for (let i = discCells.start[k]; i < discCells.start[k + 1]; i++) {
+        const nd = nodes[discCells.items[i]];
         const d = hyp(x - nd.x, z - nd.z) - nd.radius;
         if (d <= sidewalk && d < best) [node, best] = [nd.id, d];
       }
@@ -145,7 +280,8 @@ export function createRoadGraph(map: MapData): WorldGraph {
       let edge = -1;
       let t = 0;
       best = Infinity;
-      for (const e of edges) {
+      for (let i = edgeCells.start[k]; i < edgeCells.start[k + 1]; i++) {
+        const e = edges[edgeCells.items[i]];
         const b = bounds[e.id];
         if (x < b[0] || x > b[1] || z < b[2] || z > b[3]) continue;
         project(e, x, z);
@@ -155,12 +291,29 @@ export function createRoadGraph(map: MapData): WorldGraph {
       return edge >= 0 ? { kind: 'edge', edge, t } : { kind: 'off' };
     },
 
+    // Rings of cells outward from (x, z): cells beyond ring r are at least r * CELL away, so stop once the best is
+    // closer than that. Off the grid (rare) a full scan is simpler.
     nearestNode(x, z) {
+      const c = cellX(x), r = cellZ(z);
+      if (!(c >= 0 && c < cols && r >= 0 && r < rows)) return nearestScan(x, z);
       let best = 0;
       let bestD = Infinity;
-      for (const nd of nodes) {
-        const d = (nd.x - x) ** 2 + (nd.z - z) ** 2;
-        if (d < bestD) [best, bestD] = [nd.id, d];
+      const maxRing = Math.max(c, cols - 1 - c, r, rows - 1 - r);
+      for (let ring = 0; ring <= maxRing; ring++) {
+        for (let rr = Math.max(r - ring, 0); rr <= Math.min(r + ring, rows - 1); rr++) {
+          const step = rr === r - ring || rr === r + ring ? 1 : 2 * ring;
+          for (let cc = c - ring; cc <= c + ring; cc += step) {
+            if (cc < 0 || cc >= cols) continue;
+            const k = rr * cols + cc;
+            for (let i = nodeCells.start[k]; i < nodeCells.start[k + 1]; i++) {
+              const id = nodeCells.items[i];
+              const nd = nodes[id];
+              const d = (nd.x - x) ** 2 + (nd.z - z) ** 2;
+              if (d < bestD || (d === bestD && id < best)) [best, bestD] = [id, d];
+            }
+          }
+        }
+        if (bestD < (ring * CELL) ** 2) break;
       }
       return best;
     },

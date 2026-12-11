@@ -1,4 +1,5 @@
 import type { MapData } from '../mapData';
+import type { Anchor, LegacyAnchor } from './anchorTypes';
 
 // Streamed city format: the shared contract between tools/map/export_city.py (writer) and the runtime streamer
 // (reader). All coordinates are game coordinates (metres, Y up), same conversion as city.json.
@@ -62,18 +63,8 @@ export interface FarLayer {
   fillers: Placement[]; // stand-ins that belong to no building (map-edge filler): always drawn, never in a tile
 }
 
-// Typed anchor slots. Extensible: add a type to AnchorType, keep the rest of the shape.
-export type AnchorType = 'delivery' | 'shop' | 'cutscene' | 'signature';
-
-export interface Anchor {
-  id: string; // globally unique, stable across re-exports (from the Blender object name)
-  type: AnchorType;
-  p: [number, number, number];
-  heading?: number; // radians, 0 = +Z
-  radius?: number; // area anchors (signature spot, cutscene trigger), m
-  place?: number; // index into MapData.places when the anchor is a place's storefront / kerb point
-  props?: Record<string, string | number | boolean>; // free per-type data
-}
+// Gameplay anchors: see anchorTypes.ts (the contract). Tiles written before the schema hold LegacyAnchor.
+export type { Anchor, AnchorType } from './anchorTypes';
 
 // A tile's portion of the road graph. Indices are GLOBAL (into the whole-city node/edge arrays), so routes and
 // places keep referring to the same ids. An edge belongs to the tile containing the midpoint of its polyline;
@@ -88,5 +79,5 @@ export interface Tile {
   key: TileKey;
   placements: Placement[];
   graph: TileGraph;
-  anchors: Anchor[];
+  anchors: (Anchor | LegacyAnchor)[];
 }

@@ -329,15 +329,54 @@ export function createLanes(graph: RoadGraph) {
   const cost = new Float64Array(n);
   const via = new Int32Array(n);
   const done = new Uint8Array(n);
+  // Lazy binary heap ordered by (cost, node id): pops nodes in the same order as a scan for the lowest cost with
+  // ties to the lowest id. A node is expanded once, so at most one push per edge end plus the source.
+  const heapNode = new Int32Array(edges.length * 2 + 1);
+  const heapKey = new Float64Array(edges.length * 2 + 1);
+  let size = 0;
+  const before = (k: number, v: number, i: number) => k < heapKey[i] || (k === heapKey[i] && v < heapNode[i]);
+  function heapPush(v: number, k: number) {
+    let i = size++;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (!before(k, v, p)) break;
+      heapNode[i] = heapNode[p];
+      heapKey[i] = heapKey[p];
+      i = p;
+    }
+    heapNode[i] = v;
+    heapKey[i] = k;
+  }
+  // Removes the root: the last entry sinks from the top. (cost, id) pairs are unique (a push needs a strictly lower
+  // cost), so "not before" means "after".
+  function heapPop() {
+    size--;
+    const v = heapNode[size], k = heapKey[size];
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= size) break;
+      if (c + 1 < size && before(heapKey[c + 1], heapNode[c + 1], c)) c++;
+      if (before(k, v, c)) break;
+      heapNode[i] = heapNode[c];
+      heapKey[i] = heapKey[c];
+      i = c;
+    }
+    heapNode[i] = v;
+    heapKey[i] = k;
+  }
   function route(from: number, ban: number, goal: number, big: boolean, out: number[]): boolean {
     cost.fill(Infinity);
     via.fill(-1);
     done.fill(0);
     cost[from] = 0;
+    size = 0;
+    heapPush(from, 0);
     for (;;) {
-      let u = -1;
-      for (let i = 0; i < n; i++) if (!done[i] && cost[i] < Infinity && (u < 0 || cost[i] < cost[u])) u = i;
-      if (u < 0) return false;
+      if (size === 0) return false;
+      const u = heapNode[0], key = heapKey[0];
+      heapPop();
+      if (done[u] || key > cost[u]) continue;
       if (u === goal) break;
       done[u] = 1;
       for (const id of nodes[u].edges) {
@@ -348,6 +387,7 @@ export function createLanes(graph: RoadGraph) {
         if (c < cost[v]) {
           cost[v] = c;
           via[v] = id;
+          heapPush(v, c);
         }
       }
     }

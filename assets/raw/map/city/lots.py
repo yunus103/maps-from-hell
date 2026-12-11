@@ -7,7 +7,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "blockout")))
 import citygen as G  # noqa: E402
-import layout as L  # noqa: E402
+L = G.L  # layout.py, or layout_<MAP_LAYOUT>.py (citygen)
 
 LOTS = []  # dicts: kind (row | corner | filler | rail), poly, front, row, outer, district, zb, zt
 

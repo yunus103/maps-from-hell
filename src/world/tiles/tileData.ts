@@ -1,15 +1,17 @@
 import type { MapData } from '../mapData';
 import { indexAnchors } from './anchors';
+import { MAP_DIR } from '../mapSelect';
 import { TILE_FORMAT_VERSION, type FarLayer, type Placement, type Tile, type TileKey, type TileManifest } from './tileTypes';
 
-// The streamed city's small data (tileTypes.ts): manifest, far layer and every tile's JSON, read once at startup.
+// The streamed city's small data (tileTypes.ts): manifest, far layer and every tile's JSON, read once at startup;
+// the far layer's cells (farCells) for its streaming.
 // Known limit: all tiles' JSON (placements, graph portion, anchors) is loaded up front; fine for a district, too
 // much for the whole European side, where the graph and placements will need their own coarser index.
 // ?tiles=off forces the old monolithic city even when the tiles exist (for side-by-side comparisons).
 
 export type TileSet = { manifest: TileManifest; far: FarLayer; tiles: Map<TileKey, Tile> };
 
-const dir = () => `${import.meta.env.BASE_URL}map/tiles/`;
+const dir = () => `${import.meta.env.BASE_URL}${MAP_DIR}tiles/`;
 export const tileUrl = (key: TileKey, suffix: '.glb' | '_col.glb') => `${dir()}${key}${suffix}`;
 export const tileFileUrl = (file: string) => `${dir()}${file}`; // manifest.base
 
@@ -76,12 +78,62 @@ export function assembleGraph(map: MapData, set: TileSet) {
   map.edges = edges;
 }
 
+// The far layer cut into cells of FAR_TILES x FAR_TILES tiles, streamed like tiles (cityMap.ts) so only the stand-ins
+// around the focus sit in the batches. A building's stand-in goes to the cell of its tile (FarLayer.buildings[b].tile),
+// a filler to the cell of its position. A cell's bounds hold its tiles' bounds, so with the same rings a cell is
+// always wanted / kept when any of its tiles is: a loaded building never lacks its stand-in.
+// Known limit: computed from the whole far.json read at startup. For a multi-city world the exporter should write
+// these cells itself (one far_<key>.json each, listed in far.json) and FarCells.fetch load them on demand.
+const FAR_TILES = 2;
+const FAR_PAD = 24; // m past a stand-in's position its module can reach (widest K_lod x scale, + slack)
+export type FarCell = { standIns: Placement[] /* b set */; fillers: Placement[] };
+export function farCells(set: TileSet): { manifest: TileManifest; cells: Map<TileKey, FarCell> } {
+  const tileSize = set.manifest.size;
+  const size = tileSize * FAR_TILES;
+  type Info = TileManifest['tiles'][number];
+  const infos = new Map<TileKey, Info>();
+  const cells = new Map<TileKey, FarCell>();
+  const at = (ix: number, iz: number) => {
+    const key = `${ix}_${iz}`;
+    let info = infos.get(key);
+    if (!info) {
+      infos.set(key, (info = { key, ix, iz, bounds: [ix * size, 0, iz * size, (ix + 1) * size, 0, (iz + 1) * size], instances: 0, tris: 0, hasGlb: false, hasCol: false }));
+      cells.set(key, { standIns: [], fillers: [] });
+    }
+    return info;
+  };
+  const grow = (info: Info, x0: number, z0: number, x1: number, z1: number) => {
+    const b = info.bounds;
+    b[0] = Math.min(b[0], x0);
+    b[2] = Math.min(b[2], z0);
+    b[3] = Math.max(b[3], x1);
+    b[5] = Math.max(b[5], z1);
+  };
+  const add = (info: Info, p: Placement, list: 'standIns' | 'fillers') => {
+    grow(info, p.p[0] - FAR_PAD, p.p[2] - FAR_PAD, p.p[0] + FAR_PAD, p.p[2] + FAR_PAD);
+    info.instances++;
+    cells.get(info.key)![list].push(p);
+  };
+  const cellOf = (v: number) => Math.floor(v / FAR_TILES);
+  for (const t of set.manifest.tiles) {
+    const b = t.bounds;
+    grow(at(cellOf(t.ix), cellOf(t.iz)), b[0], b[2], b[3], b[5]);
+  }
+  set.far.buildings.forEach((B, i) => {
+    if (!B.lod) return;
+    const [ix, iz] = B.tile.split('_').map(Number);
+    add(at(cellOf(ix), cellOf(iz)), { ...B.lod, b: i }, 'standIns');
+  });
+  for (const f of set.far.fillers) add(at(Math.floor(f.p[0] / size), Math.floor(f.p[2] / size)), f, 'fillers');
+  return { manifest: { version: TILE_FORMAT_VERSION, size, base: null, modules: [], tiles: [...infos.values()] }, cells };
+}
+
 // Every kit placement of the city, stand-ins included (all tiles, or city_layout.json without tiles): the same
 // shape the pedestrians' dressingFromLayout() reads.
 export async function mapPlacements(): Promise<{ modules: string[]; instances: Placement[] }> {
   const set = await loadTileSet();
   if (!set) {
-    const r = await fetch(`${import.meta.env.BASE_URL}map/city_layout.json`);
+    const r = await fetch(`${import.meta.env.BASE_URL}${MAP_DIR}city_layout.json`);
     return r.json();
   }
   const instances: Placement[] = [];

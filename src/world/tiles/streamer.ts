@@ -75,7 +75,8 @@ type State<D> = {
   stamp: number; // evaluate() visit
 };
 
-export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, rings: () => Rings) {
+// limits: the per-frame work budget (the far layer's cells take a smaller one beside the tiles').
+export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, rings: () => Rings, limits = { ms: BUDGET_MS, inserts: BUDGET_INSERTS }) {
   const size = manifest.size;
   const gridKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
   const grid = new Map<number, State<D>>();
@@ -310,7 +311,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     ready.length = 0;
     for (const s of active) if (s.data) ready.push(s);
     if (ready.length) ready.sort(byDistance);
-    const deadline = t0 + BUDGET_MS;
+    const deadline = t0 + limits.ms;
     // Colliders under the car can't wait for the budget: all of them first, whatever is ahead in the queue.
     for (const s of ready) {
       if (s.wantC && s.col !== 'live' && dist(s, x, z) < EMERGENCY_PAD) {
@@ -323,7 +324,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
       if (!stepColliders(s, deadline)) break;
     }
     // The tile under the car (only unbuilt after a jump) goes in whole; the rest share the budget.
-    budget.inserts = BUDGET_INSERTS;
+    budget.inserts = limits.inserts;
     for (const s of ready) {
       if (!s.wantR || s.render === 'live') continue;
       if (!stepRender(s, dist(s, x, z) === 0 ? Infinity : deadline, dist(s, x, z) === 0 ? unbudgeted : budget)) break;

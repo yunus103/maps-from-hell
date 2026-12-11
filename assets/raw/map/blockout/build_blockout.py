@@ -14,9 +14,9 @@ import bpy
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import citygen as G  # noqa: E402
-import layout as L  # noqa: E402
 
-OUT = os.path.normpath(os.path.join(HERE, "..", "city.blend"))
+L = G.L  # layout.py, or layout_<MAP_LAYOUT>.py (env MAP_LAYOUT, see citygen.py) -> <MAP_LAYOUT>/<MAP_LAYOUT>.blend
+OUT = os.path.normpath(os.path.join(HERE, "..", *((G.MAP, G.MAP + ".blend") if G.MAP else ("city.blend",))))
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -191,13 +191,14 @@ for base, zb, zt, _ in ex["steps"]:
 
 # ---------- set pieces: railway, bazaar arcade, landmarks, roundabout island ----------
 rail = MB()
-line = G.densify(L.RAIL, 4)
-rail.prism(strip(line, L.RAIL_W / 2, -L.RAIL_W / 2), -1.0, L.RAIL_H, "plinth", bottom=False)
-for c in (-2.2, 2.2):
-    for r in (-0.75, 0.75):
-        rail.prism(strip(line, c + r + 0.05, c + r - 0.05), L.RAIL_H, L.RAIL_H + 0.18, "metal", bottom=False)
-ex_end = line[-1]
-box(rail, ex_end[0] - 3, ex_end[1] - 5, ex_end[0] + 1, ex_end[1] + 5, L.RAIL_H, L.RAIL_H + 1.6, "red")  # buffer stop
+line = G.densify(L.RAIL, 4) if L.RAIL else []
+if line:
+    rail.prism(strip(line, L.RAIL_W / 2, -L.RAIL_W / 2), -1.0, L.RAIL_H, "plinth", bottom=False)
+    for c in (-2.2, 2.2):
+        for r in (-0.75, 0.75):
+            rail.prism(strip(line, c + r + 0.05, c + r - 0.05), L.RAIL_H, L.RAIL_H + 0.18, "metal", bottom=False)
+    ex_end = line[-1]
+    box(rail, ex_end[0] - 3, ex_end[1] - 5, ex_end[0] + 1, ex_end[1] + 5, L.RAIL_H, L.RAIL_H + 1.6, "red")  # buffer stop
 
 arcade = MB()
 for e in city.edges:
@@ -221,30 +222,38 @@ marks = MB()
 LM = {}
 for kind, x, y in L.LANDMARKS:
     LM[kind] = (x, y)
-x, y = LM["mosque"]
-zm = sum(L.NODES[k][2] for k in ("b4", "c4", "c5")) / 3
-box(marks, x - 11, y - 11, x + 11, y + 11, zm - 2.5, zm + 11, "white")
-for k, r in enumerate((9.5, 9.0, 8.0, 6.5, 4.5, 2.0)):
-    cyl(marks, x, y, r, zm + 11 + 1.8 * k, zm + 12.8 + 1.8 * k, "white", 20)
-for sx, sy in ((-12.5, 12.5), (12.5, 12.5)):
-    cyl(marks, x + sx, y + sy, 1.3, zm - 2, zm + 38, "white", 10)
-    cyl(marks, x + sx, y + sy, 0.7, zm + 38, zm + 43, "plinth", 6)
-x, y = LM["clocktower"]
-box(marks, x - 3.5, y - 3.5, x + 3.5, y + 3.5, -1, 26, "kiremit")
-box(marks, x - 4.2, y - 4.2, x + 4.2, y + 4.2, 26, 31, "white")
-cyl(marks, x, y, 4.5, 31, 36, "kiremitCati", 4)
-x, y = LM["planetree"]
-zt = 2.0
-cyl(marks, x, y, 1.5, zt - 1, zt + 9, "ahsap", 10)
-cyl(marks, x, y, 13, zt + 7, zt + 17, "hedge", 12)
-cyl(marks, x, y, 9, zt + 17, zt + 21, "hedge", 12)
-x, y = LM["ferry_terminal"]
-box(marks, x - 8, y - 6, x + 8, y + 6, 0, 6, "white")
+# Set pieces only for the landmark kinds the layout has; MOSQUE_Z / PLANETREE_Z override the original city's heights.
+zm = getattr(L, "MOSQUE_Z", None)
+if zm is None and "mosque" in LM:
+    zm = sum(L.NODES[k][2] for k in ("b4", "c4", "c5")) / 3
+if "mosque" in LM:
+    x, y = LM["mosque"]
+    box(marks, x - 11, y - 11, x + 11, y + 11, zm - 2.5, zm + 11, "white")
+    for k, r in enumerate((9.5, 9.0, 8.0, 6.5, 4.5, 2.0)):
+        cyl(marks, x, y, r, zm + 11 + 1.8 * k, zm + 12.8 + 1.8 * k, "white", 20)
+    for sx, sy in ((-12.5, 12.5), (12.5, 12.5)):
+        cyl(marks, x + sx, y + sy, 1.3, zm - 2, zm + 38, "white", 10)
+        cyl(marks, x + sx, y + sy, 0.7, zm + 38, zm + 43, "plinth", 6)
+if "clocktower" in LM:
+    x, y = LM["clocktower"]
+    box(marks, x - 3.5, y - 3.5, x + 3.5, y + 3.5, -1, 26, "kiremit")
+    box(marks, x - 4.2, y - 4.2, x + 4.2, y + 4.2, 26, 31, "white")
+    cyl(marks, x, y, 4.5, 31, 36, "kiremitCati", 4)
+zt = getattr(L, "PLANETREE_Z", 2.0)
+if "planetree" in LM:
+    x, y = LM["planetree"]
+    cyl(marks, x, y, 1.5, zt - 1, zt + 9, "ahsap", 10)
+    cyl(marks, x, y, 13, zt + 7, zt + 17, "hedge", 12)
+    cyl(marks, x, y, 9, zt + 17, zt + 21, "hedge", 12)
+if "ferry_terminal" in LM:
+    x, y = LM["ferry_terminal"]
+    box(marks, x - 8, y - 6, x + 8, y + 6, 0, 6, "white")
 island = MB()
-cyl(island, 0, 0, L.ISLAND_R, -0.2, 0.3, "curb", 32)
-cyl(island, 0, 0, L.ISLAND_R - 0.6, 0.3, 0.45, "hedge", 32)
-box(island, -1.6, -1.6, 1.6, 1.6, 0.45, 3.0, "plinth")
-cyl(island, 0, 0, 0.9, 3.0, 14.0, "white", 12)
+ix, iy, iz = L.NODES[next(iter(L.NODE_RADIUS))]  # the roundabout node (H at the origin in the original city)
+cyl(island, ix, iy, L.ISLAND_R, iz - 0.2, iz + 0.3, "curb", 32)
+cyl(island, ix, iy, L.ISLAND_R - 0.6, iz + 0.3, iz + 0.45, "hedge", 32)
+box(island, ix - 1.6, iy - 1.6, ix + 1.6, iy + 1.6, iz + 0.45, iz + 3.0, "plinth")
+cyl(island, ix, iy, 0.9, iz + 3.0, iz + 14.0, "white", 12)
 
 ground = MB()
 gpoly = [(-1500, 1500)] + [(G.COAST[0][0], 1500)] + G.COAST + [(G.COAST[-1][0], -1500), (-1500, -1500)]
@@ -256,7 +265,7 @@ o_land = land.obj("city_land", "CITY")
 o_quay = quay.obj("city_quay_wall", "CITY")
 o_piers = piers.obj("city_piers", "CITY")
 o_steps = steps.obj("city_stairs", "CITY")
-o_rail = rail.obj("city_railway", "CITY")
+o_rail = rail.obj("city_railway", "CITY") if rail.f else None  # no railway in some layouts
 o_arc = arcade.obj("city_arcade", "CITY")
 o_marks = marks.obj("city_landmarks", "CITY")
 o_isl = island.obj("city_roundabout_island", "CITY")
@@ -265,7 +274,8 @@ for d, mb in bld.items():
     if mb.f:
         mb.obj(f"BLD_{d}", "CITY")
 for o in (o_road, o_walk, o_land, o_quay, o_piers, o_steps, o_rail, o_arc, o_marks, o_isl):
-    col_copy(o, "COL_" + o.name[5:])
+    if o:
+        col_copy(o, "COL_" + o.name[5:])
 blds = [o for o in COLL["CITY"].objects if o.name.startswith("BLD_")]
 for o in blds:
     col_copy(o, "COL_" + o.name.lower())
@@ -338,12 +348,14 @@ def edge_point(e, t, lat=0.0):
     return (p[0] + nl[0] * lat, p[1] + nl[1] * lat, e.z(s))
 
 
-for i, (a, b, t, side, kind, shop, en, tr) in enumerate(L.PLACES):
+for i, (a, b, t, side, kind, shop, en, tr, *extra) in enumerate(L.PLACES):
     e, t, side = on_edge(a, b, t, side)
     o = empty(f"P_{i}", edge_point(e, t, side * (e.h - 2)), "SINGLE_ARROW", 4)
     o["edge"], o["t"], o["side"], o["kind"] = e.id, round(t, 4), side, kind
     o["shop"] = shop or ""
     o["name_en"], o["name_tr"] = en, tr
+    for k, v in (extra[0] if extra else {}).items():  # optional anchor props (tucked / balcony / kapici)
+        o[k] = v
 
 for i, (a, b, t, kinds, ftue) in enumerate(L.TRAPS):
     e, t, _ = on_edge(a, b, t)

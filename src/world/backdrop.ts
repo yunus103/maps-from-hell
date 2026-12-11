@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData } from './mapData';
+import { MAP_DIR, MAP_ID } from './mapSelect';
 import { lightHooks } from '../lighting';
 import { createSea } from './sea';
 
@@ -29,6 +30,12 @@ const BOATS: { kind: 'sail' | 'fishing'; x: number; z: number; amp: number; peri
   { kind: 'fishing', x: 420, z: -230, amp: 20, period: 120, phase: 4 },
 ];
 const HAZE_BOATS = 0.8;
+// The ferry and boat lines above are laid out for a coast running north–south with the sea to the east (+x). Other
+// maps place that frame on their own coast: origin 200 m inland of the shore, rotated so local +x points out to sea.
+const WATER_FRAME: Record<string, { x: number; z: number; rot: number }> = {
+  old: { x: 0, z: 0, rot: 0 },
+  besiktas: { x: -41, z: -39, rot: -1.2 }, // shore from (-300, 212) to (318, -27), sea to the south-east; +60 m so the inner ferry clears the pier head
+};
 const SEA_DAY = { shallow: 0x2fb8b0, deep: 0x1a5fa6 };
 const NIGHT_DIM = 0.75; // sea and far ribbons lose this much brightness at full night
 
@@ -56,7 +63,7 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
   const base = import.meta.env.BASE_URL;
   const loader = new GLTFLoader();
   const [far, mid, ferry, sail, fishing] = await Promise.all(
-    ['map/skyline.glb', 'map/skyline_mid.glb', 'models/props/ferry.glb', 'models/props/boat_sail.glb', 'models/props/boat_fishing.glb'].map(
+    [`${MAP_DIR}skyline.glb`, `${MAP_DIR}skyline_mid.glb`, 'models/props/ferry.glb', 'models/props/boat_sail.glb', 'models/props/boat_fishing.glb'].map(
       (f) => loader.loadAsync(`${base}${f}`),
     ),
   );
@@ -105,16 +112,21 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
     });
     return new THREE.Mesh(mergeGeometries(parts), boatMat);
   };
+  const frame = WATER_FRAME[MAP_ID] ?? WATER_FRAME.old;
+  const water = new THREE.Group();
+  water.position.set(frame.x, 0, frame.z);
+  water.rotation.y = frame.rot;
+  scene.add(water);
   const ferryMesh = baked(ferry.scene);
   ferryMesh.position.set(FERRY.x, waterY, -FERRY.z);
-  scene.add(ferryMesh);
+  water.add(ferryMesh);
   const ferry2 = new THREE.Mesh(ferryMesh.geometry, boatMat);
-  scene.add(ferry2);
+  water.add(ferry2);
   const sailGeo = baked(sail.scene).geometry;
   const fishingGeo = baked(fishing.scene).geometry;
   const boats = BOATS.map((b) => {
     const o = new THREE.Mesh(b.kind === 'sail' ? sailGeo : fishingGeo, boatMat);
-    scene.add(o);
+    water.add(o);
     return { ...b, o };
   });
   const sunDir = new THREE.Vector3();

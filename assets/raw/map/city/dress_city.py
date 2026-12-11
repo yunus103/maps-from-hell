@@ -7,6 +7,9 @@
 # and the review renders:  blender --background assets/raw/map/city/city_dressed.blend --python \
 #       assets/raw/map/city/render_city.py
 #
+# Other layouts: MAP_LAYOUT=<name> (citygen) dresses assets/raw/map/<name>/<name>.blend into <name>/<name>_dressed.blend;
+# the map's own pieces come from <name>/dress_<name>.py (planner tables, via plan.py) and <name>/landmarks_<name>.py
+# (bespoke meshes, called below). KIT_BLEND (env) points at kit.blend when this checkout has none (git worktrees).
 # What is where in city_dressed.blend:
 #   DRESSING   one collection-instance empty per kit instance (props "tint" 0..1, "d" district). The kit
 #              collections are LINKED from kit/kit.blend (relative path), never copied, so C's later kit
@@ -24,14 +27,17 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KIT_DIR = os.path.normpath(os.path.join(HERE, "..", "kit"))
-KIT_BLEND = os.path.join(KIT_DIR, "kit.blend")
-OUT = os.path.join(HERE, "city_dressed.blend")
+KIT_BLEND = os.environ.get("KIT_BLEND", os.path.join(KIT_DIR, "kit.blend"))
 sys.path.insert(0, HERE)
 sys.path.insert(0, KIT_DIR)
 
 import kit_lib  # noqa: E402
 import plan as PL  # noqa: E402
 import bespoke as BS  # noqa: E402
+
+MAP = PL.G.MAP
+OUT = os.path.join(HERE, "city_dressed.blend") if not MAP else \
+    os.path.normpath(os.path.join(HERE, "..", MAP, f"{MAP}_dressed.blend"))
 
 sc = bpy.context.scene
 
@@ -46,6 +52,12 @@ for c in MODS.values():
             kit_lib.MAT[m.name] = m
 assert {"M_kit", "M_signs", "M_shadow", "M_kit2"} <= set(kit_lib.MAT), kit_lib.MAT.keys()
 print("kit modules linked:", len(MODS))
+if MAP:   # unused linked modules are dropped on save, but the shared kit.glb export needs every map's modules
+    keep = bpy.data.collections.new("KIT_KEEP")
+    sc.collection.children.link(keep)
+    for c in MODS.values():
+        keep.children.link(c)
+    bpy.context.view_layer.layer_collection.children["KIT_KEEP"].exclude = True
 
 # ---------------- plan ----------------
 TRIS = {n: sum(len(p.vertices) - 2 for p in c.objects[0].data.polygons) for n, c in MODS.items()}
@@ -130,7 +142,8 @@ add_obj("city_ground", BS.build_ground())
 add_obj("city_quay_wall", BS.build_quay())
 add_obj("city_piers", BS.build_piers())
 add_obj("city_stairs", BS.build_stairs(ex["steps"]))
-add_obj("city_railway", BS.build_railway())
+if PL.L.RAIL:
+    add_obj("city_railway", BS.build_railway())
 add_obj("city_arcade", BS.build_arcade(city))
 add_obj("city_islands", BS.build_islands(P.islands))
 
@@ -163,6 +176,8 @@ THIN = {
 }
 # Round platforms, landmark-local (radius, segments, top): the drum's kerb / the plane tree ring's lip, as built.
 ROUND = {"monument": (PL.L.ISLAND_R, 32, 1.2), "planetree": (5.4, 24, 0.65)}
+if MAP:   # other layouts: only the hero pieces their plan tables place (the rest is landmarks_<MAP>.py)
+    LMS = {k: v for k, v in LMS.items() if k in PL.LANDMARKS}
 lm_world = {}
 lmc = []
 lmt = []
@@ -192,6 +207,9 @@ for (cx, cy), u, ln, w, z in P.islands:
 for i, (x, y, z, kind) in enumerate(P.towers):
     add_obj(f"sanayi_{kind}_{i}", BS.build_chimney() if kind == "chimney" else BS.build_water_tower(), loc=(x, y, z - 0.5),
             rot=rng.uniform(0, 6.28))
+
+if MAP:   # the map's bespoke pieces: landmarks, walls, set dressing, designer anchors
+    __import__(f"landmarks_{MAP}").dress(globals())
 
 # ---------------- DRESSING: collection instances of the linked kit ----------------
 # DRESSING_LOD holds the K_lod stand-ins of the dressed buildings (same footprint, floors, colour); excluded from
