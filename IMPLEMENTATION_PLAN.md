@@ -48,6 +48,7 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
 - Verify on the session's own dev-server port by driving a real shift, no console errors; tsc alone is not proof. Check perf on the Mobile tier too.
 - All texts in natural spoken street Turkish, no AI clichés. Approved lines are voiced with ElevenLabs, as natural as today's YOLDAŞ voice; report when credits run out.
 - Tripo: check its current features, never assume from memory. The credit budget is fixed in the plan approval; after that, no per-generation asks.
+- Plans, approval requests and reports to the owner are written in Turkish (code, comments and commits stay English).
 - Final report: commit list, screenshots, what is left open.
 
 ## Status

@@ -1,4 +1,6 @@
-// Player settings (audio mix, radio station, grip assist), persisted in localStorage.
+import { readJSON, writeJSON } from './storage';
+
+// Player settings (audio mix, radio station, grip assist), persisted via storage.ts.
 const KEY = 'mfh.settings';
 
 export type Channel = 'music' | 'sfx' | 'voice';
@@ -20,21 +22,13 @@ export const settings = {
 export type GraphicsTier = 'low' | 'medium' | 'high';
 export type FpsCap = 0 | 30 | 60;
 
-try {
-  const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  if (saved) Object.assign(settings, saved, { mute: { ...settings.mute, ...saved.mute } });
-} catch {
-  // No storage (private mode, node sims): defaults.
-}
+const saved = readJSON<Partial<typeof settings> | null>(KEY, null);
+if (saved) Object.assign(settings, saved, { mute: { ...settings.mute, ...saved.mute } });
 
 const listeners: (() => void)[] = [];
 export const onSettingsChange = (f: () => void) => listeners.push(f);
 
 export function saveSettings() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    // Storage full or blocked: the change still applies this session.
-  }
+  writeJSON(KEY, settings);
   for (const f of listeners) f();
 }

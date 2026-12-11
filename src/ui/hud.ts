@@ -81,6 +81,7 @@ type Tone = 'good' | 'bad' | 'info' | 'late';
 type Part = 'status' | 'order' | 'phone' | 'speed' | 'hint' | 'radio';
 const VISIBLE: Record<GamePhase, Part[]> = {
   title: [],
+  city: [],
   board: [],
   update: [],
   shiftEnd: [],

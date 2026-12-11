@@ -9,7 +9,7 @@ const ZONE_RADIUS = 6; // m, same as order zones
 const STOP_SPEED = 1; // m/s
 const STOP_HOLD = 0.8; // s below STOP_SPEED before the repair starts
 const REPAIR_RATE = 12; // hp/s
-const PRICE = 1.5; // ₺/hp (the end-of-shift bill is 2 ₺/hp)
+const PRICE = 0.8; // ₺/hp (the end-of-shift bill is 1 ₺/hp)
 const FULL_HEALTH = 100;
 const LOW_HEALTH_HINT = 40;
 const WRENCH_EVERY = 0.6; // s
@@ -71,6 +71,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
   const lastLine = new Map<L10n[], L10n>();
   const out: HudFx[] = [];
   const view: MechanicView = { name: { en: '', tr: '' }, state: 'stop', health: 0, spent: 0, pricePerPoint: PRICE };
+  const priceOf = (s: ShiftState) => (s.repairFree ? 0 : PRICE);
 
   const speakerOf = (p: Place): Speaker => ({ kind: 'mechanic', label: p.name, pitch: 0.85, rate: 1.1, voiceRank: 1 });
   function say(p: Place, pool: L10n[]) {
@@ -116,8 +117,9 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
       }
       return;
     }
+    const price = priceOf(s);
     const funds = Math.max(0, s.money) + walletBalance(); // shift takings first, then the wallet
-    if (funds < PRICE) {
+    if (funds < price) {
       state = 'broke';
       if (!saidBroke) {
         saidBroke = true;
@@ -126,8 +128,8 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
       return;
     }
     state = 'repairing';
-    const points = Math.min(REPAIR_RATE * dt, FULL_HEALTH - s.health, funds / PRICE);
-    const cost = Math.min(points * PRICE, funds);
+    const points = Math.min(REPAIR_RATE * dt, FULL_HEALTH - s.health, price > 0 ? funds / price : Infinity);
+    const cost = Math.min(points * price, funds);
     shift.repair(points, cost);
     spent += cost;
     wrench -= dt;
@@ -190,6 +192,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
     view.state = state === 'stop' && h >= FULL_HEALTH ? 'full' : state;
     view.health = h;
     view.spent = spent;
+    view.pricePerPoint = priceOf(shift.state);
     return view;
   }
 
