@@ -1,0 +1,55 @@
+# Implementation Plan (from Dec 11 2026)
+
+Source of truth for design: `GAME_DESIGN.md` (D22–D36). This file tracks how the build is run.
+
+## Process
+
+- An orchestrator session splits the work into sub-sessions, one per big job. Each sub-session runs its own subagents with `/multi-agent`.
+- Each sub-session first presents its end-to-end plan **plus every list that affects the game** (lines, cards, vehicles, orders, numbers, names) in one go. The owner reviews once, then the sub-session runs with `/multi-agent --go` and does not ask again.
+- Every finished step is one commit, and its message says what changed, why, and how it was verified.
+- When a sub-session finishes, the orchestrator checks the diff and the verification proof, then merges into `main` (no push).
+- **Waves are gated.** A wave starts only after the previous wave is finished, verified, merged and reported to the owner, and the owner gives the go. Nothing in wave 2 or 3 starts automatically.
+
+## Wave 1 (parallel, one worktree each)
+
+| # | Session | Does | Done when | Owns |
+|---|---|---|---|---|
+| S1 | Shift & economy core | Storage module, economy harshness fix, 12–15 min / 5–6 delivery shift, stars → rank (D32), collections skeleton, vehicle → rank unlock table | A new player earns money in the first 3 shifts, rank screen works, verified by driving a real shift | `shift`, `economy`, `storage` (new), `progression` (new), end screen |
+| S2 | YOLDAŞ v2 & navigation | Mood, 4 lie types, trust, tells, fake-street blocker rework, memory, voice director (approved Dec 3), destination pointer + pause city map (D28); voices its approved lines | 4 lie types and mood shifts seen and heard in one shift | `navigator`, `traps`, `blockers`, `voice`, `lines`, `ui/destPointer` (new), `ui/pauseMap` (new) |
+| S3 | Beşiktaş pilot & scalable routing | Hand-placed Blender layout, tiles, on-demand routing in `roadGraph` (same API), far-layer culling, anchor schema (shop, door, balcony, crowd zone, cutscene spot, fake-street candidate) | Beşiktaş drivable, perf tiers hold; anchor schema committed early and separately | `world/cityMap`, `roadGraph`, `tiles/*`, `tools/map`, `assets/raw/map`, `public/map` |
+
+**Map look checkpoint (S3):** screenshots go to the owner, who reviews when back; the orchestrator also reviews them. The session keeps working on routing and anchors meanwhile.
+
+## Wave 2 (after wave 1 is merged and the owner says go)
+
+| # | Session | Needs | Does |
+|---|---|---|---|
+| S4 | Vehicles (8) | S1 | Final list (name, character, handling, sound, price), check Tripo's current features, Blender finishing (wheels, paint, sockets, LOD, collider), handling tuning, garage hookup |
+| S5 | Cards & builds | S1, S2 | Card list (updates + perks), tags/synergies, rank-unlocked pool, build guide menu, drift tie-in (D34), minimap perk |
+| S6 | Missions | S1, S3 anchors | Procedural order generator, twists, voiced door micro-moments, regular and special mission frameworks, cutscene templates (~5), 2–3 regulars + 3–4 specials for Beşiktaş |
+| S7 | NPCs | S3 anchors | Crowd zones, behaviours, archetypes, voiced barks, Tripo bases + animation |
+
+S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other rebases.
+
+## Wave 3 (after wave 2 is merged and the owner says go)
+
+- S8 FTUE: intro cinematic + learn-by-doing first shift (needs S1, S2, S6 cutscene templates).
+- S9 → S10 → S11: rest of İstanbul → İzmir → Ankara, each with its city content (regulars, specials, city NPCs). Sequential (shared map files).
+- S12: highways, intercity orders, highway traffic.
+- Audio & ambience: radio songs (the owner connects a music CLI when it is time) and city ambience.
+
+## Shared rules for every sub-session brief
+
+- Design source: `GAME_DESIGN.md` D22–D36 and the related sections. Decisions are direction, not hard rules.
+- The single plan approval replaces the global "approve every change" rule. Stop only when: the approved approach fails (report to the orchestrator; it escalates to the owner if the game is affected), spending beyond the approved budget is needed, or an action is destructive or irreversible.
+- Own worktree and branch, one commit per finished step with a descriptive message, never add unrelated files (e.g. the untracked `assets/raw` pile), no push.
+- Shared files (`main.ts`, `types.ts`, `hud.ts`, `screens.ts`, `shift.ts`) get small additive hooks only; new features go into new files.
+- Portable architecture rules in `CLAUDE.md`. Use the storage module once S1 is merged.
+- Verify on the session's own dev-server port by driving a real shift, no console errors; tsc alone is not proof. Check perf on the Mobile tier too.
+- All texts in natural spoken street Turkish, no AI clichés. Approved lines are voiced with ElevenLabs, as natural as today's YOLDAŞ voice; report when credits run out.
+- Tripo: check its current features, never assume from memory. The credit budget is fixed in the plan approval; after that, no per-generation asks.
+- Final report: commit list, screenshots, what is left open.
+
+## Status
+
+- Dec 11 2026: plan approved in outline; S4 moved to wave 2; wave 1 not started yet.
