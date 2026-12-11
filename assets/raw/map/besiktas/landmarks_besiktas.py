@@ -16,7 +16,7 @@ import random
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import kit_lib
 from kit_lib import G
@@ -153,8 +153,10 @@ def load_tripo():
 
 def place(ob, name, loc, yaw, targets):
     ob.name = "lm_" + name
+    # bake the turn into the mesh: a bare rotation_euler on these appended objects never reached the export
+    ob.data.transform(Matrix.Rotation(yaw, 4, "Z"))
     ob.location = loc
-    ob.rotation_euler = (0, 0, yaw)
+    ob.rotation_euler = (0, 0, 0)
     ns["CITY"].objects.link(ob)
     ca, sa = math.cos(yaw), math.sin(yaw)
     W = lambda tx, ty, tz: (loc[0] + tx * ca - ty * sa, loc[1] + tx * sa + ty * ca, loc[2] + tz)
@@ -371,7 +373,7 @@ def iskele(T):
     c = at(Lp + 1.0, 0.0)
     th = T["iskele"].dimensions.z
     place(T["iskele"], "iskele", (c[0], c[1], CH - 0.05), yaw, [(0, 0, th * 0.8), (0, 9, th * 0.9), (0, -9, th * 0.9)])
-    col_box(c, n, 15.0, 4.9, CH - 1.0, CH + th)
+    col_box(c, (-math.sin(yaw), math.cos(yaw)), 15.0, 4.9, CH - 1.0, CH + th)
     # the vapur moored along the head's sea face, bow east
     fy = math.atan2(n[1], n[0])
     fc = at(T1 + 9.6, 8.0)
@@ -486,7 +488,7 @@ def stadium_shell(cx, cy, z0):
     for i in range(seg):
         a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
         n = (math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2), 0)
-        for za, zb, sw in ((z0 - 0.5, z0 + 1.2, "concrete"), (z0 + 1.2, z0 + 5.0, "glassLit"),
+        for za, zb, sw in ((z0 - 0.5, z0 + 1.2, "concrete"), (z0 + 1.2, z0 + 5.0, "black" if i % 2 else "white"),
                            (z0 + 5.0, z0 + 6.0, "black"),
                            (z0 + 6.0, z0 + 14.0, "white"), (z0 + 14.0, z0 + 15.2, "black"),
                            (z0 + 15.2, z0 + 17.0, "white" if i % 2 else "metal_light"),
@@ -506,12 +508,22 @@ def stadium_shell(cx, cy, z0):
             for k_, za, zb, sw in ((0.25, z0 + 7.0, z0 + 13.4, "black"), (0.35, z0 + 7.4, z0 + 13.0, "awn_white")):
                 g.face([P(a0 + 0.012, k_, za), P(a1 - 0.012, k_, za), P(a1 - 0.012, k_, zb), P(a0 + 0.012, k_, zb)], sw, n2,
                        (z0, zt))
+            # a football silhouette on the banner: black octagon ball with a white pentagon patch
+            am = (a0 + a1) / 2
+            for rr, sw, kk in ((2.0, "black", 0.45), (0.8, "white", 0.55)):
+                ns_ = 8 if sw == "black" else 5
+                pts = []
+                for j in range(ns_):
+                    ph = 2 * math.pi * j / ns_
+                    da = rr * math.cos(ph) / (rx + kk)
+                    pts.append(P(am + da, kk, z0 + 10.2 + rr * math.sin(ph)))
+                g.face(pts, sw, n2, (z0, zt))
     # floodlight masts on the apron diagonals
     for a in (0.785, 2.356, 3.927, 5.498):
         mx, my, _ = P(a, 6.0, 0)
-        g.cyl(mx, my, z0, z0 + 40.0, 0.45, 8, "steel", r1=0.3)
+        g.cyl(mx, my, z0, z0 + 46.0, 0.5, 8, "steel", r1=0.3)
         u = (-math.sin(a), math.cos(a))
-        obox(g, (mx - math.cos(a) * 0.6, my - math.sin(a) * 0.6), u, 2.6, 0.5, z0 + 38.5, z0 + 41.5, "lamp")
+        obox(g, (mx - math.cos(a) * 0.6, my - math.sin(a) * 0.6), u, 3.2, 0.5, z0 + 44.0, z0 + 47.5, "lamp")
         col_circle((mx, my), 0.6, z0 - 0.5, z0 + 40.0, 8)
     # gate on the street side (east): turnstile row under a black canopy on posts
     gc, gn = P(0.0, 4.5, 0), (1.0, 0.0)

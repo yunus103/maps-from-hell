@@ -285,7 +285,8 @@ class City:
             items.sort(key=lambda it: it[0])
             self.sorted.append(items)
             flags = []
-            r = max(e.h for e in self.inc[n]) + 1.5
+            pad = getattr(L, "JUNCTION_PAD", 1.5)   # layouts may tighten their junction discs
+            r = max(e.h for e in self.inc[n]) + pad
             for i in range(len(items)):
                 th0, e0, u0 = items[i]
                 th1, e1, u1 = items[(i + 1) % len(items)]
@@ -302,7 +303,7 @@ class City:
                 flags.append(s1 >= 0 and s2 >= 0)
                 if flags[-1]:
                     r = max(r, s1, s2)
-            r = max(min(r + 1.5, 35.0), L.NODE_RADIUS.get(self.names[n], 0.0))
+            r = max(min(r + pad, 35.0), L.NODE_RADIUS.get(self.names[n], 0.0))
             corner.append(flags)
             self.radius.append(r)
         for e in self.edges:

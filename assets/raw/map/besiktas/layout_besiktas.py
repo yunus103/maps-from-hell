@@ -25,6 +25,7 @@ import math
 SIDEWALK = 2.5
 CURB_H = 0.15
 CURB_R = 5.0
+JUNCTION_PAD = 0.5  # tighter junction discs than the original (1.5): less dead cobble at the squares
 WATER_Z = -1.2
 TRAP_COUNT = 20
 WIDTH = {"alley": 8.0, "street": 10.0, "avenue": 12.0}

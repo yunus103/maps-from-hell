@@ -48,11 +48,13 @@ VIEWS = [
     ("vapur", (14, -160, 1.7), (72, -227, 6.0), 55),
     ("saat_kulesi", (-190, -168, 1.7), (-190, -196, 12.0), 62),
     ("stadium_street", (-293, -150, 1.7), (-372, -122, 12.0), 64),
+    ("stadium_approach", (-293, -40, 1.7), (-372, -122, 14.0), 70),
 ]
 # car-size reference boxes (x, y, yaw): the game car is ~4.4 x 1.8 x 1.45 m
 CAR_LEN = math.atan2(-46, 18)
 CARS = {"kartal_close": (4, -50, 0.0), "barbaros_close": (54, -129, 0.1), "iskele_close": (40, -160, CAR_LEN),
-        "vapur": (22, -160, 0.4), "saat_kulesi": (-183, -171, 0.3), "stadium_street": (-299, -135, math.pi / 2)}
+        "vapur": (22, -160, 0.4), "saat_kulesi": (-183, -171, 0.3), "stadium_street": (-299, -135, math.pi / 2),
+        "stadium_approach": (-297, -62, math.pi / 2)}
 
 
 GROUND_OBJS = ("city_road", "city_sidewalk", "city_land", "city_courtyards", "lm_iskele_head", "city_piers")
@@ -71,37 +73,20 @@ def ground(x, y):
 
 
 def car_ref(name):
+    """Size reference: the game's own traffic taxi (public/models/traffic/taxi.glb, ~4.4 m) parked in the view."""
     for o in [o for o in bpy.data.objects if o.name.startswith("REF_car")]:
         bpy.data.objects.remove(o, do_unlink=True)
     if name not in CARS:
         return
     x, y, yaw = CARS[name]
-    z = ground(x, y)
-    mat = bpy.data.materials.new("REF_car_red")
-    mat.diffuse_color = (0.1, 0.3, 0.7, 1)
-    mat.use_nodes = True
-    mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.1, 0.3, 0.7, 1)
-    for nm, (sx, sy, sz, cz) in (("REF_car_body", (4.4, 1.8, 0.8, 0.7)), ("REF_car_cab", (2.3, 1.6, 0.4, 1.3))):
-        bpy.ops.mesh.primitive_cube_add(size=1)
-        o = bpy.context.active_object
-        o.name = nm
-        o.scale = (sx, sy, sz)
-        o.location = (x, y, z + cz)
-        o.rotation_euler = (0, 0, yaw)
-        o.data.materials.append(mat)
-    dark = bpy.data.materials.new("REF_car_dark")
-    dark.diffuse_color = (0.03, 0.03, 0.04, 1)
-    dark.use_nodes = True
-    dark.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.03, 0.03, 0.04, 1)
-    cy_, sy_ = math.cos(yaw), math.sin(yaw)
-    for wx in (-1.4, 1.4):   # wheels, so the size reference reads as a car and not as a placeholder block
-        for wy in (-0.9, 0.9):
-            bpy.ops.mesh.primitive_cylinder_add(radius=0.33, depth=0.25, vertices=12)
-            o = bpy.context.active_object
-            o.name = "REF_car_wheel"
-            o.location = (x + wx * cy_ - wy * sy_, y + wx * sy_ + wy * cy_, z + 0.33)
-            o.rotation_euler = (math.pi / 2, 0, yaw)
-            o.data.materials.append(dark)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "public", "models", "traffic", "taxi.glb"))
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        o.name = "REF_car_" + o.name
+        if o.parent is None:
+            o.location = (x, y, ground(x, y))
+            o.rotation_euler = (0, 0, yaw)
 
 
 def skylines():

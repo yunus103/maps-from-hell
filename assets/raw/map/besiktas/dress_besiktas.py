@@ -44,7 +44,7 @@ STADIUM_Z = 1.0 + 0.15   # the stadium block is levelled to the gate road's foot
 STADIUM_C, STADIUM_R = (-372.0, -122.0), (68.0, 72.0)   # levelled oval: the stadium (125 x 132 m) + apron
 STADIUM_BLEND = 22.0      # metres outside the block over which the ground eases back to the hill
 BARBAROS_YAW = 24.0        # deg: the admiral looks out over the Bosphorus (model front = -y)
-ISKELE_FLIP = True         # the terminal model's door is on its +x face: turned round to face the shore
+ISKELE_FLIP = True        # portal (arches) faces the forecourt, berth side to the sea
 # Dolmabahçe Sarayı silhouette: sea face from A to B, 28 m inland of the quay, 18 m deep (landmarks_besiktas.palace)
 PALACE_LINE = ((-309.7, -274.3), (-103.6, -197.7))
 AKARETLER = ("SS1", "SS2", "SS3", "SS4")          # Süleyman Seba Cd: the stepped row houses
@@ -76,6 +76,42 @@ def patch(plan):
     P.waterfront = lambda self: (coast_reversed(_wf, self), besiktas_props(self))
     _run = P.run_all
     P.run_all = lambda self: road_clear(_run(self))
+    _skin_exposed, _skin = P.skin_exposed, P.skin
+
+    def skin(self, b, k, rich=False):
+        self._skinned = getattr(self, "_skinned", set())
+        self._skinned.add((id(b), k))
+        return _skin(self, b, k, rich)
+    P.skin = skin
+    P.skin_exposed = lambda self: (_skin_exposed(self), skin_open_walls(self))
+
+
+def skin_open_walls(self):
+    """Side walls that look onto open ground (plazas, the promenade, park edges) and not a street: the generic pass
+    only skins walls within ~22 m of a street, which left blank flanks over Beşiktaş's open squares."""
+    boxes = PL.Grid(20.0)
+    for i, b in enumerate(self.bldgs):
+        boxes.add(b["c2"], i)
+
+    def inside_other(q, me):
+        return any(j != me and G.point_in_poly(q, self.bldgs[j]["poly"]) for _, j in boxes.near(q, 30))
+    for i, b in enumerate(self.bldgs):
+        if b["kind"] not in ("street", "bg") or not b["fl"]:
+            continue
+        poly = b["poly"]
+        for k in (1, 3):
+            if (id(b), k) in getattr(self, "_skinned", set()):
+                continue
+            a, c = poly[k], poly[(k + 1) % 4]
+            L_ = math.hypot(c[0] - a[0], c[1] - a[1])
+            if L_ < 4.5:
+                continue
+            u = ((c[0] - a[0]) / L_, (c[1] - a[1]) / L_)
+            out = (u[1], -u[0])
+            mid = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
+            if any(inside_other((mid[0] + out[0] * d, mid[1] + out[1] * d), i) for d in (1.2, 4.0, 8.0)):
+                continue
+            self.skin(b, k)
 
 
 # solid loose props (game colliders) that must never stand inside a road's width (drive QA: oil drums in the road)
