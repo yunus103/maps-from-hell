@@ -227,55 +227,55 @@ EDGES = [
 
 # Trap candidates: (a, b, t, (kind0, kind1), ftue). kinds[0] is used by the FTUE layout.
 TRAPS = [
-    # carsi: the balık pazarı lane, stalls, parking
+    # carsi: the balık pazarı lane, stalls, parking (short grid: its longest lanes)
     ("K1", "K2", 0.5, ("market", "bollards"), True),  # the FTUE lie: the fish-market lane straight up from Köyiçi
-    ("J1", "K2", 0.5, ("market", "parking"), False),
-    ("J1", "J4", 0.5, ("market", "parking"), False),
-    ("J4", "K4", 0.5, ("parking", "market"), False),
-    ("J9", "K3", 0.5, ("market", "mural"), False),
-    ("O1", "J1", 0.5, ("bollards", "parking"), False),
-    ("J3", "J8", 0.5, ("parking", "bollards"), False),
     ("N1", "O2", 0.5, ("parking", "mural"), False),
+    ("O1", "O2", 0.5, ("market", "parking"), False),
+    ("J9", "K3", 0.5, ("market", "mural"), False),
+    ("J4", "K4", 0.5, ("parking", "market"), False),
+    ("KM", "O1", 0.5, ("market", "bollards"), False),
     # Akaretler: stairs between the stepped row houses
     ("C2", "VT1", 0.5, ("stairs", "wall"), True),
-    ("BE", "SS3", 0.5, ("stairs", "mural"), False),
-    ("C3", "AK1", 0.5, ("stairs", "wall"), False),
-    ("AK1", "BE", 0.5, ("parking", "stairs"), False),
+    ("SS1", "N1", 0.5, ("stairs", "parking"), False),
+    ("VT2", "SS4", 0.5, ("stairs", "wall"), False),
     # stadium gate road
     ("G1", "SP1", 0.5, ("bollards", "wall"), True),
+    ("SP1", "SP2", 0.5, ("bollards", "parking"), False),
     # iskele / quay
     ("IS", "Q1", 0.5, ("quay", "bollards"), True),
-    ("Qm", "Q2", 0.5, ("quay", "bollards"), False),
-    ("Qm", "Cm", 0.5, ("bollards", "parking"), False),
+    ("Q1", "C7", 0.5, ("bollards", "parking"), False),
     # Sinanpaşa Camii courtyard
     ("C7", "SE1", 0.5, ("mosque", "bollards"), False),
     # Abbasağa: the park tea garden, stairs, the construction pit on the crest
     ("MY1", "AD1", 0.5, ("teagarden", "wall"), True),  # Abbasağa Parkı
-    ("I3", "UZ1", 0.5, ("stairs", "mural"), False),
-    ("BD3", "BK", 0.5, ("pit", "parking"), False),
-    ("UZ3", "BD3", 0.5, ("stairs", "wall"), False),
-    ("YC1", "HS1", 0.5, ("pit", "stairs"), False),
     ("BD1", "MY2", 0.5, ("mural", "stairs"), False),
-    ("AD1", "AD2", 0.5, ("teagarden", "mural"), False),
-    ("IY2", "BK", 0.5, ("pit", "wall"), False),
-    ("J5", "AD1", 0.5, ("stairs", "mural"), False),
+    ("MY2", "YC1", 0.5, ("pit", "parking"), False),
+    ("YC1", "YC2", 0.5, ("parking", "mural"), False),
+    ("IY2", "YC2", 0.5, ("wall", "parking"), False),
+    ("I6", "IY1", 0.5, ("parking", "pit"), False),
+    ("I3", "I4", 0.5, ("pit", "mural"), False),
+    ("I1", "SN3", 0.5, ("parking", "mural"), False),
+    ("UZ2", "UZ3", 0.5, ("stairs", "wall"), False),
     # west slope (Çatlakçeşme, Nüzhetiye, Muradiye)
-    ("CC1", "CC2", 0.5, ("mural", "stairs"), False),
-    ("CC2", "CC3", 0.5, ("stairs", "wall"), False),
     ("NZ2", "X1", 0.5, ("stairs", "mural"), False),
     ("X1", "X3", 0.5, ("wall", "parking"), False),
     ("NZ3", "X3", 0.5, ("mural", "stairs"), False),
-    ("EA", "N1", 0.5, ("parking", "mural"), False),
+    ("NZ2", "NZ3", 0.5, ("parking", "stairs"), False),
+    ("SN3", "NZ1", 0.5, ("mural", "parking"), False),
+    ("SN2", "SN3", 0.5, ("mural", "stairs"), False),
     # Serencebey side: Yıldız Parkı gate and wall, steep stair alleys
     ("E6", "MV1", 0.5, ("wall", "teagarden"), True),  # Yıldız Parkı gate
     ("MZ2", "E6", 0.5, ("wall", "mural"), False),
-    ("S6", "B6", 0.5, ("wall", "stairs"), False),
-    ("S2", "AS3", 0.5, ("stairs", "mural"), False),
-    ("SC1", "S3", 0.5, ("stairs", "wall"), False),
-    ("HV", "AS2", 0.5, ("stairs", "mural"), False),
-    ("CT", "AS1", 0.5, ("parking", "bollards"), False),
+    ("MZ2", "MV1", 0.5, ("wall", "teagarden"), False),
+    ("MZ1", "MZ2", 0.5, ("teagarden", "parking"), False),
     ("MZ1", "E3", 0.5, ("teagarden", "parking"), False),
-    ("SE2", "HV", 0.5, ("stairs", "wall"), False),
+    ("S6", "B6", 0.5, ("wall", "stairs"), False),
+    ("S2", "S3", 0.5, ("stairs", "wall"), False),
+    ("S2", "AS3", 0.5, ("stairs", "mural"), False),
+    ("AS2", "AS3", 0.5, ("stairs", "mural"), False),
+    ("SC1", "S3", 0.5, ("stairs", "wall"), False),
+    ("SC2", "S6", 0.5, ("stairs", "mural"), False),
+    ("SC2", "B4", 0.5, ("parking", "wall"), False),
 ]
 
 # Places: (a, b, t, side, kind, shop, en, tr[, props]). side +1 = left of a->b travel. props: extra custom props on
