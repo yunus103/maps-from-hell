@@ -1,0 +1,16 @@
+{
+  "_note": "Tripo web-studio models for the Beşiktaş signature spots. Raw GLBs (meshopt original + decoded) live outside git in C:/PROJECTS/maps-from-hell/assets/raw/map/besiktas/tripo/ (decode: node tools/map/meshoptDecode.mjs). Raw models are normalised to ~1 m on their longest side; size_m is the target real size in the game. Position comes from the layout's LM_ marker of the same spot. status: use = goes into the map, alt = kept as an alternative, rejected = not used.",
+  "models": [
+    { "spot": "kartal", "file": "kartal_foto_55cd7dae.glb", "task": "55cd7dae-c5b7-4be2-b1fe-d16c183d16db", "source": "image (Wikimedia Commons photo of the real statue)", "status": "use", "size_m": { "height": 7.5 }, "marker": "LM_kartal", "notes": "real statue = steel-fin eagle on a big rock; add the rock + low stone ring and pool edge in Blender; tint toward brushed steel, keep painterly" },
+    { "spot": "kartal", "file": "kartal_6379eff0.glb", "task": "6379eff0-6eb3-4a87-bf9c-7fe24e9baf18", "source": "text", "status": "alt", "size_m": { "height": 9 }, "notes": "generic bronze eagle on a column; fallback if the photo version reads badly in game" },
+    { "spot": "vapur", "file": "vapur_d713fff4.glb", "task": "d713fff4-c1a8-461d-bf12-ec88ffbba614", "source": "text", "status": "use", "size_m": { "length": 70 }, "marker": "LM_ferry", "notes": "docks at the iskele pier, also usable on the existing ferry loop in backdrop.ts" },
+    { "spot": "barbaros", "file": "barbaros_e6b0fa94.glb", "task": "e6b0fa94-a820-43b7-961c-b1af32558a55", "source": "text", "status": "use", "size_m": { "height": 9 }, "marker": "LM_barbaros" },
+    { "spot": "iskele", "file": "iskele_fa2c4266.glb", "task": "fa2c4266-c8d0-4327-a9be-584e0b0fed88", "source": "text (describes the real Ottoman-revival terminal)", "status": "use", "size_m": { "width": 30 }, "marker": "LM_ferry_terminal" },
+    { "spot": "iskele", "file": "iskele_a281e599.glb", "task": "a281e599-603f-412d-8bd0-21cb74cf89be", "source": "text", "status": "alt", "size_m": { "width": 24 }, "notes": "generic wooden pier hall; good as a small second pier kiosk" },
+    { "spot": "iskele", "file": "iskele_foto_0edad803.glb", "task": "0edad803-db95-4fd3-af8f-dee9c198e0e7", "source": "image", "status": "rejected", "notes": "photo-scan mush" },
+    { "spot": "stadium", "file": "stadyum_5d2df86a.glb", "task": "5d2df86a-700a-4ec5-8a5a-6e9f68648915", "source": "text", "status": "use", "size_m": { "length": 230 }, "marker": "LM_stadium", "notes": "neutral, no logos; very large: needs its own LOD/far stand-in and a simple box collider" },
+    { "spot": "stadium", "file": "stadyum_foto_45ae3462.glb", "task": "45ae3462-82b4-4435-b987-4d485bb1ab63", "source": "image", "status": "rejected", "notes": "photo-scan mush" },
+    { "spot": "saat_kulesi", "file": "saatkulesi_2aeff3c6.glb", "task": "2aeff3c6-0310-4e9e-ae24-82c4e47822fe", "source": "text", "status": "use", "size_m": { "height": 27 }, "marker": "LM_palace", "notes": "Dolmabahçe clock tower near the palace wall on the coast road" }
+  ],
+  "credits": { "approved_cap": 650, "spent": 600 }
+}
