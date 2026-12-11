@@ -101,6 +101,8 @@ const DRIVING_SPEED = 2; // m/s: mood cools only while actually driving
 const SIGH_AFTER = 3;
 // The next command waits for YOLDAŞ's previous line to finish, unless the intersection is already close.
 const QUIET_AFTER_LINE = 2;
+// The excuse often queues behind the pickup line (critical); valid() already drops it once the junction is passed.
+const DETOUR_WHY_TTL = 8; // s
 const QUIET_AFTER_FAKE_HIT = 2.5;
 const URGENT_DIST = 15;
 const PASSED_PLACE = 6; // m past the destination before "arrive" becomes "U-turn"
@@ -717,7 +719,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     const valid = () => cmd === c;
     voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid });
     if (cmd.memLine) voice.say(cmd.memLine, { priority: 'react', valid });
-    if (cmd.pub.detour) voice.say('detour_why', { priority: 'react', valid });
+    if (cmd.pub.detour) voice.say('detour_why', { priority: 'react', valid, ttl: DETOUR_WHY_TTL });
     quiet = QUIET_AFTER_LINE;
     if (cmd.glitch) glitchTime = 0;
   }
