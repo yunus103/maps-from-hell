@@ -106,6 +106,8 @@ const DETOUR_WHY_TTL = 8; // s
 const QUIET_AFTER_FAKE_HIT = 2.5;
 // Must-hear punchlines (crash, spite, wrong door) wait for the slot at most this long, then they are out of context.
 const PUNCHLINE_FRESH = 8; // s
+// A stalled frame (tab switch) must not age waiting punchlines past PUNCHLINE_FRESH in one step.
+const MAX_CLOCK_STEP = 0.25; // s
 const URGENT_DIST = 15;
 const PASSED_PLACE = 6; // m past the destination before "arrive" becomes "U-turn"
 const ETA_MIN_SPEED = 2; // m/s: a crawling car still counts as approaching the junction (voice chatter hold)
@@ -941,7 +943,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     update(dt, car) {
       events = carry;
       carry = [];
-      clock += dt;
+      clock += Math.min(dt, MAX_CLOCK_STEP);
       quiet -= dt;
       fakeQuiet -= dt;
       fakeCooldown -= dt;
