@@ -1,10 +1,18 @@
 # Pure-Python geometry for the blockout: edge centrelines with road profiles, junction radii and polygons,
 # city blocks (planar faces of the street graph), sidewalks, building lots. No bpy here; build_blockout.py
 # turns the results into Blender objects. Blender coordinates (X east, Y north, Z up).
+import importlib
 import math
+import os
 import random
+import sys
 
-import layout as L
+# MAP_LAYOUT=<name> (env) builds assets/raw/map/<name>/layout_<name>.py instead of layout.py (the original city).
+MAP = os.environ.get("MAP_LAYOUT")
+if MAP:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", MAP))
+L = importlib.import_module(f"layout_{MAP}" if MAP else "layout")
+KEEP_OUT = getattr(L, "KEEP_OUT", [])  # optional polygons kept free of buildings (parks, palace grounds, stadium)
 
 SAMPLE = 2.5  # geometry / exported polyline spacing, m
 
@@ -255,7 +263,7 @@ class City:
             self.inc[e.b].append(e)
         self.warnings = []
         for n, inc in enumerate(self.inc):
-            if len(inc) >= 5 and self.names[n] != "H":
+            if len(inc) >= 5 and self.names[n] not in L.NODE_RADIUS:
                 self.warnings.append(f"{self.names[n]} has {len(inc)} streets: the game drives it as a roundabout")
         self._junctions()
         for e in self.edges:
@@ -514,14 +522,15 @@ class Lots:
     def ok(self, pts, foot, outer):
         for p in pts:
             if outer:
-                if point_in_poly(p, self.network) or in_water(p) or dist_to_polyline(p, L.RAIL) < L.RAIL_W / 2 + 1.5:
+                if (point_in_poly(p, self.network) or in_water(p) or dist_to_polyline(p, L.RAIL) < L.RAIL_W / 2 + 1.5
+                        or any(point_in_poly(p, k) for k in KEEP_OUT)):
                     return False
             elif not point_in_poly(p, foot):
                 return False
         return True
 
     def gap(self, c):
-        return any(math.hypot(c[0] - gx, c[1] - gy) < gr for gx, gy, gr in L.GAPS)
+        return any(math.hypot(c[0] - gx, c[1] - gy) < gr for gx, gy, gr in L.GAPS) or any(point_in_poly(c, k) for k in KEEP_OUT)
 
     def build(self, foot, outer):
         groups = split_runs(foot)
@@ -645,6 +654,8 @@ def land_plate(ring):
 
 def rail_lots(rng):
     # A row of buildings past the railway: the city goes on.
+    if not L.RAIL:
+        return []
     line = densify(L.RAIL, 2.0)
     out = []
     s, total = 0.0, run_len([(*p, 0) for p in line])
@@ -679,7 +690,7 @@ def filler(network, land, rng):
             margin = L.LOTS[d][1] + 3  # packs against the edge row; deeper rows may overlap
             if any(not point_in_poly(p, land2) or in_water(p) or point_in_poly(p, network)
                    or dist_to_polyline(p, L.RAIL) < L.RAIL_W / 2 + 3 or dist_to_polyline(p, net_line) < margin
-                   or dist_to_polyline(p, COAST) < 30
+                   or dist_to_polyline(p, COAST) < 30 or any(point_in_poly(p, k) for k in KEEP_OUT)
                    for p in corners):
                 continue
             k = rng.choice((1, 2, 2, 3))
