@@ -8,6 +8,12 @@ import { buildSettingsPanel } from './settingsPanel';
 import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
+import { readText } from '../storage';
+import type { CityId } from '../game/cities';
+import { career, rookieTimeMul } from '../game/progression';
+import { FTUE_PAY } from '../game/shift';
+import { createCityPicker } from './cityPicker';
+import { buildRankPanel } from './rankPanel';
 
 const ICON = 'ui/icons/';
 // Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
@@ -27,15 +33,18 @@ const GS = {
   wallet: { en: 'Wallet', tr: 'Cüzdan' },
   row_wallet: { en: 'Wallet now', tr: 'Cüzdanda' },
   row_forgiven: { en: 'Usta waived the rest', tr: 'Usta kalanı sildi' },
+  row_repair_free: { en: "Repairs: first shift's on the company", tr: 'Tamir: ilk mesai şirketten' },
+  row_repair_capped: { en: 'Repair deduction (capped)', tr: 'Tamir kesintisi (tavana takıldı)' },
+  rank: { en: 'Rank: {rank} · {points}/{next} ★', tr: 'Rütbe: {rank} · {points}/{next} ★' },
+  rank_max: { en: 'Rank: {rank} · {points} ★', tr: 'Rütbe: {rank} · {points} ★' },
+  signing: { en: 'Signing bonus: {pay} in your wallet', tr: 'İşe giriş avansı: {pay} cüzdanda' },
+  slack: { en: 'Intern slack: +{n}% time', tr: 'Stajyere tolerans: +%{n} süre' },
+  slack_rookie: { en: 'Rookie slack: +{n}% time', tr: 'Çaylağa tolerans: +%{n} süre' },
 } satisfies Record<string, L10n>;
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
 function readRecord(key: 'mfh.best' | 'mfh.bestDrift'): number {
-  try {
-    return Number(localStorage.getItem(key)) || 0;
-  } catch {
-    return 0;
-  }
+  return Number(readText(key)) || 0;
 }
 
 // Drift points with a thousands separator ("12,345" / "12.345").
@@ -54,6 +63,7 @@ export type ScreenExtras = {
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
   openGarage(tab: GarageTab): void;
   pauseMap?: { mount(parent: HTMLElement): void }; // absent without a road graph
+  pickCity(id: CityId): void;
 };
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
@@ -66,6 +76,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   let hired = false;
   let locked = false; // one action per built screen, so a double click/keypress can't pick twice
   let builtAt = 0;
+  const cityPicker = createCityPicker({ button, act, pick: extras.pickCity, back: actions.quitToTitle });
 
   function act(f: () => void) {
     if (locked || performance.now() - builtAt < INPUT_GRACE_MS) return;
@@ -142,6 +153,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', 'best-label', b, tx(S.best_drift));
       el('span', 'best-val num', b, pts(bestDrift));
     }
+    const cr = career();
+    el('p', 'rank-line', col, tx(cr.next ? GS.rank : GS.rank_max, {
+      rank: tx(cr.rank.name), points: cr.points, next: cr.next?.points ?? 0,
+    }));
+    if (hired) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(FTUE_PAY) }));
     el('p', 'controls', col, tx(S.controls));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
@@ -257,6 +273,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(S.board_title));
     el('p', 'scr-sub', ht, tx(S.board_sub));
+    const slack = rookieTimeMul();
+    if (slack > 1 && s.daily === null) el('span', 'board-tag', ht, tx(career().rank.index === 0 ? GS.slack : GS.slack_rookie, { n: Math.round((slack - 1) * 100) }));
     const meta = el('div', 'head-meta num', head);
     el('span', '', meta, s.clockText);
     el('span', '', meta, money(s.money));
@@ -402,7 +420,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
-    row(tx(S.row_repair), `−${money(sum.repairBill)}`, sum.repairBill > 0 ? 'neg' : '');
+    if (sum.repairFree) row(tx(GS.row_repair_free), money(0), 'record');
+    else row(tx(sum.repairCapped ? GS.row_repair_capped : S.row_repair), `−${money(sum.repairBill)}`, sum.repairBill > 0 ? 'neg' : '');
     // Repairs can outrun the takings: show the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
@@ -423,6 +442,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_dodged), String(sum.liesDodged), 'muted');
     row(tx(S.row_followed), String(sum.liesFollowed), 'muted');
     if (sum.pedsHit > 0) row(tx(S.row_peds), String(sum.pedsHit), 'muted');
+    if (sum.progress) buildRankPanel(slip, sum.progress);
     el('p', 'slip-foot', slip, tx(S.slip_footer));
 
     if (sum.reason !== 'time') {
@@ -476,6 +496,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     switch (s.phase) {
       case 'title':
         buildTitle();
+        break;
+      case 'city':
+        cityPicker.build(layer, relang);
         break;
       case 'board':
         buildBoard(s);
@@ -539,6 +562,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         else if (lower === 'd' && !(extras.dailyStatus().played && !extras.dailyStatus().summary)) act(extras.startDaily);
         else if (lower === 'l') toggleLang();
         else handled = false;
+        break;
+      case 'city':
+        handled = cityPicker.key(k);
         break;
       case 'board':
         if (n >= 0 && n < s.offers.length) act(() => actions.pickOffer(n));

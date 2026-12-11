@@ -63,7 +63,7 @@ const params = new URLSearchParams(location.search);
 const DEV = params.has('dev');
 const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
-const CLOCK_PHASES: GamePhase[] = ['ftue', 'board', 'driving', 'update', 'continue'];
+const CLOCK_PHASES: GamePhase[] = ['ftue', 'city', 'board', 'driving', 'update', 'continue'];
 const NO_CITY_EVENTS: CityEvent[] = [];
 const FREE_CLOCK = 0.5; // free drive's traffic density: midday, outside both rush hours
 const CRASH_LINE_COOLDOWN = 8; // s; also starts on a fake-road hit, which has its own line
@@ -346,6 +346,7 @@ function createGame(graph: WorldGraph) {
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() })),
     openGarage: (tab) => garage.open(tab),
+    pickCity: (id) => shift.pickCity(id),
     startDaily: () => {
       voice.stop();
       nav.reset();
@@ -537,7 +538,7 @@ function musicFor(phase: GamePhase) {
 
 function onPhase(phase: GamePhase) {
   setAudioPaused(!DRIVE_PHASES.includes(phase));
-  if (phase === 'title' || phase === 'shiftEnd' || phase === 'board') setPassengerSeated(car.model, null);
+  if (phase === 'title' || phase === 'shiftEnd' || phase === 'city' || phase === 'board') setPassengerSeated(car.model, null);
   musicFor(phase);
   // Voice keeps talking over menus (board/update/end lines); only the pause screen silences it.
   game!.voice.setPaused(phase === 'paused');

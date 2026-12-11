@@ -588,6 +588,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       return;
     }
     events.push({ type: 'decision', outcome, node: n, detour });
+    if (c.kind === 'detour' || c.kind === 'spite') {
+      if (outcome === 'followTruth' || outcome === 'followLie') events.push({ type: 'lieExposed', kind: c.kind, caught: false });
+      else if (outcome === 'ignoreTruth' || outcome === 'dodgeLie') events.push({ type: 'lieExposed', kind: c.kind, caught: true });
+    }
     const m = mood.level();
     if (detour && outcome === 'ignoreTruth') {
       if (rnd() < DETOUR_SKIP_LINE_CHANCE) react(m <= 1 ? 'detour_skip_calm' : 'detour_skip_angry');
@@ -951,7 +955,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       checkAd(car);
       if (door?.decoy && hyp(car.x - door.decoy.x, car.z - door.decoy.z) < DOOR_REACH) {
         door.decoy = null;
-        events.push({ type: 'wrongDoor' });
+        events.push({ type: 'wrongDoor' }, { type: 'lieExposed', kind: 'door', caught: false });
         react('door_wrong');
         needResolve = true;
       }
@@ -997,7 +1001,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     },
     // Safe after setTarget(null): mood still applies, and a cancel never says door_caught.
     orderResult(r) {
-      if (door?.decoy && r !== 'cancelled') react('door_caught');
+      if (door?.decoy && r !== 'cancelled') {
+        react('door_caught');
+        carry.push({ type: 'lieExposed', kind: 'door', caught: true });
+      }
       door = null;
       leg = 'none';
       if (r === 'onTime') feel('onTime');

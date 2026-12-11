@@ -1,14 +1,11 @@
 import type { L10n, Lang } from './types';
+import { readText, writeText } from '../storage';
 
 const KEY = 'mfh.lang';
 
 function initial(): Lang {
-  try {
-    const saved = localStorage.getItem(KEY);
-    if (saved === 'en' || saved === 'tr') return saved;
-  } catch {
-    // Storage blocked: fall back to the browser language.
-  }
+  const saved = readText(KEY);
+  if (saved === 'en' || saved === 'tr') return saved;
   return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
 }
 
@@ -19,11 +16,7 @@ export const getLang = (): Lang => lang;
 
 export function setLang(l: Lang) {
   lang = l;
-  try {
-    localStorage.setItem(KEY, l);
-  } catch {
-    // Not persisted this session.
-  }
+  writeText(KEY, l);
   for (const f of listeners) f(l);
 }
 

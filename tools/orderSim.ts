@@ -6,7 +6,7 @@ import { BASE_MODIFIERS } from '../src/game/types';
 import { carPos, legSeconds, makeOffers, routeLeg } from '../src/game/orders';
 import { seededRandom } from '../src/game/shift';
 
-const SHIFT_SECONDS = 480;
+const SHIFT_SECONDS = 780;
 const STOP_AND_HOLD = 6; // s per order: stopping in two zones plus the result hold
 const DRIVER_SPEED_MUL = 1.15; // a decent driver beats the budget's average speed a bit
 
@@ -45,6 +45,7 @@ export async function run() {
   const rand = seededRandom(7);
   const rows: { kind: string; len: number; t: number; fare: number; tip: number }[] = [];
   let dupShops = 0;
+  let shortBoards = 0;
   let shifts = 0;
   let ordersTotal = 0;
   for (let s = 1; s <= 20; s++) {
@@ -56,6 +57,7 @@ export async function run() {
       const offers = makeOffers(graph, pos, rand, BASE_MODIFIERS);
       const ids = offers.map((o) => o.pickup.id);
       if (new Set(ids).size < ids.length) dupShops++;
+      if (offers.length < 3) shortBoards++;
       for (const o of offers) rows.push({ kind: o.package, len: o.routeLength, t: o.expectedTime, fare: o.baseFare, tip: o.tipMax });
       const o = offers[Math.floor(rand() * offers.length)];
       const a = routeLeg(graph, pos, o.pickup);
@@ -73,5 +75,5 @@ export async function run() {
     const min = Math.min(...rs.map((r) => r.t)).toFixed(0);
     console.log(`${k.padEnd(9)} n=${rs.length} len=${avg((r) => r.len)}m t=${avg((r) => r.t)}s (min ${min}) fare=${avg((r) => r.fare)} tip=${avg((r) => r.tip)}`);
   }
-  console.log('boards with a duplicate pickup:', dupShops, ' orders per 8-min shift:', (ordersTotal / shifts).toFixed(1));
+  console.log('boards with a duplicate pickup:', dupShops, ' boards with < 3 offers:', shortBoards, ' orders per 13-min shift:', (ordersTotal / shifts).toFixed(1));
 }

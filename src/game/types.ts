@@ -4,6 +4,8 @@ import type { YoldasLineId } from './yoldasLines';
 
 export type Lang = 'en' | 'tr';
 export type L10n = { en: string; tr: string };
+import type { CityId } from './cities';
+import type { ShiftProgress } from './progression';
 
 // ---------- Road network (world) ----------
 
@@ -292,7 +294,8 @@ export type NavEvent =
   | { type: 'mood'; level: YoldasMood; prev: YoldasMood } // YOLDAŞ mood level changed
   | { type: 'lie'; kind: LieKind; node: NodeId } // a lie was told (node -1 for wrong door)
   | { type: 'wrongDoor' } // the car reached the wrong-door decoy; routing now goes to the real place
-  | { type: 'insider'; node: NodeId }; // a happy YOLDAŞ gave a guaranteed-true insider call
+  | { type: 'insider'; node: NodeId } // a happy YOLDAŞ gave a guaranteed-true insider call
+  | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
 export interface Navigator {
   setTarget(place: Place | null, kind: TargetKind | null): void; // issues a fresh command
@@ -450,7 +453,7 @@ export interface UpdateDef {
   oneOrder?: boolean; // expires when the next order is resolved (delivered or cancelled)
 }
 
-export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'free';
+export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'free' | 'city';
 export type EndReason = 'time' | 'fired' | 'towed';
 
 export interface ShiftSummary {
@@ -468,14 +471,14 @@ export interface ShiftSummary {
   trusted: number; // followTruth count
   liesDodged: number;
   liesFollowed: number;
-  best: number; // all-time best total (localStorage)
+  best: number; // all-time best total (storage)
   driftScore: number; // banked drift points this shift
   bestChain: number; // longest drift chain multiplier
   driftCash: number; // ₺ earned from drift points
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
-  bestDrift: number; // all-time best drift score (localStorage)
+  bestDrift: number; // all-time best drift score (storage)
   unfinished: { item: ItemDef; phase: 'toPickup' | 'toDropoff' } | null; // order still running when the shift ended
   daily?: number; // Daily Route number when this was a daily run
   rating: number; // courier rating at the end of the shift (0..5)
@@ -483,6 +486,11 @@ export interface ShiftSummary {
   // by older builds.
   wallet?: number;
   forgiven?: number;
+  progress?: ShiftProgress;
+  repairFree?: boolean;
+  repairCapped?: boolean;
+  city?: CityId;
+  stars?: number;
 }
 
 export interface DailyStatus {
@@ -494,6 +502,7 @@ export interface DailyStatus {
 export interface ShiftState {
   phase: GamePhase;
   pausedFrom: GamePhase | null;
+  city: CityId;
   clock01: number; // 0 = 09:00, 1 = 19:00
   clockText: string; // "14:35"
   money: number;
@@ -511,6 +520,7 @@ export interface ShiftState {
   unranked: boolean;
   pendingEnd: EndReason | null; // set while phase === 'continue'
   daily: number | null; // Daily Route number of the running shift, null for a regular shift
+  repairFree: boolean; // first career shift: the mechanic and the end-of-shift bill are free
 }
 
 export type ShiftEvent =
@@ -535,7 +545,8 @@ export type ShiftEvent =
 export interface Shift {
   readonly state: ShiftState;
   startFtue(): void; // phase 'ftue'
-  startShift(): void; // full reset, phase 'board'
+  startShift(): void; // full reset, phase 'city' (no run yet)
+  pickCity(id: CityId): void; // phase 'city' only, open cities only: remembers the city, starts the run, → board
   startFree(): void; // phase 'free'
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;

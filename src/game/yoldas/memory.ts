@@ -1,4 +1,5 @@
 import type { EndReason, LineId, YoldasMood } from '../types';
+import { readJSON, writeJSON } from '../../storage';
 
 // Light cross-shift memory: what YOLDAŞ remembers about the driver between shifts.
 export interface YoldasMemory {
@@ -16,23 +17,9 @@ const HABIT = 4; // lies followed/dodged in the last shift before YOLDAŞ calls 
 
 const fresh = (): YoldasMemory => ({ shifts: 0, lastEndLevel: 0, lastEnd: null, liesFollowed: 0, liesDodged: 0, lastShiftFollowed: 0, lastShiftDodged: 0 });
 
-// Moves to S1's storage module once that is merged.
-export function loadMemory(): YoldasMemory {
-  try {
-    const raw = globalThis.localStorage?.getItem(KEY);
-    return raw ? { ...fresh(), ...(JSON.parse(raw) as Partial<YoldasMemory>) } : fresh();
-  } catch {
-    return fresh();
-  }
-}
+export const loadMemory = (): YoldasMemory => ({ ...fresh(), ...readJSON<Partial<YoldasMemory>>(KEY, {}) });
 
-export function saveMemory(m: YoldasMemory) {
-  try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(m));
-  } catch {
-    // no storage (node sims, private mode): memory lasts for this session only
-  }
-}
+export const saveMemory = (m: YoldasMemory) => writeJSON(KEY, m);
 
 // The one line said at the first pickup of a shift, null on the very first shift.
 export function crossShiftLine(m: YoldasMemory): LineId | null {

@@ -6,6 +6,7 @@ import { modelParams } from './carModel';
 import { audioParams } from './audio';
 import { lightParams } from './lighting';
 import { postParams } from './post';
+import { readJSON, writeJSON } from './storage';
 
 const STORAGE_KEY = 'mfh.tuning.v7';
 
@@ -35,20 +36,11 @@ function assign(data: unknown) {
 }
 
 function save() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sections));
-  } catch {
-    // Storage blocked (private mode etc.); tuning still works for this session.
-  }
+  writeJSON(STORAGE_KEY, sections);
 }
 
 function loadSaved() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) assign(JSON.parse(raw));
-  } catch {
-    // Corrupt or blocked storage: keep defaults.
-  }
+  assign(readJSON<unknown>(STORAGE_KEY, null));
 }
 
 export function createTuning(onChange: () => void): GUI {
