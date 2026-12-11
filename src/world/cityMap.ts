@@ -19,7 +19,7 @@ import { createLampPools } from './lampPools';
 import { createBackdrop } from './backdrop';
 import { CityBatch } from './tiles/batchPool';
 import { createStreamer, type Rings, type StreamHost, type Streamer } from './tiles/streamer';
-import { loadTileSet, tileFileUrl, tileUrl, type TileSet } from './tiles/tileData';
+import { farCells, loadTileSet, tileFileUrl, tileUrl, type FarCell, type TileSet } from './tiles/tileData';
 import type { Placement, Tile, TileKey } from './tiles/tileTypes';
 
 // The Blender city (tools/map/export_city.py). Streamed when public/map/tiles exists (tiles/tileTypes.ts: 128 m
@@ -486,7 +486,9 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       B.box.copy(B.bounds).expandByScalar(LOD_VIEW_PAD);
       B.slack = 0;
       B.members.push(e);
-      if (!standIn && B.tile !== tile) {
+      // A stand-in's tile (a far-layer cell) lists its building too, so unloading the cell takes it out of members.
+      if (standIn) tile.buildings.add(b);
+      else if (B.tile !== tile) {
         B.tile = tile;
         tile.buildings.add(b);
       }
@@ -863,6 +865,7 @@ const RING_LEAD = 40;
 const RING_KEEP = 96;
 const RING_AHEAD = 3;
 const RING_SMALL = 80;
+const FAR_BUDGET = { ms: 1, inserts: 600 }; // per frame for far-layer cells
 // Collider ring: COL_RING m around the car plus a capsule COL_AHEAD s along its velocity; COL_KEEP hysteresis.
 const COL_RING = 48;
 const COL_AHEAD = 2.5;
@@ -874,6 +877,7 @@ const QUERY_DT = 1e-9;
 type TileData = { tile: Tile; glb: THREE.Object3D | null; col: THREE.Object3D | null };
 
 let streamer: Streamer | null = null;
+let farStreamer: Streamer | null = null; // the far layer's cells (tileData.ts farCells)
 let physics: RAPIER.World | null = null;
 let lastStream = 0; // performance.now() of the last stream update
 const focus = { x: 0, z: 0, vx: 0, vz: 0, at: -Infinity };
@@ -881,8 +885,13 @@ const focus = { x: 0, z: 0, vx: 0, vz: 0, at: -Infinity };
 const pin = { x: 0, z: 0, on: false };
 
 function streamAt(x: number, z: number, vx: number, vz: number) {
-  if (pin.on) streamer!.update(pin.x, pin.z, 0, 0);
-  else streamer!.update(x, z, vx, vz);
+  if (pin.on) {
+    streamer!.update(pin.x, pin.z, 0, 0);
+    farStreamer!.update(pin.x, pin.z, 0, 0);
+  } else {
+    streamer!.update(x, z, vx, vz);
+    farStreamer!.update(x, z, vx, vz);
+  }
   lastStream = performance.now();
 }
 
@@ -933,7 +942,7 @@ export const cityStream = {
   async placeAt(x: number, z: number): Promise<void> {
     if (!streamer) return;
     Object.assign(pin, { x, z, on: true });
-    await streamer.prime(x, z);
+    await Promise.all([streamer.prime(x, z), farStreamer!.prime(x, z)]);
     refreshQueries();
   },
   // Old names, until main.ts / debug.ts move to placeNow / placeAt.
@@ -986,9 +995,9 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     }
   };
 
-  // The streamed city (public/map/tiles): base.glb (the ground and anything too big to tile) and the far layer's
-  // stand-ins (buildings' and map-edge fillers) for the whole city, permanent; tiles around the car stream in and out
-  // through the streamer. A building's parts all sit in the tile of its centre (FarLayer.buildings[b].tile). Blocks until both spawns' rings are in (the loading screen).
+  // The streamed city (public/map/tiles): base.glb (the ground and anything too big to tile), permanent; tiles around
+  // the car stream in and out through the streamer, and the far layer's stand-ins (buildings' and map-edge fillers)
+  // in coarser cells through a second one, on wider rings: past the fog, but the batches don't hold the whole world. A building's parts all sit in the tile of its centre (FarLayer.buildings[b].tile). Blocks until both spawns' rings are in (the loading screen).
   async function streamCity(set: TileSet) {
     const { manifest, far } = set;
     const names = manifest.modules;
@@ -998,12 +1007,9 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     };
     const kit: KitInfo = { names, module, cutout, hasLod, hasMid: midOf(placements(), names, hasLod) };
     const render = createRender(scene, mats, far.buildings.map((b) => newBuilding(b.c)), kit, true);
-    const farTile = render.tile();
-    const lods = far.buildings.flatMap((b, i) => (b.lod ? [{ ...b.lod, b: i }] : []));
-    drain(render.place(farTile, lods, () => 'standIn'));
-    drain(render.place(farTile, far.fillers, () => 'part')); // no building: always drawn, like the monolithic city's
-    if (manifest.base) drain(render.bespoke(farTile, (await loader.loadAsync(tileFileUrl(manifest.base))).scene));
-    render.show(farTile);
+    const baseTile = render.tile();
+    if (manifest.base) drain(render.bespoke(baseTile, (await loader.loadAsync(tileFileUrl(manifest.base))).scene));
+    render.show(baseTile);
     addLamps(names, placements());
 
     const rtiles = new Map<TileKey, RTile>();
@@ -1048,18 +1054,47 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       return !!lod && lod.m === inst.m && lod.p[0] === inst.p[0] && lod.p[1] === inst.p[1] && lod.p[2] === inst.p[2];
     };
     const small = new URLSearchParams(location.search).get('ring') === 'small';
+    const fogRing = () => ((scene.fog as THREE.Fog | null)?.far ?? 340) + BUILDING_PAST_FOG + RING_LEAD;
     const rings = (): Rings => {
-      const load = small ? RING_SMALL : ((scene.fog as THREE.Fog | null)?.far ?? 340) + BUILDING_PAST_FOG + RING_LEAD;
+      const load = small ? RING_SMALL : fogRing();
       return { load, keep: load + RING_KEEP, ahead: RING_AHEAD, col: COL_RING, colAhead: COL_AHEAD, colKeep: COL_KEEP };
+    };
+    // Far cells: the full render ring even with ?ring=small (they cover whatever tiles aren't in), never colliders.
+    // Whatever the building chunks can show (fog far + BUILDING_PAST_FOG of the camera) is RING_LEAD inside it.
+    const farRings = (): Rings => {
+      const load = fogRing();
+      return { load, keep: load + RING_KEEP, ahead: RING_AHEAD, col: -1, colAhead: 0, colKeep: 0 };
+    };
+    const fc = farCells(set);
+    const fcTiles = new Map<TileKey, RTile>();
+    const farHost: StreamHost<FarCell> = {
+      fetch: async (key) => fc.cells.get(key)!,
+      *build(key, c) {
+        const t = render.tile();
+        fcTiles.set(key, t);
+        yield* render.place(t, c.standIns, () => 'standIn');
+        yield* render.place(t, c.fillers, () => 'part'); // no building: drawn whenever their cell is in
+      },
+      show: (key) => render.show(fcTiles.get(key)!),
+      unload(key) {
+        const t = fcTiles.get(key);
+        if (!t) return;
+        render.unload(t);
+        fcTiles.delete(key);
+      },
+      *colliders() {},
+      dropColliders() {},
     };
     physics = world;
     const s = (streamer = createStreamer(manifest, host, rings));
-    await s.prime(map.spawn.x, map.spawn.z);
-    await s.prime(map.ftue.spawn.x, map.ftue.spawn.z);
+    // Cells load 400+ m out, unseen: a smaller budget beside the tiles'.
+    const fs = (farStreamer = createStreamer(fc.manifest, farHost, farRings, FAR_BUDGET));
+    await Promise.all([s.prime(map.spawn.x, map.spawn.z), fs.prime(map.spawn.x, map.spawn.z)]);
+    await Promise.all([s.prime(map.ftue.spawn.x, map.ftue.spawn.z), fs.prime(map.ftue.spawn.x, map.ftue.spawn.z)]);
     render.reserve(); // streaming headroom, once, still behind the loading screen
     s.stats.slowest = { ms: 0, what: '' };
 
-    (window as unknown as { __stream: unknown }).__stream = Object.assign(s.stats, { ring: small ? 'small' : 'normal', batches: render.info });
+    (window as unknown as { __stream: unknown }).__stream = Object.assign(s.stats, { ring: small ? 'small' : 'normal', batches: render.info, far: fs.stats });
 
     // Once per frame (post may render several passes): stream around the focus, upload the touched rows, then cull.
     // The ?perf bench drives frames from a MessageChannel, where the timeline time stands still: hence the wall clock.
