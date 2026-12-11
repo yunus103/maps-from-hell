@@ -186,6 +186,8 @@ export const S = {
   map_pickup: { en: 'Pickup', tr: 'Alış' },
   map_dropoff: { en: 'Drop-off', tr: 'Teslimat' },
   map_fake: { en: 'Fake street', tr: 'Sahte sokak' },
+  map_open: { en: 'City map', tr: 'Şehir haritası' },
+  map_close: { en: 'Close', tr: 'Kapat' },
   toast_wrong_door: { en: 'Wrong door!', tr: 'Yanlış kapı!' },
 
   touch_gas: { en: 'GAS', tr: 'GAZ' },

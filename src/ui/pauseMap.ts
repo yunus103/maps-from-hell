@@ -97,9 +97,20 @@ export function createPauseMap(graph: RoadGraph, get: () => MapData) {
     g.restore();
   }
 
-  function mount(parent: HTMLElement) {
+  // `buttons`: the pause panel's button row, where phone landscape (no room for the panel beside it) gets a button
+  // that opens the map full screen.
+  function mount(parent: HTMLElement, buttons: HTMLElement) {
     const panel = el('div', 'panel map-panel', parent);
-    el('h3', 'map-title', panel, tx(S.map_title));
+    const head = el('div', 'map-head', panel);
+    el('h3', 'map-title', head, tx(S.map_title));
+    const close = el('button', 'btn btn-secondary map-close', head);
+    close.type = 'button';
+    el('span', 'btn-label', close, tx(S.map_close));
+    close.onclick = () => panel.classList.remove('open');
+    const open = el('button', 'btn btn-secondary map-open', buttons);
+    open.type = 'button';
+    el('span', 'btn-label', open, tx(S.map_open));
+    open.onclick = () => panel.classList.add('open');
     const canvas = el('canvas', 'map-canvas', panel);
     const legend = el('div', 'map-legend', panel);
     const item = (cls: string, mark: string, text: string) => {

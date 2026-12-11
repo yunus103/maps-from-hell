@@ -32,6 +32,8 @@
 .phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
 
 .map-panel { width: min(26em, 100%); gap: 0.6em; padding: 1.2em 1.4em; }
+.map-head { display: flex; align-items: center; justify-content: center; gap: 1em; width: 100%; }
+.btn.map-open, .btn.map-close { display: none; }
 .map-title { margin: 0; font-size: 1.3em; font-weight: 900; color: var(--orange-hi); }
 .map-canvas { width: 100%; aspect-ratio: 1; background: #3b3836; border: 0.14em solid var(--ink); border-radius: 0.7em; }
 .map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; font-size: 0.85em; }
@@ -43,5 +45,15 @@
 
 @media (max-height: 500px) {
   .dest-pointer { top: 4.4em; font-size: 0.85em; }
-  .map-panel { display: none; } /* phone landscape: no room next to the pause panel and settings */
+  /* phone landscape: no room beside the pause panel and settings, so the map opens full screen from a button */
+  /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
+  .scr-pause .pause-row > .panel.map-panel:not(.open) { display: none; }
+  .scr-pause .pause-row > .panel.map-panel.open {
+    /* right inset clears the sound/fullscreen icons, which sit above the whole screens layer */
+    display: flex; position: fixed; inset: 0.6em calc(var(--safe-r, 0px) + 6em) 0.6em 0.6em; z-index: 50; width: auto;
+    padding: 0.7em 1em; gap: 0.4em;
+  }
+  .map-panel.open .map-canvas { flex: 1; min-height: 0; width: auto; height: 100%; max-width: 100%; }
+  .btn.map-open, .btn.map-close { display: inline-flex; }
+  .btn.map-close { min-width: 0; flex: none; padding-inline: 1.2em; }
 }
