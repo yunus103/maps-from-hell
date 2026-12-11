@@ -1,6 +1,7 @@
 # Top-down review of the Beşiktaş blockout over the OSM reference: streets coloured by district, building lots,
 # places (shop red / home blue / mechanic-garage-dealer purple), trap candidates (FTUE ones ringed), landmarks and
-# seams. Writes assets/raw/map/review/besiktas/blockout_top.png. No Blender scene needed (citygen is pure Python).
+# seams. Writes assets/raw/map/review/besiktas/blockout_top.png, and blockout_streets.png: the street pattern alone
+# (no OSM underlay, no lots). No Blender scene needed (citygen is pure Python).
 # Run: "<blender>/5.2/python/bin/python.exe" -I render_review.py   (osm/osm_local.json from osm_ref.py, optional)
 import json
 import os
@@ -15,17 +16,16 @@ import osm_ref  # noqa: E402
 from raster import Canvas  # noqa: E402
 
 L = G.L
-OUT = os.path.join(HERE, "..", "review", "besiktas", "blockout_top.png")
+OUT = os.path.join(HERE, "..", "review", "besiktas")
 DCOL = {"meydan": (0.85, 0.55, 0.10), "carsi": (0.75, 0.20, 0.20), "sahil": (0.15, 0.45, 0.75),
         "mahalle": (0.30, 0.55, 0.25), "sanayi": (0.45, 0.35, 0.60)}
 KCOL = {"shop": (0.85, 0.10, 0.10), "home": (0.10, 0.25, 0.85)}
 
 
-def main():
-    city, blocks, ex = G.build()
+def render(city, ex, full, path):
     cv = Canvas(-470, -330, 400, 410, 3000)
     osm = os.path.join(HERE, "osm", "osm_local.json")
-    if os.path.exists(osm):
+    if full and os.path.exists(osm):
         data = json.load(open(osm, encoding="utf-8"))
         osm_ref.draw(data, cv, osm_ref.to_game, 0.4, label=False)
         cv.img[:] = cv.img * 0.45 + 0.55  # fade the reference
@@ -33,7 +33,7 @@ def main():
     cv.poly(G.WATER, (0.62, 0.78, 0.90), 0.8)
     for k in L.KEEP_OUT:
         cv.poly(k, (0.75, 0.88, 0.70), 0.5)
-    for base, _, zt, d in ex["lots"]:
+    for base, _, zt, d in ex["lots"] if full else []:
         cv.poly(base, (0.55, 0.53, 0.50), 0.55)
     for e in city.edges:
         line = [e.pos(s) for s in e.samples(0, e.L)]
@@ -80,9 +80,15 @@ def main():
             f"{len(L.TRAPS)} TRAP CANDIDATES (YELLOW = FTUE). NODE LABEL = NAME Z", (0, 0, 0), 2, (1, 1, 1),
             px_offset=(30, 12))
     cv.scale_bar(100)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    cv.save(OUT)
-    print("wrote", os.path.normpath(OUT))
+    cv.save(path)
+    print("wrote", os.path.normpath(path))
+
+
+def main():
+    city, _, ex = G.build()
+    os.makedirs(OUT, exist_ok=True)
+    render(city, ex, True, os.path.join(OUT, "blockout_top.png"))
+    render(city, ex, False, os.path.join(OUT, "blockout_streets.png"))
 
 
 if __name__ == "__main__":
