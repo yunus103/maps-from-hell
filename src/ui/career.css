@@ -35,7 +35,13 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 @media (max-height: 800px) {
   .rank-panel { gap: 0.25em; padding-top: 0.45em; }
   .rank-left, .rank-coll { font-size: 0.8em; }
-  .scr-end .slip-rows { padding: 0.5em 0; gap: 0.15em; }
+  .scr-end .slip-rows { padding: 0.4em 0; gap: 0.1em; }
+  .screen.scr-end { padding-top: 1.5vh; padding-bottom: 1em; gap: 0.8em; }
+  .screen.scr-end .slip { padding-top: 1.1em; padding-bottom: 1em; }
+  .scr-end .slip-head { padding-bottom: 0.5em; gap: 0.1em; }
+  .scr-end .slip-ico { width: 2.8em; height: 2.8em; }
+  .scr-end .slip-title { font-size: 1.7em; }
+  .scr-end .slip-row.total { margin-top: 0.1em; padding-top: 0.25em; }
 }
 .rank-coll { font-size: 0.85em; opacity: 0.65; }
 
@@ -46,4 +52,12 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .rank-panel { grid-column: 1 / -1; gap: 0.25em; }
   .rank-left, .rank-coll { font-size: 11px; }
   .rank-chip { font-size: 10px; }
+  .rank-promo { font-size: 11px; padding: 0.15em 0.4em; }
+  .rank-panel { gap: 0.15em; padding-top: 0.3em; }
+  .scr-end .slip { padding-top: 0.6em; padding-bottom: 0.6em; }
+  .scr-end .slip-rows { row-gap: 0.05em; padding: 0.3em 0; }
+  .scr-end .slip-head { padding-bottom: 0.3em; }
+  .scr-end .slip-foot { font-size: 9px; line-height: 1.1; margin: 0; }
+  .scr-end .slip { padding-bottom: 0.4em; }
+  .rank-panel { padding-top: 0.2em; }
 }
