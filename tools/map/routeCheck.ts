@@ -1,10 +1,12 @@
 // Parity check and benchmark for roadGraph.ts routing (on-demand Dijkstra) and locate()/nearestNode() (XZ grid)
-// against brute-force references: Floyd-Warshall and full scans.
+// against brute-force references (Floyd-Warshall, full scans), and for trafficPaths.ts route() (heap Dijkstra)
+// against the old linear-scan version.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/map/routeCheck.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
 import type { RoadEdge, RoadPos } from '../../src/game/types';
 import type { MapData } from '../../src/world/mapData';
 import { createRoadGraph, type WorldGraph } from '../../src/world/roadGraph';
+import { CLASS_SPEED, createLanes, type Lanes } from '../../src/world/trafficPaths';
 
 let seed = 12345;
 const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
@@ -134,7 +136,7 @@ function synthetic(): MapData {
     if (rand() < 0.11) return;
     const p = nodes[a], q = nodes[b];
     const mid: [number, number, number] = [(p.x + q.x) / 2 + (rand() - 0.5) * 10, 0, (p.z + q.z) / 2 + (rand() - 0.5) * 10];
-    edges.push({ a, b, pts: [[p.x, 0, p.z], mid, [q.x, 0, q.z]], width: 10 + rand() * 4, lanes: 2, oneWay: false, speed: 'city' as never, district: 'x' as never });
+    edges.push({ a, b, pts: [[p.x, 0, p.z], mid, [q.x, 0, q.z]], width: 10 + rand() * 4, lanes: 2, oneWay: rand() < 0.1, speed: (['alley', 'street', 'avenue'] as const)[Math.floor(rand() * 3)], district: 'x' as never });
   };
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     if (i + 1 < W) add(j * W + i, j * W + i + 1);
@@ -208,10 +210,84 @@ function bench() {
   return bad === 0;
 }
 
+// The pre-heap trafficPaths route(), verbatim apart from the closure variables.
+function oldRoute(g: WorldGraph, L: Lanes, from: number, ban: number, goal: number, big: boolean, out: number[]): boolean {
+  const { nodes, edges } = g;
+  const n = nodes.length;
+  const cost = new Float64Array(n).fill(Infinity);
+  const via = new Int32Array(n).fill(-1);
+  const done = new Uint8Array(n);
+  cost[from] = 0;
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < n; i++) if (!done[i] && cost[i] < Infinity && (u < 0 || cost[i] < cost[u])) u = i;
+    if (u < 0) return false;
+    if (u === goal) break;
+    done[u] = 1;
+    for (const id of nodes[u].edges) {
+      if ((u === from && id === ban) || !L.usable(id) || !L.legal(id, u) || (big && edges[id].speed === 'alley')) continue;
+      const e = edges[id];
+      const v = e.a === u ? e.b : e.a;
+      const c = cost[u] + e.length / CLASS_SPEED[e.speed] + 1.5; // TURN_COST
+      if (c < cost[v]) {
+        cost[v] = c;
+        via[v] = id;
+      }
+    }
+  }
+  out.length = 0;
+  for (let v = goal; v !== from; ) {
+    const id = via[v];
+    out.push(id);
+    v = edges[id].a === v ? edges[id].b : edges[id].a;
+  }
+  out.reverse();
+  return out.length > 0;
+}
+
+// Random from/goal/ban/big queries over several fake-edge sets; returns mismatching queries.
+function routeParity(g: WorldGraph, L: Lanes, queries: number) {
+  const n = g.nodes.length;
+  const a: number[] = [], b: number[] = [];
+  let bad = 0, found = 0;
+  for (let set = 0; set < 6; set++) {
+    for (const e of g.edges) e.fake = set > 0 && rand() < 0.06 * set;
+    for (let q = 0; q < queries; q++) {
+      const from = Math.floor(rand() * n), goal = rand() < 0.03 ? from : Math.floor(rand() * n);
+      const es = g.nodes[from].edges;
+      const ban = rand() < 0.5 && es.length ? es[Math.floor(rand() * es.length)] : -1;
+      const big = rand() < 0.3;
+      const ra = L.route(from, ban, goal, big, a), rb = oldRoute(g, L, from, ban, goal, big, b);
+      if (ra) found++;
+      if (ra !== rb || (ra && (a.length !== b.length || a.some((id, i) => id !== b[i])))) bad++;
+    }
+  }
+  for (const e of g.edges) e.fake = false;
+  return { bad, found, total: queries * 6 };
+}
+
+function trafficRoutes(map: MapData) {
+  const g = createRoadGraph(map);
+  const r = routeParity(g, createLanes(g), 5000);
+  console.log(`traffic route parity city.json: ${r.total} queries over 6 fake sets (${r.found} found a route), mismatches ${r.bad}`);
+  const sg = createRoadGraph(synthetic());
+  const L = createLanes(sg);
+  const r2 = routeParity(sg, L, 1000);
+  console.log(`traffic route parity synthetic: ${r2.total} queries (${r2.found} found a route), mismatches ${r2.bad}`);
+  const n = sg.nodes.length, Q = 2000, out: number[] = [];
+  const qs = Array.from({ length: Q }, () => [Math.floor(rand() * n), Math.floor(rand() * n)]);
+  for (const [f, t] of qs) (L.route(f, -1, t, false, out), oldRoute(sg, L, f, -1, t, false, out)); // JIT warm-up
+  const tNew = time(() => { for (const [f, t] of qs) L.route(f, -1, t, false, out); });
+  const tOld = time(() => { for (const [f, t] of qs) oldRoute(sg, L, f, -1, t, false, out); });
+  console.log(`  route() x${Q} on ${n} nodes / ${sg.edges.length} edges: old ${(tOld / Q).toFixed(4)} ms/call, heap ${(tNew / Q).toFixed(4)} ms/call`);
+  return r.bad === 0 && r2.bad === 0;
+}
+
 export function run() {
   const map: MapData = JSON.parse(readFileSync('public/map/city.json', 'utf8'));
   const p = parity(map);
-  const ok = bench() && p;
+  const t = trafficRoutes(map);
+  const ok = bench() && p && t;
   console.log(ok ? 'OK' : 'FAIL');
   if (!ok) process.exitCode = 1;
 }
