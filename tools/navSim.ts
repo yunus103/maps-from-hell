@@ -50,6 +50,7 @@ function stubVoice(log: string[]): Voice {
     drop() {},
     update() {},
     turnAhead() {},
+    setMood() {},
   };
 }
 
@@ -178,6 +179,191 @@ async function ftue(graph: WorldGraph) {
   console.log(out.join('\n'));
 }
 
+// YOLDAŞ v2 balance: a sim driver does whole deliveries on a random trap layout. It follows calls blind, distrusts
+// the ones with a tell, and now and then ignores an honest call; prints the lie budget and mood it ran into.
+async function deliveries(graph: WorldGraph, runs: number, perShift: number, distrust: number) {
+  const { createNavigator } = await import('../src/game/navigator');
+  const { seededRandom } = await import('../src/game/shift');
+  const { exitCost, routeJunctions } = await import('../src/game/yoldas/lies');
+  const r = seededRandom(1234);
+  const traps = [...graph.map.traps].sort(() => r() - 0.5).slice(0, graph.map.trapCount);
+  for (const t of traps) {
+    const e = graph.edges[t.edge];
+    e.fake = true;
+    e.blocker = t.kinds[0];
+    e.blockerT = t.t;
+    const at = graph.sample(e.id, t.t);
+    e.blockerX = at.x;
+    e.blockerZ = at.z;
+  }
+  graph.refresh();
+  const said: string[] = [];
+  const nav = createNavigator(graph, stubVoice(said), seededRandom(99));
+  nav.setModifiers(BASE_MODIFIERS);
+  const stops = graph.places.filter((p) => p.kind === 'shop' || p.kind === 'home');
+
+  const kinds: Record<string, number> = {};
+  const perDelivery: number[] = [];
+  const moodTime = [0, 0, 0, 0];
+  const decisions: Record<string, number> = {};
+  let moodEvents = 0;
+  let insiders = 0;
+  let wrongDoors = 0;
+  let finalApproach = 0;
+  let shortLegMax = 0;
+  let timeouts = 0;
+  let fakeHits = 0;
+
+  let e: EdgeId = stops[0].edge;
+  let s = graph.edges[e].length / 2;
+  let to: NodeId = graph.edges[e].b;
+  let level = 0;
+
+  function drive(goal: Place, kind: 'pickup' | 'dropoff'): number {
+    nav.setTarget(goal, kind);
+    const legJ = routeJunctions(graph, graph.nearestNode(...xz()), null, goal).length;
+    let lies = 0;
+    let choice = new Map<NodeId, EdgeId>();
+    let bumped = false;
+    for (let step = 0; step < 20000; step++) {
+      const ed = graph.edges[e];
+      const dir = to === ed.b ? 1 : -1;
+      const p = graph.sample(e, Math.min(1, Math.max(0, s / ed.length)), (-ed.width / 4) * dir);
+      const c = car(p.x, p.z, p.dirX * dir, p.dirZ * dir, SPEED);
+      const nearBlocker = ed.fake && Math.abs(s / ed.length - ed.blockerT) * ed.length < 2;
+      if (nearBlocker && !bumped) {
+        c.impact = 5;
+        bumped = true;
+      }
+      for (const ev of nav.update(DT, c)) {
+        if (ev.type === 'lie') {
+          kinds[ev.kind] = (kinds[ev.kind] ?? 0) + 1;
+          lies++;
+          if (ev.node >= 0) {
+            const ahead = routeJunctions(graph, ev.node, e, goal);
+            if (ahead.length <= 2 || graph.distToPlace(ev.node, goal) < 120) {
+              finalApproach++;
+              if (process.env.NAV_TRACE === 'final')
+                console.log(`  final-approach ${ev.kind} @${ev.node} e=${e} ${kind} junctionsAhead=${ahead.length} d=${graph.distToPlace(ev.node, goal).toFixed(0)} first=${ahead[0]?.node}`);
+            }
+          }
+        } else if (ev.type === 'mood') moodEvents++;
+        else if (ev.type === 'insider') insiders++;
+        else if (ev.type === 'wrongDoor') wrongDoors++;
+        else if (ev.type === 'fakeRoadHit') fakeHits++;
+        else if (ev.type === 'decision') decisions[ev.outcome] = (decisions[ev.outcome] ?? 0) + 1;
+        else if (ev.type === 'command') {
+          const cm = ev.command;
+          if (cm.said === 'uturn' && cm.node < 0 && !graph.edges[e].fake) {
+            to = graph.other(e, to);
+          } else if (cm.node >= 0 && cm.node === to && !choice.has(cm.node) && cm.meantEdge !== null) {
+            const exits = graph.nodes[cm.node].edges.filter((x) => x !== e && !graph.edges[x].fake);
+            const best = exits.reduce((a, x) => (exitCost(graph, cm.node, x, goal) < exitCost(graph, cm.node, a, goal) ? x : a), exits[0]);
+            const suspicious = cm.tell !== null;
+            let pick = cm.meantEdge;
+            if (suspicious && r() < 0.8) pick = best === cm.meantEdge ? (exits.find((x) => x !== best) ?? best) : best;
+            else if (!suspicious && r() < distrust) {
+              // Ignoring = a plausible real alternative (not a tie, which counts as following; not a long way round,
+              // which turns the sim into a random walk).
+              const cost = (x: EdgeId) => exitCost(graph, cm.node, x, goal);
+              const extra = (x: EdgeId) => cost(x) - cost(cm.meantEdge!);
+              const worse = exits.filter((x) => extra(x) > 1 && extra(x) <= Number(process.env.NAV_ALT ?? 150)).sort((a, b) => cost(a) - cost(b));
+              pick = worse[0] ?? cm.meantEdge;
+            }
+            choice.set(cm.node, pick);
+          }
+        }
+      }
+      moodTime[nav.view().mood] += DT;
+      peak = Math.max(peak, nav.view().mood);
+      if (e === goal.edge && Math.abs(s - goal.t * ed.length) < 3) {
+        if (legJ < 4) shortLegMax = Math.max(shortLegMax, lies);
+        return lies;
+      }
+      const ahead = (ed.blockerT - s / ed.length) * dir;
+      if (ed.fake && ahead >= 0 && ahead * ed.length < 1) to = graph.other(e, to); // the blocker: back out
+      s += SPEED * DT * dir;
+      if (s > ed.length || s < 0) {
+        const n = to;
+        const open = graph.nodes[n].edges.filter((x) => x !== e && !graph.edges[x].fake);
+        const next = choice.get(n) ?? open.reduce((a, x) => (exitCost(graph, n, x, goal) < exitCost(graph, n, a, goal) ? x : a), open[0] ?? e);
+        if (process.env.NAV_TRACE === 'deliveries') console.log(`  node ${n} -> edge ${next} chosen=${choice.has(n)} d=${graph.distToPlace(n, goal).toFixed(0)} goalEdge=${goal.edge} fake=${graph.edges[next].fake}`);
+        choice = new Map();
+        e = next;
+        const ne = graph.edges[e];
+        s = ne.a === n ? 0 : ne.length;
+        to = graph.other(e, n);
+        bumped = false;
+      }
+    }
+    timeouts++;
+    if (process.env.NAV_TRACE === 'deliveries') console.log(`  TIMEOUT e=${e} s=${s.toFixed(0)} to=${to} goal=${goal.edge}@${goal.t.toFixed(2)} icon=${nav.view().icon}`);
+    return lies;
+  }
+  function xz(): [number, number] {
+    const p = graph.sample(e, Math.min(1, Math.max(0, s / graph.edges[e].length)));
+    return [p.x, p.z];
+  }
+
+  let peak = 0; // highest level this delivery
+  // Per shift: 1-based delivery where each level was first reached (0 = never), and one-delivery jumps to Küplere.
+  const firstAt: number[][] = [];
+  let reached = [0, 0, 0, 0];
+  let jumpsTo3 = 0;
+  nav.reset();
+  for (let d = 0; d < runs; d++) {
+    if (d % perShift === 0 && d > 0) {
+      nav.endShift('time');
+      nav.reset();
+      firstAt.push(reached);
+      reached = [0, 0, 0, 0];
+      level = 0;
+    }
+    nav.setDifficulty(level);
+    const pick = () => stops[Math.floor(r() * stops.length)];
+    const pu = pick();
+    let dr = pick();
+    while (dr.id === pu.id) dr = pick();
+    // NAV_ANGRY=1: cancelled orders before each delivery push YOLDAŞ up to Küplere binmiş (exercises the angry paths).
+    if (process.env.NAV_ANGRY) for (let i = 0; i < 8; i++) {
+      nav.setTarget(pu, 'pickup');
+      nav.orderResult('cancelled');
+    }
+    const startMood = nav.view().mood;
+    peak = startMood;
+    const lies = drive(pu, 'pickup') + drive(dr, 'dropoff');
+    for (let l = 1; l <= 3; l++) if (peak >= l && !reached[l]) reached[l] = level + 1;
+    if (peak === 3 && startMood <= 1) jumpsTo3++;
+    nav.orderResult('onTime');
+    nav.update(DT, car(...xz(), 1, 0, 0));
+    perDelivery.push(lies);
+    level++;
+  }
+  for (const t of traps) graph.edges[t.edge].fake = false;
+  graph.refresh();
+
+  firstAt.push(reached);
+  const firstStats = [1, 2, 3].map((l) => {
+    const hits = firstAt.map((f) => f[l]).filter((x) => x > 0);
+    const avg = hits.length ? (hits.reduce((a, b) => a + b, 0) / hits.length).toFixed(1) : '-';
+    return `L${l}: ${hits.length}/${firstAt.length} shifts, avg delivery ${avg}`;
+  });
+  const hist = [0, 0, 0, 0, 0];
+  for (const n of perDelivery) hist[Math.min(4, n)]++;
+  const mean = perDelivery.reduce((a, b) => a + b, 0) / perDelivery.length;
+  const total = moodTime.reduce((a, b) => a + b, 0);
+  const count = (id: string) => said.filter((x) => x === id).length;
+  console.log(`deliveries=${runs} (${perShift}/shift, ignores ${distrust * 100}% of honest calls) lies/delivery=${mean.toFixed(2)} hist(0..4+)=${hist.join('/')} timeouts=${timeouts}`);
+  console.log(`lie kinds: ${JSON.stringify(kinds)}  finalApproachLies=${finalApproach} shortLegMaxLies=${shortLegMax}`);
+  console.log(`mood time %: ${moodTime.map((t) => ((100 * t) / total).toFixed(1)).join(' / ')}  moodChanges=${moodEvents} insiders=${insiders} wrongDoors=${wrongDoors} doorCaught=${count('door_caught')} fakeHits=${fakeHits}`);
+  console.log(`first reached per shift: ${firstStats.join(' | ')}  oneDeliveryJumpsToKuplere(from ≤1)=${jumpsTo3}`);
+  const honest = (decisions.followTruth ?? 0) + (decisions.ignoreTruth ?? 0);
+  console.log(`decisions: ${JSON.stringify(decisions)}  actual ignore share of honest calls=${((100 * (decisions.ignoreTruth ?? 0)) / honest).toFixed(0)}%`);
+  const tally = (re: RegExp) => said.filter((x) => re.test(x)).length;
+  console.log(`lines: md_=${tally(/^md_/)} stam_=${tally(/^stam_/)} hes/sug_x=${tally(/_x$/)} spite_won=${tally(/^spite_won/)} ins_=${tally(/^ins_/)} fake_warn=${tally(/^fake_warn/)} detour_why=${tally(/^detour_why/)} mood_up/down=${tally(/^mood_/)}`);
+  console.log(`xs lines: ${said.filter((x) => x.startsWith('xs_')).join(' ')}`);
+}
+
 export async function run() {
   const g = globalThis as Record<string, unknown>;
   g.localStorage = { getItem: () => 'en', setItem() {} };
@@ -199,4 +385,6 @@ export async function run() {
   await scenario(graph, 'quay promenade', west, walk(q.map((n) => [n.x + 10, n.z] as Pt)));
   await scenario(graph, 'quay avenue', west, walk(q.map((n) => [n.x + 2, n.z] as Pt)));
   await ftue(graph);
+  // NAV_DISTRUST="0.1,0.35": share of honest calls the sim driver ignores, one run each.
+  for (const d of (process.env.NAV_DISTRUST ?? '0.1,0.35,0.6').split(',')) await deliveries(graph, Number(process.env.NAV_DELIVERIES ?? 300), 8, Number(d));
 }

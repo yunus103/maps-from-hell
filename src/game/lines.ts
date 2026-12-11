@@ -1,4 +1,5 @@
 import type { L10n, Lang, LineId, Mood } from './types';
+import { YOLDAS_LINES } from './yoldasLines';
 
 export interface Line {
   text: L10n; // variant 0
@@ -12,6 +13,7 @@ const t = (en: string, tr: string): L10n => ({ en, tr });
 // Tell lines (hes_/sug_/pre_) never use the 'deceptive' mood: the portrait would give every lie away for free.
 // Text wrapped in *asterisks* is emphasis: shown in subtitles, stripped before speech.
 export const LINES: Record<LineId, Line> = {
+  ...YOLDAS_LINES,
   dir_left: { text: t('Turn left.', 'Sola dön.'), mood: 'neutral', emoji: '⬅️' },
   dir_right: { text: t('Turn right.', 'Sağa dön.'), mood: 'neutral', emoji: '➡️' },
   dir_straight: { text: t('Continue straight.', 'Düz devam et.'), mood: 'neutral', emoji: '⬆️' },
@@ -422,13 +424,13 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🅿️😏',
   },
   re_mem_right: {
-    text: t("Last time you didn't trust me here. You were right. Don't get used to it.", 'Geçen sefer burada bana güvenmedin. Haklıydın. Alışma ama.'),
+    text: t("Last time you didn't listen to me here. You were right. Don't get used to it.", 'Geçen sefer burada beni dinlemedin. Haklıydın. Alışma.'),
     mood: 'offended',
     emoji: '🧠😤',
   },
   re_mem_wrong: {
-    text: t("Last time you didn't trust me here. How did that go?", 'Geçen sefer burada bana güvenmedin. Nasıl gitti?'),
-    variants: [t("Remember this junction? I do. I remember everything.", 'Bu kavşağı hatırladın mı? Ben hatırlıyorum. Her şeyi hatırlıyorum.')],
+    text: t("Last time you didn't listen here. How did that go? Remember?", 'Geçen sefer burada dinlemedin, ne oldu? Hatırlıyo musun?'),
+    variants: [t('Remember this junction? I do.', 'Bu kavşağı hatırlıyo musun? Ben hatırlıyorum.')],
     mood: 'passive_aggressive',
     emoji: '🧠🙂',
   },

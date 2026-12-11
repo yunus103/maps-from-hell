@@ -1,4 +1,4 @@
-import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions, ShiftModifiers, Speaker, Subtitle, Voice } from './types';
+import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions, ShiftModifiers, Speaker, Subtitle, Voice, YoldasMood } from './types';
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
 import { LINES, distText, lineText } from './lines';
@@ -103,6 +103,10 @@ const CRITICAL = new Set<LineId>([
   'upd_drift', 'upd_passenger', 'upd_traffic',
 ]);
 
+// YOLDAŞ v2 reactions the player must hear (mood changes, lie punchlines); the navigator gives them a valid() so a
+// late one drops instead of playing out of context.
+const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|door_wrong)/;
+
 // Crash-like reactions share one topic, so a pile-up gets one line.
 function topicOf(id: LineId): string {
   if (/^(re_crash|re_fake|re_dead_end|fk_)/.test(id)) return 'crash';
@@ -170,6 +174,7 @@ export function createVoice(): Voice {
   const topicAt = new Map<string, number>(); // clock a line on the topic started
   let folded = 0; // crash events folded into the crash line that started last
   let turnEta: number | null = null;
+  let moodLevel: YoldasMood = 0;
   let pendingNav: (Request & { token: number; at: number }) | null = null;
   let token = 0;
   let seq = 0;
@@ -407,7 +412,8 @@ export function createVoice(): Voice {
     const midLine = p.req.yoldas && p.age >= CUT_IN_AFTER && (turnEta === null || turnEta >= CUT_IN_ETA);
     cut(p);
     noGap = true;
-    if (midLine) play({ ...request('cut_in', {}), tier: 'cut', lang: p.req.lang });
+    const cutIn: LineId = moodLevel === 3 ? 'cut_in_3' : moodLevel === 2 ? 'cut_in_2' : 'cut_in';
+    if (midLine) play({ ...request(cutIn, {}), tier: 'cut', lang: p.req.lang });
     else schedule();
   }
 
@@ -563,7 +569,7 @@ export function createVoice(): Voice {
   }
 
   function request(id: LineId, opts: SayOptions): Request {
-    const critical = CRITICAL.has(id);
+    const critical = CRITICAL.has(id) || MUST_HEAR.test(id);
     return {
       id, free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
       wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(id), yoldas: true,
@@ -679,6 +685,9 @@ export function createVoice(): Voice {
     },
     turnAhead(eta) {
       turnEta = eta;
+    },
+    setMood(level) {
+      moodLevel = level;
     },
   };
 }

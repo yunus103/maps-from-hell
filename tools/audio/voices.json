@@ -25,7 +25,8 @@
     "panic": "[panicked]",
     "sad": "[sad]",
     "recalculating": "[sighs]",
-    "helpful": "[cheerfully]"
+    "helpful": "[cheerfully]",
+    "angry": "[angry]"
   },
   "femaleNameMarkers": ["Hanım", "Teyze", "Abla", "Ayşe", "Zeynep", "Elif", "Selin", "Canan", "Tuğba", "Melis", "Duygu", "Gizem", "Pınar", "Ceren", "Büşra", "Sibel", "Esra", "Fatma", "Nermin", "Hatice", "Sevgi", "Ebru", "Deniz"]
 }

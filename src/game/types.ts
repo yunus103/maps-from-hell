@@ -1,5 +1,7 @@
 // Shared contracts between world, navigator, shift and UI. Change only in the integration step.
 
+import type { YoldasLineId } from './yoldasLines';
+
 export type Lang = 'en' | 'tr';
 export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
@@ -11,7 +13,7 @@ export type NodeId = number; // index into RoadGraph.nodes (order comes from the
 export type EdgeId = number;
 export type DistrictId = 'mahalle' | 'carsi' | 'sahil' | 'sanayi' | 'meydan';
 export type SpeedClass = 'alley' | 'street' | 'avenue'; // carriageway 8 | 10 | 12 m
-export type BlockerKind = 'wall' | 'stairs' | 'bollards' | 'mural' | 'quay' | 'mosque' | 'teagarden' | 'market' | 'pit' | 'parking'; // world owns this union; extend freely with new trap set pieces
+export type BlockerKind = 'wall' | 'stairs' | 'bollards' | 'mural' | 'quay' | 'mosque' | 'teagarden' | 'market' | 'pit' | 'parking' | 'wedding' | 'van'; // world owns this union; extend freely with new trap set pieces
 export type Turn = 'left' | 'right' | 'straight' | 'uturn';
 
 // Per-shift fake streets. reroll() picks this layout's fakes from the candidate pool and rewrites every edge's
@@ -136,9 +138,16 @@ export interface CarSample {
 
 export type Mood =
   | 'neutral' | 'confused' | 'annoyed' | 'sarcastic' | 'passive_aggressive' | 'helpful'
-  | 'deceptive' | 'impressed' | 'recalculating' | 'offended' | 'panic' | 'sad';
+  | 'deceptive' | 'impressed' | 'recalculating' | 'offended' | 'panic' | 'sad'
+  | 'angry'; // YOLDAŞ at Küplere binmiş (portrait falls back to annoyed)
+
+// YOLDAŞ v2 mood level: 0 Sakin, 1 Alıngan, 2 Sinirli, 3 Küplere binmiş (game/yoldas/mood.ts).
+export type YoldasMood = 0 | 1 | 2 | 3;
+// YOLDAŞ v2 lie types (game/yoldas/lies.ts).
+export type LieKind = 'fake' | 'detour' | 'spite' | 'door';
 
 export type LineId =
+  | YoldasLineId // YOLDAŞ v2 lines (game/yoldasLines.ts)
   | 'dir_left' | 'dir_right' | 'dir_straight' | 'dir_uturn' | 'dir_arrive_left' | 'dir_arrive_right'
   | 'hes_left' | 'hes_right' | 'hes_straight' // tell: hesitation
   | 'sug_left' | 'sug_right' | 'sug_straight' // tell: "I would suggest"
@@ -230,6 +239,7 @@ export interface Voice {
   drop(id: LineId): void; // forget a queued line that is out of date
   update(dt: number): void; // expires subtitles, picks the next line
   turnAhead(eta: number | null): void; // navigator: s until the next junction call; chatter waits while it is close
+  setMood(level: YoldasMood): void; // YOLDAŞ v2: picks the mood's cut-in phrases
 }
 
 // ---------- Navigator ----------
@@ -255,6 +265,15 @@ export interface NavView {
   glitch: boolean; // icon glitch tell is playing
   locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
   target: TargetKind | null;
+  mood: YoldasMood; // YOLDAŞ v2 mood level (mood meter, portrait)
+  dest: { x: number; z: number } | null; // the REAL target place (destination pointer, pause map), never the wrong-door decoy
+  car: { x: number; z: number; heading: number }; // last car sample (pointer bearing, pause map)
+}
+
+// Pause city map data (ui/pauseMap): fake streets to mark.
+export interface NavMapInfo {
+  discovered: EdgeId[]; // fake streets found this layout
+  revealed: EdgeId[]; // undiscovered fake streets shown by ShiftModifiers.revealFakes
 }
 
 export interface NavScript {
@@ -271,7 +290,12 @@ export type NavEvent =
   | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; detour?: boolean } // detour: the command was a safe detour
   | { type: 'recalc' }
   | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean; followed: boolean } // first = not yet discovered this shift; followed = YOLDAŞ sent the car in
-  | { type: 'told'; command: NavCommand }; // the command's line was handed to the voice
+  | { type: 'told'; command: NavCommand } // the command's line was handed to the voice
+  | { type: 'mood'; level: YoldasMood; prev: YoldasMood } // YOLDAŞ mood level changed
+  | { type: 'lie'; kind: LieKind; node: NodeId } // a lie was told (node -1 for wrong door)
+  | { type: 'wrongDoor' } // the car reached the wrong-door decoy; routing now goes to the real place
+  | { type: 'insider'; node: NodeId } // a happy YOLDAŞ gave a guaranteed-true insider call
+  | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
 export interface Navigator {
   setTarget(place: Place | null, kind: TargetKind | null): void; // issues a fresh command
@@ -283,6 +307,9 @@ export interface Navigator {
   setSeed(seed: number | null): void; // Daily Route: seeded lies/tells; null = Math.random
   update(dt: number, car: CarSample): NavEvent[];
   view(): NavView;
+  mapInfo(): NavMapInfo;
+  orderResult(r: 'onTime' | 'late' | 'cancelled'): void; // mood: a delivery or cancellation happened
+  endShift(reason: EndReason): void; // saves the light cross-shift memory and the mood carry
 }
 
 // ---------- Shift / orders ----------
@@ -376,6 +403,12 @@ export interface ShiftModifiers {
   driftCashMul: number; // × ₺ paid per banked drift point
   passengerMul: number; // × passenger tip reactions (both ways); > 1 also makes passenger offers likelier
   trafficMul: number; // × ambient traffic density
+  // YOLDAŞ v2 hooks for wave-2 cards (combineUpdates: counts add, muls multiply, booleans OR)
+  revealFakes: number; // undiscovered fake streets shown on the pause map
+  hidePointer: boolean; // destination pointer hidden
+  spiteMul: number; // × spite-lie weight
+  moodGainMul: number; // × heat gains (anger)
+  insiderMul: number; // × insider-call chance
 }
 
 export const BASE_MODIFIERS: ShiftModifiers = {
@@ -403,6 +436,11 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   driftCashMul: 1,
   passengerMul: 1,
   trafficMul: 1,
+  revealFakes: 0,
+  hidePointer: false,
+  spiteMul: 1,
+  moodGainMul: 1,
+  insiderMul: 1,
 };
 
 export interface UpdateDef {

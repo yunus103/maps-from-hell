@@ -6,7 +6,7 @@ import type { BlockerKind, RoadEdge } from '../game/types';
 import type { WorldGraph } from './roadGraph';
 
 // Fake-road blockers: whatever ends the "street" YOLDAŞ swears is there. Each spans building line to building
-// line at its trap spot (map `traps` t), looks the same from both ends and has one solid collider the car can't climb.
+// line at the spot traps.ts picks, looks the same from both ends and has one solid collider the car can't climb.
 // Most kinds keep a low or road-like silhouette (painted road, water at street level, tables, a thin barrier
 // arm) so a fake still reads as a through street from the junction and only gives itself away up close.
 
@@ -406,7 +406,145 @@ const parking: Builder = (mb, f, half, road, _rand, curb) => {
   return { depth: 0.35, height: 1.3 };
 };
 
-const BUILDERS: Record<BlockerKind, Builder> = { wall, stairs, bollards, mural, quay, mosque, teagarden, market, pit, parking };
+const davulGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.32, 12);
+const speakerGeo = new THREE.BoxGeometry(0.5, 1.1, 0.45);
+const rotZ = new THREE.Matrix4().makeRotationZ(Math.PI / 2);
+
+// A street wedding: a red-white tent pitched building line to building line, long tables in white cloths with
+// plastic chairs, a low stage with the davul and speakers on one sidewalk. Under the eaves the street runs on
+// in plain view, so it only reads as closed once the tables come into focus.
+const TENT = { half: 3.4, eave: 2.7, ridge: 3.4 };
+const wedding: Builder = (mb, f, half, road, rand, curb) => {
+  const pitch = Math.atan2(TENT.ridge - TENT.eave, TENT.half);
+  const slope = Math.hypot(TENT.ridge - TENT.eave, TENT.half);
+  const stripes = Math.max(4, Math.round((half * 2) / 1.2));
+  const sw = (half * 2) / stripes;
+  for (let k = 0; k < stripes; k++) {
+    const x = -half + (k + 0.5) * sw;
+    const s: Swatch = k % 2 ? 'white' : 'red';
+    for (const side of [-1, 1]) tilted(mb, f, x, (TENT.eave + TENT.ridge) / 2, side * TENT.half / 2, side * pitch, sw + 0.01, 0.05, slope + 0.1, s);
+    // Scalloped valance along both eaves.
+    for (const side of [-1, 1]) mb.boxIn(f, x - sw / 2, x + sw / 2, TENT.eave - (k % 2 ? 0.3 : 0.38), TENT.eave, side * TENT.half - 0.02, side * TENT.half + 0.02, k % 2 ? 'red' : 'white');
+  }
+  const poles = Math.round((half * 2) / 3.5);
+  for (let k = 0; k <= poles; k++) {
+    const x = -half + 0.1 + (k / poles) * (half * 2 - 0.2);
+    for (const side of [-1, 1]) mb.boxIn(f, x - 0.05, x + 0.05, 0, TENT.eave, side * TENT.half - 0.05, side * TENT.half + 0.05, 'white');
+    mb.boxIn(f, x - 0.05, x + 0.05, 0, TENT.ridge, -0.05, 0.05, 'white');
+  }
+  // Long tables across the street in four rows, chairs on both long sides.
+  const chairs: Swatch[] = ['white', 'red', 'white'];
+  const x0 = -road / 2 + 0.3;
+  const x1 = road / 2 - 0.3;
+  const n = Math.max(1, Math.round((x1 - x0) / 2.2));
+  const tw = (x1 - x0) / n;
+  for (const z of [-2.5, -0.85, 0.85, 2.5]) {
+    for (let k = 0; k < n; k++) {
+      const a = x0 + k * tw + 0.1;
+      const b = a + tw - 0.2;
+      mb.boxIn(f, a, b, 0.72, 0.76, z - 0.45, z + 0.45, 'white');
+      mb.boxIn(f, a + 0.02, b - 0.02, 0.4, 0.72, z - 0.43, z + 0.43, 'white'); // cloth to the floor-ish
+      for (let c = 0; c < Math.floor((b - a) / 0.55); c++) {
+        const cx = a + 0.3 + c * 0.55 + (rand() - 0.5) * 0.08;
+        for (const s of [-1, 1]) {
+          const cz = z + s * 0.72;
+          const sc = chairs[Math.floor(rand() * chairs.length)];
+          mb.boxIn(f, cx - 0.2, cx + 0.2, 0.42, 0.47, cz - 0.2, cz + 0.2, sc);
+          mb.boxIn(f, cx - 0.2, cx + 0.2, 0.47, 0.9, cz + s * 0.17, cz + s * 0.21, sc);
+          for (const [lx, lz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) mb.boxIn(f, cx + lx - 0.02, cx + lx + 0.02, 0, 0.42, cz + lz - 0.02, cz + lz + 0.02, sc);
+        }
+      }
+    }
+  }
+  // Buffet on one sidewalk: a clothed table with trays of tea and baklava.
+  mb.boxIn(f, -half + 0.2, -road / 2 - 0.2, curb, curb + 0.76, -1.8, 1.8, 'white');
+  for (let z = -1.5; z < 1.5; z += 0.6) mb.boxIn(f, -half + 0.4, -road / 2 - 0.4, curb + 0.76, curb + 0.82, z, z + 0.4, rand() < 0.5 ? 'tea' : 'okra');
+  // Stage on the other sidewalk: platform, davul on a stand, a speaker either end.
+  const sx0 = road / 2 + 0.1;
+  if (half - sx0 > 0.8) {
+    const top = curb + 0.45;
+    mb.boxIn(f, sx0, half - 0.1, 0, top, -2.6, 2.6, 'ahsap');
+    mb.boxIn(f, sx0 - 0.02, half - 0.08, top - 0.15, top, -2.62, 2.62, 'red');
+    const cx = (sx0 + half) / 2;
+    mb.boxIn(f, cx - 0.03, cx + 0.03, top, top + 0.75, -0.03, 0.03, 'metal');
+    mb.shape(davulGeo, at(f, cx, top + 1.05, 0).multiply(rotZ), 'kiremit');
+    for (const s of [-1, 1]) mb.shape(davulGeo, at(f, cx + s * 0.17, top + 1.05, 0).multiply(rotZ).multiply(new THREE.Matrix4().makeScale(1.03, 0.02, 1.03)), 'white');
+    for (const z of [-2.1, 2.1]) mb.shape(speakerGeo, at(f, cx, top + 0.55, z), 'metal');
+  }
+  return { depth: TENT.half + 0.06, height: 1.2 };
+};
+
+const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
+
+// One vehicle in the local frame, nose toward +z (or -z with dir -1), centred at x with length L, width W, height H.
+function vehicle(mb: MeshBuilder, f: THREE.Matrix4, x: number, dir: number, L: number, W: number, H: number, body: Swatch, cab: number) {
+  const z = (v: number) => dir * v; // along the vehicle, + = nose
+  const span = (a: number, b: number): [number, number] => (dir > 0 ? [a, b] : [-b, -a]);
+  const [b0, b1] = span(-L / 2, L / 2);
+  mb.boxIn(f, x - W / 2, x + W / 2, 0.3, 0.55, b0, b1, 'metal'); // bumpers and sills
+  mb.boxIn(f, x - W / 2, x + W / 2, 0.55, cab, b0, b1, body);
+  // Upper body: a van is one box, a car has a shorter glass house.
+  const roofFront = H > 2 ? L / 2 - 0.5 : L / 2 - 1.3;
+  const roofBack = H > 2 ? -L / 2 : -L / 2 + 0.8;
+  const [u0, u1] = span(roofBack, roofFront);
+  mb.boxIn(f, x - W / 2 + 0.04, x + W / 2 - 0.04, cab, H, u0, u1, body);
+  const [g0, g1] = span(roofFront - 0.02, roofFront + 0.02);
+  mb.boxIn(f, x - W / 2 + 0.12, x + W / 2 - 0.12, cab + 0.05, H - 0.1, g0, g1, 'glass'); // windscreen
+  const [r0, r1] = span(roofBack - 0.02, roofBack + 0.02);
+  mb.boxIn(f, x - W / 2 + 0.15, x + W / 2 - 0.15, cab + 0.1, H - 0.15, r0, r1, H > 2 ? body : 'glass');
+  for (const s of [-1, 1]) {
+    const [w0, w1] = span(H > 2 ? L / 2 - 1.5 : roofBack + 0.15, roofFront - 0.15);
+    mb.boxIn(f, x + s * (W / 2 - 0.01), x + s * (W / 2 + 0.01), cab + 0.1, H - 0.12, w0, w1, 'glass');
+  }
+  // Lights: hazards blinking orange at all four corners, headlamps and red tail lamps.
+  for (const end of [1, -1]) {
+    const [l0, l1] = span(end * L / 2 - 0.02, end * L / 2 + 0.02);
+    for (const s of [-1, 1]) {
+      mb.boxIn(f, x + s * (W / 2 - 0.2) - 0.12, x + s * (W / 2 - 0.2) + 0.12, cab - 0.25, cab - 0.08, l0, l1, 'orange');
+      mb.boxIn(f, x + s * (W / 2 - 0.45) - 0.15, x + s * (W / 2 - 0.45) + 0.15, cab - 0.3, cab - 0.08, l0, l1, end > 0 ? 'lamp' : 'red');
+    }
+  }
+  for (const s of [-1, 1]) {
+    for (const end of [1, -1]) mb.shape(wheelGeo, at(f, x + s * (W / 2 - 0.12), 0.34, z(end * (L / 2 - 0.8))).multiply(rotZ), 'metal');
+    const [m0, m1] = span(roofFront - 0.6, roofFront - 0.4);
+    mb.boxIn(f, x + s * (W / 2) - 0.08, x + s * (W / 2) + 0.08, cab - 0.05, cab + 0.1, m0, m1, 'metal'); // mirrors
+  }
+}
+
+// Double-parked: a panel van and a small car side by side with their hazards on, unloaded crates in the gap to
+// the curb, the usual bollards along both sidewalks. Nothing staged about it; it is just how the street is.
+const VAN = { L: 5.2, W: 2.0, H: 2.4 };
+const CAR = { L: 4.1, W: 1.75, H: 1.45 };
+const van: Builder = (mb, f, half, road, rand, curb) => {
+  let x = -road / 2 + 0.25 + VAN.W / 2;
+  vehicle(mb, f, x, 1, VAN.L, VAN.W, VAN.H, 'white', 1.15);
+  x += VAN.W / 2 + 0.25;
+  if (road / 2 - x > CAR.W + 0.2) {
+    vehicle(mb, f, x + CAR.W / 2, -1, CAR.L, CAR.W, CAR.H, rand() < 0.5 ? 'red' : 'griMavi', 0.85);
+    x += CAR.W + 0.25;
+  }
+  // Crates and boxes unloaded from the van fill whatever is left of the carriageway.
+  const crates: Swatch[] = ['ahsap', 'kahve', 'green', 'kahve'];
+  for (let cx = x; cx < road / 2 - 0.2; cx += 0.65) {
+    for (const z of [-0.9, -0.2, 0.5]) {
+      const h = 1 + Math.floor(rand() * 3);
+      for (let k = 0; k < h; k++) mb.boxIn(f, cx, cx + 0.55, k * 0.36, k * 0.36 + 0.34, z, z + 0.55, crates[Math.floor(rand() * crates.length)]);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let bx = road / 2 + 0.45; bx < half - 0.2; bx += 0.85) {
+      for (const z of [-1, 1]) {
+        tmp.makeTranslation(side * bx, curb + 0.5, z).premultiply(f);
+        mb.shape(bollardGeo, tmp, 'metal');
+        tmp.makeTranslation(side * bx, curb + 0.82, z).premultiply(f);
+        mb.shape(bandGeo, tmp, 'white');
+      }
+    }
+  }
+  return { depth: VAN.L / 2, height: 1.4 };
+};
+
+const BUILDERS: Record<BlockerKind, Builder> = { wall, stairs, bollards, mural, quay, mosque, teagarden, market, pit, parking, wedding, van };
 
 export interface SetPiece {
   mesh: THREE.Mesh;

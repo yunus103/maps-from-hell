@@ -4,6 +4,7 @@ import { QUALITY } from '../quality';
 import { AGENT_GROUPS, SEDAN, createInstanced, sedanGeometry } from './agentMesh';
 import { setback, type WorldGraph } from './roadGraph';
 import { hyp } from '../hyp';
+import { blockerT } from './traps';
 
 // Static cars along the curbs: one InstancedMesh, fixed colliders the player can hit (camera ignores them).
 
@@ -52,7 +53,9 @@ export function createParked(scene: THREE.Scene, world: RAPIER.World, graph: Wor
     const s1 = e.length - setback(graph, e.id, e.b) - JUNCTION_CLEAR - SEDAN.halfL;
     if (s1 <= s0) continue;
     const sA = s0 + r * (s1 - s0);
-    if (graph.map.traps.some((t) => t.edge === e.id && Math.abs(sA - t.t * e.length) < BLOCKER_CLEAR)) continue;
+    // Both the FTUE spot (t) and the set-back spot random layouts use.
+    const nearTrap = (t: number) => Math.abs(sA - t * e.length) < BLOCKER_CLEAR;
+    if (graph.map.traps.some((c) => c.edge === e.id && (nearTrap(c.t) || nearTrap(blockerT(graph, c, e))))) continue;
     const slot: Slot = { edge: e.id, side, sA, color };
     const p = pos(slot);
     if (graph.places.some((pl) => hyp(pl.x - p.x, pl.z - p.z) < PLACE_CLEAR)) continue;

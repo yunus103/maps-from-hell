@@ -1,0 +1,59 @@
+/* ============== navigation UI: destination pointer, mood meter, pause map ============== */
+
+/* top-centre, just under the order strip; clear of toasts (above centre), the stamp, subtitles and touch pads */
+.dest-pointer {
+  position: absolute; top: 6.4em; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.8em 0.25em 0.35em;
+  background: var(--cream); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
+  color: var(--green);
+}
+.dest-pointer.is-pickup { color: var(--orange-lo); }
+.dp-arrow { width: 1.9em; height: 1.9em; }
+.dp-arrow svg { width: 100%; height: 100%; fill: currentColor; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.dp-dist { font-weight: 900; font-size: 1.15em; color: var(--ink); white-space: nowrap; }
+
+.mood-meter {
+  display: flex; align-items: center; gap: 0.5em; margin-top: 0.4em; padding: 0.2em 0.4em;
+  background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.7em;
+  --mood-col: #2f7d4f;
+}
+.mood-meter.hidden { display: none; }
+.mood-meter[data-level="1"] { --mood-col: #f0b43c; }
+.mood-meter[data-level="2"] { --mood-col: #d9702e; }
+.mood-meter[data-level="3"] { --mood-col: #b83a30; }
+.mood-segs { display: flex; gap: 0.18em; flex: none; }
+.mood-segs i { width: 0.7em; height: 1.1em; border-radius: 0.2em; background: rgba(38, 34, 31, 0.18); border: 0.1em solid var(--ink); }
+.mood-meter[data-level="0"] .mood-segs i:nth-child(-n+1),
+.mood-meter[data-level="1"] .mood-segs i:nth-child(-n+2),
+.mood-meter[data-level="2"] .mood-segs i:nth-child(-n+3),
+.mood-meter[data-level="3"] .mood-segs i { background: var(--mood-col); }
+.mood-label { font-size: 0.8em; font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
+
+.phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
+
+.map-panel { width: min(26em, 100%); gap: 0.6em; padding: 1.2em 1.4em; }
+.map-head { display: flex; align-items: center; justify-content: center; gap: 1em; width: 100%; }
+.btn.map-open, .btn.map-close { display: none; }
+.map-title { margin: 0; font-size: 1.3em; font-weight: 900; color: var(--orange-hi); }
+.map-canvas { width: 100%; aspect-ratio: 1; background: #3b3836; border: 0.14em solid var(--ink); border-radius: 0.7em; }
+.map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; font-size: 0.85em; }
+.map-leg i { font-style: normal; font-weight: 900; margin-right: 0.3em; }
+.leg-you { color: var(--paper); }
+.map-legend .leg-pick { color: var(--orange); }
+.map-legend .leg-drop { color: #5fb985; }
+.leg-fake { color: #e5645a; }
+
+@media (max-height: 500px) {
+  .dest-pointer { top: 4.4em; font-size: 0.85em; }
+  /* phone landscape: no room beside the pause panel and settings, so the map opens full screen from a button */
+  /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
+  .scr-pause .pause-row > .panel.map-panel:not(.open) { display: none; }
+  .scr-pause .pause-row > .panel.map-panel.open {
+    /* right inset clears the sound/fullscreen icons, which sit above the whole screens layer */
+    display: flex; position: fixed; inset: 0.6em calc(var(--safe-r, 0px) + 6em) 0.6em 0.6em; z-index: 50; width: auto;
+    padding: 0.7em 1em; gap: 0.4em;
+  }
+  .map-panel.open .map-canvas { flex: 1; min-height: 0; width: auto; height: 100%; max-width: 100%; }
+  .btn.map-open, .btn.map-close { display: inline-flex; }
+  .btn.map-close { min-width: 0; flex: none; padding-inline: 1.2em; }
+}

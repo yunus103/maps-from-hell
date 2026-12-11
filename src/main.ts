@@ -26,6 +26,7 @@ import { createDamage } from './game/damage';
 import { createMarkers } from './game/markers';
 import { createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
+import { createPauseMap } from './ui/pauseMap';
 import { createTouchControls, isTouch } from './ui/touch';
 import { createFullscreenButton, createStartGate } from './ui/fullscreen';
 import { createCity } from './world/city';
@@ -343,6 +344,7 @@ function createGame(graph: WorldGraph) {
     share: shareShift,
     dailyStatus: () => shift.dailyStatus(),
     receiptUntil: () => hud.receiptUntil(),
+    pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() })),
     openGarage: (tab) => garage.open(tab),
     pickCity: (id) => shift.pickCity(id),
     startDaily: () => {
@@ -688,12 +690,17 @@ function updateGame(dt: number, impact: number) {
         if (e.result.ruined || e.result.late) juice.failed();
         else juice.delivered(e.result.stars);
         runLog.marks.push(e.result.ruined ? 'fail' : e.result.late ? 'late' : 'ok');
+        nav.orderResult(e.result.late ? 'late' : 'onTime');
         break;
       case 'cancelled':
         load.setLoad(null);
         setPassengerSeated(car.model, null);
         juice.failed();
         runLog.marks.push('fail');
+        nav.orderResult('cancelled');
+        break;
+      case 'shiftEnd':
+        nav.endShift(e.reason);
         break;
       case 'layout':
         // Traffic and pedestrians only pick up the new fake roads on a reset.
