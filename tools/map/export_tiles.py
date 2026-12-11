@@ -5,6 +5,7 @@ import glob
 import json
 import math
 import os
+import re
 import shutil
 import struct
 import statistics
@@ -15,7 +16,6 @@ from mathutils import Matrix, Quaternion, Vector
 
 SIZE = 128.0
 BASE = ("city_ground",)  # CITY meshes too big to tile (3 km ground quad): base.glb, uncut, always loaded
-ANCHOR_TYPES = {"delivery", "shop", "cutscene", "signature"}
 VERSION = 1
 
 
@@ -223,50 +223,209 @@ def sample(e, t, lateral=0.0):
             dx, dz)
 
 
-def place_anchors(city, place_names):
+# ---------- anchors (contract: src/world/tiles/anchorTypes.ts) ----------
+GF, FH = 3.6, 3.2  # dress_city plan.py: ground floor / upper floor heights
+CROWD_KINDS = {"carsi", "iskele", "durak", "meydan", "caybahcesi", "stadium", "park"}
+DESIGNER_TYPES = {"cutscene", "regular", "crowd", "signature"}
+FACADE = re.compile(r"K_facade_w\d+_f(\d+)_")
+
+
+def gpos(o):
+    p = o.matrix_world.translation
+    return [r3(p[0]), r3(p[2]), r3(-p[1])]
+
+
+def gheading(o):
+    d = o.matrix_world.to_3x3() @ Vector((0, 1, 0))  # the empty's +Y
+    return round(math.atan2(d[0], -d[1]), 4)
+
+
+def kids(o, prefix):
+    return sorted((c for c in o.children if c.name.startswith(prefix)), key=lambda c: c.name)
+
+
+def up(p, h):
+    return [p[0], r3(p[1] + h), p[2]]
+
+
+def cam_override(o, look_default, errors):
+    """CameraMark from a child empty CAM_* of o (optional child LOOK_*, optional prop fov), else None."""
+    cams = kids(o, "CAM")
+    if not cams:
+        return None
+    if len(cams) > 1:
+        errors.append(f"{o.name}: more than one CAM child")
+    c = cams[0]
+    looks = kids(c, "LOOK")
+    return {"p": gpos(c), "look": gpos(looks[0]) if looks else look_default, "fov": round(float(c.get("fov", 50)), 2)}
+
+
+def facade_floors(layout):
+    """[(game p, storeys)] of every dressed facade: its origin is the storefront origin of a dressed place."""
+    mods = layout["modules"]
+    out = []
+    for r in layout["instances"]:
+        m = FACADE.match(mods[r["m"]])
+        if m:
+            out.append((r["p"], int(m.group(1)) + 1))  # f<n> counts the upper floors
+    return out
+
+
+def place_anchors(city, layout, place_names, errors):
+    sidewalk, curb_h = city.get("sidewalk", 2.5), city.get("curbH", 0.15)
+    facades = facade_floors(layout)
     out = []
     for i, p in enumerate(city["places"]):
+        if p["kind"] not in ("shop", "home"):
+            continue
+        o = bpy.data.objects[place_names[i]]
         e = city["edges"][p["edge"]]
         x, y, z, dx, dz = sample(e, p["t"], p["side"] * (e["width"] / 2 - 2))  # roadGraph.ts places[i].x/y/z
-        # heading: towards the storefront side of the street (left of travel is (dz, -dx))
-        hx, hz = p["side"] * dz, -p["side"] * dx
-        a = {"id": place_names[i], "type": "shop" if p["kind"] == "shop" else "delivery",
-             "p": [r3(x), r3(y), r3(z)], "heading": round(math.atan2(hx, hz), 4), "place": i,
-             "props": {"kind": p["kind"]}}
-        if p.get("shop"):
-            a["props"]["shop"] = p["shop"]
+        hx, hz = p["side"] * dz, -p["side"] * dx  # towards the storefront side (left of travel is (dz, -dx))
+        kerb = [r3(x), r3(y), r3(z)]
+        f = p.get("front")
+        floors = 3
+        if f:
+            ox, oy, oz = f["o"]
+            ux, _, uz = f["u"]
+            along = f["door"] if f["door"] > 0 else f["w"] / 2  # dressed shops without a door offset: mid frontage
+            door = [r3(ox + ux * along), r3(oy), r3(oz + uz * along)]
+            nx, _, nz = f["n"]
+            near = [s for q, s in facades if math.dist(q, f["o"]) < 0.05]
+            if near:
+                floors = near[0]
+        else:
+            # kerb point is 2 m inside the road: + 2 m to the kerb + the sidewalk = the facade line
+            door = [r3(x + hx * (2 + sidewalk)), r3(y + curb_h), r3(z + hz * (2 + sidewalk))]
+            ux, uz = hz, -hx
+            nx, nz = -hx, -hz
+        if nx * hx + nz * hz > 0:  # n must face the street
+            nx, nz = -nx, -nz
+        heading = round(math.atan2(hx, hz), 4)
+        # default shot: from the far sidewalk across the street, eye height, looking at the door
+        back = e["width"] - 2 + sidewalk / 2
+        default_cam = {"p": [r3(x - hx * back), r3(y + curb_h + 1.7), r3(z - hz * back)], "look": up(door, 1.6),
+                       "fov": 50}
+        cam = cam_override(o, up(door, 1.6), errors) or default_cam
+        a = {"id": place_names[i], "type": "pickup" if p["kind"] == "shop" else "door", "p": kerb, "heading": heading, "place": i, "door": door}
+        if p["kind"] == "shop":
+            if not p.get("shop"):
+                errors.append(f"{place_names[i]}: shop place without a shop tag")
+            a.update(shop=p.get("shop"), tucked=bool(o.get("tucked", False)), cam=cam)
+            for k in ("balcony", "kapici"):
+                if k in o:
+                    errors.append(f"{place_names[i]}: '{k}' is only for homes")
+        else:
+            a["floors"] = floors
+            if bool(o.get("balcony", False)):
+                # top floor's level; the basket lands on the sidewalk 1 m out from the facade under it
+                a["balcony"] = {"height": r3(GF + max(0, floors - 2) * FH),
+                                "basket": [r3(door[0] + nx), door[1], r3(door[2] + nz)]}
+            if bool(o.get("kapici", False)):
+                # beside the door (1 m along the facade, 0.6 m out), facing the street
+                a["kapici"] = {"p": [r3(door[0] + ux + nx * 0.6), door[1], r3(door[2] + uz + nz * 0.6)],
+                               "heading": round(math.atan2(nx, nz), 4)}
+            if "tucked" in o:
+                errors.append(f"{place_names[i]}: 'tucked' is only for shops")
+            a["cam"] = cam
         out.append(a)
     return out
 
 
-def empty_anchors(errors):
+def trap_anchors(city):
+    out = []
+    for i, t in enumerate(city["traps"]):
+        x, y, z, dx, dz = sample(city["edges"][t["edge"]], t["t"])
+        out.append({"id": f"T_{i}", "type": "fakeStreet", "p": [r3(x), r3(y), r3(z)],
+                    "heading": round(math.atan2(dx, dz), 4), "trap": i, "edge": t["edge"], "t": t["t"],
+                    "kinds": t["kinds"]})
+    return out
+
+
+def num(o, key, errors, default=None):
+    if key not in o:
+        if default is None:
+            errors.append(f"anchor {o.name}: missing prop '{key}'")
+            return 0.0
+        return default
+    try:
+        return float(o[key])
+    except (TypeError, ValueError):
+        errors.append(f"anchor {o.name}: prop '{key}' is not a number")
+        return 0.0
+
+
+def designer_anchor(o, errors):
+    typ = str(o.get("type", ""))
+    a = {"id": o.name, "type": typ, "p": gpos(o), "heading": gheading(o)}
+    if typ == "cutscene":
+        a["radius"] = r3(num(o, "radius", errors))
+        cam = cam_override(o, up(a["p"], 1.6), errors)
+        if not cam:
+            errors.append(f"anchor {o.name}: cutscene without a CAM child")
+        a["cam"] = cam
+        a["marks"] = [{"p": gpos(m), "heading": gheading(m), "role": m.name.split("_")[1].split(".")[0]}
+                      for m in kids(o, "MARK_")]
+        if not a["marks"] or not all(m["role"] for m in a["marks"]):
+            errors.append(f"anchor {o.name}: cutscene needs MARK_<role>_<n> children")
+        if "template" in o:
+            a["template"] = str(o["template"])
+    elif typ == "crowd":
+        kind = str(o.get("kind", ""))
+        if kind not in CROWD_KINDS:
+            errors.append(f"anchor {o.name}: crowd kind '{kind}' is not one of {sorted(CROWD_KINDS)}")
+        polys = [c for c in kids(o, "POLY") if c.type == "MESH" and c.data.polygons]
+        if len(polys) != 1:
+            errors.append(f"anchor {o.name}: crowd needs exactly one POLY_* child mesh with a face")
+            return None
+        mo = polys[0]
+        face = max(mo.data.polygons, key=lambda f: f.area)
+        pts = [mo.matrix_world @ mo.data.vertices[v].co for v in face.vertices]
+        a["p"] = [r3(sum(v.x for v in pts) / len(pts)), r3(sum(v.z for v in pts) / len(pts)),
+                  r3(-sum(v.y for v in pts) / len(pts))]
+        a.update(kind=kind, poly=[[r3(v.x), r3(-v.y)] for v in pts], density=round(num(o, "density", errors, 1.0), 3),
+                 idle=[gpos(c) for c in kids(o, "IDLE_")],
+                 seats=[{"p": gpos(c), "heading": gheading(c)} for c in kids(o, "SEAT_")])
+    elif typ == "signature":
+        a["name"] = {"en": str(o.get("name_en", "")), "tr": str(o.get("name_tr", ""))}
+        if not (a["name"]["en"] and a["name"]["tr"]):
+            errors.append(f"anchor {o.name}: signature needs name_en and name_tr")
+        a["radius"] = r3(num(o, "radius", errors))
+    elif typ == "regular":
+        a.update(slot=str(o.get("slot", "")), role=str(o.get("role", "")), target=str(o.get("target", "")))
+        if not a["slot"]:
+            errors.append(f"anchor {o.name}: regular needs a slot")
+        if a["role"] not in ("home", "shop"):
+            errors.append(f"anchor {o.name}: regular role '{a['role']}' is not home | shop")
+    else:
+        errors.append(f"anchor {o.name}: type '{typ}' is not one of {sorted(DESIGNER_TYPES)}")
+        return None
+    return a
+
+
+def empty_anchors(by_id, errors):
+    """Designer anchors: the unparented empties of the ANCHORS collection (children are their parts)."""
     if "ANCHORS" not in bpy.data.collections:
         return []
     out = []
     for o in sorted(bpy.data.collections["ANCHORS"].all_objects, key=lambda o: o.name):
-        if o.type != "EMPTY":
+        if o.type != "EMPTY" or o.parent is not None:
             continue
-        typ = str(o.get("type", ""))
-        if typ not in ANCHOR_TYPES:
-            errors.append(f"anchor {o.name}: type '{typ}' is not one of {sorted(ANCHOR_TYPES)}")
+        a = designer_anchor(o, errors)
+        if a:
+            out.append(a)
+    slots = [a["slot"] for a in out if a["type"] == "regular"]
+    if len(set(slots)) != len(slots):
+        errors.append("regular anchors: slots are not unique")
+    for a in out:
+        if a["type"] != "regular":
             continue
-        p = o.matrix_world.translation
-        d = o.matrix_world.to_3x3() @ Vector((0, 1, 0))
-        a = {"id": o.name, "type": typ, "p": [r3(p[0]), r3(p[2]), r3(-p[1])],
-             "heading": round(math.atan2(d[0], -d[1]), 4)}
-        if "radius" in o:
-            a["radius"] = round(float(o["radius"]), 3)
-        if "place" in o:
-            a["place"] = int(o["place"])
-        props = {}
-        for k in o.keys():
-            v = o[k]
-            if k in ("type", "radius", "place") or k.startswith("_") or not isinstance(v, (str, int, float, bool)):
-                continue
-            props[k] = v
-        if props:
-            a["props"] = props
-        out.append(a)
+        t = by_id.get(a["target"])
+        want = "door" if a["role"] == "home" else "pickup"
+        if not t or t["type"] != want:
+            errors.append(f"anchor {a['id']}: target '{a['target']}' is not a {want} anchor (role {a['role']})")
+            continue
+        a["p"], a["heading"] = t["p"], t["heading"]
     return out
 
 
@@ -350,7 +509,8 @@ def export_tiles(out_dir, place_names, export_city_fn, export_col_fn):
         for p in e["pts"]:
             bnd(key).add(p)
 
-    anchors = place_anchors(city, place_names) + empty_anchors(errors)
+    anchors = place_anchors(city, layout, place_names, errors) + trap_anchors(city)
+    anchors += empty_anchors({a["id"]: a for a in anchors}, errors)
     ids = [a["id"] for a in anchors]
     if len(set(ids)) != len(ids):
         errors.append("anchor ids are not unique")
