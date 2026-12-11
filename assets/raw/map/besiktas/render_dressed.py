@@ -33,7 +33,7 @@ VIEWS = [
     ("dolmabahce", (-140, -146, 2.8), (-215, -180, 9), 62),
     ("sinanpasa", (88, -64, 2.6), (103, -27, 9), 62),
     ("akaretler", (-150, -84, 2.4), (-100, -80, 6), 62),
-    ("yildiz", (278, 155, 2.6), (293, 181, 6), 62),
+    ("yildiz", (262, 160, 1.8), (300, 178, 4.0), 62),
     ("carsi", (9, 10, 2.4), (3, 50, 3.0), 66),
     ("covered", (-4, 54, 2.4), (40, 48, 3.0), 66),
     ("mahalle", (10, 140, 2.6), (24, 200, 3.0), 62),
@@ -78,9 +78,9 @@ def car_ref(name):
     x, y, yaw = CARS[name]
     z = ground(x, y)
     mat = bpy.data.materials.new("REF_car_red")
-    mat.diffuse_color = (0.75, 0.08, 0.05, 1)
+    mat.diffuse_color = (0.1, 0.3, 0.7, 1)
     mat.use_nodes = True
-    mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.75, 0.08, 0.05, 1)
+    mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.1, 0.3, 0.7, 1)
     for nm, (sx, sy, sz, cz) in (("REF_car_body", (4.4, 1.8, 0.8, 0.7)), ("REF_car_cab", (2.3, 1.6, 0.4, 1.3))):
         bpy.ops.mesh.primitive_cube_add(size=1)
         o = bpy.context.active_object
@@ -89,6 +89,19 @@ def car_ref(name):
         o.location = (x, y, z + cz)
         o.rotation_euler = (0, 0, yaw)
         o.data.materials.append(mat)
+    dark = bpy.data.materials.new("REF_car_dark")
+    dark.diffuse_color = (0.03, 0.03, 0.04, 1)
+    dark.use_nodes = True
+    dark.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.03, 0.03, 0.04, 1)
+    cy_, sy_ = math.cos(yaw), math.sin(yaw)
+    for wx in (-1.4, 1.4):   # wheels, so the size reference reads as a car and not as a placeholder block
+        for wy in (-0.9, 0.9):
+            bpy.ops.mesh.primitive_cylinder_add(radius=0.33, depth=0.25, vertices=12)
+            o = bpy.context.active_object
+            o.name = "REF_car_wheel"
+            o.location = (x + wx * cy_ - wy * sy_, y + wx * sy_ + wy * cy_, z + 0.33)
+            o.rotation_euler = (math.pi / 2, 0, yaw)
+            o.data.materials.append(dark)
 
 
 def skylines():

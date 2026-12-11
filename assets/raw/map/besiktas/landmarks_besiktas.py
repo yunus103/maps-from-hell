@@ -162,6 +162,85 @@ def place(ob, name, loc, yaw, targets):
 
 
 # ---------------------------------------------------------------- Kartal Meydanı
+def fin_eagle(c, z, yaw):
+    """The Kartal statue as a stylized fin eagle (replaces the shattered Tripo scan): a planar faceted body and head,
+    wings raised in a V of layered flat steel fins, a fanned fin tail, talons on the rock. ~1k tris, brushed
+    blue-grey steel ('steel') with warm highlights ('metal_light') toward the fin tips."""
+    g = G()
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    K = 1.3
+    W = lambda p: (c[0] + K * (p[0] * ca - p[1] * sa), c[1] + K * (p[0] * sa + p[1] * ca), z + K * p[2])
+    zr = (z, z + 5.5)
+    sub = lambda a, b: (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+    def unit(v):
+        n = math.sqrt(sum(q * q for q in v)) or 1.0
+        return tuple(q / n for q in v)
+
+    def face(pts, sw, ctr, shade=1.0):
+        n = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
+        m = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+        if sum(n[k] * (m[k] - ctr[k]) for k in range(3)) < 0:
+            pts, n = pts[::-1], tuple(-q for q in n)
+        wn = (n[0] * ca - n[1] * sa, n[0] * sa + n[1] * ca, n[2])
+        g.face([W(p) for p in pts], sw, wn, zr, shade)
+
+    def loft(rings, sw, tip=None):
+        """rings: (y, zc, rx, rz) ellipses of 6 points, closed at the tail end, optional point tip at the front."""
+        R = [[(rx * math.cos(2 * math.pi * k / 6 + math.pi / 6), y, zc + rz * math.sin(2 * math.pi * k / 6 + math.pi / 6))
+              for k in range(6)] for y, zc, rx, rz in rings]
+        ctr = (0, sum(r[1] for r in rings) / len(rings), sum(r[2] for r in rings) / len(rings))
+        for a, b in zip(R, R[1:]):
+            for k in range(6):
+                j = (k + 1) % 6
+                face([a[k], a[j], b[j], b[k]], sw, ctr, 0.92 + 0.12 * (k % 2))
+        face(R[0][::-1], sw, ctr)
+        if tip:
+            for k in range(6):
+                face([R[-1][k], R[-1][(k + 1) % 6], tip], "metal_light", ctr)
+        else:
+            face(R[-1], sw, ctr)
+
+    def fin(root, d, ln, w, up, sw):
+        """A flat kite-shaped fin from root along unit d, width w across it, 8 cm thick along `up`."""
+        dot = sum(up[k] * d[k] for k in range(3))
+        nrm = unit(tuple(up[k] - d[k] * dot for k in range(3)))   # `up` is the blade's thickness axis
+        side = unit(cross(nrm, d))                                  # width, across the blade
+        p = lambda a, b: tuple(root[k] + d[k] * a + side[k] * b for k in range(3))
+        kite = [p(0, 0), p(ln * 0.35, w / 2), p(ln, 0), p(ln * 0.35, -w / 2)]
+        for s in (1, -1):
+            off = [tuple(q[k] + nrm[k] * 0.04 * s for k in range(3)) for q in kite]
+            ctr = tuple(off[0][k] - nrm[k] * s for k in range(3))
+            face(off, sw, ctr)
+
+    # body (tail -> chest), neck, head with the hooked beak
+    loft([(-1.5, 1.15, 0.22, 0.2), (-0.7, 1.3, 0.5, 0.42), (0.2, 1.5, 0.58, 0.55), (0.8, 1.85, 0.42, 0.45)], "steel")
+    loft([(0.8, 1.85, 0.36, 0.38), (1.15, 2.25, 0.3, 0.3), (1.5, 2.4, 0.27, 0.26)], "steel", tip=(0.0, 2.05, 2.2))
+    # wings: a raised V, seven layered fins each, from up-and-back near the body to out along the span
+    for sx in (1, -1):
+        sh = (0.45 * sx, 0.35, 1.85)
+        arm = unit((sx * 1.0, -0.15, 0.75))
+        for i in range(7):
+            f = i / 6
+            root = tuple(sh[k] + arm[k] * 1.5 * f for k in range(3))
+            d = unit((sx * (0.25 + 0.95 * f), -0.35 + 0.1 * f, 1.0 - 0.45 * f))
+            ln = 1.5 + 1.5 * math.sin(math.pi * (0.25 + 0.6 * f))
+            fin(root, d, ln, 1.0 - 0.3 * f, (0, 1, 0), "metal_light" if i % 2 else "steel")
+            if i % 2 == 0:   # a second, shorter layer in front: the layered feather look
+                r2 = tuple(root[k] + (0, 0.12, -0.05)[k] for k in range(3))
+                fin(r2, d, ln * 0.6, 0.8, (0, 1, 0), "steel")
+    # tail: three fins fanned down and back
+    for k in (-1, 0, 1):
+        fin((0.0, -1.4, 1.15), unit((0.35 * k, -1.0, -0.45)), 1.3, 0.6, (0, 0, 1), "steel")
+    # legs and talons on the rock
+    loft([(0.05, 0.0, 0.3, 0.12), (0.1, 0.6, 0.24, 0.12), (0.15, 1.15, 0.34, 0.16)], "steel")
+    for sx in (1, -1):
+        for t in (-0.5, 0.0, 0.5):
+            fin((0.2 * sx, 0.1, 0.05), unit((0.3 * t + 0.1 * sx, 1.0, -0.15)), 0.45, 0.12, (0, 0, 1), "metal_light")
+    return g
+
+
 def kartal(T):
     kx, ky, kz = L.NODES["KM"]
     R = L.ISLAND_R
@@ -200,8 +279,9 @@ def kartal(T):
         c = (kx + 3.4 * math.cos(a), ky + 3.4 * math.sin(a))
         g.cyl(c[0], c[1], kz + 0.3, kz + 1.4, 0.12, 6, "white", r1=0.03)
     ns["add_obj"]("lm_kartal_base", g)
-    eagle = T["kartal"]
-    place(eagle, "kartal", (kx, ky, kz + 3.15), 0.0, [(0, 0, 2.5), (0, 0, 4.0), (2.5, 0, 3.0)])
+    ez = kz + 3.2
+    ob = ns["add_obj"]("lm_kartal", fin_eagle((kx, ky), ez, 0.0))
+    ns["lm_world"]["kartal"] = (ob, [(kx, ky, ez + 2.5), (kx, ky, ez + 4.0), (kx + 2.5, ky, ez + 3.0)])
     col_circle((kx, ky), R, kz - 0.5, kz + 7.5, 24)
 
 
@@ -289,13 +369,67 @@ def iskele(T):
     # terminal: long axis across the pier, door to the shore (DB.ISKELE_FLIP turns it if the model's door is on +x)
     yaw = math.atan2(-n[0], n[1]) + (math.pi if DB.ISKELE_FLIP else 0.0)
     c = at(Lp + 1.0, 0.0)
-    place(T["iskele"], "iskele", (c[0], c[1], CH - 0.05), yaw, [(0, 0, 14), (0, 9, 15), (0, -9, 15)])
-    col_box(c, n, 15.0, 4.9, CH - 1.0, CH + 16.5)
+    th = T["iskele"].dimensions.z
+    place(T["iskele"], "iskele", (c[0], c[1], CH - 0.05), yaw, [(0, 0, th * 0.8), (0, 9, th * 0.9), (0, -9, th * 0.9)])
+    col_box(c, n, 15.0, 4.9, CH - 1.0, CH + th)
     # the vapur moored along the head's sea face, bow east
     fy = math.atan2(n[1], n[0])
     fc = at(T1 + 9.6, 8.0)
-    place(T["vapur"], "vapur", (fc[0], fc[1], L.WATER_Z - 2.2), fy, [(0, 0, 9), (20, 0, 7), (-20, 0, 7)])
+    ferry = ferry_model(70.0)
+    place(ferry, "vapur", (fc[0], fc[1], L.WATER_Z), fy, [(0, 0, 9), (20, 0, 7), (-20, 0, 7)])
     col_box(fc, n, 35.0, 7.5, L.WATER_Z - 3, L.WATER_Z + 9)
+
+
+def ferry_model(length):
+    """The game's own backdrop ferry (public/models/props/ferry.glb, already in the art style) scaled to a real
+    vapur: its material colours baked into the kit's vertex colour on the palette's white cell (M_kit)."""
+    path = os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "public", "models", "props", "ferry.glb"))
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    meshes = [o for o in new if o.type == "MESH"]
+    bm = bmesh.new()
+    cols = []
+    for o in meshes:
+        me = o.data.copy()
+        me.transform(o.matrix_world)
+        mc = []
+        for m in me.materials:
+            bc = (1.0, 1.0, 1.0)
+            if m and m.use_nodes and "Principled BSDF" in m.node_tree.nodes:
+                bc = tuple(m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value[:3])
+            mc.append(bc)
+        cols += [mc[p.material_index] if mc else (1, 1, 1) for p in me.polygons]
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    for o in new:
+        bpy.data.objects.remove(o, do_unlink=True)
+    me = bpy.data.meshes.new("vapur")
+    bm.to_mesh(me)
+    bm.free()
+    xs = [v.co for v in me.vertices]
+    ext = [max(v[k] for v in xs) - min(v[k] for v in xs) for k in range(3)]
+    ax = 0 if ext[0] >= ext[1] else 1
+    k = length / ext[ax]
+    rot = 0.0 if ax == 0 else -math.pi / 2   # long axis along local x, like the Tripo vapur it replaces
+    cr, sr = math.cos(rot), math.sin(rot)
+    for v in me.vertices:
+        x, y, z = v.co
+        v.co = ((x * cr - y * sr) * k, (x * sr + y * cr) * k, z * k)
+    uv = me.uv_layers.new(name="UVMap")
+    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    zmin = min(v.co.z for v in me.vertices)
+    zmax = max(v.co.z for v in me.vertices)
+    for p, c in zip(me.polygons, cols):
+        for li in p.loop_indices:
+            z = me.vertices[me.loops[li].vertex_index].co.z
+            t = (z - zmin) / max(zmax - zmin, 1e-3)
+            uv.data[li].uv = ((10 * 32 + 16) / 1024, (3 + t * 122) / 2048)
+            ca.data[li].color = (*c, 1.0)
+        p.use_smooth = False
+    me.materials.clear()
+    me.materials.append(kit_lib.MAT["M_kit"])
+    return bpy.data.objects.new("lm_vapur", me)
 
 
 # ---------------------------------------------------------------- stadium
@@ -367,6 +501,31 @@ def stadium_shell(cx, cy, z0):
         # black rib at the panel joint, standing proud of the cladding
         c, u = P(a0, 0.5, 0), (-math.sin(a0), math.cos(a0))
         obox(g, c[:2], u, 0.45, 0.6, z0, zt + 1.2, "black")
+        if i % 7 == 3:   # blank banner frames between the ribs
+            n2 = n
+            for k_, za, zb, sw in ((0.25, z0 + 7.0, z0 + 13.4, "black"), (0.35, z0 + 7.4, z0 + 13.0, "awn_white")):
+                g.face([P(a0 + 0.012, k_, za), P(a1 - 0.012, k_, za), P(a1 - 0.012, k_, zb), P(a0 + 0.012, k_, zb)], sw, n2,
+                       (z0, zt))
+    # floodlight masts on the apron diagonals
+    for a in (0.785, 2.356, 3.927, 5.498):
+        mx, my, _ = P(a, 6.0, 0)
+        g.cyl(mx, my, z0, z0 + 40.0, 0.45, 8, "steel", r1=0.3)
+        u = (-math.sin(a), math.cos(a))
+        obox(g, (mx - math.cos(a) * 0.6, my - math.sin(a) * 0.6), u, 2.6, 0.5, z0 + 38.5, z0 + 41.5, "lamp")
+        col_circle((mx, my), 0.6, z0 - 0.5, z0 + 40.0, 8)
+    # gate on the street side (east): turnstile row under a black canopy on posts
+    gc, gn = P(0.0, 4.5, 0), (1.0, 0.0)
+    gu = (0.0, 1.0)
+    obox(g, gc[:2], gu, 8.0, 2.6, z0 + 4.0, z0 + 4.5, "black")
+    obox(g, gc[:2], gu, 8.2, 2.8, z0 + 4.5, z0 + 4.7, "white")
+    for sy_ in (-7.5, 7.5):
+        for sx_ in (-2.2, 2.2):
+            p_ = (gc[0] + sx_, gc[1] + sy_)
+            g.box(p_[0] - 0.15, p_[0] + 0.15, p_[1] - 0.15, p_[1] + 0.15, z0, z0 + 4.0, "black")
+            col_box(p_, gu, 0.2, 0.2, z0 - 0.5, z0 + 4.0)
+    for t in range(-5, 6):
+        p_ = (gc[0] - 1.6, gc[1] + t * 1.2)
+        g.box(p_[0] - 0.35, p_[0] + 0.35, p_[1] - 0.12, p_[1] + 0.12, z0, z0 + 1.0, "metal_light")
     ns["add_obj"]("lm_stadium_shell", g)
 
 

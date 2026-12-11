@@ -24,7 +24,7 @@ MAN = json.load(open(os.path.join(HERE, "tripo_manifest.json"), encoding="utf-8"
 FIT = {
     "kartal": (8000, ("z", 4.2)),     # wings shatter below ~8k; barbaros gives up tris instead (shared tile)
     "barbaros": (4500, ("z", 9.0)),
-    "iskele": (12000, ("xyz", 30.0, 17.0)),   # the real terminal is lower than the model: 30 m long, 17 m tall
+    "iskele": (12000, ("xy", 30.0)),   # uniform: squashing z to 17 m flattened the towers and the portal
     "saat_kulesi": (10000, ("z", 27.0)),
     "vapur": (10000, ("xy", 70.0)),
     "stadium": (20000, ("box", 125.0, 132.0, 32.0)),

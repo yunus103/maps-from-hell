@@ -525,6 +525,20 @@ def promenade(self):
         if j % 2 == 0 and clear(q, 1.0):
             kk = rng.uniform(1.0, 1.2)
             put("K_tree_park", q, rng.uniform(0, 6.28), (kk, kk, kk))
+    # the wider plaza round it: a tree ring, planter / bench / cart ring, bollard pairs toward the roads
+    for j in range(14):
+        a = 2 * math.pi * j / 14
+        q = (sx + math.cos(a) * 17.0, sy + math.sin(a) * 17.0)
+        if clear(q, 1.0):
+            kk = rng.uniform(1.0, 1.25)
+            put("K_tree_park" if j % 2 else "K_tree", q, rng.uniform(0, 6.28), (kk, kk, kk))
+        q = (sx + math.cos(a + 0.22) * 21.5, sy + math.sin(a + 0.22) * 21.5)
+        if clear(q, 0.6):
+            nm = ("K_bench", "K_planter", "K_bucket_flowers", "K_bench", "K_simit_cart", "K_planter", "K_bollard")[j % 7]
+            put(nm, q, a + math.pi / 2)
+        q = (sx + math.cos(a + 0.11) * 25.0, sy + math.sin(a + 0.11) * 25.0)
+        if clear(q, 0.4):
+            put("K_bollard", q, 0.0)
 
 
 def balik_pazari(self):
