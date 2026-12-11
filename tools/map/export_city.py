@@ -72,7 +72,10 @@ from mathutils import Vector
 from mathutils.geometry import interpolate_bezier
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-OUT_DIR = os.path.join(ROOT, "public", "map")
+# MAP_OUT (env, relative to the repo root) picks the map folder, e.g. public/map/besiktas (src/world/mapSelect.ts).
+# kit.glb is shared by every map and always written to public/map/kit.glb.
+SHARED_DIR = os.path.join(ROOT, "public", "map")
+OUT_DIR = os.path.normpath(os.path.join(ROOT, os.environ.get("MAP_OUT", os.path.join("public", "map"))))
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 SPEEDS = {"alley": 8.0, "street": 10.0, "avenue": 12.0}
@@ -678,8 +681,14 @@ if "--no-glb" not in ARGS:
         export_glb("COL", os.path.join(OUT_DIR, "city_col.glb"), False)
     if DRESSED:
         mods, inst = export_layout(os.path.join(OUT_DIR, "city_layout.json"))
-        # only the modules the layout references (incl. the K_lod stand-ins)
-        export_kit(os.path.join(OUT_DIR, "kit.glb"), sorted(mods))
+        # only the modules the layouts reference (incl. the K_lod stand-ins): this map's, plus every other map's
+        # city_layout.json under public/map, since they all share one kit.glb
+        shared = set(mods)
+        for root, _dirs, files in os.walk(SHARED_DIR):
+            if "city_layout.json" in files and os.path.normpath(root) != OUT_DIR:
+                with open(os.path.join(root, "city_layout.json"), encoding="utf-8") as f:
+                    shared |= set(json.load(f)["modules"])  # a module missing from this scene fails loudly below
+        export_kit(os.path.join(SHARED_DIR, "kit.glb"), sorted(shared))
         notes.append(f"dressing: {len(inst)} instances of {len(mods)} modules -> city_layout.json, kit.glb")
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         from export_tiles import export_tiles
