@@ -125,6 +125,8 @@
 .gar-chip:active { transform: translateY(0.15em); box-shadow: 0 0.05em 0 var(--ink); }
 .gar-chip.is-on { background: var(--gold); }
 .gar-chip.is-short { opacity: 0.55; }
+.gar-chip.is-locked { opacity: 0.5; cursor: not-allowed; }
+.gar-chip.is-locked:hover { transform: none; box-shadow: 0 0.2em 0 var(--ink); }
 .gar-chip.is-short:hover { transform: none; box-shadow: 0 0.2em 0 var(--ink); }
 .gar-chip-ico { flex: none; display: grid; place-items: center; width: 1.8em; height: 1.8em; font-size: 1.15em; line-height: 1; }
 .gar-swatch { flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--sw); border: 0.14em solid var(--ink); }

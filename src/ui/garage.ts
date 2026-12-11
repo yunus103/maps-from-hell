@@ -9,6 +9,7 @@ import {
   walletBalance, type Slot,
 } from '../game/economy';
 import { VEHICLES, VEHICLE_ORDER, activeVehicle, carries, type VehicleDef } from '../game/vehicles';
+import { cosmeticRank, isCosmeticUnlocked, isGiftCosmetic, isVehicleUnlocked, onProgressChange, vehicleRank } from '../game/progression';
 import { COSMETICS, SLOTS, SLOT_NAMES, equippedCosmetic, type CosmeticDef } from '../game/cosmetics';
 import { hornDown, hornUp, playSfx } from '../sfx';
 import { el, money, pic } from './hud';
@@ -30,6 +31,8 @@ const G = {
   select: t('Drive this', 'Bunu sür'),
   buy: t('Buy · {p}', 'Satın al · {p}'),
   short: t('{p} short', '{p} eksik'),
+  locked_at: t('Unlocks at {rank}', '{rank} rütbesinde açılır'),
+  gift_at: t('Gift at {rank}', '{rank} rütbesinde hediye'),
   finish_order: t('Deliver the current order first', 'Önce eldeki siparişi teslim et'),
   none: t('None', 'Yok'),
   on: t('On', 'Takılı'),
@@ -98,6 +101,7 @@ export function createGarage(root: HTMLElement) {
     if (active) button(card, 'btn gar-cta', tx(G.in_use), () => undefined, true);
     else if (blocked) button(card, 'btn gar-cta', tx(G.finish_order), () => undefined, true);
     else if (owned) button(card, 'btn btn-primary gar-cta', tx(G.select), () => selectVehicle(v.id));
+    else if (!isVehicleUnlocked(v.id)) button(card, 'btn gar-cta', tx(G.locked_at, { rank: tx(vehicleRank(v.id)!.name) }), () => undefined, true);
     else {
       const short = v.price - walletBalance();
       const label = short > 0 ? `${tx(G.buy, { p: money(v.price) })} (${tx(G.short, { p: money(short) })})` : tx(G.buy, { p: money(v.price) });
@@ -121,9 +125,10 @@ export function createGarage(root: HTMLElement) {
     const current = equipped(slot) ?? null;
     const isOn = id === current || (current === null && (c?.price === 0 || c === null));
     const owned = !c || ownsCosmetic(c.id, c.price);
-    const short = c && !owned ? c.price - walletBalance() : 0;
+    const locked = !!c && !owned && !isCosmeticUnlocked(c.id);
+    const short = c && !owned && !locked ? c.price - walletBalance() : 0;
     // Not `disabled`: a horn you can't afford yet can still be listened to.
-    const b = el('button', `gar-chip${isOn ? ' is-on' : ''}${owned ? ' is-owned' : ''}${short > 0 ? ' is-short' : ''}`, parent);
+    const b = el('button', `gar-chip${isOn ? ' is-on' : ''}${owned ? ' is-owned' : ''}${short > 0 ? ' is-short' : ''}${locked ? ' is-locked' : ''}`, parent);
     b.type = 'button';
     if (slot === 'paint') {
       const sw = el('span', 'gar-swatch', b);
@@ -131,14 +136,15 @@ export function createGarage(root: HTMLElement) {
     } else el('span', 'gar-chip-ico', b, c?.icon ?? '∅');
     const text = el('span', 'gar-chip-text', b);
     el('span', 'gar-chip-name', text, c ? tx(c.name) : tx(G.none));
-    const price = isOn ? tx(G.on) : !c || c.price === 0 ? tx(G.stock) : owned ? tx(G.owned) : money(c.price);
+    const lockText = locked ? tx(isGiftCosmetic(c!.id) ? G.gift_at : G.locked_at, { rank: tx(cosmeticRank(c!.id)!.name) }) : '';
+    const price = locked ? lockText : isOn ? tx(G.on) : !c || c.price === 0 ? tx(G.stock) : owned ? tx(G.owned) : money(c.price);
     el('span', `gar-chip-price num${!owned ? ' is-price' : ''}`, text, price);
     b.onclick = () => {
       if (c?.sfx) {
         hornDown(c.sfx);
         setTimeout(hornUp, HORN_PREVIEW_MS);
       }
-      if (isOn || short > 0) return;
+      if (isOn || short > 0 || locked) return;
       if (!c || c.price === 0) return equip(slot, null);
       if (owned) return equip(slot, c.id);
       if (buyCosmetic(slot, c.id, c.price)) playSfx('cash');
@@ -228,6 +234,7 @@ export function createGarage(root: HTMLElement) {
     { capture: true },
   );
   onEconomyChange(() => open && build());
+  onProgressChange(() => open && build());
   onLangChange(() => open && build());
 
   return {

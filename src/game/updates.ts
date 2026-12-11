@@ -1,4 +1,5 @@
 import { BASE_MODIFIERS } from './types';
+import { isCardUnlocked } from './progression';
 import type { ShiftModifiers, UpdateDef, UpdateId } from './types';
 
 const CHOICES = 3;
@@ -155,7 +156,7 @@ export function combineUpdates(list: UpdateDef[]): ShiftModifiers {
 }
 
 export function updateChoices(active: UpdateDef[], rand: () => number): UpdateDef[] {
-  const pool = UPDATES.filter((u) => !active.includes(u));
+  const pool = UPDATES.filter((u) => isCardUnlocked(u.id) && !active.includes(u));
   const out: UpdateDef[] = [];
   while (out.length < CHOICES && pool.length > 0) out.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
   return out;
