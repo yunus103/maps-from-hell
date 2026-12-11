@@ -54,3 +54,5 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
 ## Status
 
 - Dec 11 2026: plan approved in outline; S4 moved to wave 2; wave 1 not started yet.
+- Dec 11 2026: **wave 1 merged into main** (S1 ad9a697, S2 b95c3ec, S3 935549c; not pushed). Beşiktaş loads with `?map=besiktas`; DEFAULT_MAP is still the old map. Wave 2 waits for the owner's go, to be started from a fresh orchestrator session.
+- Open after wave 1 (owner plays first, then decides): economy too generous (~₺824 first shift, `MULT_STEP`), S1 time slack and S2 lie slack overlap, Beşiktaş single-leg distance ~336 m vs GDD 0.8–1.2 km, order/mission list to be redone. Map polish: Akaretler stepped roofs, bare side walls on the shore corner, wide Barbaros plaza, plain stadium up close. UI: mobile order board subtitle hides fare row, emoji-only arrow subtitles, HUD fade near arrival unverified. Beşiktaş crest trademark check before release. Tripo: 600/650 credits used.
