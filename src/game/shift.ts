@@ -13,6 +13,8 @@ import { resetLineMemory } from './lines';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { bank, spend } from './economy';
+import type { CityId } from './cities';
+import { readJSON, readText, writeJSON, writeText } from '../storage';
 
 const SHIFT_SECONDS = 480;
 const START_HOUR = 9;
@@ -87,12 +89,8 @@ export function seededRandom(seed: number): () => number {
 }
 
 function readDaily(): { day: number; summary?: ShiftSummary } | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(DAILY_KEY) ?? 'null');
-    return v && typeof v.day === 'number' ? v : null;
-  } catch {
-    return null;
-  }
+  const v = readJSON<{ day: number; summary?: ShiftSummary } | null>(DAILY_KEY, null);
+  return v && typeof v.day === 'number' ? v : null;
 }
 
 const CONTINUE_LINE = { en: "Want to continue? It's free. For now.", tr: 'Devam etmek ister misin? Ücretsiz. Şimdilik.' };
@@ -101,28 +99,10 @@ const PED_LINE = { en: 'That was a pedestrian. They have ratings too.', tr: 'O b
 // First run (or ?ftue): main.ts should call startFtue() instead of toTitle().
 export function needsFtue(): boolean {
   if (new URLSearchParams(location.search).has('ftue')) return true;
-  try {
-    return localStorage.getItem(FTUE_KEY) === null;
-  } catch {
-    return false;
-  }
+  return readText(FTUE_KEY) === null;
 }
 
-function readNum(key: string): number {
-  try {
-    return Number(localStorage.getItem(key)) || 0;
-  } catch {
-    return 0;
-  }
-}
-
-function writeKey(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Storage blocked: not persisted.
-  }
-}
+const readNum = (key: string): number => Number(readText(key)) || 0;
 
 function clockText(t01: number): string {
   const min = Math.floor(START_HOUR * 60 + t01 * SHIFT_HOURS * 60);
@@ -134,6 +114,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   const state: ShiftState = {
     phase: 'title',
     pausedFrom: null,
+    city: 'istanbul',
     clock01: 0,
     clockText: clockText(0),
     money: 0,
@@ -380,8 +361,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const best = state.unranked ? readNum(BEST_KEY) : Math.max(readNum(BEST_KEY), total);
     const bestDrift = state.unranked ? readNum(BEST_DRIFT_KEY) : Math.max(readNum(BEST_DRIFT_KEY), drift);
     if (!state.unranked) {
-      writeKey(BEST_KEY, String(best));
-      writeKey(BEST_DRIFT_KEY, String(bestDrift));
+      writeText(BEST_KEY, String(best));
+      writeText(BEST_DRIFT_KEY, String(bestDrift));
     }
     const summary: ShiftSummary = {
       reason, deliveries: state.deliveries, cancelled, fares, tips, adIncome, discoveries, discoveryBonus, repairBill,
@@ -392,7 +373,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     Object.assign(summary, bank(total + walletRepairs));
     if (state.daily !== null) {
       summary.daily = state.daily;
-      writeKey(DAILY_KEY, JSON.stringify({ day: state.daily, summary }));
+      writeJSON(DAILY_KEY, { day: state.daily, summary });
     }
     state.summary = summary;
     state.pendingEnd = null;
@@ -498,7 +479,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function finishFtue(order: ActiveOrder) {
     complete(order, true);
     voice.say('ftue_hired');
-    writeKey(FTUE_KEY, '1');
+    writeText(FTUE_KEY, '1');
     hold(FTUE_RESULT_HOLD, toTitle);
   }
 
@@ -628,6 +609,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     startRun(null);
   }
 
+  function pickCity(_id: CityId) {
+    startRun(null);
+  }
+
   function dailyStatus(): DailyStatus {
     const day = dailyNumber();
     const stored = readDaily();
@@ -646,7 +631,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       setPhase('shiftEnd');
       return;
     }
-    writeKey(DAILY_KEY, JSON.stringify({ day: status.day })); // the attempt counts from the start: no quit-and-retry
+    writeJSON(DAILY_KEY, { day: status.day }); // the attempt counts from the start: no quit-and-retry
     startRun(status.day);
   }
 
@@ -852,7 +837,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   return {
-    state, startFtue, startShift, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
+    state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
     acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, drain,
   };
 }

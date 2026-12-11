@@ -1,6 +1,8 @@
 // Persistent garage save: the wallet, owned vehicles and cosmetics, and what is equipped. Storage only; prices and
 // rules live in vehicles.ts and cosmetics.ts.
 
+import { readJSON, writeJSON } from '../storage';
+
 const KEY = 'mfh.garage.v1';
 
 export type Slot = 'paint' | 'mirror' | 'sticker' | 'roof' | 'horn';
@@ -15,12 +17,8 @@ interface Save {
 
 function read(): Save {
   const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {} };
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (v && typeof v.wallet === 'number') return { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
-  } catch {
-    // Corrupt or blocked storage: start fresh.
-  }
+  const v = readJSON<Partial<Save> | null>(KEY, null);
+  if (v && typeof v.wallet === 'number') return { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
   return fresh;
 }
 
@@ -28,11 +26,7 @@ const save = read();
 const listeners = new Set<() => void>();
 
 function commit() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(save));
-  } catch {
-    // Storage blocked: kept for this session only.
-  }
+  writeJSON(KEY, save);
   for (const f of listeners) f();
 }
 
@@ -81,6 +75,13 @@ export function buyCosmetic(slot: Slot, id: string, price: number): boolean {
   save.equipped[slot] = id;
   commit();
   return true;
+}
+
+// Owned without paying (rank gifts); does not equip.
+export function grantCosmetic(id: string) {
+  if (save.cosmetics.includes(id)) return;
+  save.cosmetics.push(id);
+  commit();
 }
 
 // null takes the slot off (back to stock).

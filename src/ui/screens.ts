@@ -8,6 +8,7 @@ import { buildSettingsPanel } from './settingsPanel';
 import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
+import { readText } from '../storage';
 
 const ICON = 'ui/icons/';
 // Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
@@ -31,11 +32,7 @@ const GS = {
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
 function readRecord(key: 'mfh.best' | 'mfh.bestDrift'): number {
-  try {
-    return Number(localStorage.getItem(key)) || 0;
-  } catch {
-    return 0;
-  }
+  return Number(readText(key)) || 0;
 }
 
 // Drift points with a thousands separator ("12,345" / "12.345").
