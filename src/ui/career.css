@@ -29,7 +29,14 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .rank-bar { height: 0.7em; background: rgba(38, 34, 31, 0.18); border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
 .rank-fill { height: 100%; background: var(--green); }
 .rank-left { font-size: 0.9em; opacity: 0.8; }
-.rank-unlocks { margin: 0; padding-left: 1.2em; font-size: 0.9em; font-weight: 700; }
+.rank-unlocks { display: flex; flex-wrap: wrap; gap: 0.25em 0.4em; margin: 0; padding: 0; list-style: none; }
+.rank-chip { padding: 0.05em 0.55em; font-size: 0.78em; font-weight: 700; background: rgba(38, 34, 31, 0.1); border-radius: 99px; }
+.rank-promo { font-size: 0.92em; padding: 0.25em 0.5em; }
+@media (max-height: 800px) {
+  .rank-panel { gap: 0.25em; padding-top: 0.45em; }
+  .rank-left, .rank-coll { font-size: 0.8em; }
+  .scr-end .slip-rows { padding: 0.5em 0; gap: 0.15em; }
+}
 .rank-coll { font-size: 0.85em; opacity: 0.65; }
 
 @media (max-height: 500px) {
@@ -37,5 +44,6 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .city-card { min-width: 9em; padding: 0.7em 0.9em; }
   .city-name { font-size: 1.2em; }
   .rank-panel { grid-column: 1 / -1; gap: 0.25em; }
-  .rank-unlocks, .rank-left, .rank-coll { font-size: 11px; }
+  .rank-left, .rank-coll { font-size: 11px; }
+  .rank-chip { font-size: 10px; }
 }

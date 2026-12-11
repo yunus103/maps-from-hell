@@ -73,7 +73,7 @@ export function buildRankPanel(parent: HTMLElement, p: ShiftProgress) {
   const lines = p.unlocked.map(unlockLine).filter((l): l is string => l !== null);
   if (lines.length > 0) {
     const ul = el('ul', 'rank-unlocks', box);
-    for (const l of lines) el('li', '', ul, l);
+    for (const l of lines) el('li', 'rank-chip', ul, l);
   }
 
   const m = collectionCount('malfunction');

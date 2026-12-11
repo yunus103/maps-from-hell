@@ -39,6 +39,7 @@ const GS = {
   rank_max: { en: 'Rank: {rank} · {points} ★', tr: 'Rütbe: {rank} · {points} ★' },
   signing: { en: 'Signing bonus: {pay} in your wallet', tr: 'İşe giriş avansı: {pay} cüzdanda' },
   slack: { en: 'Intern slack: +{n}% time', tr: 'Stajyere tolerans: +%{n} süre' },
+  slack_rookie: { en: 'Rookie slack: +{n}% time', tr: 'Çaylağa tolerans: +%{n} süre' },
 } satisfies Record<string, L10n>;
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
@@ -155,6 +156,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('p', 'rank-line', col, tx(cr.next ? GS.rank : GS.rank_max, {
       rank: tx(cr.rank.name), points: cr.points, next: cr.next?.points ?? 0,
     }));
+    if (hired) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(FTUE_PAY) }));
     el('p', 'controls', col, tx(S.controls));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
@@ -163,7 +165,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       pic('ui/brand/app_icon.png', '📍', 'contract-ico', c);
       el('h2', 'contract-title', c, tx(S.hired_title));
       el('p', 'contract-body', c, tx(S.hired_body));
-      el('p', 'rank-line rank-bonus', c, tx(GS.signing, { pay: money(FTUE_PAY) }));
       el('div', 'stamp stamp-green', c, tx(S.hired_stamp));
     } else {
       const m = el('div', 'mascot', side);
@@ -272,7 +273,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('h2', 'scr-title', ht, tx(S.board_title));
     el('p', 'scr-sub', ht, tx(S.board_sub));
     const slack = rookieTimeMul();
-    if (slack > 1 && s.daily === null) el('span', 'board-tag', ht, tx(GS.slack, { n: Math.round((slack - 1) * 100) }));
+    if (slack > 1 && s.daily === null) el('span', 'board-tag', ht, tx(career().rank.index === 0 ? GS.slack : GS.slack_rookie, { n: Math.round((slack - 1) * 100) }));
     const meta = el('div', 'head-meta num', head);
     el('span', '', meta, s.clockText);
     el('span', '', meta, money(s.money));
