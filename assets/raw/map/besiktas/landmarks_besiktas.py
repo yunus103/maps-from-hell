@@ -1,0 +1,753 @@
+# Beşiktaş bespoke pieces for dress_city.py (MAP_LAYOUT=besiktas): dress(ns) runs after the generic city geometry
+# with dress_city's globals and adds, into CITY / COL / the vista check:
+#   Tripo signature models (tripo_prepped.blend from tripo_prep.py: vertex colour on M_kit, no textures):
+#     Kartal on a rock in a stone-ringed pool on the roundabout, Barbaros on a stepped plinth on the iskele square,
+#     the iskele terminal on a widened pier head with the vapur docked alongside, the stadium on its levelled block
+#     (+ a cheap far ring merged into city_ground, which is always loaded), the Dolmabahçe clock tower inside the
+#     palace wall.
+#   Dolmabahçe: the cream palace wall with gates along the coast road, a long palace silhouette by the sea, lawns
+#     and card trees in the grounds. Yıldız Parkı: stone wall with a gate, a deep wall of card trees behind it.
+#   The three road-works seams (stub, barriers, cones, a "YOL ÇALIŞMASI" sign), the balık pazarı fish counters,
+#   lawns recoloured on the land mesh, and the designer anchors (anchors_besiktas.py -> collection ANCHORS).
+# Collision: every solid piece adds a prism to dress_city's lmc (COL_landmarks); overhead parts to lmt.
+import math
+import os
+import random
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+import kit_lib
+from kit_lib import G
+import plan as PL
+import bespoke as BS
+import dress_besiktas as DB
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+L, LG = PL.L, PL.G
+CH, SW = PL.CH, PL.SW
+FONT = "C:/Windows/Fonts/arialbd.ttf"
+
+ns = None   # dress_city globals while dress() runs
+rng = random.Random(1923)
+
+
+# ---------------------------------------------------------------- small geometry helpers
+def obox(g, c, u, hx, hy, z0, z1, sw, shade=1.0, zr=None, skip_bottom=True):
+    """Box centred on c (x, y), local x along unit u, half sizes hx, hy, from z0 to z1."""
+    n = (-u[1], u[0])
+    ring = lambda z: [(c[0] + u[0] * a + n[0] * b, c[1] + u[1] * a + n[1] * b, z)
+                      for a, b in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy))]
+    r0, r1 = ring(z0), ring(z1)
+    zr = zr or (z0, z1)
+    cc = (c[0], c[1], (z0 + z1) / 2)
+    for i in range(4):
+        j = (i + 1) % 4
+        pts = [r0[i], r0[j], r1[j], r1[i]]
+        fc = [sum(p[k] for p in pts) / 4 for k in range(3)]
+        g.face(pts, sw, (fc[0] - cc[0], fc[1] - cc[1], 0), zr, shade)
+    g.face(r1, sw, (0, 0, 1), zr, shade)
+    if not skip_bottom:
+        g.face(r0, sw, (0, 0, -1), zr, shade)
+
+
+def rect(c, u, hx, hy):
+    n = (-u[1], u[0])
+    return [(c[0] + u[0] * a + n[0] * b, c[1] + u[1] * a + n[1] * b) for a, b in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy))]
+
+
+def col_box(c, u, hx, hy, z0, z1, thin=False):
+    (ns["lmt"] if thin else ns["lmc"]).append((rect(c, u, hx, hy), z0, z1))
+
+
+def col_circle(c, r, z0, z1, n=20):
+    ns["lmc"].append((ns["circle"](c[0], c[1], r, n), z0, z1))
+
+
+def lumpy(g, c, rx, ry, rz, seg, rings, sw, amp, seed, shade_jit=0.12, z_floor=None):
+    """Irregular rock: a squashed sphere with per-vertex radial noise, faces shaded unevenly (painted planes)."""
+    r_ = random.Random(seed)
+    rows = []
+    for j in range(rings + 1):
+        ph = math.pi * j / rings
+        row = []
+        for i in range(seg):
+            th = 2 * math.pi * i / seg
+            k = 1.0 + r_.uniform(-amp, amp) if 0 < j < rings else 1.0
+            z = c[2] - rz * math.cos(ph) * k
+            if z_floor is not None:
+                z = max(z, z_floor)
+            row.append((c[0] + rx * math.sin(ph) * math.cos(th) * k, c[1] + ry * math.sin(ph) * math.sin(th) * k, z))
+        rows.append(row)
+    zr = (c[2] - rz, c[2] + rz)
+    for j in range(rings):
+        for i in range(seg):
+            k = (i + 1) % seg
+            pts = [rows[j][i], rows[j][k], rows[j + 1][k], rows[j + 1][i]]
+            if j == 0:
+                pts = [rows[0][0], rows[1][k], rows[1][i]]
+            elif j == rings - 1:
+                pts = [rows[j][i], rows[j][k], rows[rings][0]]
+            fc = [sum(p[q] for p in pts) / len(pts) for q in range(3)]
+            g.face(pts, sw, (fc[0] - c[0], fc[1] - c[1], fc[2] - c[2]), zr, 1.0 + r_.uniform(-shade_jit, shade_jit))
+
+
+def card_tree(g, x, y, z, h, w, shade=1.0, trunk=True):
+    """Cheap tree: a trunk and three crossed leaf cards from the kit atlas (the leaf class in cityMap)."""
+    if trunk:
+        obox(g, (x, y), (1, 0), 0.18 * w / 6, 0.18 * w / 6, z - 0.2, z + h * 0.45, "wood_dark", 0.9)
+    a0 = rng.uniform(0, math.pi)
+    for k in range(3):
+        a = a0 + k * math.pi / 3
+        d = (math.cos(a), math.sin(a))
+        z0, z1 = z + h * 0.22, z + h
+        pts = [(x - d[0] * w / 2, y - d[1] * w / 2, z0), (x + d[0] * w / 2, y + d[1] * w / 2, z0),
+               (x + d[0] * w / 2, y + d[1] * w / 2, z1), (x - d[0] * w / 2, y - d[1] * w / 2, z1)]
+        g.card(pts, "tree", (-d[1], d[0], 0), shade=shade)
+
+
+def text_faces(g, text, o, right, up, height, sw, size_w=None):
+    """Text as flat mesh faces (a font curve evaluated once), on the plane through o spanned by right / up."""
+    cu = bpy.data.curves.new("txt", "FONT")
+    cu.body = text
+    if os.path.exists(FONT):
+        cu.font = bpy.data.fonts.load(FONT, check_existing=True)
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    cu.size = 1.0
+    ob = bpy.data.objects.new("txt", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    k = height / max(1e-6, max(ys) - min(ys))
+    if size_w:
+        k = min(k, size_w / max(1e-6, max(xs) - min(xs)))
+    o, r, u = Vector(o), Vector(right).normalized(), Vector(up).normalized()
+    nrm = tuple(r.cross(u))
+    for p in me.polygons:
+        pts = [tuple(o + r * (me.vertices[i].co.x * k) + u * (me.vertices[i].co.y * k)) for i in p.vertices]
+        g.face(pts, sw, nrm, None, 1.0)
+    ob.evaluated_get(dg).to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.curves.remove(cu)
+
+
+def ground(p):
+    return ns["P"].land_h(p)
+
+
+# ---------------------------------------------------------------- Tripo models
+def load_tripo():
+    path = os.path.join(HERE, "tripo_prepped.blend")
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects if n.startswith("TRIPO_")]
+    out = {}
+    for ob in dst.objects:
+        ob.data.materials.clear()
+        ob.data.materials.append(kit_lib.MAT["M_kit"])
+        out[ob.name[6:]] = ob
+    return out
+
+
+def place(ob, name, loc, yaw, targets):
+    ob.name = "lm_" + name
+    ob.location = loc
+    ob.rotation_euler = (0, 0, yaw)
+    ns["CITY"].objects.link(ob)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    W = lambda tx, ty, tz: (loc[0] + tx * ca - ty * sa, loc[1] + tx * sa + ty * ca, loc[2] + tz)
+    ns["lm_world"][name] = (ob, [W(*t) for t in targets])
+
+
+# ---------------------------------------------------------------- Kartal Meydanı
+def kartal(T):
+    kx, ky, kz = L.NODES["KM"]
+    R = L.ISLAND_R
+    g = G(ao=True)
+    zr = (kz - 0.5, kz + 8)
+    # stone ring wall (pool edge), a flower band inside it, a shallow pool round the rock
+    seg = 40
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        ring = lambda r, a, z: (kx + r * math.cos(a), ky + r * math.sin(a), z)
+        for (r0, r1, z0, z1, sw) in ((R, R - 0.55, kz - 0.2, kz + 0.62, "stone_light"),):
+            g.face([ring(r0, a0, z0), ring(r0, a1, z0), ring(r0, a1, z1), ring(r0, a0, z1)], sw,
+                   (math.cos(a0), math.sin(a0), 0), zr, 0.95 + 0.1 * (i % 2))
+            g.face([ring(r1, a1, z0 + 0.4), ring(r1, a0, z0 + 0.4), ring(r1, a0, z1), ring(r1, a1, z1)], sw,
+                   (-math.cos(a0), -math.sin(a0), 0), zr, 0.85)
+            g.face([ring(r0, a0, z1), ring(r0, a1, z1), ring(r1, a1, z1), ring(r1, a0, z1)], "stone_light", (0, 0, 1), zr,
+                   1.05)
+        # flower band: soil + clumps of red / yellow / pink
+        g.face([ring(R - 0.55, a0, kz + 0.48), ring(R - 0.55, a1, kz + 0.48), ring(R - 1.6, a1, kz + 0.48),
+                ring(R - 1.6, a0, kz + 0.48)], "plant_dark", (0, 0, 1), zr)
+        if i % 2 == 0:
+            am = (a0 + a1) / 2
+            c = ring(R - 1.05, am, kz + 0.62)
+            g.sphere(c, 0.42, 6, 3, ("flower_red", "flower_yel", "flower_pink", "plant")[(i // 2) % 4], sz=0.55)
+        g.face([ring(R - 1.6, a0, kz + 0.48), ring(R - 1.6, a1, kz + 0.48), ring(R - 1.6, a1, kz + 0.3),
+                ring(R - 1.6, a0, kz + 0.3)], "stone", (-math.cos(a0), -math.sin(a0), 0), zr)
+        g.face([ring(R - 1.6, a0, kz + 0.3), ring(R - 1.6, a1, kz + 0.3), ring(0.0, a1, kz + 0.3),
+                ring(0.0, a0, kz + 0.3)], "sea", (0, 0, 1), zr, 1.1)
+    # the rock: three lumps, the eagle on the tallest
+    lumpy(g, (kx, ky, kz + 0.9), 2.9, 2.6, 2.6, 12, 7, "stone", 0.16, 11, z_floor=kz + 0.2)
+    lumpy(g, (kx + 1.6, ky - 1.2, kz + 0.6), 1.7, 1.5, 1.3, 9, 5, "stone_light", 0.2, 12, z_floor=kz + 0.2)
+    lumpy(g, (kx - 1.7, ky + 0.9, kz + 0.5), 1.5, 1.6, 1.1, 9, 5, "concrete", 0.2, 13, z_floor=kz + 0.2)
+    # spray jets round the rock: thin white-blue cones (the pool reads as water)
+    for i in range(8):
+        a = 2 * math.pi * i / 8 + 0.2
+        c = (kx + 3.4 * math.cos(a), ky + 3.4 * math.sin(a))
+        g.cyl(c[0], c[1], kz + 0.3, kz + 1.4, 0.12, 6, "white", r1=0.03)
+    ns["add_obj"]("lm_kartal_base", g)
+    eagle = T["kartal"]
+    place(eagle, "kartal", (kx, ky, kz + 3.15), 0.0, [(0, 0, 2.5), (0, 0, 4.0), (2.5, 0, 3.0)])
+    col_circle((kx, ky), R, kz - 0.5, kz + 7.5, 24)
+
+
+# ---------------------------------------------------------------- iskele square: Barbaros
+def barbaros(T):
+    (sx, sy), _ = DB.CLEAR["statue"]
+    z0 = ground((sx, sy))
+    g = G(ao=True)
+    zr = (z0, z0 + 3)
+    g.cyl(sx, sy, z0 - 0.3, z0 + 0.28, 5.0, 28, "stone", smooth_=False, zr=zr)
+    g.cyl(sx, sy, z0 + 0.28, z0 + 0.56, 4.1, 28, "stone_light", smooth_=False, zr=zr)
+    for i in range(14):   # flowers round the lower step
+        a = 2 * math.pi * i / 14
+        g.sphere((sx + 4.55 * math.cos(a), sy + 4.55 * math.sin(a), z0 + 0.36), 0.32, 6, 3,
+                 ("flower_red", "flower_yel", "plant", "flower_pink")[i % 4], sz=0.6)
+    for a in (0.4, 2.0, 3.6, 5.2):   # four bronze anchor bollards round the plinth
+        c = (sx + 4.6 * math.cos(a + 0.2), sy + 4.6 * math.sin(a + 0.2))
+        g.cyl(c[0], c[1], z0 + 0.28, z0 + 1.0, 0.22, 8, "wood_dark")
+    ns["add_obj"]("lm_barbaros_plinth", g)
+    yaw = math.radians(DB.BARBAROS_YAW)
+    place(T["barbaros"], "barbaros", (sx, sy, z0 + 0.56), yaw, [(0, 0, 7.5), (0, 0, 5), (0, 0, 2.5)])
+    col_circle((sx, sy), 5.0, z0 - 0.5, z0 + 0.56, 24)
+    col_box((sx, sy), (math.cos(yaw), math.sin(yaw)), 1.8, 2.1, z0 - 0.5, z0 + 9.5)
+
+
+# ---------------------------------------------------------------- iskele: pier head, terminal, vapur
+def iskele(T):
+    (x0, y0), (x1, y1) = L.FERRY_PIER
+    Lp = math.hypot(x1 - x0, y1 - y0)
+    u = ((x1 - x0) / Lp, (y1 - y0) / Lp)
+    n = (-u[1], u[0])
+    at = lambda t, l: (x0 + u[0] * t + n[0] * l, y0 + u[1] * t + n[1] * l)
+    HW, T0, T1 = 19.0, Lp - 8.0, Lp + 10.0      # the head: 38 m across, 18 m deep
+    g = G(ao=True)
+    zr = (-3, 6)
+    head = [at(T0, -HW), at(T1, -HW), at(T1, HW), at(T0, HW)]
+    BS.tile_poly(g, [(p[0], p[1], CH) for p in head], "paver")
+    for a, b in zip(head, head[1:] + head[:1]):
+        g.face([(a[0], a[1], L.WATER_Z - 0.6), (b[0], b[1], L.WATER_Z - 0.6), (b[0], b[1], CH), (a[0], a[1], CH)], "stone",
+               (b[1] - a[1], a[0] - b[0], 0), zr, 0.9)
+        # timber fender and the wet line
+        g.face([(a[0], a[1], L.WATER_Z - 0.2), (b[0], b[1], L.WATER_Z - 0.2), (b[0], b[1], L.WATER_Z + 0.25),
+                (a[0], a[1], L.WATER_Z + 0.25)], "plant_dark", None, zr, 0.6)
+    # railing on the two sides and the sea edge (the ferry side keeps a gap at the gangway), bollards
+    rails = [(at(T0, -HW), at(T1, -HW)), (at(T1, -HW), at(T1, HW)), (at(T1, HW), at(T0, HW))]
+    for k, (a, b) in enumerate(rails):
+        Lr = math.dist(a, b)
+        d = ((b[0] - a[0]) / Lr, (b[1] - a[1]) / Lr)
+        inn = (-d[1], d[0])
+        npost = int(Lr / 2.0)
+        for i in range(npost + 1):
+            t = i / npost * Lr
+            if k == 1 and abs(t - Lr / 2 - 8.0) < 4.0:   # gangway opening opposite the vapur's door
+                continue
+            p = (a[0] + d[0] * t + inn[0] * 0.3, a[1] + d[1] * t + inn[1] * 0.3)
+            g.cyl(p[0], p[1], CH, CH + 1.05, 0.05, 6, "teal_dark")
+        for zz in (CH + 0.55, CH + 1.05):
+            pa = (a[0] + inn[0] * 0.3, a[1] + inn[1] * 0.3, zz)
+            pb = (b[0] + inn[0] * 0.3, b[1] + inn[1] * 0.3, zz)
+            if k == 1:
+                m1 = Lr / 2 + 8.0 - 4.0
+                m2 = Lr / 2 + 8.0 + 4.0
+                g.beam(pa, (pa[0] + d[0] * m1, pa[1] + d[1] * m1, zz), 0.07, 0.07, "teal_dark")
+                g.beam((pa[0] + d[0] * m2, pa[1] + d[1] * m2, zz), pb, 0.07, 0.07, "teal_dark")
+            else:
+                g.beam(pa, pb, 0.07, 0.07, "teal_dark")
+            col_box(((a[0] + b[0]) / 2 + inn[0] * 0.3, (a[1] + b[1]) / 2 + inn[1] * 0.3), d, Lr / 2, 0.15, CH - 0.2,
+                    CH + 1.1) if zz > CH + 1 and k != 1 else None
+        for i in range(1, 6):
+            p = (a[0] + d[0] * Lr * i / 6 + inn[0] * 0.9, a[1] + d[1] * Lr * i / 6 + inn[1] * 0.9)
+            g.cyl(p[0], p[1], CH, CH + 0.55, 0.22, 8, "black")
+    # lamp posts on the head
+    for l in (-HW + 1.5, HW - 1.5):
+        p = at(T0 + 1.5, l)
+        g.cyl(p[0], p[1], CH, CH + 4.5, 0.09, 6, "black")
+        g.sphere((p[0], p[1], CH + 4.7), 0.32, 8, 4, "lamp")
+    ns["add_obj"]("lm_iskele_head", g)
+    ns["lmc"].append((head, -3.0, CH))   # drivable deck (the blockout pier collides already)
+    # sea-edge rail (k = 1) collision with the gangway gap
+    a, b = rails[1]
+    d = ((b[0] - a[0]) / (2 * HW), (b[1] - a[1]) / (2 * HW))
+    for c0, c1 in ((-HW, 4.0), (12.0, HW)):
+        mid = (c0 + c1) / 2
+        col_box(at(T1 - 0.3, mid), n, (c1 - c0) / 2, 0.15, CH - 0.2, CH + 1.1)
+    # terminal: long axis across the pier, door to the shore (DB.ISKELE_FLIP turns it if the model's door is on +x)
+    yaw = math.atan2(-n[0], n[1]) + (math.pi if DB.ISKELE_FLIP else 0.0)
+    c = at(Lp + 1.0, 0.0)
+    place(T["iskele"], "iskele", (c[0], c[1], CH - 0.05), yaw, [(0, 0, 14), (0, 9, 15), (0, -9, 15)])
+    col_box(c, n, 15.0, 4.9, CH - 1.0, CH + 16.5)
+    # the vapur moored along the head's sea face, bow east
+    fy = math.atan2(n[1], n[0])
+    fc = at(T1 + 9.6, 8.0)
+    place(T["vapur"], "vapur", (fc[0], fc[1], L.WATER_Z - 2.2), fy, [(0, 0, 9), (20, 0, 7), (-20, 0, 7)])
+    col_box(fc, n, 35.0, 7.5, L.WATER_Z - 3, L.WATER_Z + 9)
+
+
+# ---------------------------------------------------------------- stadium
+def stadium(T):
+    cx, cy = DB.STADIUM_C
+    z0 = DB.STADIUM_Z
+    st = T["stadium"]
+    place(st, "stadium", (cx, cy, z0 - 0.4), 0.0, [(0, 0, 25), (60, 0, 18), (0, 64, 18)])
+    rx, ry = 62.0, 65.5
+    # paved apron round it on the levelled oval
+    g = G()
+    ring_o = [(cx + (rx + 7) * math.cos(a), cy + (ry + 7) * math.sin(a), z0 + 0.03) for a in
+              [2 * math.pi * i / 48 for i in range(48)]]
+    BS.tile_poly(g, ring_o, "paver")
+    for i in range(16):   # lamps and trees round the apron
+        a = 2 * math.pi * i / 16 + 0.1
+        p = (cx + (rx + 5) * math.cos(a), cy + (ry + 5) * math.sin(a))
+        g.cyl(p[0], p[1], z0, z0 + 7, 0.1, 6, "black")
+        g.box(p[0] - 0.4, p[0] + 0.4, p[1] - 0.15, p[1] + 0.15, z0 + 7, z0 + 7.4, "lamp")
+        q = (cx + (rx + 11) * math.cos(a + 0.2), cy + (ry + 11) * math.sin(a + 0.2))
+        card_tree(g, q[0], q[1], ground(q), rng.uniform(7, 10), rng.uniform(6, 8), rng.uniform(0.85, 1.1))
+    ns["add_obj"]("lm_stadium_apron", g)
+    pts = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in [2 * math.pi * i / 24 for i in range(24)]]
+    ns["lmc"].append((pts, z0 - 1.0, z0 + 30.0))
+    # far stand-in (always loaded with city_ground): a plain oval wall just inside the model's shell
+    far = G()
+    k = 0.93
+    seg = 32
+    for i in range(seg):
+        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
+        P = lambda a, z: (cx + rx * k * math.cos(a), cy + ry * k * math.sin(a), z)
+        far.face([P(a0, z0), P(a1, z0), P(a1, z0 + 17), P(a0, z0 + 17)], "stone_light", (math.cos(a0), math.sin(a0), 0),
+                 (z0, z0 + 20), 0.95)
+    gr = bpy.data.objects["city_ground"]
+    tmp = kit_lib.to_mesh(far, "stadium_far")
+    bm = bmesh.new()
+    bm.from_mesh(gr.data)
+    bm.from_mesh(tmp)
+    bm.to_mesh(gr.data)
+    bm.free()
+    bpy.data.meshes.remove(tmp)
+
+
+# ---------------------------------------------------------------- Dolmabahçe: wall, gates, clock tower, palace
+COAST_EDGES = (("C0", "C1"), ("C1", "C2"), ("C2", "C3"), ("C3", "C4"))
+
+
+def palace(T):
+    P = ns["P"]
+    # wall line: the sea side of Dolmabahçe Cd, just behind the sidewalk, then down to the shore east of the grounds
+    line = []
+    for a, b in COAST_EDGES:
+        e = P.city.edge(a, b)
+        fwd = P.city.nid[a] == e.a
+        for s in e.samples(0, e.L, 3.0):
+            s_ = s if fwd else e.L - s
+            p, tn = e.pos(s_), e.tan(s_)
+            if not fwd:
+                tn = (-tn[0], -tn[1])
+            nl = PL.left(tn)
+            lat = -(e.h + SW + 0.7)
+            q = (p[0] + nl[0] * lat, p[1] + nl[1] * lat)
+            if not line or math.dist(q, line[-1]) > 1.0:
+                line.append(q)
+    end = [(-20.0, -150.0), (-19.0, -186.0)]
+    for q in LG.densify([line[-1]] + end, 3.0)[1:]:
+        line.append(q)
+    # gates: the clock tower's (C1-C2), one at C2-C3, one at C0-C1
+    gates = []
+    for a, b, t in (("C1", "C2", 0.55), ("C2", "C3", 0.45), ("C0", "C1", 0.45)):
+        p, tn, nl, e = DB.edge_pt(P, a, b, t, -(P.city.edge(a, b).h + SW + 0.7))
+        gates.append(p[:2])
+    g = G(ao=True)
+    zr = (-0.5, 6)
+    acc = 0.0
+    for i, (a, b) in enumerate(zip(line, line[1:])):
+        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        if any(math.dist(m, gp) < 3.6 for gp in gates):
+            continue
+        Ls = math.dist(a, b)
+        u = ((b[0] - a[0]) / Ls, (b[1] - a[1]) / Ls)
+        za, zb = ground(a), ground(b)
+        z0 = min(za, zb) - 0.3
+        top = (za + zb) / 2 + 3.3
+        obox(g, m, u, Ls / 2 + 0.02, 0.32, z0, top, "cream", 1.0, zr)
+        obox(g, m, u, Ls / 2 + 0.05, 0.42, z0, z0 + 0.8, "stone", 0.95, zr)                # plinth
+        obox(g, m, u, Ls / 2 + 0.06, 0.45, top, top + 0.22, "stone_light", 1.05, zr)        # coping
+        acc += Ls
+        if acc > 6.0:   # pilaster with a finial
+            acc = 0.0
+            obox(g, a, u, 0.45, 0.5, z0, top + 0.45, "white", 1.0, zr)
+            g.cyl(a[0], a[1], top + 0.45, top + 1.0, 0.22, 8, "stone_light", r1=0.08)
+        ns["lmc"].append((rect(m, u, Ls / 2 + 0.02, 0.45), z0 - 0.5, top + 0.3))
+    for gp in gates:   # ornate gate: two tall piers, an arched lintel with a crest, dark green iron leaves
+        k = min(range(len(line) - 1), key=lambda i: math.dist(line[i], gp))
+        a, b = line[k], line[k + 1]
+        u = PL.norm((b[0] - a[0], b[1] - a[1]))
+        z0 = ground(gp) - 0.3
+        for s in (-1, 1):
+            c = (gp[0] + u[0] * s * 3.9, gp[1] + u[1] * s * 3.9)
+            obox(g, c, u, 0.8, 0.8, z0, z0 + 6.6, "white", 1.0, zr)
+            obox(g, c, u, 0.95, 0.95, z0 + 6.6, z0 + 7.0, "stone_light", 1.0, zr)
+            g.sphere((c[0], c[1], z0 + 7.45), 0.45, 8, 4, "yellow")
+            ns["lmc"].append((rect(c, u, 0.95, 0.95), z0 - 0.5, z0 + 7.0))
+        obox(g, gp, u, 3.2, 0.5, z0 + 5.4, z0 + 6.4, "cream", 1.0, zr)
+        obox(g, gp, u, 1.2, 0.35, z0 + 6.4, z0 + 7.3, "stone_light", 1.0, zr)
+        g.sphere((gp[0], gp[1], z0 + 7.5), 0.5, 8, 4, "yellow", sz=0.7)
+        for s in (-1, 1):   # gate leaves: bars + a gilded band
+            for j in range(9):
+                x = s * (0.2 + j * 0.34)
+                c = (gp[0] + u[0] * x, gp[1] + u[1] * x)
+                g.cyl(c[0], c[1], z0, z0 + 4.6, 0.04, 4, "green_dark", smooth_=False)
+            c = (gp[0] + u[0] * s * 1.6, gp[1] + u[1] * s * 1.6)
+            obox(g, c, u, 1.5, 0.05, z0 + 3.2, z0 + 3.5, "yellow", 1.0, zr)
+            obox(g, c, u, 1.5, 0.05, z0 + 0.3, z0 + 0.5, "green_dark", 1.0, zr)
+        ns["lmc"].append((rect(gp, u, 3.1, 0.2), z0 - 0.5, z0 + 4.6))
+    ns["add_obj"]("lm_palace_wall", g)
+    # clock tower inside the first gate, facing the road
+    p, tn, nl, e = DB.edge_pt(P, "C1", "C2", 0.55, -(P.city.edge("C1", "C2").h + SW + 15.0))
+    yaw = math.atan2(tn[1], tn[0])
+    zt = ground(p[:2])
+    place(T["saat_kulesi"], "saat_kulesi", (p[0], p[1], zt - 0.1), yaw, [(0, 0, 22), (0, 0, 15), (0, 0, 8)])
+    col_box(p[:2], tn, 5.4, 5.4, zt - 1.0, zt + 3.0)
+    col_box(p[:2], tn, 3.2, 3.2, zt - 1.0, zt + 27.0)
+    clock_c = p[:2]
+    # palace silhouette by the sea
+    pal = G(ao=True)
+    A, B = DB.PALACE_LINE
+    Lpal = math.dist(A, B)
+    u = ((B[0] - A[0]) / Lpal, (B[1] - A[1]) / Lpal)
+    nin = (-u[1], u[0])   # inland
+    DEP = 18.0
+    zb = min(ground(A), ground(B)) - 0.3
+    palace_poly = [A, B, (B[0] + nin[0] * DEP, B[1] + nin[1] * DEP), (A[0] + nin[0] * DEP, A[1] + nin[1] * DEP)]
+    zr = (zb, zb + 28)
+    mid = Lpal / 2
+
+    def block(t0, t1, h, sw="white"):
+        c = (A[0] + u[0] * (t0 + t1) / 2 + nin[0] * DEP / 2, A[1] + u[1] * (t0 + t1) / 2 + nin[1] * DEP / 2)
+        obox(pal, c, u, (t1 - t0) / 2, DEP / 2, zb, zb + h, sw, 1.0, zr)
+        obox(pal, c, u, (t1 - t0) / 2 + 0.4, DEP / 2 + 0.4, zb + h, zb + h + 0.6, "stone_light", 1.05, zr)   # cornice
+        obox(pal, c, u, (t1 - t0) / 2 - 1.2, DEP / 2 - 1.2, zb + h + 0.6, zb + h + 2.4, "steel", 0.9, zr)       # lead roof
+        # windows + pilasters on both long faces, two rows
+        for side in (-1, 1):
+            off = DEP / 2 + 0.06
+            nrm = (nin[0] * side, nin[1] * side)
+            x = t0 + 2.0
+            while x < t1 - 1.5:
+                for zz0, zz1 in ((zb + 2.0, zb + 5.6), (zb + h * 0.55, zb + h * 0.55 + 3.6)):
+                    q0 = (A[0] + u[0] * (x - 0.75) + nin[0] * (DEP / 2 + side * off), A[1] + u[1] * (x - 0.75) + nin[1] * (DEP / 2 + side * off))
+                    q1 = (A[0] + u[0] * (x + 0.75) + nin[0] * (DEP / 2 + side * off), A[1] + u[1] * (x + 0.75) + nin[1] * (DEP / 2 + side * off))
+                    pal.face([(q0[0], q0[1], zz0), (q1[0], q1[1], zz0), (q1[0], q1[1], zz1), (q0[0], q0[1], zz1)],
+                             "glass", (nrm[0], nrm[1], 0), zr, 0.9)
+                    pal.face([(q0[0], q0[1], zz1 + 0.1), (q1[0], q1[1], zz1 + 0.1), (q1[0], q1[1], zz1 + 0.45),
+                              (q0[0], q0[1], zz1 + 0.45)], "stone_light", (nrm[0], nrm[1], 0), zr, 1.1)
+                pc = (A[0] + u[0] * (x + 1.5) + nin[0] * (DEP / 2 + side * (DEP / 2 + 0.15)),
+                      A[1] + u[1] * (x + 1.5) + nin[1] * (DEP / 2 + side * (DEP / 2 + 0.15)))
+                obox(pal, pc, u, 0.3, 0.2, zb, zb + h, "trim", 1.05, zr)
+                x += 3.0
+
+    block(0, mid - 24, 13.0)
+    block(mid + 24, Lpal, 13.0)
+    block(mid - 24, mid + 24, 20.0, "cream")
+    for t in (8.0, Lpal - 8.0):
+        block(t - 8, t + 8, 15.5, "cream")
+    dc = (A[0] + u[0] * mid + nin[0] * DEP / 2, A[1] + u[1] * mid + nin[1] * DEP / 2)
+    pal.sphere((dc[0], dc[1], zb + 22.4), 9.5, 16, 8, "metal_light", sz=0.45)
+    pal.cyl(dc[0], dc[1], zb + 26.5, zb + 28.5, 0.6, 8, "yellow", r1=0.1)
+    ns["add_obj"]("lm_palace", pal)
+    ns["lmc"].append((palace_poly, zb - 0.5, zb + 15))
+    # grounds: card trees, a few full kit trees are the planner's front row; skip the palace, the wall band, the
+    # clock tower, the quay terrace
+    trees = G()
+    poly = L.KEEP_OUT[1]
+    for q in DB.grid_pts(poly, 9.0, rng, 3.0):
+        if LG.in_water(q) or LG.dist_to_polyline(q, LG.COAST) < 14 or LG.dist_to_polyline(q, line) < 7:
+            continue
+        if LG.point_in_poly(q, palace_poly) or LG.dist_to_polyline(q, palace_poly + palace_poly[:1]) < 6:
+            continue
+        if math.dist(q, clock_c) < 12 or any(math.dist(q, gp) < 10 for gp in gates):
+            continue
+        if not LG.point_in_poly(q, [(p[0], p[1]) for p in poly]):
+            continue
+        card_tree(trees, q[0], q[1], ground(q), rng.uniform(8, 14), rng.uniform(7, 11), rng.uniform(0.8, 1.15))
+    ns["add_obj"]("lm_palace_trees", trees)
+    return line, palace_poly
+
+
+# ---------------------------------------------------------------- Yıldız Parkı
+def yildiz():
+    P = ns["P"]
+    poly = L.KEEP_OUT[2]
+    cl = P._cl_grid()
+
+    def street_dist(q):
+        best = 1e9
+        for _, eid in cl.near(q, 40.0):
+            e = P.city.edges[eid]
+            for s in e.samples(0, e.L, 2.0):
+                p = e.pos(s)
+                best = min(best, math.hypot(p[0] - q[0], p[1] - q[1]) - e.h)
+        return best
+    # wall: the park boundary inset 1 m, only where a street runs along it, never on a sidewalk
+    loop = poly + poly[:1]
+    pts = LG.densify(loop, 3.0)
+    c = (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
+    gate_ref = DB.edge_pt(P, "E6", "MV1", 0.5)[0][:2]
+    # the gate: the wall point nearest the E6-MV1 street (FTUE "Yıldız Parkı gate" trap)
+    near_gate = min(pts, key=lambda q: math.dist(q, gate_ref))
+    g = G(ao=True)
+    zr = (-0.5, 8)
+    run = []
+    for a, b in zip(pts, pts[1:]):
+        m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        sd = street_dist(m)
+        if sd > 30 or sd < SW + 0.6 or math.dist(m, near_gate) < 3.5:
+            continue
+        Ls = math.dist(a, b)
+        if Ls < 0.3:
+            continue
+        u = ((b[0] - a[0]) / Ls, (b[1] - a[1]) / Ls)
+        inn = PL.left(u)
+        if not LG.point_in_poly((m[0] + inn[0] * 2, m[1] + inn[1] * 2), poly):
+            inn = (-inn[0], -inn[1])
+        m2 = (m[0] + inn[0] * 1.0, m[1] + inn[1] * 1.0)
+        za, zb = ground(a), ground(b)
+        z0 = min(za, zb) - 0.4
+        top = max(za, zb) + 2.7
+        obox(g, m2, u, Ls / 2 + 0.03, 0.35, z0, top, "stone", 1.0 + rng.uniform(-0.06, 0.06), zr)
+        obox(g, m2, u, Ls / 2 + 0.06, 0.45, top, top + 0.2, "stone_light", 1.0, zr)
+        if rng.random() < 0.3:
+            g.card([(m2[0] - u[0] * 1.4 - inn[0] * 0.37, m2[1] - u[1] * 1.4 - inn[1] * 0.37, top - 1.6),
+                    (m2[0] + u[0] * 1.4 - inn[0] * 0.37, m2[1] + u[1] * 1.4 - inn[1] * 0.37, top - 1.6),
+                    (m2[0] + u[0] * 1.4 - inn[0] * 0.37, m2[1] + u[1] * 1.4 - inn[1] * 0.37, top + 0.3),
+                    (m2[0] - u[0] * 1.4 - inn[0] * 0.37, m2[1] - u[1] * 1.4 - inn[1] * 0.37, top + 0.3)],
+                   "ivy", (-inn[0], -inn[1], 0))
+        if len(run) % 3 == 0:
+            obox(g, (m2[0] - u[0] * Ls / 2, m2[1] - u[1] * Ls / 2), u, 0.5, 0.55, z0, top + 0.5, "stone_light", 0.95, zr)
+        run.append(m2)
+        ns["lmc"].append((rect(m2, u, Ls / 2 + 0.03, 0.45), z0 - 0.5, top + 0.2))
+    # gate: two stone piers with lanterns, an iron arch with the park's name board left blank (no fake signage)
+    k = pts.index(near_gate)
+    a, b = pts[max(0, k - 1)], pts[min(len(pts) - 1, k + 1)]
+    u = PL.norm((b[0] - a[0], b[1] - a[1]))
+    z0 = ground(near_gate) - 0.3
+    for s in (-1, 1):
+        cc = (near_gate[0] + u[0] * s * 3.4, near_gate[1] + u[1] * s * 3.4)
+        obox(g, cc, u, 0.7, 0.7, z0, z0 + 4.4, "stone_light", 1.0, zr)
+        obox(g, cc, u, 0.85, 0.85, z0 + 4.4, z0 + 4.7, "stone", 1.0, zr)
+        g.box(cc[0] - 0.25, cc[0] + 0.25, cc[1] - 0.25, cc[1] + 0.25, z0 + 4.7, z0 + 5.4, "lamp")
+        ns["lmc"].append((rect(cc, u, 0.85, 0.85), z0 - 0.5, z0 + 4.7))
+    for j in range(13):
+        a_ = math.pi * j / 12
+        x = -2.7 * math.cos(a_)
+        cc = (near_gate[0] + u[0] * x, near_gate[1] + u[1] * x)
+        g.cyl(cc[0], cc[1], z0 + 4.0, z0 + 4.2 + 1.0 * math.sin(a_), 0.06, 4, "black", smooth_=False)
+    ns["add_obj"]("lm_yildiz_wall", g)
+    # the tree wall: card trees on a jittered grid, dense near the streets, thinning out up the hill
+    trees = G()
+    for q in DB.grid_pts(poly, 7.0, rng, 2.5):
+        sd = street_dist(q) if cl.near(q, 40.0) else 99
+        if sd < SW + 4.0:
+            continue
+        far_ = sd > 35
+        if far_ and (rng.random() < 0.55 or not cl.near(q, 120.0)):
+            continue
+        card_tree(trees, q[0], q[1], ground(q), rng.uniform(9, 15), rng.uniform(7, 11), rng.uniform(0.78, 1.12),
+                  trunk=not far_)
+    ns["add_obj"]("lm_yildiz_trees", trees)
+    return near_gate
+
+
+# ---------------------------------------------------------------- road works at the three seams
+def road_works():
+    P = ns["P"]
+    g = G(ao=True)
+    zr = (-0.5, 4)
+    out = {}
+    for name, (node, d) in L.SEAMS.items():
+        nx, ny, nz = L.NODES[node]
+        ni = P.city.nid[node]
+        e = P.city.inc[ni][0]
+        w = max(x.h for x in P.city.inc[ni]) if any(x.speed == "avenue" for x in P.city.inc[ni]) else e.h
+        n = (-d[1], d[0])
+        r0, r1 = w + 2.0, w + 30.0
+        at = lambda t, l, z=None: (nx + d[0] * t + n[0] * l, ny + d[1] * t + n[1] * l)
+        # stub carriageway + kerbed sidewalks, at the land surface
+        road = [at(r0 - 3, -w), at(r1, -w), at(r1, w), at(r0 - 3, w)]
+        BS.tile_poly(g, [(p[0], p[1], ground(p) + 0.03) for p in road], "asphalt_4m")
+        for s in (-1, 1):
+            sw_ = [at(r0 - 3, s * w), at(r1, s * w), at(r1, s * (w + SW)), at(r0 - 3, s * (w + SW))]
+            BS.tile_poly(g, [(p[0], p[1], ground(p) + 0.03 + CH) for p in sw_], "paver")
+            a_, b_ = at(r0 - 3, s * w), at(r1, s * w)
+            g.face([(a_[0], a_[1], ground(a_) + 0.03), (b_[0], b_[1], ground(b_) + 0.03),
+                    (b_[0], b_[1], ground(b_) + 0.03 + CH), (a_[0], a_[1], ground(a_) + 0.03 + CH)], "stone_light",
+                   (n[0] * -s, n[1] * -s, 0), zr)
+        # barrier line: concrete jersey blocks, red / white, boards with lamps above, across road + sidewalks
+        tb = r0 + 14.0
+        span = w + SW + 0.5
+        k = 0
+        l = -span
+        while l < span - 0.1:
+            c = at(tb, l + 0.9)
+            zz = ground(c) + 0.03
+            obox(g, c, n, 0.95, 0.35, zz, zz + 0.95, "red" if k % 2 == 0 else "white", 1.0, zr)
+            obox(g, c, n, 0.95, 0.2, zz + 0.95, zz + 1.05, "concrete", 1.0, zr)
+            # board on two legs above, striped
+            cb = at(tb + 0.6, l + 0.9)
+            for s in (-1, 1):
+                lc = (cb[0] + n[0] * s * 0.8, cb[1] + n[1] * s * 0.8)
+                g.cyl(lc[0], lc[1], zz, zz + 1.8, 0.04, 4, "metal", smooth_=False)
+            for j in range(4):
+                cs = (cb[0] + n[0] * (-0.7 + j * 0.47), cb[1] + n[1] * (-0.7 + j * 0.47))
+                obox(g, cs, n, 0.235, 0.03, zz + 1.25, zz + 1.75, "red" if (j + k) % 2 == 0 else "white", 1.05, zr)
+            if k % 2 == 0:
+                g.box(cb[0] - 0.12, cb[0] + 0.12, cb[1] - 0.12, cb[1] + 0.12, zz + 1.8, zz + 2.05, "orange")
+            l += 1.9
+            k += 1
+        cbar = at(tb + 0.3, 0.0)
+        ns["lmc"].append((rect(cbar, n, span + 0.2, 0.7), ground(cbar) - 1.0, ground(cbar) + 1.9))
+        # cones tapering the lane in
+        for i in range(7):
+            c = at(r0 + 2 + i * 1.8, -w + 1.0 + i * 0.9)
+            zz = ground(c) + 0.03
+            g.cyl(c[0], c[1], zz, zz + 0.05, 0.3, 8, "black", smooth_=False)
+            g.cyl(c[0], c[1], zz + 0.05, zz + 0.75, 0.2, 8, "orange", r1=0.04)
+            g.cyl(c[0], c[1], zz + 0.35, zz + 0.5, 0.13, 8, "white", r1=0.1)
+        # the sign: yellow board on two posts, black text, facing the traffic coming out of the junction
+        cs = at(r0 + 9.0, w - 1.6)
+        zz = ground(cs) + 0.03
+        right = (n[0] * -1, n[1] * -1, 0)   # reads left -> right for a driver looking along +d
+        right = (-n[0], -n[1], 0)
+        face = (-d[0], -d[1])
+        for s in (-1, 1):
+            pc = (cs[0] + n[0] * s * 1.1, cs[1] + n[1] * s * 1.1)
+            g.cyl(pc[0], pc[1], zz, zz + 2.9, 0.05, 6, "metal_light", smooth_=False)
+        obox(g, cs, n, 1.4, 0.04, zz + 1.6, zz + 2.9, "yellow", 1.1, zr)
+        o = (cs[0] + face[0] * 0.06, cs[1] + face[1] * 0.06, zz + 2.4)
+        text_faces(g, "YOL ÇALIŞMASI", o, (n[0], n[1], 0) if False else (-n[0], -n[1], 0), (0, 0, 1), 0.38, "black",
+                   size_w=2.5)
+        o2 = (cs[0] + face[0] * 0.06, cs[1] + face[1] * 0.06, zz + 1.95)
+        text_faces(g, "DİKKAT", o2, (-n[0], -n[1], 0), (0, 0, 1), 0.3, "red", size_w=1.6)
+        ns["lmc"].append((rect(cs, n, 1.4, 0.15), zz - 0.5, zz + 2.9))
+        # beyond the barrier: a sand heap and pallets of kerbstones
+        hc = at(tb + 6.0, -2.0)
+        lumpy(g, (hc[0], hc[1], ground(hc)), 3.0, 2.4, 1.4, 10, 5, "hill", 0.18, hash(name) % 97, z_floor=ground(hc))
+        for j in range(2):
+            pc = at(tb + 5.0, 3.0 + j * 1.6)
+            zz = ground(pc)
+            obox(g, pc, d, 0.6, 0.5, zz, zz + 0.15, "wood_mid", 1.0, zr)
+            obox(g, pc, d, 0.55, 0.45, zz + 0.15, zz + 0.75, "concrete", 1.0, zr)
+        out[name] = at(tb, 0.0)
+    ns["add_obj"]("lm_road_works", g)
+    return out
+
+
+# ---------------------------------------------------------------- balık pazarı fish counters
+FISH = ("steel", "metal_light", "pink", "coral", "sky", "stone_light")
+
+
+def fish_counters():
+    P = ns["P"]
+    g = G(ao=True)
+    for (x, y, z), yaw in getattr(P, "fish_stalls", []):
+        u = (math.cos(yaw), math.sin(yaw))
+        n = (-u[1], u[0])            # local +y: away from the road
+        at = lambda a, b: (x + u[0] * a + n[0] * b, y + u[1] * a + n[1] * b)
+        zr = (z, z + 3)
+        obox(g, at(0, 0), u, 1.2, 0.5, z, z + 0.8, "wood_mid", 1.0, zr)
+        obox(g, at(0, -0.52), u, 1.22, 0.02, z + 0.1, z + 0.7, "blue", 1.0, zr)   # painted front board
+        # sloping ice bed facing the street, rows of fish on it
+        p0, p1 = at(-1.15, 0.45), at(1.15, 0.45)
+        q0, q1 = at(-1.15, -0.5), at(1.15, -0.5)
+        g.face([(q0[0], q0[1], z + 0.82), (q1[0], q1[1], z + 0.82), (p1[0], p1[1], z + 1.12), (p0[0], p0[1], z + 1.12)],
+               "white", (n[0] * -0.3, n[1] * -0.3, 1), zr, 1.1)
+        for r in range(3):
+            b = -0.35 + r * 0.3
+            for k in range(6):
+                a = -0.95 + k * 0.38
+                c = at(a, b)
+                zz = z + 0.86 + (b + 0.5) * 0.3
+                obox(g, c, (n[0] * 0.3 + u[0], n[1] * 0.3 + u[1]) if k % 2 else (u[0], u[1]), 0.15, 0.05, zz, zz + 0.06,
+                     FISH[(r * 2 + k + int(x)) % len(FISH)], 1.0 + 0.1 * ((k + r) % 2), zr)
+        # striped awning on four posts, the fish icon on its front valance, a bare bulb
+        for a in (-1.2, 1.2):
+            for b in (-0.55, 0.5):
+                c = at(a, b)
+                g.cyl(c[0], c[1], z, z + 2.35 + (b + 0.55) * 0.2, 0.03, 4, "metal", smooth_=False)
+        for j in range(6):
+            a0, a1 = -1.35 + j * 0.45, -1.35 + (j + 1) * 0.45
+            pts = [at(a0, -0.75), at(a1, -0.75), at(a1, 0.6), at(a0, 0.6)]
+            g.face([(pts[0][0], pts[0][1], z + 2.3), (pts[1][0], pts[1][1], z + 2.3), (pts[2][0], pts[2][1], z + 2.6),
+                    (pts[3][0], pts[3][1], z + 2.6)], ("red", "awn_white")[j % 2], (0, 0, 1), zr, 1.0)
+            g.face([(pts[0][0], pts[0][1], z + 2.05), (pts[1][0], pts[1][1], z + 2.05), (pts[1][0], pts[1][1], z + 2.3),
+                    (pts[0][0], pts[0][1], z + 2.3)], ("red", "awn_white")[j % 2], (-n[0], -n[1], 0), zr, 0.95)
+        c = at(0, -0.78)
+        g.sign((c[0], c[1], z + 2.75), (u[0], u[1], 0), 0.75, 0.48, kit_lib.icon_rect("fish"))
+        g.sphere((at(0, 0)[0], at(0, 0)[1], z + 2.1), 0.08, 6, 3, "lamp")
+        ns["lmc"].append((rect(at(0, 0), u, 1.2, 0.5), z - 0.5, z + 1.1))
+    ns["add_obj"]("lm_balik_pazari", g)
+
+
+# ---------------------------------------------------------------- lawns on the land mesh
+def lawns(palace_poly):
+    """Grass where the land is a park: the palace grounds (not its sea terrace), Yıldız Parkı, the stadium block
+    outside the apron, Abbasağa's square stays paved (the trees carry it)."""
+    land = bpy.data.objects["city_land"]
+    me = land.data
+    uvl = me.uv_layers.active.data
+    col = me.color_attributes["Col"].data
+    parks = [L.KEEP_OUT[1], L.KEEP_OUT[2], L.KEEP_OUT[0]]
+    (cx, cy), (rx, ry) = DB.STADIUM_C, (69.0, 72.5)
+    n = 0
+    for p in me.polygons:
+        c = p.center
+        if not any(LG.point_in_poly((c.x, c.y), poly) for poly in parks):
+            continue
+        if math.hypot((c.x - cx) / rx, (c.y - cy) / ry) < 1.0:
+            continue
+        if LG.point_in_poly((c.x, c.y), L.KEEP_OUT[1]) and LG.dist_to_polyline((c.x, c.y), LG.COAST) < 12:
+            continue
+        sh = 0.9 + 0.12 * math.sin(c.x * 0.13 + c.y * 0.07) * math.cos(c.y * 0.11)
+        for li in p.loop_indices:
+            v = me.vertices[me.loops[li].vertex_index].co
+            uvl[li].uv = kit_lib.pal_uv("plant", (v.x, v.y, v.z), (-2, 18))
+            col[li].color = (sh, sh, sh * 0.95, 1.0)
+        n += 1
+    print("lawns: faces", n)
+
+
+# ---------------------------------------------------------------- entry
+def dress(globs):
+    global ns
+    ns = globs
+    o = bpy.data.objects.get("COL_roundabout_island")   # Kartal's ring + rock collide instead (below)
+    if o:
+        bpy.data.objects.remove(o, do_unlink=True)
+    # the quay wall faces the sea (bespoke.build_quay assumes the original coast direction)
+    q = bpy.data.objects.get("city_quay_wall")
+    if q:
+        bpy.data.objects.remove(q, do_unlink=True)
+    ns["add_obj"]("city_quay_wall", DB.coast_reversed(BS.build_quay))
+    T = load_tripo()
+    kartal(T)
+    barbaros(T)
+    iskele(T)
+    stadium(T)
+    _, palace_poly = palace(T)
+    gate = yildiz()
+    works = road_works()
+    fish_counters()
+    lawns(palace_poly)
+    import anchors_besiktas as AB
+    AB.apply(ns, dict(yildiz_gate=gate, works=works))
+    print("BESIKTAS_LANDMARKS_OK", sorted(ns["lm_world"]))

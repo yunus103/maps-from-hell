@@ -52,6 +52,12 @@ for c in MODS.values():
             kit_lib.MAT[m.name] = m
 assert {"M_kit", "M_signs", "M_shadow", "M_kit2"} <= set(kit_lib.MAT), kit_lib.MAT.keys()
 print("kit modules linked:", len(MODS))
+if MAP:   # unused linked modules are dropped on save, but the shared kit.glb export needs every map's modules
+    keep = bpy.data.collections.new("KIT_KEEP")
+    sc.collection.children.link(keep)
+    for c in MODS.values():
+        keep.children.link(c)
+    bpy.context.view_layer.layer_collection.children["KIT_KEEP"].exclude = True
 
 # ---------------- plan ----------------
 TRIS = {n: sum(len(p.vertices) - 2 for p in c.objects[0].data.polygons) for n, c in MODS.items()}
