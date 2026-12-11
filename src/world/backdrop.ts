@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MapData } from './mapData';
+import { MAP_DIR } from './mapSelect';
 import { lightHooks } from '../lighting';
 import { createSea } from './sea';
 
@@ -56,7 +57,7 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
   const base = import.meta.env.BASE_URL;
   const loader = new GLTFLoader();
   const [far, mid, ferry, sail, fishing] = await Promise.all(
-    ['map/skyline.glb', 'map/skyline_mid.glb', 'models/props/ferry.glb', 'models/props/boat_sail.glb', 'models/props/boat_fishing.glb'].map(
+    [`${MAP_DIR}skyline.glb`, `${MAP_DIR}skyline_mid.glb`, 'models/props/ferry.glb', 'models/props/boat_sail.glb', 'models/props/boat_fishing.glb'].map(
       (f) => loader.loadAsync(`${base}${f}`),
     ),
   );

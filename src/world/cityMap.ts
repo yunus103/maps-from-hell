@@ -5,6 +5,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import type { Track } from '../track';
 import type { Traps } from '../game/types';
 import type { MapData } from './mapData';
+import { MAP_DIR } from './mapSelect';
 import { THIN_GROUPS } from '../block';
 import { MeshBuilder } from '../meshBuilder';
 import { swatchUV, worldMaterial } from '../palette';
@@ -953,9 +954,9 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     set
       ? null
       : Promise.all([
-          loader.loadAsync(`${base}map/city.glb`),
-          loader.loadAsync(`${base}map/city_col.glb`),
-          fetch(`${base}map/city_layout.json`).then((r) => r.json() as Promise<Layout>),
+          loader.loadAsync(`${base}${MAP_DIR}city.glb`),
+          loader.loadAsync(`${base}${MAP_DIR}city_col.glb`),
+          fetch(`${base}${MAP_DIR}city_layout.json`).then((r) => r.json() as Promise<Layout>),
         ]),
     createBackdrop(scene, map),
   ]);

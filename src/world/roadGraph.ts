@@ -2,10 +2,11 @@ import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, 
 import type { MapData } from './mapData';
 import { assembleGraph, loadTileSet } from './tiles/tileData';
 import { hyp } from '../hyp';
+import { MAP_DIR } from './mapSelect';
 
 // The map the game loads: city.json is the Blender city (visuals in cityMap.ts). legacy.json is the old code-built
 // district (tools/map/exportLegacy.ts); its visuals still come from block.ts and the other legacy builders.
-export const MAP_FILE: string = 'map/city.json';
+export const MAP_FILE: string = `${MAP_DIR}city.json`;
 export const LEGACY = MAP_FILE.endsWith('legacy.json');
 // Layout seed of the FTUE: the map's `ftue` trap candidates, so the scripted lie at ftue.lieNode always works.
 export const FTUE_SEED = 0;

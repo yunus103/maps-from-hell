@@ -1,5 +1,6 @@
 import type { MapData } from '../mapData';
 import { indexAnchors } from './anchors';
+import { MAP_DIR } from '../mapSelect';
 import { TILE_FORMAT_VERSION, type FarLayer, type Placement, type Tile, type TileKey, type TileManifest } from './tileTypes';
 
 // The streamed city's small data (tileTypes.ts): manifest, far layer and every tile's JSON, read once at startup.
@@ -9,7 +10,7 @@ import { TILE_FORMAT_VERSION, type FarLayer, type Placement, type Tile, type Til
 
 export type TileSet = { manifest: TileManifest; far: FarLayer; tiles: Map<TileKey, Tile> };
 
-const dir = () => `${import.meta.env.BASE_URL}map/tiles/`;
+const dir = () => `${import.meta.env.BASE_URL}${MAP_DIR}tiles/`;
 export const tileUrl = (key: TileKey, suffix: '.glb' | '_col.glb') => `${dir()}${key}${suffix}`;
 export const tileFileUrl = (file: string) => `${dir()}${file}`; // manifest.base
 
@@ -81,7 +82,7 @@ export function assembleGraph(map: MapData, set: TileSet) {
 export async function mapPlacements(): Promise<{ modules: string[]; instances: Placement[] }> {
   const set = await loadTileSet();
   if (!set) {
-    const r = await fetch(`${import.meta.env.BASE_URL}map/city_layout.json`);
+    const r = await fetch(`${import.meta.env.BASE_URL}${MAP_DIR}city_layout.json`);
     return r.json();
   }
   const instances: Placement[] = [];
