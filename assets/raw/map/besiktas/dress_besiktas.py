@@ -94,7 +94,9 @@ def skin_open_walls(self):
         boxes.add(b["c2"], i)
 
     def inside_other(q, me):
-        return any(j != me and G.point_in_poly(q, self.bldgs[j]["poly"]) for _, j in boxes.near(q, 30))
+        # a neighbour two or more floors lower still leaves the upper flank bare (corner rows stepping down)
+        return any(j != me and self.bldgs[j]["fl"] >= self.bldgs[me]["fl"] - 1 and G.point_in_poly(q, self.bldgs[j]["poly"])
+                   for _, j in boxes.near(q, 30))
     for i, b in enumerate(self.bldgs):
         if b["kind"] not in ("street", "bg") or not b["fl"]:
             continue
