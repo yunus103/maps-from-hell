@@ -1594,6 +1594,15 @@ export function createPedBrain(
       case 'gather': {
         const v = peds[p.focus];
         const there = v.active && v.gen === p.focusGen;
+        // two walking up bump into each other: now and then that's an argument (one roll each)
+        if (p.role === 0 && p.cue < 0) {
+          for (const o of peds) {
+            if (o === p || o.react !== 'gather' || o.focus !== p.focus || Math.abs(o.x - p.x) > 0.5 || Math.abs(o.z - p.z) > 0.5) continue;
+            p.role = 2;
+            if (o.cue < 0 && rand() < 0.3) return argue(p, o);
+            break;
+          }
+        }
         if (walkOffset(p, 1.4, dt)) {
           if (there) p.yaw = turnTo(p.yaw, Math.atan2(v.x - p.x, v.z - p.z), dt);
           setClip(p, FILMERS.has(p.arch) && p.rand < 0.35 ? 'film' : (Math.floor((time + p.id * 1.7) / 2.5) + p.id) % 2 ? 'talk' : 'idle');
@@ -1684,6 +1693,7 @@ export function createPedBrain(
       p.focus = v.id;
       p.focusGen = v.gen;
       p.cue = k === 0 ? 0 : -1;
+      p.role = 0;
     }
     if (rand() > ARGUE_CHANCE) return;
     // two others close together (not gathering) have it out
