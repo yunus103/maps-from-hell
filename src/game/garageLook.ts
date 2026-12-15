@@ -18,11 +18,17 @@ const LEAN_MAX = 0.6; // rad
 const LEAN_RATE = 8; // 1/s, how fast the lean follows the corner
 // Rear sticker size per model (m), sized to the free area around socket_rear.
 const STICKER: Record<string, { w: number; h: number }> = {
-  'sedan.glb': { w: 1.3, h: 0.17 },
+  'sedan.glb': { w: 1.1, h: 0.16 }, // rear window
   'moto.glb': { w: 0.44, h: 0.19 }, // delivery box back panel
   'van.glb': { w: 1.2, h: 0.18 }, // across the rear doors
-  'patpat.glb': { w: 1.2, h: 0.16 }, // trailer tailgate
+  'minivan.glb': { w: 1.0, h: 0.16 }, // rear window
+  'taxi.glb': { w: 1.0, h: 0.15 }, // rear window
+  'hatch.glb': { w: 0.9, h: 0.14 }, // rear window
+  'esuv.glb': { w: 0.7, h: 0.12 }, // tailgate under the light bar
+  'muscle.glb': { w: 0.8, h: 0.14 }, // rear window
 };
+// Roof items are sized for a car roof; the moto's delivery-box lid needs them smaller or they hide the rider.
+const ROOF_SCALE: Record<string, number> = { 'moto.glb': 0.5 };
 const STICKER_PX_PER_M = 790;
 
 function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
@@ -193,7 +199,9 @@ export function dressModel(model: CarModel, v: VehicleDef): THREE.Object3D | nul
   setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size) : null);
 
   const roof = equippedCosmetic('roof');
-  setAttachment(model, 'roof', 'roof', roof ? ROOF[roof.id]() : null);
+  const roofItem = roof ? ROOF[roof.id]() : null;
+  roofItem?.scale.multiplyScalar(ROOF_SCALE[v.model ?? DEFAULT_MODEL] ?? 1);
+  setAttachment(model, 'roof', 'roof', roofItem);
   return charm;
 }
 

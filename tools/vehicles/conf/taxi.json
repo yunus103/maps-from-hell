@@ -1,0 +1,79 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/taxi/taxi_tripo_h35.glb",
+  "out": "public/models/vehicles/taxi.glb",
+  "length": 4.53,
+  "yaw": 0,
+  "belt": 0.6,
+  "floor": 0.5,
+  "lens_front": [
+    {
+      "x": [
+        0.46,
+        0.84
+      ],
+      "y": [
+        0.67,
+        0.82
+      ],
+      "z": [
+        1.9,
+        2.4
+      ]
+    }
+  ],
+  "lens_rear": [
+    {
+      "x": [
+        0.33,
+        0.81
+      ],
+      "y": [
+        0.82,
+        1.01
+      ],
+      "z": [
+        -2.4,
+        -1.9
+      ]
+    }
+  ],
+  "flatten": [
+    {
+      "x": [
+        0,
+        0.07
+      ],
+      "y": [
+        0.59,
+        0.74
+      ],
+      "z": [
+        1.9,
+        2.4
+      ],
+      "to": "dark"
+    },
+    {
+      "x": [
+        0,
+        0.06
+      ],
+      "y": [
+        0.95,
+        1.06
+      ],
+      "z": [
+        -2.4,
+        -1.9
+      ],
+      "to": "light"
+    }
+  ],
+  "sticker": {
+    "w": 1.0,
+    "h": 0.15,
+    "at": 0.72
+  },
+  "roof_lift": 0,
+  "wheel_r": 0.333
+}

@@ -1,0 +1,48 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/esuv/esuv_tripo_h35.glb",
+  "out": "public/models/vehicles/esuv.glb",
+  "length": 4.6,
+  "yaw": 0,
+  "belt": 0.6,
+  "floor": 0.5,
+  "lens_front": [],
+  "lens_rear": [],
+  "flatten": [
+    {
+      "x": [
+        0,
+        0.06
+      ],
+      "y": [
+        0.86,
+        0.93
+      ],
+      "z": [
+        1.9,
+        2.35
+      ],
+      "to": "light"
+    },
+    {
+      "x": [
+        0,
+        0.07
+      ],
+      "y": [
+        1.07,
+        1.15
+      ],
+      "z": [
+        -2.35,
+        -1.9
+      ],
+      "to": "light"
+    }
+  ],
+  "sticker": {
+    "w": 0.7,
+    "h": 0.12,
+    "at": 0.5
+  },
+  "roof_lift": 0.0
+}

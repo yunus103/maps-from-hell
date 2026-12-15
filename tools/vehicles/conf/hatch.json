@@ -1,0 +1,78 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/hatch/hatch_tripo_h35.glb",
+  "out": "public/models/vehicles/hatch.glb",
+  "length": 3.8,
+  "yaw": 0,
+  "belt": 0.6,
+  "floor": 0.5,
+  "lens_front": [
+    {
+      "x": [
+        0.38,
+        0.73
+      ],
+      "y": [
+        0.55,
+        0.69
+      ],
+      "z": [
+        1.5,
+        2.0
+      ]
+    }
+  ],
+  "lens_rear": [
+    {
+      "x": [
+        0.56,
+        0.8
+      ],
+      "y": [
+        0.55,
+        0.8
+      ],
+      "z": [
+        -2.0,
+        -1.6
+      ]
+    }
+  ],
+  "flatten": [
+    {
+      "x": [
+        0,
+        0.06
+      ],
+      "y": [
+        0.585,
+        0.69
+      ],
+      "z": [
+        1.5,
+        2.0
+      ],
+      "to": "light"
+    },
+    {
+      "x": [
+        0,
+        0.045
+      ],
+      "y": [
+        0.77,
+        0.87
+      ],
+      "z": [
+        -2.0,
+        -1.6
+      ],
+      "to": "light"
+    }
+  ],
+  "sticker": {
+    "w": 0.9,
+    "h": 0.14,
+    "at": 0.7
+  },
+  "roof_lift": 0
+}

@@ -276,14 +276,22 @@ function glassPair(m: THREE.Material) {
 // Clones the GLB into the model: shared paint, transparent glass, unlit lenses, wheel nodes moved into the pivots.
 function useModel(model: CarModel, file: string, template: THREE.Group) {
   const root = template.clone(true);
+  let paintMap: THREE.Texture | null = null;
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
+    if (o.material.name === 'paint') paintMap ??= (o.material as THREE.MeshStandardMaterial).map;
     const m = swapMaterial(o.material, model.paint);
     o.castShadow = m.name !== 'glass';
     o.receiveShadow = true;
     if (m.name === 'glass') splitTwoSided(o, glassPair(m));
     else o.material = m;
   });
+  // Tripo-made vehicles keep their panel detail in a neutral brightness map on `paint`; the shared paint material
+  // multiplies it in (and drops it again for a model without one).
+  if (model.paint.map !== paintMap) {
+    model.paint.map = paintMap;
+    model.paint.needsUpdate = true;
+  }
   model.leans = !root.getObjectByName('wheel_FR');
   model.dims = measure(root, model.leans);
   const passenger = root.getObjectByName('passenger');

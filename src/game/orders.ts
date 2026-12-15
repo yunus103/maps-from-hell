@@ -429,7 +429,7 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mo
       let loss = 0;
       if (impact >= FRAGILE_MIN_IMPACT) loss += (impact - FRAGILE_HIT_FREE) * FRAGILE_HIT_MUL * f * mods.packageDamageMul;
       if (car.drifting && Math.abs(car.beta) > FRAGILE_DRIFT_BETA) loss += FRAGILE_DRIFT_PER_S * f * dt * mods.packageDamageMul * mods.packageDriftMul;
-      order.packageHealth = Math.max(0, order.packageHealth - loss);
+      order.packageHealth = Math.max(0, order.packageHealth - loss * activeVehicle().fragileCare);
       return order.packageHealth <= 0;
     }
     case 'heavy':

@@ -1,0 +1,51 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/moto/moto_tripo_h35.glb",
+  "out": "public/models/vehicles/moto.glb",
+  "two_wheeler": true,
+  "length": 1.95,
+  "yaw": -90,
+  "belt": 0.6,
+  "floor": 0.5,
+  "glass_v": 0,
+  "lens_front": [
+    {
+      "x": [
+        0,
+        0.075
+      ],
+      "y": [
+        0.75,
+        0.9
+      ],
+      "z": [
+        0.5,
+        1.0
+      ]
+    }
+  ],
+  "lens_rear": [],
+  "flatten": [],
+  "sticker": {
+    "w": 0.44,
+    "h": 0.19,
+    "at": 0.83
+  },
+  "mirror": [
+    1.0,
+    0.55
+  ],
+  "roof_lift": 0.0,
+  "hubs": {
+    "F": [
+      0.733,
+      0.254,
+      0.05
+    ],
+    "R": [
+      -0.617,
+      0.254,
+      0.05
+    ]
+  },
+  "wheel_cut_margin": 0.0
+}
