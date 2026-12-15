@@ -354,7 +354,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (p.honks <= HONK_MAX || p.shouted) return;
     p.shouted = true;
     const female = rand() < 0.5;
-    const speaker: Speaker = { kind: 'customer', label: SHOUT_LABEL, pitch: 1, rate: 1.1, voiceRank: female ? 2 : 1 };
+    const speaker: Speaker = { kind: 'customer', label: SHOUT_LABEL, pitch: 1, rate: 1.1, voiceRank: female ? 2 : 1, voiceKey: female ? 'customer_f' : 'customer_m' };
     host.voice.sayText(line(female ? 'shout_f' : 'shout_m'), { speaker, critical: true });
     host.voice.say('re_neighbour');
     host.lowerRating(SHOUT_RATING);

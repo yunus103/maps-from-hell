@@ -14,12 +14,22 @@ export const TIERS = {
   5: 'rest (updates, ads, misc YOLDAŞ, mechanic)',
 };
 
+// S6 mission voice batch, generated in this order with `gen-voice.mjs --s6` (or one group with --group N).
+export const S6_GROUPS = {
+  1: 'S6 door lines + twist customer lines + kapıcı/komşu',
+  2: 'S6 regulars (Nermin, Rıza, Sinan visits)',
+  3: 'S6 YOLDAŞ re_* lines',
+  4: 'S6 special cutscene beats',
+  5: 'S6 vehicle-job phone/door lines',
+};
+const S6_YOLDAS = ['re_kapici', 're_ekmek', 're_sepet', 're_korna', 're_neighbour', 're_regular', 're_special'];
+
 const LANG = 'tr';
 const LIT = String.raw`('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")`;
 const unquote = (lit) => lit.slice(1, -1).replace(/\\(.)/g, '$1');
 
 // Turkish strings of a `NAME = { ... }` / `NAME = [ ... ]` block: `tr: '…'` values and t('en', 'tr') second arguments.
-function block(src, name) {
+function blockCode(src, name) {
   const at = src.search(new RegExp(String.raw`\b${name}\b[^=\n]*=\s*[\[{]`));
   if (at < 0) throw new Error(`block ${name} not found`);
   const start = src.indexOf('=', at) + 1;
@@ -32,7 +42,54 @@ function block(src, name) {
     } else if (c === '{' || c === '[') depth++;
     else if ((c === '}' || c === ']') && --depth === 0) break;
   }
-  return trStrings(src.slice(start, i + 1));
+  return src.slice(start, i + 1);
+}
+const block = (src, name) => trStrings(blockCode(src, name));
+
+// Turkish strings of `f({ en, tr })` / `m({ en, tr })` voiced lines, with the voice they are tagged for.
+function voicedStrings(code) {
+  return [...code.matchAll(new RegExp(String.raw`\b([fm])\(\{[^}]*?\btr:\s*${LIT}`, 'g'))].map((m) => ({ voice: m[1] === 'f' ? 'customer_f' : 'customer_m', text: unquote(m[2]) }));
+}
+
+// S6 story lines read from stories.ts: regular visit lines (speaker of the regular) and special cutscene beats.
+function storyLines() {
+  const src = source('missions/stories.ts');
+  const out = [];
+  const reg = src.indexOf('const REGULARS');
+  const spec = src.indexOf('// ---------- Specials');
+  const regBlock = src.slice(reg, spec);
+  const starts = [...regBlock.matchAll(/\bid: '\w+', slot: '\w+'[^\n]*?speaker: '(\w+)'/g)];
+  starts.forEach((m, i) => {
+    const part = regBlock.slice(m.index, starts[i + 1]?.index ?? regBlock.length);
+    for (const l of part.matchAll(new RegExp(String.raw`\bline:\s*l\(\s*${LIT}`, 'g'))) out.push({ group: 2, speaker: m[1], text: unquote(l[1]) });
+  });
+  const specBlock = src.slice(spec, src.indexOf('const SPECIAL_ORDER'));
+  for (const m of specBlock.matchAll(new RegExp(String.raw`\bbeat\(\s*'(\w+)',\s*\w+,\s*l\(\s*${LIT}`, 'g'))) out.push({ group: 4, speaker: m[1], text: unquote(m[2]) });
+  return out;
+}
+
+// S6 vehicle-job phone/door lines from vehicleJobs.ts (JOBS is not exported). Riders speak in their own voice,
+// other customers are unknown until the board is built, so both customer voices. sub: sedan jobs, moto jobs, the rest.
+function jobLines() {
+  const src = source('missions/vehicleJobs.ts');
+  const jobs = [...src.matchAll(/\{\s*id: '(\w+)', name: t\([^)]*\), vehicles: \[([^\]]*)\]/g)].map((m) => ({ at: m.index, veh: m[2] }));
+  const subOf = (at) => {
+    const v = [...jobs].reverse().find((j) => j.at <= at)?.veh ?? '';
+    return v.includes('sedan') ? 0 : v.includes('moto') ? 1 : 2;
+  };
+  const out = [];
+  const push = (at, speaker, text) => out.push({ group: 5, sub: subOf(at), speaker, text: unquote(text) });
+  const T = String.raw`t\(\s*${LIT}\s*,\s*${LIT}\s*\)`;
+  for (const m of src.matchAll(new RegExp(String.raw`ride\(\s*'[^']+',\s*'(\w+)',\s*${LIT},\s*${LIT},\s*${T},\s*${T}\s*\)`, 'g'))) {
+    if (m[1] === 'tourist') continue;
+    push(m.index, m[1], m[5]);
+    push(m.index, m[1], m[7]);
+  }
+  for (const m of src.matchAll(new RegExp(String.raw`\b(?:phone|door):\s*${T}`, 'g'))) {
+    push(m.index, 'customer_f', m[2]);
+    push(m.index, 'customer_m', m[2]);
+  }
+  return out;
 }
 
 function trStrings(code) {
@@ -102,7 +159,7 @@ export async function collect() {
       const speakers = id.startsWith('mrg_') || line.persona === 'b' ? ['yoldas_b'] : id.startsWith('dir_') ? ['yoldas', 'yoldas_b'] : ['yoldas'];
       for (const speaker of speakers)
         for (const v of [line.text, ...(line.variants ?? [])])
-          for (const text of expand(id, v[LANG], domains)) add(yoldasTier(id), speaker, text, { mood: line.mood, id, hesitant: id.startsWith('hes_') });
+          for (const text of expand(id, v[LANG], domains)) add(yoldasTier(id), speaker, text, { mood: line.mood, id, hesitant: id.startsWith('hes_'), ...(S6_YOLDAS.includes(id) ? { group: 3, sub: 0 } : {}) });
     }
 
     const { PASSENGERS } = await server.ssrLoadModule('/src/game/passengers.ts');
@@ -122,17 +179,27 @@ export async function collect() {
     const cust = await server.ssrLoadModule('/src/game/customers.ts');
     for (const n of cust.CUSTOMER_NAMES) labels[n.en] = customerSpeaker(n.en);
     const custTexts = [
-      ...Object.values(cust.CUSTOMER_LINES).flat().map((l) => l[LANG]),
-      ...block(source('customers.ts'), 'ITEM_LINES'),
       ...cust.PHONE_LINES.map((l) => l[LANG]),
       ...Object.values(cust.PHONE_ITEM_LINES).map((l) => l[LANG]),
-      ...Object.values(cust.TWIST_LINES).flat().map((l) => l[LANG]),
     ];
-    // Any customer name can say any line, so each line exists in both customer voices.
+    // A phone call comes before the door opens, so its customer is unknown: both voices.
     for (const sp of ['customer_f', 'customer_m']) for (const t of custTexts) add(4, sp, t);
+
+    // S6 group 1: door lines (each only in its tagged voice) and the twist lines.
+    const csrc = source('customers.ts');
+    for (const [id, tag] of Object.entries({ shout_f: 'customer_f', shout_m: 'customer_m', kapiciDoor: 'customer_m', neighbourDoor: 'customer_f' }))
+      for (const l of cust.TWIST_LINES[id]) add(4, tag, l[LANG], { group: 1, sub: 0 });
+    for (const [id, list] of Object.entries(cust.TWIST_LINES)) {
+      if (/^(shout_|kapiciDoor|neighbourDoor)/.test(id)) continue;
+      for (const sp of ['customer_f', 'customer_m']) for (const l of list) add(4, sp, l[LANG], { group: 1, sub: id === 'sepetDoor' ? 0 : 1 });
+    }
+    for (const l of Object.values(cust.CUSTOMER_LINES).flat()) add(4, l.voice, l[LANG], { group: 1, sub: 2 });
+    for (const l of voicedStrings(blockCode(csrc, 'ITEM_LINES'))) add(4, l.voice, l.text, { group: 1, sub: 2 });
   } finally {
     await server.close();
   }
+
+  for (const it of [...storyLines(), ...jobLines()]) add(4, it.speaker, it.text, { group: it.group, sub: it.sub ?? 0 });
 
   for (const t of [
     ...trStrings(source('drift.ts')),
@@ -151,7 +218,9 @@ export async function collect() {
   const seen = new Map();
   for (const it of items.sort((a, b) => a.tier - b.tier)) {
     const k = `${it.speaker}|${it.text}`;
-    if (!seen.has(k)) seen.set(k, it);
+    const prev = seen.get(k);
+    if (!prev) seen.set(k, it);
+    else if (it.group && (!prev.group || it.group < prev.group)) [prev.group, prev.sub] = [it.group, it.sub];
   }
   return { items: [...seen.values()], labels };
 }

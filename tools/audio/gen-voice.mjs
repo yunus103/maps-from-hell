@@ -5,10 +5,11 @@
 //   node --env-file=.env tools/audio/gen-voice.mjs --dry              counts per tier, nothing generated
 //   node --env-file=.env tools/audio/gen-voice.mjs --tier 2 --limit 50
 //   options: --tier N (highest tier to generate), --limit N (clips), --headroom 0.2 (share of the monthly
+//            quota left untouched), --s6 (only the S6 mission lines, in group order), --group N (only S6 group N)
 //            quota left untouched), --manifest (only rebuild the manifest), --prune (delete clips no line uses)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { TIERS, collect } from './collect.mjs';
+import { S6_GROUPS, TIERS, collect } from './collect.mjs';
 import { CONFIG, PUBLIC_AUDIO, api, arg, clipHash, duration, quota } from './lib.mjs';
 
 const VOICE_DIR = resolve(PUBLIC_AUDIO, 'voice');
@@ -73,6 +74,13 @@ for (const t of Object.keys(TIERS)) {
   console.log(`${t} ${TIERS[t].padEnd(44)} ${String(all.length).padStart(5)} ${String(miss.length).padStart(7)} ${String(miss.reduce((s, it) => s + requestText(it).length, 0)).padStart(7)}`);
 }
 
+console.log('S6 group | lines | missing | chars missing');
+for (const g of Object.keys(S6_GROUPS)) {
+  const all = items.filter((it) => it.group === +g);
+  const miss = missing.filter((it) => it.group === +g);
+  console.log(`${g} ${S6_GROUPS[g].padEnd(48)} ${String(all.length).padStart(5)} ${String(miss.length).padStart(7)} ${String(miss.reduce((s, it) => s + requestText(it).length, 0)).padStart(7)}`);
+}
+
 if (arg('prune')) for (const f of orphans(items)) rmSync(f);
 if (arg('dry') || arg('manifest')) {
   if (arg('manifest')) console.log(`manifest: ${writeManifest(items, labels)} clips`);
@@ -88,7 +96,12 @@ console.log(`quota: ${q.used}/${q.limit} used, budget this run ${budget} chars`)
 
 let done = 0;
 let spent = 0;
-for (const it of missing.filter((it) => it.tier <= maxTier)) {
+const s6 = arg('s6') || arg('group');
+const only = arg('group') ? +arg('group') : 0;
+const queue = s6
+  ? missing.filter((it) => (only ? it.group === only : it.group)).sort((a, b) => a.group - b.group || a.sub - b.sub)
+  : missing.filter((it) => it.tier <= maxTier);
+for (const it of queue) {
   if (done >= limit) break;
   const cost = requestText(it).length;
   if (cost > budget) {

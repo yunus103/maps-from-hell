@@ -212,6 +212,7 @@ export interface Speaker {
   pitch: number; // TTS pitch (YOLDAŞ 1.1)
   rate: number; // TTS rate (YOLDAŞ 1.05)
   lang?: Lang; // always speak this language, whatever the UI language (the tourist)
+  voiceKey?: string; // pre-generated clip speaker key (tools/audio/voices.json); overrides the label lookup
   voiceRank?: number; // prefer the n-th system voice of the language (0 = YOLDAŞ's) so characters differ where the OS has several
 }
 
