@@ -28,6 +28,7 @@ FIT = {
     "saat_kulesi": (10000, ("z", 27.0)),
     "vapur": (10000, ("xy", 70.0)),
     "stadium": (20000, ("box", 118.0, 98.0, 30.0)),   # S3b owner-photo model: long axis = local x (SPOTS yaw)
+    "mosque": (12000, ("z", 40.0)),    # Dolmabahçe Camii: the minarets set the height (~40 m)
 }
 # grade: saturation, value gain, gamma (<1 lifts the darks), tint (linear rgb), tint mix
 GRADE = {
@@ -37,6 +38,7 @@ GRADE = {
     "saat_kulesi": (1.35, 1.25, 0.85, (1.0, 0.86, 0.62), 0.12),  # warm cream stone
     "vapur": (1.4, 1.3, 0.8, (1.0, 0.95, 0.88), 0.05),
     "stadium": (1.3, 1.25, 0.85, (0.95, 0.92, 0.86), 0.06),
+    "mosque": (0.8, 1.35, 0.8, (1.0, 0.95, 0.86), 0.05),        # pale cream marble, grey lead domes
 }
 LOWRES = 192  # texture box-filtered to this before sampling: painted patches, no photo noise
 

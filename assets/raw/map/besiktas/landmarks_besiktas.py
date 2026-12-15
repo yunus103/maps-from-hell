@@ -754,6 +754,36 @@ def palace(T):
     return line, palace_poly
 
 
+# ---------------------------------------------------------------- Dolmabahçe Camii
+def mosque(T):
+    """The Tripo mosque (front = local -y) at its spot, front to the shore road, the sea behind it, on a low stone
+    platform; collides as its hall (the minarets stand inside that box or close to it)."""
+    if "mosque" not in T:
+        print("no TRIPO_mosque in tripo_prepped.blend")
+        return
+    (mx, my), yaw = spot("mosque", (-354.0, -258.0, -118.0))
+    z = ground((mx, my))
+    ob = T["mosque"]
+    lo = [v.co for v in ob.data.vertices if 1.5 < v.co.z < 16.0]   # the hall, not the minaret tips
+    x0, x1 = min(v.x for v in lo), max(v.x for v in lo)
+    y0, y1 = min(v.y for v in lo), max(v.y for v in lo)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    lc = ((x0 + x1) / 2, (y0 + y1) / 2)
+    c = (mx + lc[0] * ca - lc[1] * sa, my + lc[0] * sa + lc[1] * ca)
+    u = (ca, sa)
+    hx, hy = (x1 - x0) / 2, (y1 - y0) / 2
+    zt = max(v.co.z for v in ob.data.vertices)
+    # sunk 1.5 m into its platform: the scan's foot is photo clutter (railings, a bare tree, umbrellas)
+    place(ob, "mosque", (mx, my, z - 0.9), yaw, [(0, 0, zt * 0.45), (0, 0, zt * 0.7), (0, 0, zt * 0.25)])
+    g = G(ao=True)
+    obox(g, c, u, hx + 3.0, hy + 3.0, z - 0.6, z + 0.3, "stone", 0.95)            # platform + one step
+    obox(g, c, u, hx + 2.0, hy + 2.0, z + 0.3, z + 0.62, "stone_light", 1.05)
+    ns["add_obj"]("lm_mosque_platform", g)
+    col_box(c, u, hx + 3.0, hy + 3.0, z - 1.0, z + 0.6)
+    col_box(c, u, hx, hy, z - 1.0, z + 20.0)
+    AT["mosque"] = (mx, my, z)
+
+
 # ---------------------------------------------------------------- Yıldız Parkı
 def yildiz():
     P = ns["P"]
@@ -1089,6 +1119,7 @@ def dress(globs):
     iskele(T)
     stadium(T)
     _, palace_poly = palace(T)
+    mosque(T)
     gate = yildiz()
     works = road_works()
     fish_counters()
