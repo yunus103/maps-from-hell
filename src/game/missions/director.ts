@@ -304,7 +304,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       }
       return { anchor, spot: 'kapici', archetype: 'amca', line: line('kapiciDoor'), speaker: 'customer_m', label: KAPICI_LABEL };
     }
-    return customerMoment(offer, customerLine(result, result.condition, rnd));
+    return customerMoment(offer, customerLine(result, result.condition, rnd, customerSpeakerOf(offer.customer ?? { en: 'Customer', tr: 'Müşteri' })));
   }
 
   function onDelivered(offer: OrderOffer, result: DeliveryResult) {

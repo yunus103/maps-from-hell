@@ -1,0 +1,15 @@
+/* Cutscene letterbox (ui/cutscene.ts): black bars slide in, the whole layer takes a tap to skip. Subtitles (z 3) stay on top. */
+.cs-bars { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.cs-bars.on { pointer-events: auto; }
+.cs-bars::before, .cs-bars::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 11vh; background: #000;
+  transform: scaleY(0); transition: transform 0.35s ease-out;
+}
+.cs-bars::before { top: 0; transform-origin: top; }
+.cs-bars::after { bottom: 0; transform-origin: bottom; }
+.cs-bars.on::before, .cs-bars.on::after { transform: none; }
+.cs-skip {
+  position: absolute; z-index: 1; right: calc(var(--safe-r, 0px) + 1.2em); bottom: 5.5vh; transform: translateY(50%);
+  font-family: var(--font); font-weight: 800; color: rgba(255, 255, 255, 0.7); opacity: 0; transition: opacity 0.3s;
+}
+.cs-bars.on .cs-skip { opacity: 1; }

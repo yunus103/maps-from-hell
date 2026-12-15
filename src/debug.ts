@@ -5,6 +5,10 @@ import type { createPost } from './post';
 import type { WorldGraph } from './world/roadGraph';
 import { QUALITY } from './quality';
 import { cityStream } from './world/cityMap';
+import { anchorById, anchorsByType, anchorsNear } from './world/tiles/anchors';
+import type { CutscenePlayer } from './ui/cutscene';
+import type { DoorFigure } from './fx/doorFigure';
+import type { CutsceneTemplate } from './game/missions/contract';
 
 const UPDATE_INTERVAL = 0.25;
 
@@ -827,4 +831,45 @@ function installPassTimer(renderer: THREE.WebGLRenderer, post: Post) {
     },
   };
   (window as unknown as { __gp: typeof api }).__gp = api;
+}
+
+// S6 view check without driving (dev server only):
+//   __s6.cutscene('spot', 'A_cut_iskele')   teleports next to the anchor, then plays a two-beat sample scene
+//   __s6.cutscene('balcony')                at the door anchor with a balcony nearest the car
+//   __s6.cutscene('incar')                  __s6.door()  / __s6.door('kapici' | 'basket')  at the nearest door anchor
+export function installS6Debug(
+  g: { cutscene: CutscenePlayer; doorFigure: DoorFigure }, car: THREE.Object3D, teleport: (x: number, z: number) => void,
+) {
+  const heading = () => {
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion);
+    return Math.atan2(f.x, f.z);
+  };
+  const nearestDoor = (balcony: boolean) =>
+    anchorsNear(car.position.x, car.position.z, 2000, 'door').find((a) => a.type === 'door' && (!balcony || a.balcony)) ??
+    anchorsByType('door').find((a) => !balcony || a.balcony);
+  const api = {
+    cutscene(template: CutsceneTemplate = 'spot', anchorId?: string) {
+      const id = anchorId ?? (template === 'balcony' || template === 'door' ? nearestDoor(template === 'balcony')?.id : undefined);
+      const a = id ? anchorById(id) : undefined;
+      if (a && template !== 'incar') teleport(a.p[0], a.p[2]);
+      const scene = {
+        id: 'dev', template, anchor: id,
+        beats: [
+          { speaker: 'customer_f', role: 'customer', label: { en: 'Customer', tr: 'Müşteri' }, line: { en: 'There you are! Come on, quick.', tr: 'Geldin mi? Hadi, çabuk.' } },
+          { speaker: 'yoldas', label: { en: 'YOLDAŞ', tr: 'YOLDAŞ' }, line: { en: 'Delivered. Applause, please.', tr: 'Teslim ettik. Alkış lütfen.' } },
+        ],
+      };
+      setTimeout(() => g.cutscene.play({ scene, doorAnchor: id }, () => console.info('[s6] cutscene done')), 400);
+      return id ?? null;
+    },
+    door(spot: 'door' | 'kapici' | 'basket' = 'door') {
+      const a = nearestDoor(spot === 'basket');
+      g.doorFigure.show(
+        { anchor: a?.id ?? null, spot, archetype: 'kadin', speaker: 'customer_f', label: { en: 'Ayşe Hanım', tr: 'Ayşe Hanım' }, line: { en: 'Thanks, take it easy.', tr: 'Sağ ol, kolay gelsin.' } },
+        { x: car.position.x, y: car.position.y, z: car.position.z }, { heading: heading() },
+      );
+      return a?.id ?? null;
+    },
+  };
+  (window as unknown as { __s6: typeof api }).__s6 = api;
 }
