@@ -163,89 +163,143 @@ def place(ob, name, loc, yaw, targets):
     ns["lm_world"][name] = (ob, [W(*t) for t in targets])
 
 
+# ---------------------------------------------------------------- signature spots
+# id: (name_en, name_tr, rough footprint radius m) -> LM_<id> empties, which export_city turns into city.json landmarks
+LANDMARK_NAMES = {
+    "stadium": ("Tüpraş Stadium", "Tüpraş Stadyumu", 58.0),
+    "mosque": ("Dolmabahçe Mosque", "Dolmabahçe Camii", 18.0),
+    "saat_kulesi": ("Dolmabahçe Clock Tower", "Dolmabahçe Saat Kulesi", 6.0),
+    "kartal": ("Eagle Statue", "Kartal Heykeli", 7.0),
+    "iskele": ("Beşiktaş Pier", "Beşiktaş İskelesi", 22.0),
+    "barbaros": ("Barbaros Monument", "Barbaros Anıtı", 6.0),
+}
+AT = {}   # id -> (x, y, z) where each builder actually put its piece
+
+
+def spot(sid, fallback):
+    """((x, y), yaw rad) from layout SPOTS (yaw = Z rotation, model front = local -y), else fallback (x, y, yaw deg)."""
+    x, y, yaw = getattr(L, "SPOTS", {}).get(sid, fallback)
+    return (x, y), math.radians(yaw)
+
+
+def landmark_empties():
+    """LM_<id> empties with name_en / name_tr / r. The blockout already made bare LM_ anchors for some spots: reuse
+    those (a new object would get a .001 name) and move them onto the built piece."""
+    for sid, (en, tr, r) in LANDMARK_NAMES.items():
+        if sid not in AT:
+            print("landmark not built:", sid)
+            continue
+        name = "LM_" + sid
+        o = bpy.data.objects.get(name)
+        if o is None or o.type != "EMPTY":
+            if o is not None:
+                o.name = name + "_old"
+            o = bpy.data.objects.new(name, None)
+            o.empty_display_type = "ARROWS"
+            o.empty_display_size = 6
+            ns["CITY"].objects.link(o)
+        o.parent = None
+        o.location = AT[sid]
+        o["name_en"], o["name_tr"], o["r"] = en, tr, float(r)
+
+
 # ---------------------------------------------------------------- Kartal Meydanı
 def fin_eagle(c, z, yaw):
-    """The Kartal statue as a stylized fin eagle (replaces the shattered Tripo scan): a planar faceted body and head,
-    wings raised in a V of layered flat steel fins, a fanned fin tail, talons on the rock. ~1k tris, brushed
+    """The Kartal statue as a stylized fin eagle: a faceted body and head, wings raised in a V of layered steel fins,
+    a fanned fin tail, talons on the rock. Every part is a closed volume with outward faces (the kit material is
+    single-sided: open fins and inward-facing loft faces read as a hollow, see-through statue). ~1k tris, brushed
     blue-grey steel ('steel') with warm highlights ('metal_light') toward the fin tips."""
     g = G()
     ca, sa = math.cos(yaw), math.sin(yaw)
     K = 1.3
     W = lambda p: (c[0] + K * (p[0] * ca - p[1] * sa), c[1] + K * (p[0] * sa + p[1] * ca), z + K * p[2])
     zr = (z, z + 5.5)
-    sub = lambda a, b: (a[0] - b[0], a[1] - b[1], a[2] - b[2])
+    add = lambda a, b, s=1.0: tuple(a[k] + b[k] * s for k in range(3))
+    sub = lambda a, b: tuple(a[k] - b[k] for k in range(3))
     cross = lambda a, b: (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    mean = lambda pts: tuple(sum(p[k] for p in pts) / len(pts) for k in range(3))
 
     def unit(v):
         n = math.sqrt(sum(q * q for q in v)) or 1.0
         return tuple(q / n for q in v)
 
-    def face(pts, sw, ctr, shade=1.0):
-        n = unit(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])))
-        m = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
-        if sum(n[k] * (m[k] - ctr[k]) for k in range(3)) < 0:
-            pts, n = pts[::-1], tuple(-q for q in n)
-        wn = (n[0] * ca - n[1] * sa, n[0] * sa + n[1] * ca, n[2])
+    def face(pts, sw, out, shade=1.0):
+        """pts in eagle space; out = the outward direction (G.face winds the face to it)."""
+        wn = (out[0] * ca - out[1] * sa, out[0] * sa + out[1] * ca, out[2])
         g.face([W(p) for p in pts], sw, wn, zr, shade)
 
-    def loft(rings, sw, tip=None):
-        """rings: (y, zc, rx, rz) ellipses of 6 points, closed at the tail end, optional point tip at the front."""
-        R = [[(rx * math.cos(2 * math.pi * k / 6 + math.pi / 6), y, zc + rz * math.sin(2 * math.pi * k / 6 + math.pi / 6))
-              for k in range(6)] for y, zc, rx, rz in rings]
-        ctr = (0, sum(r[1] for r in rings) / len(rings), sum(r[2] for r in rings) / len(rings))
-        for a, b in zip(R, R[1:]):
+    def tube(rings, sw, tip=None):
+        """rings: (centre, ra, rb) hexagons across the local direction, capped at both ends (or a point tip)."""
+        R = []
+        for i, (cc, ra, rb) in enumerate(rings):
+            d = unit(sub(rings[min(i + 1, len(rings) - 1)][0], rings[max(i - 1, 0)][0]))
+            u = cross(d, (0, 0, 1))
+            u = unit(u) if sum(q * q for q in u) > 1e-6 else (1.0, 0.0, 0.0)
+            v = cross(u, d)
+            R.append([add(add(cc, u, ra * math.cos(a)), v, rb * math.sin(a))
+                      for a in [2 * math.pi * k / 6 + math.pi / 6 for k in range(6)]])
+        for i in range(len(R) - 1):
+            axis = mean([rings[i][0], rings[i + 1][0]])
             for k in range(6):
                 j = (k + 1) % 6
-                face([a[k], a[j], b[j], b[k]], sw, ctr, 0.92 + 0.12 * (k % 2))
-        face(R[0][::-1], sw, ctr)
+                q = [R[i][k], R[i][j], R[i + 1][j], R[i + 1][k]]
+                face(q, sw, sub(mean(q), axis), 0.92 + 0.12 * (k % 2))
+        face(R[0], sw, sub(rings[0][0], rings[1][0]))
         if tip:
             for k in range(6):
-                face([R[-1][k], R[-1][(k + 1) % 6], tip], "metal_light", ctr)
+                q = [R[-1][k], R[-1][(k + 1) % 6], tip]
+                face(q, "metal_light", sub(mean(q), rings[-1][0]))
         else:
-            face(R[-1], sw, ctr)
+            face(R[-1], sw, sub(rings[-1][0], rings[-2][0]))
 
-    def fin(root, d, ln, w, up, sw):
-        """A flat kite-shaped fin from root along unit d, width w across it, 8 cm thick along `up`."""
+    def fin(root, d, ln, w, up, sw, th=0.14):
+        """A kite-shaped steel blade from root along unit d, w wide, th thick along `up` (a closed prism)."""
         dot = sum(up[k] * d[k] for k in range(3))
-        nrm = unit(tuple(up[k] - d[k] * dot for k in range(3)))   # `up` is the blade's thickness axis
-        side = unit(cross(nrm, d))                                  # width, across the blade
-        p = lambda a, b: tuple(root[k] + d[k] * a + side[k] * b for k in range(3))
+        nrm = unit(tuple(up[k] - d[k] * dot for k in range(3)))
+        side = unit(cross(nrm, d))
+        p = lambda a, b: add(add(root, d, a), side, b)
         kite = [p(0, 0), p(ln * 0.35, w / 2), p(ln, 0), p(ln * 0.35, -w / 2)]
-        for s in (1, -1):
-            off = [tuple(q[k] + nrm[k] * 0.04 * s for k in range(3)) for q in kite]
-            ctr = tuple(off[0][k] - nrm[k] * s for k in range(3))
-            face(off, sw, ctr)
+        top = [add(q, nrm, th / 2) for q in kite]
+        bot = [add(q, nrm, -th / 2) for q in kite]
+        mid = mean(kite)
+        face(top, sw, nrm)
+        face(bot, sw, tuple(-q for q in nrm), 0.9)
+        for k in range(4):
+            j = (k + 1) % 4
+            face([bot[k], bot[j], top[j], top[k]], sw, sub(mean([kite[k], kite[j]]), mid), 0.8)
 
     # body (tail -> chest), neck, head with the hooked beak
-    loft([(-1.5, 1.15, 0.22, 0.2), (-0.7, 1.3, 0.5, 0.42), (0.2, 1.5, 0.58, 0.55), (0.8, 1.85, 0.42, 0.45)], "steel")
-    loft([(0.8, 1.85, 0.36, 0.38), (1.15, 2.25, 0.3, 0.3), (1.5, 2.4, 0.27, 0.26)], "steel", tip=(0.0, 2.05, 2.2))
+    tube([((0, -1.5, 1.15), 0.22, 0.2), ((0, -0.7, 1.3), 0.5, 0.42), ((0, 0.2, 1.5), 0.58, 0.55),
+          ((0, 0.8, 1.85), 0.42, 0.45)], "steel")
+    tube([((0, 0.7, 1.8), 0.36, 0.38), ((0, 1.15, 2.25), 0.3, 0.3), ((0, 1.5, 2.4), 0.27, 0.26)], "steel",
+         tip=(0.0, 2.05, 2.2))
     # wings: a raised V, seven layered fins each, from up-and-back near the body to out along the span
     for sx in (1, -1):
         sh = (0.45 * sx, 0.35, 1.85)
         arm = unit((sx * 1.0, -0.15, 0.75))
         for i in range(7):
             f = i / 6
-            root = tuple(sh[k] + arm[k] * 1.5 * f for k in range(3))
+            root = add(sh, arm, 1.5 * f)
             d = unit((sx * (0.25 + 0.95 * f), -0.35 + 0.1 * f, 1.0 - 0.45 * f))
             ln = 1.5 + 1.5 * math.sin(math.pi * (0.25 + 0.6 * f))
             fin(root, d, ln, 1.0 - 0.3 * f, (0, 1, 0), "metal_light" if i % 2 else "steel")
             if i % 2 == 0:   # a second, shorter layer in front: the layered feather look
-                r2 = tuple(root[k] + (0, 0.12, -0.05)[k] for k in range(3))
-                fin(r2, d, ln * 0.6, 0.8, (0, 1, 0), "steel")
+                fin(add(root, (0, 0.16, -0.05)), d, ln * 0.6, 0.8, (0, 1, 0), "steel", 0.1)
     # tail: three fins fanned down and back
     for k in (-1, 0, 1):
         fin((0.0, -1.4, 1.15), unit((0.35 * k, -1.0, -0.45)), 1.3, 0.6, (0, 0, 1), "steel")
     # legs and talons on the rock
-    loft([(0.05, 0.0, 0.3, 0.12), (0.1, 0.6, 0.24, 0.12), (0.15, 1.15, 0.34, 0.16)], "steel")
+    tube([((0, 0.05, -0.1), 0.3, 0.14), ((0, 0.1, 0.6), 0.24, 0.14), ((0, 0.15, 1.2), 0.34, 0.18)], "steel")
     for sx in (1, -1):
         for t in (-0.5, 0.0, 0.5):
-            fin((0.2 * sx, 0.1, 0.05), unit((0.3 * t + 0.1 * sx, 1.0, -0.15)), 0.45, 0.12, (0, 0, 1), "metal_light")
+            fin((0.2 * sx, 0.1, 0.05), unit((0.3 * t + 0.1 * sx, 1.0, -0.15)), 0.45, 0.16, (0, 0, 1), "metal_light", 0.1)
     return g
 
 
 def kartal(T):
-    kx, ky, kz = L.NODES["KM"]
-    R = L.ISLAND_R
+    (kx, ky), yaw = spot("kartal", (*L.NODES["KM"][:2], 0.0))
+    kz = ground((kx, ky))
+    R = getattr(L, "ISLAND_R", 6.5)
     g = G(ao=True)
     zr = (kz - 0.5, kz + 8)
     # stone ring wall (pool edge), a flower band inside it, a shallow pool round the rock
@@ -282,9 +336,10 @@ def kartal(T):
         g.cyl(c[0], c[1], kz + 0.3, kz + 1.4, 0.12, 6, "white", r1=0.03)
     ns["add_obj"]("lm_kartal_base", g)
     ez = kz + 3.2
-    ob = ns["add_obj"]("lm_kartal", fin_eagle((kx, ky), ez, 0.0))
+    ob = ns["add_obj"]("lm_kartal", fin_eagle((kx, ky), ez, yaw + math.pi))   # the eagle's head is its local +y
     ns["lm_world"]["kartal"] = (ob, [(kx, ky, ez + 2.5), (kx, ky, ez + 4.0), (kx + 2.5, ky, ez + 3.0)])
     col_circle((kx, ky), R, kz - 0.5, kz + 7.5, 24)
+    AT["kartal"] = (kx, ky, kz)
 
 
 # ---------------------------------------------------------------- iskele square: Barbaros
@@ -306,6 +361,7 @@ def barbaros(T):
     yaw = math.radians(DB.BARBAROS_YAW)
     place(T["barbaros"], "barbaros", (sx, sy, z0 + 0.56), yaw, [(0, 0, 7.5), (0, 0, 5), (0, 0, 2.5)])
     col_circle((sx, sy), 5.0, z0 - 0.5, z0 + 0.56, 24)
+    AT["barbaros"] = (sx, sy, z0)
     col_box((sx, sy), (math.cos(yaw), math.sin(yaw)), 1.8, 2.1, z0 - 0.5, z0 + 9.5)
 
 
@@ -373,6 +429,7 @@ def iskele(T):
     c = at(Lp + 1.0, 0.0)
     th = T["iskele"].dimensions.z
     place(T["iskele"], "iskele", (c[0], c[1], CH - 0.05), yaw, [(0, 0, th * 0.8), (0, 9, th * 0.9), (0, -9, th * 0.9)])
+    AT["iskele"] = (c[0], c[1], CH)
     col_box(c, (-math.sin(yaw), math.cos(yaw)), 15.0, 4.9, CH - 1.0, CH + th)
     # the vapur moored along the head's sea face, bow east
     fy = math.atan2(n[1], n[0])
@@ -615,14 +672,19 @@ def palace(T):
             obox(g, c, u, 1.5, 0.05, z0 + 0.3, z0 + 0.5, "green_dark", 1.0, zr)
         ns["lmc"].append((rect(gp, u, 3.1, 0.2), z0 - 0.5, z0 + 4.6))
     ns["add_obj"]("lm_palace_wall", g)
-    # clock tower inside the first gate, facing the road
-    p, tn, nl, e = DB.edge_pt(P, "C1", "C2", 0.55, -(P.city.edge("C1", "C2").h + SW + 15.0))
-    yaw = math.atan2(tn[1], tn[0])
-    zt = ground(p[:2])
+    # clock tower at its spot, face to the shore road (fallback: inside the first gate)
+    if "saat_kulesi" in getattr(L, "SPOTS", {}):
+        p, yaw = spot("saat_kulesi", None)
+    else:
+        p, tn, nl, e = DB.edge_pt(P, "C1", "C2", 0.55, -(P.city.edge("C1", "C2").h + SW + 15.0))
+        p, yaw = p[:2], math.atan2(tn[1], tn[0])
+    tn = (math.cos(yaw), math.sin(yaw))
+    zt = ground(p)
     place(T["saat_kulesi"], "saat_kulesi", (p[0], p[1], zt - 0.1), yaw, [(0, 0, 22), (0, 0, 15), (0, 0, 8)])
-    col_box(p[:2], tn, 5.4, 5.4, zt - 1.0, zt + 3.0)
-    col_box(p[:2], tn, 3.2, 3.2, zt - 1.0, zt + 27.0)
-    clock_c = p[:2]
+    col_box(p, tn, 5.4, 5.4, zt - 1.0, zt + 3.0)
+    col_box(p, tn, 3.2, 3.2, zt - 1.0, zt + 27.0)
+    clock_c = p
+    AT["saat_kulesi"] = (p[0], p[1], zt)
     # palace silhouette by the sea
     pal = G(ao=True)
     A, B = DB.PALACE_LINE
@@ -704,8 +766,8 @@ def yildiz():
     loop = poly + poly[:1]
     pts = LG.densify(loop, 3.0)
     c = (sum(p[0] for p in poly) / len(poly), sum(p[1] for p in poly) / len(poly))
-    gate_ref = DB.edge_pt(P, "E6", "MV1", 0.5)[0][:2]
-    # the gate: the wall point nearest the E6-MV1 street (FTUE "Yıldız Parkı gate" trap)
+    gate_ref = DB.edge_pt(P, "AS2", "AS4", 0.5)[0][:2]
+    # the gate: the wall point nearest Asariye Cd (AS2-AS4) (FTUE "Yıldız Parkı gate" trap)
     near_gate = min(pts, key=lambda q: math.dist(q, gate_ref))
     g = G(ao=True)
     zr = (-0.5, 8)
@@ -1024,6 +1086,7 @@ def dress(globs):
     lawns(palace_poly)
     park_lawn()
     corner_cuts()
+    landmark_empties()
     import anchors_besiktas as AB
     AB.apply(ns, dict(yildiz_gate=gate, works=works))
     print("BESIKTAS_LANDMARKS_OK", sorted(ns["lm_world"]))
