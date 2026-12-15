@@ -517,10 +517,16 @@ def stadium(T):
     ca, sa = math.cos(yaw), math.sin(yaw)
     Wd = lambda lx, ly: (cx + lx * ca - ly * sa, cy + lx * sa + ly * ca)
     px, py = getattr(DB, "STADIUM_R", (66.0, 56.0))
-    # paved apron on the levelled pad, lamps and trees round its edge
+    # paved apron on the levelled pad, lamps and trees round its edge. Only the ring outside the stadium wall gets
+    # atlas paving (tiling the whole pad cost ~10k tris, mostly hidden under the stadium).
     g = G()
-    BS.tile_poly(g, [(*Wd((px - 1) * math.cos(a), (py - 1) * math.sin(a)), z0 + 0.03)
-                     for a in [2 * math.pi * i / 48 for i in range(48)]], "paver")
+    pad_r = lambda t: (px - 1) * (py - 1) / math.hypot((py - 1) * math.cos(t), (px - 1) * math.sin(t))
+    ring = [(t, min(r - 1.0, pad_r(t) - 2.0), pad_r(t)) for t, r in outline]
+    for (t0, i0, o0), (t1, i1, o1) in zip(ring, ring[1:] + ring[:1]):
+        BS.tile_poly(g, [(*Wd(o * math.cos(t), o * math.sin(t)), z0 + 0.03) for t, o in ((t0, i0), (t1, i1), (t1, o1), (t0, o0))],
+                     "paver")
+    # the bowl is open: a pitch under it (the bare land showed through from any raised view)
+    g.face([(*Wd(lx, ly), z0 + 0.05) for lx, ly in ((-34, -23), (34, -23), (34, 23), (-34, 23))], "plant", (0, 0, 1))
     for i in range(16):
         a = 2 * math.pi * i / 16 + 0.1
         p = Wd((px - 3) * math.cos(a), (py - 3) * math.sin(a))

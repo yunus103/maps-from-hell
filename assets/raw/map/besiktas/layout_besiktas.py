@@ -474,8 +474,8 @@ SPOTS = {
     "stadium": (-388.0, -115.0, -51.0),      # Tüpraş Stadyumu: long axis along local X = NW-SE (yaw -51)
     "mosque": (-354.0, -258.0, -118.0),      # Dolmabahçe Camii: front to Meclis-i Mebusan Cd, the sea behind it
     "saat_kulesi": (-313.5, -203.0, -131.0),  # Dolmabahçe saat kulesi: face to the shore road, the sea behind
-    "kartal": (36.0, 4.0, 160.0),            # Kartal heykeli on its island in Beşiktaş meydanı, looking to sea
-    "barbaros": (148.0, 6.0, 175.0),         # Barbaros Hayrettin Paşa Anıtı at the foot of the Bulvar, facing the sea
+    "kartal": (36.0, 4.0, -20.0),            # Kartal heykeli on its island in Beşiktaş meydanı, looking to sea
+    "barbaros": (148.0, 6.0, -5.0),          # Barbaros Hayrettin Paşa Anıtı at the foot of the Bulvar, facing the sea
     "iskele": (78.0, -93.0, 168.0),          # Beşiktaş iskelesi: pier centre, vapur berth on its east side
 }
 

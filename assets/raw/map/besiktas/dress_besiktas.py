@@ -43,7 +43,7 @@ STADIUM_C, STADIUM_YAW = (-388.0, -115.0), -51.0   # = SPOTS["stadium"]; long ax
 STADIUM_SHELL = (57.5, 47.5)   # the 115 x 95 m oval (contract)
 STADIUM_R = (66.0, 56.0)       # levelled pad: the oval + apron
 STADIUM_BLEND = 20.0      # metres outside the pad over which the ground eases back to the hill
-BARBAROS_YAW = 175.0       # deg: the admiral looks out over the Bosphorus (= SPOTS["barbaros"])
+BARBAROS_YAW = -5.0        # deg: the admiral looks out over the Bosphorus (= SPOTS["barbaros"])
 ISKELE_FLIP = True        # portal (arches) faces the forecourt, berth side to the sea
 # Dolmabahçe Sarayı silhouette: sea face from A to B, ~28 m inland of the quay, 18 m deep (landmarks_besiktas.palace)
 PALACE_LINE = ((-265.0, -172.0), (-30.0, -84.0))

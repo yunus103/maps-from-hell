@@ -564,9 +564,10 @@ class Lots:
 
     def ok(self, pts, foot, outer):
         for p in pts:
+            if any(point_in_poly(p, k) for k in KEEP_OUT):   # inner rows too: deep lots reached into the stadium
+                return False
             if outer:
-                if (point_in_poly(p, self.network) or in_water(p) or dist_to_polyline(p, L.RAIL) < L.RAIL_W / 2 + 1.5
-                        or any(point_in_poly(p, k) for k in KEEP_OUT)):
+                if point_in_poly(p, self.network) or in_water(p) or dist_to_polyline(p, L.RAIL) < L.RAIL_W / 2 + 1.5:
                     return False
             elif not point_in_poly(p, foot):
                 return False
