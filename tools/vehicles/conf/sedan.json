@@ -1,0 +1,86 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/sedan/sedan_tripo_h35.glb",
+  "out": "public/models/vehicles/sedan.glb",
+  "length": 4.5,
+  "yaw": 0,
+  "belt": 0.6,
+  "floor": 0.5,
+  "lens_front": [
+    {
+      "x": [
+        0.44,
+        0.84
+      ],
+      "y": [
+        0.64,
+        0.84
+      ],
+      "z": [
+        1.9,
+        2.3
+      ]
+    }
+  ],
+  "lens_rear": [
+    {
+      "x": [
+        0.6,
+        0.9
+      ],
+      "y": [
+        0.7,
+        0.92
+      ],
+      "z": [
+        -2.3,
+        -1.9
+      ]
+    }
+  ],
+  "flatten": [
+    {
+      "x": [
+        0,
+        0.07
+      ],
+      "y": [
+        0.66,
+        0.8
+      ],
+      "z": [
+        1.9,
+        2.3
+      ],
+      "to": "dark"
+    },
+    {
+      "x": [
+        0,
+        0.08
+      ],
+      "y": [
+        0.93,
+        1.04
+      ],
+      "z": [
+        -2.3,
+        -1.9
+      ],
+      "to": "light"
+    }
+  ],
+  "sticker": {
+    "w": 0.9,
+    "h": 0.15,
+    "at": 0.72
+  },
+  "roof_lift": 0.076,
+  "donor": {
+    "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/sedan/old_scripted_sedan.glb",
+    "parts": [
+      "courier_box",
+      "roof_rack",
+      "passenger"
+    ]
+  }
+}

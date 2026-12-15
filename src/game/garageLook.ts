@@ -18,7 +18,7 @@ const LEAN_MAX = 0.6; // rad
 const LEAN_RATE = 8; // 1/s, how fast the lean follows the corner
 // Rear sticker size per model (m), sized to the free area around socket_rear.
 const STICKER: Record<string, { w: number; h: number }> = {
-  'sedan.glb': { w: 1.3, h: 0.17 },
+  'sedan.glb': { w: 1.1, h: 0.16 }, // rear window
   'moto.glb': { w: 0.44, h: 0.19 }, // delivery box back panel
   'van.glb': { w: 1.2, h: 0.18 }, // across the rear doors
   'patpat.glb': { w: 1.2, h: 0.16 }, // trailer tailgate
