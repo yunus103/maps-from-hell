@@ -15,6 +15,7 @@ import { FTUE_SEED, createRoadGraph, roadSpot, type WorldGraph } from './roadGra
 import { BLOCKER_CLEAR } from './blockers';
 import { createTraps } from './traps';
 import { buildSigns } from './signs';
+import { buildStreetSigns } from './streetSigns';
 import { createLampPools } from './lampPools';
 import { createBackdrop } from './backdrop';
 import { CityBatch } from './tiles/batchPool';
@@ -1169,6 +1170,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
         .setCollisionGroups(THIN_GROUPS),
     );
   buildSigns(scene, mb, solid, graph);
+  buildStreetSigns(scene, mb, solid, graph.map);
   const signPosts = new THREE.Mesh(mb.build(), worldMaterial);
   signPosts.castShadow = signPosts.receiveShadow = true;
   scene.add(signPosts);
