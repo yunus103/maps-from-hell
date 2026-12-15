@@ -42,6 +42,8 @@ export interface VehicleDef {
   lieMul: number; // × YOLDAŞ's lie chance (navigator)
   sound: EngineSound;
   bars: { speed: number; handling: number; toughness: number; cargo: number }; // 1..5, garage display only
+  // What fits, for vehicle-specific orders: 0 small parcels only, 1 car boot, 2 big jobs (minivan, SUV), 3 biggest (panel van).
+  cargoTier: 0 | 1 | 2 | 3;
   perks: L10n[];
 }
 
@@ -72,6 +74,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 850, span: 5200, sub: 1, rough: 0.25, lpBase: 260, lpRev: 900, lpThr: 500, vol: 1, electric: false },
     bars: { speed: 3, handling: 4, toughness: 3, cargo: 3 },
+    cargoTier: 1,
     perks: [t('All-rounder: every order fits', 'Her işe yarar: her sipariş sığar')],
   },
   moto: {
@@ -103,6 +106,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 1300, span: 6200, sub: 0.35, rough: 0.45, lpBase: 500, lpRev: 1500, lpThr: 700, vol: 0.8, electric: false },
     bars: { speed: 5, handling: 5, toughness: 1, cargo: 1 },
+    cargoTier: 0,
     perks: [
       t('+25% fare on urgent, +15% on food', 'Acil siparişte +%25, yemekte +%15 ücret'),
       t('No heavy or bulky parcels', 'Ağır ve büyük paket almaz'),
@@ -136,6 +140,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 680, span: 3600, sub: 1.1, rough: 0.7, lpBase: 230, lpRev: 700, lpThr: 450, vol: 1.05, electric: false },
     bars: { speed: 2, handling: 2, toughness: 4, cargo: 5 },
+    cargoTier: 3,
     perks: [
       t('+50% fare on heavy and bulky loads', 'Ağır ve büyük yükte +%50 ücret'),
       t('More heavy orders on the board', 'Panoda daha çok ağır iş'),
@@ -166,6 +171,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 700, span: 3800, sub: 1.1, rough: 0.3, lpBase: 200, lpRev: 600, lpThr: 350, vol: 1, electric: false },
     bars: { speed: 3, handling: 3, toughness: 3, cargo: 4 },
+    cargoTier: 2,
     perks: [
       t('+20% fare on bulky loads', 'Büyük yükte +%20 ücret'),
       t('Fragile packages lose 40% less condition', 'Kırılacak paketler %40 az hasar görür'),
@@ -196,6 +202,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 900, span: 5400, sub: 0.8, rough: 0.3, lpBase: 340, lpRev: 1100, lpThr: 600, vol: 1, electric: false },
     bars: { speed: 4, handling: 4, toughness: 3, cargo: 2 },
+    cargoTier: 1,
     perks: [
       t('+40% fare on passenger rides', 'Yolcu işinde +%40 ücret'),
       t('Tips +10%', 'Bahşiş +%10'),
@@ -228,6 +235,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 1000, span: 6600, sub: 0.6, rough: 0.35, lpBase: 420, lpRev: 1500, lpThr: 700, vol: 1, electric: false },
     bars: { speed: 4, handling: 5, toughness: 2, cargo: 2 },
+    cargoTier: 1,
     perks: [
       t('+20% fare on urgent orders', 'Acil siparişte +%20 ücret'),
       t('Strongest drift boost, punchy launch', 'Drift sonrası en güçlü hızlanma'),
@@ -258,6 +266,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 0.8,
     sound: { idle: 3200, span: 13000, sub: 0.25, rough: 0.12, lpBase: 1800, lpRev: 3200, lpThr: 1200, vol: 0.55, electric: true },
     bars: { speed: 4, handling: 4, toughness: 4, cargo: 3 },
+    cargoTier: 2,
     perks: [
       t('YOLDAŞ lies 20% less', 'YOLDAŞ %20 az yalan söyler'),
       t('Hits hurt 20% less', 'Darbeler %20 az acıtır'),
@@ -288,6 +297,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     lieMul: 1,
     sound: { idle: 520, span: 4200, sub: 1.7, rough: 0.8, lpBase: 220, lpRev: 800, lpThr: 600, vol: 1.2, electric: false },
     bars: { speed: 5, handling: 3, toughness: 3, cargo: 2 },
+    cargoTier: 1,
     perks: [
       t('Customers tip 25% more for the show', 'Müşteri gösteriye %25 fazla bahşiş verir'),
       t('Top speed and a huge launch', 'En yüksek hız, en sert kalkış'),
