@@ -32,6 +32,7 @@ VIEWS = [
     ("barbaros", (148, 92, 2.4), (148, 6, 5.0), 55),
     ("barbaros_axis", (151, 190, 3.0), (148, 0, 3.0), 55),
     ("stadium", (-334, -74, 2.2), (-388, -115, 22), 95),
+    ("stadium_shore", (-322, -172, 2.0), (-388, -115, 14), 75),   # from Meclis-i Mebusan Cd: the stadium free behind its forecourt
     ("dolmabahce", (-330, -182, 2.8), (-354, -258, 9), 62),
     ("mosque", (-383, -245, 1.8), (-354, -258, 9), 74),   # from the shore road: the sea should sit right behind it
     ("saat_kulesi", (-288, -170, 1.7), (-313.5, -203, 12.0), 62),

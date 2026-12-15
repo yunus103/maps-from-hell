@@ -507,12 +507,28 @@ def stadium_outline(me, n=48):
     return [(2 * math.pi * (i + 0.5) / n - math.pi, float(r[i])) for i in range(n)]
 
 
+def calm_roof(me):
+    """The scan's roof membrane shades lumpy (noisy facets). Bend the corner normals of its upward faces toward +Z;
+    geometry and the BEŞİKTAŞ lettering (palette UVs) stay as they are."""
+    zs = [v.co.z for v in me.vertices]
+    top = min(zs) + 0.55 * (max(zs) - min(zs))
+    nrm = [Vector(n.vector) for n in me.corner_normals]
+    up = Vector((0, 0, 1))
+    for f in me.polygons:
+        if f.normal.z > 0.2 and f.center.z > top:
+            f.use_smooth = True   # custom normals are ignored on flat (sharp) faces
+            for li in f.loop_indices:
+                nrm[li] = (nrm[li] * 0.15 + up * 0.85).normalized()
+    me.normals_split_custom_set(nrm)
+
+
 def stadium(T):
     (cx, cy), z0 = DB.STADIUM_C, DB.STADIUM_Z
     yaw = math.radians(getattr(DB, "STADIUM_YAW", 0.0))
     st = T["stadium"]
     outline = stadium_outline(st.data)   # before place(): local frame
     place(st, "stadium", (cx, cy, z0 - 0.4), yaw, [(0, 0, 25), (50, 0, 18), (0, 42, 18)])
+    calm_roof(st.data)
     AT["stadium"] = (cx, cy, z0)
     ca, sa = math.cos(yaw), math.sin(yaw)
     Wd = lambda lx, ly: (cx + lx * ca - ly * sa, cy + lx * sa + ly * ca)
@@ -525,8 +541,11 @@ def stadium(T):
     for (t0, i0, o0), (t1, i1, o1) in zip(ring, ring[1:] + ring[:1]):
         BS.tile_poly(g, [(*Wd(o * math.cos(t), o * math.sin(t)), z0 + 0.03) for t, o in ((t0, i0), (t1, i1), (t1, o1), (t0, o0))],
                      "paver")
-    # the bowl is open: a pitch under it (the bare land showed through from any raised view)
-    g.face([(*Wd(lx, ly), z0 + 0.05) for lx, ly in ((-34, -23), (34, -23), (34, 23), (-34, 23))], "plant", (0, 0, 1))
+    # the bowl is open: a pitch just over the scan's own lumpy beige floor (up to ~2.9 m above the pad)
+    co = [v.co for v in st.data.vertices]
+    floor = [c.z for c in co if ((c.x * ca + c.y * sa) / 28) ** 2 + ((-c.x * sa + c.y * ca) / 18) ** 2 < 1]
+    zp = min(max(floor, default=0.0), 4.5) + st.location.z + 0.05
+    g.face([(*Wd(lx, ly), zp) for lx, ly in ((-31, -21), (31, -21), (31, 21), (-31, 21))], "plant", (0, 0, 1))
     for i in range(16):
         a = 2 * math.pi * i / 16 + 0.1
         p = Wd((px - 3) * math.cos(a), (py - 3) * math.sin(a))
@@ -1022,14 +1041,17 @@ def lawns(palace_poly):
         c = p.center
         if not any(LG.point_in_poly((c.x, c.y), poly) for poly in parks):
             continue
+        if len(L.KEEP_OUT) > 3 and LG.point_in_poly((c.x, c.y), L.KEEP_OUT[3]):   # the mosque waterfront stays stone
+            continue
         if math.hypot(((c.x - cx) * ca + (c.y - cy) * sa) / rx, (-(c.x - cx) * sa + (c.y - cy) * ca) / ry) < 1.0:
             continue
         if LG.point_in_poly((c.x, c.y), L.KEEP_OUT[1]) and LG.dist_to_polyline((c.x, c.y), LG.COAST) < 12:
             continue
         sh = 0.9 + 0.12 * math.sin(c.x * 0.13 + c.y * 0.07) * math.cos(c.y * 0.11)
+        sw = "stone_light" if LG.point_in_poly((c.x, c.y), L.KEEP_OUT[0]) else "plant"   # stadium forecourt is paved
         for li in p.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co
-            uvl[li].uv = kit_lib.pal_uv("plant", (v.x, v.y, v.z), (-2, 18))
+            uvl[li].uv = kit_lib.pal_uv(sw, (v.x, v.y, v.z), (-2, 18))
             col[li].color = (sh, sh, sh * 0.95, 1.0)
         n += 1
     print("lawns: faces", n)

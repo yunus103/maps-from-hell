@@ -404,7 +404,7 @@ for i, sg in enumerate(getattr(L, "SIGNS", [])):
         off, span = (inner + e.h) / 2, (e.h - inner) + 1.5
         z = e.z(s_)
     else:
-        off, z = e.h + L.SIGN_KERB, e.z(s_) + L.CURB_H
+        off, z = e.h + sg.get("kerb", L.SIGN_KERB), e.z(s_) + L.CURB_H   # kerb: per-sign override (awnings)
     o = empty(f"S_{i}", (p[0] + r[0] * off, p[1] + r[1] * off, z), "SINGLE_ARROW", 3)
     o.rotation_euler = (0, 0, math.atan2(d[0], -d[1]))  # local +Y -> -d (toward the oncoming drivers)
     o["kind"], o["lines"], o["mount"] = sg["kind"], "|".join(sg["lines"]), sg.get("mount", "post")

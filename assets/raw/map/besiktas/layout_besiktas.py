@@ -363,7 +363,7 @@ PLACES = [
     ("SN5", "SN7", 0.55, 1, "home", None, "Bostan Apt.", "Bostan Apt."),
     # by the landmarks
     ("C0", "KN", 0.5, -1, "shop", "kebab", "Tribune Kebab", "Tribün Kebap"),  # Kadırgalar Cd, by the stadium
-    ("D1", "GS", 0.55, -1, "home", None, "Saray Apt.", "Saray Apt."),  # across from Dolmabahçe Camii
+    ("D1", "GS", 0.55, 1, "home", None, "Saray Apt.", "Saray Apt."),  # across from Dolmabahçe Camii
     ("Q1", "C7", 0.6, -1, "shop", "bakery", "Iskele Simit", "İskele Simitçisi"),  # Cezayir Cd, the ferry crowd
     ("B2", "B4", 0.3, -1, "shop", "grocer", "Barbaros Kiosk", "Barbaros Büfe"),  # across from the statue
     ("KM", "O2", 0.3, 1, "shop", "kebab", "Kartal Pide", "Kartal Pide"),  # on the square, facing the eagle
@@ -380,9 +380,9 @@ DIR, LMK, DST = "direction", "landmark", "district"
 WELCOME = ["Beşiktaş Belediyesi", "Hoş Geldiniz"]
 SIGNS = [
     dict(kind=DIR, at=("B2", "B1", 0.45), mount="gantry", lines=["Beşiktaş İskele", "Dolmabahçe - Kabataş", "Ortaköy"],
-         arrows=["down", "right", "left"]),
+         arrows=["up", "right", "left"]),  # straight on = up (TR signs)
     dict(kind=DIR, at=("B1", "B2", 0.55), mount="gantry", lines=["Zincirlikuyu", "Levent"], arrows=["up", "up"]),
-    dict(kind=DIR, at=("C7", "B1", 0.3), lines=["Ortaköy - Bebek", "Barbaros"], arrows=["up", "left"]),
+    dict(kind=DIR, at=("C7", "B1", 0.3), lines=["Ortaköy - Bebek", "Barbaros"], arrows=["up", "left"], kerb=0.5),
     dict(kind=DIR, at=("KM", "C5", 0.35), lines=["Dolmabahçe - Kabataş", "Taksim", "Stadyum"], arrows=["up", "up", "up"]),
     dict(kind=DIR, at=("SS1", "SS2", 0.25), lines=["Akaretler", "Maçka"], arrows=["up", "up"]),
     dict(kind=LMK, at=("C1", "C0", 0.55), lines=["Beşiktaş Stadyumu"]),
@@ -398,7 +398,7 @@ SIGNS = [
     dict(kind=DST, at=("C10", "C9", 0.25), lines=WELCOME),
     dict(kind=DST, at=("B5", "B4", 0.25), lines=WELCOME),
 ]
-SIGN_KERB = 1.2  # post foot: metres onto the sidewalk past the kerb line
+SIGN_KERB = 1.2  # post foot: metres onto the sidewalk past the kerb line (per sign: kerb=)
 
 SPAWN = {"from": "C2", "to": "C3", "t": 0.5, "lane": 5.0}
 FTUE = {"spawn": {"from": "C5", "to": "KM", "t": 0.3, "lane": 5.0}, "pickup": 0, "dropoff": 14,
@@ -414,14 +414,18 @@ FISH_PIER = [(300, 48), (312, 18)]  # small pier off Çırağan Cd
 RAIL = []
 RAIL_W, RAIL_H = 14.0, 4.0
 
-# Kept free of buildings (citygen KEEP_OUT): [0] stadium, [1] Dolmabahçe Sarayı grounds, [2] Yıldız Parkı.
+# Kept free of buildings (citygen KEEP_OUT): [0] stadium block, [1] Dolmabahçe Sarayı grounds, [2] Yıldız Parkı,
+# [3] the Dolmabahçe Camii waterfront.
 # (landmarks_besiktas.py reads them by index.)
 KEEP_OUT = [
-    [(-348.0, -164.3), (-332.6, -140.9), (-332.0, -110.5), (-346.4, -81.3), (-372.0, -61.2), (-401.8, -55.4),
-     (-428.0, -65.7), (-443.4, -89.1), (-444.0, -119.5), (-429.6, -148.7), (-404.0, -168.8), (-374.2, -174.6)],
+    # the whole stadium block between Kadırgalar, Meclis-i Mebusan and Gazhane Cd (the stadium stands free behind
+    # its forecourt); the Gazhane-side workshop row west of x -440 stays
+    [(-292, -138), (-384, -8), (-425, -20), (-440, -45), (-440, -160), (-404, -182), (-361, -207)],
     [(-296, -152), (-224, -112), (-196, -71), (-82, -29), (-14, -2), (4, -8), (30, -46), (50, -70), (56, -82),
      (40, -88), (-50, -122), (-180, -170), (-295, -213), (-312, -170)],
     [(386, 128), (480, 150), (480, 340), (372, 340), (372, 252), (378, 190)],
+    # [3] open stone waterfront from the saat kulesi to past Dolmabahçe Camii: no houses, the sea right behind
+    [(-392, -265), (-361, -207), (-318, -160), (-296, -170), (-300, -215), (-318, -236), (-352, -300), (-380, -330)],
 ]
 
 # Districts (Blender XY): edges take the district of their midpoint (first match in this order); mahalle last and
