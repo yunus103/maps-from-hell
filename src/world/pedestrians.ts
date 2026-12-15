@@ -31,6 +31,8 @@ export interface Pedestrians {
   crossingClaims(): readonly CrossingClaim[];
   /** Shouts since the last call (hook for voice / HUD): hey, scream, fist, stop (teyze's hand), grumble, simit. */
   drainBarks(): readonly PedBark[];
+  /** The player's horn (car position and heading, 0 = +Z). */
+  honk(x: number, z: number, heading: number): void;
   readonly drawCalls: number;
 }
 
@@ -170,6 +172,9 @@ export function createPedestrians(
     },
     crossingClaims() {
       return brain ? brain.claims(claims) : claims;
+    },
+    honk(x, z, heading) {
+      brain?.honk(x, z, heading);
     },
     drainBarks() {
       const copy = barks.slice();

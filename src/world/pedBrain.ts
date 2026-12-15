@@ -1,7 +1,7 @@
 import type { CarSample, CityEvent, DistrictId, RoadGraph } from '../game/types';
 import type { MapData } from './mapData';
 import { BAND, WALK_OFF, createPedNav, type Leg, type PedNav, type Side, type Spot } from './pedNav';
-import { CLIP_SPEED, KID_SCALE, type Archetype, type Clip, type PedDressing } from './pedCast';
+import { CLIP_SPEED, KID_SCALE, type Archetype, type BarkKind, type BarkTopic, type Clip, type PedBark, type PedDressing } from './pedCast';
 import { hyp } from '../hyp';
 
 // Pedestrian logic without rendering (pedestrians.ts draws it, tools/pedSim.ts runs it headless). Design notes:
@@ -93,6 +93,11 @@ const PERSONA: Record<Archetype, Persona> = {
   genc_f: { speed: [1.25, 1.5], walk: ['walk', 'walk_phone'], margin: 1.2, jay: 0.5, runCross: true, brakeTrust: false, goals: { chat: 2.5, simit: 1, bus: 1.5, shop: 1.5, door: 1, stall: 0.5 } },
   kadin: { speed: [1.2, 1.4], walk: ['walk', 'walk_phone'], margin: 2.4, jay: 0.1, runCross: false, brakeTrust: false, goals: { shop: 3, door: 2, bus: 1.5, chat: 1.5, stall: 1.5, home: 1 } },
   simitci: { speed: [1.05, 1.2], walk: ['walk'], margin: 2.2, jay: 0, runCross: false, brakeTrust: false, goals: { vend: 1 } },
+  // S7 placeholders (crowd-zone work tunes these): esnaf mostly stands at a shop door, taraftar heads for the
+  // stadium / çarşı, oltacı lives on the iskele.
+  esnaf: { speed: [1.0, 1.2], walk: ['walk'], margin: 2.4, jay: 0, runCross: false, brakeTrust: false, goals: { shop: 2, tea: 1, chat: 1 } },
+  taraftar: { speed: [1.3, 1.5], walk: ['walk'], margin: 1.2, jay: 0.2, runCross: true, brakeTrust: false, goals: { chat: 2.5, simit: 1, bus: 1, home: 1 } },
+  oltaci: { speed: [0.9, 1.05], walk: ['walk_carry'], margin: 3, jay: 0, runCross: false, brakeTrust: false, goals: { home: 2, chat: 1, tea: 1 } },
 };
 // District flavour on top of the persona: mahalle teyzes chat on doorsteps, çarşı shops, meydan waits for buses,
 // sahil strolls (long 'home' walks).
@@ -118,8 +123,7 @@ export interface PedView {
   camX: number;
   camZ: number;
 }
-export type BarkKind = 'hey' | 'scream' | 'fist' | 'stop' | 'grumble' | 'simit';
-export type PedBark = { kind: BarkKind; arch: Archetype; x: number; z: number };
+export type { BarkKind, BarkTopic, PedBark };
 export type CrossingClaim = { edgeId: number; s: number; halfWidth: number; lat: number; until: number };
 export type Cart = { edge: number; side: Side; s: number; off: number; x: number; y: number; z: number; yaw: number; queue: number[]; vendor: number; serveT: number };
 type Seat = Spot & { off: number; x: number; z: number; yaw: number; taken: number };
@@ -192,7 +196,22 @@ function sliceScore(p: Ped, a: number, b: number, spill: boolean, keepRight: boo
   return Math.abs(c - p.off) + Math.abs(c - p.homeOff) * 0.3 + road + side;
 }
 
-export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool: number; base: number; seated?: number; rand?: () => number; dressing?: PedDressing }) {
+// S7 inputs from the map anchors (world/tiles/anchorTypes.ts): crowd zones and the shop doors esnaf stand at.
+export type CrowdZone = {
+  id: string;
+  kind: 'carsi' | 'iskele' | 'durak' | 'meydan' | 'caybahcesi' | 'stadium' | 'park';
+  cx: number; cz: number; // centre
+  poly: [number, number][]; // XZ outline, walkable
+  density: number; // 1 = busy street, 3 = çarşı at noon
+  idle: { x: number; y: number; z: number }[];
+  seats: { x: number; y: number; z: number; yaw: number }[];
+};
+export type ShopDoor = { x: number; y: number; z: number; yaw: number }; // facing the street
+
+export function createPedBrain(
+  graph: RoadGraph & { map: MapData },
+  opt: { pool: number; base: number; seated?: number; rand?: () => number; dressing?: PedDressing; crowds?: CrowdZone[]; shopDoors?: ShopDoor[] },
+) {
   const rand = opt.rand ?? Math.random;
   const nav: PedNav = createPedNav(graph);
   const { edges } = graph;
@@ -351,10 +370,10 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
   let ai: readonly PedCar[] = [];
   let view: PedView = { visible: () => false, camX: 0, camZ: 0 };
 
-  function bark(kind: BarkKind, p: Ped) {
+  function bark(kind: BarkKind, p: Ped, topic?: BarkTopic) {
     if (!live || (barkCd[kind] ?? 0) > time) return;
     barkCd[kind] = time + BARK_CD;
-    barks.push({ kind, arch: p.arch, x: p.x, z: p.z });
+    barks.push({ kind, topic, arch: p.arch, kid: p.kid, ped: p.id, x: p.x, z: p.z });
   }
 
   function setClip(p: Ped, c: Clip, t = 0) {
@@ -2040,6 +2059,8 @@ export function createPedBrain(graph: RoadGraph & { map: MapData }, opt: { pool:
     setDensity(mul: number) {
       density = Math.max(mul, 0.35);
     },
+    // The player's horn at (x, z), car facing `heading` (0 = +Z). S7: people ahead react (glare, step back, bark).
+    honk(_x: number, _z: number, _heading: number) {},
     reset(x: number, z: number, clock01 = 0) {
       px = x;
       pz = z;

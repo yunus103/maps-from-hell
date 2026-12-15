@@ -62,5 +62,6 @@ export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: World
       birds.reset();
     },
     drainBarks: peds.drainBarks,
+    honk: peds.honk,
   };
 }
