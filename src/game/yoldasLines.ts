@@ -158,6 +158,15 @@ export const YOLDAS_LINES = {
   // ---- cut-ins per mood (Sakin/Alıngan use cut_in) ----
   cut_in_2: { text: t('Drop it now—', 'Bırak onu şimdi—'), variants: [t('Stop, stop—', 'Kes, kes—')], mood: 'annoyed', emoji: '✋' },
   cut_in_3: { text: t('Shh, shh, now—', 'Sus, sus, şimdi—'), variants: [t('Hold on, man—', 'Lan dur—'), t('Oh, forget it—', 'Ay boşver—')], mood: 'angry', emoji: '✋' },
+
+  // ---- S6 mission twists and stories (here, not in lines.ts, so they join LineId without touching types.ts) ----
+  re_kapici: { text: t('Customer is not home. Of course. We leave it with the doorman.', 'Müşteri evde yok. Tabii. Kapıcıya bırakıyoruz.'), mood: 'sarcastic', emoji: '🚪🙄' },
+  re_ekmek: { text: t("Bread. We are not couriers anymore, we are the corner shop's errand boy.", 'Ekmek. Kurye değil bakkal çırağıyız artık.'), mood: 'annoyed', emoji: '🍞😒' },
+  re_sepet: { text: t('Basket incoming. Do not look up, park.', 'Sepet geliyor. Yukarı bakma, park et.'), mood: 'helpful', emoji: '🧺⬇️' },
+  re_korna: { text: t('Honk, they say. So the whole street hears it.', 'Korna çal diyor. Bütün sokak duysun yani.'), mood: 'sarcastic', emoji: '📯🙄' },
+  re_neighbour: { text: t('The neighbours did not like you.', 'Komşular seni sevmedi.'), mood: 'passive_aggressive', emoji: '🏠😠' },
+  re_regular: { text: t('Them again. I did not set this up, just so you know.', 'Yine o. Bunu ben ayarlamadım, haberin olsun.'), mood: 'sarcastic', emoji: '🔁' },
+  re_special: { text: t('This order is a bit different. A bit.', 'Bu sipariş biraz farklı. Biraz.'), mood: 'neutral', emoji: '✨' },
 } satisfies Record<string, YLine>;
 
 export type YoldasLineId = keyof typeof YOLDAS_LINES;

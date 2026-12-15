@@ -1,10 +1,10 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, NavEvent, OrderOffer, OrderTwist, Place, RoadGraph,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineId, NavEvent, OrderOffer, Place, RoadGraph,
   Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
 import {
-  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, makeOffers, resetOrderMemory, routeLeg,
+  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, resetOrderMemory, routeLeg,
   shouldCancel, startOrder, tipAt, updatePackage,
 } from './orders';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
@@ -16,6 +16,8 @@ import { bank, spend } from './economy';
 import { cityById, type CityId } from './cities';
 import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
+import { createMissionDirector } from './missions/director';
+import type { CutsceneDef } from './missions/contract';
 
 const SHIFT_SECONDS = 780;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
@@ -24,7 +26,7 @@ const SHIFT_HOURS = 10;
 const EVENING_AT = 0.85; // clock01
 const ZONE_RADIUS = 6; // m
 const ZONE_MAX_SPEED = 4; // m/s
-const MULT_STEP = 0.5;
+const MULT_STEP = 0.25;
 const COMBO_AT = 3;
 const RATING_START = 5;
 // Rating moves this share toward each order's stars: from 5.0, five straight cancels (or ~7 very late
@@ -36,10 +38,7 @@ const REPAIR_PER_POINT = 1;
 const REPAIR_CAP_SHARE = 0.3; // end-of-shift bill never exceeds this share of the shift's gross, net of mechanic repairs // ₺ per health point
 const DISCOVERY_BONUS = 5; // ₺, first hit of a fake street YOLDAŞ sent you into: a joke reward, not income
 const UPDATE_CAP = 6; // persistent updates; one-order patches don't count
-// Twists: about one or two per shift.
-const TWIST_CHANCE = 0.22;
-const TWIST_MAX = 2;
-const TWIST_FORCE_AFTER = 4; // orders started without a twist before one is forced
+// Twists are rolled by missions/director.ts; the ex / chain ones still play out here.
 const EX_DELAY = 7; // s into the dropoff leg before the customer changes the address
 const EX_MIN_LEG = 80; // m
 const EX_MAX_LEG = 320;
@@ -66,6 +65,7 @@ const PED_PENALTY_COOLDOWN = 2; // s
 const PED_LINE_CHANCE = 0.5;
 const DRIFT_CASH_PER_1000 = 2; // ₺ per 1000 banked drift points, × mods.driftCashMul
 const REPAIR_EVENT_EVERY = 1; // s: mechanic spending is reported at most once per second
+const CUTSCENE_TIMEOUT = 12; // s: resume on our own if the view never calls cutsceneDone()
 
 const FTUE_KEY = 'mfh.ftue.v1';
 const BEST_KEY = 'mfh.best';
@@ -136,6 +136,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     pendingEnd: null,
     daily: null,
     repairFree: false,
+    locked: null,
+    cutscene: null,
   };
   let events: ShiftEvent[] = [];
 
@@ -176,8 +178,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let carX = graph.spawn.x;
   let carZ = graph.spawn.z;
   let carHeading = graph.spawn.heading;
-  let twists = 0;
-  let ordersStarted = 0;
+  let cutsceneResume: (() => void) | null = null;
+  let cutsceneT = 0;
   let legClock = 0; // s since the current leg started
   let insureT = 0; // s of the current insurance window left
   let insureLeft = 0; // condition points the window may still take
@@ -211,11 +213,20 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const here = () => carPos(graph, carX, carZ, carHeading);
 
+  const missions = createMissionDirector(graph, () => rnd(), {
+    voice, customerSpeaker, setTarget, inZone, emit,
+    current: () => state.order,
+    lowerRating: (points) => {
+      state.rating = Math.max(0, state.rating - points);
+      checkEnd();
+    },
+  });
+
   // Updates plus the active order's own modifiers (phone_dead), sent to everyone who listens.
   function syncMods() {
     const o = state.order;
     const phoneDead = o?.offer.twist === 'phone_dead' && o.phase === 'toDropoff';
-    state.mods = { ...combineUpdates(state.activeUpdates), phoneDead };
+    state.mods = missions.withOrderMods({ ...combineUpdates(state.activeUpdates), phoneDead }, o?.offer);
     emit({ type: 'mods', mods: state.mods });
   }
 
@@ -248,6 +259,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function clearOrder() {
     const phoneWasDead = state.mods.phoneDead;
     state.order = null;
+    state.cutscene = null;
+    cutsceneResume = null;
     emit({ type: 'navScript', script: null });
     setTarget(null, null);
     if (phoneWasDead) {
@@ -266,25 +279,35 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function toBoard() {
-    state.offers = makeOffers(graph, here(), rnd, state.mods);
+    const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
+    state.offers = b.offers;
+    state.locked = b.locked;
+    emit({ type: 'doorClear' });
     setPhase('board');
   }
 
-  function rollTwist(offer: OrderOffer): OrderTwist | undefined {
-    ordersStarted++;
-    if (twists >= TWIST_MAX) return undefined;
-    const forced = twists === 0 && ordersStarted > TWIST_FORCE_AFTER;
-    if (!forced && rnd() >= TWIST_CHANCE) return undefined;
-    twists++;
-    const pid = offer.item.passenger;
-    if (pid === 'teyze') return 'sarma';
-    if (pid) return 'phone_dead';
-    if (offer.package === 'urgent') return 'ex';
-    return rnd() < 0.5 ? 'ex' : 'chain';
+  // A story cutscene (never FTUE or Daily Route): the shift's clocks freeze until cutsceneDone(), then `then` runs.
+  function playCutscene(ask: () => CutsceneDef | null, offer: OrderOffer, then: () => void): boolean {
+    if (state.daily !== null || state.phase !== 'driving') return false;
+    const scene = ask();
+    if (!scene) return false;
+    state.cutscene = missions.cutsceneRequest(scene, offer);
+    cutsceneT = 0;
+    cutsceneResume = then;
+    emit({ type: 'cutscene', req: state.cutscene });
+    return true;
+  }
+
+  function cutsceneDone() {
+    if (!state.cutscene) return;
+    const then = cutsceneResume;
+    state.cutscene = null;
+    cutsceneResume = null;
+    then?.();
   }
 
   // Re-route the active order to `place` for its dropoff (twists): the budget and fare grow with the new leg.
-  function redirect(order: ActiveOrder, place: Place, customer: L10n, yoldasLine: 'twist_ex' | 'twist_chain') {
+  function redirect(order: ActiveOrder, place: Place, customer: L10n, yoldasLine: LineId) {
     const leg = routeLeg(graph, here(), place);
     const o = order.offer;
     order.offer = {
@@ -297,7 +320,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     legClock = 0;
     const valid = () => state.order === order;
     voice.sayText(customer, { speaker: customerSpeaker(o), critical: true, valid });
-    voice.say(yoldasLine === 'twist_ex' ? 're_addr_change' : 're_chain', { valid });
+    voice.say(yoldasLine, { valid });
     setTarget(place, 'dropoff');
   }
 
@@ -313,7 +336,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       order.twistDone = true;
       return;
     }
-    redirect(order, pickOne(homes), pickOne(TWIST_LINES.ex), 'twist_ex');
+    redirect(order, pickOne(homes), pickOne(TWIST_LINES.ex), 're_addr_change');
   }
 
   // Sponsored Route: a shop just off the way from the pickup to the dropoff.
@@ -385,6 +408,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (state.repairFree) summary.repairFree = true;
     else if (repairBill < rawBill) summary.repairCapped = true;
     if (cardCash > 0) summary.cardCash = cardCash;
+    if (state.daily === null) {
+      const hint = missions.hint();
+      if (hint) summary.hint = hint;
+    }
     summary.progress = recordShift(starsSum);
     Object.assign(summary, bank(total + walletRepairs));
     if (state.daily !== null) {
@@ -462,6 +489,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       emit({ type: 'navScript', script: { via: sponsor.place, viaLine: 'ad_sponsor' } });
     }
     setTarget(order.offer.dropoff, 'dropoff');
+    if (state.phase === 'driving') missions.onPickedUp(order);
   }
 
   function complete(order: ActiveOrder, ftue = false): DeliveryResult {
@@ -478,6 +506,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function finishDelivery(order: ActiveOrder) {
     const result = complete(order);
+    const door = missions.doorMoment(order, result, rnd);
+    if (door) emit({ type: 'door', moment: door });
+    missions.onDelivered(order.offer, result);
     fares += result.fare;
     tips += result.tip;
     state.money += result.fare + result.tip;
@@ -500,7 +531,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function finishFtue(order: ActiveOrder) {
-    complete(order, true);
+    const door = missions.doorMoment(order, complete(order, true), rnd);
+    if (door) emit({ type: 'door', moment: door });
     voice.say('ftue_hired');
     writeText(FTUE_KEY, '1');
     if (ftuePaid) bank(FTUE_PAY);
@@ -562,15 +594,20 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       }
       if (shouldCancel(order)) return cancelOrder();
       if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY) exTwist(order);
+      missions.tick(order, car);
     }
 
     if (order.phase === 'toPickup') {
-      if (inZone(car, order.offer.pickup)) pickUp(order);
+      if (inZone(car, order.offer.pickup) && !playCutscene(() => missions.pickupScene(order), order.offer, () => pickUp(order))) pickUp(order);
     } else if (inZone(car, order.offer.dropoff)) {
+      // Twists (basket, horn, bread) may hold the delivery at the door.
+      const arrive = (step: number) => {
+        if (state.order === order && !missions.holdAtDoor(order, car, step)) finishDelivery(order);
+      };
       if (ftue) finishFtue(order);
       else if (order.offer.twist === 'chain' && !order.twistDone) {
-        redirect(order, order.offer.pickup, pickOne(TWIST_LINES.chain), 'twist_chain');
-      } else finishDelivery(order);
+        redirect(order, order.offer.pickup, pickOne(TWIST_LINES.chain), 're_chain');
+      } else if (!playCutscene(() => missions.arrivalScene(order), order.offer, () => arrive(0))) arrive(dt);
     }
   }
 
@@ -602,7 +639,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     bestMultiplier = 1;
     trusted = liesDodged = liesFollowed = 0;
     eveningSaid = lateSaid = comboSaid = false;
-    twists = ordersStarted = 0;
+    state.locked = null;
+    state.cutscene = null;
+    cutsceneResume = null;
+    missions.resetShift();
     boardPending = false;
     resetLineMemory();
     clearHold();
@@ -708,9 +748,15 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const offer = state.offers[index];
     if (state.phase !== 'board' || !offer) return;
     state.offers = [];
+    state.locked = null;
     voice.drop('shift_start');
+    emit({ type: 'doorClear' });
     setPhase('driving');
-    activate(startOrder({ ...offer, twist: rollTwist(offer) }));
+    const order = startOrder({ ...offer, twist: missions.rollTwist(offer, rnd) });
+    activate(order);
+    if (offer.mission) syncMods();
+    missions.onAccept(offer);
+    playCutscene(() => missions.acceptScene(order.offer), order.offer, () => {});
   }
 
   function pickUpdate(index: number) {
@@ -759,6 +805,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     carZ = car.z;
     carHeading = car.heading;
     if (phase === 'free') return;
+    if (state.cutscene) {
+      cutsceneT += dt;
+      if (cutsceneT >= CUTSCENE_TIMEOUT) cutsceneDone();
+      return;
+    }
 
     if (phase === 'ftue') {
       if (ftueHintTimer >= 0) {
@@ -900,6 +951,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (repairClock <= 0) flushRepair();
   }
 
+  function honk() {
+    const o = state.order;
+    if (state.phase === 'driving' && o && !state.cutscene) missions.honk(o, carX, carZ);
+  }
+
   function drain(): ShiftEvent[] {
     const out = events;
     events = [];
@@ -909,6 +965,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   return {
     state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
-    acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, drain,
+    acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, honk, cutsceneDone, drain,
   };
 }

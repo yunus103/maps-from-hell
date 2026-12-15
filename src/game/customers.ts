@@ -321,16 +321,39 @@ export const PHONE_ITEM_LINES: Record<string, L10n> = {
   vase_flowers: { en: "My mother-in-law is asking about the vase. I'm sweating.", tr: 'Kaynanam vazoyu soruyor. Terliyorum.' },
 };
 
-// Order twists: the customer calls mid-order.
-export const TWIST_LINES: Record<'ex' | 'chain', L10n[]> = {
+// Order twists: the customer calls mid-order (phone lines), or someone at the door ("Door" keys, shout_*).
+export type TwistLineKey =
+  | 'ex' | 'chain' | 'kapici' | 'neighbour' | 'ekmek' | 'sepet' | 'korna'
+  | 'kapiciDoor' | 'neighbourDoor' | 'sepetDoor' | 'shout_f' | 'shout_m';
+
+export const TWIST_LINES: Record<TwistLineKey, L10n[]> = {
   ex: [
-    { en: "Change of plans. Take it to my ex's place. Tell him I'm doing *great*.", tr: 'Plan değişti. Eski sevgilimin evine götür. Ona çok *iyi* olduğumu söyle.' },
-    { en: "Actually, send it to my ex. Don't say it's from me. No, do say it's from me.", tr: 'Aslında eski sevgilime gönder. Benden olduğunu söyleme. Yok, söyle.' },
-    { en: 'New address. She blocked me everywhere except food delivery.', tr: 'Yeni adres. Beni her yerden engelledi, bir yemek siparişinden engellemedi.' },
+    { en: "Change of plans, take it to my ex's place. If he asks, I'm doing great.", tr: 'Plan değişti, eski sevgilimin evine götür. Sorarsa çok iyiyim de.' },
+    { en: "New address. She blocked me everywhere, just forgot this app.", tr: 'Adres değişti. Beni her yerden engelledi, bir bundan engellememiş.' },
   ],
   chain: [
-    { en: "This is the wrong size. Take it back. I'll wait. Not long.", tr: 'Bu yanlış beden. Geri götür. Bekliyorum. Çok değil.' },
-    { en: 'I ordered the *other* one. Take it back to the shop, please.', tr: 'Ben *öbürünü* istemiştim. Dükkâna geri götür lütfen.' },
-    { en: 'No no no. Return it. And tell them I said "really?"', tr: 'Yok yok yok. Geri götür. Bir de onlara "cidden mi?" dediğimi söyle.' },
+    { en: "This came wrong, take it back to the shop. I'll wait.", tr: 'Yanlış gelmiş bu, dükkâna geri götür. Ben bekliyorum.' },
+    { en: 'Abi, this is the other one, I wanted the other other one. Take it back?', tr: 'Abi bu öbürü, ben öbürünü istemiştim. Geri götürür müsün?' },
   ],
+  kapici: [{ en: "Abi, I'm not home, just leave it with the doorman. Recep Efendi, he'll take it.", tr: 'Abi ben evde yokum, kapıcıya bırakıver. Recep Efendi var, o alır.' }],
+  neighbour: [{ en: 'Sorry, I had to go out. Leave it next door, with Sevim Hanım.', tr: "Kusura bakma çıkmam gerekti, yan daireye bırak, Sevim Hanım'a." }],
+  ekmek: [
+    { en: "Grab a loaf of bread on the way? I'll pay you back, promise.", tr: 'Gelirken bir ekmek alır mısın? Parasını veririm, söz.' },
+    { en: 'Oh, and get two loaves of bread, I forgot.', tr: 'Bir de iki ekmek al ya, unuttum ben.' },
+  ],
+  sepet: [{ en: "I can't come down, I'm lowering the basket. Put it in.", tr: 'Aşağı inemiyorum, sepeti sarkıtıyorum, içine koy.' }],
+  korna: [{ en: "Honk when you get here, I'll come down.", tr: 'Gelince bir korna çal, iniyorum.' }],
+  kapiciDoor: [{ en: "Whose is this? Third floor? Give it here, I'll pass it on.", tr: 'Kimin bu? Üçüncü kat mı? Ver ver, ben veririm.' }],
+  neighbourDoor: [{ en: "For me? Oh, it's Ayten's. Fine, leave it, I'll give it to her.", tr: "Bana mı? Ha, Ayten'in. Tamam bırak, veririm." }],
+  sepetDoor: [{ en: 'Okay, pull! Slowly, slowly, slowly...', tr: 'Tamam çek! Yavaş yavaş, yavaş...' }],
+  shout_f: [{ en: "Enough already! There's a baby sleeping here!", tr: 'Yeter be! Çocuk uyuyor burada!' }],
+  shout_m: [{ en: "Honk one more time and I'm coming down, I swear!", tr: 'Bir daha çalarsan aşağı iniyorum ha!' }],
 };
+
+// Which customer voice says a name's lines (same markers as tools/audio/voices.json femaleNameMarkers).
+const FEMALE_NAME_MARKERS = [
+  'Hanım', 'Teyze', 'Abla', 'Ayşe', 'Zeynep', 'Elif', 'Selin', 'Canan', 'Tuğba', 'Melis', 'Duygu', 'Gizem', 'Pınar', 'Ceren',
+  'Büşra', 'Sibel', 'Esra', 'Fatma', 'Nermin', 'Hatice', 'Sevgi', 'Ebru', 'Deniz',
+];
+export const customerSpeakerOf = (name: L10n): 'customer_f' | 'customer_m' =>
+  FEMALE_NAME_MARKERS.some((m) => name.en.includes(m)) ? 'customer_f' : 'customer_m';

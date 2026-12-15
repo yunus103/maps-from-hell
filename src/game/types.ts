@@ -1,5 +1,6 @@
 // Shared contracts between world, navigator, shift and UI. Change only in the integration step.
 
+import type { CutsceneRequest, DoorMoment, LockedCard, MissionTag, MissionTwist } from './missions/contract';
 import type { YoldasLineId } from './yoldasLines';
 
 export type Lang = 'en' | 'tr';
@@ -324,7 +325,7 @@ export type PackageKind = 'normal' | 'fragile' | 'urgent' | 'heavy' | 'passenger
 export type PassengerId = 'teyze' | 'abi' | 'plaza' | 'tourist' | 'grandpa' | 'bride' | 'student';
 // Hidden order surprises (rolled when an order starts): ex = the dropoff changes mid-route; chain = at the dropoff the
 // package goes back to the shop; sarma = teyze knows ONE real shortcut; phone_dead = YOLDAŞ dies, the passenger navigates.
-export type OrderTwist = 'ex' | 'chain' | 'sarma' | 'phone_dead';
+export type OrderTwist = 'ex' | 'chain' | 'sarma' | 'phone_dead' | MissionTwist; // S6 twists: missions/contract.ts
 
 export interface ItemDef {
   id: string;
@@ -352,6 +353,7 @@ export interface OrderOffer {
   note?: L10n; // flavour note: "Ring twice, the dog is asleep"
   twist?: OrderTwist;
   customerPortrait?: CustomerPortrait; // shop orders only; passengers have their own portraits
+  mission?: MissionTag; // regular visit, special or vehicle job (missions/contract.ts); absent = procedural order
 }
 
 export type CustomerPortrait = 'aunt' | 'uncle' | 'woman' | 'office' | 'kid'; // ui/customers/<p>_{happy,angry}.png
@@ -567,6 +569,7 @@ export interface ShiftSummary {
   wallet?: number;
   forgiven?: number;
   progress?: ShiftProgress;
+  hint?: L10n; // one-line teaser for the next shift (next regular visit / special waiting)
   repairFree?: boolean;
   repairCapped?: boolean;
   city?: CityId;
@@ -601,6 +604,8 @@ export interface ShiftState {
   pendingEnd: EndReason | null; // set while phase === 'continue'
   daily: number | null; // Daily Route number of the running shift, null for a regular shift
   repairFree: boolean; // first career shift: the mechanic and the end-of-shift bill are free
+  locked: LockedCard | null; // board teaser the active vehicle cannot take (missions/vehicleJobs.ts)
+  cutscene: CutsceneRequest | null; // playing: the shift's clocks are frozen until cutsceneDone()
 }
 
 export type ShiftEvent =
@@ -622,7 +627,10 @@ export type ShiftEvent =
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'tipAdjust'; delta: number } // passenger reaction changed the active order's tipBonus
-  | { type: 'shiftEnd'; reason: EndReason };
+  | { type: 'shiftEnd'; reason: EndReason }
+  | { type: 'cutscene'; req: CutsceneRequest } // view plays it, then calls shift.cutsceneDone()
+  | { type: 'door'; moment: DoorMoment } // the customer appears at the door with one line
+  | { type: 'doorClear' }; // hide the door figure
 
 export interface Shift {
   readonly state: ShiftState;
@@ -645,6 +653,8 @@ export interface Shift {
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
+  honk(): void; // horn pressed (driving): korna twist / neighbours
+  cutsceneDone(): void; // view finished or skipped the playing cutscene
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }
 

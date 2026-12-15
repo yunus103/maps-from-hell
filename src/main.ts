@@ -369,6 +369,7 @@ bootProgress(0.75);
 function honk(down: boolean) {
   if (!down) hornUp();
   else if (!game || DRIVE_PHASES.includes(game.shift.state.phase)) hornDown(activeHorn().sfx ?? 'horn_tr');
+  if (down) game?.shift.honk();
 }
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) honk(true);

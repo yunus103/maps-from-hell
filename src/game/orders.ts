@@ -6,6 +6,7 @@ import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
 import { exitDir } from '../world/roadGraph';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
 import { LIE_SLACK_S } from './yoldas/lies';
+import { districtTuning } from './missions/tuning';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
 // streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
@@ -16,21 +17,18 @@ const UTURN_COST = 25; // m-equivalent of turning around mid-street
 const MIN_TIME = 45; // s
 const URGENT_TIME = 0.85;
 const HEAVY_TIME = 1.2;
-const MIN_DROPOFF_DIST = 450; // m route from pickup
 const PASSENGER_MIN_DIST = 450;
 const NEAR_DROPOFF_MAX = 800; // m: short orders (slots B/C) stay under this when they can
 const FALLBACK_DROPOFF_DIST = 90; // m: floor when nothing on the map reaches the full minimum from this pickup
 const FALLBACK_PASSENGER_DIST = 120;
 const NEAR_PICKUP = 200; // m along the given route: items with a shop this close are preferred
 const NEAR_SHOPS = 0.34; // pickups come from the nearer third of the matching shops (at least one)
-const FARE_BASE = 25;
-const FARE_PER_M = 0.06;
+const FARE_BASE = 10;
 const HEAVY_FARE = 1.4;
 const PASSENGER_FARE = 1.3;
-const TIP_SHARE = 0.8;
+const TIP_SHARE = 0.6;
 const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1.3, urgent: 1.4, heavy: 1.2, passenger: 1 };
 const TIP_LONG = 1.3;
-const LONG_MIN = 1000; // m: shortest route that can be a long haul on this map
 const LONG_MARGIN = 1.3; // × the board's second-longest route
 // Late tips decay softly to a floor instead of falling off a cliff.
 const TIP_DECAY = 0.7; // share lost over one extra expected time
@@ -281,10 +279,14 @@ export const legSeconds = (leg: Leg): number => leg.length / EXPECTED_SPEED + le
 let rookieTimeScale = 1;
 export const setRookieTimeScale = (mul: number) => void (rookieTimeScale = mul);
 
-export const distanceFare = (m: number): number => FARE_PER_M * m;
+export const distanceFare = (m: number): number => districtTuning().farePerM * m;
+
+// pay: × fare and tip in place of the vehicle's fare bonus (mission orders); time: × the time budget.
+interface OfferScale { pay: number; time: number }
 
 export function buildOffer(
   graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, mods: ShiftModifiers,
+  scale?: OfferScale,
 ): OrderOffer {
   const kind = item.package;
   const toPickup = routeLeg(graph, from, pickup);
@@ -292,10 +294,10 @@ export function buildOffer(
   const routeLength = toPickup.length + toDropoff.length;
   const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
   const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * mods.timeBudgetMul * rookieTimeScale;
-  const expectedTime = Math.max(MIN_TIME, raw);
-  const fare = Math.round(FARE_BASE + FARE_PER_M * routeLength);
+  const expectedTime = Math.max(MIN_TIME, raw * (scale?.time ?? 1));
+  const fare = Math.round(FARE_BASE + distanceFare(routeLength));
   const v = activeVehicle();
-  const fareMul = (kind === 'heavy' ? HEAVY_FARE : kind === 'passenger' ? PASSENGER_FARE : 1) * fareMulFor(v, item);
+  const fareMul = (kind === 'heavy' ? HEAVY_FARE : kind === 'passenger' ? PASSENGER_FARE : 1) * (scale ? scale.pay : fareMulFor(v, item));
   return {
     id: nextOfferId++,
     item,
@@ -307,8 +309,16 @@ export function buildOffer(
     expectedTime,
     baseFare: Math.round(fare * fareMul),
     // The tip is a share of the distance fare, so heavy/passenger fare bonuses don't compound into it.
-    tipMax: Math.round(TIP_SHARE * fare * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind] * v.tipMul),
+    tipMax: Math.round(TIP_SHARE * fare * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind] * v.tipMul * (scale?.pay ?? 1)),
   };
+}
+
+// An order for a given item / pickup / dropoff, for the mission stubs (regulars, specials, vehicle jobs).
+// payMul replaces the vehicle's fare bonus and also scales the tip; the caller adds flavour and the `mission` tag.
+export function buildMissionOffer(
+  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, mods: ShiftModifiers, payMul = 1, timeMul = 1,
+): OrderOffer {
+  return buildOffer(graph, from, item, pickup, dropoff, false, mods, { pay: payMul, time: timeMul });
 }
 
 // Three slots: A normal food (far dropoff), B fragile or heavy, C urgent or passenger. A slot first tries items not
@@ -318,6 +328,7 @@ export function buildOffer(
 export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers): OrderOffer[] {
   const homes = graph.places.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
+  const tuning = districtTuning();
   const vehicle = activeVehicle();
   const onBoard = new Set<string>();
   const usedPlaces = new Set<number>();
@@ -359,7 +370,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
     const ride = item.package === 'passenger';
     const pickup = pickPickup(ride ? homes.filter(free) : shopsFor(item));
     const targets = (ride ? graph.places.filter((p) => p.kind !== 'mechanic') : homes).filter((p) => p !== pickup && free(p));
-    const minDist = ride ? PASSENGER_MIN_DIST : MIN_DROPOFF_DIST;
+    const minDist = ride ? PASSENGER_MIN_DIST : tuning.minDropoff;
     const reachable = targets
       .map((h) => ({ h, d: graph.placeDist(pickup, h) }))
       .filter((c) => c.d < Infinity)
@@ -394,7 +405,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   // "Long haul" only when one offer clearly stands out: never a label on a card as short as its neighbours.
   const byLen = [...offers].sort((a, b) => b.routeLength - a.routeLength);
   const longest = byLen[0];
-  if (longest.routeLength < LONG_MIN || longest.routeLength < LONG_MARGIN * byLen[1].routeLength) return offers;
+  if (longest.routeLength < tuning.longMin || longest.routeLength < LONG_MARGIN * byLen[1].routeLength) return offers;
   return offers.map((o) =>
     o === longest ? { ...o, ...buildOffer(graph, from, o.item, o.pickup, o.dropoff, true, mods), id: o.id } : o,
   );
