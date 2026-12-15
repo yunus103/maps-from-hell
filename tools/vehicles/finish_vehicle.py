@@ -513,6 +513,20 @@ def render_debug(objs, tag, false_colour):
                 nt.nodes["Principled BSDF"].inputs["Base Color"].default_value = saved[m.name + "#c"]
 
 
+# Optional per-vehicle tweaks: conf/<id>_hooks.py may define functions named after the stages below; each gets the
+# script's working state as keyword arguments (so per-vehicle fixes never need edits to this shared script).
+HOOKS = {}
+_hook_file = os.path.join(HERE, "conf", f"{VID}_hooks.py")
+if os.path.exists(_hook_file):
+    exec(open(_hook_file, encoding="utf-8").read(), HOOKS)
+
+
+def hook(stage, **ctx):
+    if stage in HOOKS:
+        log(f"hook {stage}")
+        HOOKS[stage](**ctx)
+
+
 def main():
     body = import_body()
     co = np.array([v.co[:] for v in body.data.vertices])
@@ -530,6 +544,7 @@ def main():
     pieces = cut_wheels(body, wheels, dark_uv)
     mats = make_materials(img)
     wheel_obs = [make_wheel(w, s, mats["baked"]) for w, s in zip(wheels, pieces)]
+    hook("before_classify", body=body, wheels=wheel_obs, mats=mats, px=px, H=H, half_w=half_w)
     flatten_badges(body, px)
     classify(body, px, mats, H, half_w)
     normalise_paint(body, px)
@@ -537,7 +552,10 @@ def main():
     inside = interior(body, mats, H)
     sock = sockets(body, H)
     donors = donor_parts(sock)
-    shaded = [body] + wheel_obs
+    extra = []
+    hook("before_bake", body=body, wheels=wheel_obs, mats=mats, px=px, img=img, H=H, half_w=half_w, sockets=sock, extra=extra)
+    write_image(img, px)
+    shaded = [body] + wheel_obs + extra
     bake_ao(shaded)
     for o in [inside] + donors:
         if o is not None and not o.data.color_attributes:
