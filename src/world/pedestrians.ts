@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { CarSample, CityEvent } from '../game/types';
 import { QUALITY } from '../quality';
-import { playSfx } from '../sfx';
-import { createPedBrain, type CrossingClaim, type PedBark, type PedBrain, type PedCar, type PedView } from './pedBrain';
+import { playSfxAt } from '../sfx';
+import { createPedBrain, type CrossingClaim, type CrowdZone, type PedBark, type PedBrain, type PedCar, type PedView, type ShopDoor } from './pedBrain';
 import { dressingFromLayout, type PedDressing } from './pedCast';
 import { createCartMesh, createPedCrowd, pendingPedMeshes, pickLook, type PedPose } from './pedRig';
 import { LEGACY, type WorldGraph } from './roadGraph';
 import { mapPlacements } from './tiles/tileData';
+import { anchorsByType } from './tiles/anchors';
 import { hyp } from '../hyp';
 
 // Istanbul pedestrians: pedBrain.ts decides everything (goals, routes, crossings, reactions, who exists where),
@@ -18,7 +19,7 @@ const BUBBLE_MUL = 3.6; // base = peds × this (desktop ~100, mobile ~36)
 const POOL_MUL = 1.4; // pool = base × this: rush hour and busy districts add people
 const SEATED_MUL = 0.22; // terrace regulars on top (desktop 22, mobile 8): seated, so cheap
 const VIEW_FAR = 260;
-const SFX_RANGE = 30;
+const SFX_CUTOFF = 40; // m: the world panner is silent past ~36 m, don't build nodes for these
 const MAX_BARKS = 32; // queued for drainBarks()
 
 export interface Pedestrians {
@@ -51,8 +52,16 @@ export function createPedestrians(
   let density = 1;
   let traffic: () => readonly PedCar[] = () => [];
 
+  // Crowd zones and pickup shop doors from the map anchors (indexed with the tile set, before mapPlacements resolves).
+  const crowds = (): CrowdZone[] =>
+    anchorsByType('crowd').map((a) => ({
+      id: a.id, kind: a.kind, cx: a.p[0], cz: a.p[2], poly: a.poly, density: a.density,
+      idle: a.idle.map(([x, y, z]) => ({ x, y, z })),
+      seats: a.seats.map((s) => ({ x: s.p[0], y: s.p[1], z: s.p[2], yaw: s.heading })),
+    }));
+  const shopDoors = (): ShopDoor[] => anchorsByType('pickup').map((a) => ({ x: a.door[0], y: a.door[1], z: a.door[2], yaw: a.heading + Math.PI }));
   const make = (dressing?: PedDressing) => {
-    brain = createPedBrain(graph, { pool, base, seated, dressing });
+    brain = createPedBrain(graph, { pool, base, seated, dressing, crowds: crowds(), shopDoors: shopDoors() });
     brain.setDensity(density);
     if (brain.ownCarts) createCartMesh(scene, brain.carts);
     const [x, z] = pendingReset ?? [graph.spawn.x, graph.spawn.z];
@@ -151,10 +160,10 @@ export function createPedestrians(
         // Nothing drains these yet (drainBarks has no caller): keep only the latest instead of growing forever.
         if (barks.length >= MAX_BARKS) barks.shift();
         barks.push(b);
-        const near = hyp(b.x - car.x, b.z - car.z) < SFX_RANGE;
-        if (!near) continue;
-        if (b.kind === 'scream') playSfx('bonk');
-        else if (b.kind === 'hey' || b.kind === 'fist' || b.kind === 'grumble' || b.kind === 'stop') playSfx('ped_hey', b.kind === 'hey' ? 1 : 0.7);
+        // barks with a topic are voiced (or given their own fallback) by the NPC voice module; the rest are sound only
+        if (b.topic || hyp(b.x - car.x, b.z - car.z) > SFX_CUTOFF) continue;
+        if (b.kind === 'scream') playSfxAt('bonk', b.x, b.z, 1);
+        else if (b.kind === 'hey' || b.kind === 'fist' || b.kind === 'grumble' || b.kind === 'stop') playSfxAt('ped_hey', b.x, b.z, b.kind === 'hey' ? 1 : 0.7);
       }
       brain.barks.length = 0;
       draw(brain);

@@ -55,7 +55,7 @@ const SHOULDER = 0.35;
 
 const pt = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 1 };
 
-function inPoly(x: number, z: number, poly: [number, number][]) {
+export function inPoly(x: number, z: number, poly: readonly (readonly [number, number])[]) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, zi] = poly[i];
