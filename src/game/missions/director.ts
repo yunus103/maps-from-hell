@@ -141,12 +141,17 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       regularOffered, specialOffered, regularDone, specialDone, offers,
     };
     const put = (i: number, o: OrderOffer) => (i < offers.length ? (offers[i] = o) : offers.push(o));
-    // A story takes the first slot (the plain far order), a vehicle job the last.
+    // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last.
     const special = stories.specialOffer(ctx);
-    const regular = special ? null : stories.regularOffer(ctx);
-    if (special) specialOffered = true;
-    if (regular) regularOffered = true;
-    if (special ?? regular) put(0, (special ?? regular)!);
+    if (special) {
+      specialOffered = true;
+      put(0, special);
+    }
+    const regular = stories.regularOffer(ctx);
+    if (regular) {
+      regularOffered = true;
+      put(special ? 1 : 0, regular);
+    }
     const job = vehicleJobOffer(ctx);
     if (job) put(Math.max(1, offers.length - 1), job);
     return { offers, locked: lockedCard(ctx) };
