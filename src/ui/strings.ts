@@ -202,7 +202,7 @@ export const S = {
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
   gate_tap: { en: 'Tap to start', tr: 'Dokun ve başla' },
   install_title: { en: 'To play fullscreen', tr: 'Tam ekran için' },
-  install_step1: { en: '1. Tap the Share icon at the bottom.', tr: '1. Alttaki Paylaş simgesine dokun.' },
+  install_step1: { en: '1. Tap Share (in Safari it may be under the ··· menu).', tr: "1. Paylaş simgesine dokun (Safari'de ··· menüsünün içinde olabilir)." },
   install_step2: {
     en: '2. Choose "Add to Home Screen" and keep "Open as Web App" on. Then open the game from the icon.',
     tr: '2. "Ana Ekrana Ekle"yi seç, "Web uygulaması olarak aç" açık kalsın. Oyunu simgeden aç.',
