@@ -151,6 +151,7 @@ function inSight(x: number, z: number, r: number, up: number) {
   const to = new THREE.Vector3(x, from.y + up, z);
   const d = from.distanceTo(to);
   ray.set(from, to.sub(from).normalize());
+  ray.camera = cam; // sprites need it
   ray.far = d;
   const hit = ray.intersectObjects(M.scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible && !h.object.name.startsWith('lm_') && h.distance > 2);
   return !hit || hit.distance > d - r;

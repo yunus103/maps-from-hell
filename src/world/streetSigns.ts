@@ -264,13 +264,14 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
       // Driving in, the travel direction is -out; the right-hand side is up × out.
       const right = new THREE.Vector3().crossVectors(up, out);
       const dist = node.radius + PLATE.along;
-      const side = e.width / 2 + map.sidewalk * 0.6;
+      const side = e.width / 2 + map.sidewalk * 0.45;
       const x = node.x + out.x * dist + right.x * side;
       const z = node.z + out.z * dist + right.z * side;
       const ground = node.y + map.curbH;
-      // The plate reads from both sides, so the post stands beside it (away from the road), never across the text.
-      const px = x + right.x * (PLATE.w / 2 + PLATE.post + 0.01);
-      const pz = z + right.z * (PLATE.w / 2 + PLATE.post + 0.01);
+      // The plate reads from both sides, so the post stands beside it (kerb side, clear of corner walls), never
+      // across the text.
+      const px = x - right.x * (PLATE.w / 2 + PLATE.post + 0.01);
+      const pz = z - right.z * (PLATE.w / 2 + PLATE.post + 0.01);
       post(px, pz, ground, ground + PLATE.bottom + PLATE.h + 0.08, PLATE.post);
       placed.push({ face, centre: new THREE.Vector3(x, ground + PLATE.bottom + PLATE.h / 2, z), n: out, both: true });
     }
