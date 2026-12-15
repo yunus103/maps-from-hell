@@ -14,9 +14,6 @@ const LOOPED: Record<Clip, boolean> = {
   idle: true, walk: true, run: true, fall: false, dive: false, punch: false, clap: true, stop: true, angry: true, talk: true,
   startle: false, phone: true, walk_back: true, walk_carry: true, walk_phone: true, sit: true, film: true,
 };
-// Until a GLB carries the newer clips / archetype meshes, they borrow these (keeps old GLBs loading).
-const CLIP_FALLBACK: Partial<Record<Clip, Clip>> = { film: 'phone' };
-const MESH_FALLBACK: Partial<Record<Archetype, Archetype>> = { esnaf: 'amca', taraftar: 'genc_m', oltaci: 'amca' };
 
 const RIG_OF: Record<Archetype, 'm' | 'f'> = {
   teyze: 'f', genc_f: 'f', kadin: 'f', amca: 'm', business: 'm', genc_m: 'm', simitci: 'm', esnaf: 'm', taraftar: 'm', oltaci: 'm',
@@ -41,8 +38,8 @@ const LOOKS: Record<Archetype, Record<(typeof SLOTS)[number], number[]>> = {
   },
   amca: {
     top: [0x6b4a33, 0xb8a57a, 0x6f7a3e, 0x3a3a40, 0x8a7a6a, 0x2b3f63, 0x7a5a3a],
-    top2: [0xf1ece2], bottom: [0x3a3a40, 0x5b4a36, 0x5a5a55, 0x4a4e55],
-    accent: [0x4a4540, 0x5b4a36, 0x3a3a40, 0x6a5a48], skin: SKIN.slice(0, 4), hair: HAIR_GREY,
+    top2: [0xf1ece2, 0xd8c8a8, 0x8fbfd6], bottom: [0x3a3a40, 0x5b4a36, 0x5a5a55, 0x4a4e55], // top: vest, top2: shirt
+    accent: [0x4a4540, 0x5b4a36, 0x3a3a40, 0x6a5a48], skin: SKIN.slice(0, 4), hair: HAIR_GREY, // accent: flat cap
   },
   business: {
     top: [0x2b3f63, 0x3a3a40, 0x4a4e55, 0x2b2b30, 0x5a4a3a], top2: [0xf3f0ea], bottom: [],
@@ -69,17 +66,20 @@ const LOOKS: Record<Archetype, Record<(typeof SLOTS)[number], number[]>> = {
     top: [0xf1ece2, 0xefe3c8, 0xd8d0c0, 0xe8d8b8], top2: [0xf1ece2], bottom: [0x3a3a40, 0x5a5a55, 0xb8a57a],
     accent: [0xd9a63a], skin: SKIN.slice(1), hair: HAIR_DARK,
   },
+  // top: shirt, top2: apron
   esnaf: {
-    top: [0xf1ece2, 0x8fbfd6, 0xefe3c8, 0x6b4a33], top2: [0xf1ece2], bottom: [0x3a3a40, 0x5b4a36, 0x4a4e55],
+    top: [0x8fbfd6, 0xf1ece2, 0xb8a57a, 0x6f7a3e, 0x5a6b7a], top2: [0xf1ece2, 0xefe3c8, 0x6b4a33, 0x2b3f63],
+    bottom: [0x3a3a40, 0x5b4a36, 0x4a4e55],
     accent: [0x2b3f63, 0x6b4a33, 0xc0392b], skin: SKIN.slice(0, 4), hair: [...HAIR_DARK, ...HAIR_GREY.slice(0, 1)],
   },
   // Black and white stripes read as "match day" without a club crest.
   taraftar: {
-    top: [0x1f1f24, 0xf1ece2], top2: [0xf1ece2, 0x1f1f24], bottom: [0x3e5a80, 0x26262b, 0x3a3a40],
+    top: [0x1f1f24], top2: [0xf1ece2], bottom: [0x3e5a80, 0x26262b, 0x3a3a40],
     accent: [0x1f1f24, 0xf1ece2], skin: SKIN, hair: HAIR_DARK,
   },
   oltaci: {
-    top: [0x6f7a3e, 0x5b4a36, 0x2b3f63, 0x8a7a6a], top2: [0xefe3c8], bottom: [0x3a3a40, 0x5b4a36, 0x5a5a55],
+    // top: fishing vest, top2: shirt, accent: bait bucket
+    top: [0x6f7a3e, 0x5b4a36, 0x2b3f63, 0x8a7a6a], top2: [0x9a3a3a, 0x3a4a7a, 0xefe3c8, 0x6f7a3e], bottom: [0xb8a57a, 0x5b4a36, 0x5a5a55],
     accent: [0xd9a63a, 0x2f9e9a, 0xe0694f], skin: SKIN.slice(1, 5), hair: HAIR_GREY,
   },
 };
@@ -151,7 +151,6 @@ function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, h
   const clips = {} as Record<Clip, ClipInfo>;
   let rows = 0;
   const byName = new Map(gltf.animations.map((c) => [c.name, c]));
-  for (const name of CLIPS) if (!byName.has(name)) byName.set(name, byName.get(CLIP_FALLBACK[name]!)!);
   for (const name of CLIPS) {
     const c = byName.get(name)!;
     const frames = Math.max(2, Math.round(c.duration * FPS) + 1);
@@ -395,10 +394,6 @@ export function createPedCrowd(scene: THREE.Scene, capacity: number, shadows = Q
       mesh.customDistanceMaterial = dist;
       const geo: Batch['geo'] = {};
       for (const [a, g] of geos) geo[a] = mesh.addGeometry(g);
-      for (const a of ARCHETYPES) {
-        const fb = MESH_FALLBACK[a];
-        if (geo[a] === undefined && fb && geo[fb] !== undefined) geo[a] = geo[fb];
-      }
       const first = geo[geos[0][0]]!;
       for (let k = 0; k < capacity; k++) mesh.setVisibleAt(mesh.addInstance(first), false);
       mesh.frustumCulled = false; // instances roam the map; a stale bound would cull them
