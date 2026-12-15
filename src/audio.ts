@@ -1,4 +1,5 @@
 import type { CarStats } from './car';
+import { activeVehicle, type EngineSound } from './game/vehicles';
 import { onSettingsChange, saveSettings, settings, type Channel } from './settings';
 
 export const audioParams = { volume: 0.6 };
@@ -25,7 +26,10 @@ const SHIFT_DIP = 0.18;
 const IMPACT_FULL = 12;
 const THUMP_GAP = 0.15;
 
-type Engine = { o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; lp: BiquadFilterNode; gain: GainNode };
+type Engine = {
+  o1: OscillatorNode; o2: OscillatorNode; o3: OscillatorNode; sub: GainNode; rough: GainNode; lp: BiquadFilterNode; gain: GainNode;
+  profile: EngineSound | null; // the vehicle sound the oscillator types and mix currently match
+};
 
 let ac: AudioContext | null = null;
 let out: GainNode; // overall volume (audioParams.volume)
@@ -79,12 +83,13 @@ function init() {
   lp.Q.value = 2;
   const gain = ac.createGain();
   gain.gain.value = 0;
+  const sub = ac.createGain();
   o1.connect(lp);
-  o2.connect(lp);
+  o2.connect(sub).connect(lp);
   o3.connect(rough).connect(lp);
   lp.connect(gain).connect(master);
   for (const o of [o1, o2, o3]) o.start();
-  engine = { o1, o2, o3, lp, gain };
+  engine = { o1, o2, o3, sub, rough, lp, gain, profile: null };
 
   // Tire screech: band-passed white noise.
   const buf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
@@ -383,6 +388,16 @@ export function setMusicDuck(on: boolean) {
   applyDuck();
 }
 
+// Oscillator types only change here, when the active vehicle's engine voice changes.
+function applyEngineProfile(snd: EngineSound, t: number) {
+  engine.profile = snd;
+  engine.o1.type = snd.electric ? 'sine' : 'sawtooth';
+  engine.o2.type = snd.electric ? 'sine' : 'square';
+  engine.o3.type = snd.electric ? 'sine' : 'triangle';
+  engine.sub.gain.setTargetAtTime(snd.sub, t, 0.05);
+  engine.rough.gain.setTargetAtTime(snd.rough, t, 0.05);
+}
+
 export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSpeed: number, impact: number) {
   if (!ac) return;
   const t = ac.currentTime;
@@ -397,13 +412,15 @@ export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSp
   let rev = Math.max(stats.rpm - (shiftT > 0 ? 0.15 : 0), 0);
   // Spinning rears in a drift: revs follow the throttle more than road speed.
   if (stats.drifting) rev = Math.max(rev, 0.55 + throttle * 0.35);
-  const rpm = 850 + rev * 5200 + throttle * 250;
+  const snd = activeVehicle().sound;
+  if (snd !== engine.profile) applyEngineProfile(snd, t);
+  const rpm = snd.idle + rev * snd.span + throttle * 250;
   const f = rpm / 30;
   engine.o1.frequency.setTargetAtTime(f, t, 0.05);
   engine.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
   engine.o3.frequency.setTargetAtTime(f * 2.02, t, 0.05);
-  engine.lp.frequency.setTargetAtTime(260 + rev * 900 + throttle * 500 + (stats.boosting ? 600 : 0), t, 0.08);
-  engine.gain.gain.setTargetAtTime(0.05 + throttle * 0.045 + rev * 0.02, t, 0.08);
+  engine.lp.frequency.setTargetAtTime(snd.lpBase + rev * snd.lpRev + throttle * snd.lpThr + (stats.boosting ? 600 : 0), t, 0.08);
+  engine.gain.gain.setTargetAtTime((0.05 + throttle * 0.045 + rev * 0.02) * snd.vol, t, 0.08);
 
   const slide = Math.min(Math.max((stats.rearSlip - 8 * DEG) / (20 * DEG), 0), 1);
   const speedT = Math.min(stats.speed / 8, 1);

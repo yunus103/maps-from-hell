@@ -34,11 +34,11 @@ const vehicle = (id: VehicleId): Unlock => ({ kind: 'vehicle', id });
 const cosmetic = (id: string, gift: boolean): Unlock => ({ kind: 'cosmetic', id, gift });
 const BASE_UNLOCKS: Unlock[][] = [
   (['reverse_lr', 'sponsored', 'silent', 'honesty', 'rhyme', 'confidence', 'drift_analytics', 'premium'] as UpdateId[]).map(card),
-  [vehicle('moto'), card('beta_voice'), card('teyze_voice'), cosmetic('sticker_app', true)],
+  [vehicle('moto'), vehicle('minivan'), card('beta_voice'), card('teyze_voice'), cosmetic('sticker_app', true)],
   [vehicle('van'), card('ai'), card('offline'), cosmetic('roof_carpet', false)],
-  [vehicle('patpat'), card('crowdsourced'), card('merge'), cosmetic('horn_mehter', false)],
-  [cosmetic('paint_night', true), { kind: 'placeholder', note: 'wave 2: vehicle' }],
-  [cosmetic('roof_armchair', true)],
+  [vehicle('taxi'), vehicle('hatch'), card('crowdsourced'), card('merge'), cosmetic('horn_mehter', false)],
+  [cosmetic('paint_night', true), vehicle('esuv')],
+  [vehicle('muscle'), cosmetic('roof_armchair', true)],
 ];
 // Wave-2 cards (S5), appended per rank to the rows above.
 const CARD_UNLOCKS: UpdateId[][] = [

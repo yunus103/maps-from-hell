@@ -18,7 +18,13 @@ interface Save {
 function read(): Save {
   const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {} };
   const v = readJSON<Partial<Save> | null>(KEY, null);
-  if (v && typeof v.wallet === 'number') return { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
+  if (v && typeof v.wallet === 'number') {
+    const s = { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
+    // The pat-pat was replaced by the taxi.
+    s.vehicles = [...new Set(s.vehicles.map((id) => (id === 'patpat' ? 'taxi' : id)))];
+    if (s.vehicle === 'patpat') s.vehicle = 'taxi';
+    return s;
+  }
   return fresh;
 }
 

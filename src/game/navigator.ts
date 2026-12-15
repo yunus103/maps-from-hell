@@ -32,6 +32,7 @@ import { TIE, awayFromTarget, createLiePlan, exitCost, pickDecoy, plannedLies, r
 import { honestTellChance, lieTellChance, pickTell, stammerChance, tellLine } from './yoldas/tells';
 import { crossShiftLine, loadMemory, saveMemory } from './yoldas/memory';
 import { hyp } from '../hyp';
+import { activeVehicle } from './vehicles';
 
 // Lies come from a per-delivery budget (yoldas/lies.ts); crowd and merge keep their own rules below.
 // Crowdsourced Routes: share of junctions answered by a user comment, and how often the comment is wrong.
@@ -329,7 +330,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     mood.startDelivery();
     insiderRolled = false;
     door = null;
-    plan.startPickup(plannedLies(level, mods.lieChanceMul, rnd), place ? legJunctions(place) : 0, rnd);
+    plan.startPickup(plannedLies(level, mods.lieChanceMul * activeVehicle().lieMul, rnd), place ? legJunctions(place) : 0, rnd);
   }
 
   function startDropoff(place: Place) {
