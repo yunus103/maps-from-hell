@@ -30,6 +30,7 @@ import { createPauseMap } from './ui/pauseMap';
 import { createTouchControls, isTouch } from './ui/touch';
 import { createFullscreenButton, createStartGate } from './ui/fullscreen';
 import { createCity } from './world/city';
+import { createNpcVoice } from './world/npcVoice';
 import { LEGACY, loadMap, type WorldGraph } from './world/roadGraph';
 import { cityStream, createCityMap } from './world/cityMap';
 import { createDriftScore } from './game/drift';
@@ -365,6 +366,7 @@ function createGame(graph: WorldGraph) {
   nav.reset();
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
+    npcVoice: createNpcVoice({ fallbackSfx: true }), // pedestrian lines; the "hey" sfx while they are unvoiced
     hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast, cutscene, doorFigure,
   };
 }
@@ -373,7 +375,13 @@ bootProgress(0.75);
 // Horn (H / touch button): sounds from press to release; flavour only, gated to driving.
 function honk(down: boolean) {
   if (!down) hornUp();
-  else if (!game || DRIVE_PHASES.includes(game.shift.state.phase)) hornDown(activeHorn().sfx ?? 'horn_tr');
+  else if (!game || DRIVE_PHASES.includes(game.shift.state.phase)) {
+    hornDown(activeHorn().sfx ?? 'horn_tr');
+    if (game) {
+      const s = sampleCar(0);
+      game.city.honk(s.x, s.z, s.heading); // pedestrians ahead glare / step back
+    }
+  }
   if (down) game?.shift.honk();
 }
 addEventListener('keydown', (e) => {
@@ -577,7 +585,7 @@ function syncDensity() {
 let lastDropoff: Place | null = null; // the door figure's spot on maps without door anchors
 function updateGame(dt: number, impact: number) {
   if (!game) return;
-  const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load } = game;
+  const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, npcVoice } = game;
   const { hud, driftMeter, passengerCard, mechPrompt, screens, synergyToast, cutscene, doorFigure } = game;
   const sample = sampleCar(impact);
   const phase = shift.state.phase;
@@ -749,6 +757,7 @@ function updateGame(dt: number, impact: number) {
     }
   }
   voice.update(dt);
+  npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.current() !== null);
   markers.update(dt, cutscene.active());
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {

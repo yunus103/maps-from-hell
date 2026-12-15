@@ -12,6 +12,7 @@ export const TIERS = {
   3: 'passengers',
   4: 'customers',
   5: 'rest (updates, ads, misc YOLDAŞ, mechanic)',
+  6: 'pedestrian barks (npcLines.ts; not in the default --tier 5 run)',
 };
 
 // S6 mission voice batch, generated in this order with `gen-voice.mjs --s6` (or one group with --group N).
@@ -195,6 +196,13 @@ export async function collect() {
     }
     for (const l of Object.values(cust.CUSTOMER_LINES).flat()) add(4, l.voice, l[LANG], { group: 1, sub: 2 });
     for (const l of voicedStrings(blockCode(csrc, 'ITEM_LINES'))) add(4, l.voice, l.text, { group: 1, sub: 2 });
+
+    // Pedestrian barks: every archetype in its own voice; gather/argue lines exist once per voice.
+    const { ARCHETYPES } = await server.ssrLoadModule('/src/world/pedCast.ts');
+    const npc = await server.ssrLoadModule('/src/game/npcLines.ts');
+    for (const arch of ARCHETYPES)
+      for (const topic of ['hit', 'near', 'horn', 'pass', 'stopTraffic', 'gather', 'argue'])
+        for (const l of npc.npcLines(arch, topic)) add(6, npc.NPC_SPEAKER[arch], l[LANG]);
   } finally {
     await server.close();
   }

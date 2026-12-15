@@ -55,7 +55,7 @@ const SHOULDER = 0.35;
 
 const pt = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 1 };
 
-function inPoly(x: number, z: number, poly: [number, number][]) {
+export function inPoly(x: number, z: number, poly: readonly (readonly [number, number])[]) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     const [xi, zi] = poly[i];
@@ -90,14 +90,20 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
     let ox = 0, oz = 0, w = 0;
     const toEnd = cum[i] - sc;
     const fromStart = sc - cum[i - 1];
-    if (toEnd < VERTEX_BLEND && i < pts.length - 1) {
+    // A vertex's blend window never reaches past half of either neighbouring segment: on a bend drawn in short
+    // segments (2.4 m) the end window of one segment ran into the start window of the next, and the walking line
+    // jumped up to 2.5 m at the vertex.
+    const seg = cum[i] - cum[i - 1];
+    const wEnd = i < pts.length - 1 ? Math.min(VERTEX_BLEND, seg / 2, (cum[i + 1] - cum[i]) / 2) : 0;
+    const wStart = i > 1 ? Math.min(VERTEX_BLEND, seg / 2, (cum[i - 1] - cum[i - 2]) / 2) : 0;
+    if (toEnd < wEnd) {
       ox = pts[i + 1][0] - pts[i][0];
       oz = pts[i + 1][2] - pts[i][2];
-      w = 0.5 * (1 - toEnd / VERTEX_BLEND);
-    } else if (fromStart < VERTEX_BLEND && i > 1) {
+      w = 0.5 * (1 - toEnd / wEnd);
+    } else if (fromStart < wStart) {
       ox = pts[i - 1][0] - pts[i - 2][0];
       oz = pts[i - 1][2] - pts[i - 2][2];
-      w = 0.5 * (1 - fromStart / VERTEX_BLEND);
+      w = 0.5 * (1 - fromStart / wStart);
     } else return pt;
     const l = hyp(ox, oz) || 1;
     let nx = q.dirZ * (1 - w) + (oz / l) * w, nz = -q.dirX * (1 - w) - (ox / l) * w;

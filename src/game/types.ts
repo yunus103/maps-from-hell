@@ -715,13 +715,19 @@ export type CityEvent =
   | { type: 'trafficHit'; impact: number };
 
 // A pedestrian's shout (hook for voice / HUD); hey, scream, fist, grumble and stop already play their sounds.
-export type CityBark = { kind: 'hey' | 'scream' | 'fist' | 'stop' | 'grumble' | 'simit'; arch: string; x: number; z: number };
+// topic: the line set (game/npcLines.ts) when the shout has words; ped: stable id while the person exists.
+export type CityBark = {
+  kind: 'hey' | 'scream' | 'fist' | 'stop' | 'grumble' | 'simit';
+  topic?: 'hit' | 'near' | 'horn' | 'pass' | 'stopTraffic' | 'gather' | 'argue';
+  arch: string; kid: boolean; ped: number; x: number; z: number;
+};
 
 export interface City {
   update(dt: number, car: CarSample, live: boolean): CityEvent[]; // live = the car is simulated; events only then
   setDensity(mul: number): void; // ShiftModifiers.trafficMul; 0 = no moving traffic (FTUE)
   reset(x: number, z: number): void; // respawn moving agents at least ~40 m from (x, z)
   drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
+  honk(x: number, z: number, heading: number): void; // the player's horn: pedestrians react
 }
 
 // ---------- Drift scoring (game/drift.ts) ----------

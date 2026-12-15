@@ -246,6 +246,57 @@ export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () =>
   };
 }
 
+// ---------- World-placed sounds (pedestrian lines and shouts) ----------
+// Heard from the listener (the car, moved every frame by setListener): full level within REF m, fading to silence
+// at WORLD_MAX m, panned left/right. They go through the world (sfx) channel, not YOLDAŞ's voice bus.
+const WORLD_REF = 4;
+export const WORLD_MAX = 36;
+const EAR_Y = 1.3;
+
+// heading: atan2(fwd.x, fwd.z), as CarSample.heading.
+export function setListener(x: number, z: number, heading: number) {
+  if (!ac) return;
+  const l = ac.listener;
+  const t = ac.currentTime;
+  if (l.positionX) {
+    l.positionX.setTargetAtTime(x, t, 0.02);
+    l.positionY.setTargetAtTime(EAR_Y, t, 0.02);
+    l.positionZ.setTargetAtTime(z, t, 0.02);
+    l.forwardX.setTargetAtTime(Math.sin(heading), t, 0.05);
+    l.forwardY.value = 0;
+    l.forwardZ.setTargetAtTime(Math.cos(heading), t, 0.05);
+    l.upX.value = 0;
+    l.upY.value = 1;
+    l.upZ.value = 0;
+  } else {
+    l.setPosition(x, EAR_Y, z); // older Safari
+    l.setOrientation(Math.sin(heading), 0, Math.cos(heading), 0, 1, 0);
+  }
+}
+
+// A panner at (x, z) feeding `to` (default: the sfx master); connect a source into it.
+export function worldPanner(c: BaseAudioContext, x: number, z: number, to?: AudioNode): PannerNode {
+  const p = new PannerNode(c, {
+    panningModel: 'equalpower', distanceModel: 'linear', refDistance: WORLD_REF, maxDistance: WORLD_MAX, rolloffFactor: 1,
+    positionX: x, positionY: EAR_Y + 0.3, positionZ: z,
+  });
+  p.connect(to ?? master);
+  return p;
+}
+
+// A voice clip placed in the world at (x, z); null when audio is not unlocked yet.
+export function playBufferAt(buf: AudioBuffer, x: number, z: number, gain: number, onEnded: () => void): (() => void) | null {
+  if (!ac) return null;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const g = ac.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(worldPanner(ac, x, z));
+  src.onended = onEnded;
+  src.start();
+  return () => src.stop();
+}
+
 export const audioTime = () => ac?.currentTime ?? 0;
 
 // Sampled cue through the master bus, like the synth cues. Loops until the returned stop() when loop is set.

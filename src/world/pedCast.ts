@@ -1,13 +1,21 @@
 // Shared pedestrian vocabulary (no three.js here: tools/pedSim.ts runs the brain headless).
 
-export const ARCHETYPES = ['teyze', 'amca', 'business', 'genc_m', 'genc_f', 'kadin', 'simitci'] as const;
+// kadin: kept as a mesh/look, no longer cast on its own (folded into genc_f / teyze variety, S7).
+export const ARCHETYPES = ['teyze', 'amca', 'business', 'genc_m', 'genc_f', 'kadin', 'simitci', 'esnaf', 'taraftar', 'oltaci'] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
 export const CLIPS = [
   'idle', 'walk', 'run', 'fall', 'dive', 'punch', 'clap', 'stop', 'angry', 'talk', 'startle', 'phone', 'walk_back', 'walk_carry', 'walk_phone', 'sit',
+  'film', // phone held up at chest height, filming the player
 ] as const;
 export type Clip = (typeof CLIPS)[number];
+
+// Barks. `kind` is the sound cue the renderer already knows (fallback "hey"/bonk sfx while lines are unvoiced);
+// `topic` picks the archetype's line set (src/game/npcLines.ts). A bark without a topic is sound only.
+export type BarkKind = 'hey' | 'scream' | 'fist' | 'stop' | 'grumble' | 'simit';
+export type BarkTopic = 'hit' | 'near' | 'horn' | 'pass' | 'stopTraffic' | 'gather' | 'argue';
+export type PedBark = { kind: BarkKind; topic?: BarkTopic; arch: Archetype; kid: boolean; ped: number; x: number; z: number };
 // Ground speed (m/s at 1× playback) of the locomotion clips for an adult: playback rate = speed / this.
-export const CLIP_SPEED: Partial<Record<Clip, number>> = { walk: 1.35, walk_back: 1.35, walk_carry: 1.35, walk_phone: 1.35, run: 3.6 };
+export const CLIP_SPEED: Partial<Record<Clip, number>> = { walk: 0.9, walk_back: 0.9, walk_carry: 0.9, walk_phone: 0.9, run: 2.9 }; // measured on the Tripo-retargeted clips (S7)
 export const KID_SCALE = 0.62;
 
 // What the map's dressing tells the pedestrians (from public/map/city_layout.json kit instances): obstacles on the

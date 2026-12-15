@@ -1,5 +1,5 @@
 // One-shot sound cues: synthesised (WebAudio, no files) and sampled (public/audio/sfx, ElevenLabs), the synth as fallback.
-import { audioOut, audioUrl, fetchBuffer, playSampleBuffer } from './audio';
+import { audioOut, audioUrl, fetchBuffer, playSampleBuffer, worldPanner } from './audio';
 
 export type SfxId =
   | 'crack' | 'squish' | 'thud_box' | 'tick' | 'cheer' | 'boo'
@@ -400,6 +400,33 @@ export function playSfx(id: SfxId | SampleId, gain = 1): void {
   }
   const synth = isSample(id) ? SAMPLE_FALLBACK[id] : id;
   ends.push(t + CUES[synth](t, gain));
+}
+
+// A cue placed in the world at (x, z) (pedestrian shouts): heard from the listener audio.ts setListener() moves.
+export function playSfxAt(id: SfxId | SampleId, x: number, z: number, gain = 1): void {
+  const o = audioOut();
+  if (!o) return;
+  if (ctx !== o.ac) setup(o.ac, o.out);
+  preloadSfx();
+  const t = o.ac.currentTime;
+  for (let i = ends.length - 1; i >= 0; i--) if (ends[i] <= t) ends.splice(i, 1);
+  if (ends.length >= MAX_VOICES) return;
+  const pan = worldPanner(o.ac, x, z, bus);
+  const sample = isSample(id) ? id : SYNTH_UPGRADE[id];
+  const buf = sample && samples.get(sample);
+  if (buf) {
+    const src = o.ac.createBufferSource();
+    src.buffer = buf;
+    const g = o.ac.createGain();
+    g.gain.value = gain * SAMPLE_GAIN;
+    src.connect(g).connect(pan);
+    src.start(t);
+    ends.push(t + buf.duration);
+    return;
+  }
+  target = pan; // synth cues connect to `target`
+  ends.push(t + CUES[isSample(id) ? SAMPLE_FALLBACK[id] : id](t, gain));
+  target = bus;
 }
 
 // ---------- Player horn ----------

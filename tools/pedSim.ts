@@ -3,13 +3,15 @@
 // spawns/despawns in view (must be 0), teleports in view, stuck peds, peds inside buildings or on the road where
 // they have no business, crossings, jaywalks, gap-acceptance conflicts with AI cars, near misses, hits and CPU cost.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/pedSim.ts')).run();await s.close()})"
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
 import type { CarSample, CityEvent } from '../src/game/types';
 import { seededRandom } from '../src/game/shift';
 import { createTrafficBrain, type TrafficView } from '../src/world/trafficBrain';
 import { createLanes } from '../src/world/trafficPaths';
-import { createPedBrain, type CrossingClaim, type PedCar, type PedView } from '../src/world/pedBrain';
+import { createPedBrain, type CrossingClaim, type CrowdZone, type PedCar, type PedView, type ShopDoor } from '../src/world/pedBrain';
+import { MAP_DIR } from '../src/world/mapSelect';
+import type { Anchor } from '../src/world/tiles/anchorTypes';
 import { dressingFromLayout } from '../src/world/pedCast';
 
 const SHIFTS = Number(process.env.SHIFTS ?? 3);
@@ -30,6 +32,7 @@ const STOP_FOR = 6;
 const SPIN_EVERY = 70;
 const CURB_RUN_EVERY = 55; // s: the player mounts the right-hand sidewalk for a few seconds
 const CURB_RUN_FOR = 5;
+const PLAYER_GAP_CHECK = 4; // s: a crossing started with the player this close in time counts as stepping out on him
 
 function applyLayout(graph: WorldGraph, seed: number) {
   const rand = seededRandom(seed);
@@ -67,9 +70,28 @@ export async function run() {
     cars: POOL - DOLMUS, dolmus: DOLMUS, base: 14, carDims: { halfL: 2.2, halfW: 0.92 }, dolmusDims: { halfL: 2.7, halfW: 1.0 },
     isTaxi: (slot) => slot % 4 === 2, rand,
   });
-  const layout = process.env.MAP ? null : JSON.parse(readFileSync('public/map/city_layout.json', 'utf8'));
+  const layout = process.env.MAP ? null : JSON.parse(readFileSync(`public/${MAP_DIR}city_layout.json`, 'utf8'));
   const dressing = layout ? dressingFromLayout(layout) : undefined;
-  const brain = createPedBrain(graph, { pool: Math.ceil(PEDS * 1.4), base: PEDS, seated: Math.round(PEDS * 0.22), rand: seededRandom(5), dressing });
+  // crowd zones and shop doors from the tile anchors (as pedestrians.ts gets them from tiles/anchors.ts)
+  const crowds: CrowdZone[] = [];
+  const shopDoors: ShopDoor[] = [];
+  const tileDir = `public/${MAP_DIR}tiles/`;
+  if (!process.env.MAP && existsSync(tileDir)) {
+    for (const f of readdirSync(tileDir)) {
+      if (!f.endsWith('.json') || f === 'manifest.json' || f === 'far.json') continue;
+      for (const a of (JSON.parse(readFileSync(tileDir + f, 'utf8')).anchors ?? []) as Anchor[]) {
+        if (a.type === 'crowd') {
+          crowds.push({
+            id: a.id, kind: a.kind, cx: a.p[0], cz: a.p[2], poly: a.poly, density: a.density, idle: a.idle.map(([x, y, z]) => ({ x, y, z })),
+            seats: a.seats.map((st) => ({ x: st.p[0], y: st.p[1], z: st.p[2], yaw: st.heading })),
+          });
+        } else if (a.type === 'pickup') shopDoors.push({ x: a.door[0], y: a.door[1], z: a.door[2], yaw: a.heading + Math.PI });
+      }
+    }
+  }
+  if (process.env.NOZONES) crowds.length = shopDoors.length = 0;
+  const brain = createPedBrain(graph, { pool: Math.ceil(PEDS * 1.4), base: PEDS, seated: Math.round(PEDS * 0.22), rand: seededRandom(5), dressing, crowds, shopDoors });
+  const capacity = Math.ceil(PEDS * 1.4) + Math.round(PEDS * 0.22) + 10; // pedestrians.ts createPedCrowd(capacity)
   const L = createLanes(graph);
   const peds = brain.peds;
   const nav = brain.nav;
@@ -175,6 +197,10 @@ export async function run() {
   let events = { pedHit: 0, nearMiss: 0 };
   let resetFrame = false;
   let barks = 0;
+  const topics = new Map<string, number>();
+  let zoneClosed = 0;
+  let maxActive = 0, maxPool = 0, zoneSum = 0, esnafSum = 0, stepOuts = 0, stepOutsAhead = 0, nextHonk = 20;
+  const wasCross = new Map<number, number>();
 
   for (let shift = 0; shift < SHIFTS; shift++) {
     applyLayout(graph, (shift + 1) * 7919);
@@ -255,7 +281,34 @@ export async function run() {
       m.cpuMax = Math.max(m.cpuMax, cpu);
       for (const ev of out) if (ev.type === 'pedHit' || ev.type === 'nearMiss') events[ev.type]++;
       barks += brain.barks.length;
+      for (const b of brain.barks) if (b.topic) topics.set(b.topic, (topics.get(b.topic) ?? 0) + 1);
       brain.barks.length = 0;
+      if (t > nextHonk) {
+        nextHonk += 30;
+        brain.honk(pl.x, pl.z, pl.heading);
+      }
+      // counts vs the renderer's capacity / the brain's pool; crossings started in front of the player
+      let act = 0, poolN = 0;
+      for (const p of peds) {
+        if (!p.active) continue;
+        act++;
+        if (p.vendor < 0 && p.mode !== 'fixed') poolN++;
+        if (p.mode === 'zone') zoneSum++;
+        if (p.post >= 0) esnafSum++;
+        const l = p.legs[p.li];
+        const going = p.mode === 'nav' && l?.kind === 'cross' && p.crossState === 2 && p.leadT <= 0 ? 1 : 0;
+        if (going && !wasCross.get(p.id)) {
+          stepOuts++;
+          // the player's arrival time at this ped, if it is in the car's path
+          const hx = Math.sin(pl.heading), hz = Math.cos(pl.heading);
+          const ahead = (p.x - pl.x) * hx + (p.z - pl.z) * hz;
+          const lat = Math.abs((p.x - pl.x) * hz - (p.z - pl.z) * hx);
+          if (ahead > 0 && lat < 6 && pl.speed > 1 && ahead / pl.speed < PLAYER_GAP_CHECK) stepOutsAhead++;
+        }
+        wasCross.set(p.id, going);
+      }
+      maxActive = Math.max(maxActive, act);
+      maxPool = Math.max(maxPool, poolN);
       brain.claims(claimList);
       m.claims += claimList.length;
       if (claimList.length) m.claimFrames++;
@@ -282,7 +335,7 @@ export async function run() {
             if (process.env.DEBUG) console.log('TELE', p.mode, p.react, p.legs[p.li]?.kind, p.kid, p.vendor, Math.hypot(p.x - q.x, p.z - q.z).toFixed(2), 'li', (q as { li?: number }).li, p.li, 'cs', p.crossState, 'lt', p.lt.toFixed(2), 'hurry', p.hurry, 'carD', Math.min(...cars.map((c) => Math.hypot(c.x - p.x, c.z - p.z))).toFixed(1), 'plD', Math.hypot(pl.x - p.x, pl.z - p.z).toFixed(1), 'prev', JSON.stringify(q), 'now', p.goal, p.edge, p.off.toFixed(2), p.legs.length);
           }
         }
-        Object.assign(q, { active: p.active, gen: p.gen, x: p.x, z: p.z, seen: vis, near, li: p.li, kind: p.legs[p.li]?.kind, cs: p.crossState, goal: p.goal, edge: p.edge, off: p.off, mode: p.mode });
+        Object.assign(q, { active: p.active, gen: p.gen, x: p.x, z: p.z, seen: vis, near, li: p.li, kind: p.legs[p.li]?.kind, cs: p.crossState, goal: p.goal, edge: p.edge, off: p.off, mode: p.mode, react: p.react, ox: +p.ox.toFixed(2), oz: +p.oz.toFixed(2), hurry: p.hurry, clip: p.clip });
         if (!p.active) continue;
         m.active++;
         if (Math.hypot(p.x - pl.x, p.z - pl.z) < 120) m.bubble++;
@@ -299,6 +352,11 @@ export async function run() {
         if (p.mode === 'fixed') {
           if (p.plaza >= 0) m.seated++;
           else m.waiter++;
+          continue;
+        }
+        if (p.mode === 'zone') {
+          // off the sidewalk graph by design (squares, the pier): only check it is on open ground
+          if (!nav.open(p.x, p.z)) { zoneClosed++; if (process.env.DEBUG) why.set(`zone ${crowds[p.zone].id} ${p.zspot >= 0 ? "spot" : p.zseat >= 0 ? "seat" : "pt"}`, (why.get(`zone ${crowds[p.zone].id} ${p.zspot >= 0 ? "spot" : p.zseat >= 0 ? "seat" : "pt"}`) ?? 0) + 1); }
           continue;
         }
         if (graph.edges[p.edge].district === 'carsi' && Math.hypot(p.x + 164, p.z - 78) < 40) m.carsiMain++;
@@ -375,6 +433,7 @@ export async function run() {
   console.log(`illegal ped-frames: inside buildings ${m.inBuilding}, inside map props ${m.inProp}, on the street edge (spill/squeeze) ${m.inRoad} of which > 1 m out ${m.deepRoad} (of ${m.active})`);
   console.log(`crossings ${st.crossings} (${per(st.crossings)}/min), jaywalks ${st.jaywalks}, AI-car conflicts while crossing ${m.conflicts}; claims avg ${(m.claims / m.frames).toFixed(2)}/frame; car holds at crossings ${holds.length}, p95 ${([...holds].sort((a, b) => a - b)[Math.floor(holds.length * 0.95)] ?? 0).toFixed(1)}s, over 8 s ${holds.filter((h) => h > 8).length}, longest ${maxHeld.toFixed(1)}s`);
   console.log(`reactions: looks ${st.looks}, dodges ${st.dodges}, scatters ${st.scatters}, bumps ${st.bumps}, hits ${st.hits}, near misses ${st.nearMisses}; events pedHit ${events.pedHit} nearMiss ${events.nearMiss}; barks ${barks}`);
+  console.log(`S7: max active ${maxActive} (renderer capacity ${capacity}), max pool-counted ${maxPool} (pool ${Math.ceil(PEDS * 1.4)}); zones ${crowds.length}, avg zone peds ${(zoneSum / m.frames).toFixed(1)} (frames off open ground ${zoneClosed}), avg esnaf at doors ${(esnafSum / m.frames).toFixed(2)} (doors ${shopDoors.length}); crossings started ${stepOuts}, in the player's path within ${PLAYER_GAP_CHECK}s ${stepOutsAhead}; topic barks ${JSON.stringify(Object.fromEntries(topics))}`);
   if (process.env.DEBUG) console.log([...why].sort((a, b) => b[1] - a[1]).slice(0, 14));
   console.log(`CPU pedBrain.update avg ${(m.cpu / m.frames).toFixed(3)} ms, p99 ${[...times].sort((a, b) => a - b)[Math.floor(times.length * 0.99)].toFixed(3)} ms, max ${m.cpuMax.toFixed(2)} ms (GC / host noise), frames over 2 ms: ${m.slow} of ${m.frames}`);
 }
