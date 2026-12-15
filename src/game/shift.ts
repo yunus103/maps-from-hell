@@ -7,7 +7,7 @@ import {
   EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, makeOffers, resetOrderMemory, routeLeg,
   shouldCancel, startOrder, tipAt, updatePackage,
 } from './orders';
-import { combineUpdates, updateChoices } from './updates';
+import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
 import { TWIST_LINES } from './customers';
@@ -706,12 +706,23 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function pickUpdate(index: number) {
     const u = state.updateChoices[index];
     if (state.phase !== 'update' || !u) return;
-    state.activeUpdates = [...state.activeUpdates, u];
+    const inst = installCard(state.activeUpdates, u, rnd);
+    state.activeUpdates = inst.list;
     state.updateChoices = [];
     voice.drop('shift_update');
     syncMods();
-    voice.say(u.line);
-    discover('malfunction', `card_${u.id}`);
+    voice.say(inst.installed.line);
+    if (inst.installed.family === 'update') discover('malfunction', `card_${inst.installed.id}`);
+    if (inst.leaked) {
+      state.money += LEAK_CASH;
+      emit({ type: 'money', amount: LEAK_CASH, reason: 'leak' });
+    }
+    emit({ type: 'cardInstalled', card: inst.installed, replaced: inst.replaced, leaked: inst.leaked });
+    for (const syn of inst.completed) {
+      discover('synergy', syn.id);
+      emit({ type: 'synergy', id: syn.id });
+    }
+    if (inst.completed.length > 0) voice.say('syn_hit');
     toBoard();
   }
 
