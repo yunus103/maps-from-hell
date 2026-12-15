@@ -18,6 +18,7 @@ const OWN_CHANCE = 0.7; // own jobs over shared cargo jobs when both exist
 const STOP_SLACK = 12; // s per extra door / signature on the way
 const STOP_FARE = 8; // ₺ per extra door, before payMul
 const FALLBACK_DIST = 120; // m: dropoff floor when nothing reaches the district minimum
+const STOP_GAP = 25; // m (straight line) between two doors of a round: neighbours inside one zone would tick off together
 const BAG_KEY = 'mfh.vehjobs.v1';
 // Dev: localStorage.setItem('mfh.dev.vehjob', '<job id>') forces that job on every board (any vehicle) and shows the
 // locked card from the first shift; removeItem to stop.
@@ -370,13 +371,16 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   let extra = 0;
   if (rule.kind === 'multiDrop') {
     // The extra doors with the least detour, visited nearest-first from the pickup.
-    const stops = homes
-      .filter((h) => h !== pickup && h !== dropoff)
+    const apart = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z) >= STOP_GAP;
+    const stops: Place[] = [];
+    for (const c of homes
+      .filter((h) => h !== pickup && apart(h, pickup) && apart(h, dropoff))
       .map((h) => ({ h, detour: g.placeDist(pickup, h) + g.placeDist(h, dropoff) - direct }))
-      .sort((a, b) => a.detour - b.detour)
-      .slice(0, rule.stops - 1)
-      .map((c) => c.h)
-      .sort((a, b) => g.placeDist(pickup, a) - g.placeDist(pickup, b));
+      .sort((a, b) => a.detour - b.detour)) {
+      if (stops.length === rule.stops - 1) break;
+      if (stops.every((q) => apart(q, c.h))) stops.push(c.h);
+    }
+    stops.sort((a, b) => g.placeDist(pickup, a) - g.placeDist(pickup, b));
     if (stops.length < rule.stops - 1) return null;
     wps = stops.map((place) => ({ place, kind: 'door' }));
   } else if (rule.kind === 'via') {

@@ -23,6 +23,8 @@ let padResetHeld = false;
 
 // Written by the on-screen buttons (ui/touch.ts); readInput treats each like holding its key.
 export const touchInput = { left: false, right: false, gas: false, brake: false, handbrake: false };
+// Dev autopilot (debug.ts __s6.autodrive): when set, its values replace the keyboard's for the frame.
+export const inputOverride: { fn: ((dt: number) => Partial<DriveInput>) | null } = { fn: null };
 export function queueReset() {
   resetQueued = true;
 }
@@ -73,5 +75,6 @@ export function readInput(dt: number): DriveInput {
     if (resetHeld && !padResetHeld) input.reset = true;
     padResetHeld = resetHeld;
   }
+  if (inputOverride.fn) Object.assign(input, inputOverride.fn(dt));
   return input;
 }

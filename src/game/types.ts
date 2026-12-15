@@ -666,7 +666,7 @@ export interface Damage {
 
 export interface Markers {
   set(place: Place | null, kind: TargetKind | null): void;
-  update(dt: number): void;
+  update(dt: number, hidden?: boolean): void;
 }
 
 // ---------- UI ----------

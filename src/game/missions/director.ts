@@ -8,6 +8,7 @@ import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from 
 import { career, careerShifts } from '../progression';
 import { anchorOfPlace } from '../../world/tiles/anchors';
 import * as stories from './stories';
+import { readText } from '../../storage';
 import { jobLines, jobMods, jobRule, jobWaypoints, lockedCard, vehicleJobOffer, type Waypoint } from './vehicleJobs';
 
 // Twists: about one or two per shift.
@@ -38,6 +39,8 @@ const SHOW_RADIUS = 60; // m from the dropoff: banked drift here pays
 const SHOW_PER_1000 = 6; // ₺ per 1000 banked drift points (show), capped at tipMax per order
 const OLD_DAYS_PER_1000 = 3; // eski_gunler: the grandpa pays for drift anywhere on the ride
 const COMFORT_MUL = 2; // dogum: passenger comfort loss
+// Dev: localStorage.setItem('mfh.dev.twist', 'korna') puts that twist on every plain order where it is feasible.
+const devTwist = (): OrderTwist | null => (import.meta.env.DEV ? (readText('mfh.dev.twist') as OrderTwist | null) : null);
 
 const BREAD_SHOPS = new Set(['bakery', 'grocer']);
 const KAPICI_LABEL: L10n = { en: 'Doorman Recep', tr: 'Kapıcı Recep Efendi' };
@@ -213,6 +216,13 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       }
       return undefined;
     }
+    const dev = devTwist();
+    if (dev && feasible(offer, dev)) {
+      twists++;
+      lastTwist = dev;
+      fillPlan(offer, dev);
+      return dev;
+    }
     if (twists >= TWIST_MAX) return undefined;
     const forced = twists === 0 && ordersStarted > TWIST_FORCE_AFTER;
     if (!forced && rnd() >= TWIST_CHANCE) return undefined;
@@ -285,7 +295,9 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     const w = p.waypoints[0];
     if (w && (w.kind === 'via' ? Math.hypot(car.x - w.place.x, car.z - w.place.z) < VIA_RADIUS : host.inZone(car, w.place))) {
       p.waypoints.shift();
-      if (w.kind === 'door') host.emit({ type: 'door', moment: { ...customerMoment(order.offer, null), anchor: anchorOfPlace(w.place.id)?.id ?? null } });
+      // A round's extra doors belong to other people than the one who ordered it.
+      const stranger = { ...order.offer, customer: undefined, customerPortrait: undefined };
+      if (w.kind === 'door') host.emit({ type: 'door', moment: { ...customerMoment(stranger, null), anchor: anchorOfPlace(w.place.id)?.id ?? null } });
       const next = p.waypoints[0];
       host.setTarget(next ? next.place : order.offer.dropoff, next ? waypointKind(next) : 'dropoff');
     }
@@ -386,7 +398,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       }
       return { anchor, spot: 'kapici', archetype: 'amca', line: line('kapiciDoor'), speaker: 'customer_m', label: KAPICI_LABEL };
     }
-    return customerMoment(offer, customerLine(result, result.condition, rnd, customerSpeakerOf(offer.customer ?? { en: 'Customer', tr: 'Müşteri' })));
+    const opener = stories.sentByShop(offer) ? { ...offer, customer: undefined, customerPortrait: undefined } : offer;
+    return customerMoment(opener, customerLine(result, result.condition, rnd, customerSpeakerOf(opener.customer ?? { en: 'Customer', tr: 'Müşteri' })));
   }
 
   function onDelivered(offer: OrderOffer, result: DeliveryResult) {

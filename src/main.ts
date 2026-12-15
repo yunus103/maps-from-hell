@@ -429,7 +429,7 @@ document.addEventListener('visibilitychange', () => {
 
 if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls } });
 if (import.meta.env.DEV && game) {
-  installS6Debug(game, car.model.group, (x, z) => {
+  installS6Debug(game, car, graph!, world, (x, z) => {
     const s = level.nearest(x, z);
     cityStream.placeNow(s.x, s.z);
     car.place(s.x, s.z, s.heading);
@@ -749,7 +749,7 @@ function updateGame(dt: number, impact: number) {
     }
   }
   voice.update(dt);
-  markers.update(dt);
+  markers.update(dt, cutscene.active());
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {
     clockLit = true;

@@ -209,7 +209,8 @@ function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number 
 }
 
 // The honest route as the navigator would give it: best exit at every junction, never back the way it came.
-export function routeLeg(graph: RoadGraph, from: RoutePos, place: Place): Leg {
+// `path` (optional) collects the edges taken after the start edge, in order.
+export function routeLeg(graph: RoadGraph, from: RoutePos, place: Place, path?: EdgeId[]): Leg {
   const e0 = graph.edges[from.edge];
   const forward = from.toward === e0.b;
   if (from.edge === place.edge) {
@@ -236,6 +237,7 @@ export function routeLeg(graph: RoadGraph, from: RoutePos, place: Place): Leg {
     }
     const be = graph.edges[best];
     const next = graph.other(best, n);
+    path?.push(best);
     if (best === place.edge) {
       length += (n === be.a ? place.t : 1 - place.t) * be.length;
       return { length, junctions, end: { edge: best, t: place.t, toward: next } };

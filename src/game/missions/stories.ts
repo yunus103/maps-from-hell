@@ -419,6 +419,12 @@ export function storyArrival(order: ActiveOrder): CutsceneDef | null {
   return visitScene(order.offer, 'arrival') ?? specialScene(order.offer, 'arrival');
 }
 
+// A regular who sends from their own shop (Rıza): someone else opens the dropoff door.
+export function sentByShop(offer: OrderOffer): boolean {
+  const m = offer.mission;
+  return m?.kind === 'regular' && regularDef(m.regular).atShop;
+}
+
 // End-of-shift teaser: a waiting special first, else the next visit of the most advanced regular.
 const REGULAR_HINT: Record<RegularId, L10n> = {
   nermin: SPECIALS.torun.hint,
