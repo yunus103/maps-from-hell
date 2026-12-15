@@ -1,6 +1,6 @@
 import './ui.css';
 import type {
-  DeliveryResult, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavView, PackageKind, ShiftEvent, ShiftState, TellKind,
+  DeliveryResult, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, PackageKind, RoadGraph, ShiftEvent, ShiftState, TellKind,
 } from '../game/types';
 import { onLangChange, tx } from '../game/lang';
 import { S } from './strings';
@@ -9,6 +9,7 @@ import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
 import { SS } from './settingsPanel';
 import { createDestPointer } from './destPointer';
 import { createMoodMeter } from './moodMeter';
+import { createMinimap } from './minimap';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -106,7 +107,7 @@ const TURN_FB: Record<string, string> = {
   left: '↰', right: '↱', straight: '↑', uturn: '↶', arrive_left: '📍', arrive_right: '📍',
 };
 
-export function createHud(root: HTMLElement): Hud & { hit(points: number): void; receiptUntil(): number } {
+export function createHud(root: HTMLElement): Hud & { hit(points: number): void; receiptUntil(): number; setMinimapSource(graph: RoadGraph, info: () => NavMapInfo): void } {
   const hud = el('div', 'hud', root);
   const flash = el('div', 'hud-flash', hud);
 
@@ -207,6 +208,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   faceImg.onerror = () => faceImg.classList.add('missing');
   const moodMeter = createMoodMeter(screen);
   const destPointer = createDestPointer(hud);
+  const minimap = createMinimap(hud);
 
   // Subtitles, speed, hint, toasts
   const sub = el('div', 'hud-sub', hud);
@@ -472,6 +474,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
 
     setNum(speedVal, Math.round(v.speedKmh), String);
     destPointer.update(v.nav, (ph === 'driving' || ph === 'ftue') && !s.mods.hidePointer);
+    minimap.update(v.nav, ph === 'driving' && s.mods.minimap, s.mods.minimapFakes);
 
     if (ph === 'ftue') {
       if (!hintDone && (v.speedKmh > HINT_HIDE_KMH || performance.now() - ftueStart > HINT_MS)) hintDone = true;
@@ -853,5 +856,5 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   // Tap the receipt to skip it (the next menu is waiting on it).
   result.addEventListener('pointerdown', hideResult);
 
-  return { update, event, hit, receiptUntil: () => resultEnds };
+  return { update, event, hit, receiptUntil: () => resultEnds, setMinimapSource: minimap.setSource };
 }
