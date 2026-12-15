@@ -201,9 +201,16 @@ export const S = {
   rotate_body: { en: 'YOLDAŞ only navigates in landscape.', tr: 'YOLDAŞ sadece yatay ekranda yol tarif eder.' },
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
   gate_tap: { en: 'Tap to start', tr: 'Dokun ve başla' },
-  install_hint: {
-    en: 'Want fullscreen? Tap Share, then "Add to Home Screen" and play from the icon.',
-    tr: 'Tam ekran mı istiyorsun? Paylaş\'a dokun, "Ana Ekrana Ekle"yi seç, oyunu simgeden aç.',
+  install_title: { en: 'To play fullscreen', tr: 'Tam ekran için' },
+  install_step1: { en: '1. Tap the Share icon at the bottom.', tr: '1. Alttaki Paylaş simgesine dokun.' },
+  install_step2: {
+    en: '2. Choose "Add to Home Screen" and keep "Open as Web App" on. Then open the game from the icon.',
+    tr: '2. "Ana Ekrana Ekle"yi seç, "Web uygulaması olarak aç" açık kalsın. Oyunu simgeden aç.',
   },
-  install_hint_ok: { en: 'Got it', tr: 'Tamam' },
+  install_note: {
+    en: "The game on your home screen can't see your browser save, so it starts fresh.",
+    tr: 'Simgeden açılan oyun tarayıcıdaki kaydını görmez, sıfırdan başlar.',
+  },
+  install_ok: { en: 'OK', tr: 'Tamam' },
+  install_game: { en: 'Install game', tr: 'Oyunu yükle' },
 } satisfies Record<string, L10n>;

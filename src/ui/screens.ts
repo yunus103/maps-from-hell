@@ -14,6 +14,7 @@ import { career, rookieTimeMul } from '../game/progression';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { buildRankPanel } from './rankPanel';
+import { createTitleFullscreenButtons } from './fullscreen';
 
 const ICON = 'ui/icons/';
 // Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
@@ -134,6 +135,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     dailyButton(btns);
     const row = el('div', 'title-row', col);
     langToggle(row);
+    createTitleFullscreenButtons(row);
     const best = readRecord('mfh.best');
     const bestDrift = readRecord('mfh.bestDrift');
     const bests = el('div', 'best-chips', row); // the two records wrap together, never one by one

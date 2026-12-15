@@ -801,14 +801,43 @@ html.is-touch .corner.drive .cbtn-fs { order: -1; margin-right: 1.6em; }
 }
 .gate-ico { width: 1.8em; height: 1.8em; border-radius: 0.45em; border: 0.12em solid var(--ink); }
 @keyframes gate-pulse { 50% { transform: scale(1.06); } }
-.gate-hint {
-  display: flex; align-items: center; gap: 0.8em; max-width: min(34em, 90vw); padding: 0.5em 0.5em 0.5em 1em;
-  cursor: default; background: var(--paper); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
+
+/* title fullscreen/install: touch only for fullscreen (desktop keeps the corner button), install wherever offered */
+.fs-row { display: flex; gap: 0.5em; }
+.fs-btn {
+  pointer-events: auto; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 0.4em;
+  font: 900 1em var(--font); padding: 0.35em 0.8em 0.35em 0.6em;
+  color: var(--cream); background: transparent;
+  border: 0.15em solid var(--cream); border-radius: 0.6em;
 }
-.gate-hint-ok {
-  flex: none; min-height: 44px; padding: 0 1.1em; font: inherit; font-weight: 900; color: var(--ink); cursor: pointer;
-  background: var(--orange); border: var(--line); border-radius: 99px;
+.fs-btn svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.fs-btn:focus-visible, .install-ok:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.25em; }
+html:not(.is-touch) .fs-btn:not(.fs-install), .fs-install { display: none; }
+html.can-install .fs-install { display: inline-flex; background: var(--orange); color: var(--ink); border-color: var(--ink); padding-left: 0.8em; }
+html.is-touch .fs-btn { min-height: 44px; }
+html:not(.is-touch):not(.can-install) .fs-row { display: none; }
+
+/* iPhone add-to-home-screen steps: above the gate and rotate overlay, inside the safe areas */
+.install-back {
+  position: absolute; z-index: 30; inset: 0; display: grid; place-items: center;
+  padding: calc(env(safe-area-inset-top, 0px) + 1em) calc(var(--safe-r) + 1em) calc(var(--safe-b) + 1em) calc(var(--safe-l) + 1em);
+  pointer-events: auto; background: rgba(38, 34, 31, 0.7); touch-action: manipulation;
 }
+.install-panel {
+  display: flex; flex-direction: column; gap: 0.6em; width: min(26em, 100%); max-height: 100%; overflow: auto;
+  padding: 1.1em 1.2em 1.2em; color: var(--ink); background: var(--paper);
+  border: var(--line); border-radius: var(--radius); box-shadow: var(--drop); cursor: default;
+}
+.install-title { margin: 0; font-size: 1.35em; font-weight: 900; }
+.install-step { margin: 0; font-weight: 800; line-height: 1.3; }
+.install-note { margin: 0; font-size: 0.85em; opacity: 0.75; line-height: 1.3; }
+.install-ok {
+  align-self: flex-end; min-height: 44px; min-width: 6em; padding: 0 1.2em; margin-top: 0.3em;
+  font: inherit; font-weight: 900; color: var(--ink); cursor: pointer;
+  background: var(--orange); border: var(--line); border-radius: 99px; touch-action: manipulation;
+}
+@media (max-height: 500px) { .install-panel { font-size: 0.9em; gap: 0.45em; padding: 0.8em 1em 0.9em; } }
 
 /* touch: keyboard hints are noise, buttons get finger-sized */
 html.is-touch #ui .kbd, html.is-touch #ui .controls, html.is-touch .hud-hint { display: none; }
