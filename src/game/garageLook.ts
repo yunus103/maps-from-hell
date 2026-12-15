@@ -27,6 +27,8 @@ const STICKER: Record<string, { w: number; h: number }> = {
   'esuv.glb': { w: 0.7, h: 0.12 }, // tailgate under the light bar
   'muscle.glb': { w: 0.8, h: 0.14 }, // rear window
 };
+// Roof items are sized for a car roof; the moto's delivery-box lid needs them smaller or they hide the rider.
+const ROOF_SCALE: Record<string, number> = { 'moto.glb': 0.5 };
 const STICKER_PX_PER_M = 790;
 
 function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
@@ -197,7 +199,9 @@ export function dressModel(model: CarModel, v: VehicleDef): THREE.Object3D | nul
   setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size) : null);
 
   const roof = equippedCosmetic('roof');
-  setAttachment(model, 'roof', 'roof', roof ? ROOF[roof.id]() : null);
+  const roofItem = roof ? ROOF[roof.id]() : null;
+  roofItem?.scale.multiplyScalar(ROOF_SCALE[v.model ?? DEFAULT_MODEL] ?? 1);
+  setAttachment(model, 'roof', 'roof', roofItem);
   return charm;
 }
 

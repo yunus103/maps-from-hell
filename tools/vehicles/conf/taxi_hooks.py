@@ -84,7 +84,7 @@ def before_classify(body, px, **ctx):
     bm = bmesh.new()
     bm.from_mesh(body.data)
     drop_antenna(bm, (0.6, 1.3))
-    sign = split_off(bm, sign_faces(bm), "taxi_sign")
+    sign = split_off(bm, sign_faces(bm), "roof_sign")  # not "taxi_sign": carModel treats that name as a livery part and hides it
     strip = split_off(bm, strip_faces(bm, px), "taxi_strip")
     bm.to_mesh(body.data)
     bm.free()

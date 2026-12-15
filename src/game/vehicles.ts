@@ -285,7 +285,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     emoji: '💪',
     price: 10000,
     model: 'muscle.glb',
-    paint: '#1f1f24',
+    paint: '#c8471f', // burnt orange: black hid every body line
     camScale: 1,
     spec: {
       massScale: 1.2,
