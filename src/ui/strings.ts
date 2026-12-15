@@ -201,4 +201,9 @@ export const S = {
   rotate_body: { en: 'YOLDAŞ only navigates in landscape.', tr: 'YOLDAŞ sadece yatay ekranda yol tarif eder.' },
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
   gate_tap: { en: 'Tap to start', tr: 'Dokun ve başla' },
+  install_hint: {
+    en: 'Want fullscreen? Tap Share, then "Add to Home Screen" and play from the icon.',
+    tr: 'Tam ekran mı istiyorsun? Paylaş\'a dokun, "Ana Ekrana Ekle"yi seç, oyunu simgeden aç.',
+  },
+  install_hint_ok: { en: 'Got it', tr: 'Tamam' },
 } satisfies Record<string, L10n>;

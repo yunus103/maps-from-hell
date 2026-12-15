@@ -27,11 +27,17 @@ addEventListener('touchstart', () => root.classList.add('is-touch'), { once: tru
 addEventListener('contextmenu', (e) => {
   if (isTouch()) e.preventDefault();
 });
+// iOS ignores user-scalable=no: gesturestart (WebKit only) is the pinch, dblclick the double-tap zoom.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault());
 
 const portrait = matchMedia('(orientation: portrait)');
 
 export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (down: boolean) => void) {
   const pad = el('div', 'touch', ui);
+  // Pedals and steering run on pointer events only; cancelling touchend drops the synthetic click, and with it the
+  // double-tap zoom iOS still applies to a fast second tap on the gas.
+  pad.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
   const corner = el('div', 'corner', ui);
   const releases: (() => void)[] = [];
 
