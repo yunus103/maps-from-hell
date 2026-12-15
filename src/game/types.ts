@@ -300,6 +300,7 @@ export type NavEvent =
   | { type: 'lie'; kind: LieKind; node: NodeId } // a lie was told (node -1 for wrong door)
   | { type: 'wrongDoor' } // the car reached the wrong-door decoy; routing now goes to the real place
   | { type: 'insider'; node: NodeId } // a happy YOLDAŞ gave a guaranteed-true insider call
+  | { type: 'adPassed' } // Sponsored Route: the car drove past the sponsor (ad income)
   | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
 export interface Navigator {

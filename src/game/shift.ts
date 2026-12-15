@@ -48,6 +48,7 @@ const TWIST_SLACK = 8; // s added on top of a twist leg's time
 const SPONSOR_MIN_EXTRA = 20;
 const SPONSOR_MAX_EXTRA = 220;
 const SPONSOR_TIME_SHARE = 0.5;
+const SPONSOR_AD_PAY = 15; // ₺ for driving past the sponsor, × mods.adMul
 // YOLDAŞ Insurance: following a lie into a fake street is the joke, not the end of the order. The crash's package
 // damage (over a short window, the impact can span frames) is capped and can't ruin it; a package ruined later on
 // that order costs half the rating.
@@ -817,6 +818,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         case 'ignoreLie':
           break;
       }
+    } else if (e.type === 'adPassed') {
+      if (phase !== 'driving') return;
+      const ad = Math.round(SPONSOR_AD_PAY * state.mods.adMul);
+      adIncome += ad;
+      state.money += ad;
+      emit({ type: 'money', amount: ad, reason: 'ad' });
     } else if (e.type === 'lieExposed') {
       if (e.kind === 'door' && e.caught) payBounty(state.mods.doorBounty);
       if (phase === 'driving') discover('malfunction', e.kind === 'door' ? 'lie_wrong_door' : `lie_${e.kind}`);
