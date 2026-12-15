@@ -93,6 +93,8 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
       tune: {
         engineForce: 1.35, maxSpeed: 1.12, maxSteerDeg: 0.8, highSpeedSteer: 1.25, yawInertia: 1.6, frontGrip: 1.08,
         comHeight: 0.85, rollReduce: 1.8, boostForce: 1.2,
+        // A planted rear: with ESP off the short box otherwise spun out at 60 km/h on part throttle.
+        rearGrip: 1.15, powerOversteer: 0.4,
       },
       scale: { x: 0.39, y: 1, z: 0.465 },
     },
@@ -125,7 +127,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     spec: {
       massScale: 1.6,
       tune: {
-        engineForce: 0.78, maxSpeed: 0.78, yawInertia: 1.35, rearGrip: 1.15, handbrakeGrip: 1.5, driftAssist: 0.4,
+        engineForce: 0.78, maxSpeed: 0.78, yawInertia: 1.35, rearGrip: 1.15, handbrakeGrip: 1.2, driftAssist: 0.4,
         powerOversteer: 0.3, highSpeedStability: 2, comHeight: 1.25, maxSteerDeg: 0.92,
       },
       scale: { x: 1.1, y: 1.35, z: 1.08 }, // van.glb body 2.04 × 4.9 m, wheelbase 3.0 m
@@ -158,7 +160,10 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     camScale: 1.05,
     spec: {
       massScale: 1.25,
-      tune: { engineForce: 0.95, maxSpeed: 0.92, comHeight: 1.15, rollReduce: 0.8, driftAssist: 0.7, yawInertia: 1.15 },
+      tune: {
+        engineForce: 0.95, maxSpeed: 0.92, comHeight: 1.15, rollReduce: 0.8, driftAssist: 0.7, yawInertia: 1.15, springK: 0.8,
+        damperC: 0.85,
+      },
       scale: { x: 1.02, y: 1.15, z: 0.96 },
     },
     damageMul: 1,
@@ -189,7 +194,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     camScale: 1,
     spec: {
       massScale: 1,
-      tune: { engineForce: 1.1, maxSpeed: 1.05, maxSteerDeg: 1.05 },
+      tune: { engineForce: 1.1, maxSpeed: 1.05, maxSteerDeg: 1.05, yawInertia: 0.9, frontGrip: 1.05 },
       scale: { x: 1, y: 1, z: 1 },
     },
     damageMul: 1,
@@ -221,7 +226,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     spec: {
       massScale: 0.85,
       tune: {
-        engineForce: 1.3, maxSpeed: 1.12, frontGrip: 1.15, rearGrip: 1.1, boostForce: 1.35, yawInertia: 0.9, driftAssist: 0.8,
+        engineForce: 1.3, maxSpeed: 1.12, frontGrip: 1.15, rearGrip: 1.1, boostForce: 1.35, yawInertia: 0.9, driftAssist: 1, driftGripLift: 1.2,
       },
       scale: { x: 0.93, y: 0.83, z: 0.84 },
     },
@@ -284,7 +289,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     camScale: 1,
     spec: {
       massScale: 1.2,
-      tune: { engineForce: 1.55, maxSpeed: 1.3, rearGrip: 0.92, powerOversteer: 1.3, driftAssist: 0.9, boostForce: 1.2, yawInertia: 1.05 },
+      tune: { engineForce: 1.55, maxSpeed: 1.3, rearGrip: 0.92, powerOversteer: 1.3, driftAssist: 1.1, boostForce: 1.2, yawInertia: 1.05 },
       scale: { x: 1, y: 0.85, z: 1.07 },
     },
     damageMul: 1,
