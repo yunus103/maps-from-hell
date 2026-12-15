@@ -426,7 +426,11 @@ KEEP_OUT = [
     [(386, 128), (480, 150), (480, 340), (372, 340), (372, 252), (378, 190)],
     # [3] open stone waterfront from the saat kulesi to past Dolmabahçe Camii: no houses, the sea right behind
     [(-392, -265), (-361, -207), (-318, -160), (-296, -170), (-300, -215), (-318, -236), (-352, -300), (-380, -330)],
+    # [4] the iskele root: open waterfront beside the square (two houses stood on both sides of the pier walk)
+    [(48, -62), (66, -54), (90, -50), (95, -62), (86, -72), (62, -80), (46, -86)],
 ]
+# Road -> pier head sight lines (Hayrettin İskelesi Sk, Cezayir Cd): no trees within 6 m (dress_besiktas)
+ISKELE_VIEWS = [((34, -37), (82, -112)), ((98, 6), (82, -112))]
 
 # Districts (Blender XY): edges take the district of their midpoint (first match in this order); mahalle last and
 # catches the rest.

@@ -499,8 +499,10 @@ def build_courtyards(blocks, in_corridor=lambda pts: False):
                            1.0)
                     continue
                 g.face(pts, "stone", None, (0, 3), 0.95)
+                # in a cleared block (KEEP_OUT: stadium forecourt) the hedge read as a black band: stone coping
+                bare = any(LG.point_in_poly(m, k) for k in getattr(LG, "KEEP_OUT", []))
                 g.face([(p[0], p[1], p[2] + ch + 1.0), (q[0], q[1], q[2] + ch + 1.0), (q[0], q[1], q[2] + ch + 1.9),
-                        (p[0], p[1], p[2] + ch + 1.9)], "plant_dark", None, (0, 3), 0.9)
+                        (p[0], p[1], p[2] + ch + 1.9)], "stone_light" if bare else "plant_dark", None, (0, 3), 0.9)
     return g
 
 

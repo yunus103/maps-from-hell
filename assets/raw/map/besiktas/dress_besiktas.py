@@ -126,6 +126,11 @@ SOLID_LOOSE = ("drum", "crate", "pallet", "barrel", "tire", "tyre", "sack", "cyl
                "elecbox", "dumpster")
 
 
+def in_sightline(p, w=6.0):
+    """Within w m of a sight line from a road to the iskele (L.ISKELE_VIEWS): trees there hid the terminal."""
+    return any(G.dist_to_polyline(p, list(s)) < w for s in getattr(L, "ISKELE_VIEWS", ()))
+
+
 def road_clear(self):
     import json
     import os
@@ -135,6 +140,9 @@ def road_clear(self):
     keep, n = [], 0
     for rec in self.inst:
         nm, loc = rec[0], rec[1]
+        if "tree" in nm.lower() and in_sightline(loc[:2]):
+            n += 1
+            continue
         if rec[6] is None and (any(w in nm.lower() for w in SOLID_LOOSE) or man.get(nm, {}).get("cat", "").endswith("_prop")):
             r = rad.get(nm, 0.5) * max(rec[3][0], rec[3][1])
             bad = False

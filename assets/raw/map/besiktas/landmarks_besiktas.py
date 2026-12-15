@@ -522,6 +522,28 @@ def calm_roof(me):
     me.normals_split_custom_set(nrm)
 
 
+def whiten(me, yaw, k=0.45, lum_min=0.35):
+    """The membrane read dark grey-brown from the road (owner photos: bright white). Lift the light texels toward
+    white, c' = 1 - (1 - c) * k; the dark BEŞİKTAŞ letters and the red crest stay below lum_min and keep contrast.
+    The roof's outward flank (what the road sees; no lettering there) is mostly dark texels in the scan: lift those
+    too, except the red ones: the outer band of the upper faces (by position: the scan's normals are unreliable),
+    not the stands inside the bowl. Mesh origin = stadium centre, mesh already turned by yaw."""
+    col = me.color_attributes["Col"].data
+    zs = [v.co.z for v in me.vertices]
+    top = min(zs) + 0.55 * (max(zs) - min(zs))
+    flank = set()
+    for f in me.polygons:
+        c, n = f.center, f.normal
+        lx, ly = c.x * math.cos(yaw) + c.y * math.sin(yaw), -c.x * math.sin(yaw) + c.y * math.cos(yaw)
+        if c.z > top and n.z <= 0.2 and math.hypot(lx / 57.5, ly / 47.5) > 0.72:
+            flank.update(f.loop_indices)
+    for i, c in enumerate(col):
+        r, g_, b, a = c.color
+        red = r > 1.6 * g_ and r > 0.25
+        if 0.2126 * r + 0.7152 * g_ + 0.0722 * b > lum_min or (i in flank and not red):
+            c.color = (1 - (1 - r) * k, 1 - (1 - g_) * k, 1 - (1 - b) * k, a)
+
+
 def stadium(T):
     (cx, cy), z0 = DB.STADIUM_C, DB.STADIUM_Z
     yaw = math.radians(getattr(DB, "STADIUM_YAW", 0.0))
@@ -529,6 +551,7 @@ def stadium(T):
     outline = stadium_outline(st.data)   # before place(): local frame
     place(st, "stadium", (cx, cy, z0 - 0.4), yaw, [(0, 0, 25), (50, 0, 18), (0, 42, 18)])
     calm_roof(st.data)
+    whiten(st.data, yaw)
     AT["stadium"] = (cx, cy, z0)
     ca, sa = math.cos(yaw), math.sin(yaw)
     Wd = lambda lx, ly: (cx + lx * ca - ly * sa, cy + lx * sa + ly * ca)
@@ -767,6 +790,8 @@ def palace(T):
     poly = L.KEEP_OUT[1]
     for q in DB.grid_pts(poly, 9.0, rng, 3.0):
         if LG.in_water(q) or LG.dist_to_polyline(q, LG.COAST) < 14 or LG.dist_to_polyline(q, line) < 7:
+            continue
+        if DB.in_sightline(q):
             continue
         if LG.point_in_poly(q, palace_poly) or LG.dist_to_polyline(q, palace_poly + palace_poly[:1]) < 6:
             continue

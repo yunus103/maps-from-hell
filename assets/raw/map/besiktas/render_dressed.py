@@ -29,10 +29,13 @@ VIEWS = [
     ("overview", (300, -450, 300), (-40, 20, 0), 50),
     ("kartal", (44, -18, 2.6), (36, 4, 4.5), 60),
     ("iskele", (40, -22, 2.8), (78, -93, 6), 60),
+    ("iskele_road", (36, -40, 1.8), (82, -112, 6), 60),   # from Hayrettin İskelesi Sk
+    ("iskele_cezayir", (97, 2, 1.8), (82, -112, 6), 60),
     ("barbaros", (148, 92, 2.4), (148, 6, 5.0), 55),
     ("barbaros_axis", (151, 190, 3.0), (148, 0, 3.0), 55),
     ("stadium", (-334, -74, 2.2), (-388, -115, 22), 95),
     ("stadium_shore", (-322, -172, 2.0), (-388, -115, 14), 75),   # from Meclis-i Mebusan Cd: the stadium free behind its forecourt
+    ("stadium_base", (-322, -170, 1.6), (-360, -140, 4), 45),
     ("dolmabahce", (-330, -182, 2.8), (-354, -258, 9), 62),
     ("mosque", (-383, -245, 1.8), (-354, -258, 9), 74),   # from the shore road: the sea should sit right behind it
     ("saat_kulesi", (-288, -170, 1.7), (-313.5, -203, 12.0), 62),
