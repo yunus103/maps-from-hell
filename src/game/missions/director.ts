@@ -8,7 +8,7 @@ import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from 
 import { career, careerShifts } from '../progression';
 import { anchorOfPlace } from '../../world/tiles/anchors';
 import * as stories from './stories';
-import { lockedCard, vehicleJobOffer } from './vehicleJobs';
+import { jobLines, jobMods, jobRule, jobWaypoints, lockedCard, vehicleJobOffer, type Waypoint } from './vehicleJobs';
 
 // Twists: about one or two per shift.
 const TWIST_CHANCE = 0.3;
@@ -25,6 +25,19 @@ const HONK_RADIUS = 15; // m from the door: a honk the customer hears
 const COME_DOWN = 2; // s from the first honk until the customer is at the car
 const HONK_MAX = 3; // honks at the door before a neighbour shouts
 const SHOUT_RATING = 0.1;
+// Vehicle-job rules
+const VIA_RADIUS = 30; // m: passing this close to a signature spot counts
+const DEADLINE_AT = 1; // × expected time: a deadline job is cancelled here
+const QUICK_AT = 0.7; // × expected time: timeAttack bonus when delivered before this
+const QUICK_BONUS = 0.5; // × tipMax
+const QUIET_COST = 0.15; // × tipMax per honk / hard hit while carrying
+const QUIET_MIN = 3; // ₺
+const QUIET_HIT = 5; // m/s impact
+const QUIET_HIT_GAP = 1.5; // s between two charged hits
+const SHOW_RADIUS = 60; // m from the dropoff: banked drift here pays
+const SHOW_PER_1000 = 6; // ₺ per 1000 banked drift points (show), capped at tipMax per order
+const OLD_DAYS_PER_1000 = 3; // eski_gunler: the grandpa pays for drift anywhere on the ride
+const COMFORT_MUL = 2; // dogum: passenger comfort loss
 
 const BREAD_SHOPS = new Set(['bakery', 'grocer']);
 const KAPICI_LABEL: L10n = { en: 'Doorman Recep', tr: 'Kapıcı Recep Efendi' };
@@ -63,6 +76,7 @@ export interface DirectorHost {
   inZone(car: CarSample, place: Place): boolean;
   emit(e: ShiftEvent): void;
   lowerRating(points: number): void;
+  adjustTip(delta: number): void; // ₺ on the active order's tip, shown as a float
 }
 
 // The current order's twist details and one-shot flags.
@@ -78,10 +92,16 @@ interface Plan {
   comeDown: number; // s until the customer is down; < 0 = not called yet
   shouted: boolean;
   arrivalAsked: boolean;
+  arrivalScene: boolean; // storyArrival played a cutscene: no generic door moment
+  waypoints: Waypoint[]; // vehicle job: extra doors / signature spots still ahead of the final door
+  health: number; // packageHealth last frame (dogum doubles the loss)
+  hitGap: number; // s until a quiet job charges another hit
+  showPaid: number; // ₺ of drift bonus paid on this order
 }
 
 const newPlan = (offerId: number): Plan => ({
   offerId, stopExtra: 0, basket: 0, basketShown: false, honks: 0, comeDown: -1, shouted: false, arrivalAsked: false,
+  arrivalScene: false, waypoints: [], health: 100, hitGap: 0, showPaid: 0,
 });
 
 const doorAnchorOf = (p: Place) => {
@@ -183,6 +203,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function rollTwist(offer: OrderOffer, rnd: () => number): OrderTwist | undefined {
     ordersStarted++;
     plan = newPlan(offer.id);
+    plan.waypoints = jobWaypoints(offer);
     if (offer.mission) {
       if (offer.twist && feasible(offer, offer.twist)) {
         twists++;
@@ -209,12 +230,24 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function onAccept(offer: OrderOffer) {
     if (offer.mission?.kind === 'regular') host.voice.say('re_regular');
     else if (offer.mission?.kind === 'special') host.voice.say('re_special');
+    const phone = jobLines(offer).phone;
+    if (phone) host.voice.sayText(phone, { speaker: host.customerSpeaker(offer), critical: true, valid: () => host.current()?.offer.id === offer.id });
   }
+
+  // A cancelled story order counts as done for this shift: it does not come back on the next board.
+  function onCancelled(offer: OrderOffer) {
+    if (offer.mission?.kind === 'regular') regularDone = true;
+    else if (offer.mission?.kind === 'special') specialDone = true;
+  }
+
+  const waypointKind = (w: Waypoint): TargetKind => (w.kind === 'door' ? 'dropoff' : 'pickup');
 
   // The customer's call for the S6 twists comes as the package is picked up.
   function onPickedUp(order: ActiveOrder) {
     const p = planOf(order);
     const t = order.offer.twist;
+    if (p) p.health = order.packageHealth;
+    if (p?.waypoints.length) host.setTarget(p.waypoints[0].place, waypointKind(p.waypoints[0]));
     if (!p || order.twistDone || (t !== 'kapici' && t !== 'ekmek' && t !== 'sepet' && t !== 'korna')) return;
     order.twistDone = true;
     const valid = () => host.current() === order;
@@ -236,20 +269,62 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     else if (t === 'korna') call('korna', 're_korna');
   }
 
-  // Every frame of the dropoff leg (not FTUE): the bread stop.
-  function tick(order: ActiveOrder, car: CarSample) {
+  // Every frame of the dropoff leg (not FTUE): the bread stop, job waypoints, quiet hits, double comfort loss.
+  function tick(order: ActiveOrder, car: CarSample, dt = 0) {
     const p = planOf(order);
-    if (!p?.stop || order.phase !== 'toDropoff' || !host.inZone(car, p.stop)) return;
+    if (!p || order.phase !== 'toDropoff') return;
+    jobTick(order, p, car, dt);
+    if (!p.stop || !host.inZone(car, p.stop)) return;
     order.offer = { ...order.offer, baseFare: order.offer.baseFare + Math.round(distanceFare(p.stopExtra)) };
     p.stop = undefined;
     host.setTarget(order.offer.dropoff, 'dropoff');
+  }
+
+  function jobTick(order: ActiveOrder, p: Plan, car: CarSample, dt: number) {
+    const rule = jobRule(order.offer);
+    const w = p.waypoints[0];
+    if (w && (w.kind === 'via' ? Math.hypot(car.x - w.place.x, car.z - w.place.z) < VIA_RADIUS : host.inZone(car, w.place))) {
+      p.waypoints.shift();
+      if (w.kind === 'door') host.emit({ type: 'door', moment: { ...customerMoment(order.offer, null), anchor: anchorOfPlace(w.place.id)?.id ?? null } });
+      const next = p.waypoints[0];
+      host.setTarget(next ? next.place : order.offer.dropoff, next ? waypointKind(next) : 'dropoff');
+    }
+    if (order.offer.mission?.kind === 'vehicle' && order.offer.mission.job === 'dogum' && order.packageHealth < p.health) {
+      order.packageHealth = Math.max(0, order.packageHealth - (COMFORT_MUL - 1) * (p.health - order.packageHealth));
+    }
+    p.health = order.packageHealth;
+    p.hitGap -= dt;
+    if (rule.kind === 'quiet' && car.impact >= QUIET_HIT && p.hitGap <= 0) {
+      p.hitGap = QUIET_HIT_GAP;
+      quietCost(order);
+    }
+  }
+
+  const quietCost = (order: ActiveOrder) => host.adjustTip(-Math.max(QUIET_MIN, Math.round(QUIET_COST * order.offer.tipMax)));
+
+  // A deadline job is cancelled at its expected time instead of the usual 2.5 ×.
+  const deadlinePassed = (order: ActiveOrder): boolean =>
+    jobRule(order.offer).kind === 'deadline' && order.elapsed >= DEADLINE_AT * order.offer.expectedTime;
+
+  // Banked drift (shift.addDrift): show jobs pay for drift near the dropoff, the old-days grandpa for any drift aboard.
+  function onDrift(order: ActiveOrder | null, points: number, x: number, z: number) {
+    const p = order && planOf(order);
+    if (!order || !p || order.phase !== 'toDropoff') return;
+    const d = order.offer.dropoff;
+    const oldDays = order.offer.mission?.kind === 'vehicle' && order.offer.mission.job === 'eski_gunler';
+    const show = jobRule(order.offer).kind === 'show' && Math.hypot(x - d.x, z - d.z) <= SHOW_RADIUS;
+    if (!oldDays && !show) return;
+    const pay = Math.min(order.offer.tipMax - p.showPaid, Math.round((points / 1000) * (show ? SHOW_PER_1000 : OLD_DAYS_PER_1000)));
+    if (pay <= 0) return;
+    p.showPaid += pay;
+    host.adjustTip(pay);
   }
 
   // In the dropoff zone: true while the twist holds the delivery (bread not bought, basket coming down, no honk yet).
   function holdAtDoor(order: ActiveOrder, car: CarSample, dt: number): boolean {
     const p = planOf(order);
     if (!p) return false;
-    if (p.stop) return true;
+    if (p.stop || p.waypoints.length) return true;
     if (order.offer.twist === 'sepet') {
       if (!p.basketShown) {
         p.basketShown = true;
@@ -263,12 +338,16 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       p.comeDown -= dt;
       return p.comeDown > 0;
     }
+    if (jobRule(order.offer).kind === 'timeAttack' && order.elapsed < QUICK_AT * order.offer.expectedTime) {
+      host.adjustTip(Math.round(QUICK_BONUS * order.offer.tipMax));
+    }
     return false;
   }
 
   function honk(order: ActiveOrder, x: number, z: number) {
     const p = planOf(order);
     const d = order.offer.dropoff;
+    if (p && order.phase === 'toDropoff' && jobRule(order.offer).kind === 'quiet') quietCost(order);
     if (!p || order.offer.twist !== 'korna' || order.phase !== 'toDropoff' || Math.hypot(x - d.x, z - d.z) > HONK_RADIUS) return;
     p.honks++;
     if (p.comeDown < 0) p.comeDown = COME_DOWN;
@@ -297,6 +376,9 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (offer.package === 'passenger') return null;
     const p = planOf(order);
     if (offer.twist === 'sepet' && p?.basketShown) return null;
+    if (p?.arrivalScene) return null;
+    const jobDoor = jobLines(offer).door;
+    if (jobDoor && !result.ruined && result.stars >= 3) return customerMoment(offer, jobDoor);
     if (offer.twist === 'kapici' && p) {
       const anchor = anchorOfPlace(offer.dropoff.id)?.id ?? null;
       if (p.neighbour) {
@@ -309,6 +391,12 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   function onDelivered(offer: OrderOffer, result: DeliveryResult) {
     const kind = offer.mission?.kind;
+    // Passengers have no door moment: a job rider says their door line as they get out.
+    const rideDoor = offer.package === 'passenger' && result.stars >= 3 ? jobLines(offer).door : undefined;
+    if (rideDoor && offer.customer) {
+      const female = customerSpeakerOf(offer.customer) === 'customer_f';
+      host.voice.sayText(rideDoor, { speaker: { kind: 'customer', label: offer.customer, pitch: 1, rate: 1.1, voiceRank: female ? 2 : 1 }, critical: true });
+    }
     if (kind !== 'regular' && kind !== 'special') return;
     if (kind === 'regular') regularDone = true;
     else specialDone = true;
@@ -319,7 +407,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function withOrderMods(mods: ShiftModifiers, offer: OrderOffer | undefined): ShiftModifiers {
     if (!offer?.mission) return mods;
     const out: Record<string, number | boolean> = { ...mods };
-    for (const [k, v] of Object.entries(stories.storyMods(offer))) {
+    for (const [k, v] of Object.entries({ ...stories.storyMods(offer), ...jobMods(offer) })) {
       out[k] = typeof v === 'number' ? (out[k] as number) * v : Boolean(out[k]) || Boolean(v);
     }
     return out as unknown as ShiftModifiers;
@@ -332,7 +420,9 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     const p = planOf(order);
     if (!p || p.arrivalAsked) return null;
     p.arrivalAsked = true;
-    return stories.storyArrival(order);
+    const scene = stories.storyArrival(order);
+    p.arrivalScene = !!scene;
+    return scene;
   }
 
   function cutsceneRequest(scene: CutsceneDef, offer: OrderOffer): CutsceneRequest {
@@ -342,7 +432,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   }
 
   return {
-    resetShift, board, rollTwist, onAccept, onPickedUp, tick, holdAtDoor, honk, doorMoment, onDelivered, withOrderMods,
+    resetShift, board, rollTwist, onAccept, onCancelled, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
+    withOrderMods,
     acceptScene, pickupScene, arrivalScene, cutsceneRequest, hint: stories.nextHint,
   };
 }

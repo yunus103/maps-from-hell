@@ -214,7 +214,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   const here = () => carPos(graph, carX, carZ, carHeading);
 
   const missions = createMissionDirector(graph, () => rnd(), {
-    voice, customerSpeaker, setTarget, inZone, emit,
+    voice, customerSpeaker, setTarget, inZone, emit, adjustTip,
     current: () => state.order,
     lowerRating: (points) => {
       state.rating = Math.max(0, state.rating - points);
@@ -540,6 +540,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function cancelOrder() {
+    if (state.order) missions.onCancelled(state.order.offer);
     cancelled++;
     voice.flush(); // chatter and calls about this order are moot now
     voice.say('re_cancel');
@@ -592,9 +593,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         lateSaid = true;
         if (!state.mods.phoneDead) voice.say('re_late', { valid: () => state.order === order });
       }
-      if (shouldCancel(order)) return cancelOrder();
+      if (shouldCancel(order) || missions.deadlinePassed(order)) return cancelOrder();
       if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY) exTwist(order);
-      missions.tick(order, car);
+      missions.tick(order, car, dt);
     }
 
     if (order.phase === 'toPickup') {
@@ -926,6 +927,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (state.phase !== 'driving' || points <= 0) return;
     driftScore += points;
     bestChain = Math.max(bestChain, chain);
+    missions.onDrift(state.order, points, carX, carZ);
     const cash = Math.round((points / 1000) * DRIFT_CASH_PER_1000 * state.mods.driftCashMul);
     if (cash <= 0) return;
     driftCash += cash;

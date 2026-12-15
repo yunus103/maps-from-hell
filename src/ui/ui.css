@@ -505,6 +505,20 @@
 .badge-urgent { background: #ffd9a0; }
 .badge-heavy { background: #d9cbb0; }
 .badge-passenger { background: #9fd6cd; }
+.badge-regular { background: #e7dcf5; }
+.badge-face { border-radius: 50%; }
+.badge-special { background: var(--gold); box-shadow: 0 0 0 0.12em var(--orange-hi) inset; }
+.badge-job { background: #cfe3f7; text-transform: none; }
+/* locked vehicle-job teaser: a greyed strip under the tickets, not a card you can pick */
+.ticket-locked {
+  display: flex; align-items: center; gap: 0.6em; max-width: 100%; padding: 0.45em 1em;
+  background: var(--paper); border: 0.14em dashed var(--ink); border-radius: 0.8em;
+  color: var(--ink); opacity: 0.6; filter: grayscale(1); pointer-events: none; font-weight: 900;
+}
+.locked-ico { font-size: 1.5em; }
+.locked-name, .locked-need { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.locked-need { opacity: 0.8; }
+.slip-hint { margin: 0.4em 0 0; font-weight: 900; text-align: center; color: var(--orange-lo); }
 .ticket-art { display: grid; place-items: center; height: 7em; }
 .ticket-img { width: 7em; height: 7em; object-fit: contain; }
 .ticket-img.fb { width: auto; height: auto; font-size: 4.5em; }
@@ -941,6 +955,9 @@ html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="d
 
   .ticket-cust { font-size: 11px; margin-top: -0.1em; }
   .ticket-note { display: none; } /* no room on a phone; customer name stays */
+  .ticket-locked { padding: 0.2em 0.8em; font-size: 11px; gap: 0.5em; }
+  .locked-ico { font-size: 1.3em; }
+  .slip-hint { font-size: 11px; margin-top: 0.2em; }
 
   /* continue: info on the left, the two big buttons on the right, between the thumbs */
   .screen.scr-continue { padding-bottom: 2.2em; } /* clear of the docked subtitle */
