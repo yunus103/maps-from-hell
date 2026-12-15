@@ -29,6 +29,8 @@ export interface MapData {
     speed: SpeedClass;
     district: DistrictId;
     ramp?: true;
+    name?: string; // Turkish street name as on the blue plate ("Barbaros Bulvarı"); unnamed lanes get no plate
+    mahalle?: string; // neighbourhood line on the plate ("Sinanpaşa Mah.")
   }[];
   places: {
     edge: number;
@@ -46,4 +48,23 @@ export interface MapData {
   ftue: { spawn: Spawn; pickup: number; dropoff: number; lieNode: number; lieExit: number }; // place / node / edge indices
   districts: { id: DistrictId; name: L10n; poly: [number, number][] }[]; // XZ outlines
   water: { y: number; poly: [number, number][] }[]; // sea surfaces: falling in counts as the quay trap
+  // Authored signs (streetSigns.ts). Blue street-name plates are not listed: they are generated at junctions from
+  // edges[].name. Optional so maps without signage still load.
+  signs?: MapSign[];
+  // Signature spots, for later mission/NPC placement (centre and rough footprint radius, game coords).
+  landmarks?: { id: string; name: L10n; x: number; z: number; r: number }[];
+}
+
+// One authored sign. Blender: empty S_<n> in GRAPH (props kind, lines "a|b", arrows "left|up", mount, span);
+// position = foot of the post / wall anchor / gantry centre on the ground; heading = local +Y = the way the face looks.
+export interface MapSign {
+  kind: 'direction' | 'landmark' | 'district';
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  lines: string[]; // one destination per line, Turkish
+  arrows?: ('up' | 'left' | 'right' | 'down' | 'none')[]; // per line, direction signs only
+  mount: 'post' | 'gantry'; // gantry spans the carriageway (span m wide), post stands on the sidewalk
+  span?: number;
 }
