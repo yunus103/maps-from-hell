@@ -14,5 +14,5 @@
     { "spot": "mosque", "file": "camii_foto_318d616d.glb", "task": "318d616d-20d5-416e-8f1f-2c5cb234848b", "source": "image (Wikimedia Commons: File:Dolmabahçe 2013-03-20b.jpg, 1280 px thumb, cropped to the mosque)", "mode": "single image, HD Model, H3.5 Preview, default settings, Private", "credits": 60, "status": "use", "size_m": { "height": 40 }, "marker": "LM_mosque", "notes": "S3b: Dolmabahçe Camii, both minarets, lead dome, side annex; first try accepted" },
     { "spot": "saat_kulesi", "file": "saatkulesi_2aeff3c6.glb", "task": "2aeff3c6-0310-4e9e-ae24-82c4e47822fe", "source": "text", "status": "use", "size_m": { "height": 27 }, "marker": "LM_palace", "notes": "Dolmabahçe clock tower near the palace wall on the coast road" }
   ],
-  "credits": { "approved_cap": 650, "spent": 600 }
+  "credits": { "approved_cap": 650, "spent": 600, "s3b": { "cap": 420, "balance_before": 3090, "balance_after": 2970, "spent": 120, "jobs": { "stadium b6aafffe": 60, "mosque 318d616d": 60 } } }
 }
