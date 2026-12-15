@@ -88,7 +88,7 @@ def cut_collection(coll):
     """{key: [(src object, bmesh piece face indices)]} plus per-object cut data and accounting."""
     per_tile, cuts, stats = {}, {}, {"src_tris": 0, "cut_tris": 0}
     for o in sorted((o for o in bpy.data.collections[coll].all_objects if o.type == "MESH"), key=lambda o: o.name):
-        if o.name in BASE:
+        if o.name in BASE or not o.data.vertices:   # e.g. city_islands on a map without roundabouts
             continue
         me = o.data
         me.calc_loop_triangles()

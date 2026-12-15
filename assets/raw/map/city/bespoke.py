@@ -165,6 +165,8 @@ def build_roads(city, in_trap=lambda p: False):
         road_details(g, e, t, in_trap)
         if e.quay:
             tram_strip(g, e)
+        if getattr(e, "median", 0):
+            median(g, e)
     for n in range(len(city.nodes)):
         tiles = [road_tile(e) for e in city.inc[n]]
         asph = [t for t in tiles if t.startswith("asphalt")]
@@ -338,7 +340,7 @@ def markings(g, e):
     a, b = e.ra + 6.5, e.L - e.rb - 6.5
     if b - a < 6:
         return
-    if not e.one_way and not e.quay:   # the quay avenue has the tram strip down its middle
+    if not e.one_way and not e.quay and not getattr(e, "median", 0):   # quay avenue: tram strip; Barbaros: median
         s = a
         while s < b - 3:
             _paint(g, e, s, min(s + 3.0, b), -0.08, 0.08)
@@ -351,6 +353,53 @@ def markings(g, e):
         while x < e.h - 0.6:
             _paint(g, e, s0, s0 + 3.2, x, x + 0.5)
             x += 1.0
+
+
+MEDIAN_H = 0.18
+
+
+def median_spans(e, step=2.5):
+    """(s0, s1) pieces of a divided road's central strip, kept 3 m short of both junction discs."""
+    a, b = e.ra + 3.0, e.L - e.rb - 3.0
+    if b - a < 4:
+        return []
+    n = max(1, math.ceil((b - a) / step))
+    return [(a + (b - a) * k / n, a + (b - a) * (k + 1) / n) for k in range(n)]
+
+
+def median(g, e):
+    """Barbaros' central strip: a low kerbed hedge bed down the middle, following the road's slope."""
+    w = e.median / 2
+    P = lambda s, l, dz: (lambda p, nl: (p[0] + nl[0] * l, p[1] + nl[1] * l, e.z(s) + dz))(e.pos(s), LG.left(e.tan(s)))
+    spans = median_spans(e)
+    for s0, s1 in spans:
+        for l in (-w, w):   # kerb faces
+            q = [P(s0, l, -0.05), P(s1, l, -0.05), P(s1, l, MEDIAN_H), P(s0, l, MEDIAN_H)]
+            g.face(q if l > 0 else q[::-1], "stone", None, (-0.2, 0.4), 0.9)
+        flat_face(g, [P(s0, -w, MEDIAN_H), P(s1, -w, MEDIAN_H), P(s1, -w + 0.25, MEDIAN_H), P(s0, -w + 0.25, MEDIAN_H)],
+                  "stone_light", 0.97)
+        flat_face(g, [P(s0, w - 0.25, MEDIAN_H), P(s1, w - 0.25, MEDIAN_H), P(s1, w, MEDIAN_H), P(s0, w, MEDIAN_H)],
+                  "stone_light", 0.97)
+        flat_face(g, [P(s0, -w + 0.25, MEDIAN_H + 0.02), P(s1, -w + 0.25, MEDIAN_H + 0.02),
+                      P(s1, w - 0.25, MEDIAN_H + 0.02), P(s0, w - 0.25, MEDIAN_H + 0.02)], "plant", 0.95)
+    if spans:
+        for s_, l0, l1 in ((spans[0][0], w, -w), (spans[-1][1], -w, w)):   # nose caps
+            g.face([P(s_, l0, -0.05), P(s_, l1, -0.05), P(s_, l1, MEDIAN_H), P(s_, l0, MEDIAN_H)], "stone", None,
+                   (-0.2, 0.4), 0.9)
+
+
+def median_col(e):
+    """Collision prisms (poly2d, zb, zt) for the strip, 1 m tall: no cutting across Barbaros mid-block."""
+    w = e.median / 2
+    out = []
+    for s0, s1 in median_spans(e, 5.0):
+        q = []
+        for s, l in ((s0, -w), (s1, -w), (s1, w), (s0, w)):
+            p, nl = e.pos(s), LG.left(e.tan(s))
+            q.append((p[0] + nl[0] * l, p[1] + nl[1] * l))
+        z = min(e.z(s0), e.z(s1))
+        out.append((q, z - 0.5, max(e.z(s0), e.z(s1)) + 1.0))
+    return out
 
 
 def build_islands(islands):

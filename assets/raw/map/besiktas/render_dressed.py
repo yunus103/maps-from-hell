@@ -20,41 +20,29 @@ import render_city  # noqa: E402
 import render_v8  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = os.path.join(HERE, "..", "review", "besiktas")
+OUT = os.path.join(HERE, "..", "review", "besiktas", "s3b")
 SUFFIX = os.environ.get("REVIEW_SUFFIX", "")
 WATER_Z = -1.2
 VIEWS = [
-    ("top", (-30, 40, 800), (-30, 40, 0), -880),
-    ("overview", (330, -470, 300), (-40, 20, 0), 50),
-    ("kartal", (6, -82, 2.6), (10, -40, 4.5), 60),
-    ("iskele", (22, -124, 2.8), (58, -205, 6), 60),
-    ("barbaros", (39, -144, 2.4), (54, -118, 5.5), 60),
-    ("stadium", (-282, -88, 3.0), (-372, -122, 12), 62),
-    ("dolmabahce", (-140, -146, 2.8), (-215, -180, 9), 62),
-    ("sinanpasa", (88, -64, 2.6), (103, -27, 9), 62),
-    ("akaretler", (-150, -84, 2.4), (-100, -80, 6), 62),
-    ("yildiz", (262, 160, 1.8), (300, 178, 4.0), 62),
-    ("carsi", (9, 10, 2.4), (3, 50, 3.0), 66),
-    ("covered", (-4, 54, 2.4), (40, 48, 3.0), 66),
-    ("mahalle", (10, 140, 2.6), (24, 200, 3.0), 62),
-    ("coast", (70, -66, 2.8), (182, -24, 3.0), 62),
-    ("abbasaga", (22, 152, 2.6), (44, 175, 2.0), 62),
-    ("works", (-268, -200, 2.6), (-318, -222, 1.5), 62),
-    ("oblique_carsi", (120, -120, 70), (0, 40, 0), 55),
-    # close street-level checks of the signature models, each with a car-size reference (CARS)
-    ("kartal_close", (8, -57, 1.7), (10, -40, 3.0), 60),
-    ("barbaros_close", (40, -138, 1.7), (54, -118, 5.0), 60),
-    ("iskele_close", (34, -150, 1.7), (58, -213, 7.0), 55),
-    ("vapur", (14, -160, 1.7), (72, -227, 6.0), 55),
-    ("saat_kulesi", (-190, -168, 1.7), (-190, -196, 12.0), 62),
-    ("stadium_street", (-293, -150, 1.7), (-372, -122, 12.0), 64),
-    ("stadium_approach", (-293, -40, 1.7), (-372, -122, 14.0), 70),
+    ("top", (-40, -10, 800), (-40, -10, 0), -900),
+    ("overview", (300, -450, 300), (-40, 20, 0), 50),
+    ("kartal", (72, -22, 2.6), (36, 4, 4.5), 60),
+    ("iskele", (40, -22, 2.8), (78, -93, 6), 60),
+    ("barbaros", (148, 92, 2.4), (148, 6, 5.0), 55),
+    ("barbaros_axis", (151, 190, 3.0), (148, 0, 3.0), 55),
+    ("stadium", (-300, -152, 3.0), (-388, -115, 12), 62),
+    ("dolmabahce", (-330, -182, 2.8), (-354, -258, 9), 62),
+    ("saat_kulesi", (-288, -170, 1.7), (-313.5, -203, 12.0), 62),
+    ("sinanpasa", (132, 38, 2.6), (113, 70, 9), 62),
+    ("akaretler", (-2, 14, 2.4), (-62, 44, 6), 62),
+    ("carsi", (55, 32, 2.4), (14, 93, 3.0), 66),
+    ("balik", (13, 97, 2.4), (24, 123, 2.0), 66),
+    ("shore_east", (180, 62, 2.8), (360, 112, 3.0), 62),
+    ("shore_west", (-81, -14, 2.8), (-292, -138, 3.0), 62),
+    ("serencebey", (177, 57, 2.4), (217, 160, 6.0), 62),
+    ("oblique_carsi", (200, -150, 90), (40, 70, 0), 55),
 ]
-# car-size reference boxes (x, y, yaw): the game car is ~4.4 x 1.8 x 1.45 m
-CAR_LEN = math.atan2(-46, 18)
-CARS = {"kartal_close": (4, -50, 0.0), "barbaros_close": (54, -129, 0.1), "iskele_close": (40, -160, CAR_LEN),
-        "vapur": (22, -160, 0.4), "saat_kulesi": (-183, -171, 0.3), "stadium_street": (-299, -135, math.pi / 2),
-        "stadium_approach": (-297, -62, math.pi / 2)}
+CARS = {}
 
 
 GROUND_OBJS = ("city_road", "city_sidewalk", "city_land", "city_courtyards", "lm_iskele_head", "city_piers")
