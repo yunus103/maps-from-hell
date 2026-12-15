@@ -437,6 +437,9 @@ export function createPassengers(
   let phase: GamePhase = 'title';
   let dropoff: Place | null = null;
   let passengerMul = 1;
+  let negMul = 1;
+  let honestyAdd = 0;
+  let talkMul = 1;
   let comfort = 100;
   let blamedFake: EdgeId | null = null; // fake street the passenger sent the car into (sorry on the crash)
   let talkCd = 0;
@@ -511,7 +514,7 @@ export function createPassengers(
     const exits = graph.nodes[n].edges.filter((x) => x !== entry);
     const phoneDead = ride.twist === 'phone_dead';
     const sarmaNow = ride.twist === 'sarma' && ride.shortcutLeft && (c.isLie || c.detour === true);
-    if (exits.length < 2 || (!phoneDead && !sarmaNow && rand() >= ride.def.callChance)) return;
+    if (exits.length < 2 || (!phoneDead && !sarmaNow && rand() >= Math.min(1, ride.def.callChance * talkMul))) return;
 
     const costs = new Map<EdgeId, number>();
     let bestCost = Infinity;
@@ -525,7 +528,8 @@ export function createPassengers(
     const fakes = exits.filter((x) => graph.edges[x].fake);
     const detours = exits.filter((x) => !graph.edges[x].fake && costs.get(x)! > bestCost + TIE);
 
-    const honesty = phoneDead ? Math.max(PHONE_DEAD_HONESTY, ride.def.honesty) : ride.twist === 'sarma' ? SARMA_HONESTY : ride.def.honesty;
+    const baseHonesty = phoneDead ? Math.max(PHONE_DEAD_HONESTY, ride.def.honesty) : ride.twist === 'sarma' ? SARMA_HONESTY : ride.def.honesty;
+    const honesty = Math.min(1, baseHonesty + honestyAdd);
     let exit: EdgeId;
     if (sarmaNow || rand() < honesty) exit = pickRand(best);
     else if (fakes.length && (rand() < FAKE_LIE_SHARE || !detours.length)) exit = pickRand(fakes);
@@ -576,7 +580,7 @@ export function createPassengers(
       else speak('sorry');
     } else if (c.good && !tookGood) {
       speak('toldYou', true);
-      tip(-Math.round(IGNORED_TIP * passengerMul));
+      tip(-Math.round(IGNORED_TIP * passengerMul * negMul));
       nudge(-0.2);
     }
   }
@@ -606,7 +610,7 @@ export function createPassengers(
   function react(dt: number, cs: CarSample, r: Ride) {
     const taste = r.def.driftTaste;
     if (cs.drifting && taste !== 0) {
-      r.driftAcc += taste * DRIFT_TIP_RATE * passengerMul * dt;
+      r.driftAcc += taste * DRIFT_TIP_RATE * passengerMul * (taste < 0 ? negMul : 1) * dt;
       const whole = Math.trunc(r.driftAcc);
       if (whole !== 0) {
         tip(whole);
@@ -662,6 +666,9 @@ export function createPassengers(
       car = cs;
       phase = state.phase;
       passengerMul = state.mods.passengerMul;
+      negMul = state.mods.passengerNegMul;
+      honestyAdd = state.mods.passengerHonesty;
+      talkMul = state.mods.passengerTalkMul;
       const order = state.order;
       const pid = order?.offer.item.passenger;
       if (!order || !pid) {

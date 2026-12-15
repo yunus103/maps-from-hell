@@ -340,7 +340,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     if (leg === 'none') startDelivery(null);
     leg = 'dropoff';
     plan.startDropoff(legJunctions(place));
-    if (!budgetOn() || !plan.wantDoor(level, rnd)) return;
+    if (!budgetOn() || !plan.wantDoor(level, rnd, mods.doorLieMul)) return;
     const decoy = pickDecoy(graph, place, rnd);
     if (!decoy) return;
     plan.spendDoor();

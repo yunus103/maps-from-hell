@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, installPerf, PERF } from './debug';
 import { readInput } from './input';
-import { Car } from './car';
+import { Car, carParams } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
 import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } from './chaseCamera';
@@ -567,7 +567,7 @@ function updateGame(dt: number, impact: number) {
   const cityEvents = phase === 'paused' || phase === 'title' ? NO_CITY_EVENTS : city.update(dt, sample, live);
   crashLineCooldown -= dt;
   if (live) {
-    let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul;
+    let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul * (game?.shift.state.mods.carDamageMul ?? 1);
     damageGrace -= dt;
     if (damageGrace > 0) lost = 0;
     if (cityEvents.some((e) => e.type === 'trafficHit')) lost *= TRAFFIC_HIT_DAMAGE_MUL;
@@ -835,6 +835,13 @@ renderer.setAnimationLoop((time) => {
   const frozen = hitStop > 0;
   hitStop = Math.max(hitStop - dt, 0);
   if (simulate && !frozen) {
+    // Rebuilt from the base every frame (not scaled in place), so it never compounds and survives any applyParams.
+    if (game) {
+      const { spec } = activeVehicle();
+      const m = game.shift.state.mods;
+      car.params.boostDuration = carParams.boostDuration * (spec.tune.boostDuration ?? 1) * m.boostTimeMul;
+      car.params.boostForce = carParams.boostForce * spec.massScale * (spec.tune.boostForce ?? 1) * m.boostForceMul;
+    }
     accumulator = Math.min(accumulator + dt, PHYSICS_DT * MAX_STEPS_PER_FRAME);
     while (accumulator >= PHYSICS_DT) {
       car.step(input, PHYSICS_DT);

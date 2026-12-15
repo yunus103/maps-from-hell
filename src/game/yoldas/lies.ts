@@ -153,8 +153,8 @@ export function createLiePlan() {
       left = legCap(total - spent, dropJunctions);
     },
     // Wrong door: decided at the start of the dropoff leg, counts toward the budget.
-    wantDoor(level: number, rnd: () => number): boolean {
-      return left > 0 && level >= 1 && rnd() < DOOR_CHANCE;
+    wantDoor(level: number, rnd: () => number, chanceMul = 1): boolean {
+      return left > 0 && level >= 1 && rnd() < DOOR_CHANCE * chanceMul;
     },
     spendDoor() {
       left--;
