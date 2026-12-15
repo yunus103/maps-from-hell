@@ -181,6 +181,11 @@ export type LineId =
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
   | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic' // speedrun/passenger/traffic: cut, unused
   | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge'
+  | 'upd_ad' | 'upd_mood' | 'upd_door' | 'upd_leak' // wave-2 YOLDAŞ updates (speedrun/passenger/traffic are back in use)
+  // Courier perk installs (YOLDAŞ grumbles: perks work against her) and a synergy completed
+  | 'prk_hunter' | 'prk_local' | 'prk_box' | 'prk_sahin' | 'prk_esnaf' | 'prk_deaf' | 'prk_sweet' | 'prk_kasko'
+  | 'prk_exhaust' | 'prk_pirate' | 'prk_buddy' | 'prk_ear' | 'prk_hype' | 'prk_sanayi' | 'prk_credit' | 'prk_haggle'
+  | 'prk_bounty' | 'prk_teyze_net' | 'prk_dede' | 'prk_ezber' | 'syn_hit'
   | 'cut_in' // YOLDAŞ cutting herself off for a turn command
   | 're_crash_burst'; // several crashes in a few seconds
 
@@ -295,6 +300,7 @@ export type NavEvent =
   | { type: 'lie'; kind: LieKind; node: NodeId } // a lie was told (node -1 for wrong door)
   | { type: 'wrongDoor' } // the car reached the wrong-door decoy; routing now goes to the real place
   | { type: 'insider'; node: NodeId } // a happy YOLDAŞ gave a guaranteed-true insider call
+  | { type: 'adPassed' } // Sponsored Route: the car drove past the sponsor (ad income)
   | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
 export interface Navigator {
@@ -376,7 +382,29 @@ export interface DeliveryResult {
 
 export type UpdateId =
   | 'reverse_lr' | 'sponsored' | 'silent' | 'honesty' | 'rhyme' | 'beta_voice' | 'ai' | 'offline' | 'drift_analytics'
-  | 'confidence' | 'crowdsourced' | 'premium' | 'teyze_voice' | 'merge';
+  | 'confidence' | 'crowdsourced' | 'premium' | 'teyze_voice' | 'merge'
+  | 'speedrun' | 'leak' | 'ad' | 'traffic' | 'mood' | 'door' | 'passenger_rating'
+  // Courier perks (family 'perk')
+  | 'p_hunter' | 'p_local' | 'p_box' | 'p_sahin' | 'p_esnaf' | 'p_deaf' | 'p_sweet' | 'p_kasko' | 'p_exhaust'
+  | 'p_pirate' | 'p_buddy' | 'p_ear' | 'p_hype' | 'p_sanayi' | 'p_credit' | 'p_haggle' | 'p_bounty'
+  | 'p_teyze_net' | 'p_dede' | 'p_ezber';
+
+export type CardFamily = 'update' | 'perk'; // cursed YOLDAŞ update (pays tips) / courier perk (makes you stronger)
+export type CardTag = 'lie' | 'drift' | 'passenger' | 'package' | 'local' | 'car' | 'money' | 'nav';
+export type CardRarity = 'common' | 'rare' | 'legendary';
+export type SynergyId =
+  | 'dust' | 'cake' | 'esnaf' | 'teyze_tongue' | 'hunt' | 'ezber' | 'old_soil' | 'ad_break' | 'dert' | 'door_door'
+  | 'patience' | 'traffic_beast' | 'good_cop' | 'black_box' | 'mult_beast' | 'heart';
+
+// Two held cards that combine: each slot is satisfied by any one of its ids (a base card or its upgrade).
+export interface SynergyDef {
+  id: SynergyId;
+  name: L10n;
+  desc: L10n; // the bonus, one short line
+  cards: [UpdateId[], UpdateId[]];
+  mods: Partial<ShiftModifiers>; // merged after the cards (same rules as combineUpdates)
+  hidden?: boolean; // "???" in the card guide until first completed in play
+}
 
 export interface ShiftModifiers {
   tipMul: number;
@@ -409,6 +437,29 @@ export interface ShiftModifiers {
   spiteMul: number; // × spite-lie weight
   moodGainMul: number; // × heat gains (anger)
   insiderMul: number; // × insider-call chance
+  // S5 card hooks
+  lieBounty: number; // ₺ per dodged lie
+  lieBountyMul: number; // × lieBounty
+  doorBounty: number; // ₺ extra when a wrong-door lie is seen through
+  packageDamageMul: number; // × fragile package loss (hits and drift)
+  packageDriftMul: number; // × fragile package loss from drifting only
+  carDamageMul: number; // × car health lost
+  boostTimeMul: number; // × car drift-boost duration
+  boostForceMul: number; // × car drift-boost force
+  mechanicMul: number; // × mechanic price per point
+  repairBillMul: number; // × end-of-shift repair bill
+  discoveryMul: number; // × fake-street discovery bonus
+  adPerDelivery: number; // ₺ ad income per finished delivery
+  adMul: number; // × all ad income (sponsor and adPerDelivery)
+  lieForgive: number; // per order: this many followed lies cost one multiplier step instead of a reset
+  multMax: number; // compliance multiplier cap (combine: max)
+  passengerNegMul: number; // × negative passenger tip reactions (on top of passengerMul)
+  passengerHonesty: number; // added to a passenger's direction-call honesty
+  passengerTalkMul: number; // × passenger direction-call chance
+  doorLieMul: number; // × wrong-door lie weight
+  tipDecayMul: number; // × how fast a late order's tip decays
+  minimap: boolean; // Korsan Harita: driving minimap
+  minimapFakes: boolean; // revealed fake streets are drawn on the minimap too
 }
 
 export const BASE_MODIFIERS: ShiftModifiers = {
@@ -441,14 +492,42 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   spiteMul: 1,
   moodGainMul: 1,
   insiderMul: 1,
+  lieBounty: 0,
+  lieBountyMul: 1,
+  doorBounty: 0,
+  packageDamageMul: 1,
+  packageDriftMul: 1,
+  carDamageMul: 1,
+  boostTimeMul: 1,
+  boostForceMul: 1,
+  mechanicMul: 1,
+  repairBillMul: 1,
+  discoveryMul: 1,
+  adPerDelivery: 0,
+  adMul: 1,
+  lieForgive: 0,
+  multMax: 4,
+  passengerNegMul: 1,
+  passengerHonesty: 0,
+  passengerTalkMul: 1,
+  doorLieMul: 1,
+  tipDecayMul: 1,
+  minimap: false,
+  minimapFakes: false,
 };
 
 export interface UpdateDef {
   id: UpdateId;
   name: L10n;
   desc: L10n; // effect, one short line, e.g. "Left and right swapped. ×2 tips"
-  card: string; // 'ui/cards/reverse_lr.png'
+  card: string; // 'ui/cards/reverse_lr.png'; '' = no art, the UI draws the card
   line: LineId; // spoken when installed
+  family: CardFamily;
+  tags: CardTag[];
+  rarity: CardRarity;
+  slot?: 'voice'; // changes how YOLDAŞ talks: only one at a time, a new one replaces the old
+  upgradeOf?: UpdateId; // offered only while that card is held; replaces it
+  leak?: boolean; // Sızıntı Sürüm: a face-down card that installs a random update
   mods: Partial<ShiftModifiers>; // muls multiply (tipMul bonuses add), booleans OR, callDistance takes the min
   oneOrder?: boolean; // expires when the next order is resolved (delivered or cancelled)
 }
@@ -475,6 +554,7 @@ export interface ShiftSummary {
   driftScore: number; // banked drift points this shift
   bestChain: number; // longest drift chain multiplier
   driftCash: number; // ₺ earned from drift points
+  cardCash?: number; // ₺ from card effects: lie and door bounties, the leaked build (S5)
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
@@ -537,7 +617,9 @@ export type ShiftEvent =
   | { type: 'cancelled' }
   | { type: 'packageRuined' }
   | { type: 'multiplier'; value: number; delta: number }
-  | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' } // repair: negative amount
+  | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
+  | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
+  | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'tipAdjust'; delta: number } // passenger reaction changed the active order's tipBonus
   | { type: 'shiftEnd'; reason: EndReason };

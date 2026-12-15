@@ -71,7 +71,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
   const lastLine = new Map<L10n[], L10n>();
   const out: HudFx[] = [];
   const view: MechanicView = { name: { en: '', tr: '' }, state: 'stop', health: 0, spent: 0, pricePerPoint: PRICE };
-  const priceOf = (s: ShiftState) => (s.repairFree ? 0 : PRICE);
+  const priceOf = (s: ShiftState) => (s.repairFree ? 0 : PRICE * s.mods.mechanicMul);
 
   const speakerOf = (p: Place): Speaker => ({ kind: 'mechanic', label: p.name, pitch: 0.85, rate: 1.1, voiceRank: 1 });
   function say(p: Place, pool: L10n[]) {

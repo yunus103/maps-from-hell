@@ -5,6 +5,7 @@ import type { VehicleId } from './vehicles';
 import { CITIES, type CityId } from './cities';
 import { grantCosmetic, ownsCosmetic } from './economy';
 import { UPDATES } from './updates';
+import { SYNERGIES } from './synergies';
 
 const KEY = 'mfh.career.v1';
 
@@ -16,7 +17,7 @@ export type Unlock =
   | { kind: 'placeholder'; note: string }; // wave-2 content slot, not shown to players
 export interface CareerView { rank: RankDef; points: number; next: RankDef | null; shifts: number }
 export interface ShiftProgress { pointsGained: number; before: CareerView; after: CareerView; rankUps: RankDef[]; unlocked: Unlock[] }
-export type CollectionId = 'malfunction' | 'story';
+export type CollectionId = 'malfunction' | 'story' | 'synergy';
 
 const r = (index: number, tr: string, en: string, points: number): RankDef => ({ index, name: { tr, en }, points });
 export const RANKS: RankDef[] = [
@@ -31,14 +32,24 @@ export const RANKS: RankDef[] = [
 const card = (id: UpdateId): Unlock => ({ kind: 'card', id });
 const vehicle = (id: VehicleId): Unlock => ({ kind: 'vehicle', id });
 const cosmetic = (id: string, gift: boolean): Unlock => ({ kind: 'cosmetic', id, gift });
-export const UNLOCKS: Unlock[][] = [
+const BASE_UNLOCKS: Unlock[][] = [
   (['reverse_lr', 'sponsored', 'silent', 'honesty', 'rhyme', 'confidence', 'drift_analytics', 'premium'] as UpdateId[]).map(card),
   [vehicle('moto'), card('beta_voice'), card('teyze_voice'), cosmetic('sticker_app', true)],
   [vehicle('van'), card('ai'), card('offline'), cosmetic('roof_carpet', false)],
   [vehicle('patpat'), card('crowdsourced'), card('merge'), cosmetic('horn_mehter', false)],
-  [cosmetic('paint_night', true), { kind: 'placeholder', note: 'wave 2: vehicle' }, { kind: 'placeholder', note: 'wave 2: cards' }],
+  [cosmetic('paint_night', true), { kind: 'placeholder', note: 'wave 2: vehicle' }],
   [cosmetic('roof_armchair', true)],
 ];
+// Wave-2 cards (S5), appended per rank to the rows above.
+const CARD_UNLOCKS: UpdateId[][] = [
+  ['p_hunter', 'p_local', 'p_box', 'p_sahin', 'p_esnaf'],
+  ['speedrun', 'leak', 'p_deaf', 'p_sweet', 'p_kasko', 'p_exhaust'],
+  ['ad', 'traffic', 'p_pirate', 'p_buddy', 'p_ear', 'p_hype'],
+  ['mood', 'door', 'p_sanayi', 'p_credit', 'p_haggle', 'p_bounty'],
+  ['passenger_rating', 'p_teyze_net', 'p_dede'],
+  ['p_ezber'],
+];
+export const UNLOCKS: Unlock[][] = BASE_UNLOCKS.map((row, i) => [...row, ...CARD_UNLOCKS[i].map(card)]);
 
 const LIES: { id: string; name: L10n }[] = [
   { id: 'fake_street', name: { tr: 'Sahte sokak', en: 'Fake street' } },
@@ -46,7 +57,11 @@ const LIES: { id: string; name: L10n }[] = [
   { id: 'lie_spite', name: { tr: 'İnadına yalan', en: 'Spite lie' } },
   { id: 'lie_wrong_door', name: { tr: 'Yanlış kapı', en: 'Wrong door' } },
 ];
-const CARD_IDS: UpdateId[] = UNLOCKS.flat().flatMap((u) => (u.kind === 'card' ? [u.id] : []));
+// Only cursed YOLDAŞ updates are malfunctions; courier perks and the leak card are not.
+const CARD_IDS: UpdateId[] = [
+  ...BASE_UNLOCKS.flat().flatMap((u) => (u.kind === 'card' ? [u.id] : [])),
+  ...(['speedrun', 'ad', 'traffic', 'mood', 'door', 'passenger_rating'] as UpdateId[]),
+];
 // Names are read lazily: updates.ts imports this module, so UPDATES may not exist yet at load time.
 export const MALFUNCTIONS: { id: string; name: L10n }[] = [
   ...CARD_IDS.map((id) => ({ id: `card_${id}`, get name() { return UPDATES.find((u) => u.id === id)!.name; } })),
@@ -55,7 +70,7 @@ export const MALFUNCTIONS: { id: string; name: L10n }[] = [
 export const STORIES: { id: string; name: L10n }[] = [];
 
 interface Save { points: number; shifts: number; found: Record<CollectionId, string[]>; city: CityId }
-const fresh = (): Save => ({ points: 0, shifts: 0, found: { malfunction: [], story: [] }, city: 'istanbul' });
+const fresh = (): Save => ({ points: 0, shifts: 0, found: { malfunction: [], story: [], synergy: [] }, city: 'istanbul' });
 
 const ids = (v: unknown, known: { id: string }[]): string[] =>
   (Array.isArray(v) ? v.filter((x): x is string => known.some((k) => k.id === x)) : []);
@@ -65,7 +80,7 @@ function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (!v || typeof v !== 'object') return fresh();
   const city = CITIES.find((c) => c.id === v.city && c.open)?.id ?? 'istanbul';
-  return { points: count(v.points), shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES) }, city };
+  return { points: count(v.points), shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES), synergy: ids(v.found?.synergy, SYNERGIES) }, city };
 }
 
 const save = read();
@@ -88,6 +103,9 @@ function unlockRank(match: (u: Unlock) => boolean): RankDef | null {
   return i < 0 ? null : RANKS[i];
 }
 const cardRank = (id: UpdateId) => unlockRank((u) => u.kind === 'card' && u.id === id);
+export const cardRankDef = (id: UpdateId): RankDef => cardRank(id) ?? RANKS[0];
+export const cardRankIndex = (id: UpdateId): number => cardRank(id)?.index ?? 0;
+export const currentRankIndex = (): number => curRank();
 export const vehicleRank = (id: VehicleId): RankDef | null => unlockRank((u) => u.kind === 'vehicle' && u.id === id);
 export const cosmeticRank = (id: string): RankDef | null => unlockRank((u) => u.kind === 'cosmetic' && u.id === id);
 
@@ -116,13 +134,14 @@ export function recordShift(stars: number): ShiftProgress { // end of a real shi
   return { pointsGained: stars, before, after, rankUps, unlocked };
 }
 
-const list = (c: CollectionId) => (c === 'malfunction' ? MALFUNCTIONS : STORIES);
+const list = (c: CollectionId): { id: string }[] => (c === 'malfunction' ? MALFUNCTIONS : c === 'story' ? STORIES : SYNERGIES);
 export function discover(c: CollectionId, id: string): boolean { // true when new
   if (!list(c).some((e) => e.id === id) || save.found[c].includes(id)) return false;
   save.found[c].push(id);
   commit();
   return true;
 }
+export const isFound = (c: CollectionId, id: string): boolean => save.found[c].includes(id);
 export const collectionCount = (c: CollectionId): { found: number; total: number } =>
   ({ found: save.found[c].length, total: list(c).length });
 

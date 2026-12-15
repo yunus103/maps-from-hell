@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, installPerf, PERF } from './debug';
 import { readInput } from './input';
-import { Car } from './car';
+import { Car, carParams } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
 import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } from './chaseCamera';
@@ -49,6 +49,7 @@ import { shareCard, type ShareMark } from './share/card';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
+import { createSynergyToast } from './ui/synergyToast';
 import { activeVehicle } from './game/vehicles';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
@@ -337,6 +338,7 @@ function createGame(graph: WorldGraph) {
   };
   // The HUD goes in first so the screens layer sits on top of it.
   const hud = createHud(uiRoot);
+  hud.setMinimapSource(graph, () => nav.mapInfo());
   const driftMeter = createDriftMeter(uiRoot);
   const passengerCard = createPassengerCard(uiRoot);
   const mechPrompt = createMechanicPrompt(uiRoot);
@@ -353,11 +355,12 @@ function createGame(graph: WorldGraph) {
       shift.startDaily();
     },
   });
+  const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
   nav.reset();
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
-    hud, driftMeter, passengerCard, mechPrompt, screens, garage,
+    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast,
   };
 }
 const game = graph ? createGame(graph) : null;
@@ -559,7 +562,7 @@ function syncDensity() {
 function updateGame(dt: number, impact: number) {
   if (!game) return;
   const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load } = game;
-  const { hud, driftMeter, passengerCard, mechPrompt, screens } = game;
+  const { hud, driftMeter, passengerCard, mechPrompt, screens, synergyToast } = game;
   const sample = sampleCar(impact);
   const phase = shift.state.phase;
   const live = DRIVE_PHASES.includes(phase);
@@ -567,7 +570,7 @@ function updateGame(dt: number, impact: number) {
   const cityEvents = phase === 'paused' || phase === 'title' ? NO_CITY_EVENTS : city.update(dt, sample, live);
   crashLineCooldown -= dt;
   if (live) {
-    let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul;
+    let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul * (game?.shift.state.mods.carDamageMul ?? 1);
     damageGrace -= dt;
     if (damageGrace > 0) lost = 0;
     if (cityEvents.some((e) => e.type === 'trafficHit')) lost *= TRAFFIC_HIT_DAMAGE_MUL;
@@ -702,6 +705,9 @@ function updateGame(dt: number, impact: number) {
       case 'shiftEnd':
         nav.endShift(e.reason);
         break;
+      case 'synergy':
+        synergyToast.show(e.id);
+        break;
       case 'layout':
         // Traffic and pedestrians only pick up the new fake roads on a reset.
         level.traps?.reroll(e.seed);
@@ -835,6 +841,13 @@ renderer.setAnimationLoop((time) => {
   const frozen = hitStop > 0;
   hitStop = Math.max(hitStop - dt, 0);
   if (simulate && !frozen) {
+    // Rebuilt from the base every frame (not scaled in place), so it never compounds and survives any applyParams.
+    if (game) {
+      const { spec } = activeVehicle();
+      const m = game.shift.state.mods;
+      car.params.boostDuration = carParams.boostDuration * (spec.tune.boostDuration ?? 1) * m.boostTimeMul;
+      car.params.boostForce = carParams.boostForce * spec.massScale * (spec.tune.boostForce ?? 1) * m.boostForceMul;
+    }
     accumulator = Math.min(accumulator + dt, PHYSICS_DT * MAX_STEPS_PER_FRAME);
     while (accumulator >= PHYSICS_DT) {
       car.step(input, PHYSICS_DT);

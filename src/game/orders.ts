@@ -404,10 +404,10 @@ export function startOrder(offer: OrderOffer): ActiveOrder {
   return { offer, phase: 'toPickup', elapsed: 0, tipNow: offer.tipMax, packageHealth: 100, tipBonus: 0 };
 }
 
-export function tipAt(order: ActiveOrder): number {
+export function tipAt(order: ActiveOrder, mods: ShiftModifiers): number {
   const T = order.offer.expectedTime;
   const late = Math.max(0, order.elapsed - T) / T;
-  return order.offer.tipMax * Math.max(TIP_FLOOR, 1 - TIP_DECAY * late);
+  return order.offer.tipMax * Math.max(TIP_FLOOR, 1 - TIP_DECAY * mods.tipDecayMul * late);
 }
 
 export function isLate(order: ActiveOrder): boolean {
@@ -420,15 +420,15 @@ export function shouldCancel(order: ActiveOrder): boolean {
 
 // Condition while the package is aboard: fragile health, heavy box condition, passenger comfort.
 // Returns true only on the frame a fragile package becomes ruined (comfort 0 is handled by the shift).
-export function updatePackage(order: ActiveOrder, car: CarSample, dt: number): boolean {
+export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mods: ShiftModifiers): boolean {
   if (order.packageHealth <= 0) return false;
   const impact = car.impact;
   switch (order.offer.package) {
     case 'fragile': {
       const f = order.offer.item.fragility ?? 1;
       let loss = 0;
-      if (impact >= FRAGILE_MIN_IMPACT) loss += (impact - FRAGILE_HIT_FREE) * FRAGILE_HIT_MUL * f;
-      if (car.drifting && Math.abs(car.beta) > FRAGILE_DRIFT_BETA) loss += FRAGILE_DRIFT_PER_S * f * dt;
+      if (impact >= FRAGILE_MIN_IMPACT) loss += (impact - FRAGILE_HIT_FREE) * FRAGILE_HIT_MUL * f * mods.packageDamageMul;
+      if (car.drifting && Math.abs(car.beta) > FRAGILE_DRIFT_BETA) loss += FRAGILE_DRIFT_PER_S * f * dt * mods.packageDamageMul * mods.packageDriftMul;
       order.packageHealth = Math.max(0, order.packageHealth - loss);
       return order.packageHealth <= 0;
     }

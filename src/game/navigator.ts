@@ -340,7 +340,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     if (leg === 'none') startDelivery(null);
     leg = 'dropoff';
     plan.startDropoff(legJunctions(place));
-    if (!budgetOn() || !plan.wantDoor(level, rnd)) return;
+    if (!budgetOn() || !plan.wantDoor(level, rnd, mods.doorLieMul)) return;
     const decoy = pickDecoy(graph, place, rnd);
     if (!decoy) return;
     plan.spendDoor();
@@ -741,6 +741,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   function checkAd(car: CarSample) {
     if (!adAt || hyp(car.x - adAt.x, car.z - adAt.z) > VIA_AD_DIST) return;
     if (!mods.phoneDead) voice.say(script?.viaLine ?? 'ad_sponsor', { priority: 'react', params: { name: tx(adAt.name) } });
+    events.push({ type: 'adPassed' });
     adAt = null;
   }
 
