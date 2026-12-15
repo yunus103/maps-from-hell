@@ -72,10 +72,15 @@ def district_at(p):
 class Edge:
     def __init__(self, idx, a, b, speed, opts, nodes):
         self.id, self.a, self.b, self.speed = idx, a, b, speed
-        self.width = L.WIDTH[speed]
-        self.h = self.width / 2
         self.one_way = bool(opts.get("oneWay"))
-        self.lanes = 1 if self.one_way else 2
+        # per-street width (opts "w") over the class default; a layout may give one-way streets their own default
+        wd = getattr(L, "WIDTH_ONEWAY", {}) if self.one_way else {}
+        self.width = float(opts.get("w", wd.get(speed, L.WIDTH[speed])))
+        self.h = self.width / 2
+        self.lanes = int(opts.get("lanes", 1 if self.one_way else 2))
+        self.median = float(opts.get("median", 0.0))  # raised central strip (m), inside the width
+        self.name = opts.get("name", "")  # street name for the plates (Turkish)
+        self.mahalle = opts.get("mahalle", "")
         self.ramp = bool(opts.get("ramp"))
         self.quay = bool(opts.get("quay"))
         self.covered = bool(opts.get("covered"))
@@ -94,7 +99,11 @@ class Edge:
         P2 = add(add(A, mul(d, 2 / 3)), mul(n, o2))
         raw = []
         N = 200
-        for i in range(N + 1):
+        if opts.get("via"):
+            # traced polyline: a Catmull-Rom curve through the given points (OSM tracing)
+            raw = catmull([A] + [tuple(v) for v in opts["via"]] + [B], max(8, N // (len(opts["via"]) + 1)))
+            o1 = 1.0
+        for i in range(0 if raw else N + 1):
             t = i / N
             mt = 1 - t
             raw.append((mt ** 3 * A[0] + 3 * mt * mt * t * P1[0] + 3 * mt * t * t * P2[0] + t ** 3 * B[0],
@@ -266,8 +275,41 @@ class City:
             if len(inc) >= 5 and self.names[n] not in L.NODE_RADIUS:
                 self.warnings.append(f"{self.names[n]} has {len(inc)} streets: the game drives it as a roundabout")
         self._junctions()
+        if hasattr(L, "GRADE_FIT"):
+            self._fit_grades(L.GRADE_FIT)
         for e in self.edges:
             e.district = district_at(e.pos(e.L / 2))
+            if e.name and not e.mahalle and hasattr(L, "mahalle_at"):
+                e.mahalle = L.mahalle_at(e.pos(e.L / 2))
+
+    def _fit_grades(self, lim):
+        # Pull node heights (terrain-sampled) down until every edge's grade between its flat junction discs is
+        # within lim[speed]; nodes in L.Z are fixed (the other end moves). Heights stay on a 0.25 m grid.
+        fixed = {self.nid[k] for k in getattr(L, "Z", {})}
+        z = [p[2] for p in self.nodes]
+        for _ in range(400):
+            worst = 0.0
+            for e in self.edges:
+                lm = e.L - e.ra - e.rb
+                run = max(lm - min(8.0, lm / 4), 1.0)
+                cap = lim[e.speed] * run
+                dz = z[e.b] - z[e.a]
+                if abs(dz) <= cap + 1e-6:
+                    continue
+                hi, lo = (e.b, e.a) if dz > 0 else (e.a, e.b)
+                ex = abs(dz) - cap
+                worst = max(worst, ex)
+                if hi not in fixed:
+                    z[hi] = math.floor((z[hi] - ex) * 4) / 4
+                elif lo not in fixed:
+                    z[lo] = math.ceil((z[lo] + ex) * 4) / 4
+            if worst == 0.0:
+                break
+        self.nodes = [(p[0], p[1], zz) for p, zz in zip(self.nodes, z)]
+        for k, p in zip(self.names, self.nodes):  # readers of L.NODES (dressing, landmarks) see the fitted heights
+            L.NODES[k] = p
+        for e in self.edges:
+            e.za, e.zb = z[e.a], z[e.b]
 
     def edge(self, a, b):
         return self.pair[frozenset((self.nid[a], self.nid[b]))]

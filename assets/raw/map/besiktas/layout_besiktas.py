@@ -1,34 +1,47 @@
-# Beşiktaş pilot layout as data (pure Python, no bpy), same format as assets/raw/map/blockout/layout.py.
+# Beşiktaş layout as data (pure Python, no bpy), same format as assets/raw/map/blockout/layout.py.
 # Build: MAP_LAYOUT=besiktas blender --background --factory-startup --python assets/raw/map/blockout/build_blockout.py
 #        (-> assets/raw/map/besiktas/besiktas.blend), then export_city.py with MAP_OUT=public/map/besiktas.
-# Blender coordinates: X east, Y north, Z up, metres. The sea is south / south-east of the coast road.
+# Blender coordinates: X east, Y north, Z up, metres. The sea is south-east of the shore road.
 #
-# Traced over the OSM reference (osm_ref.py: osm/ref.png real scale, osm/ref_game.png squeezed through TO_GAME,
-# x * 0.33, y * 0.45), then bent by hand: recognisable to a local, not 1:1 (GAME_DESIGN.md §5.0 / §5.2).
-#   coast road  Dolmabahçe Cd (C0..C5, palace wall on the sea side) -> Beşiktaş Cd -> Çırağan Cd (C6..C10)
-#   meydan      Kartal Meydanı roundabout KM (the only node with >= 5 streets), the bottom of Barbaros (B1)
-#   sahil       iskele square IS + ferry pier, the quay promenade Q1..Q3, the whole coast road, stadium side
-#   carsi       the alley web between Ortabahçe Cd (O1-O2), Ihlamurdere Cd (I*) and Barbaros: K* = Köyiçi /
-#               balık pazarı lane, J* alleys
-#   mahalle     Abbasağa (UZ / MY / BD / AD / YC / IY, traced from the OSM streets), Akaretler (SS = Süleyman Seba Cd
-#               climbing diagonally, AK / BE / VT stair alleys), the Maçka-side slope (CC, HG, NZ, X*), the Serencebey
-#               side east of Barbaros (SE / S = Serencebey Yokuşu up to the Yıldız hairpin SW, AS = Asariye, MZ / MV1 =
-#               Müvezzi along the park wall, SR / SC = Saray Cd)
-#   sanayi      only a pocket: the Dizi Sk / Nüzhetiye / Türkali block off Ihlamurdere with the mechanic, garage and
-#               dealer; the exporter needs a sanayi district holding those three places
-# Edges of the network: Yıldız Parkı wall (north-east), the stadium (west of the gate road G*), Dolmabahçe Sarayı
-# grounds (south of C0..C4), the sea, and three road-works seams (SEAMS: Kabataş, Ortaköy, the Levent tunnel).
-# Rules (from layout.py): every node >= 2 streets (dead ends visual only); only KM has >= 5; junctions are flat at
-# their z; edge grade <= 12.5 % (exporter), avenues <= ~8 %.
+# S3b: traced over the OSM reference at ONE uniform scale (osm_ref.py TO_GAME: game = 0.5 (real + (100, 130)),
+# osm/ref_game.png), so the real angles survive: Barbaros Bulvarı runs straight up from the shore, the shore road is
+# the long SW -> NE diagonal (Meclis-i Mebusan / Dolmabahçe Cd past the stadium and the palace -> Beşiktaş Cd ->
+# Çırağan Cd), Ortabahçe Cd and Şair Nedim Cd fan out NNW from the square, the çarşı is a tight grid of short
+# blocks between Ortabahçe, Köyiçi and Barbaros. Simplified (one street where OSM has three), widened to the width
+# rule, a few streets nudged so blocks still hold houses; the landmarks stand where they really are (SPOTS).
+# Node coordinates are game metres read off ref_game.png / the OSM junction dump; "via" points trace the curves.
+#   sahil    shore road, palace, stadium, Dolmabahçe Camii + saat kulesi, iskele square, the strip along Çırağan
+#   meydan   Beşiktaş square round the Ortabahçe / Beşiktaş Cd / Barbaros mouths
+#   carsi    the market grid (Köyiçi, Şehit Asım = balık pazarı, Hasfırın, Mumcu Bakkal)
+#   mahalle  Akaretler / Vişnezade / Maçka slope, Türkali, Abbasağa, Cihannüma / Serencebey, Yıldız
+#   sanayi   only a pocket: Dolmabahçe Gazhane (the old gasworks) west of the stadium, mechanic / garage / dealer
+# Seams (road works, the map continues later): Kabataş (D0), Harbiye (KN), Maçka (MC), Levent (B5), Ortaköy (C10).
+# Rules (layout.py): every node >= 2 streets (dead ends visual only); a node with >= 5 streets drives as a
+# roundabout (none here); junctions are flat at their z; grade <= 12.5 % (exporter), avenues <= ~8 %.
 import math
 
 SIDEWALK = 2.5
 CURB_H = 0.15
 CURB_R = 5.0
-JUNCTION_PAD = 0.5  # tighter junction discs than the original (1.5): less dead cobble at the squares
+JUNCTION_PAD = 0.5
 WATER_Z = -1.2
 TRAP_COUNT = 20
-WIDTH = {"alley": 8.0, "street": 10.0, "avenue": 12.0}
+# Width rule (S3b contract): one-way >= 8 m, two-way >= 10 m, avenues 13 m, shore road 16 m, Barbaros 2 x 9 m + 3 m
+# median. Class defaults below; streets override with opts "w". check_layout.py and export_city.py enforce it.
+WIDTH = {"alley": 10.0, "street": 10.0, "avenue": 13.0}
+WIDTH_ONEWAY = {"alley": 8.0, "street": 9.0, "avenue": 13.0}
+SHORE_W = 16.0
+BARBAROS_W, BARBAROS_MEDIAN = 21.0, 3.0
+WIDTH_MIN_BY_NAME = {"Barbaros Bulvarı": BARBAROS_W, "Beşiktaş Caddesi": SHORE_W, "Dolmabahçe Caddesi": SHORE_W,
+                     "Çırağan Caddesi": SHORE_W, "Meclis-i Mebusan Caddesi": SHORE_W}
+
+
+def width_min(one_way, speed, name):
+    """Minimum carriageway width for a street (the contract's rule)."""
+    w = 8.0 if one_way else 10.0
+    if speed == "avenue":
+        w = max(w, 13.0)
+    return max(w, WIDTH_MIN_BY_NAME.get(name, 0.0))
 
 
 def _lerp(x, pts):
@@ -40,379 +53,460 @@ def _lerp(x, pts):
     return pts[-1][1]
 
 
+SHORE_Y = [(-480, -330), (-400, -280), (-361, -207), (-292, -138), (-219, -97), (-188, -53), (-81, -14), (-9, 11),
+           (57, 28), (148, 49), (262, 80), (480, 140)]
+
+
 def terrain(x, y):
-    # Ground height: flat along the coast road, climbing north; steeper east of Barbaros (Serencebey / Yıldız),
-    # a gentler valley along Ihlamurdere (x ~ -95), the west slope toward Maçka. d = metres north of the coast road.
-    d = y - (-97 + 0.39 * x)
-    g = _lerp(x, [(-300, 0.036), (-165, 0.034), (-100, 0.032), (-60, 0.040), (60, 0.046), (110, 0.048), (170, 0.060),
-                  (400, 0.060)])
-    cap = _lerp(x, [(-300, 13.0), (-165, 12.5), (-100, 11.5), (-60, 15.0), (60, 16.5), (110, 17.5), (170, 20.0),
-                    (400, 20.0)])
-    # flat band north of the coast road: wide at the meydan / iskele / çarşı, narrow under Akaretler and Serencebey
-    u = d - _lerp(x, [(-300, 18.0), (-120, 22.0), (-50, 55.0), (90, 55.0), (140, 35.0), (400, 30.0)])
+    # Ground height: flat along the shore road, climbing inland. d = metres north of the shore road. Gentle in the
+    # Dolmabahçe valley (stadium), the Akaretler / Maçka slope to the west, the flat çarşı band, Barbaros an even
+    # climb, steep Serencebey / Yıldız to the east.
+    d = y - _lerp(x, SHORE_Y)
+    g = _lerp(x, [(-480, 0.030), (-330, 0.030), (-260, 0.055), (-120, 0.060), (-40, 0.050), (60, 0.050),
+                  (150, 0.055), (200, 0.075), (480, 0.075)])
+    cap = _lerp(x, [(-480, 12.0), (-330, 13.0), (-200, 13.0), (-60, 12.0), (60, 12.0), (150, 14.0), (220, 16.0),
+                    (480, 16.0)])
+    u = d - _lerp(x, [(-480, 70.0), (-330, 40.0), (-250, 20.0), (-120, 18.0), (-40, 30.0), (20, 60.0), (140, 60.0),
+                      (200, 25.0), (480, 25.0)])
     rise = 0.0 if u <= 0 else u * u / 40.0 if u < 20 else u - 10.0
     v = g * rise
     return -2.0 * math.log(math.exp(-v / 2.0) + math.exp(-cap / 2.0)) if v > 0 else 0.0  # smooth min(v, cap)
 
 
-# name: (x, y). z comes from terrain() (rounded to 0.25 m) unless Z overrides it.
-# West of the çarşı and north of y ~ 130 the streets follow the OSM lines (osm/ref_game.png), re-spaced so
-# Ihlamurdere -> Barbaros spans the wider game band: real street names in the comments.
 XY = {
-    # coast road, west (Kabataş works) to east (Ortaköy works)
-    "C0": (-295, -212), "C1": (-235, -189), "C2": (-170, -163), "C3": (-112, -141),
-    "C4": (-55, -118), "C5": (5, -95), "C6": (62, -73), "C7": (122, -50), "Cm": (152, -38), "C8": (182, -27),
-    "C9": (245, -2), "C10": (318, 27),
-    # iskele square and the quay promenade
-    "IS": (32, -136), "Q1": (110, -106), "Qm": (148, -92), "Q2": (185, -78), "Q3": (252, -50),
-    # stadium gate road (stadium to the west) and Spor Cd (Bayıldım Cd)
-    "G1": (-292, -128), "G2": (-288, -52), "SP1": (-232, -118), "SP2": (-234, -8),
-    # Akaretler: Süleyman Seba Cd (SS) is the diagonal climb from Beşiktaş Cd to Maçka; stepped stair alleys and the
-    # Vişneli Tekke / Baba Efendi fork come up to it from Dolmabahçe Cd
-    "SS1": (-90, -84), "SS2": (-128, -72), "SS3": (-166, -58), "SS4": (-204, -30),
-    "AK1": (-120, -108), "BE": (-152, -104), "VT1": (-164, -134), "VT2": (-186, -90),
-    "BC1": (-40, -60),
-    # Şair Nedim Cd (N1 -> SN3), Enis Akaygen (EA), Çatlakçeşme (CC), Maçka Meydanı (MM), Silahhane (SL)
-    "N1": (-102, -14), "SN2": (-132, 30), "SN3": (-140, 86), "EA": (-148, -20),
-    "CC1": (-166, 28), "CC2": (-186, 52), "CC3": (-196, 82), "MM": (-204, 8), "SL": (-230, 38),
-    # Hüsrev Gerede (HG), Nüzhetiye Cd (NZ), Kalıpçı / Ömer Rüstü Paşa (ORP1, X1, X3), Muradiye / Deryadil (DY)
-    "HG1": (-166, 130), "HG2": (-226, 166), "NZ1": (-142, 148), "NZ2": (-145, 198), "NZ3": (-136, 254),
-    "NZ4": (-136, 318), "ORP1": (-204, 204), "X1": (-196, 240), "X3": (-184, 294), "DY": (-228, 272),
-    # meydan
-    "KM": (10, -40),
-    # carsi web
-    "O1": (-28, 8), "K1": (8, 14), "J2": (32, 18), "JA": (62, 24),
-    "O2": (-62, 42), "J1": (-22, 40), "K2": (2, 52), "J3": (40, 48), "JB": (60, 62),
-    "I1": (-70, 78), "J4": (-36, 76), "K4": (10, 86), "J8": (36, 92),
-    "J9": (-44, 118), "K3": (4, 120), "J5": (48, 112),
-    # Barbaros Bulvarı, iskele -> crest (Levent tunnel works north of B6)
-    "B1": (82, -14), "B2": (90, 60), "B3": (98, 136), "B4": (104, 210), "B5": (110, 278), "B6": (114, 338),
-    # Ihlamurdere Cd up the valley
-    "I2": (-84, 112), "I3": (-99, 146), "I4": (-103, 206), "I5": (-103, 246), "I6": (-102, 322),
-    # Abbasağa: Uzuncaova Cd (UZ), Abbasağa Kuyu / Tabakçı (AK2), Maşuklar Yokuşu (MY), Gazino / Bostanüstü Dere
-    # (BD), Akdoğan (AD), Hüsnü Savman (HS1), Yıldız Cd (YC), Bekçi (BK), Ihlamur Yıldız Cd (IY) along the crest
-    "UZ1": (-62, 150), "UZ2": (-68, 192), "UZ3": (-66, 250), "AK2": (-26, 160), "MY1": (12, 150), "MY2": (22, 198),
-    "BD1": (-34, 180), "BD3": (-30, 262), "AD1": (54, 146), "AD2": (72, 180), "HS1": (76, 262),
-    "YC1": (40, 270), "YC2": (48, 342), "BK": (4, 284), "IY1": (-46, 300), "IY2": (-8, 326),
-    # Serencebey side, traced: Serencebey Yokuşu (SE1, SE2, S2..S6) climbs NNE from Çırağan Cd and winds up to the
-    # Yıldız hairpin (SW); Çitlenbik (CT), Asariye Cd (AS), Hasırcı Veli (HV), Saray Cd (SR, SC), Müvezzi Cd (MZ, MV1)
-    "SE1": (130, 8), "CT": (178, 8), "AS1": (226, 22), "SE2": (148, 62), "HV": (190, 50), "AS2": (232, 62),
-    "MZ1": (262, 46), "E3": (312, 88), "S2": (168, 108), "AS3": (220, 128), "MZ2": (254, 102), "E6": (305, 150),
-    "SR1": (120, 72), "SR2": (126, 118),
-    "SC1": (150, 166), "SC2": (156, 230), "S3": (208, 162), "MV1": (248, 176), "S4": (200, 208), "S5": (176, 236),
-    "SW": (204, 262), "S6": (164, 292),
+    # shore road, Kabataş works (SW) -> Ortaköy works (NE)
+    "D0": (-400, -280), "D1": (-361, -207), "C0": (-292, -138), "C1": (-219, -97), "C2": (-188, -53),
+    "C3": (-130, -31.5), "C4": (-81, -14), "C5": (-9, 11.5), "KM": (57, 28), "C7": (88, 33), "B1": (148, 49),
+    "C8": (177, 57), "C9": (262, 80), "C10": (367, 111),
+    # stadium loop: Dolmabahçe Gazhane Cd (GS, GN, west), Kadırgalar Cd (C0 -> KN, east), Bayıldım Cd up to Maçka
+    "GS": (-462, -150), "GN": (-462, -40), "KN": (-384, -8), "BY0": (-304, 2), "BY1": (-335, 68), "MC": (-350, 121),
+    # iskele square: Hayrettin İskelesi Sk (C5 -> IS -> Q1), Cezayir Cd (Q1 -> C7)
+    "IS": (64, -62), "Q1": (117, -8),
+    # Akaretler / Vişnezade: Süleyman Seba Cd (C5, SS1 .. SS9 -> MC), Spor Cd (C4 -> SS2), Vişnezade Tekne (C2 -> VZ),
+    # Baba Efendi (VZ -> AY1), Vişneli Tekke (VZ -> AY3), Prof. Alaaddin Yavaşça (AY4 -> AY3 -> AY1), Acısu (AY4)
+    "SS1": (-38, 40), "SS2": (-85, 52), "SS4": (-155, 65), "SS7": (-233, 98), "SS9": (-282, 118),
+    "VZ": (-190, -20), "AY1": (-160, 25), "AY3": (-222, 48), "AY4": (-277, 49),
+    # Maçka slope: Enis Akaygen (SS4 -> EA1 -> EA3 -> MM1), Maçka Meydanı (SS7 -> MM1), Maçka Talimyeri (SS9 -> MT1),
+    # Çatlakçeşme (CC1 -> EA3 -> SN5)
+    "EA1": (-162, 134), "EA3": (-178, 168), "MM1": (-216, 156), "MT1": (-289, 152), "CC1": (-247, 215),
+    # Şair Nedim Cd (SS1 -> SN2 -> SN4 -> SN5 -> SN7), Çelebioğlu / Şair Veysi (CE), Hattat Tahsin (HT)
+    "SN2": (-55, 90), "SN4": (-116, 161), "SN5": (-136, 176), "SN7": (-148, 237), "CE": (-45, 140), "HT": (-62, 178),
+    # Ihlamurdere Cd (O3 -> I1 .. I4)
+    "I1": (-19, 148), "I2": (-36, 177), "I3": (-33, 222), "I4": (-45, 252),
+    # çarşı: Ortabahçe Cd (KM -> O2 -> O3), Köyiçi Cd (K1 .. HF), Hasfırın Cd (HF -> H2 -> B2), the alleys X1 .. X3
+    "O2": (12, 95), "O3": (-8, 122), "K1": (24, 123), "K2": (48, 122), "K3": (72, 121), "HF": (98, 112),
+"X1": (42, 90), "X2": (78, 62), "X3": (70, 92),
+    # Abbasağa: Şehit Asım Cd (K1 -> SA1 -> SA2 -> SA4), Uzuncaova (SA4 -> UZ), Maşuklar Yokuşu (SA2 -> MY -> MY2),
+    # Selamlık Cd (MY -> AK1), Akmazçeşme (HF -> AK1 -> AK3), Akdoğan (AK3 -> AD2)
+    "SA1": (25, 147), "SA2": (34, 180), "SA4": (26, 226), "UZ": (20, 254), "MY": (66, 230), "MY2": (70, 258),
+    "AK1": (105, 147), "AK3": (106, 198), "AD2": (110, 258),
+    # Barbaros Bulvarı, shore -> Levent works
+    "B2": (147, 108), "B4": (150, 195), "B5": (157, 255),
+    # Cihannüma / Serencebey: Serencebey Yokuşu (C8 -> SE2 .. SE5), Dalbudak (B3 -> CH), Mazharpaşa (B4 -> MZ -> SE3),
+    # Mehmet Ali Bey (B5 -> MA), Saray Cd (MA -> SR), Sadıkoğlu / Sinanpaşa Kuyu (SE2 -> SK -> C9)
+    "SE2": (201, 124), "SE3": (217, 160), "SE4": (248, 211), "SE5": (270, 254), "MZ": (190, 178),
+    "MA": (201, 212), "SR": (204, 262), "SK": (242, 98),
+    # Yıldız: Asariye Cd (C10 -> AS1 -> AS2 -> AS4), Çitlenbik (SE3 -> AS1), Sinanpaşa Mescidi (AS2 -> EM -> HV),
+    # Hasırcı Veli (SE4 -> HV -> EK), Eskikonak (EM -> EK -> EK2), Döngel (EK2 -> NF), Şair Naifi (HV -> NF -> SE5)
+    "AS1": (362, 135), "AS2": (364, 166), "AS4": (356, 240), "EM": (325, 167), "HV": (290, 190), "EK": (328, 199),
+    "EK2": (328, 226), "NF": (287, 228),
 }
-Z = {  # name: z override
-    "B2": 2.9, "B3": 6.7, "B4": 10.1, "B5": 13.0, "B6": 15.0,  # Barbaros: an even ~8 % climb to the crest
-    # Akaretler steps up from the palace wall to Süleyman Seba Cd and Spor Cd
-    "G1": 1.0, "SP1": 1.0, "G2": 4.5, "AK1": 0.75, "VT1": 0.25, "BE": 1.5, "VT2": 2.5,
-    "SS1": 0.5, "SS2": 1.5, "SS3": 3.0, "SS4": 4.5, "SP2": 4.75, "I1": 5.0, "I2": 6.25,
-    # Serencebey Yokuşu winding up to the Yıldız hairpin, Müvezzi along the park wall
-    "SE2": 2.5, "S2": 4.5, "HV": 2.5, "AS1": 1.0, "AS2": 2.75, "AS3": 5.5, "MZ1": 3.0, "MZ2": 5.0,
-    "SR1": 3.0, "SR2": 5.5, "SC1": 8.5, "SC2": 12.0, "CT": 0.75, "S3": 7.0, "S4": 9.0, "S5": 10.5, "SW": 12.0, "S6": 13.5, "MV1": 6.5, "E6": 4.75,
+Z = {  # name: z override (rounded terrain otherwise); fixed for the grade fit
+    "B1": 0.0, "B2": 1.75, "B4": 5.5, "B5": 7.25,  # Barbaros: an even <= 8 % climb between its wide junctions
 }
+GRADE_FIT = {"avenue": 0.08, "street": 0.115, "alley": 0.115}  # citygen pulls node heights down to these
 NODES = {k: (x, y, Z.get(k, round(terrain(x, y) * 4) / 4)) for k, (x, y) in XY.items()}
-NODE_RADIUS = {"KM": 17.0}  # Kartal Meydanı roundabout
+NODE_RADIUS = {}
 
-Q = {"quay": True}
+SH = {"w": SHORE_W}
+BB = {"w": BARBAROS_W, "median": BARBAROS_MEDIAN, "name": "Barbaros Bulvarı"}
+
+
+def nm(name, **kw):
+    return dict(name=name, **kw)
+
+
 EDGES = [
-    # coast road (avenue); the palace side (C0..C4) keeps no buildings: quay flag
-    ("C0", "C1", "avenue", Q), ("C1", "C2", "avenue", Q), ("C2", "C3", "avenue", Q),
-    ("C3", "C4", "avenue", Q), ("C4", "C5", "avenue", {}), ("C5", "C6", "avenue", {}), ("C6", "C7", "avenue", {}),
-    ("C7", "Cm", "avenue", {}), ("Cm", "C8", "avenue", {}), ("C8", "C9", "avenue", {}),
-    ("C9", "C10", "avenue", {"bend": (2, 3)}),
-    # iskele and the quay promenade
-    ("C5", "IS", "street", {}), ("C6", "IS", "street", {}),
-    ("IS", "Q1", "street", {"bend": (-3, -2), "quay": True}), ("Q1", "Qm", "street", {"quay": True}),
-    ("Qm", "Q2", "street", {"quay": True}), ("Qm", "Cm", "alley", {}),
-    ("Q2", "Q3", "street", {"bend": (-2, -1), "quay": True}), ("Q1", "C7", "street", {}), ("Q2", "C8", "alley", {}),
-    ("Q3", "C9", "alley", {}),
-    # stadium gate road and Spor Cd
-    ("C0", "G1", "street", {"bend": (3, -2)}), ("G1", "G2", "street", {"bend": (2, 1)}),
-    ("G1", "SP1", "street", {}), ("G2", "SP2", "street", {"bend": (-4, 3)}),
-    ("C1", "SP1", "street", {"bend": (2, -1)}), ("SP1", "SP2", "street", {"bend": (-6, 4)}),
-    # Akaretler
-    ("C4", "SS1", "street", {"bend": (-2, 3)}), ("SS1", "SS2", "street", {"bend": (-2, -1)}),
-    ("SS2", "SS3", "street", {}), ("SS3", "SS4", "street", {"bend": (-3, -2)}),
-    ("SS4", "SP2", "street", {"bend": (-2, 1)}),
-    ("C3", "AK1", "alley", {}), ("AK1", "SS2", "alley", {}), ("AK1", "BE", "alley", {"bend": (2, 1)}),
-    ("C2", "VT1", "alley", {}), ("VT1", "BE", "alley", {"bend": (-2, 1)}), ("BE", "SS3", "alley", {"bend": (2, -1)}),
-    ("VT1", "VT2", "alley", {"bend": (3, -2)}), ("VT2", "SS4", "alley", {"bend": (-2, 3)}),
-    ("VT2", "SP1", "alley", {"bend": (-4, -2)}),
-    ("C4", "BC1", "street", {}), ("BC1", "KM", "avenue", {}),
-    # Şair Nedim, Çatlakçeşme, Maçka side
-    ("SS1", "N1", "street", {"bend": (4, -3)}), ("N1", "O2", "street", {}), ("N1", "SN2", "street", {"bend": (-2, 3)}),
-    ("SN2", "SN3", "street", {"bend": (-4, 2)}),
-    ("SS3", "EA", "street", {"bend": (3, -2)}), ("EA", "N1", "alley", {"bend": (-2, -2)}),
-    ("EA", "CC1", "alley", {"bend": (-3, 2)}), ("SN2", "CC1", "alley", {}), ("CC1", "CC2", "alley", {"bend": (-2, 1)}),
-    ("CC2", "CC3", "alley", {}), ("SS4", "MM", "alley", {"bend": (2, -2)}), ("MM", "CC2", "alley", {"bend": (-3, 2)}),
-    ("SP2", "SL", "street", {"bend": (2, -3)}), ("SL", "CC3", "street", {"bend": (-4, 3)}),
-    ("I1", "SN3", "street", {"bend": (2, 2)}),  # Yeniyol
-    ("HG1", "NZ1", "alley", {"bend": (2, -1)}), ("CC3", "HG1", "street", {"bend": (4, -3)}),
-    ("HG1", "HG2", "street", {"bend": (-5, -3)}), ("HG2", "ORP1", "street", {"bend": (3, -1)}),
-    ("SN3", "NZ1", "street", {"bend": (2, -1)}), ("NZ1", "NZ2", "street", {"bend": (-2, 2)}),
-    ("NZ2", "NZ3", "street", {"bend": (-3, -2)}), ("NZ3", "NZ4", "street", {"bend": (2, 3)}),
-    ("ORP1", "X1", "alley", {"bend": (2, -1)}), ("X1", "X3", "street", {"bend": (-3, 2)}),
-    ("NZ2", "X1", "alley", {"bend": (5, 2)}),  # Muradiye Bayırı
-    ("NZ3", "X3", "alley", {"bend": (-3, -4)}),  # Deryadil
-    ("X1", "DY", "alley", {"bend": (-2, 2)}), ("X3", "DY", "alley", {"bend": (3, -1)}),
-    # meydan
-    ("KM", "C5", "avenue", {}), ("KM", "B1", "avenue", {"bend": (-2, -2)}), ("KM", "O1", "street", {}),
-    ("KM", "K1", "street", {}),
-    ("C6", "B1", "avenue", {}),
-    # carsi web
-    ("O1", "K1", "alley", {"bend": (2, -1)}), ("K1", "J2", "alley", {"bend": (-2, 1)}), ("J2", "JA", "alley", {}),
-    ("O1", "O2", "street", {"bend": (2, -1)}), ("O2", "J1", "alley", {"oneWay": True}), ("J1", "K2", "alley", {"bend": (2, 1)}),
-    ("K2", "J3", "alley", {"covered": True}), ("J3", "JB", "alley", {}), ("JB", "B2", "street", {}),
-    ("O1", "J1", "alley", {}), ("K1", "K2", "alley", {"bend": (-2, 2)}), ("J2", "J3", "alley", {"oneWay": True}),
-    ("JA", "JB", "alley", {"oneWay": True}),
-    ("O2", "I1", "street", {"bend": (-3, 3)}), ("I1", "J4", "alley", {"bend": (-2, 2)}), ("J4", "K4", "alley", {"bend": (3, -1)}),
-    ("K4", "J8", "alley", {"bend": (-2, -2)}), ("J1", "J4", "alley", {"oneWay": True}), ("K2", "K4", "alley", {"bend": (-1, 2)}),
-    ("J3", "J8", "alley", {"bend": (2, -2)}),
-    ("I1", "I2", "street", {"bend": (3, -1)}), ("I2", "J9", "alley", {}), ("J9", "K3", "alley", {"bend": (-2, 1)}),
-    ("K3", "J5", "alley", {"bend": (2, 2)}), ("J4", "J9", "alley", {}), ("K4", "K3", "alley", {}), ("J8", "J5", "alley", {}),
-    # Barbaros Bulvarı: a slight lean east as it climbs
-    ("B1", "B2", "avenue", {"bend": (2, 1)}), ("B2", "B3", "avenue", {"bend": (1, -1)}),
-    ("B3", "B4", "avenue", {"bend": (2, 1)}), ("B4", "B5", "avenue", {"bend": (1, 2)}),
-    ("B5", "B6", "avenue", {"bend": (-1, 1)}),
-    # Ihlamurdere Cd: gently curving up the valley
-    ("I2", "I3", "street", {"bend": (-2, -3)}), ("I3", "I4", "street", {"bend": (3, 1)}),
-    ("I4", "I5", "street", {"bend": (-2, -1)}), ("I5", "I6", "street", {"bend": (4, -3)}),
-    ("I3", "NZ1", "street", {"bend": (-1, 2)}),  # Dizi Sk
-    ("I4", "NZ2", "street", {"bend": (2, 1)}),  # Türkali
-    ("I5", "NZ3", "alley", {"bend": (-2, 2)}),  # Kemal Türel
-    ("NZ4", "I6", "street", {"bend": (-2, 3)}),
+    # shore road; the palace side (C0 .. C4) keeps no buildings: quay flag
+    ("D0", "D1", "avenue", nm("Meclis-i Mebusan Caddesi", **SH)),
+    ("D1", "C0", "avenue", nm("Meclis-i Mebusan Caddesi", **SH)),
+    ("C0", "C1", "avenue", nm("Dolmabahçe Caddesi", quay=True, via=[(-266.5, -121)], **SH)),
+    ("C1", "C2", "avenue", nm("Dolmabahçe Caddesi", quay=True, via=[(-200, -67)], **SH)),
+    ("C2", "C3", "avenue", nm("Dolmabahçe Caddesi", quay=True, **SH)),
+    ("C3", "C4", "avenue", nm("Dolmabahçe Caddesi", quay=True, **SH)),
+    ("C4", "C5", "avenue", nm("Beşiktaş Caddesi", **SH)),
+    ("C5", "KM", "avenue", nm("Beşiktaş Caddesi", **SH)),
+    ("KM", "C7", "avenue", nm("Beşiktaş Caddesi", **SH)),
+    ("C7", "B1", "avenue", nm("Beşiktaş Caddesi", **SH)),
+    ("B1", "C8", "avenue", nm("Beşiktaş Caddesi", **SH)),
+    ("C8", "C9", "avenue", nm("Çırağan Caddesi", **SH)),
+    ("C9", "C10", "avenue", nm("Çırağan Caddesi", **SH)),
+    # stadium loop
+    ("D1", "GS", "street", nm("Dolmabahçe Gazhane Caddesi", via=[(-404, -182)])),
+    ("D0", "GS", "street", nm("İnönü Caddesi", via=[(-452, -222)])),
+    ("GS", "GN", "street", nm("Dolmabahçe Gazhane Caddesi")),
+    ("GN", "KN", "street", nm("Kadırgalar Caddesi", via=[(-425, -20)])),
+    ("C0", "KN", "avenue", nm("Kadırgalar Caddesi")),
+    ("KN", "BY0", "street", nm("Bayıldım Caddesi", via=[(-366, 4), (-356, -30), (-330, -46), (-306, -30)])),
+    ("BY0", "BY1", "street", nm("Bayıldım Caddesi", via=[(-316, 34)])),
+    ("BY1", "MC", "street", nm("Bayıldım Caddesi")),
+    # iskele square
+    ("C5", "IS", "street", nm("Hayrettin İskelesi Sokağı", via=[(14, -12), (42, -46)])),
+    ("IS", "Q1", "street", nm("Hayrettin İskelesi Sokağı")),
+    ("Q1", "C7", "street", nm("Cezayir Caddesi", via=[(105, -3), (90, 20)])),
+    # Akaretler / Vişnezade
+    ("C5", "SS1", "street", nm("Süleyman Seba Caddesi", w=12.0)),
+    ("SS1", "SS2", "street", nm("Süleyman Seba Caddesi", w=12.0)),
+    ("SS2", "SS4", "street", nm("Süleyman Seba Caddesi", w=12.0)),
+    ("SS4", "SS7", "street", nm("Süleyman Seba Caddesi", w=12.0, via=[(-195, 79)])),
+    ("SS7", "SS9", "street", nm("Süleyman Seba Caddesi", w=12.0)),
+    ("SS9", "MC", "street", nm("Süleyman Seba Caddesi", w=12.0, via=[(-320, 128)])),
+    ("C4", "SS2", "street", nm("Spor Caddesi", via=[(-84, 20)])),
+    ("C2", "VZ", "alley", nm("Vişnezade Tekne Sokağı")),
+    ("VZ", "AY1", "alley", nm("Baba Efendi Sokağı", oneWay=True, via=[(-163, 3)])),
+    ("VZ", "AY3", "alley", nm("Vişneli Tekke Sokağı", via=[(-201, -12)])),
+    ("AY3", "AY1", "alley", nm("Prof. Alaaddin Yavaşça Sokağı", oneWay=True, via=[(-186, 31)])),
+    ("AY4", "AY3", "street", nm("Prof. Alaaddin Yavaşça Sokağı", via=[(-250, 50)])),
+    ("AY1", "SS4", "alley", nm("Enis Akaygen Sokağı")),
+    ("AY4", "BY0", "street", nm("Acısu Sokağı", via=[(-262, 24), (-280, 10)])),
+    ("AY4", "SS9", "street", nm("Acısu Sokağı", via=[(-283, 82)])),
+    # Maçka slope
+    ("SS4", "EA1", "street", nm("Enis Akaygen Sokağı", via=[(-153, 105)])),
+    ("EA1", "EA3", "street", nm("Enis Akaygen Sokağı")),
+    ("EA3", "MM1", "alley", nm("Enis Akaygen Sokağı")),
+    ("SS7", "MM1", "street", nm("Maçka Meydanı Sokağı", via=[(-226, 126)])),
+    ("SS9", "MT1", "street", nm("Maçka Talimyeri Sokağı")),
+    ("MT1", "MM1", "alley", nm("Aktarlar Sokağı", via=[(-252, 146)])),
+    ("MT1", "CC1", "street", nm("Silahhane Sokağı", via=[(-276, 190)])),
+    ("CC1", "EA3", "street", nm("Çatlakçeşme Sokağı", via=[(-214, 188)])),
+    ("EA3", "SN5", "street", nm("Çatlakçeşme Sokağı", via=[(-150, 167)])),
+    ("EA1", "SN4", "alley", nm("Kireçhane Sokağı", via=[(-140, 133)])),
+    # Şair Nedim Cd and the Türkali side
+    ("SS1", "SN2", "street", nm("Şair Nedim Caddesi", via=[(-44, 60)])),
+    ("SN2", "SN4", "street", nm("Şair Nedim Caddesi", via=[(-68, 120), (-88, 145)])),
+    ("SN4", "SN5", "street", nm("Şair Nedim Caddesi")),
+    ("SN5", "SN7", "street", nm("Şair Nedim Caddesi", via=[(-148, 200)])),
+    ("SN2", "O2", "alley", nm("Sinanpaşa Köprüsü Sokağı", via=[(-10, 95)])),
+    ("O3", "CE", "alley", nm("Çelebioğlu Sokağı", via=[(-36, 116)])),
+    ("CE", "I1", "alley", nm("Şair Veysi Sokağı", oneWay=True)),
+    ("HT", "CE", "alley", nm("Şair Veysi Sokağı", oneWay=True, via=[(-60, 158)])),
+    ("SN5", "HT", "street", nm("Hattat Tahsin Sokağı", via=[(-100, 181)])),
+    ("HT", "I2", "street", nm("Hattat Tahsin Sokağı")),
+    ("SN7", "I3", "street", nm("Yeniyol Sokağı", via=[(-100, 233), (-62, 229)])),
+    # Ihlamurdere Cd
+    ("O3", "I1", "street", nm("Ihlamurdere Caddesi")),
+    ("I1", "I2", "street", nm("Ihlamurdere Caddesi", via=[(-28, 160)])),
+    ("I2", "I3", "street", nm("Ihlamurdere Caddesi", via=[(-37, 200)])),
+    ("I3", "I4", "street", nm("Ihlamurdere Caddesi")),
+    ("I4", "UZ", "alley", nm("Yaverağa Sokağı", via=[(-12, 258)])),
+    # çarşı
+    ("KM", "O2", "street", nm("Ortabahçe Caddesi", via=[(42, 46)])),
+    ("O2", "O3", "street", nm("Ortabahçe Caddesi")),
+    ("O3", "K1", "alley", nm("Mumcu Bakkal Sokağı")),
+    ("K1", "K2", "alley", nm("Köyiçi Caddesi")),
+    ("K2", "K3", "alley", nm("Köyiçi Caddesi")),
+    ("K3", "HF", "alley", nm("Köyiçi Caddesi")),
+    ("HF", "B2", "street", nm("Hasfırın Caddesi", via=[(122, 99)])),
+    ("O2", "K1", "alley", nm("Şehit Asım Caddesi")),  # balık pazarı
+    ("X1", "K2", "alley", nm("Köyiçi Meydan Sokağı", oneWay=True)),
+    ("X3", "X1", "alley", nm("Leşger Sokağı", oneWay=True)),
+    ("X3", "K3", "alley", nm("Kazan Sokağı")),
+    ("X2", "X3", "alley", {}),
+    ("C7", "X2", "alley", {"oneWay": True}),
+    ("X2", "HF", "alley", {"oneWay": True, "via": [(92, 78)]}),
     # Abbasağa
-    ("J9", "UZ1", "street", {"bend": (-3, 2)}), ("UZ1", "UZ2", "street", {"bend": (2, -2)}),
-    ("UZ2", "UZ3", "street", {"bend": (-3, 2)}), ("UZ3", "IY1", "street", {"bend": (4, -3)}),
-    ("I3", "UZ1", "alley", {"bend": (2, 1)}),  # Meddah İsmet
-    ("I4", "UZ2", "alley", {"bend": (-2, 2)}),  # Selaltı
-    ("UZ1", "AK2", "alley", {"bend": (-3, -2)}), ("AK2", "MY1", "alley", {"bend": (2, 3)}),
-    ("K3", "MY1", "street", {"bend": (-2, 1)}), ("MY1", "MY2", "street", {"bend": (-3, 2)}),  # Maşuklar Yokuşu
-    ("UZ2", "BD1", "alley", {"bend": (2, 2)}), ("BD1", "MY2", "alley", {"bend": (-3, -2)}),
-    ("BD1", "BD3", "alley", {"bend": (7, -5)}), ("UZ3", "BD3", "alley", {"bend": (2, -2)}),
-    ("BD3", "IY1", "alley", {"bend": (-2, 2)}), ("BD3", "BK", "alley", {"bend": (-2, -3)}),
-    ("J5", "AD1", "alley", {"bend": (2, -1)}), ("MY1", "AD1", "alley", {"bend": (2, 2)}),
-    ("AD1", "B3", "street", {"bend": (-1, 2)}), ("AD1", "AD2", "street", {"bend": (-2, 1)}),
-    ("MY2", "AD2", "alley", {"bend": (3, 2)}),
-    ("AD2", "HS1", "street", {"bend": (-4, 3)}), ("HS1", "B5", "street", {"bend": (-1, 2)}),
-    ("MY2", "YC1", "street", {"bend": (-4, 3)}), ("YC1", "HS1", "alley", {"bend": (2, 2)}),
-    ("YC1", "YC2", "street", {"bend": (5, -3)}), ("BK", "YC1", "alley", {"bend": (-1, 2)}),
-    ("I6", "IY1", "street", {"bend": (-3, 2)}), ("IY1", "IY2", "street", {"bend": (-4, 3)}),
-    ("IY2", "BK", "alley", {"bend": (2, -2)}), ("IY2", "YC2", "street", {"bend": (3, -2)}),
-    ("YC2", "B6", "street", {"bend": (4, 6)}),
-    # Serencebey side
-    ("C7", "SE1", "street", {"bend": (-2, 2)}), ("SE1", "SE2", "street", {"bend": (3, -2)}),
-    ("SE2", "S2", "street", {"bend": (-2, 2)}),  # Serencebey Yokuşu, lower half
-    ("SE1", "CT", "alley", {"bend": (3, 2)}), ("C8", "CT", "alley", {}),
-    ("CT", "AS1", "alley", {"bend": (2, -3)}),  # Çitlenbik
-    ("C9", "AS1", "street", {"bend": (2, -2)}), ("AS1", "AS2", "street", {"bend": (-2, 2)}),
-    ("AS2", "AS3", "street", {"bend": (4, -2)}),  # Asariye Cd
-    ("SE2", "HV", "alley", {"bend": (2, 2)}), ("HV", "AS2", "alley", {"bend": (-2, 3)}),  # Hasırcı Veli
-    ("CT", "HV", "alley", {"bend": (2, -2)}),
-    ("MZ1", "MZ2", "street", {"bend": (3, -2)}),  # Müvezzi Cd
-    ("AS2", "MZ1", "alley", {}), ("MZ1", "E3", "street", {"bend": (-3, 2)}), ("C10", "E3", "street", {"bend": (2, -2)}),
-    ("E3", "E6", "street", {"bend": (-2, 3)}), ("MZ2", "AS3", "alley", {"bend": (2, 2)}),
-    ("MZ2", "E6", "street", {"bend": (-3, 2)}), ("S2", "AS3", "alley", {"bend": (3, -3)}),
-    ("B2", "SR1", "street", {"bend": (-1, 2)}), ("SR1", "SE2", "street", {"bend": (2, -1)}),
-    ("SR1", "SR2", "street", {"bend": (-3, 2)}), ("SR2", "SC1", "street", {"bend": (2, 3)}),  # Saray Cd
-    ("SC1", "SC2", "street", {"bend": (-3, 2)}),
-    ("SC2", "B4", "street", {"bend": (-2, -2)}), ("SC1", "S3", "alley", {"bend": (3, 2)}),
-    ("S2", "S3", "street", {"bend": (4, -3)}), ("S3", "S4", "street", {"bend": (-3, -2)}),  # Serencebey Yokuşu
-    ("MZ2", "MV1", "street", {"bend": (2, -2)}), ("E6", "MV1", "street", {"bend": (2, 4)}),  # park wall
-    ("MV1", "SW", "street", {"bend": (-4, 6)}),
-    ("S4", "S5", "street", {"bend": (2, -1)}), ("S5", "SW", "street", {"bend": (-3, 2)}),  # the Yıldız hairpin
-    ("SW", "S6", "street", {"bend": (-4, -3)}), ("SC2", "S6", "alley", {"bend": (2, -2)}),
-    ("S6", "B6", "street", {"bend": (-3, 2)}),
+    ("K1", "SA1", "alley", nm("Şehit Asım Caddesi")),
+    ("I1", "SA1", "alley", nm("Alaybeyi Sokağı")),
+    ("SA1", "SA2", "street", nm("Şehit Asım Caddesi")),
+    ("SA2", "SA4", "street", nm("Şehit Asım Caddesi", via=[(30, 200)])),
+    ("I2", "SA2", "alley", nm("Altıntaş Sokağı", via=[(0, 184)])),
+    ("SA4", "I3", "alley", nm("Mecit Ali Sokağı")),
+    ("SA4", "UZ", "street", nm("Uzuncaova Caddesi")),
+    ("UZ", "MY2", "alley", nm("Asmalıkahve Sokağı")),
+    ("SA2", "MY", "street", nm("Maşuklar Yokuşu Sokağı", via=[(46, 200)])),
+    ("MY", "MY2", "street", nm("Maşuklar Yokuşu")),
+    ("MY", "AK1", "street", nm("Selamlık Caddesi", via=[(82, 178)])),
+    ("HF", "AK1", "street", nm("Akmazçeşme Sokağı")),
+    ("AK1", "AK3", "street", nm("Akmazçeşme Sokağı", via=[(113, 175)])),
+    ("AK3", "B4", "street", nm("Abbasağa Sokağı")),
+    ("AK3", "AD2", "street", nm("Akdoğan Sokağı", via=[(104, 225)])),
+    ("AD2", "B5", "street", nm("Ressam Hamdi Bey Sokağı")),
+    # Barbaros Bulvarı: one 21 m edge (2 x 9 m + 3 m median)
+    ("B1", "B2", "avenue", BB), ("B2", "B4", "avenue", BB),
+    ("B4", "B5", "avenue", dict(BB, via=[(153, 225)])),
+    # Cihannüma / Serencebey
+    ("C8", "SE2", "street", nm("Serencebey Yokuşu", via=[(180, 80)])),
+    ("SE2", "SE3", "street", nm("Serencebey Yokuşu", via=[(206, 136)])),
+    ("SE3", "SE4", "street", nm("Serencebey Yokuşu", via=[(232, 186)])),
+    ("SE4", "SE5", "street", nm("Serencebey Yokuşu", via=[(262, 234)])),
+    ("B2", "SE2", "street", nm("Muhtar-ı Evvel Sokağı", via=[(175, 122)])),
+    ("B4", "MZ", "street", nm("Mazharpaşa Sokağı")),
+    ("MZ", "SE3", "street", nm("Mazharpaşa Sokağı")),
+    ("B5", "MA", "street", nm("Mehmet Ali Bey Sokağı", via=[(178, 238)])),
+    ("MA", "SR", "street", nm("Saray Caddesi", via=[(212, 230)])),
+    ("SR", "SE5", "street", {}),
+    ("SE2", "SK", "street", nm("Sadıkoğlu Sokağı", via=[(230, 120)])),
+    ("SK", "C9", "street", nm("Sinanpaşa Kuyu Sokağı", via=[(256, 98)])),
+    # Yıldız
+    ("SE3", "AS1", "street", nm("Çitlenbik Sokağı", via=[(282, 133)])),
+    ("C10", "AS1", "street", nm("Asariye Caddesi")),
+    ("AS1", "AS2", "street", nm("Asariye Caddesi")),
+    ("AS2", "AS4", "street", nm("Asariye Caddesi", via=[(365, 203)])),
+    ("AS2", "EM", "alley", nm("Sinanpaşa Mescidi Sokağı")),
+    ("EM", "HV", "alley", nm("Sinanpaşa Mescidi Sokağı", via=[(294, 170)])),
+    ("SE4", "HV", "street", nm("Hasırcı Veli Sokağı")),
+    ("HV", "EK", "street", nm("Hasırcı Veli Sokağı", via=[(300, 196)])),
+    ("EM", "EK", "alley", nm("Eskikonak Sokağı")),
+    ("EK", "EK2", "alley", nm("Eskikonak Sokağı")),
+    ("EK2", "NF", "alley", nm("Döngel Sokağı")),
+    ("HV", "NF", "street", nm("Şair Naifi Sokağı")),
+    ("NF", "SE5", "street", nm("Şair Naifi Sokağı")),
+    ("AS4", "EK2", "street", nm("Şerefli Veli Sokağı", via=[(342, 230)])),
 ]
 
 # Trap candidates: (a, b, t, (kind0, kind1), ftue). kinds[0] is used by the FTUE layout.
+# No "stairs" on streets under ~80 m: traps.ts puts the blocker mid-street there, and the 2.4 m stair hump was in
+# plain view from inside the junction (S3 owner playtest, E_64). Edges under 55 m only ever show van / wedding.
 TRAPS = [
-    # carsi: the balık pazarı lane, stalls, parking (short grid: its longest lanes)
-    ("K1", "K2", 0.5, ("market", "bollards"), True),  # the FTUE lie: the fish-market lane straight up from Köyiçi
-    ("N1", "O2", 0.5, ("parking", "mural"), False),
-    ("J9", "K3", 0.5, ("market", "mural"), False),
-    ("KM", "O1", 0.5, ("market", "bollards"), True),  # FTUE: off Kartal Meydanı, next to the spawn
-    # Akaretler: stairs between the stepped row houses
-    ("VT2", "SP1", 0.5, ("stairs", "wall"), False),
-    ("SS1", "N1", 0.5, ("stairs", "parking"), True),  # FTUE: up from the meydan
-    ("VT2", "SS4", 0.5, ("stairs", "wall"), False),
-    # stadium gate road
-    ("G1", "SP1", 0.5, ("bollards", "wall"), True),
-    ("SP1", "SP2", 0.5, ("bollards", "parking"), False),
-    # iskele / quay
-    ("IS", "Q1", 0.5, ("quay", "bollards"), True),
-    ("Q1", "C7", 0.5, ("bollards", "parking"), False),
-    ("Qm", "Cm", 0.5, ("bollards", "parking"), False),
-    # Sinanpaşa Camii courtyard
-    ("C7", "SE1", 0.5, ("mosque", "bollards"), False),
-    # Abbasağa: the park tea garden, stairs, the construction pit on the crest
-    ("BD1", "MY2", 0.5, ("mural", "stairs"), False),
-    ("MY2", "YC1", 0.5, ("pit", "parking"), False),
-    ("YC1", "YC2", 0.5, ("parking", "mural"), False),
-    ("IY2", "YC2", 0.5, ("wall", "parking"), False),
-    ("I6", "IY1", 0.5, ("parking", "pit"), False),
-    ("I3", "I4", 0.5, ("pit", "mural"), False),
-    ("I1", "SN3", 0.5, ("parking", "mural"), False),
-    ("UZ2", "UZ3", 0.5, ("stairs", "wall"), False),
-    ("UZ3", "IY1", 0.5, ("stairs", "mural"), False),
-    # west slope (Çatlakçeşme, Nüzhetiye, Muradiye)
-    ("NZ2", "X1", 0.5, ("stairs", "mural"), False),
-    ("X1", "X3", 0.5, ("wall", "parking"), False),
-    ("NZ3", "X3", 0.5, ("mural", "stairs"), False),
-    ("NZ2", "NZ3", 0.5, ("parking", "stairs"), False),
-    ("SN3", "NZ1", 0.5, ("mural", "parking"), False),
-    ("SN2", "SN3", 0.5, ("mural", "stairs"), False),
-    ("N1", "SN2", 0.5, ("parking", "mural"), False),
-    # Serencebey side: Yıldız Parkı gate and wall, steep stair alleys
-    ("E6", "MV1", 0.5, ("wall", "teagarden"), True),  # Yıldız Parkı gate
-    ("MZ2", "E6", 0.5, ("wall", "mural"), False),
-    ("MZ2", "MV1", 0.5, ("wall", "teagarden"), False),
-    ("MZ1", "MZ2", 0.5, ("teagarden", "parking"), False),
-    ("MZ1", "E3", 0.5, ("teagarden", "parking"), False),
-    ("S6", "B6", 0.5, ("wall", "stairs"), False),
-    ("S2", "S3", 0.5, ("stairs", "wall"), False),
-    ("S2", "AS3", 0.5, ("stairs", "mural"), False),
-    ("AS2", "AS3", 0.5, ("stairs", "mural"), False),
-    ("SC1", "S3", 0.5, ("stairs", "wall"), False),
-    ("SC2", "S6", 0.5, ("stairs", "mural"), False),
-    ("SC2", "B4", 0.5, ("parking", "wall"), False),
+    # çarşı: the balık pazarı lane (Şehit Asım), stalls, the tight market grid
+    ("O2", "K1", 0.5, ("market", "bollards"), True),  # FTUE lie: straight up the fish market from Ortabahçe
+    ("X2", "X3", 0.5, ("market", "mural"), True),
+    ("K1", "K2", 0.5, ("market", "parking"), False),
+    ("K2", "K3", 0.5, ("market", "van"), False),
+    ("C7", "X2", 0.5, ("van", "bollards"), False),
+    ("X2", "HF", 0.5, ("market", "parking"), False),
+    ("SN2", "O2", 0.5, ("parking", "mural"), False),
+    ("K3", "HF", 0.5, ("market", "bollards"), False),
+    ("X3", "K3", 0.5, ("van", "market"), False),
+    ("O2", "O3", 0.5, ("market", "parking"), False),
+    ("SN2", "SN4", 0.5, ("parking", "mural"), False),
+    ("SS4", "EA1", 0.5, ("pit", "parking"), False),
+    ("SE2", "SE3", 0.5, ("pit", "parking"), False),
+    ("KN", "BY0", 0.5, ("pit", "wall"), False),  # the Bayıldım hairpin
+    # Türkali / Ihlamurdere back streets
+    ("O3", "CE", 0.5, ("wall", "parking"), False),
+    ("CE", "I1", 0.5, ("stairs", "mural"), False),
+    ("HT", "CE", 0.5, ("stairs", "wall"), False),
+    ("I1", "SA1", 0.5, ("bollards", "wedding"), True),
+    ("I2", "I3", 0.5, ("pit", "van"), False),
+    ("SA4", "I3", 0.5, ("mural", "pit"), False),
+    ("SN4", "SN5", 0.5, ("parking", "pit"), False),
+    ("EA1", "SN4", 0.5, ("wall", "parking"), False),
+    # Akaretler / Vişnezade / Maçka slope
+    ("SS1", "SN2", 0.5, ("parking", "pit"), True),
+    ("VZ", "AY1", 0.5, ("wall", "pit"), False),
+    ("AY3", "AY1", 0.5, ("wall", "parking"), False),
+    ("AY1", "SS4", 0.5, ("stairs", "mural"), False),
+    ("AY4", "BY0", 0.5, ("pit", "parking"), False),
+    ("SS7", "MM1", 0.5, ("parking", "wedding"), False),
+    ("MT1", "MM1", 0.5, ("mural", "parking"), False),
+    ("EA3", "MM1", 0.5, ("wall", "parking"), False),
+    ("SS9", "MT1", 0.5, ("pit", "wall"), False),
+    # Abbasağa
+    ("HF", "AK1", 0.5, ("market", "van"), False),
+    ("AK1", "AK3", 0.5, ("parking", "mural"), False),
+    ("AK3", "B4", 0.5, ("mosque", "wall"), False),  # Abbasağa Camii
+    ("SA4", "UZ", 0.5, ("pit", "parking"), False),
+    # Cihannüma / Serencebey / Yıldız
+    ("B2", "SE2", 0.5, ("van", "parking"), False),
+    ("SE3", "SE4", 0.5, ("pit", "parking"), False),
+    ("AS1", "AS2", 0.5, ("mosque", "parking"), False),  # Asariye Camii
+    ("AS2", "EM", 0.5, ("stairs", "mural"), False),
+    ("EM", "HV", 0.5, ("wall", "teagarden"), False),
+    ("EM", "EK", 0.5, ("stairs", "wall"), False),
+    ("EK", "EK2", 0.5, ("stairs", "mural"), False),
+    ("EK2", "NF", 0.5, ("teagarden", "wall"), False),  # Yıldız Parkı wall
+    ("HV", "NF", 0.5, ("stairs", "parking"), False),
+    ("SE4", "HV", 0.5, ("parking", "mural"), False),
 ]
 
-# Places: (a, b, t, side, kind, shop, en, tr[, props]). side +1 = left of a->b travel. props: extra custom props on
-# the P_ empty (tucked: hidden-away shop, balcony: basket delivery from the top floor, kapici: doorman), read by the
-# anchor exporter.
+# Places: (a, b, t, side, kind, shop, en, tr[, props]). side +1 = left of a->b travel.
 T, B, K = {"tucked": True}, {"balcony": True}, {"kapici": True}
 PLACES = [
     # shops
-    ("KM", "K1", 0.6, -1, "shop", "kebab", "Usta Kebap", "Usta Kebap"),  # 0: FTUE pickup, next to the spawn
-    ("K2", "K4", 0.55, 1, "shop", "kebab", "Kose Durum", "Köşe Dürüm", T),  # balık pazarı lane
-    ("VT1", "VT2", 0.6, -1, "shop", "lahmacun", "Dayi Lahmacun", "Dayı Lahmacun", T),  # Akaretler stair alley
-    ("C8", "C9", 0.6, 1, "shop", "lahmacun", "Lahmacun Palace", "Lahmacun Sarayı"),
-    ("O1", "K1", 0.55, 1, "shop", "bakery", "Koyici Bakery", "Köyiçi Fırını"),
-    ("SW", "S6", 0.6, 1, "shop", "bakery", "Hill Bakery", "Tepe Fırını", T),  # past the Yıldız hairpin
-    ("K2", "J3", 0.55, -1, "shop", "grocer", "Greengrocer Hasan", "Manav Hasan"),  # under the covered bit
-    ("BD1", "BD3", 0.6, 1, "shop", "grocer", "Bakkal Remzi", "Bakkal Remzi", T),  # Abbasağa back street
-    ("C6", "IS", 0.55, -1, "shop", "icecream", "Ali's Ice Cream", "Dondurmacı Ali"),  # iskele
-    ("B2", "B3", 0.6, -1, "shop", "pharmacy", "Night Pharmacy", "Nöbetçi Eczane"),  # Barbaros
-    ("KM", "B1", 0.6, 1, "shop", "florist", "Nergis Florist", "Çiçekçi Nergis"),  # meydan
-    ("I2", "I3", 0.6, -1, "shop", "electronics", "Teknik Electronics", "Teknik Elektronik"),  # Ihlamurdere
-    ("I4", "I5", 0.55, 1, "shop", "petshop", "Patiler Pet Shop", "Patiler Petshop"),  # Ihlamurdere
-    ("MY2", "AD2", 0.55, 1, "shop", "stationery", "Okul Stationery", "Okul Kırtasiye"),  # hill
+    ("KM", "O2", 0.62, -1, "shop", "kebab", "Usta Kebap", "Usta Kebap"),  # 0: FTUE pickup, Ortabahçe Cd
+    ("O3", "K1", 0.6, -1, "shop", "kebab", "Kose Durum", "Köşe Dürüm", T),  # çarşı alley
+    ("VZ", "AY3", 0.58, -1, "shop", "lahmacun", "Dayi Lahmacun", "Dayı Lahmacun", T),  # Vişneli Tekke
+    ("C8", "C9", 0.62, 1, "shop", "lahmacun", "Lahmacun Palace", "Lahmacun Sarayı"),  # Çırağan Cd
+    ("HF", "B2", 0.55, 1, "shop", "bakery", "Hasfirin Bakery", "Hasfırın Fırını"),
+    ("SE4", "SE5", 0.62, 1, "shop", "bakery", "Hill Bakery", "Tepe Fırını", T),  # top of Serencebey
+    ("X1", "K2", 0.6, 1, "shop", "grocer", "Greengrocer Hasan", "Manav Hasan"),
+    ("I2", "SA2", 0.62, 1, "shop", "grocer", "Bakkal Remzi", "Bakkal Remzi", T),  # Altıntaş
+    ("C5", "IS", 0.62, 1, "shop", "icecream", "Ali's Ice Cream", "Dondurmacı Ali"),  # iskele square
+    ("B2", "B4", 0.62, -1, "shop", "pharmacy", "Night Pharmacy", "Nöbetçi Eczane"),  # Barbaros
+    ("C7", "B1", 0.6, 1, "shop", "florist", "Nergis Florist", "Çiçekçi Nergis"),  # Beşiktaş Cd
+    ("I1", "I2", 0.62, -1, "shop", "electronics", "Teknik Electronics", "Teknik Elektronik"),  # Ihlamurdere
+    ("SS2", "SS4", 0.58, -1, "shop", "petshop", "Patiler Pet Shop", "Patiler Petshop"),
+    ("SA2", "SA4", 0.62, 1, "shop", "stationery", "Okul Stationery", "Okul Kırtasiye"),
     # homes
-    ("K3", "J5", 0.6, 1, "home", None, "Muhtar's Office", "Muhtarlık"),  # 14: FTUE dropoff
-    ("HG2", "ORP1", 0.5, -1, "home", None, "Lale Apt.", "Lale Apt.", B),
-    ("AK2", "MY1", 0.55, 1, "home", None, "Cinar Apt.", "Çınar Apt.", B),
-    ("Q1", "Qm", 0.6, 1, "home", None, "Marti Apt.", "Martı Apt.", K),
-    ("C9", "C10", 0.6, -1, "home", None, "Vapur Apt.", "Vapur Apt."),
-    ("Q2", "Q3", 0.55, 1, "home", None, "Deniz Apt.", "Deniz Apt.", K),
-    ("MV1", "SW", 0.55, -1, "home", None, "Yildiz Apt.", "Yıldız Apt."),
-    ("I5", "I6", 0.6, 1, "home", None, "Ihlamur Apt.", "Ihlamur Apt.", B),
-    ("SE1", "SE2", 0.6, -1, "home", None, "Serencebey Apt.", "Serencebey Apt.", K),
-    ("AD2", "HS1", 0.6, -1, "home", None, "Abbasaga Apt.", "Abbasağa Apt.", B),
-    ("CC3", "HG1", 0.6, 1, "home", None, "Basak Apt.", "Başak Apt."),
-    ("E3", "E6", 0.55, 1, "home", None, "Gul Apt.", "Gül Apt.", K),
-    ("YC2", "B6", 0.5, -1, "home", None, "Hayriye Apt.", "Hayriye Apt.", B),
-    ("SC1", "SC2", 0.55, 1, "home", None, "Kardesler Apt.", "Kardeşler Apt."),
-    ("B3", "B4", 0.55, 1, "home", None, "Barbaros Apt.", "Barbaros Apt.", K),
-    ("IY1", "IY2", 0.6, -1, "home", None, "Student Flat", "Öğrenci Evi"),
-    ("SS1", "SS2", 0.55, 1, "home", None, "Row Houses No 3", "Sıra Evler No 3"),  # Akaretler, Süleyman Seba Cd
-    ("SS3", "SS4", 0.55, 1, "home", None, "Row Houses No 7", "Sıra Evler No 7"),
-    ("SS2", "SS3", 0.55, -1, "home", None, "Row Houses No 11", "Sıra Evler No 11"),
-    ("C1", "SP1", 0.55, -1, "home", None, "Pensioners' Club", "Emekli Lokali"),
-    ("X3", "DY", 0.5, 1, "home", None, "Kosk Apt.", "Köşk Apt.", B),
-    ("NZ4", "I6", 0.55, -1, "home", None, "Bostan Apt.", "Bostan Apt."),
-    # the sanayi pocket off Ihlamurdere (Dizi Sk, Nüzhetiye, Türkali)
-    ("NZ1", "NZ2", 0.5, 1, "mechanic", None, "Cemal's Garage", "Oto Tamir Cemal"),
-    ("NZ2", "I4", 0.62, -1, "garage", None, "Kaya Garage", "Kaya Garaj"),
-    ("I3", "NZ1", 0.55, 1, "dealer", None, "Bereket Motors", "Bereket Oto Galeri"),
+    ("SA1", "SA2", 0.35, -1, "home", None, "Muhtar's Office", "Muhtarlık"),  # 14: FTUE dropoff, up Şehit Asım
+    ("EA1", "EA3", 0.5, -1, "home", None, "Lale Apt.", "Lale Apt.", B),
+    ("MY", "AK1", 0.55, 1, "home", None, "Cinar Apt.", "Çınar Apt.", B),
+    ("C9", "C10", 0.3, -1, "home", None, "Marti Apt.", "Martı Apt.", K),
+    ("C8", "C9", 0.3, -1, "home", None, "Vapur Apt.", "Vapur Apt."),
+    ("C9", "C10", 0.75, -1, "home", None, "Deniz Apt.", "Deniz Apt.", K),
+    ("AS2", "AS4", 0.55, 1, "home", None, "Yildiz Apt.", "Yıldız Apt."),
+    ("SN7", "I3", 0.6, 1, "home", None, "Ihlamur Apt.", "Ihlamur Apt.", B),
+    ("C8", "SE2", 0.6, -1, "home", None, "Serencebey Apt.", "Serencebey Apt.", K),
+    ("AK3", "AD2", 0.55, 1, "home", None, "Abbasaga Apt.", "Abbasağa Apt.", B),
+    ("CC1", "EA3", 0.6, 1, "home", None, "Basak Apt.", "Başak Apt."),
+    ("HV", "EK", 0.55, 1, "home", None, "Gul Apt.", "Gül Apt.", K),
+    ("B5", "MA", 0.6, 1, "home", None, "Hayriye Apt.", "Hayriye Apt.", B),
+    ("SE3", "AS1", 0.5, -1, "home", None, "Kardesler Apt.", "Kardeşler Apt."),
+    ("B2", "B4", 0.3, 1, "home", None, "Barbaros Apt.", "Barbaros Apt.", K),
+    ("I4", "UZ", 0.55, -1, "home", None, "Student Flat", "Öğrenci Evi"),
+    ("SS1", "SS2", 0.5, 1, "home", None, "Row Houses No 3", "Akaretler Sıra Evler No 3"),  # Akaretler
+    ("SS1", "SS2", 0.6, -1, "home", None, "Row Houses No 7", "Akaretler Sıra Evler No 7"),
+    ("C4", "SS2", 0.58, 1, "home", None, "Row Houses No 11", "Akaretler Sıra Evler No 11"),
+    ("AY4", "AY3", 0.5, 1, "home", None, "Pensioners' Club", "Emekli Lokali"),
+    ("MT1", "CC1", 0.5, -1, "home", None, "Kosk Apt.", "Köşk Apt.", B),
+    ("SN5", "SN7", 0.55, 1, "home", None, "Bostan Apt.", "Bostan Apt."),
+    # by the landmarks
+    ("C0", "KN", 0.5, -1, "shop", "kebab", "Tribune Kebab", "Tribün Kebap"),  # Kadırgalar Cd, by the stadium
+    ("D1", "GS", 0.55, -1, "home", None, "Saray Apt.", "Saray Apt."),  # across from Dolmabahçe Camii
+    ("Q1", "C7", 0.6, -1, "shop", "bakery", "Iskele Simit", "İskele Simitçisi"),  # Cezayir Cd, the ferry crowd
+    ("B2", "B4", 0.3, -1, "shop", "grocer", "Barbaros Kiosk", "Barbaros Büfe"),  # across from the statue
+    ("KM", "O2", 0.3, 1, "shop", "kebab", "Kartal Pide", "Kartal Pide"),  # on the square, facing the eagle
+    # the sanayi pocket: Dolmabahçe Gazhane (the old gasworks)
+    ("GS", "GN", 0.3, 1, "mechanic", None, "Cemal's Garage", "Oto Tamir Cemal"),
+    ("GS", "GN", 0.72, 1, "garage", None, "Kaya Garage", "Kaya Garaj"),
+    ("GS", "D0", 0.5, 1, "dealer", None, "Bereket Motors", "Bereket Oto Galeri"),
 ]
 
-# Spawns: travel from -> to, at fraction t, in the right lane (lane offset m right of the centreline).
-SPAWN = {"from": "C4", "to": "C5", "t": 0.4, "lane": 3.5}  # Beşiktaş Cd eastbound, the meydan ahead
-FTUE = {
-    "spawn": {"from": "BC1", "to": "KM", "t": 0.3, "lane": 3.0},  # into Kartal Meydanı from the west
-    "pickup": 0,  # Usta Kebap on Köyiçi (KM -> K1)
-    "dropoff": 14,  # Muhtarlık at the top of the çarşı (K3 - J5)
-    "lieNode": "K1",
-    "lieExit": ("K1", "K2"),  # straight up the balık pazarı lane: stalls across it
-}
+# Authored signs (contract: S_<n> empties -> city.json signs[]). at = (a, b, t): the sign serves traffic going a -> b
+# and faces it; posts stand on the right-hand sidewalk, gantries span the right-hand carriageway (on Barbaros the
+# one carriageway, columns on the median and the sidewalk). Arrows are driver-relative (up = straight on).
+DIR, LMK, DST = "direction", "landmark", "district"
+WELCOME = ["Beşiktaş Belediyesi", "Hoş Geldiniz"]
+SIGNS = [
+    dict(kind=DIR, at=("B2", "B1", 0.45), mount="gantry", lines=["Beşiktaş İskele", "Dolmabahçe - Kabataş", "Ortaköy"],
+         arrows=["down", "right", "left"]),
+    dict(kind=DIR, at=("B1", "B2", 0.55), mount="gantry", lines=["Zincirlikuyu", "Levent"], arrows=["up", "up"]),
+    dict(kind=DIR, at=("C7", "B1", 0.3), lines=["Ortaköy - Bebek", "Barbaros"], arrows=["up", "left"]),
+    dict(kind=DIR, at=("KM", "C5", 0.35), lines=["Dolmabahçe - Kabataş", "Taksim", "Stadyum"], arrows=["up", "up", "up"]),
+    dict(kind=DIR, at=("SS1", "SS2", 0.25), lines=["Akaretler", "Maçka"], arrows=["up", "up"]),
+    dict(kind=LMK, at=("C1", "C0", 0.55), lines=["Beşiktaş Stadyumu"]),
+    dict(kind=LMK, at=("KN", "C0", 0.6), lines=["Beşiktaş Stadyumu", "Dolmabahçe Saat Kulesi"]),
+    dict(kind=LMK, at=("C0", "D1", 0.35), lines=["Dolmabahçe Saat Kulesi", "Dolmabahçe Camii"]),
+    dict(kind=LMK, at=("D0", "D1", 0.55), lines=["Dolmabahçe Camii", "Dolmabahçe Saat Kulesi"]),
+    dict(kind=LMK, at=("C4", "C5", 0.55), lines=["Beşiktaş İskelesi", "Kartal Heykeli"]),
+    dict(kind=LMK, at=("B1", "C7", 0.45), lines=["Beşiktaş İskelesi"]),
+    dict(kind=LMK, at=("O2", "KM", 0.5), lines=["Kartal Heykeli", "Beşiktaş İskelesi"]),
+    dict(kind=LMK, at=("B4", "B2", 0.6), lines=["Barbaros Hayrettin Paşa Anıtı"]),
+    dict(kind=LMK, at=("C8", "B1", 0.4), lines=["Barbaros Hayrettin Paşa Anıtı", "Beşiktaş İskelesi"]),
+    dict(kind=DST, at=("D0", "D1", 0.2), lines=WELCOME),
+    dict(kind=DST, at=("C10", "C9", 0.25), lines=WELCOME),
+    dict(kind=DST, at=("B5", "B4", 0.25), lines=WELCOME),
+]
+SIGN_KERB = 1.2  # post foot: metres onto the sidewalk past the kerb line
 
-# Shoreline (quay wall), from the far north-east corner down and along the shore to the south-west. WATER (citygen)
-# closes it east / south: listed north-east -> south-west, the sea is on the left of travel (south-east).
-COAST = [(720, 620), (720, 210), (560, 120), (420, 40), (340, -10), (290, -40), (252, -64), (185, -92), (110, -121),
-         (62, -140), (50, -160), (22, -170), (-20, -190), (-90, -222), (-170, -254), (-250, -283), (-330, -311),
-         (-440, -342)]
-LAND_N, LAND_S, LAND_W = 620, -380, -460
-FERRY_PIER = [(40, -166), (58, -212)]  # centreline; 14 m wide
-FISH_PIER = [(275, -52), (295, -98)]  # Çırağan fishermen's pier
+SPAWN = {"from": "C2", "to": "C3", "t": 0.5, "lane": 5.0}
+FTUE = {"spawn": {"from": "C5", "to": "KM", "t": 0.3, "lane": 5.0}, "pickup": 0, "dropoff": 14,
+        "lieNode": "O2", "lieExit": ("O2", "K1")}
+
+# Shoreline (quay wall), listed north-east -> south-west: the sea is on the left of travel (south-east).
+COAST = [(620, 420), (600, 170), (470, 104), (378, 73), (273, 42), (205, 16), (175, 0), (148, -20), (110, -32),
+         (92, -46), (84, -70), (62, -78), (40, -88), (-50, -122), (-180, -170), (-295, -213), (-318, -236),
+         (-352, -300), (-372, -336), (-420, -420)]
+LAND_N, LAND_S, LAND_W = 330, -460, -540
+FERRY_PIER = [(74, -74), (82, -112)]  # Beşiktaş iskelesi (Kadıköy pier), centreline; 14 m wide
+FISH_PIER = [(300, 48), (312, 18)]  # small pier off Çırağan Cd
 RAIL = []
 RAIL_W, RAIL_H = 14.0, 4.0
 
-# Kept free of buildings (citygen KEEP_OUT): stadium, Dolmabahçe Sarayı grounds, Yıldız Parkı.
+# Kept free of buildings (citygen KEEP_OUT): [0] stadium, [1] Dolmabahçe Sarayı grounds, [2] Yıldız Parkı.
+# (landmarks_besiktas.py reads them by index.)
 KEEP_OUT = [
-    [(-440, -200), (-305, -205), (-302, -40), (-440, -40)],  # stadium block (west of the gate road)
-    [(-440, -218), (-300, -222), (-235, -199), (-112, -151), (-60, -128), (-20, -150), (-60, -260), (-440, -360)],
-    [(400, 100), (322, 108), (318, 160), (262, 208), (250, 245), (205, 282), (130, 360), (120, 640), (720, 640),
-     (720, 200)],
+    [(-348.0, -164.3), (-332.6, -140.9), (-332.0, -110.5), (-346.4, -81.3), (-372.0, -61.2), (-401.8, -55.4),
+     (-428.0, -65.7), (-443.4, -89.1), (-444.0, -119.5), (-429.6, -148.7), (-404.0, -168.8), (-374.2, -174.6)],
+    [(-296, -152), (-224, -112), (-196, -71), (-82, -29), (-14, -2), (4, -8), (30, -46), (50, -70), (56, -82),
+     (40, -88), (-50, -122), (-180, -170), (-295, -213), (-312, -170)],
+    [(386, 128), (480, 150), (480, 340), (372, 340), (372, 252), (378, 190)],
 ]
 
-# District outlines (Blender XY), non-overlapping; edges take the district of their midpoint. The mahalle outline
-# reaches the sanayi pocket through a zero-width slit along y = 140 and runs round it.
-# The ids are reused as character tags (src/game/types.ts DistrictId); the names say what they are here.
-SANAYI = [(-152, 140), (-108, 140), (-108, 214), (-152, 214)]  # Dizi Sk / Nüzhetiye / Türkali block
+# Districts (Blender XY): edges take the district of their midpoint (first match in this order); mahalle last and
+# catches the rest.
 DISTRICTS = {
-    "sanayi": ("Ihlamurdere Workshops", "Ihlamurdere Sanayi", SANAYI),
-    "meydan": ("Eagle Square", "Kartal Meydanı", [(-30, -70), (20, -72), (55, -64), (92, -55), (100, -46), (108, 36),
-                                                  (76, 36), (50, 4), (20, -2), (-5, -2), (-35, -28)]),
-    "carsi": ("Bazaar", "Çarşı", [(-35, -28), (-5, -2), (20, -2), (50, 4), (76, 36), (94, 40), (94, 90), (60, 128),
-                                  (-88, 128), (-95, 30), (-70, -10), (-50, -40)]),
-    "sahil": ("Pier & Waterfront", "İskele / Sahil", [(-460, -20), (-262, -20), (-250, -140), (-180, -150),
-                                                      (-112, -128), (-62, -106), (-30, -70), (20, -72), (55, -64),
-                                                      (92, -55), (100, -46), (200, -7), (330, 44), (720, 200),
-                                                      (720, -500), (-460, -500)]),
-    "mahalle": ("Abbasaga-Serencebey Hill", "Abbasağa–Serencebey", [
-        (-460, -20), (-262, -20), (-250, -140), (-180, -150), (-112, -128), (-62, -106), (-30, -70), (-50, -40),
-        (-70, -10), (-95, 30), (-88, 128), (60, 128), (94, 90), (94, 40), (108, 36), (100, -46), (200, -7), (330, 44),
-        (720, 200), (720, 620), (-460, 620), (-460, 140), SANAYI[0], SANAYI[3], SANAYI[2], SANAYI[1], SANAYI[0],
-        (-460, 140)]),
+    "sanayi": ("Gazhane Workshops", "Gazhane Sanayi", [(-500, -250), (-430, -250), (-447, -175), (-447, -25),
+                                                       (-500, -25)]),
+    "meydan": ("Beşiktaş Square", "Beşiktaş Meydanı", [(-20, -5), (60, -20), (160, 20), (165, 60), (140, 70),
+                                                       (95, 50), (58, 42), (-15, 25)]),
+    "carsi": ("Bazaar", "Çarşı", [(-15, 25), (58, 42), (95, 50), (140, 70), (140, 128), (100, 132), (40, 136),
+                                  (-2, 132), (-20, 105)]),
+    "sahil": ("Shore & Iskele", "Sahil / İskele", [(-540, -500), (720, -500), (720, 160), (480, 150), (262, 92),
+                                                  (165, 60), (160, 20), (60, -20), (-20, -5), (-81, -6), (-188, -44),
+                                                  (-212, -88), (-288, -128), (-372, -40), (-447, -25), (-447, -175),
+                                                  (-430, -250), (-500, -250), (-540, -250)]),
+    "mahalle": ("Hill Quarters", "Yokuş Mahalleleri", [(-540, -250), (-500, -250), (-500, -25), (-447, -25),
+                                                       (-372, -40), (-288, -128), (-212, -88), (-188, -44),
+                                                       (-81, -6), (-20, -5), (-15, 25), (-20, 105), (-2, 132),
+                                                       (40, 136), (100, 132), (140, 128), (140, 70), (165, 60),
+                                                       (262, 92), (480, 150), (720, 160), (720, 620), (-540, 620)]),
 }
 
-# Open blocks (paved plaza, no buildings): a point inside the block.
+# Mahalle line for the street plates (approximate real boundaries).
+def mahalle_at(p):
+    x, y = p[0], p[1]
+    if x < -300:
+        return "Vişnezade Mah."
+    if x < -20:
+        ss = _lerp(x, [(-300, 120), (-233, 98), (-155, 65), (-85, 52), (-30, 33), (-20, 30)])
+        if y < ss + 4 or x < -200:
+            return "Vişnezade Mah."
+        return "Türkali Mah."
+    if x < 140:
+        return "Sinanpaşa Mah." if y < 132 else "Abbasağa Mah."
+    if x < 300:
+        return "Sinanpaşa Mah." if y < 110 else "Cihannüma Mah."
+    return "Yıldız Mah."
+
+
+# Open blocks (paved plaza, no buildings): a point inside the block. [0] Beşiktaş meydanı round the kartal and the
+# iskele (dress_besiktas.kartal_plaza); the Barbaros statue stands on the sahil land (promenade), not in a block.
 SQUARES = [
-    (-4, -10),  # Kartal Meydanı: the square between the roundabout, Ortabahçe and Köyiçi
-    (33, -108),  # the iskele square (Barbaros statue, ferry terminal)
-    (40, 172),  # Abbasağa Parkı (tea garden), between Maşuklar Yokuşu and Akdoğan
+    (40, -10),
 ]
-# Pocket gaps in the street wall: (x, y, radius).
-GAPS = [
-    (105, -22, 20),  # Sinanpaşa Camii courtyard
-]
-# Orientation landmarks: LM_<kind> anchors for the dressing pass; only mosque and ferry_terminal get blockout masses.
+GAPS = []
+
+# Signature spots (Blender x, y, yaw deg) at their real OSM positions, adapted. yaw = Blender Z rotation; the
+# model's front (local -Y) looks the way each comment says. landmarks_besiktas.py (C) builds / places the meshes.
+SPOTS = {
+    "stadium": (-388.0, -115.0, -51.0),      # Tüpraş Stadyumu: long axis along local X = NW-SE (yaw -51)
+    "mosque": (-354.0, -258.0, -118.0),      # Dolmabahçe Camii: front to Meclis-i Mebusan Cd, the sea behind it
+    "saat_kulesi": (-313.5, -203.0, -131.0),  # Dolmabahçe saat kulesi: face to the shore road, the sea behind
+    "kartal": (36.0, 4.0, 160.0),            # Kartal heykeli on its island in Beşiktaş meydanı, looking to sea
+    "barbaros": (148.0, 6.0, 175.0),         # Barbaros Hayrettin Paşa Anıtı at the foot of the Bulvar, facing the sea
+    "iskele": (78.0, -93.0, 168.0),          # Beşiktaş iskelesi: pier centre, vapur berth on its east side
+}
+
+# Orientation anchors for the blockout / review (LM_<kind>): only mosque and ferry_terminal get blockout masses.
 LANDMARKS = [
-    ("mosque", 105, -22),  # Sinanpaşa Camii
-    ("ferry_terminal", 46, -160),  # Beşiktaş iskelesi
-    ("statue", 54, -118),  # Barbaros Hayrettin Paşa statue on the iskele square
-    ("kartal", 10, -40),  # the eagle on the Kartal Meydanı roundabout island
-    ("balik_pazari", 8, 30),  # fish market lane (K1-K2)
-    ("akaretler", -110, -80),  # stepped row houses along Süleyman Seba Cd
-    ("stadium", -372, -122),  # stadium block west of the gate road (no logos)
-    ("palace", -180, -215),  # Dolmabahçe Sarayı grounds: wall along the coast road, silhouette later
-    ("yildiz_park", 300, 230),  # Yıldız Parkı behind its wall
-    ("abbasaga_park", 40, 172),
-    ("works_kabatas", -312, -219),  # road works: Dolmabahçe Cd west of C0 (future Karaköy seam)
-    ("works_ortakoy", 336, 34),  # road works: Çırağan Cd east of C10 (future Ortaköy seam)
-    ("works_levent", 115, 356),  # Barbaros north of B6: tunnel mouth closed for works (future Levent seam)
+    ("mosque", 114, 70),  # Sinanpaşa Camii (small, dress_besiktas builds it) beside the Barbaros mouth
+    ("ferry_terminal", 70, -68),
+    ("statue", 148, 6),
+    ("kartal", 36, 4),
+    ("stadium", -388, -115),
+    ("dolmabahce_camii", -354, -258),
+    ("saat_kulesi", -313.5, -203),
+    ("palace", -160, -150),
+    ("akaretler", -55, 35),
+    ("balik_pazari", 18, 109),
+    ("yildiz_park", 420, 240),
+    ("works_kabatas", -420, -316),
+    ("works_harbiye", -402, 24),
+    ("works_macka", -380, 128),
+    ("works_levent", 160, 282),
+    ("works_ortakoy", 395, 119),
 ]
-# Road-works seams: the closed arm continues past the node in this direction (unit vector) until the barrier.
-SEAMS = {"kabatas": ("C0", (-0.93, -0.37)), "ortakoy": ("C10", (0.93, 0.37)), "levent": ("B6", (0.06, 1.0))}
+SEAMS = {"kabatas": ("D0", (-0.48, -0.88)), "harbiye": ("KN", (-0.5, 0.87)), "macka": ("MC", (-0.97, 0.25)),
+         "levent": ("B5", (0.12, 0.99)), "ortakoy": ("C10", (0.96, 0.28))}
 MOSQUE_Z = 0.0
 ISLAND_R = 6.0
 LOTS = {
     "mahalle": ((7, 10), 11, (9, 15)),
-    "carsi": ((5, 8), 9, (7, 12)),
+    "carsi": ((5, 8), 8, (7, 12)),
     "sahil": ((9, 13), 12, (12, 20)),
-    "meydan": ((10, 14), 13, (12, 20)),
+    "meydan": ((10, 14), 12, (12, 20)),
     "sanayi": ((12, 18), 14, (6, 9)),
 }
 OUTER_ROWS = {"mahalle": 3, "carsi": 3, "sahil": 2, "meydan": 2, "sanayi": 2}
