@@ -23,7 +23,7 @@ const MAX_DIM = 2048;
 const GUTTER = 2;
 
 const PLATE = { w: 1.1, h: 0.45, bottom: 2.4, along: 1.5, post: 0.04 };
-const DIRECTION = { w: 2.6, gantryW: 4.2, lineH: 0.5, bottom: 2.2, gantryBottom: 5.2 };
+const DIRECTION = { w: 2.6, gantryW: 6.0, lineH: 0.5, gantryLineH: 0.8, bottom: 2.2, gantryBottom: 5.2 };
 const LANDMARK = { w: 2.0, h: 0.6, bottom: 2.2 };
 const DISTRICT = { w: 3.2, h: 1.4, bottom: 1.8 };
 const BACK = 0.05; // panel thickness (steel back, so a sign is never see-through from behind)
@@ -90,7 +90,7 @@ function arrowPath(ctx: CanvasRenderingContext2D, s: number) {
 const ARROW_ROT: Record<Exclude<Arrow, 'none'>, number> = { up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 };
 
 function drawDirection(sign: MapSign, w: number): Face {
-  const h = DIRECTION.lineH * sign.lines.length;
+  const h = (sign.mount === 'gantry' ? DIRECTION.gantryLineH : DIRECTION.lineH) * sign.lines.length;
   return {
     w,
     h,
@@ -125,27 +125,37 @@ function drawDirection(sign: MapSign, w: number): Face {
   };
 }
 
+// One row per destination, each with its own pictogram square.
 function drawLandmark(sign: MapSign): Face {
+  const rows = Math.max(1, sign.lines.length);
   return {
     w: LANDMARK.w,
-    h: LANDMARK.h,
+    h: LANDMARK.h * rows,
     draw(ctx, pw, ph) {
+      const rh = ph / rows;
       ctx.fillStyle = BROWN;
       ctx.fillRect(0, 0, pw, ph);
-      border(ctx, pw, ph, ph * 0.07, Math.max(1, ph * 0.03));
-      ctx.fillStyle = '#ffffff';
-      const sq = ph * 0.5;
-      ctx.fillRect(ph * 0.22, (ph - sq) / 2, sq, sq);
-      ctx.fillStyle = BROWN;
-      ctx.fillRect(ph * 0.22 + sq * 0.3, (ph - sq) / 2 + sq * 0.3, sq * 0.4, sq * 0.4);
-      ctx.fillStyle = '#ffffff';
+      border(ctx, pw, ph, rh * 0.07, Math.max(1, rh * 0.03));
+      const sq = rh * 0.5;
+      const x0 = rh * 0.22 * 2 + sq;
+      const maxW = pw - x0 - rh * 0.22;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const x0 = ph * 0.22 * 2 + sq;
-      const maxW = pw - x0 - ph * 0.22;
-      const text = (sign.lines[0] ?? '').toLocaleUpperCase('tr-TR');
-      fit(ctx, text, maxW, ph * 0.42, 8);
-      ctx.fillText(text, x0, ph / 2, maxW);
+      sign.lines.forEach((line, i) => {
+        const y = i * rh;
+        if (i > 0) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(rh * 0.15, y - Math.max(1, rh * 0.015), pw - rh * 0.3, Math.max(1, rh * 0.03));
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(rh * 0.22, y + (rh - sq) / 2, sq, sq);
+        ctx.fillStyle = BROWN;
+        ctx.fillRect(rh * 0.22 + sq * 0.3, y + (rh - sq) / 2 + sq * 0.3, sq * 0.4, sq * 0.4);
+        ctx.fillStyle = '#ffffff';
+        const text = line.toLocaleUpperCase('tr-TR');
+        fit(ctx, text, maxW, rh * 0.42, 8);
+        ctx.fillText(text, x0, y + rh / 2, maxW);
+      });
     },
   };
 }
@@ -258,7 +268,10 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
       const x = node.x + out.x * dist + right.x * side;
       const z = node.z + out.z * dist + right.z * side;
       const ground = node.y + map.curbH;
-      post(x, z, ground, ground + PLATE.bottom + PLATE.h, PLATE.post);
+      // The plate reads from both sides, so the post stands beside it (away from the road), never across the text.
+      const px = x + right.x * (PLATE.w / 2 + PLATE.post + 0.01);
+      const pz = z + right.z * (PLATE.w / 2 + PLATE.post + 0.01);
+      post(px, pz, ground, ground + PLATE.bottom + PLATE.h + 0.08, PLATE.post);
       placed.push({ face, centre: new THREE.Vector3(x, ground + PLATE.bottom + PLATE.h / 2, z), n: out, both: true });
     }
   });
