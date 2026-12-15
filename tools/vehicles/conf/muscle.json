@@ -1,0 +1,17 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/muscle/muscle_tripo_h35.glb",
+  "out": "public/models/vehicles/muscle.glb",
+  "length": 4.8,
+  "yaw": 0,
+  "belt": 0.6,
+  "floor": 0.5,
+  "lens_front": [],
+  "lens_rear": [],
+  "flatten": [],
+  "sticker": {
+    "w": 0.8,
+    "h": 0.14,
+    "at": 0.5
+  },
+  "roof_lift": 0.0
+}

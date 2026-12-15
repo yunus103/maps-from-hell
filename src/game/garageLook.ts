@@ -21,7 +21,11 @@ const STICKER: Record<string, { w: number; h: number }> = {
   'sedan.glb': { w: 1.1, h: 0.16 }, // rear window
   'moto.glb': { w: 0.44, h: 0.19 }, // delivery box back panel
   'van.glb': { w: 1.2, h: 0.18 }, // across the rear doors
-  'patpat.glb': { w: 1.2, h: 0.16 }, // trailer tailgate
+  'minivan.glb': { w: 1.0, h: 0.16 }, // rear window
+  'taxi.glb': { w: 1.0, h: 0.15 }, // rear window
+  'hatch.glb': { w: 0.9, h: 0.14 }, // rear window
+  'esuv.glb': { w: 0.7, h: 0.12 }, // tailgate under the light bar
+  'muscle.glb': { w: 0.8, h: 0.14 }, // rear window
 };
 const STICKER_PX_PER_M = 790;
 

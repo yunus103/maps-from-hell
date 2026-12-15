@@ -22,6 +22,7 @@ DEBUG = "--debug" in ARGS
 CFG = json.load(open(os.path.join(HERE, "conf", f"{VID}.json"), encoding="utf-8"))
 RAW_DIR = os.path.dirname(CFG["src"])
 TEX = CFG.get("tex", 1024)
+TWO = CFG.get("two_wheeler", False)  # scooter/moto: wheel_F + wheel_R on the centre line, no cabin
 
 
 def log(*a):
@@ -84,6 +85,8 @@ def hsv(c):
 def find_wheels(body, H):
     co = np.array([v.co[:] for v in body.data.vertices])
     ground = co[co[:, 2] < 0.012 * H]
+    if TWO:
+        return find_wheels_two(co, ground)
     wheels = []
     for name, sx, front in (("wheel_FL", 1, True), ("wheel_FR", -1, True), ("wheel_RL", 1, False), ("wheel_RR", -1, False)):
         q = ground[(np.sign(ground[:, 0]) == sx) & ((ground[:, 1] < 0) == front)]
@@ -96,13 +99,37 @@ def find_wheels(body, H):
     return wheels
 
 
+def find_wheels_two(co, ground):
+    # Two tyre contact patches at the ends of the ground points (a centre stand touching down sits between them).
+    # sx = 0 marks a centre-line wheel: x_in..x_out is then -half..+half tyre width.
+    # `hubs` {"F"|"R": [forward m, r, half width]} overrides it when the tyres don't touch down (stand out).
+    wheels = []
+    for name, front in (("wheel_F", True), ("wheel_R", False)):
+        if "hubs" in CFG:
+            z, r, hw = CFG["hubs"][name[-1]]
+            wheels.append({"name": name, "sx": 0, "yc": -z, "x_in": -hw, "x_out": hw, "r": r})
+            log(f"{name}: hub y={-z:.3f} |x|<{hw:.3f} r={r:.3f} (conf)")
+            continue
+        y_end = ground[:, 1].min() if front else ground[:, 1].max()
+        q = ground[np.abs(ground[:, 1] - y_end) < 0.15]
+        yc = float((q[:, 1].min() + q[:, 1].max()) / 2)
+        hw = float(np.abs(q[:, 0]).max()) + CFG.get("wheel_x_margin", 0.0)
+        r = CFG.get("wheel_r") or fit_radius(co, 0, yc, -hw, hw)
+        wheels.append({"name": name, "sx": 0, "yc": yc, "x_in": -hw, "x_out": hw, "r": r})
+        log(f"{name}: hub y={yc:.3f} |x|<{hw:.3f} r={r:.3f}")
+    return wheels
+
+
 def fit_radius(co, sx, yc, x_in, x_out):
     # Tread vertices lie on a circle of radius r around (yc, r); pick the r most vertices agree with.
     w = x_out - x_in
-    m = (np.sign(co[:, 0]) == sx) & (np.abs(co[:, 0]) > x_in + 0.2 * w) & (np.abs(co[:, 0]) < x_out - 0.2 * w) & (np.abs(co[:, 1] - yc) < 0.6)
+    if sx:
+        m = (np.sign(co[:, 0]) == sx) & (np.abs(co[:, 0]) > x_in + 0.2 * w) & (np.abs(co[:, 0]) < x_out - 0.2 * w) & (np.abs(co[:, 1] - yc) < 0.6)
+    else:
+        m = (np.abs(co[:, 0]) < 0.3 * w) & (np.abs(co[:, 1] - yc) < 0.6)
     pts = co[m]
     best, best_r = -1, 0.3
-    for r in np.arange(0.2, 0.5, 0.0025):
+    for r in np.arange(0.15 if TWO else 0.2, 0.5, 0.0025):
         d = np.hypot(pts[:, 1] - yc, pts[:, 2] - r)
         n = int((np.abs(d - r) < 0.006).sum())
         if n > best:
@@ -111,7 +138,8 @@ def fit_radius(co, sx, yc, x_in, x_out):
 
 
 def in_wheel(co, w, margin):
-    return co.x * w["sx"] > w["x_in"] - 0.03 and math.hypot(co.y - w["yc"], co.z - w["r"]) < w["r"] + margin
+    side = co.x * w["sx"] > w["x_in"] - 0.03 if w["sx"] else abs(co.x) < w["x_out"] + 0.03
+    return side and math.hypot(co.y - w["yc"], co.z - w["r"]) < w["r"] + margin
 
 
 def cut_wheels(body, wheels, dark_uv):
@@ -389,6 +417,8 @@ def empty(name, loc, rot_x=0.0):
 
 
 def sockets(body, H):
+    if TWO:
+        return sockets_two(body, H)
     me = body.data
     tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     co = np.array([v.co[:] for v in me.vertices])
@@ -414,6 +444,26 @@ def sockets(body, H):
     # Horn: behind the front bumper.
     nose = tree.ray_cast(Vector((0, -10, 0.25 * H)), Vector((0, 1, 0)))[0]
     out.append(empty("socket_horn", nose + Vector((0, 0.15, 0))))
+    for e in out:
+        log(e.name, tuple(round(v, 3) for v in e.location), round(e.rotation_euler.x, 3))
+    return out
+
+
+def sockets_two(body, H):
+    # No cabin: roof = top of whatever is highest in the rear half (the delivery box lid), rear = the box's back panel
+    # at `sticker.at` of the height, mirror = `mirror` [up, forward] m (the handlebar centre), horn = behind the nose.
+    tree = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    co = np.array([v.co[:] for v in body.data.vertices])
+    rear = co[co[:, 1] > 0]
+    top = rear[rear[:, 2] > rear[:, 2].max() - 0.03]
+    roof = tree.ray_cast(Vector((0, float(top[:, 1].mean()), H + 1)), Vector((0, 0, -1)))[0]
+    out = [empty("socket_roof", roof + Vector((0, 0, CFG.get("roof_lift", 0.0))))]
+    up, fwd = CFG["mirror"]
+    out.append(empty("socket_mirror", Vector((0, -fwd, up))))
+    hit, n, _, _ = tree.ray_cast(Vector((0, 10, CFG["sticker"]["at"] * H)), Vector((0, -1, 0)))
+    out.append(empty("socket_rear", hit + n * 0.012, math.atan2(n.z, n.y)))
+    nose = tree.ray_cast(Vector((0, -10, CFG.get("horn_at", 0.5) * H)), Vector((0, 1, 0)))[0]
+    out.append(empty("socket_horn", nose + Vector((0, 0.1, 0))))
     for e in out:
         log(e.name, tuple(round(v, 3) for v in e.location), round(e.rotation_euler.x, 3))
     return out

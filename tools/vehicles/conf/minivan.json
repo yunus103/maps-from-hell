@@ -1,0 +1,79 @@
+{
+  "src": "C:/PROJECTS/maps-from-hell/assets/raw/vehicles/tripo/minivan/minivan_tripo_h35.glb",
+  "out": "public/models/vehicles/minivan.glb",
+  "length": 4.3,
+  "yaw": 0,
+  "belt": 0.6,
+  "floor": 0.5,
+  "lens_front": [
+    {
+      "x": [
+        0.47,
+        0.84
+      ],
+      "y": [
+        0.76,
+        1.03
+      ],
+      "z": [
+        1.6,
+        2.3
+      ]
+    }
+  ],
+  "lens_rear": [
+    {
+      "x": [
+        0.66,
+        0.9
+      ],
+      "y": [
+        0.78,
+        1.34
+      ],
+      "z": [
+        -2.3,
+        -1.8
+      ]
+    }
+  ],
+  "flatten": [
+    {
+      "x": [
+        0,
+        0.08
+      ],
+      "y": [
+        0.66,
+        0.85
+      ],
+      "z": [
+        1.8,
+        2.3
+      ],
+      "to": "dark"
+    },
+    {
+      "x": [
+        0,
+        0.065
+      ],
+      "y": [
+        0.97,
+        1.12
+      ],
+      "z": [
+        -2.3,
+        -1.8
+      ],
+      "to": "light"
+    }
+  ],
+  "sticker": {
+    "w": 1.0,
+    "h": 0.16,
+    "at": 0.72
+  },
+  "roof_lift": 0,
+  "wheel_r": 0.35
+}

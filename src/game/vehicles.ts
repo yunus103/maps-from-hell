@@ -94,7 +94,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
         engineForce: 1.35, maxSpeed: 1.12, maxSteerDeg: 0.8, highSpeedSteer: 1.25, yawInertia: 1.6, frontGrip: 1.08,
         comHeight: 0.85, rollReduce: 1.8, boostForce: 1.2,
       },
-      scale: { x: 0.39, y: 1, z: 0.434 },
+      scale: { x: 0.39, y: 1, z: 0.465 },
     },
     damageMul: 1.6,
     heavyLoad: 1,
@@ -121,14 +121,14 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     price: 2200,
     model: 'van.glb',
     paint: '#f0dcb0',
-    camScale: 1.12,
+    camScale: 1.1,
     spec: {
       massScale: 1.6,
       tune: {
         engineForce: 0.78, maxSpeed: 0.78, yawInertia: 1.35, rearGrip: 1.15, handbrakeGrip: 1.5, driftAssist: 0.4,
         powerOversteer: 0.3, highSpeedStability: 2, comHeight: 1.25, maxSteerDeg: 0.92,
       },
-      scale: { x: 1.04, y: 1.3, z: 1.07 }, // van.glb body 1.92 × 4.8 m; same wheelbase as the sedan
+      scale: { x: 1.1, y: 1.35, z: 1.08 }, // van.glb body 2.04 × 4.9 m, wheelbase 3.0 m
     },
     damageMul: 0.65,
     heavyLoad: 0.25,
@@ -159,7 +159,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     spec: {
       massScale: 1.25,
       tune: { engineForce: 0.95, maxSpeed: 0.92, comHeight: 1.15, rollReduce: 0.8, driftAssist: 0.7, yawInertia: 1.15 },
-      scale: { x: 1.0, y: 1.2, z: 1.0 },
+      scale: { x: 1.02, y: 1.15, z: 0.96 },
     },
     damageMul: 1,
     heavyLoad: 1,
@@ -190,7 +190,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     spec: {
       massScale: 1,
       tune: { engineForce: 1.1, maxSpeed: 1.05, maxSteerDeg: 1.05 },
-      scale: { x: 1, y: 1, z: 1.02 },
+      scale: { x: 1, y: 1, z: 1 },
     },
     damageMul: 1,
     heavyLoad: 1,
@@ -217,13 +217,13 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     price: 4500,
     model: 'hatch.glb',
     paint: '#d23b3b',
-    camScale: 0.95,
+    camScale: 0.9,
     spec: {
       massScale: 0.85,
       tune: {
         engineForce: 1.3, maxSpeed: 1.12, frontGrip: 1.15, rearGrip: 1.1, boostForce: 1.35, yawInertia: 0.9, driftAssist: 0.8,
       },
-      scale: { x: 0.95, y: 1, z: 0.88 },
+      scale: { x: 0.93, y: 0.83, z: 0.84 },
     },
     damageMul: 1,
     heavyLoad: 1,
@@ -250,11 +250,11 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     price: 7000,
     model: 'esuv.glb',
     paint: '#2f6e8f',
-    camScale: 1.08,
+    camScale: 1,
     spec: {
       massScale: 1.4,
       tune: { engineForce: 1.35, maxSpeed: 1.08, highSpeedStability: 1.6, rearGrip: 1.1, comHeight: 1.15, driftAssist: 0.8 },
-      scale: { x: 1.05, y: 1.25, z: 1.0 },
+      scale: { x: 1.05, y: 1, z: 1.02 },
     },
     damageMul: 0.8,
     heavyLoad: 1,
@@ -281,11 +281,11 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     price: 10000,
     model: 'muscle.glb',
     paint: '#1f1f24',
-    camScale: 1.08,
+    camScale: 1,
     spec: {
       massScale: 1.2,
       tune: { engineForce: 1.55, maxSpeed: 1.3, rearGrip: 0.92, powerOversteer: 1.3, driftAssist: 0.9, boostForce: 1.2, yawInertia: 1.05 },
-      scale: { x: 1.05, y: 0.95, z: 1.08 },
+      scale: { x: 1, y: 0.85, z: 1.07 },
     },
     damageMul: 1,
     heavyLoad: 1,
