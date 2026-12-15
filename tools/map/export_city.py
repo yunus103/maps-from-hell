@@ -94,7 +94,10 @@ ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 SPEEDS = {"alley": 8.0, "street": 10.0, "avenue": 12.0}
 DISTRICTS = ("mahalle", "carsi", "sahil", "sanayi", "meydan")
-BLOCKERS = {"wall", "stairs", "bollards", "mural", "quay", "mosque", "teagarden", "market", "pit", "parking"}
+BLOCKERS = {"wall", "stairs", "bollards", "mural", "quay", "mosque", "teagarden", "market", "pit", "parking", "wedding",
+            "van"}
+SIGN_KINDS = {"direction", "landmark", "district"}
+ARROWS = {"up", "left", "right", "down", "none"}
 SHOPS = {"kebab", "lahmacun", "bakery", "grocer", "icecream", "pharmacy", "florist", "electronics", "petshop",
          "stationery"}
 KINDS = {"shop", "home", "mechanic", "garage", "dealer"}
@@ -222,7 +225,30 @@ for i, o in enumerate(E_objs):
         fail(f"E_{i}: bad district '{district}'")
     if lanes not in (1, 2):
         fail(f"E_{i}: lanes must be 1 or 2")
+    if o.get("name"):
+        rec["name"] = str(o["name"])
+        if o.get("mahalle"):
+            rec["mahalle"] = str(o["mahalle"])
+    # width rule (S3b): one-way >= 8 m, two-way >= 10 m, avenue >= 13 m; the layout's per-street minimum on top
+    # (shore road 16 m, Barbaros 2 x 9 m + median) comes in as minWidth
+    need = 8.0 if rec["oneWay"] else 10.0
+    if speed == "avenue":
+        need = max(need, 13.0)
+    need = max(need, float(o.get("minWidth", 0.0)))
+    if width + 1e-6 < need:
+        fail(f"E_{i} ({o.get('label', '')} {o.get('name', '')}): width {width} m below the rule ({need} m)")
     edges.append({"pts": pts, "L": arclen(pts)[-1], "rec": rec, "label": o.get("label", "")})
+
+# per-street width audit (name, width, lanes, oneWay, edges)
+audit = {}
+for e in edges:
+    if e:
+        r = e["rec"]
+        k = (r.get("name") or "(unnamed)", r["width"], r["lanes"], r["oneWay"])
+        audit[k] = audit.get(k, 0) + 1
+print(f"WIDTH AUDIT  {'street':34s} {'width':>6s} {'lanes':>5s} {'oneWay':>6s} {'edges':>5s}")
+for (n_, w_, l_, ow_), k_ in sorted(audit.items()):
+    print(f"WIDTH AUDIT  {n_[:34]:34s} {w_:6.1f} {l_:5d} {str(ow_):>6s} {k_:5d}")
 
 P_objs = numbered("P")
 T_objs = numbered("T")
@@ -248,6 +274,36 @@ for i, o in enumerate(T_objs):
     if int(o.get("ftue", 0)):
         rec["ftue"] = True
     traps.append(rec)
+
+
+# authored signs S_<n> (mapData.ts MapSign): location = foot / gantry centre, local +Y = the way the face looks
+signs = []
+for o in numbered("S"):
+    p = o.matrix_world.translation
+    d = o.matrix_world.to_3x3() @ Vector((0, 1, 0))
+    kind = str(prop(o, "kind", "direction"))
+    rec = {"kind": kind, "x": r3(p[0]), "y": r3(p[2]), "z": r3(-p[1]), "heading": round(math.atan2(d[0], -d[1]), 4),
+           "lines": [q for q in str(prop(o, "lines", "")).split("|") if q], "mount": str(o.get("mount", "post"))}
+    if kind not in SIGN_KINDS:
+        fail(f"{o.name}: bad sign kind {kind}")
+    if not rec["lines"]:
+        fail(f"{o.name}: sign without lines")
+    if o.get("arrows"):
+        rec["arrows"] = str(o["arrows"]).split("|")
+        if kind != "direction" or len(rec["arrows"]) != len(rec["lines"]) or not set(rec["arrows"]) <= ARROWS:
+            fail(f"{o.name}: arrows must match the lines of a direction sign")
+    if rec["mount"] == "gantry":
+        rec["span"] = round(float(prop(o, "span", 12.0)), 2)
+    elif rec["mount"] != "post":
+        fail(f"{o.name}: bad mount {rec['mount']}")
+    signs.append(rec)
+# signature spots LM_<id> with name_en / name_tr / r (landmarks_<map>.py); blockout LM_ anchors carry no names
+landmarks = []
+for o in sorted(bpy.data.objects, key=lambda o: o.name):
+    if o.name.startswith("LM_") and o.type == "EMPTY" and "name_en" in o:
+        p = o.matrix_world.translation
+        landmarks.append({"id": o.name[3:], "name": {"en": str(o["name_en"]), "tr": str(o.get("name_tr", o["name_en"]))},
+                          "x": r3(p[0]), "z": r3(-p[1]), "r": round(float(o.get("r", 20.0)), 2)})
 
 
 def spawn_of(name):
@@ -574,6 +630,10 @@ data = {
     "districts": districts,
     "water": water,
 }
+if signs:
+    data["signs"] = signs
+if landmarks:
+    data["landmarks"] = landmarks
 os.makedirs(OUT_DIR, exist_ok=True)
 with open(os.path.join(OUT_DIR, "city.json"), "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, separators=(",", ":"))

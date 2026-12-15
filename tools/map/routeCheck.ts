@@ -284,7 +284,7 @@ function trafficRoutes(map: MapData) {
 }
 
 export function run() {
-  const map: MapData = JSON.parse(readFileSync('public/map/city.json', 'utf8'));
+  const map: MapData = JSON.parse(readFileSync(process.env.MAP_JSON ?? 'public/map/city.json', 'utf8'));
   const p = parity(map);
   const t = trafficRoutes(map);
   const ok = bench() && p && t;

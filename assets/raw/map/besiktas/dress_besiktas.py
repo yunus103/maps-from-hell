@@ -29,31 +29,36 @@ BG_FLOORS = {"mahalle": [2, 3, 3, 4], "carsi": [2, 2, 3], "sahil": [3, 4, 4], "m
 
 # Hero pieces the planner keeps clear (x, y, yaw deg, scale) + radius. Only "mosque" is built by dress_city's generic
 # code (bespoke.build_mosque on its avlu, plan.mosque_platform); the rest are landmarks_besiktas.py's.
-# Sinanpaşa Camii: small (scale 0.6: one hall, two short minarets), facing the coast road; the avlu is cut down to
-# fit between Barbaros, Serencebey Yokuşu and Beşiktaş Cd.
-LANDMARKS = {"mosque": (103.0, -27.0, 0.0, 0.6)}
+# Sinanpaşa Camii: small (scale 0.6: one hall, two short minarets), across Beşiktaş Cd from the Barbaros statue, in
+# the bus-station block between Barbaros and the çarşı, facing the avenue.
+LANDMARKS = {"mosque": (113.0, 70.0, 0.0, 0.6)}
 LM_RADIUS = {"mosque": 15.0}
 AVLU = (-15.0, 15.0, -19.0, 13.0)
 AVLU_RAISE = 0.9
-# keep-clear discs for the other spots (centre, radius): no planner buildings / filler there
-CLEAR = {
-    "statue": ((54.0, -118.0), 7.0),
-    "kartal": ((10.0, -40.0), 0.0),
-}
-STADIUM_Z = 1.0 + 0.15   # the stadium block is levelled to the gate road's foot (G1, SP1) + kerb
-STADIUM_C, STADIUM_R = (-372.0, -122.0), (68.0, 72.0)   # levelled oval: the stadium (125 x 132 m) + apron
-STADIUM_BLEND = 22.0      # metres outside the block over which the ground eases back to the hill
-BARBAROS_YAW = 24.0        # deg: the admiral looks out over the Bosphorus (model front = -y)
+_SP = None  # layout SPOTS, read in patch()
+# keep-clear discs for the other spots (centre, radius): no planner buildings / filler there (set in patch())
+CLEAR = {}
+STADIUM_Z = 1.0 + 0.15   # the stadium pad: about the shore road's height + kerb (C0 / D1 are at 0, GS / KN higher)
+STADIUM_C, STADIUM_YAW = (-388.0, -115.0), -51.0   # = SPOTS["stadium"]; long axis along local x
+STADIUM_SHELL = (57.5, 47.5)   # the 115 x 95 m oval (contract)
+STADIUM_R = (66.0, 56.0)       # levelled pad: the oval + apron
+STADIUM_BLEND = 20.0      # metres outside the pad over which the ground eases back to the hill
+BARBAROS_YAW = -5.0        # deg: the admiral looks out over the Bosphorus (= SPOTS["barbaros"])
 ISKELE_FLIP = True        # portal (arches) faces the forecourt, berth side to the sea
-# Dolmabahçe Sarayı silhouette: sea face from A to B, 28 m inland of the quay, 18 m deep (landmarks_besiktas.palace)
-PALACE_LINE = ((-309.7, -274.3), (-103.6, -197.7))
-AKARETLER = ("SS1", "SS2", "SS3", "SS4")          # Süleyman Seba Cd: the stepped row houses
+# Dolmabahçe Sarayı silhouette: sea face from A to B, ~28 m inland of the quay, 18 m deep (landmarks_besiktas.palace)
+PALACE_LINE = ((-265.0, -172.0), (-30.0, -84.0))
+AKARETLER = ("C5", "SS1", "SS2")          # Süleyman Seba Cd: the stepped row houses
 AKARETLER_COLOURS = ["cream", "cream", "sky", "lilac", "mint"]
+FISH_LANE = ("O2", "K1")   # Şehit Asım Cd: the balık pazarı (fish counters: landmarks_besiktas)
+MARKET_LANES = (("O2", "K1"), ("K1", "K2"), ("K1", "SA1"))
 
 
 def patch(plan):
     global PL, L, G
     PL, L, G = plan, plan.L, plan.G
+    CLEAR.update({"statue": (tuple(L.SPOTS["barbaros"][:2]), 9.0), "kartal": (tuple(L.SPOTS["kartal"][:2]), 8.0),
+                  "dolmabahce_camii": (tuple(L.SPOTS["mosque"][:2]), 22.0),
+                  "saat_kulesi": (tuple(L.SPOTS["saat_kulesi"][:2]), 9.0)})
     PL.STYLE.update(STYLE)
     PL.DECO_SHOPS.update(DECO_SHOPS)
     PL.BG_FLOORS.update(BG_FLOORS)
@@ -121,6 +126,11 @@ SOLID_LOOSE = ("drum", "crate", "pallet", "barrel", "tire", "tyre", "sack", "cyl
                "elecbox", "dumpster")
 
 
+def in_sightline(p, w=6.0):
+    """Within w m of a sight line from a road to the iskele (L.ISKELE_VIEWS): trees there hid the terminal."""
+    return any(G.dist_to_polyline(p, list(s)) < w for s in getattr(L, "ISKELE_VIEWS", ()))
+
+
 def road_clear(self):
     import json
     import os
@@ -130,6 +140,9 @@ def road_clear(self):
     keep, n = [], 0
     for rec in self.inst:
         nm, loc = rec[0], rec[1]
+        if "tree" in nm.lower() and in_sightline(loc[:2]):
+            n += 1
+            continue
         if rec[6] is None and (any(w in nm.lower() for w in SOLID_LOOSE) or man.get(nm, {}).get("cat", "").endswith("_prop")):
             r = rad.get(nm, 0.5) * max(rec[3][0], rec[3][1])
             bad = False
@@ -178,7 +191,9 @@ def stadium_level(p, h):
     """The stadium sits on a levelled oval (the hill would show through its pitch), easing back to the natural ground
     over STADIUM_BLEND m: a grass bank up to the gate road at the north end."""
     (cx, cy), (rx, ry) = STADIUM_C, STADIUM_R
-    k = math.hypot((p[0] - cx) / rx, (p[1] - cy) / ry)
+    ca, sa = math.cos(math.radians(STADIUM_YAW)), math.sin(math.radians(STADIUM_YAW))
+    lx, ly = (p[0] - cx) * ca + (p[1] - cy) * sa, -(p[0] - cx) * sa + (p[1] - cy) * ca
+    k = math.hypot(lx / rx, ly / ry)
     if k <= 1.0:
         return STADIUM_Z
     d = (k - 1.0) * min(rx, ry)
@@ -229,14 +244,8 @@ def coast_reversed(fn, *a):
 
 
 def islands_at_hub(self):
-    """Splitter islands where the avenues meet Kartal Meydanı (KM)."""
-    H = self.city.nid["KM"]
-    for e in self.city.inc[H]:
-        if e.speed != "avenue":
-            continue
-        s = e.ra + 5.0 if e.a == H else e.L - e.rb - 5.0
-        p, u = e.pos(s), e.tan(s)
-        self.islands.append(((p[0], p[1]), u, 8.0, 1.5, e.z(s)))
+    """No roundabout in the S3b layout: the kartal stands on its own island in the square (landmarks_besiktas)."""
+    return
 
 
 def grid_pts(poly, step, rng, jit=0.0):
@@ -260,7 +269,7 @@ def squares(self):
         if not blk["square"]:
             continue
         which = next(i for i, s in enumerate(L.SQUARES) if G.point_in_poly(s, blk["curb"]))
-        (kartal_plaza, iskele_square, abbasaga_park)[which](self, blk)
+        (kartal_plaza, iskele_square, abbasaga_park)[which](self, blk)   # S3b: only [0], Beşiktaş meydanı
 
 
 def _edge_ring(self, blk, d, inset, step, fn):
@@ -563,18 +572,18 @@ def promenade(self):
         if j % 2 == 0 and clear(q, 1.0):
             kk = rng.uniform(1.0, 1.2)
             put("K_tree_park", q, rng.uniform(0, 6.28), (kk, kk, kk))
-    # the wider plaza round it: a tree ring, planter / bench / cart ring, bollard pairs toward the roads
+    # the wider plaza round it (kept tight: S3 review found the paving over-wide): tree, planter and bollard rings
     for j in range(14):
         a = 2 * math.pi * j / 14
-        q = (sx + math.cos(a) * 17.0, sy + math.sin(a) * 17.0)
+        q = (sx + math.cos(a) * 15.0, sy + math.sin(a) * 15.0)
         if clear(q, 1.0):
             kk = rng.uniform(1.0, 1.25)
             put("K_tree_park" if j % 2 else "K_tree", q, rng.uniform(0, 6.28), (kk, kk, kk))
-        q = (sx + math.cos(a + 0.22) * 21.5, sy + math.sin(a + 0.22) * 21.5)
+        q = (sx + math.cos(a + 0.22) * 18.0, sy + math.sin(a + 0.22) * 18.0)
         if clear(q, 0.6):
             nm = ("K_bench", "K_planter", "K_bucket_flowers", "K_bench", "K_simit_cart", "K_planter", "K_bollard")[j % 7]
             put(nm, q, a + math.pi / 2)
-        q = (sx + math.cos(a + 0.11) * 25.0, sy + math.sin(a + 0.11) * 25.0)
+        q = (sx + math.cos(a + 0.11) * 20.5, sy + math.sin(a + 0.11) * 20.5)
         if clear(q, 0.4):
             put("K_bollard", q, 0.0)
 
@@ -584,7 +593,7 @@ def balik_pazari(self):
     buckets, a fishmonger's freezer, cats waiting. The FTUE market trap keeps its carriageway."""
     rng, d = self.rng, "carsi"
     stalls = []
-    for a, b in (("K1", "K2"), ("K2", "K4"), ("K1", "J2")):
+    for a, b in MARKET_LANES:
         e = self.city.edge(a, b)
         for side in (1, -1):
             s = e.ra + 3.0
@@ -601,7 +610,7 @@ def balik_pazari(self):
                         not any(math.hypot(q[0] - sf["o"][0] - sf["u"][0] * sf["w"] / 2,
                                            q[1] - sf["o"][1] - sf["u"][1] * sf["w"] / 2) < sf["w"] / 2 + 1.0
                                 for sf in self.storefronts.values()):
-                    nm = ("K_stall_fruit", "K_stall_spice", "K_stall_fruit")[k % 3] if (a, b) != ("K1", "K2") else None
+                    nm = ("K_stall_fruit", "K_stall_spice", "K_stall_fruit")[k % 3] if (a, b) != FISH_LANE else None
                     if nm:
                         self.put(nm, (q[0], q[1], zz), yaw, d=d)
                     else:

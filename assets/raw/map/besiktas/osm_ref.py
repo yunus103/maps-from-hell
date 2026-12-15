@@ -1,7 +1,7 @@
 # OSM tracing reference for the Beşiktaş pilot (owner decision: OSM is a reference to trace over, not generated
 # geometry). Reads osm/besiktas_osm.json (Overpass "out geom" dump of highway / building / coastline / park ways,
 # untracked), projects it to local metres and writes osm/osm_local.json + osm/ref.png (raw, real scale) and
-# osm/ref_game.png (the same data squeezed into game coordinates through TO_GAME, the compression the layout uses).
+# osm/ref_game.png (the same data in game coordinates through TO_GAME, the projection the layout is traced over).
 # Run: "<blender>/5.2/python/bin/python.exe" -I osm_ref.py
 import json
 import math
@@ -17,9 +17,11 @@ LAT0, LON0 = 41.0425, 29.0050  # local origin, near the çarşı
 KX = 111320.0 * math.cos(math.radians(LAT0))
 KY = 110540.0
 
-# Real local metres -> layout metres. A plain affine squeeze (the layout is traced over this, then bent by hand):
-# real (x, y) -> (A*x + B*y + C, D*x + E*y + F).
-TO_GAME = (0.33, 0.0, -33.0, 0.0, 0.45, -67.5)  # x' = 0.33 (x - 100), y' = 0.45 (y - 150)
+# Real local metres -> layout metres: real (x, y) -> (A*x + B*y + C, D*x + E*y + F). A UNIFORM scale (S3b): the S3
+# pass squeezed x and y differently (0.33 / 0.45), which bent every angle and lost Beşiktaş. Half scale keeps the
+# Dolmabahçe Camii -> Asariye crop near the old ~700 x 520 m footprint. layout_besiktas.py uses the same numbers.
+SCALE, X0, Y0 = 0.5, -100.0, -130.0  # x' = 0.5 (x + 100), y' = 0.5 (y + 130)
+TO_GAME = (SCALE, 0.0, -SCALE * X0, 0.0, SCALE, -SCALE * Y0)
 
 MAJOR = {"motorway_link": 14, "primary": 14, "primary_link": 9, "secondary": 12, "secondary_link": 8,
          "tertiary": 10, "tertiary_link": 7, "residential": 7, "living_street": 6, "unclassified": 7,
@@ -28,7 +30,11 @@ MINOR = {"footway": 1.5, "steps": 2.5, "path": 1.2, "cycleway": 1.5}
 LABELS = ["Barbaros Bulvarı", "Çırağan Caddesi", "Dolmabahçe Caddesi", "Ihlamurdere Caddesi", "Ortabahçe Caddesi",
           "Süleyman Seba Caddesi", "Spor Caddesi", "Serencebey Yokuşu", "Beşiktaş Caddesi", "Şair Nedim Caddesi",
           "Hasfırın Caddesi", "Köyiçi Caddesi", "Yıldız Caddesi", "Akaretler", "Ihlamur Yıldız Caddesi",
-          "Asariye Caddesi", "Türkali Köprü Sokağı", "Abbasağa", "Sinanpaşa", "Dolmabahçe Gazhane Caddesi"]
+          "Asariye Caddesi", "Türkali Köprü Sokağı", "Abbasağa", "Sinanpaşa", "Dolmabahçe Gazhane Caddesi",
+          "Kadırgalar Caddesi", "Bayıldım Caddesi", "Meclis-i Mebusan Caddesi", "Mumcu Bakkal Sokağı",
+          "Şehit Asım Caddesi", "Akmazçeşme Sokağı", "Selamlık Caddesi", "Akdoğan Sokağı", "Çitlenbik Sokağı",
+          "Muhtar-ı Evvel Sokağı", "Vişnezade Cami Sokağı", "Hayrettin İskelesi Sokağı", "Cezayir Caddesi"]
+SPOTS_REAL = {"stadium": (-877, -345), "mosque": (-824, -631), "saat_kulesi": (-727, -535)}  # OSM building centroids
 
 
 def local(lat, lon):
@@ -98,11 +104,14 @@ def main():
     cv.text(None, "BESIKTAS OSM REFERENCE (ODBL, OPENSTREETMAP CONTRIBUTORS) - LOCAL METRES, NORTH UP", (0, 0, 0), 3,
             px_offset=(30, 30))
     cv.save(os.path.join(OSM, "ref.png"))
-    cg = Canvas(-380, -300, 400, 440, 2400)
+    cg = Canvas(-420, -300, 420, 300, 2400)
     cg.grid(50)
-    draw(data, cg, to_game, 0.4)
+    draw(data, cg, to_game, SCALE)
+    for k, p in SPOTS_REAL.items():
+        cg.disc(to_game(p), 6, (0.8, 0.1, 0.1))
+        cg.text(to_game(p), k.upper(), (0.6, 0.1, 0.1), 2, px_offset=(8, 8))
     cg.scale_bar(100)
-    cg.text(None, "OSM SQUEEZED TO GAME METRES (TO_GAME)", (0, 0, 0), 3, px_offset=(30, 30))
+    cg.text(None, f"OSM IN GAME METRES (UNIFORM X {SCALE})", (0, 0, 0), 3, px_offset=(30, 30))
     cg.save(os.path.join(OSM, "ref_game.png"))
     print("roads", len(data["roads"]), "buildings", len(data["buildings"]), "extent",
           round(max(xs) - min(xs)), round(max(ys) - min(ys)))

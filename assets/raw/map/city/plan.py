@@ -882,6 +882,8 @@ class Planner:
                         continue
                     if any(G.point_in_poly(p, poly) for _, poly in boxes.near(p, 25)):
                         continue
+                    if any(G.point_in_poly(p, k) for k in G.KEEP_OUT):   # stadium bowl, palace grounds, parks
+                        continue
                     z = self.ground_z(blk, p)
                     r = rng.random()
                     if r < 0.5:

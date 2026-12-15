@@ -89,3 +89,18 @@ for k, (a, b, t, side, kind, shop, en, tr, *_) in enumerate(L.PLACES):
     if bad:
         print("PLACE", k, en, a, b, bad)
 print("places", len(L.PLACES), "traps", len(L.TRAPS), "ftue traps", sum(1 for t in L.TRAPS if t[4]))
+
+# Width rule audit (S3b contract): one table row per street name (or unnamed edge), violations flagged.
+rows = {}
+bad = 0
+for e in c.edges:
+    need = L.width_min(e.one_way, e.speed, e.name) if hasattr(L, "width_min") else 0.0
+    if e.width + 1e-6 < need:
+        bad += 1
+        print(f"WIDTH {c.names[e.a]}-{c.names[e.b]} '{e.name}' {e.width} m < {need} m")
+    key = (e.name or f"(unnamed {c.names[e.a]}-{c.names[e.b]})", e.width, e.lanes, e.one_way)
+    rows[key] = rows.get(key, 0) + 1
+print(f"{'street':34s} {'width':>6s} {'lanes':>5s} {'oneWay':>6s} {'edges':>5s}")
+for (n, w, ln, ow), k in sorted(rows.items()):
+    print(f"{n[:34]:34s} {w:6.1f} {ln:5d} {str(ow):>6s} {k:5d}")
+print("width violations", bad)

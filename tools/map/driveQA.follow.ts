@@ -5,6 +5,7 @@
 // Open http://localhost:5176/tools/map/driveQA.html?dev&map=besiktas (rAF on a timer: the hidden pane fires none),
 // start node tools/map/driveQA.sink.mjs, then: const f = await import('/tools/map/driveQA.follow.ts'); f.start(5)
 // f.status() · f.nextShot() (resolves with a wanted screenshot name; take it, then f.ack()) · f.save()
+import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { buildPath, angDiff, type Path, type Trav } from './driveQA';
 import type { NavEvent, RoadEdge, ShiftEvent, Turn } from '../../src/game/types';
@@ -40,6 +41,8 @@ const L = {
   lines: [] as { t: number; who: string; text: string }[],
   errors: [] as string[],
   shots: [] as string[],
+  landmarks: [] as { t: number; id: string; dist: number; at: { x: number; z: number } }[],
+  signs: [] as { t: number; i: number; kind: string; text: string; dist: number }[],
   phases: [] as { t: number; phase: string }[],
   end: null as any,
 };
@@ -133,6 +136,47 @@ export function ack() {
     L.shots.push(shotWanted);
   }
   shotWanted = null;
+}
+
+// ---------- Landmark / sign sightings on the normal route (first time ahead of the car, in a sensible range) ----------
+
+const AHEAD = 0.5; // rad off the heading
+const seen = new Set<string>();
+const ray = new THREE.Raycaster();
+let sightTick = 0;
+// Line of sight from the camera to a point `up` metres over the landmark centre: nothing hit before its footprint.
+function inSight(x: number, z: number, r: number, up: number) {
+  const cam: THREE.Camera = M.camera;
+  const from = cam.getWorldPosition(new THREE.Vector3());
+  const to = new THREE.Vector3(x, from.y + up, z);
+  const d = from.distanceTo(to);
+  ray.set(from, to.sub(from).normalize());
+  ray.camera = cam; // sprites need it
+  ray.far = d;
+  const hit = ray.intersectObjects(M.scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object.visible && !h.object.name.startsWith('lm_') && h.distance > 2);
+  return !hit || hit.distance > d - r;
+}
+function sightings(s: { x: number; z: number; heading: number }) {
+  if (++sightTick % 20) return;
+  const ahead = (x: number, z: number, lo: number, hi: number) => {
+    const d = Math.hypot(x - s.x, z - s.z);
+    return d > lo && d < hi && angDiff(Math.atan2(x - s.x, z - s.z), s.heading) < AHEAD ? d : 0;
+  };
+  for (const lm of graph.map.landmarks ?? []) {
+    const d = ahead(lm.x, lm.z, lm.r + 10, lm.r + 160);
+    if (!d || seen.has(lm.id) || !inSight(lm.x, lm.z, lm.r, lm.r > 30 ? 12 : 4)) continue;
+    seen.add(lm.id);
+    L.landmarks.push({ t: now(), id: lm.id, dist: r1(d), at: P(s.x, s.z) });
+    want(`lm_${lm.id}`);
+  }
+  (graph.map.signs ?? []).forEach((g: { kind: string; x: number; z: number; lines: string[] }, i: number) => {
+    const key = `sign_${i}`;
+    const d = ahead(g.x, g.z, 12, 45);
+    if (!d || seen.has(key) || !inSight(g.x, g.z, 1, 1)) return;
+    seen.add(key);
+    L.signs.push({ t: now(), i, kind: g.kind, text: g.lines.join(' / '), dist: r1(d) });
+    if (L.signs.filter((x) => x.kind === g.kind).length <= 2) want(`${key}_${g.kind}`);
+  });
 }
 
 // ---------- Car / graph helpers ----------
@@ -399,6 +443,7 @@ function drive(dt: number) {
     }
     if (!shotDone.has('phone') && view.distance !== null && view.distance < 120 && s.v > 7 && ['left', 'right'].includes(String(view.icon))) want('phone');
   }
+  sightings(s);
   if (!plan) return setPad(0, 0.3, 0);
   const p = plan.path;
   plan.idx = nearest(p, s, plan.idx, Math.min(plan.idx + 40, p.x.length));

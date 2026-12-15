@@ -18,8 +18,8 @@ SRC = os.environ.get("TRIPO_DIR", r"C:/PROJECTS/maps-from-hell/assets/raw/map/be
 OUT = os.path.join(HERE, "tripo_prepped.blend")
 MAN = json.load(open(os.path.join(HERE, "tripo_manifest.json"), encoding="utf-8"))
 
-# spot: (target tris, fit = (axis, metres) | ("box", x, y, z), grade). The stadium is squeezed into its block like the
-# rest of the map (layout x * 0.33 .. 0.45): 125 x 132 m, 32 m tall instead of the real 230 m.
+# spot: (target tris, fit = (axis, metres) | ("box", x, y, z), grade). The stadium: the 115 x 95 m oval of the layout
+# contract plus the roof overhang, 30 m tall (the scan comes out ~0.13 tall: z is stretched).
 # Kartal: the eagle alone, 4.2 m tall (~6.5 m wingspan); the rock under it is built in Blender (dress_besiktas).
 FIT = {
     "kartal": (8000, ("z", 4.2)),     # wings shatter below ~8k; barbaros gives up tris instead (shared tile)
@@ -27,7 +27,8 @@ FIT = {
     "iskele": (12000, ("xy", 30.0)),   # uniform: squashing z to 17 m flattened the towers and the portal
     "saat_kulesi": (10000, ("z", 27.0)),
     "vapur": (10000, ("xy", 70.0)),
-    "stadium": (20000, ("box", 125.0, 132.0, 32.0)),
+    "stadium": (20000, ("box", 118.0, 98.0, 30.0)),   # S3b owner-photo model: long axis = local x (SPOTS yaw)
+    "mosque": (12000, ("z", 40.0)),    # Dolmabahçe Camii: the minarets set the height (~40 m)
 }
 # grade: saturation, value gain, gamma (<1 lifts the darks), tint (linear rgb), tint mix
 GRADE = {
@@ -37,6 +38,7 @@ GRADE = {
     "saat_kulesi": (1.35, 1.25, 0.85, (1.0, 0.86, 0.62), 0.12),  # warm cream stone
     "vapur": (1.4, 1.3, 0.8, (1.0, 0.95, 0.88), 0.05),
     "stadium": (1.3, 1.25, 0.85, (0.95, 0.92, 0.86), 0.06),
+    "mosque": (0.8, 1.35, 0.8, (1.0, 0.95, 0.86), 0.05),        # pale cream marble, grey lead domes
 }
 LOWRES = 192  # texture box-filtered to this before sampling: painted patches, no photo noise
 

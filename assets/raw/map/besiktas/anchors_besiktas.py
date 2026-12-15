@@ -19,16 +19,15 @@ SW = PL.SW
 # crowd: kind, density, the walkable outline (street corridor t0..t1 incl. both sidewalks, or a named planner
 # area), IDLE spots, SEATs (benches / stools taken from the dressing inside the outline)
 CROWDS = [
-    dict(id="A_crowd_carsi", kind="carsi", density=3.0, street=("K2", "K4", 0.12, 0.88),
-         idle=[("K2", "K4", 0.2, "walk"), ("K2", "K4", 0.35, "-walk"), ("K2", "K4", 0.5, "walk"),
-               ("K2", "K4", 0.62, "-walk"), ("K2", "K4", 0.75, "walk"), ("K2", "K4", 0.85, "-walk")]),
-    dict(id="A_crowd_balikpazari", kind="carsi", density=2.5, street=("K1", "K2", 0.1, 0.9),
-         idle=[("K1", "K2", 0.2, "kerb"), ("K1", "K2", 0.35, "-kerb"), ("K1", "K2", 0.5, "kerb"),
-               ("K1", "K2", 0.65, "-kerb"), ("K1", "K2", 0.8, "kerb")]),
+    dict(id="A_crowd_carsi", kind="carsi", density=3.0, street=("K1", "K2", 0.12, 0.88),   # Köyiçi Cd
+         idle=[("K1", "K2", 0.2, "walk"), ("K1", "K2", 0.35, "-walk"), ("K1", "K2", 0.5, "walk"),
+               ("K1", "K2", 0.62, "-walk"), ("K1", "K2", 0.75, "walk"), ("K1", "K2", 0.85, "-walk")]),
+    dict(id="A_crowd_balikpazari", kind="carsi", density=2.5, street=("O2", "K1", 0.1, 0.9),   # Şehit Asım Cd
+         idle=[("O2", "K1", 0.2, "kerb"), ("O2", "K1", 0.35, "-kerb"), ("O2", "K1", 0.5, "kerb"),
+               ("O2", "K1", 0.65, "-kerb"), ("O2", "K1", 0.8, "kerb")]),
     dict(id="A_crowd_kartal", kind="meydan", density=2.5, area="kartal_plaza", n_idle=6, seats=("K_bench",)),
     dict(id="A_crowd_iskele", kind="iskele", density=3.0, area="pier", n_idle=7, seats=("K_bench",)),
     dict(id="A_crowd_durak", kind="durak", density=2.0, stop=("B1", "B2", 0.3), n_idle=4),
-    dict(id="A_crowd_caybahcesi", kind="caybahcesi", density=2.0, area="caybahcesi", n_idle=4, seats=("K_stool",)),
     dict(id="A_crowd_stadium", kind="stadium", density=1.0, area="stadium_apron", n_idle=5),
 ]
 # cutscene: radius, template, the anchor point + heading, CAM (point, height) + LOOK (point, height), MARKs
@@ -40,34 +39,34 @@ CUTSCENES = [
          cam=(("kartal_plaza_near", -7.0, 2.5), 2.2), look=(("kartal", 0, 0), 5.0),
          marks=[("courier", ("kartal_plaza_near", 0.0, 0.0), "to_kartal"),
                 ("friend", ("kartal_plaza_near", 1.3, 0.6), "from_kartal")]),
-    dict(id="A_cut_balikpazari", template="pazarlik", radius=8.0, p=("K1", "K2", 0.5, "kerb"), heading="street",
-         cam=(("K1", "K2", 0.4, "-kerb"), 1.7), look=(("K1", "K2", 0.5, "walk"), 1.5),
-         marks=[("fishmonger", ("K1", "K2", 0.5, "behind"), "to_road"), ("customer", ("K1", "K2", 0.5, "kerb"), "to_shop")]),
-    dict(id="A_cut_caybahcesi", template="cay", radius=8.0, p=("caybahcesi", 0, 0), heading=(0.0, -1.0),
-         cam=(("caybahcesi", 0.0, -9.0), 2.0), look=(("caybahcesi", 0.0, 0.0), 1.0),
-         marks=[("uncle", ("caybahcesi_seat", 0, 0), "seat"), ("uncle", ("caybahcesi_seat", 1, 0), "seat"),
-                ("courier", ("caybahcesi", 0.0, -3.0), (0.0, 1.0))]),
-    dict(id="A_cut_akaretler", template="merdiven", radius=8.0, p=("C2", "VT1", 0.5, 0.0), heading="street",
-         cam=(("C2", "VT1", 0.12, 1.5), 1.6), look=(("C2", "VT1", 0.6, 0.0), 2.0),
-         marks=[("courier", ("C2", "VT1", 0.5, 0.0), "street"), ("neighbour", ("C2", "VT1", 0.66, -0.8), "back")]),
-    dict(id="A_cut_barbaros_view", template="manzara", radius=8.0, p=("B5", "B6", 0.86, "-walk"), heading="back",
-         cam=(("B5", "B6", 0.95, "-walk"), 3.0), look=((98.0, -60.0), 0.0),
-         marks=[("courier", ("B5", "B6", 0.86, "-walk"), "back")]),
+    dict(id="A_cut_balikpazari", template="pazarlik", radius=8.0, p=("O2", "K1", 0.5, "kerb"), heading="street",
+         cam=(("O2", "K1", 0.4, "-kerb"), 1.7), look=(("O2", "K1", 0.5, "walk"), 1.5),
+         marks=[("fishmonger", ("O2", "K1", 0.5, "behind"), "to_road"), ("customer", ("O2", "K1", 0.5, "kerb"), "to_shop")]),
+    dict(id="A_cut_akaretler", template="merdiven", radius=8.0, p=("C4", "SS2", 0.5, 0.0), heading="street",
+         cam=(("C4", "SS2", 0.2, 1.5), 1.6), look=(("C4", "SS2", 0.6, 0.0), 2.0),
+         marks=[("courier", ("C4", "SS2", 0.5, 0.0), "street"), ("neighbour", ("C4", "SS2", 0.66, -0.8), "back")]),
+    dict(id="A_cut_barbaros_view", template="manzara", radius=8.0, p=("B4", "B5", 0.86, "-walk"), heading="back",
+         cam=(("B4", "B5", 0.95, "-walk"), 3.0), look=((148.0, -40.0), 0.0),
+         marks=[("courier", ("B4", "B5", 0.86, "-walk"), "back")]),
 ]
 # signature: name_en / name_tr / radius; point (x, y) or a named one
 SIGNATURES = [
     dict(id="A_sig_kartal", name_en="The Eagle of Beşiktaş", name_tr="Kartal Heykeli", radius=18.0, p="kartal"),
-    dict(id="A_sig_carsi", name_en="Beşiktaş Bazaar", name_tr="Beşiktaş Çarşısı", radius=45.0, p=(10.0, 55.0)),
+    dict(id="A_sig_carsi", name_en="Beşiktaş Bazaar", name_tr="Beşiktaş Çarşısı", radius=45.0, p=(50.0, 92.0)),
     dict(id="A_sig_iskele", name_en="Beşiktaş Pier", name_tr="Beşiktaş İskelesi", radius=30.0, p="iskele"),
     dict(id="A_sig_stadium", name_en="The Stadium", name_tr="Stadyum", radius=80.0, p=DB.STADIUM_C),
     dict(id="A_sig_barbaros", name_en="Barbaros Monument", name_tr="Barbaros Anıtı", radius=14.0, p="statue"),
     dict(id="A_sig_dolmabahce", name_en="Dolmabahçe Palace", name_tr="Dolmabahçe Sarayı", radius=110.0,
-         p=(-205.0, -222.0)),
+         p=(-130.0, -120.0)),
+    dict(id="A_sig_dolmabahce_camii", name_en="Dolmabahçe Mosque", name_tr="Dolmabahçe Camii", radius=25.0,
+         p=tuple(L.SPOTS["mosque"][:2])),
+    dict(id="A_sig_saat_kulesi", name_en="Dolmabahçe Clock Tower", name_tr="Dolmabahçe Saat Kulesi", radius=12.0,
+         p=tuple(L.SPOTS["saat_kulesi"][:2])),
     dict(id="A_sig_sinanpasa", name_en="Sinan Pasha Mosque", name_tr="Sinanpaşa Camii", radius=22.0, p="mosque"),
     dict(id="A_sig_akaretler", name_en="Akaretler Row Houses", name_tr="Akaretler Sıraevleri", radius=40.0,
-         p=(-128.0, -72.0)),
+         p=(-60.0, 40.0)),
     dict(id="A_sig_yildiz", name_en="Yıldız Park", name_tr="Yıldız Parkı", radius=60.0, p="yildiz_gate"),
-    dict(id="A_sig_uskudar", name_en="View of Üsküdar", name_tr="Üsküdar Manzarası", radius=25.0, p=(150.0, -104.0),
+    dict(id="A_sig_uskudar", name_en="View of Üsküdar", name_tr="Üsküdar Manzarası", radius=25.0, p=(150.0, -10.0),
          heading=(0.55, -0.83)),
 ]
 # regular customers: slot, role, the place they live / work at (PLACES index in layout_besiktas.py)
@@ -132,7 +131,7 @@ def point(spec):
         o, u, n, Lp = pier()
         return (o[0] + u[0] * (Lp + f) + n[0] * l, o[1] + u[1] * (Lp + f) + n[1] * l)
     if name == "kartal":
-        return L.NODES["KM"][:2]
+        return tuple(L.SPOTS["kartal"][:2])
     if name == "statue":
         return DB.CLEAR["statue"][0]
     if name == "mosque":
@@ -143,7 +142,7 @@ def point(spec):
         return tuple(extra["yildiz_gate"])
     if name == "kartal_plaza_near":
         poly = P.crowd_spots["kartal_plaza"]["poly"]
-        k = L.NODES["KM"][:2]
+        k = L.SPOTS["kartal"][:2]
         q = min(poly, key=lambda v: math.dist(v, k))
         c = (sum(v[0] for v in poly) / len(poly), sum(v[1] for v in poly) / len(poly))
         q = (q[0] + (c[0] - q[0]) * 0.25, q[1] + (c[1] - q[1]) * 0.25)   # a little inside the plaza
@@ -175,7 +174,7 @@ def heading(h, at=None, spec=None):
         _, u, _, _ = pier()
         return u if h == "pier_out" else (-u[0], -u[1])
     if h in ("to_kartal", "from_kartal"):
-        k = L.NODES["KM"][:2]
+        k = L.SPOTS["kartal"][:2]
         d = PL.norm((k[0] - at[0], k[1] - at[1]))
         return d if h == "to_kartal" else (-d[0], -d[1])
     if h == "seat":
@@ -277,10 +276,13 @@ def crowd(c, rng):
             at = lambda f, l: (o[0] + u[0] * f + n[0] * l, o[1] + u[1] * f + n[1] * l)
             poly = [at(3.0, -6.2), at(Lp - 4.8, -6.2), at(Lp - 4.8, 6.2), at(3.0, 6.2)]
         elif area == "stadium_apron":
-            (cx, cy), (rx, ry) = DB.STADIUM_C, (62.0, 65.5)
-            angs = [math.radians(a) for a in range(-30, 31, 10)]
-            poly = [(cx + (rx + 1.5) * math.cos(a), cy + (ry + 1.5) * math.sin(a)) for a in angs] + \
-                   [(cx + (rx + 6.5) * math.cos(a), cy + (ry + 6.5) * math.sin(a)) for a in reversed(angs)]
+            # the apron arc on the Kadırgalar side (local +y of the rotated stadium oval)
+            (cx, cy), (rx, ry), yaw = DB.STADIUM_C, DB.STADIUM_SHELL, math.radians(DB.STADIUM_YAW)
+            ca, sa = math.cos(yaw), math.sin(yaw)
+            angs = [math.radians(a) for a in range(60, 121, 10)]
+            W = lambda a, k: (cx + (rx + k) * math.cos(a) * ca - (ry + k) * math.sin(a) * sa,
+                              cy + (rx + k) * math.cos(a) * sa + (ry + k) * math.sin(a) * ca)
+            poly = [W(a, 1.5) for a in angs] + [W(a, 6.5) for a in reversed(angs)]
         else:
             poly = [tuple(v) for v in P.crowd_spots[area]["poly"]]
         idle = inside_pts(poly, c["n_idle"], rng)

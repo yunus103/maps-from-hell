@@ -16,18 +16,18 @@ import osm_ref  # noqa: E402
 from raster import Canvas  # noqa: E402
 
 L = G.L
-OUT = os.path.join(HERE, "..", "review", "besiktas")
+OUT = os.path.join(HERE, "..", "review", "besiktas", "s3b")
 DCOL = {"meydan": (0.85, 0.55, 0.10), "carsi": (0.75, 0.20, 0.20), "sahil": (0.15, 0.45, 0.75),
         "mahalle": (0.30, 0.55, 0.25), "sanayi": (0.45, 0.35, 0.60)}
 KCOL = {"shop": (0.85, 0.10, 0.10), "home": (0.10, 0.25, 0.85)}
 
 
 def render(city, ex, full, path):
-    cv = Canvas(-470, -330, 400, 410, 3000)
+    cv = Canvas(-500, -330, 420, 300, 3000)
     osm = os.path.join(HERE, "osm", "osm_local.json")
     if full and os.path.exists(osm):
         data = json.load(open(osm, encoding="utf-8"))
-        osm_ref.draw(data, cv, osm_ref.to_game, 0.4, label=False)
+        osm_ref.draw(data, cv, osm_ref.to_game, osm_ref.SCALE, label=False)
         cv.img[:] = cv.img * 0.45 + 0.55  # fade the reference
     cv.grid(50, (0.85, 0.85, 0.85))
     cv.poly(G.WATER, (0.62, 0.78, 0.90), 0.8)

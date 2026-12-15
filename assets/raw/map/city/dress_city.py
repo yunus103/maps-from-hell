@@ -204,6 +204,10 @@ for (cx, cy), u, ln, w, z in P.islands:
            (-ln / 2 + 1.2, w / 2)]
     lmc.append(([(cx + u[0] * a + n_[0] * b, cy + u[1] * a + n_[1] * b) for a, b in pts], z - 0.5, z + 1.0))
 
+for e_ in city.edges:   # divided roads: the central strip is solid (bespoke.median)
+    if getattr(e_, "median", 0):
+        lmc.extend(BS.median_col(e_))
+
 for i, (x, y, z, kind) in enumerate(P.towers):
     add_obj(f"sanayi_{kind}_{i}", BS.build_chimney() if kind == "chimney" else BS.build_water_tower(), loc=(x, y, z - 0.5),
             rot=rng.uniform(0, 6.28))

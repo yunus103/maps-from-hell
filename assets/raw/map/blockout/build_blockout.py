@@ -249,11 +249,12 @@ if "ferry_terminal" in LM:
     x, y = LM["ferry_terminal"]
     box(marks, x - 8, y - 6, x + 8, y + 6, 0, 6, "white")
 island = MB()
-ix, iy, iz = L.NODES[next(iter(L.NODE_RADIUS))]  # the roundabout node (H at the origin in the original city)
-cyl(island, ix, iy, L.ISLAND_R, iz - 0.2, iz + 0.3, "curb", 32)
-cyl(island, ix, iy, L.ISLAND_R - 0.6, iz + 0.3, iz + 0.45, "hedge", 32)
-box(island, ix - 1.6, iy - 1.6, ix + 1.6, iy + 1.6, iz + 0.45, iz + 3.0, "plinth")
-cyl(island, ix, iy, 0.9, iz + 3.0, iz + 14.0, "white", 12)
+if L.NODE_RADIUS:  # layouts without a roundabout have no island
+    ix, iy, iz = L.NODES[next(iter(L.NODE_RADIUS))]  # the roundabout node (H at the origin in the original city)
+    cyl(island, ix, iy, L.ISLAND_R, iz - 0.2, iz + 0.3, "curb", 32)
+    cyl(island, ix, iy, L.ISLAND_R - 0.6, iz + 0.3, iz + 0.45, "hedge", 32)
+    box(island, ix - 1.6, iy - 1.6, ix + 1.6, iy + 1.6, iz + 0.45, iz + 3.0, "plinth")
+    cyl(island, ix, iy, 0.9, iz + 3.0, iz + 14.0, "white", 12)
 
 ground = MB()
 gpoly = [(-1500, 1500)] + [(G.COAST[0][0], 1500)] + G.COAST + [(G.COAST[-1][0], -1500), (-1500, -1500)]
@@ -268,7 +269,7 @@ o_steps = steps.obj("city_stairs", "CITY")
 o_rail = rail.obj("city_railway", "CITY") if rail.f else None  # no railway in some layouts
 o_arc = arcade.obj("city_arcade", "CITY")
 o_marks = marks.obj("city_landmarks", "CITY")
-o_isl = island.obj("city_roundabout_island", "CITY")
+o_isl = island.obj("city_roundabout_island", "CITY") if island.f else None
 ground.obj("city_ground", "CITY")
 for d, mb in bld.items():
     if mb.f:
@@ -331,6 +332,12 @@ for e in city.edges:
     o["width"], o["lanes"], o["oneWay"] = e.width, e.lanes, int(e.one_way)
     o["speed"], o["district"], o["ramp"] = e.speed, e.district, int(e.ramp)
     o["label"] = f"{city.names[e.a]}-{city.names[e.b]}"
+    if e.name:
+        o["name"], o["mahalle"] = e.name, e.mahalle
+    if e.median:
+        o["median"] = e.median
+    if hasattr(L, "width_min"):  # the layout's width rule, checked again by the exporter
+        o["minWidth"] = L.width_min(e.one_way, e.speed, e.name)
 
 
 def on_edge(a, b, t, side=0):
@@ -380,6 +387,31 @@ f = spawn("FTUE_SPAWN", L.FTUE["spawn"])
 f["pickup"], f["dropoff"] = L.FTUE["pickup"], L.FTUE["dropoff"]
 f["lieNode"] = city.nid[L.FTUE["lieNode"]]
 f["lieExit"] = city.edge(*L.FTUE["lieExit"]).id
+
+# Authored signs (S_<n>): the sign serves traffic going a -> b, faces it (local +Y = face direction).
+for i, sg in enumerate(getattr(L, "SIGNS", [])):
+    a, b, t = sg["at"]
+    e, t, _ = on_edge(a, b, t)
+    s_ = t * e.L
+    d = e.tan(s_)
+    if city.nid[a] != e.a:
+        d = (-d[0], -d[1])
+    r = (d[1], -d[0])  # right of travel
+    p = e.pos(s_)
+    gantry = sg.get("mount") == "gantry"
+    if gantry:  # the right-hand carriageway (between the median and the kerb on a divided road)
+        inner = e.median / 2 if e.median else -e.h
+        off, span = (inner + e.h) / 2, (e.h - inner) + 1.5
+        z = e.z(s_)
+    else:
+        off, z = e.h + sg.get("kerb", L.SIGN_KERB), e.z(s_) + L.CURB_H   # kerb: per-sign override (awnings)
+    o = empty(f"S_{i}", (p[0] + r[0] * off, p[1] + r[1] * off, z), "SINGLE_ARROW", 3)
+    o.rotation_euler = (0, 0, math.atan2(d[0], -d[1]))  # local +Y -> -d (toward the oncoming drivers)
+    o["kind"], o["lines"], o["mount"] = sg["kind"], "|".join(sg["lines"]), sg.get("mount", "post")
+    if sg.get("arrows"):
+        o["arrows"] = "|".join(sg["arrows"])
+    if gantry:
+        o["span"] = round(span, 2)
 
 sc["sidewalk"], sc["curbH"], sc["trapCount"] = L.SIDEWALK, L.CURB_H, L.TRAP_COUNT
 sc.unit_settings.system = "METRIC"
