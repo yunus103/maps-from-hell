@@ -1,12 +1,13 @@
 // Plays pedestrian bark lines (game/npcBarks.ts picks them): a pre-generated clip when the voice manifest has
-// one for (speaker, language, text), otherwise nothing (or a sfx cue, see fallbackSfx). Louder when closer.
-import { audioUrl, fetchBuffer, playVoiceBufferAt } from '../audio';
+// one for (speaker, language, text), otherwise nothing (or a sfx cue, see fallbackSfx). Both come from where the
+// person stands (audio.ts world panner): clear up close, fading as the car drives away, panned left/right.
+import { audioUrl, fetchBuffer, playBufferAt, setListener } from '../audio';
 import { getLang } from '../game/lang';
-import { createNpcBarkPicker, estimateSeconds, HEAR_RANGE, type NpcPick } from '../game/npcBarks';
+import { createNpcBarkPicker, estimateSeconds, type NpcPick } from '../game/npcBarks';
 import type { CityBark, Lang } from '../game/types';
-import { playSfx } from '../sfx';
+import { playSfxAt } from '../sfx';
 
-const MAX_GAIN = 0.7; // below YOLDAŞ, who plays at 1 on the same bus
+const LINE_GAIN = 0.9;
 const MANIFEST_RETRY_S = 20;
 const LOAD_PATIENCE = 1.5; // s a clip may take to load before the line is dropped
 
@@ -32,7 +33,8 @@ const spoken = (text: string) => text.replaceAll('*', '').replace(/(?<!\.)\.\.(?
 
 export interface NpcVoice {
   // Call every frame with city.drainBarks(); yoldasSpeaking = a YOLDAŞ/passenger subtitle is on.
-  update(dt: number, barks: readonly CityBark[], carX: number, carZ: number, yoldasSpeaking: boolean): void;
+  // heading: the car's (CarSample.heading); the listener rides on the car.
+  update(dt: number, barks: readonly CityBark[], carX: number, carZ: number, heading: number, yoldasSpeaking: boolean): void;
   isBusy(): boolean;
 }
 
@@ -57,15 +59,10 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   }
 
   function fallback(p: NpcPick) {
-    if (opts.fallbackSfx) playSfx('ped_hey', p.topic === 'hit' ? 1 : 0.7);
+    if (opts.fallbackSfx) playSfxAt('ped_hey', p.x, p.z, p.topic === 'hit' ? 1.3 : 1);
   }
 
-  function gainAt(x: number, z: number, carX: number, carZ: number) {
-    const k = Math.max(0, 1 - Math.hypot(x - carX, z - carZ) / HEAR_RANGE);
-    return MAX_GAIN * k * Math.sqrt(k);
-  }
-
-  function play(p: NpcPick, carX: number, carZ: number) {
+  function play(p: NpcPick) {
     const lang = getLang();
     const text = spoken(p.text[lang]);
     if (!manifest || (!manifest.clips[lang]?.[p.speaker] && now - manifestTried > MANIFEST_RETRY_S)) loadManifest();
@@ -80,7 +77,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     busyUntil = now + dur + LOAD_PATIENCE;
     const start = (buf: AudioBuffer) => {
       busyUntil = now + buf.duration;
-      if (!playVoiceBufferAt(buf, gainAt(p.x, p.z, carX, carZ), () => {})) fallback(p);
+      if (!playBufferAt(buf, p.x, p.z, LINE_GAIN, () => {})) fallback(p);
     };
     const cached = buffers.get(url);
     if (cached) return start(cached);
@@ -95,10 +92,11 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   }
 
   return {
-    update(dt, barks, carX, carZ, yoldasSpeaking) {
+    update(dt, barks, carX, carZ, heading, yoldasSpeaking) {
       now += dt;
+      setListener(carX, carZ, heading);
       const p = picker.pick(now, barks, carX, carZ, yoldasSpeaking, now < busyUntil);
-      if (p) play(p, carX, carZ);
+      if (p) play(p);
     },
     isBusy: () => now < busyUntil,
   };

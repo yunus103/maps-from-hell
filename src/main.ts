@@ -757,7 +757,7 @@ function updateGame(dt: number, impact: number) {
     }
   }
   voice.update(dt);
-  npcVoice.update(dt, city.drainBarks(), car.model.group.position.x, car.model.group.position.z, voice.current() !== null);
+  npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.current() !== null);
   markers.update(dt, cutscene.active());
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {
