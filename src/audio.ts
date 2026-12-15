@@ -246,6 +246,19 @@ export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () =>
   };
 }
 
+// A voice clip at its own level (distant NPC barks) through the voice bus; null when audio is not unlocked yet.
+export function playVoiceBufferAt(buf: AudioBuffer, gain: number, onEnded: () => void): (() => void) | null {
+  if (!ac) return null;
+  const src = ac.createBufferSource();
+  src.buffer = buf;
+  const g = ac.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(voiceBus);
+  src.onended = onEnded;
+  src.start();
+  return () => src.stop();
+}
+
 export const audioTime = () => ac?.currentTime ?? 0;
 
 // Sampled cue through the master bus, like the synth cues. Loops until the returned stop() when loop is set.
