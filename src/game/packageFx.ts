@@ -1,6 +1,6 @@
 // Feedback for the active order's package: shakes, wobbles, sounds, toasts and the occasional worried phone call.
 import { playSfx } from '../sfx';
-import { PHONE_ITEM_LINES, PHONE_LINES, customerLine } from './customers';
+import { PHONE_ITEM_LINES, PHONE_LINES } from './customers';
 import { getLang, tx } from './lang';
 import { itemEmoji } from './orders';
 import type { ActiveOrder, CarSample, HudFx, ItemDef, L10n, Mood, PackageFx, ShiftEvent, ShiftState, Speaker, Voice } from './types';
@@ -16,7 +16,6 @@ const URGENT_LATE = 1;
 const TICK_EVERY = 1;
 const HEAVY_THUD_IMPACT = 4;
 const HEAVY_TOAST_GAP = 8;
-const CUSTOMER_LINE_CHANCE = 0.6;
 const DRIFT_VOICE_CHANCE = 0.5;
 const CUSTOMER_PITCH = [0.9, 1.3];
 
@@ -253,12 +252,7 @@ export function createPackageFx(voice: Voice): PackageFx {
         if (r.stars >= 5) playSfx('cheer');
         else if (r.stars <= 1 && !r.ruined) playSfx('boo', 0.7);
         // The receipt's coin count-up covers the cash sound.
-        // Passengers say goodbye themselves (passengers.ts).
-        if (r.offer.package !== 'passenger' && Math.random() < CUSTOMER_LINE_CHANCE) {
-          if (r.offer.id !== orderId) pitch = CUSTOMER_PITCH[0] + Math.random() * (CUSTOMER_PITCH[1] - CUSTOMER_PITCH[0]);
-          const line = customerLine(r, r.offer.id === orderId ? health : 100, Math.random);
-          if (line) voice.sayText(line, { speaker: customer(r, false) });
-        }
+        // The customer's line comes with the door moment (fx/doorFigure.ts); passengers say goodbye themselves.
         orderId = -1;
         break;
       }

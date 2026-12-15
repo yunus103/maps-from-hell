@@ -15,7 +15,7 @@ import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
 import { onSettingsChange, settings } from './settings';
-import type { CarSample, CityEvent, GamePhase, ScreenActions, Traps } from './game/types';
+import type { CarSample, CityEvent, GamePhase, Place, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
 import { S } from './ui/strings';
 import { createVoice } from './game/voice';
@@ -55,6 +55,9 @@ import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
 import { bootDone, bootProgress } from './ui/boot';
+import { createCutscenePlayer } from './ui/cutscene';
+import { createDoorFigure } from './fx/doorFigure';
+import { installS6Debug } from './debug';
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -357,10 +360,12 @@ function createGame(graph: WorldGraph) {
   });
   const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
+  const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot);
+  const doorFigure = createDoorFigure(scene, voice);
   nav.reset();
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
-    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast,
+    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast, cutscene, doorFigure,
   };
 }
 const game = graph ? createGame(graph) : null;
@@ -369,6 +374,7 @@ bootProgress(0.75);
 function honk(down: boolean) {
   if (!down) hornUp();
   else if (!game || DRIVE_PHASES.includes(game.shift.state.phase)) hornDown(activeHorn().sfx ?? 'horn_tr');
+  if (down) game?.shift.honk();
 }
 addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) honk(true);
@@ -422,6 +428,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls } });
+if (import.meta.env.DEV && game) {
+  installS6Debug(game, car, graph!, world, (x, z) => {
+    const s = level.nearest(x, z);
+    cityStream.placeNow(s.x, s.z);
+    car.place(s.x, s.z, s.heading);
+    car.syncVisual(1);
+    accumulator = 0;
+  });
+}
 
 const fwd = new THREE.Vector3();
 function sampleCar(impact: number): CarSample {
@@ -559,10 +574,11 @@ function syncDensity() {
 
 // Everything after physics: city, damage, navigator, drift, passengers, package feedback, mechanic, shift, and
 // routing of shift events to their consumers.
+let lastDropoff: Place | null = null; // the door figure's spot on maps without door anchors
 function updateGame(dt: number, impact: number) {
   if (!game) return;
   const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load } = game;
-  const { hud, driftMeter, passengerCard, mechPrompt, screens, synergyToast } = game;
+  const { hud, driftMeter, passengerCard, mechPrompt, screens, synergyToast, cutscene, doorFigure } = game;
   const sample = sampleCar(impact);
   const phase = shift.state.phase;
   const live = DRIVE_PHASES.includes(phase);
@@ -620,6 +636,7 @@ function updateGame(dt: number, impact: number) {
     if (e.type === 'driftBank') shift.addDrift(e.total, e.chain);
   }
   passengers.update(dt, sample, shift.state);
+  doorFigure.update(dt, sample);
   for (const fx of pkgFx.update(dt, sample, shift.state)) hud.event(fx);
   for (const fx of mechanic.update(dt, sample, shift.state)) hud.event(fx);
   const stop = game.garageStop.update(dt, sample, shift.state);
@@ -640,6 +657,16 @@ function updateGame(dt: number, impact: number) {
       case 'target':
         nav.setTarget(e.place, e.kind);
         markers.set(e.place, e.kind);
+        if (e.kind === 'dropoff' && e.place) lastDropoff = e.place;
+        break;
+      case 'cutscene':
+        cutscene.play(e.req, () => shift.cutsceneDone());
+        break;
+      case 'door':
+        doorFigure.show(e.moment, lastDropoff, sample);
+        break;
+      case 'doorClear':
+        doorFigure.hide();
         break;
       case 'navScript':
         nav.setScript(e.script);
@@ -722,7 +749,7 @@ function updateGame(dt: number, impact: number) {
     }
   }
   voice.update(dt);
-  markers.update(dt);
+  markers.update(dt, cutscene.active());
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {
     clockLit = true;
@@ -820,7 +847,10 @@ renderer.setAnimationLoop((time) => {
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
 
+  const cutscene = game?.cutscene;
   const input = readInput(dt);
+  // A cutscene holds the wheel: pedals off, brakes until the car stands.
+  if (cutscene?.active()) Object.assign(input, { steer: 0, throttle: 0, brake: car.stats.vLong > 1 ? 1 : 0, handbrake: false });
   touchUi.setVisible(simulate);
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
   if (simulate && (input.reset || car.needsReset())) resetToRoad();
@@ -882,7 +912,8 @@ renderer.setAnimationLoop((time) => {
   lighting.setBraking(simulate && input.brake > 0 && car.stats.vLong > 1);
   juice.update(frozen ? 0 : dt, game?.drift.view().chain ?? 1, input.handbrake, simulate);
   if (freeCam) controls.update();
-  else chase.update(dt, car.model.group, car.stats, impact, car.body.linvel());
+  else if (!cutscene?.ownsCamera()) chase.update(dt, car.model.group, car.stats, impact, car.body.linvel());
+  if (!freeCam) cutscene?.update(dt, car.model.group);
 
   lighting.follow(car.model.group.position, camera);
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.

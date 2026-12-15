@@ -67,7 +67,22 @@ export const MALFUNCTIONS: { id: string; name: L10n }[] = [
   ...CARD_IDS.map((id) => ({ id: `card_${id}`, get name() { return UPDATES.find((u) => u.id === id)!.name; } })),
   ...LIES,
 ];
-export const STORIES: { id: string; name: L10n }[] = [];
+// Ids match missions/stories.ts: `<regular>_<visit 1..3>` and the special ids.
+export const STORIES: { id: string; name: L10n }[] = [
+  { id: 'nermin_1', name: { tr: 'Nermin Teyze: Sepet', en: 'Auntie Nermin: The Basket' } },
+  { id: 'nermin_2', name: { tr: 'Nermin Teyze: Baklava', en: 'Auntie Nermin: Baklava' } },
+  { id: 'nermin_3', name: { tr: 'Nermin Teyze: Tansiyon İlacı', en: 'Auntie Nermin: Blood Pressure Pills' } },
+  { id: 'riza_1', name: { tr: 'Rıza Dayı: Yeni Çocuk', en: 'Uncle Rıza: The New Kid' } },
+  { id: 'riza_2', name: { tr: 'Rıza Dayı: Pide', en: 'Uncle Rıza: Pide' } },
+  { id: 'riza_3', name: { tr: 'Rıza Dayı: Pazar Maç Var', en: "Uncle Rıza: Sunday's Match" } },
+  { id: 'sinan_1', name: { tr: 'Sinan: Papatya mı, Gül mü?', en: 'Sinan: Daisies or Roses?' } },
+  { id: 'sinan_2', name: { tr: 'Sinan: Evlen Benimle', en: 'Sinan: Marry Me' } },
+  { id: 'sinan_3', name: { tr: 'Sinan: Kayınvalide', en: 'Sinan: Meeting Her Mother' } },
+  { id: 'torun', name: { tr: 'Torun', en: 'The Grandson' } },
+  { id: 'mac_gunu', name: { tr: 'Maç Günü', en: 'Match Day' } },
+  { id: 'teklif', name: { tr: 'Teklif', en: 'The Proposal' } },
+  { id: 'pazarlik', name: { tr: 'Pazarlık', en: 'The Haggle' } },
+];
 
 interface Save { points: number; shifts: number; found: Record<CollectionId, string[]>; city: CityId }
 const fresh = (): Save => ({ points: 0, shifts: 0, found: { malfunction: [], story: [], synergy: [] }, city: 'istanbul' });

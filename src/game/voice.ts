@@ -285,6 +285,7 @@ export function createVoice(): Voice {
   function speakerKey(req: Request, yoldas: boolean, speaker: Speaker | undefined): string {
     if (yoldas) return req.opts.persona === 'b' ? 'yoldas_b' : yoldasKey(req.id ? LINES[req.id] : speaker);
     const s = speaker!;
+    if (s.voiceKey) return s.voiceKey;
     if (s.kind === 'mechanic') return 'mechanic';
     const label = s.label.en.replace(/^📞\s*/u, '');
     return manifest?.labels[label] ?? (s.kind === 'customer' ? 'customer_m' : s.kind);

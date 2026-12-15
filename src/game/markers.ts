@@ -196,7 +196,10 @@ export function createMarkers(scene: THREE.Scene, camera: THREE.Camera): Markers
   let time = 0;
   const toCam = new THREE.Vector3();
 
+  let active = false;
+
   function set(place: Place | null, kind: TargetKind | null) {
+    active = !!place && !!kind;
     if (!place || !kind) {
       group.visible = false;
       return;
@@ -213,7 +216,9 @@ export function createMarkers(scene: THREE.Scene, camera: THREE.Camera): Markers
     group.visible = true;
   }
 
-  function update(dt: number) {
+  // hidden: a cutscene is framing the door the pin stands in front of.
+  function update(dt: number, hidden = false) {
+    group.visible = active && !hidden;
     if (!group.visible) return;
     time += dt;
     decalMat.uniforms.uTime.value = time;

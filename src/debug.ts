@@ -1,10 +1,18 @@
 import * as THREE from 'three';
-import type RAPIER from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d-compat';
 import type { Car } from './car';
 import type { createPost } from './post';
 import type { WorldGraph } from './world/roadGraph';
 import { QUALITY } from './quality';
 import { cityStream } from './world/cityMap';
+import { anchorById, anchorsByType, anchorsNear } from './world/tiles/anchors';
+import type { CutscenePlayer } from './ui/cutscene';
+import type { DoorFigure } from './fx/doorFigure';
+import type { CutsceneTemplate } from './game/missions/contract';
+import type { Markers, Place, Shift } from './game/types';
+import { carPos, routeLeg } from './game/orders';
+import { devStories } from './game/missions/stories';
+import { inputOverride, queueReset, type DriveInput } from './input';
 
 const UPDATE_INTERVAL = 0.25;
 
@@ -544,6 +552,30 @@ export function installPerf(ctx: PerfCtx) {
     });
   }
 
+  // Fixed 60 Hz frames, unpaced, from a MessageChannel loop: long QA runs (__s6.autodrive) in a hidden pane, where
+  // rAF drops to ~2 Hz and the shift's clocks would outrun the capped physics. __perf.clock(false) hands back to rAF.
+  let clockStop = false;
+  function clock(on = true) {
+    if (!on) return void (clockStop = true);
+    if (benching) return;
+    const ch = new MessageChannel();
+    let t = lastRealTime + timeOffset;
+    clockStop = false;
+    benching = true;
+    paced = false;
+    ch.port1.onmessage = () => {
+      if (clockStop) {
+        benching = false;
+        timeOffset = t - lastRealTime;
+        return;
+      }
+      t += 1000 / 60;
+      frameFn!(t);
+      ch.port2.postMessage(0);
+    };
+    ch.port2.postMessage(0);
+  }
+
   function start() {
     n = 0;
     gpuA.fill(NaN);
@@ -661,7 +693,7 @@ export function installPerf(ctx: PerfCtx) {
   }
 
   const api = {
-    ctx, start, stop, report, route, run, lite, bench, routes: ROUTES,
+    ctx, start, stop, report, route, run, lite, bench, clock, routes: ROUTES,
     // Frames whose GPU time is over `k`× the session median, with position and agent counts (GPU results arrive late,
     // so these can't go in the live spike log).
     gpuSpikes: (k = 2) => {
@@ -827,4 +859,264 @@ function installPassTimer(renderer: THREE.WebGLRenderer, post: Post) {
     },
   };
   (window as unknown as { __gp: typeof api }).__gp = api;
+}
+
+// S6 view check without driving (dev server only):
+//   __s6.cutscene('spot', 'A_cut_iskele')   teleports next to the anchor, then plays a two-beat sample scene
+//   __s6.cutscene('balcony')                at the door anchor with a balcony nearest the car
+//   __s6.cutscene('incar')                  __s6.door()  / __s6.door('kapici' | 'basket')  at the nearest door anchor
+//   __s6.autodrive(true)                    QA autopilot: drives the honest route to the shift's live target (pickup,
+//                                           bread stop, job waypoint, door), stops in the zone, honks for korna,
+//                                           backs up when stuck. __s6.autodrive(false) hands the wheel back.
+//   __s6.stories({ nermin: 2, unlocked: ['teklif'] })   = missions/stories.ts devStories
+export function installS6Debug(
+  g: { cutscene: CutscenePlayer; doorFigure: DoorFigure; markers: Markers; shift: Shift },
+  carRef: Car, graph: WorldGraph, world: RAPIER.World, teleport: (x: number, z: number) => void,
+) {
+  const car = carRef.model.group;
+  const heading = () => {
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion);
+    return Math.atan2(f.x, f.z);
+  };
+  const nearestDoor = (balcony: boolean) =>
+    anchorsNear(car.position.x, car.position.z, 2000, 'door').find((a) => a.type === 'door' && (!balcony || a.balcony)) ??
+    anchorsByType('door').find((a) => !balcony || a.balcony);
+  const auto = createAutodrive(g, carRef, graph, world, heading);
+  const api = {
+    autodrive: auto.set,
+    autoLog: auto.log,
+    stories: devStories,
+    cutscene(template: CutsceneTemplate = 'spot', anchorId?: string) {
+      const id = anchorId ?? (template === 'balcony' || template === 'door' ? nearestDoor(template === 'balcony')?.id : undefined);
+      const a = id ? anchorById(id) : undefined;
+      if (a && template !== 'incar') teleport(a.p[0], a.p[2]);
+      const scene = {
+        id: 'dev', template, anchor: id,
+        beats: [
+          { speaker: 'customer_f', role: 'customer', label: { en: 'Customer', tr: 'Müşteri' }, line: { en: 'There you are! Come on, quick.', tr: 'Geldin mi? Hadi, çabuk.' } },
+          { speaker: 'yoldas', label: { en: 'YOLDAŞ', tr: 'YOLDAŞ' }, line: { en: 'Delivered. Applause, please.', tr: 'Teslim ettik. Alkış lütfen.' } },
+        ],
+      };
+      setTimeout(() => g.cutscene.play({ scene, doorAnchor: id }, () => console.info('[s6] cutscene done')), 400);
+      return id ?? null;
+    },
+    door(spot: 'door' | 'kapici' | 'basket' = 'door') {
+      const a = nearestDoor(spot === 'basket');
+      g.doorFigure.show(
+        { anchor: a?.id ?? null, spot, archetype: 'kadin', speaker: 'customer_f', label: { en: 'Ayşe Hanım', tr: 'Ayşe Hanım' }, line: { en: 'Thanks, take it easy.', tr: 'Sağ ol, kolay gelsin.' } },
+        { x: car.position.x, y: car.position.y, z: car.position.z }, { heading: heading() },
+      );
+      return a?.id ?? null;
+    },
+  };
+  (window as unknown as { __s6: typeof api }).__s6 = api;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// QA autopilot: pure pursuit along the honest route (routeLeg, so YOLDAŞ lies never steer it) to the live target.
+const AP_STEP = 4; // m between path samples
+const AP_REPLAN = 1; // s between off-route checks
+const AP_OFF = 8; // m from the planned line before replanning (mid-junction replans pick the wrong street)
+const AP_VMAX = 11; // m/s
+const AP_STOP_DECEL = 2.2; // m/s²: braking curve toward the zone
+const AP_ZONE = 4.5; // m from the zone centre (zone radius 6) where the car stops
+const AP_STUCK_T = 1.6; // s pushing at < 0.7 m/s before backing up
+const AP_BACK_T = 1.4; // s of reverse
+const AP_MAX_DT = 5 / 60; // main.ts MAX_STEPS_PER_FRAME × PHYSICS_DT
+const AP_PROBE = 25; // m: obstacle ray toward the lookahead point (traffic, walls)
+const AP_GAP = 5; // m kept to an obstacle ahead
+const AP_BLOCKED_T = 10; // s waiting behind an obstacle before backing up anyway
+const AP_PASS_AFTER = 2.5; // s blocked before swinging into the other lane to pass (parked / stopped vehicles)
+const AP_PASS_T = 6; // s spent in the other lane
+
+function createAutodrive(
+  g: { markers: Markers; shift: Shift }, carRef: Car, graph: WorldGraph, world: RAPIER.World, heading: () => number,
+) {
+  const car = carRef.model.group;
+  const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+  let blockedT = 0;
+  let passT = 0;
+  // Free metres toward (x, z), from just ahead of the bumper at bonnet height.
+  const clearance = (x: number, z: number): number => {
+    const dx = x - car.position.x, dz = z - car.position.z;
+    const l = Math.hypot(dx, dz) || 1;
+    const h = heading();
+    ray.origin = { x: car.position.x + Math.sin(h) * 2.6, y: car.position.y + 0.9, z: car.position.z + Math.cos(h) * 2.6 };
+    // Pitched with the car, so a slope ahead is not an obstacle.
+    const pitch = new THREE.Vector3(0, 0, 1).applyQuaternion(car.quaternion).y;
+    ray.dir = { x: dx / l, y: pitch, z: dz / l };
+    const hit = world.castRay(ray, AP_PROBE, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, carRef.body);
+    return hit ? hit.timeOfImpact : AP_PROBE;
+  };
+  let target: Place | null = null;
+  const set0 = g.markers.set.bind(g.markers);
+  g.markers.set = (place, kind) => {
+    target = place;
+    replanIn = 0;
+    set0(place, kind);
+  };
+  let pts: { x: number; z: number }[] = [];
+  let idx = 0;
+  let replanIn = 0;
+  let stuckT = 0;
+  let backT = 0;
+  let backs = 0;
+  let honkIn = 0;
+  const log: string[] = [];
+  const note = (m: string) => {
+    log.push(`${Math.round(performance.now() / 100) / 10}s ${m}`);
+    if (log.length > 200) log.shift();
+  };
+
+  function plan(p: Place) {
+    const from = carPos(graph, car.position.x, car.position.z, heading());
+    const path: number[] = [];
+    routeLeg(graph, from, p, path);
+    const out: { x: number; z: number }[] = [];
+    const side = passT > 0 ? 0.8 : -1; // right lane; passing: most of the way into the oncoming one
+    const lane = (edge: number, forward: boolean) => (forward ? side : -side) * (graph.edges[edge].width / 4);
+    const walk = (edge: number, t0: number, t1: number) => {
+      const len = graph.edges[edge].length * Math.abs(t1 - t0);
+      const n = Math.max(1, Math.ceil(len / AP_STEP));
+      const lat = lane(edge, t1 >= t0);
+      for (let i = 0; i <= n; i++) {
+        const s = graph.sample(edge, t0 + ((t1 - t0) * i) / n, lat);
+        out.push({ x: s.x, z: s.z });
+      }
+    };
+    let n = from.toward;
+    const e0 = graph.edges[from.edge];
+    if (path.length === 0 && from.edge === p.edge) walk(from.edge, from.t, p.t);
+    else {
+      walk(from.edge, from.t, n === e0.b ? 1 : 0);
+      path.forEach((e, i) => {
+        const ed = graph.edges[e];
+        const startT = ed.a === n ? 0 : 1;
+        walk(e, startT, i === path.length - 1 && e === p.edge ? p.t : 1 - startT);
+        n = graph.other(e, n);
+      });
+    }
+    // End halfway between the road centre and the place: the place may sit across the road from the lane we come in
+    // on, and the halfway point is inside its zone either way without a sharp last turn onto the far curb.
+    const c = graph.sample(p.edge, p.t, 0);
+    out.push({ x: (c.x + p.x) / 2, z: (c.z + p.z) / 2 });
+    pts = out;
+    idx = 0;
+  }
+
+  function steerTo(x: number, z: number): number {
+    const h = heading();
+    const fx = Math.sin(h), fz = Math.cos(h);
+    const dx = x - car.position.x, dz = z - car.position.z;
+    const alpha = Math.atan2(dx * fz - dz * fx, dx * fx + dz * fz); // + = target on the left
+    return Math.max(-1, Math.min(1, alpha * 1.8));
+  }
+
+  function drive(frameDt: number): Partial<DriveInput> {
+    // Timers run on simulated time: at low frame rates main.ts steps at most AP_MAX_DT of physics per frame.
+    const dt = Math.min(frameDt, AP_MAX_DT);
+    const st = g.shift.state;
+    const o = st.order;
+    if ((st.phase !== 'driving' && st.phase !== 'ftue') || !target || st.cutscene) return { steer: 0, throttle: 0, brake: 0 };
+    const cx = car.position.x, cz = car.position.z;
+    if (replanIn <= 0) {
+      plan(target);
+      replanIn = AP_REPLAN;
+    } else if ((replanIn -= dt) <= 0) {
+      replanIn = AP_REPLAN;
+      const near = pts.slice(idx, idx + 15).reduce((m, p) => Math.min(m, Math.hypot(p.x - cx, p.z - cz)), Infinity);
+      if (near > AP_OFF) {
+        note('off route, replan');
+        plan(target);
+      }
+    }
+    const v = carRef.stats.speed;
+    const dEnd = Math.hypot(target.x - cx, target.z - cz);
+
+    // Korna twist: stand at the door and honk, again every few seconds until the customer comes down.
+    if (o?.offer.twist === 'korna' && o.phase === 'toDropoff' && target === o.offer.dropoff && dEnd < 8 && v < 1) {
+      if ((honkIn -= dt) <= 0) {
+        honkIn = 4;
+        note('honk');
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH' }));
+        setTimeout(() => dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyH' })), 300);
+      }
+    }
+
+    if (backT > 0) {
+      backT -= dt;
+      const s = pts.length ? -steerTo(pts[Math.min(idx + 2, pts.length - 1)].x, pts[Math.min(idx + 2, pts.length - 1)].z) : 0;
+      return { steer: s, throttle: 0, brake: 1, handbrake: false };
+    }
+
+    // Nearest sample ahead of the last one (small window so loops don't jump), then the lookahead point.
+    let best = idx, bestD = Infinity;
+    for (let i = idx; i < Math.min(pts.length, idx + 15); i++) {
+      const d = Math.hypot(pts[i].x - cx, pts[i].z - cz);
+      if (d < bestD) [best, bestD] = [i, d];
+    }
+    idx = best;
+    const look = 5 + 0.5 * v;
+    let li = idx;
+    while (li < pts.length - 1 && Math.hypot(pts[li].x - cx, pts[li].z - cz) < look) li++;
+    const steer = steerTo(pts[li].x, pts[li].z);
+
+    // Remaining distance along the path, and the sharpest turn in the next ~30 m.
+    let rem = 0;
+    for (let i = idx; i < pts.length - 1; i++) rem += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+    rem = Math.max(rem, dEnd);
+    let turn = 0;
+    for (let i = idx + 1; i < Math.min(pts.length - 1, idx + 8); i++) {
+      const a1 = Math.atan2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+      const a2 = Math.atan2(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z);
+      let d = Math.abs(a2 - a1);
+      if (d > Math.PI) d = 2 * Math.PI - d;
+      turn = Math.max(turn, d);
+    }
+    let vT = Math.min(AP_VMAX, Math.max(4, AP_VMAX - 12 * turn), Math.sqrt(2 * AP_STOP_DECEL * Math.max(0, rem - AP_ZONE)));
+    if (Math.abs(steer) > 0.8) vT = Math.min(vT, 5);
+    const free = clearance(pts[li].x, pts[li].z);
+    const blocked = free < Math.min(AP_PROBE, dEnd);
+    if (blocked) vT = Math.min(vT, Math.sqrt(2 * 3 * Math.max(0, free - AP_GAP)));
+    blockedT = blocked && v < 0.7 ? blockedT + dt : 0;
+    if (passT > 0 && (passT -= dt) <= 0) replanIn = 0;
+    if (blockedT > AP_PASS_AFTER && passT <= 0 && dEnd > 15) {
+      passT = AP_PASS_T;
+      backT = 1; // room to swing out first
+      replanIn = 0;
+      note('passing');
+    }
+    if (dEnd < AP_ZONE) vT = 0;
+    const throttle = vT > v ? Math.min(1, (vT - v) * 0.4 + 0.15) : 0;
+    const brake = v > vT + 0.8 || (vT === 0 && v > 0.3) ? Math.min(1, (v - vT) * 0.3 + 0.2) : 0;
+    // Brake must not become reverse when standing still in the zone.
+    const vLong = carRef.stats.vLong;
+    const brakeOut = vLong < 1 ? 0 : brake;
+
+    if (throttle > 0.3 && v < 0.7) stuckT += dt;
+    else stuckT = Math.max(0, stuckT - dt);
+    if (stuckT > AP_STUCK_T || blockedT > AP_BLOCKED_T) {
+      stuckT = blockedT = 0;
+      backs++;
+      note(`stuck at ${cx.toFixed(0)},${cz.toFixed(0)} → reverse #${backs}`);
+      if (backs >= 4) {
+        backs = 0;
+        note('reset to road');
+        queueReset();
+      } else backT = AP_BACK_T;
+      if (passT > 0) passT = AP_PASS_T + AP_BACK_T;
+      replanIn = AP_BACK_T + 0.1;
+    } else if (v > 3) backs = 0;
+    return { steer, throttle, brake: brakeOut, handbrake: false };
+  }
+
+  return {
+    set(on: boolean) {
+      inputOverride.fn = on ? drive : null;
+      replanIn = 0;
+      note(on ? 'on' : 'off');
+      return on;
+    },
+    log: () => log.slice(),
+  };
 }

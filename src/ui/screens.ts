@@ -20,6 +20,8 @@ import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { buildRankPanel } from './rankPanel';
 import { createTitleFullscreenButtons } from './fullscreen';
+import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
+import { jobById } from '../game/missions/vehicleJobs';
 
 const ICON = 'ui/icons/';
 // Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
@@ -74,6 +76,11 @@ const GS = {
   signing: { en: 'Signing bonus: {pay} in your wallet', tr: 'İşe giriş avansı: {pay} cüzdanda' },
   slack: { en: 'Intern slack: +{n}% time', tr: 'Stajyere tolerans: +%{n} süre' },
   slack_rookie: { en: 'Rookie slack: +{n}% time', tr: 'Çaylağa tolerans: +%{n} süre' },
+} satisfies Record<string, L10n>;
+// Mission cards (S6)
+const MS = {
+  special: { en: 'Special job', tr: 'Özel görev' },
+  locked: { en: '🔒 Needs {vehicle} · {pay}', tr: '🔒 {vehicle} gerekir · {pay}' },
 } satisfies Record<string, L10n>;
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
@@ -265,6 +272,16 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', '', b, tx(S.badge_heavy));
     }
     if (o.twist) el('span', 'badge badge-twist', badges, `❗ ${tx(S.badge_twist)}`);
+    const m = o.mission;
+    if (m?.kind === 'regular') {
+      const b = el('span', 'badge badge-regular', badges);
+      if (o.customerPortrait) pic(`ui/customers/${o.customerPortrait}_happy.png`, '🙂', 'badge-ico badge-face', b);
+      el('span', '', b, `${m.visit + 1}/3`);
+    } else if (m?.kind === 'special') el('span', 'badge badge-special', badges, `★ ${tx(MS.special)}`);
+    else if (m?.kind === 'vehicle') {
+      const job = jobById(m.job);
+      if (job) el('span', 'badge badge-job', badges, `${activeVehicle().emoji} ${tx(job.name)}`);
+    }
     if (o.package === 'passenger') {
       const b = el('span', 'badge badge-passenger', badges);
       pic(ICON + 'passenger.svg', '🧍', 'badge-ico', b);
@@ -326,6 +343,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('span', '', meta, `★ ${s.rating.toFixed(1)}`);
     const row = el('div', 'tickets', sc);
     s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i));
+    const lk = s.locked;
+    if (lk) {
+      // A teaser strip under the tickets, not a fourth card: not clickable, no key.
+      const v = VEHICLES[lk.needs as VehicleId];
+      const card = el('div', 'ticket-locked', sc);
+      el('span', 'locked-ico', card, lk.icon);
+      el('span', 'locked-name', card, tx(lk.name));
+      el('span', 'locked-need', card, tx(MS.locked, { vehicle: v ? tx(v.name) : lk.needs, pay: money(lk.pay) }));
+    }
   }
 
   // ---------- YOLDAŞ update ----------
@@ -511,6 +537,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_followed), String(sum.liesFollowed), 'muted');
     if (sum.pedsHit > 0) row(tx(S.row_peds), String(sum.pedsHit), 'muted');
     if (sum.progress) buildRankPanel(slip, sum.progress);
+    if (sum.hint) el('p', 'slip-hint', slip, tx(sum.hint));
     el('p', 'slip-foot', slip, tx(S.slip_footer));
 
     if (sum.reason !== 'time') {

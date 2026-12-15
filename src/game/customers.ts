@@ -11,12 +11,12 @@ const CUSTOMERS = [
   c(same('Elif'), 'woman'), c(same('Burak'), 'office'), c(same('Selin'), 'woman'), c(same('Murat Abi'), 'uncle'),
   c(same('Cem'), 'kid'), c(same('Deniz'), 'kid'), c(same('Gökhan Bey'), 'office'), c(same('Esra Hanım'), 'woman'),
   c(same('Oğuz'), 'kid'), c(same('Canan Abla'), 'woman'), c(same('Serkan'), 'office'), c(same('Tuğba'), 'woman'),
-  c({ en: 'Master Volkan', tr: 'Volkan Usta' }, 'uncle'), c({ en: 'Auntie Nermin', tr: 'Nermin Teyze' }, 'aunt'),
+  c({ en: 'Master Volkan', tr: 'Volkan Usta' }, 'uncle'),
   c({ en: 'Grandpa İbrahim', tr: 'İbrahim Dede' }, 'uncle'), c(same('Berk'), 'kid'), c(same('Melis'), 'woman'),
   c(same('Kerem'), 'office'), c(same('Duygu'), 'woman'), c(same('Hakan Bey'), 'office'), c(same('Sevgi Hanım'), 'aunt'),
   c(same('Yusuf'), 'kid'), c(same('Gizem'), 'woman'), c(same('Barış'), 'office'), c(same('Ozan'), 'kid'),
   c(same('Pınar'), 'woman'), c(same('Erdem'), 'office'), c({ en: 'Auntie Hatice', tr: 'Hatice Teyze' }, 'aunt'),
-  c(same('Tarık'), 'office'), c(same('Ceren'), 'woman'), c(same('Levent Bey'), 'office'), c(same('Sinan'), 'kid'),
+  c(same('Tarık'), 'office'), c(same('Ceren'), 'woman'), c(same('Levent Bey'), 'office'),
   c(same('Büşra'), 'woman'), c(same('Metin Abi'), 'uncle'), c(same('Ebru Hanım'), 'woman'),
   c({ en: 'Kemal from the 3rd floor', tr: '3. kattan Kemal' }, 'uncle'), c({ en: "The muhtar's nephew", tr: 'Muhtarın yeğeni' }, 'kid'),
   c({ en: 'Building manager Nuri', tr: 'Yönetici Nuri Bey' }, 'uncle'), c({ en: 'Doorman Recep', tr: 'Kapıcı Recep' }, 'uncle'),
@@ -213,92 +213,93 @@ export const ITEM_NOTES: Record<string, L10n[]> = {
   ],
 };
 
-type ReactionKey = 'fast' | 'late' | 'damaged' | 'ruined' | 'heavy' | 'heavyDamaged';
+type CustomerVoice = 'customer_f' | 'customer_m';
+type VoicedLine = L10n & { voice: CustomerVoice };
+const f = (l: L10n): VoicedLine => ({ ...l, voice: 'customer_f' });
+const m = (l: L10n): VoicedLine => ({ ...l, voice: 'customer_m' });
 
-export const CUSTOMER_LINES: Record<ReactionKey, L10n[]> = {
+type ReactionKey = 'fast' | 'late' | 'damaged' | 'ruined' | 'heavy' | 'heavyDamaged' | 'ok';
+
+// Door lines (every delivery). Each category has both voices: a customer only says lines of their own voice.
+export const CUSTOMER_LINES: Record<ReactionKey, VoicedLine[]> = {
   fast: [
-    { en: 'Finally! Thank you!', tr: 'Nihayet! Sağ ol!' },
-    { en: 'That was fast. Suspiciously fast.', tr: 'Çok hızlıydı. Şüpheli derecede hızlı.' },
-    { en: 'Did you teleport?', tr: 'Işınlandın mı?' },
+    f({ en: 'Whoa, that was quick!', tr: 'Oha, ne çabuk geldin!' }),
+    f({ en: 'I literally just placed the order.', tr: 'Daha siparişi yeni vermiştim ya.' }),
+    m({ en: 'Respect, still piping hot.', tr: 'Helal olsun, sıcak sıcak.' }),
+    m({ en: "You're the king, thanks.", tr: 'Kral adamsın, sağ ol.' }),
+    f({ en: 'What, were you waiting outside my door?', tr: 'Hayırdır, kapının önünde mi bekliyordun?' }),
   ],
   late: [
-    { en: 'Did you walk here?', tr: 'Yürüyerek mi geldin?' },
-    { en: 'I aged waiting for you.', tr: 'Seni beklerken yaşlandım.' },
-    { en: 'I ordered this yesterday. It feels like it.', tr: 'Bunu dün sipariş ettim. Öyle hissediyorum.' },
+    m({ en: "Bro, where were you? I've been at the window for half an hour.", tr: 'Kardeşim neredesin ya, yarım saattir camdayım.' }),
+    f({ en: 'I was just about to order again.', tr: 'Ben de tam yeniden sipariş verecektim.' }),
+    m({ en: 'Did you walk here, abi?', tr: 'Yürüyerek mi geldin abi?' }),
+    f({ en: "The app kept saying 'two minutes'. Some two minutes.", tr: "Uygulama 'iki dakika' deyip duruyordu, iki dakika bu mu?" }),
+    f({ en: "Well, you're here. Better late than never.", tr: 'Neyse, geldin ya. Geç olsun güç olmasın.' }),
   ],
   damaged: [
-    { en: 'Why is it… tilted?', tr: 'Bu neden… eğik?' },
-    { en: 'It looks… experienced.', tr: 'Biraz… hırpalanmış gibi.' },
+    f({ en: 'Why is it all bent like this?', tr: 'Bu niye böyle yamulmuş?' }),
+    m({ en: 'Did you hold the box upside down, abi?', tr: 'Kutuyu ters mi tuttun abi?' }),
+    f({ en: "It didn't look like this in the photo...", tr: 'Fotoğrafta böyle değildi ama...' }),
   ],
   ruined: [
-    { en: 'Is this… soup?', tr: 'Bu… çorba mı?' },
-    { en: "I'll just… frame it.", tr: 'Ben bunu… çerçeveletirim.' },
+    f({ en: 'What is this? Is this what I ordered?', tr: 'Bu ne ya? Ben bunu mu sipariş ettim?' }),
+    m({ en: "Abi, it's all mixed up inside. What am I supposed to do with this?", tr: 'Abi bunun içi karışmış, ne yapacağım ben bunu?' }),
+    m({ en: "Fine, I'm giving you your rating. Guess how many.", tr: 'Tamam, puanını veriyorum. Tahmin et kaç.' }),
   ],
   heavy: [
-    { en: 'Up to the fifth floor, please. Just kidding. Unless…', tr: 'Beşinci kata çıkarır mısın? Şaka şaka. Ama yani…' },
-    { en: 'Can you carry it inside? My back.', tr: 'İçeri taşır mısın? Belim.' },
+    f({ en: "Could you just carry it upstairs? The lift's broken.", tr: 'Şunu bir yukarı çıkarıversen? Asansör bozuk da.' }),
+    m({ en: 'Oh, thanks. My back gave out anyway.', tr: 'Oh be, sağ ol. Belim tutuldu zaten.' }),
+    f({ en: "Leave it by the door, my son will carry it in when he's back.", tr: 'Kapının önüne bırak, oğlan gelince taşır.' }),
   ],
   heavyDamaged: [
-    { en: 'Why does it rattle now?', tr: 'Bu neden şimdi takırdıyor?' },
-    { en: 'It was not this shape in the photo.', tr: 'Fotoğrafta bu şekilde değildi.' },
+    m({ en: 'Why is it rattling now?', tr: 'Bu niye tıkırdıyor şimdi?' }),
+    f({ en: 'The corner of this is all caved in.', tr: 'Köşesi göçmüş bunun ya.' }),
+  ],
+  ok: [
+    f({ en: 'Thanks, take it easy.', tr: 'Sağ ol, kolay gelsin.' }),
+    f({ en: "Thanks. I already paid by card, right?", tr: 'Eline sağlık. Kartla ödedim zaten, değil mi?' }),
+    m({ en: 'All good, have a good shift.', tr: 'Tamamdır, iyi çalışmalar.' }),
+    m({ en: 'Thanks abi, good luck out there.', tr: 'Sağ ol abi, hayırlı işler.' }),
   ],
 };
 
-const ITEM_LINES: Record<string, Partial<Record<'ok' | 'damaged' | 'ruined' | 'late', L10n[]>>> = {
+const ITEM_LINES: Record<string, Partial<Record<'ok' | 'damaged' | 'ruined' | 'late', VoicedLine[]>>> = {
   cake: {
-    ok: [{ en: 'Perfect! Not a crumb out of place!', tr: 'Mükemmel! Bir kırıntı bile yerinden oynamamış!' }],
-    damaged: [{ en: 'Is that… my cake?', tr: 'Bu… benim pastam mı?' }],
-    ruined: [{ en: "It's a cake smoothie now.", tr: 'Pasta smoothie olmuş.' }],
+    ok: [f({ en: 'The cake is perfectly intact. Bravo, honestly.', tr: 'Pasta sapasağlam, valla bravo.' })],
+    ruined: [m({ en: "Abi, that's not a cake, that's cement.", tr: 'Bu pasta değil abi, harç olmuş.' })],
   },
-  wedding_cake: {
-    ok: [{ en: 'All four tiers! The bride will cry!', tr: 'Dört katı da sağlam! Gelin ağlayacak!' }],
-    damaged: [{ en: 'Why does it have three and a half tiers?', tr: 'Bu neden üç buçuk katlı?' }],
-    ruined: [{ en: 'We will tell the guests it is modern art.', tr: 'Misafirlere modern sanat deriz.' }],
-  },
-  eggs: {
-    damaged: [{ en: 'Some of these are already omelettes.', tr: 'Bazıları çoktan omlet olmuş.' }],
-    ruined: [{ en: 'I ordered eggs, not scrambled eggs.', tr: 'Yumurta istedim, çılbır değil.' }],
-  },
+  eggs: { ruined: [f({ en: 'I ordered thirty eggs and got menemen.', tr: 'Otuz yumurta istedim, menemen gelmiş.' })] },
+  icecream: { late: [m({ en: "I ordered ice cream and you brought soup.", tr: 'Dondurma diye çorba getirmişsin.' })] },
   fish: {
-    ok: [{ en: "Bulut! You're alive!", tr: 'Bulut! Yaşıyorsun!' }],
-    damaged: [{ en: 'Bulut looks dizzy.', tr: "Bulut'un başı dönüyor galiba." }],
-    ruined: [{ en: 'Bulut? BULUT?!', tr: 'Bulut? BULUT?!' }],
+    ok: [f({ en: 'Bulut! Are you okay, buddy?', tr: 'Bulut! İyi misin oğlum?' })],
+    damaged: [m({ en: "Bulut's not right anymore, look at the way he's staring.", tr: "Bulut'un ayarları kaçmış, bak nasıl bakıyor." })],
   },
-  cat: {
-    ok: [{ en: 'Paşa forgives you. Barely.', tr: 'Paşa seni affetti. Zar zor.' }],
-    damaged: [{ en: 'Why is Paşa staring at you like that?', tr: 'Paşa sana neden öyle bakıyor?' }],
-  },
-  icecream: {
-    ok: [{ en: "Still frozen! You're a hero!", tr: 'Hâlâ donmuş! Kahramansın!' }],
-    late: [{ en: "It's a milkshake now. Thanks.", tr: 'Milkshake olmuş. Sağ ol.' }],
-  },
-  maras: { late: [{ en: 'It melted. They said it never melts.', tr: 'Erimiş. Hani erimezdi?' }] },
-  medicine: {
-    ok: [{ en: 'Grandma says thank you. In her own way.', tr: 'Babaannem teşekkür ediyor. Kendince.' }],
-    late: [{ en: 'Grandma got better on her own. Thanks anyway.', tr: 'Babaannem kendi kendine iyileşti. Yine de sağ ol.' }],
-  },
-  iskender: { late: [{ en: 'The butter has fossilized.', tr: 'Tereyağı fosilleşmiş.' }] },
-  documents: { late: [{ en: 'The notary closed. I will live here now.', tr: 'Noter kapandı. Artık burada yaşıyorum.' }] },
-  washing_machine: { damaged: [{ en: 'Why is the washing machine making that noise already?', tr: 'Çamaşır makinesi neden şimdiden bu sesi çıkarıyor?' }] },
-  watermelon: { damaged: [{ en: 'You pre-sliced it. Thanks, I guess.', tr: 'Dilimlemişsin. Sağ ol herhalde.' }] },
-  ficus: { ok: [{ en: 'Fikret looks happy. He never looks happy.', tr: 'Fikret mutlu görünüyor. Hiç mutlu görünmez.' }] },
+  medicine: { late: [m({ en: 'Grandma got better on her own. Thanks anyway.', tr: 'Babaannem kendi kendine iyileşti, sağ ol yine de.' })] },
+  iskender: { late: [m({ en: 'The butter has set, abi. Rock solid.', tr: 'Tereyağı donmuş abi, taş gibi.' })] },
 };
 
-const pickOne = (list: L10n[], rand: () => number) => list[Math.floor(rand() * list.length)];
+// First list with a line in this voice (item lines are one voice each; the generic lists always have both).
+function pickVoiced(lists: (VoicedLine[] | undefined)[], voice: CustomerVoice, rand: () => number): L10n {
+  for (const list of lists) {
+    const own = list?.filter((l) => l.voice === voice);
+    if (own?.length) return own[Math.floor(rand() * own.length)];
+  }
+  throw new Error(`no ${voice} door line`);
+}
 
-// The customer's reaction at the door, or null when the delivery wasn't remarkable.
+// The customer's line at the door, in their own voice.
 // condition: the package's last packageHealth (fragile health / heavy box condition).
-export function customerLine(result: DeliveryResult, condition: number, rand: () => number): L10n | null {
-  const id = result.offer.item.id;
+export function customerLine(result: DeliveryResult, condition: number, rand: () => number, voice: CustomerVoice): L10n {
   const kind = result.offer.package;
-  const item = ITEM_LINES[id];
-  if (result.ruined) return pickOne(item?.ruined ?? CUSTOMER_LINES.ruined, rand);
-  if (kind === 'fragile' && condition < 50) return pickOne(item?.damaged ?? CUSTOMER_LINES.damaged, rand);
-  if (kind === 'heavy' && condition < 50) return pickOne(item?.damaged ?? CUSTOMER_LINES.heavyDamaged, rand);
-  if (result.late) return pickOne(item?.late ?? CUSTOMER_LINES.late, rand);
-  if (kind === 'heavy' && rand() < 0.5) return pickOne(CUSTOMER_LINES.heavy, rand);
-  if (result.stars >= 5) return pickOne(item?.ok ?? CUSTOMER_LINES.fast, rand);
-  return null;
+  const item = ITEM_LINES[result.offer.item.id];
+  const pick = (...lists: (VoicedLine[] | undefined)[]) => pickVoiced(lists, voice, rand);
+  if (result.ruined) return pick(item?.ruined, CUSTOMER_LINES.ruined);
+  if (kind === 'fragile' && condition < 50) return pick(item?.damaged, CUSTOMER_LINES.damaged);
+  if (kind === 'heavy' && condition < 50) return pick(item?.damaged, CUSTOMER_LINES.heavyDamaged);
+  if (result.late) return pick(item?.late, CUSTOMER_LINES.late);
+  if (kind === 'heavy' && rand() < 0.5) return pick(CUSTOMER_LINES.heavy);
+  if (result.stars >= 5) return pick(item?.ok, CUSTOMER_LINES.fast);
+  return pick(item?.ok, CUSTOMER_LINES.ok);
 }
 
 // The customer calling because the tracker shows their package having a bad time.
@@ -321,16 +322,39 @@ export const PHONE_ITEM_LINES: Record<string, L10n> = {
   vase_flowers: { en: "My mother-in-law is asking about the vase. I'm sweating.", tr: 'Kaynanam vazoyu soruyor. Terliyorum.' },
 };
 
-// Order twists: the customer calls mid-order.
-export const TWIST_LINES: Record<'ex' | 'chain', L10n[]> = {
+// Order twists: the customer calls mid-order (phone lines), or someone at the door ("Door" keys, shout_*).
+export type TwistLineKey =
+  | 'ex' | 'chain' | 'kapici' | 'neighbour' | 'ekmek' | 'sepet' | 'korna'
+  | 'kapiciDoor' | 'neighbourDoor' | 'sepetDoor' | 'shout_f' | 'shout_m';
+
+export const TWIST_LINES: Record<TwistLineKey, L10n[]> = {
   ex: [
-    { en: "Change of plans. Take it to my ex's place. Tell him I'm doing *great*.", tr: 'Plan değişti. Eski sevgilimin evine götür. Ona çok *iyi* olduğumu söyle.' },
-    { en: "Actually, send it to my ex. Don't say it's from me. No, do say it's from me.", tr: 'Aslında eski sevgilime gönder. Benden olduğunu söyleme. Yok, söyle.' },
-    { en: 'New address. She blocked me everywhere except food delivery.', tr: 'Yeni adres. Beni her yerden engelledi, bir yemek siparişinden engellemedi.' },
+    { en: "Change of plans, take it to my ex's place. If he asks, I'm doing great.", tr: 'Plan değişti, eski sevgilimin evine götür. Sorarsa çok iyiyim de.' },
+    { en: "New address. She blocked me everywhere, just forgot this app.", tr: 'Adres değişti. Beni her yerden engelledi, bir bundan engellememiş.' },
   ],
   chain: [
-    { en: "This is the wrong size. Take it back. I'll wait. Not long.", tr: 'Bu yanlış beden. Geri götür. Bekliyorum. Çok değil.' },
-    { en: 'I ordered the *other* one. Take it back to the shop, please.', tr: 'Ben *öbürünü* istemiştim. Dükkâna geri götür lütfen.' },
-    { en: 'No no no. Return it. And tell them I said "really?"', tr: 'Yok yok yok. Geri götür. Bir de onlara "cidden mi?" dediğimi söyle.' },
+    { en: "This came wrong, take it back to the shop. I'll wait.", tr: 'Yanlış gelmiş bu, dükkâna geri götür. Ben bekliyorum.' },
+    { en: 'Abi, this is the other one, I wanted the other other one. Take it back?', tr: 'Abi bu öbürü, ben öbürünü istemiştim. Geri götürür müsün?' },
   ],
+  kapici: [{ en: "Abi, I'm not home, just leave it with the doorman. Recep Efendi, he'll take it.", tr: 'Abi ben evde yokum, kapıcıya bırakıver. Recep Efendi var, o alır.' }],
+  neighbour: [{ en: 'Sorry, I had to go out. Leave it next door, with Sevim Hanım.', tr: "Kusura bakma çıkmam gerekti, yan daireye bırak, Sevim Hanım'a." }],
+  ekmek: [
+    { en: "Grab a loaf of bread on the way? I'll pay you back, promise.", tr: 'Gelirken bir ekmek alır mısın? Parasını veririm, söz.' },
+    { en: 'Oh, and get two loaves of bread, I forgot.', tr: 'Bir de iki ekmek al ya, unuttum ben.' },
+  ],
+  sepet: [{ en: "I can't come down, I'm lowering the basket. Put it in.", tr: 'Aşağı inemiyorum, sepeti sarkıtıyorum, içine koy.' }],
+  korna: [{ en: "Honk when you get here, I'll come down.", tr: 'Gelince bir korna çal, iniyorum.' }],
+  kapiciDoor: [{ en: "Whose is this? Third floor? Give it here, I'll pass it on.", tr: 'Kimin bu? Üçüncü kat mı? Ver ver, ben veririm.' }],
+  neighbourDoor: [{ en: "For me? Oh, it's for the flat across. Fine, leave it, I'll pass it on.", tr: 'Bana mı? Ha, karşı dairenin. Tamam bırak, veririm.' }],
+  sepetDoor: [{ en: 'Okay, pull! Slowly, slowly, slowly...', tr: 'Tamam çek! Yavaş yavaş, yavaş...' }],
+  shout_f: [{ en: "Enough already! There's a baby sleeping here!", tr: 'Yeter be! Çocuk uyuyor burada!' }],
+  shout_m: [{ en: "Honk one more time and I'm coming down, I swear!", tr: 'Bir daha çalarsan aşağı iniyorum ha!' }],
 };
+
+// Which customer voice says a name's lines (same markers as tools/audio/voices.json femaleNameMarkers).
+const FEMALE_NAME_MARKERS = [
+  'Hanım', 'Teyze', 'Abla', 'Ayşe', 'Zeynep', 'Elif', 'Selin', 'Canan', 'Tuğba', 'Melis', 'Duygu', 'Gizem', 'Pınar', 'Ceren',
+  'Büşra', 'Sibel', 'Esra', 'Fatma', 'Nermin', 'Hatice', 'Sevgi', 'Ebru', 'Deniz',
+];
+export const customerSpeakerOf = (name: L10n): 'customer_f' | 'customer_m' =>
+  FEMALE_NAME_MARKERS.some((m) => name.en.includes(m)) ? 'customer_f' : 'customer_m';
