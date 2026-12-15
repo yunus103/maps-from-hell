@@ -49,6 +49,7 @@ import { shareCard, type ShareMark } from './share/card';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
+import { createSynergyToast } from './ui/synergyToast';
 import { activeVehicle } from './game/vehicles';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
@@ -337,6 +338,7 @@ function createGame(graph: WorldGraph) {
   };
   // The HUD goes in first so the screens layer sits on top of it.
   const hud = createHud(uiRoot);
+  hud.setMinimapSource(graph, () => nav.mapInfo());
   const driftMeter = createDriftMeter(uiRoot);
   const passengerCard = createPassengerCard(uiRoot);
   const mechPrompt = createMechanicPrompt(uiRoot);
@@ -353,11 +355,12 @@ function createGame(graph: WorldGraph) {
       shift.startDaily();
     },
   });
+  const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
   nav.reset();
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
-    hud, driftMeter, passengerCard, mechPrompt, screens, garage,
+    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast,
   };
 }
 const game = graph ? createGame(graph) : null;
@@ -559,7 +562,7 @@ function syncDensity() {
 function updateGame(dt: number, impact: number) {
   if (!game) return;
   const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load } = game;
-  const { hud, driftMeter, passengerCard, mechPrompt, screens } = game;
+  const { hud, driftMeter, passengerCard, mechPrompt, screens, synergyToast } = game;
   const sample = sampleCar(impact);
   const phase = shift.state.phase;
   const live = DRIVE_PHASES.includes(phase);
@@ -701,6 +704,9 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'shiftEnd':
         nav.endShift(e.reason);
+        break;
+      case 'synergy':
+        synergyToast.show(e.id);
         break;
       case 'layout':
         // Traffic and pedestrians only pick up the new fake roads on a reset.

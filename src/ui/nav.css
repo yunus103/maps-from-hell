@@ -70,5 +70,5 @@
 }
 /* phone landscape: the phone and corner buttons own the right edge, so the map goes top-left under the status chips */
 @media (max-height: 500px) {
-  .minimap { right: auto; left: calc(var(--safe-l, 0px) + 0.8em); top: 5.6em; }
+  .minimap { right: auto; left: calc(var(--safe-l, 0px) + 0.8em); top: 10em; } /* below the three status chips */
 }
