@@ -492,38 +492,52 @@ def ferry_model(length):
 
 
 # ---------------------------------------------------------------- stadium
+def stadium_outline(me, n=48):
+    """Outer wall of the Tripo stadium (local frame, long axis x): per angle bin, the farthest vertex below the roof
+    edge, smoothed. The scan is a rounded rectangle, not an ellipse, so the colonnade follows the scan itself."""
+    import numpy as np
+    co = np.array([v.co[:] for v in me.vertices])
+    co = co[(co[:, 2] > 1.0) & (co[:, 2] < 16.0)]
+    ang = np.arctan2(co[:, 1], co[:, 0])
+    rad = np.hypot(co[:, 0], co[:, 1])
+    b = ((ang + math.pi) / (2 * math.pi) * n).astype(int) % n
+    r = np.array([rad[b == i].max() if (b == i).any() else 0.0 for i in range(n)])
+    r = np.where(r > 0, r, np.median(r))
+    r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
+    return [(2 * math.pi * (i + 0.5) / n - math.pi, float(r[i])) for i in range(n)]
+
+
 def stadium(T):
-    cx, cy = DB.STADIUM_C
-    z0 = DB.STADIUM_Z
+    (cx, cy), z0 = DB.STADIUM_C, DB.STADIUM_Z
+    yaw = math.radians(getattr(DB, "STADIUM_YAW", 0.0))
     st = T["stadium"]
-    place(st, "stadium", (cx, cy, z0 - 0.4), 0.0, [(0, 0, 25), (60, 0, 18), (0, 64, 18)])
-    rx, ry = 62.0, 65.5
-    # paved apron round it on the levelled oval
+    outline = stadium_outline(st.data)   # before place(): local frame
+    place(st, "stadium", (cx, cy, z0 - 0.4), yaw, [(0, 0, 25), (50, 0, 18), (0, 42, 18)])
+    AT["stadium"] = (cx, cy, z0)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    Wd = lambda lx, ly: (cx + lx * ca - ly * sa, cy + lx * sa + ly * ca)
+    px, py = getattr(DB, "STADIUM_R", (66.0, 56.0))
+    # paved apron on the levelled pad, lamps and trees round its edge
     g = G()
-    ring_o = [(cx + (rx + 7) * math.cos(a), cy + (ry + 7) * math.sin(a), z0 + 0.03) for a in
-              [2 * math.pi * i / 48 for i in range(48)]]
-    BS.tile_poly(g, ring_o, "paver")
-    for i in range(16):   # lamps and trees round the apron
+    BS.tile_poly(g, [(*Wd((px - 1) * math.cos(a), (py - 1) * math.sin(a)), z0 + 0.03)
+                     for a in [2 * math.pi * i / 48 for i in range(48)]], "paver")
+    for i in range(16):
         a = 2 * math.pi * i / 16 + 0.1
-        p = (cx + (rx + 5) * math.cos(a), cy + (ry + 5) * math.sin(a))
+        p = Wd((px - 3) * math.cos(a), (py - 3) * math.sin(a))
         g.cyl(p[0], p[1], z0, z0 + 7, 0.1, 6, "black")
         g.box(p[0] - 0.4, p[0] + 0.4, p[1] - 0.15, p[1] + 0.15, z0 + 7, z0 + 7.4, "lamp")
-        q = (cx + (rx + 11) * math.cos(a + 0.2), cy + (ry + 11) * math.sin(a + 0.2))
+        q = Wd((px + 3) * math.cos(a + 0.2), (py + 3) * math.sin(a + 0.2))
         card_tree(g, q[0], q[1], ground(q), rng.uniform(7, 10), rng.uniform(6, 8), rng.uniform(0.85, 1.1))
     ns["add_obj"]("lm_stadium_apron", g)
-    stadium_shell(cx, cy, z0)
-    rx, ry = rx + 2.0, ry + 2.0   # collide on the shell's ribs
-    pts = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in [2 * math.pi * i / 24 for i in range(24)]]
-    ns["lmc"].append((pts, z0 - 1.0, z0 + 30.0))
-    # far stand-in (always loaded with city_ground): a plain oval wall just inside the model's shell
+    stadium_shell(Wd, yaw, z0, outline)
+    ns["lmc"].append(([Wd((r + 2.0) * math.cos(a), (r + 2.0) * math.sin(a)) for a, r in outline[::2]], z0 - 1.0, z0 + 30.0))
+    # far stand-in (always loaded with city_ground): a plain wall just inside the colonnade
     far = G()
-    k = 0.93
-    seg = 32
-    for i in range(seg):
-        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
-        P = lambda a, z: (cx + rx * k * math.cos(a), cy + ry * k * math.sin(a), z)
-        far.face([P(a0, z0), P(a1, z0), P(a1, z0 + 17), P(a0, z0 + 17)], "stone_light", (math.cos(a0), math.sin(a0), 0),
-                 (z0, z0 + 20), 0.95)
+    for (a0, r0), (a1, r1) in zip(outline, outline[1:] + outline[:1]):
+        P = lambda a, r, z: (*Wd(r * 0.97 * math.cos(a), r * 0.97 * math.sin(a)), z)
+        am = (a0 + a1) / 2
+        far.face([P(a0, r0, z0), P(a1, r1, z0), P(a1, r1, z0 + 17), P(a0, r0, z0 + 17)], "stone_light",
+                 (math.cos(am + yaw), math.sin(am + yaw), 0), (z0, z0 + 20), 0.95)
     gr = bpy.data.objects["city_ground"]
     tmp = kit_lib.to_mesh(far, "stadium_far")
     bm = bmesh.new()
@@ -534,67 +548,59 @@ def stadium(T):
     bpy.data.meshes.remove(tmp)
 
 
-def stadium_shell(cx, cy, z0):
-    """Clean facade round the Tripo stadium: the decimated scan reads as crumpled foil at street level, so a ribbed
-    black-and-white cladding ring (glass concourse at the bottom) and a white roof lip hide its outer wall; the
-    scan's bowl and roof still show from above."""
+def stadium_shell(Wd, yaw, z0, outline):
+    """Street face round the Tripo stadium (its own facade is mush up close): the real one's tall white colonnade in
+    front of a dark tribune / concourse band, a white ring beam under the roof edge, a stone podium, and a gate canopy
+    on the long side. Wd: local (long axis x) -> world; outline: (angle, radius) of the scan's outer wall."""
     g = G()
-    rx, ry, seg = 63.4, 67.0, 56
-    P = lambda a, k, z: (cx + (rx + k) * math.cos(a), cy + (ry + k) * math.sin(a), z)
-    zt = z0 + 21.0
-    for i in range(seg):
-        a0, a1 = 2 * math.pi * i / seg, 2 * math.pi * (i + 1) / seg
-        n = (math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2), 0)
-        for za, zb, sw in ((z0 - 0.5, z0 + 1.2, "concrete"), (z0 + 1.2, z0 + 5.0, "black" if i % 2 else "white"),
-                           (z0 + 5.0, z0 + 6.0, "black"),
-                           (z0 + 6.0, z0 + 14.0, "white"), (z0 + 14.0, z0 + 15.2, "black"),
-                           (z0 + 15.2, z0 + 17.0, "white" if i % 2 else "metal_light"),
-                           (z0 + 17.0, z0 + 18.6, "glassLit"), (z0 + 18.6, zt, "white" if i % 2 else "metal_light")):
-            g.face([P(a0, 0, za), P(a1, 0, za), P(a1, 0, zb), P(a0, 0, zb)], sw, n, (z0, zt), 1.0)
-        # roof lip: outer fascia, white top sloping up inwards, steel underside
-        g.face([P(a0, 1.5, zt), P(a1, 1.5, zt), P(a1, 1.5, zt + 1.6), P(a0, 1.5, zt + 1.6)], "white", n, (zt, zt + 2))
-        g.face([P(a0, 1.5, zt + 1.6), P(a1, 1.5, zt + 1.6), P(a1, -13, zt + 3.2), P(a0, -13, zt + 3.2)], "white",
-               (0, 0, 1), (zt, zt + 4))
-        g.face([P(a0, -13, zt + 2.6), P(a1, -13, zt + 2.6), P(a1, 1.5, zt), P(a0, 1.5, zt)], "steel",
-               (0, 0, -1), (zt, zt + 4))
-        # black rib at the panel joint, standing proud of the cladding
-        c, u = P(a0, 0.5, 0), (-math.sin(a0), math.cos(a0))
-        obox(g, c[:2], u, 0.45, 0.6, z0, zt + 1.2, "black")
-        if i % 7 == 3:   # blank banner frames between the ribs
-            n2 = n
-            for k_, za, zb, sw in ((0.25, z0 + 7.0, z0 + 13.4, "black"), (0.35, z0 + 7.4, z0 + 13.0, "awn_white")):
-                g.face([P(a0 + 0.012, k_, za), P(a1 - 0.012, k_, za), P(a1 - 0.012, k_, zb), P(a0 + 0.012, k_, zb)], sw, n2,
-                       (z0, zt))
-            # a football silhouette on the banner: black octagon ball with a white pentagon patch
-            am = (a0 + a1) / 2
-            for rr, sw, kk in ((2.0, "black", 0.45), (0.8, "white", 0.55)):
-                ns_ = 8 if sw == "black" else 5
-                pts = []
-                for j in range(ns_):
-                    ph = 2 * math.pi * j / ns_
-                    da = rr * math.cos(ph) / (rx + kk)
-                    pts.append(P(am + da, kk, z0 + 10.2 + rr * math.sin(ph)))
-                g.face(pts, sw, n2, (z0, zt))
-    # floodlight masts on the apron diagonals
-    for a in (0.785, 2.356, 3.927, 5.498):
-        mx, my, _ = P(a, 6.0, 0)
-        g.cyl(mx, my, z0, z0 + 46.0, 0.5, 8, "steel", r1=0.3)
-        u = (-math.sin(a), math.cos(a))
-        obox(g, (mx - math.cos(a) * 0.6, my - math.sin(a) * 0.6), u, 3.2, 0.5, z0 + 44.0, z0 + 47.5, "lamp")
-        col_circle((mx, my), 0.6, z0 - 0.5, z0 + 40.0, 8)
-    # gate on the street side (east): turnstile row under a black canopy on posts
-    gc, gn = P(0.0, 4.5, 0), (1.0, 0.0)
-    gu = (0.0, 1.0)
-    obox(g, gc[:2], gu, 8.0, 2.6, z0 + 4.0, z0 + 4.5, "black")
-    obox(g, gc[:2], gu, 8.2, 2.8, z0 + 4.5, z0 + 4.7, "white")
-    for sy_ in (-7.5, 7.5):
-        for sx_ in (-2.2, 2.2):
-            p_ = (gc[0] + sx_, gc[1] + sy_)
-            g.box(p_[0] - 0.15, p_[0] + 0.15, p_[1] - 0.15, p_[1] + 0.15, z0, z0 + 4.0, "black")
+    P = lambda a, r, z: (*Wd(r * math.cos(a), r * math.sin(a)), z)
+    zc, zb = z0 + 15.5, z0 + 17.5      # column tops, ring beam top (the scan's roof edge starts ~16 m)
+    seg = list(zip(outline, outline[1:] + outline[:1]))
+    for (a0, r0), (a1, r1) in seg:
+        if a1 < a0:
+            a1 += 2 * math.pi
+        am = (a0 + a1) / 2
+        n = (math.cos(am + yaw), math.sin(am + yaw), 0)
+        zr = (z0, zb)
+        # dark band right on the scan's wall: the shaded tribune / concourse behind the columns
+        g.face([P(a0, r0 + 0.3, z0 + 1.2), P(a1, r1 + 0.3, z0 + 1.2), P(a1, r1 + 0.3, zc), P(a0, r0 + 0.3, zc)], "black",
+               n, zr, 0.8)
+        g.face([P(a0, r0 + 0.3, z0 + 6.0), P(a1, r1 + 0.3, z0 + 6.0), P(a1, r1 + 0.3, z0 + 6.8), P(a0, r0 + 0.3, z0 + 6.8)],
+               "glassLit", n, zr, 0.9)
+        # podium: stone plinth proud of the wall, top step
+        for k_, za, zb_, sw in ((3.0, z0 - 0.5, z0 + 0.6, "stone"), (2.4, z0 + 0.6, z0 + 1.2, "stone_light")):
+            g.face([P(a0, r0 + k_, za), P(a1, r1 + k_, za), P(a1, r1 + k_, zb_), P(a0, r0 + k_, zb_)], sw, n, zr)
+            g.face([P(a0, r0 + k_, zb_), P(a1, r1 + k_, zb_), P(a1, r1 + 0.3, zb_), P(a0, r0 + 0.3, zb_)], sw, (0, 0, 1),
+                   zr, 1.05)
+        # ring beam: a white band on brackets, its underside dark
+        g.face([P(a0, r0 + 1.6, zc), P(a1, r1 + 1.6, zc), P(a1, r1 + 1.6, zb), P(a0, r0 + 1.6, zb)], "white", n, zr, 1.05)
+        g.face([P(a0, r0 + 1.6, zb), P(a1, r1 + 1.6, zb), P(a1, r1 + 0.3, zb + 0.4), P(a0, r0 + 0.3, zb + 0.4)], "white",
+               (0, 0, 1), zr)
+        g.face([P(a0, r0 + 0.3, zc), P(a1, r1 + 0.3, zc), P(a1, r1 + 1.6, zc), P(a0, r0 + 1.6, zc)], "steel", (0, 0, -1),
+               zr, 0.8)
+        # columns: tall white piers, ~3.3 m apart, square so they read from any angle
+        span = math.dist(P(a0, r0, 0)[:2], P(a1, r1, 0)[:2])
+        m = max(1, round(span / 3.3))
+        for j in range(m):
+            t = (j + 0.5) / m
+            a, r = a0 + (a1 - a0) * t, r0 + (r1 - r0) * t
+            c = P(a, r + 1.25, 0)
+            u = (-math.sin(a + yaw), math.cos(a + yaw))
+            obox(g, c[:2], u, 0.45, 0.45, z0 + 1.2, zc, "white", 1.0, zr)
+    # main gate on the +y long side: a black canopy on posts over a turnstile row
+    gc = P(math.pi / 2, dict(outline)[min(dict(outline), key=lambda a: abs(a - math.pi / 2))] + 6.0, 0)
+    gu = (math.cos(yaw), math.sin(yaw))
+    obox(g, gc[:2], gu, 9.0, 2.6, z0 + 4.0, z0 + 4.5, "black")
+    obox(g, gc[:2], gu, 9.2, 2.8, z0 + 4.5, z0 + 4.7, "white")
+    gn = (-gu[1], gu[0])
+    for sx_ in (-8.0, 8.0):
+        for sy_ in (-2.2, 2.2):
+            p_ = (gc[0] + gu[0] * sx_ + gn[0] * sy_, gc[1] + gu[1] * sx_ + gn[1] * sy_)
+            obox(g, p_, gu, 0.15, 0.15, z0, z0 + 4.0, "black")
             col_box(p_, gu, 0.2, 0.2, z0 - 0.5, z0 + 4.0)
-    for t in range(-5, 6):
-        p_ = (gc[0] - 1.6, gc[1] + t * 1.2)
-        g.box(p_[0] - 0.35, p_[0] + 0.35, p_[1] - 0.12, p_[1] + 0.12, z0, z0 + 1.0, "metal_light")
+    for t in range(-6, 7):
+        p_ = (gc[0] + gu[0] * t * 1.2 - gn[0] * 1.6, gc[1] + gu[1] * t * 1.2 - gn[1] * 1.6)
+        obox(g, p_, gu, 0.12, 0.35, z0, z0 + 1.0, "metal_light")
     ns["add_obj"]("lm_stadium_shell", g)
 
 
@@ -971,13 +977,16 @@ def lawns(palace_poly):
     uvl = me.uv_layers.active.data
     col = me.color_attributes["Col"].data
     parks = [L.KEEP_OUT[1], L.KEEP_OUT[2], L.KEEP_OUT[0]]
-    (cx, cy), (rx, ry) = DB.STADIUM_C, (69.0, 72.5)
+    (cx, cy), (rx, ry) = DB.STADIUM_C, getattr(DB, "STADIUM_R", (66.0, 56.0))
+    rx, ry = rx + 3.0, ry + 3.0
+    yaw = math.radians(getattr(DB, "STADIUM_YAW", 0.0))
+    ca, sa = math.cos(yaw), math.sin(yaw)
     n = 0
     for p in me.polygons:
         c = p.center
         if not any(LG.point_in_poly((c.x, c.y), poly) for poly in parks):
             continue
-        if math.hypot((c.x - cx) / rx, (c.y - cy) / ry) < 1.0:
+        if math.hypot(((c.x - cx) * ca + (c.y - cy) * sa) / rx, (-(c.x - cx) * sa + (c.y - cy) * ca) / ry) < 1.0:
             continue
         if LG.point_in_poly((c.x, c.y), L.KEEP_OUT[1]) and LG.dist_to_polyline((c.x, c.y), LG.COAST) < 12:
             continue
