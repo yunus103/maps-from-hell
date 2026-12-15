@@ -10,7 +10,12 @@ import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { career, rookieTimeMul } from '../game/progression';
+import { career, rookieTimeMul, isFound } from '../game/progression';
+import { replacedBy } from '../game/updates';
+import { synergiesWith } from '../game/synergies';
+import { isSeen, markSeen } from '../game/cardSeen';
+import { openCardGuide, tagChips, rarityLabel } from './cardGuide';
+import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { buildRankPanel } from './rankPanel';
@@ -25,6 +30,34 @@ const UPD_FB: Partial<Record<string, { icon: string; accent: string }>> = {
   premium: { icon: 'coin.svg', accent: 'var(--gold)' },
   teyze_voice: { icon: 'passenger.svg', accent: '#e4b9a9' },
   merge: { icon: 'multiplier.svg', accent: 'var(--orange)' },
+  speedrun: { icon: 'timer.svg', accent: 'var(--orange)' },
+  leak: { icon: 'report.svg', accent: '#3c3a38' },
+  ad: { icon: 'watch_ad.svg', accent: 'var(--gold)' },
+  traffic: { icon: 'traffic.svg', accent: 'var(--red)' },
+  mood: { icon: 'passenger.svg', accent: 'var(--red)' },
+  door: { icon: 'destination.svg', accent: '#2a9d8f' },
+  passenger_rating: { icon: 'star.svg', accent: 'var(--gold)' },
+  // Courier perks (drawn cards, green accent comes from the family)
+  p_hunter: { icon: 'report.svg', accent: 'var(--green)' },
+  p_local: { icon: 'destination.svg', accent: 'var(--green)' },
+  p_box: { icon: 'fragile.svg', accent: 'var(--green)' },
+  p_sahin: { icon: 'drift.svg', accent: 'var(--green)' },
+  p_esnaf: { icon: 'heavy.svg', accent: 'var(--green)' },
+  p_deaf: { icon: 'pause.svg', accent: 'var(--green)' },
+  p_sweet: { icon: 'passenger.svg', accent: 'var(--green)' },
+  p_kasko: { icon: 'health.svg', accent: 'var(--green)' },
+  p_exhaust: { icon: 'drift.svg', accent: 'var(--green)' },
+  p_pirate: { icon: 'uturn.svg', accent: 'var(--green)' },
+  p_buddy: { icon: 'passenger.svg', accent: 'var(--green)' },
+  p_ear: { icon: 'report.svg', accent: 'var(--green)' },
+  p_hype: { icon: 'multiplier.svg', accent: 'var(--green)' },
+  p_sanayi: { icon: 'mechanic.svg', accent: 'var(--green)' },
+  p_credit: { icon: 'coin.svg', accent: 'var(--green)' },
+  p_haggle: { icon: 'cash.svg', accent: 'var(--green)' },
+  p_bounty: { icon: 'star.svg', accent: 'var(--green)' },
+  p_teyze_net: { icon: 'passenger.svg', accent: 'var(--green)' },
+  p_dede: { icon: 'drift.svg', accent: 'var(--gold)' },
+  p_ezber: { icon: 'destination.svg', accent: 'var(--gold)' },
 };
 // A new screen ignores input this long, so a key mashed for the previous screen can't pick blind here.
 const INPUT_GRACE_MS = 600;
@@ -77,6 +110,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   let hired = false;
   let locked = false; // one action per built screen, so a double click/keypress can't pick twice
   let builtAt = 0;
+  let newKey = ''; // pick-screen choices whose NEW badges are showing
+  let newIds = new Set<string>();
   const cityPicker = createCityPicker({ button, act, pick: extras.pickCity, back: actions.quitToTitle });
 
   function act(f: () => void) {
@@ -132,6 +167,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
+    guideButton(btns);
     dailyButton(btns);
     const row = el('div', 'title-row', col);
     langToggle(row);
@@ -180,6 +216,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   function garageButton(parent: HTMLElement) {
     const b = button(parent, GS.garage, 'G', () => undefined, 'btn-secondary btn-garage');
     b.onclick = () => extras.openGarage('vehicles');
+    return b;
+  }
+
+  // Overlay like the garage: not routed through act(), the screen underneath stays.
+  function guideButton(parent: HTMLElement) {
+    const b = button(parent, S.guide_btn, '', () => undefined, 'btn-secondary btn-guide');
+    b.onclick = () => openCardGuide(root);
     return b;
   }
 
@@ -286,15 +329,16 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   // ---------- YOLDAŞ update ----------
-  function fallbackCard(u: UpdateDef): HTMLElement {
+  function fallbackCard(u: UpdateDef, faceDown = false): HTMLElement {
     const fb = UPD_FB[u.id] ?? { icon: 'report.svg', accent: 'var(--orange)' };
-    const card = el('div', 'upd-img upd-fb');
-    card.style.setProperty('--acc', fb.accent);
+    const perk = u.family === 'perk';
+    const card = el('div', `upd-img upd-fb${perk ? ' upd-perk-card' : ''}${faceDown ? ' upd-back' : ''}`);
+    if (!perk) card.style.setProperty('--acc', fb.accent);
     const panel = el('div', 'upd-fb-panel', card);
-    el('div', 'upd-fb-title', panel, tx(u.name));
+    el('div', 'upd-fb-title', panel, faceDown ? tx(S.card_unknown) : tx(u.name));
     const art = el('div', 'upd-fb-art', panel);
     pic(ICON + fb.icon, '📍', 'upd-fb-ico', art);
-    el('div', 'upd-fb-brand', panel, 'YOLDAŞ');
+    el('div', 'upd-fb-brand', panel, tx(perk ? S.card_brand_perk : S.card_brand_update));
     return card;
   }
 
@@ -306,33 +350,53 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('h2', 'scr-title', ht, tx(S.update_title));
     el('p', 'scr-sub', ht, tx(S.update_sub));
 
+    const choices = s.updateChoices.slice(0, 3);
+    const choiceKey = choices.map((u) => u.id).join(',');
+    if (choiceKey !== newKey) { // a language switch rebuilds this screen: keep the badges from the first build
+      newKey = choiceKey;
+      newIds = new Set(choices.filter((u) => !isSeen(u.id)).map((u) => u.id));
+      markSeen(choices.map((u) => u.id));
+    }
+    const held = s.activeUpdates.map((u) => u.id);
     const row = el('div', 'upd-cards', sc);
-    s.updateChoices.slice(0, 3).forEach((u: UpdateDef, i) => {
-      const c = el('button', 'upd', row);
+    choices.forEach((u: UpdateDef, i) => {
+      const c = el('button', `upd upd-${u.family} upd-${u.rarity}`, row);
       c.type = 'button';
       c.style.setProperty('--i', String(i));
       c.onclick = () => act(() => actions.pickUpdate(i));
       const flip = el('div', 'upd-flip', c);
       const front = el('div', 'upd-face upd-front', flip);
-      const img = el('img', 'upd-img', front);
-      img.alt = tx(u.name);
-      img.src = u.card;
-      // The card art has its English title baked in: cover it with a localised label.
-      const label = getLang() !== 'en' ? el('div', 'upd-label', front, tx(u.name)) : null;
-      img.onerror = () => {
-        label?.remove();
-        img.replaceWith(fallbackCard(u));
-      };
+      if (u.leak || u.family === 'perk' || !u.card) front.append(fallbackCard(u, !!u.leak));
+      else {
+        const img = el('img', 'upd-img', front);
+        img.alt = tx(u.name);
+        img.src = u.card;
+        // The card art has its English title baked in: cover it with a localised label.
+        const label = getLang() !== 'en' ? el('div', 'upd-label', front, tx(u.name)) : null;
+        img.onerror = () => {
+          label?.remove();
+          img.replaceWith(fallbackCard(u));
+        };
+      }
+      if (newIds.has(u.id)) el('span', 'upd-mark upd-new', flip, tx(S.card_new));
+      if (u.upgradeOf) el('span', 'upd-mark upd-up', flip, tx(S.card_upgrade));
       const info = el('div', 'upd-info', c);
       el('kbd', 'kbd', info, String(i + 1));
-      el('div', 'upd-name', info, tx(u.name));
+      el('div', 'upd-fam', info, tx(u.family === 'perk' ? S.card_fam_perk : S.card_fam_update));
+      el('div', 'upd-name', info, u.leak ? tx(S.card_unknown) : tx(u.name));
+      if (u.rarity !== 'common') el('span', `rar-chip rar-${u.rarity}`, info, rarityLabel(u.rarity));
       el('div', 'upd-desc', info, tx(u.desc));
+      tagChips(info, u.tags);
+      const syn = synergiesWith(held, u.id)[0];
+      if (syn) el('div', 'upd-syn', info, tx(S.card_synergy, { name: syn.hidden && !isFound('synergy', syn.id) ? '???' : tx(syn.name) }));
+      const repl = replacedBy(s.activeUpdates, u);
+      if (repl) el('div', 'upd-repl', info, tx(S.card_replaces, { name: tx(repl.name) }));
     });
 
     const act2 = el('div', 'upd-active', sc);
     el('span', 'upd-active-label', act2, `${tx(S.update_installed)}:`);
     if (s.activeUpdates.length === 0) el('span', 'upd-chip upd-chip-none', act2, tx(S.update_none));
-    for (const u of s.activeUpdates) el('span', 'upd-chip', act2, tx(u.name));
+    for (const u of s.activeUpdates) el('span', `upd-chip${u.family === 'perk' ? ' upd-chip-perk' : ''}`, act2, tx(u.name));
   }
 
   // ---------- pause ----------
@@ -345,6 +409,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('p', 'scr-sub', p, tx(S.paused_sub));
     const btns = el('div', 'panel-btns', p);
     button(btns, S.resume, 'Enter', actions.resume, 'btn-primary');
+    guideButton(btns);
     button(btns, S.quit_title, 'Q', actions.quitToTitle, 'btn-secondary');
     const tells = el('div', 'tells', p);
     el('div', 'tells-title', tells, tx(S.tells_title));
@@ -419,6 +484,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_fares), money(sum.fares));
     row(tx(S.row_tips), money(sum.tips));
     if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
+    if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
     row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
