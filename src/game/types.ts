@@ -553,6 +553,7 @@ export interface ShiftSummary {
   driftScore: number; // banked drift points this shift
   bestChain: number; // longest drift chain multiplier
   driftCash: number; // ₺ earned from drift points
+  cardCash?: number; // ₺ from card effects: lie and door bounties, the leaked build (S5)
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
