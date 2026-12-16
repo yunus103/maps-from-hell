@@ -72,7 +72,7 @@ const HOLD_MAX = 5; // s a car may wait on crossers before nobody new steps off 
 const HOLD_BUDGET = 8.5; // s: no crossing started in front of a waiting car may end later than this into its wait
 const WAIT_R = 32; // m: a slow car this close behind a crosser is waiting on it (cars stop well short of wide crossings)
 const WAIT_SPEED = 2.5; // m/s: creeping still counts as waiting
-const DISTRICT_W: Record<DistrictId, number> = { carsi: 1.5, meydan: 1.3, sahil: 1.05, mahalle: 1.2, sanayi: 0.45 };
+const DISTRICT_W: Record<DistrictId, number> = { carsi: 1.5, meydan: 1.3, sahil: 1.05, mahalle: 0.7, sanayi: 0.45 }; // side streets stay quiet
 const CARSI_MAIN = { x: -164, z: 78 }; // the bazaar's main lane (authored map): the busiest street in town
 const CARSI_MAIN_DRAW = 3.5;
 // S7: the player's car is never cut off. Nobody steps off a curb (legal crossing or not) while the player could
@@ -80,7 +80,9 @@ const CARSI_MAIN_DRAW = 3.5;
 const PLAYER_GAP = 4; // s
 // Crowd zones (map anchors): a share of the budget lives where people really gather, the side streets get sparser.
 const ZONE_NEAR = 130; // m from a zone's bounding box: it is lived in
-const ZONE_SHARE = 0.55; // of `base`, at full zone density (Σ density 2.5) near the player
+const ZONE_SHARE = 0.4; // of `base`, at full zone density (Σ density 2.5) near the player
+const ZONE_CAP = 0.2; // of `base` (at least ZONE_MIN) in any one zone: a crowd, not a crush
+const ZONE_MIN = 4;
 const ZONE_STREET_MIN = 0.35; // of the target always left to the streets
 const ZONE_SPAWN_EVERY = 0.08;
 const SEAT_DROP = 0.45; // m: anchor seats are the seat surface; feet stand this much lower
@@ -132,7 +134,7 @@ const PERSONA: Record<Archetype, Persona> = {
 // sahil strolls (long 'home' walks).
 const DISTRICT_GOALS: Record<DistrictId, Partial<Record<GoalKind, number>>> = {
   carsi: { shop: 1.6, stall: 1.6, simit: 1.3 },
-  mahalle: { chat: 2.8, door: 2.4, tea: 1.3, shop: 0.6, bus: 0.6 },
+  mahalle: { chat: 1.2, door: 2.4, tea: 1.3, shop: 0.6, bus: 0.6 }, // fewer doorstep knots
   meydan: { bus: 1.5, chat: 1.4, simit: 1.4 },
   sahil: { home: 2.2, chat: 1.5, simit: 1.3, tea: 1.3 },
   sanayi: {},
@@ -156,7 +158,7 @@ const ZONE_CAST: Record<ZoneKind, Partial<Record<Archetype, number>>> = {
   caybahcesi: { amca: 3, teyze: 1, genc_m: 1 },
   park: { teyze: 1.5, amca: 1.5, genc_f: 1, genc_m: 1 },
 };
-const ZONE_SPOT_CAP: Record<ZoneKind, number> = { stadium: 3, iskele: 1, carsi: 3, meydan: 3, durak: 2, caybahcesi: 3, park: 3 };
+const ZONE_SPOT_CAP: Record<ZoneKind, number> = { stadium: 3, iskele: 1, carsi: 2, meydan: 2, durak: 2, caybahcesi: 2, park: 2 };
 const FILMERS = new Set<Archetype>(['genc_m', 'genc_f', 'business']);
 const KID_CHANCE = 0.25;
 
@@ -489,7 +491,7 @@ export function createPedBrain(
   }
 
   // ---------- peds ----------
-  const VENDOR_MAX = 6; // simitçis at the carts near the player (extra slots)
+  const VENDOR_MAX = 4; // simitçis at the carts near the player (extra slots)
   const seatedMax = opt.seated ?? 0;
   const pool = opt.pool + VENDOR_MAX + seatedMax + WAITER_MAX;
   const peds: Ped[] = [];
@@ -1235,7 +1237,8 @@ export function createPedBrain(
     const total = ZONE_SHARE * opt.base * Math.min(1, sumD / 2.5) * Math.min(1, density) * rush(clock);
     zoneWantSum = 0;
     for (const z of zones) {
-      z.want = z.near ? Math.min(z.slots.length + z.seats.length + z.walkers, Math.round((total * z.density) / sumD)) : 0;
+      const cap = Math.max(ZONE_MIN, Math.round(opt.base * ZONE_CAP));
+      z.want = z.near ? Math.min(z.slots.length + z.seats.length + z.walkers, cap, Math.round((total * z.density) / sumD)) : 0;
       zoneWantSum += z.want;
     }
   }

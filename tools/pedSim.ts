@@ -19,7 +19,7 @@ const SHIFT_SECONDS = Number(process.env.SECONDS ?? 480);
 const DT = 1 / 30;
 const POOL = 23;
 const DOLMUS = 2;
-const PEDS = Number(process.env.PEDS ?? 101); // pedestrians.ts base: desktop QUALITY.peds × 3.6
+const PEDS = Number(process.env.PEDS ?? 56); // pedestrians.ts base: desktop QUALITY.peds × BUBBLE_MUL (2.0); mobile low 16
 const CAM_BACK = 7;
 const CAM_UP = 3;
 const CAM_PITCH = 0.17;
@@ -91,8 +91,8 @@ export async function run() {
     }
   }
   if (process.env.NOZONES) crowds.length = shopDoors.length = 0;
-  const brain = createPedBrain(graph, { pool: Math.ceil(PEDS * 1.4), base: PEDS, seated: Math.round(PEDS * 0.22), rand: seededRandom(5), dressing, crowds, shopDoors });
-  const capacity = Math.ceil(PEDS * 1.4) + Math.round(PEDS * 0.22) + 10; // pedestrians.ts createPedCrowd(capacity)
+  const brain = createPedBrain(graph, { pool: Math.ceil(PEDS * 1.2), base: PEDS, seated: Math.round(PEDS * 0.15), rand: seededRandom(5), dressing, crowds, shopDoors });
+  const capacity = Math.ceil(PEDS * 1.2) + Math.round(PEDS * 0.15) + 10; // pedestrians.ts createPedCrowd(capacity)
   const L = createLanes(graph);
   const peds = brain.peds;
   const nav = brain.nav;
@@ -476,7 +476,7 @@ export async function run() {
   console.log(`illegal ped-frames: inside buildings ${m.inBuilding}, inside map props ${m.inProp}, on the street edge (spill/squeeze) ${m.inRoad} of which > 1 m out ${m.deepRoad} (of ${m.active})`);
   console.log(`crossings ${st.crossings} (${per(st.crossings)}/min), jaywalks ${st.jaywalks}, AI-car conflicts while crossing ${m.conflicts}; claims avg ${(m.claims / m.frames).toFixed(2)}/frame; car holds at crossings ${holds.length}, p95 ${([...holds].sort((a, b) => a - b)[Math.floor(holds.length * 0.95)] ?? 0).toFixed(1)}s, over 8 s ${holds.filter((h) => h > 8).length}, longest ${maxHeld.toFixed(1)}s`);
   console.log(`reactions: looks ${st.looks}, dodges ${st.dodges}, scatters ${st.scatters}, bumps ${st.bumps}, hits ${st.hits}, near misses ${st.nearMisses}; events pedHit ${events.pedHit} nearMiss ${events.nearMiss}; barks ${barks}`);
-  console.log(`S7: max active ${maxActive} (renderer capacity ${capacity}), max pool-counted ${maxPool} (pool ${Math.ceil(PEDS * 1.4)}); zones ${crowds.length}, avg zone peds ${(zoneSum / m.frames).toFixed(1)} (frames off open ground ${zoneClosed}), avg esnaf at doors ${(esnafSum / m.frames).toFixed(2)} (doors ${shopDoors.length}); crossings started ${stepOuts}, in the player's path within ${PLAYER_GAP_CHECK}s ${stepOutsAhead}; topic barks ${JSON.stringify(Object.fromEntries(topics))}`);
+  console.log(`S7: max active ${maxActive} (renderer capacity ${capacity}), max pool-counted ${maxPool} (pool ${Math.ceil(PEDS * 1.2)}); zones ${crowds.length}, avg zone peds ${(zoneSum / m.frames).toFixed(1)} (frames off open ground ${zoneClosed}), avg esnaf at doors ${(esnafSum / m.frames).toFixed(2)} (doors ${shopDoors.length}); crossings started ${stepOuts}, in the player's path within ${PLAYER_GAP_CHECK}s ${stepOutsAhead}; topic barks ${JSON.stringify(Object.fromEntries(topics))}`);
   console.log(`DART-OUTS into the road in front of the player (within ${PLAYER_GAP_CHECK}s, 6 m of its line): ${darts} ${JSON.stringify(Object.fromEntries(dartWhy))}`);
   if (process.env.DEBUG) console.log([...why].sort((a, b) => b[1] - a[1]).slice(0, 14));
   console.log(`CPU pedBrain.update avg ${(m.cpu / m.frames).toFixed(3)} ms, p99 ${[...times].sort((a, b) => a - b)[Math.floor(times.length * 0.99)].toFixed(3)} ms, max ${m.cpuMax.toFixed(2)} ms (GC / host noise), frames over 2 ms: ${m.slow} of ${m.frames}`);
