@@ -15,9 +15,10 @@ import { hyp } from '../hyp';
 // traffic, plays the reaction sounds and hands out the crossing claims and barks.
 
 // QUALITY.peds is the old city-wide count; the crowd now packs a ~110 m bubble around the player.
-const BUBBLE_MUL = 3.6; // base = peds × this (desktop ~100, mobile ~36)
-const POOL_MUL = 1.4; // pool = base × this: rush hour and busy districts add people
-const SEATED_MUL = 0.22; // terrace regulars on top (desktop 22, mobile 8): seated, so cheap
+// Owner, Dec 16: "GTA yapmıyoruz": a believable street, not a crowd sim; fewer people, no frame cost for them.
+const BUBBLE_MUL = 2.0; // base = peds × this (desktop 56, desktop low 44, mobile 20, mobile low 16)
+const POOL_MUL = 1.2; // pool = base × this: rush hour and busy districts add people
+const SEATED_MUL = 0.15; // terrace regulars on top (desktop 8, mobile low 2): seated, so cheap
 const VIEW_FAR = 260;
 const SFX_CUTOFF = 40; // m: the world panner is silent past ~36 m, don't build nodes for these
 const MAX_BARKS = 32; // queued for drainBarks()
