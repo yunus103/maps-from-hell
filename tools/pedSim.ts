@@ -32,6 +32,7 @@ const STOP_FOR = 6;
 const SPIN_EVERY = 70;
 const CURB_RUN_EVERY = 55; // s: the player mounts the right-hand sidewalk for a few seconds
 const CURB_RUN_FOR = 5;
+const HONK_EVERY = Number(process.env.HONK ?? 10); // s between horn blasts (the owner honks past crowds)
 const PLAYER_GAP_CHECK = 4; // s: a crossing started with the player this close in time counts as stepping out on him
 
 function applyLayout(graph: WorldGraph, seed: number) {
@@ -201,6 +202,20 @@ export async function run() {
   let zoneClosed = 0;
   let maxActive = 0, maxPool = 0, zoneSum = 0, esnafSum = 0, stepOuts = 0, stepOutsAhead = 0, nextHonk = 20;
   const wasCross = new Map<number, number>();
+  // Into the carriageway in front of the player: any ped (crossing, dodging, scattering, squeezing) whose feet go
+  // from the pavement into the road while the player's car is coming at that spot. Must be 0.
+  const wasRoad = new Map<number, boolean>();
+  const dartWhy = new Map<string, number>();
+  let darts = 0;
+  const roadDepth = (x: number, z: number) => {
+    const pos = graph.locate(x, z);
+    if (pos.kind === 'node') {
+      const nd = graph.nodes[pos.node];
+      return nd.radius - Math.hypot(x - nd.x, z - nd.z);
+    }
+    if (pos.kind !== 'edge') return -9;
+    return graph.edges[pos.edge].width / 2 - Math.abs(nav.project(pos.edge, x, z).lat);
+  };
 
   for (let shift = 0; shift < SHIFTS; shift++) {
     applyLayout(graph, (shift + 1) * 7919);
@@ -284,7 +299,7 @@ export async function run() {
       for (const b of brain.barks) if (b.topic) topics.set(b.topic, (topics.get(b.topic) ?? 0) + 1);
       brain.barks.length = 0;
       if (t > nextHonk) {
-        nextHonk += 30;
+        nextHonk += HONK_EVERY;
         brain.honk(pl.x, pl.z, pl.heading);
       }
       // counts vs the renderer's capacity / the brain's pool; crossings started in front of the player
@@ -306,6 +321,34 @@ export async function run() {
           if (ahead > 0 && lat < 6 && pl.speed > 1 && ahead / pl.speed < PLAYER_GAP_CHECK) stepOutsAhead++;
         }
         wasCross.set(p.id, going);
+        // Depth into the carriageway: on a sidewalk leg by the nav's own kerb line (junction discs overlap the
+        // pavement corners), elsewhere by the road graph. Only the part beyond the ped's own route counts: a corner
+        // path may graze a junction disc, and someone already out on a crossing is in the street legitimately
+        // (crossings in the player's path are counted above); a squeeze onto the street edge moves the route itself.
+        const ref2 = p.leader >= 0 ? peds[p.leader] : p;
+        const rl = ref2.legs[ref2.li];
+        const sideDepth = (x: number, z: number) => {
+          const pr = nav.project(p.edge, x, z);
+          return pr.s >= 0 && pr.s <= graph.edges[p.edge].length ? -(pr.lat * p.side - graph.edges[p.edge].width / 2) : roadDepth(x, z);
+        };
+        const onSideLeg = (rl?.kind === 'side' || ref2.mode === 'dwell') && nav.ok[p.edge];
+        const depthNow = onSideLeg ? sideDepth(p.x, p.z) : roadDepth(p.x, p.z);
+        const inStreet = ref2.mode === 'nav' && rl?.kind === 'cross' && ref2.crossState === 2 && ref2.leadT <= 0;
+        const routeDepth = inStreet ? 99 : rl?.kind === 'line' || rl?.kind === 'cross' ? roadDepth(p.bx, p.bz) : -9; // curb slots near junctions sit on a disc's rim
+        const inRoadNow = p.mode !== 'fixed' && depthNow > Math.max(0.3, routeDepth + 0.25);
+        const knocked = p.react === 'tumble' || p.react === 'down' || p.react === 'getup'; // hit and flung: not a choice
+        if (inRoadNow && !knocked && !wasRoad.get(p.id) && !resetFrame && pl.speed > 1) {
+          const hx = Math.sin(pl.heading), hz = Math.cos(pl.heading);
+          const ahead = (p.x - pl.x) * hx + (p.z - pl.z) * hz;
+          const lat = Math.abs((p.x - pl.x) * hz - (p.z - pl.z) * hx);
+          if (ahead > 0 && lat < 6 && ahead / pl.speed < PLAYER_GAP_CHECK) {
+            darts++;
+            const k = `${p.mode}/${p.react}/${l?.kind ?? '-'}${l?.kind === 'cross' && l.jay ? '/jay' : ''}${curbLeft > 0 ? '/curbRun' : ''}`;
+            if (process.env.DEBUG) console.log('DART', k, 'depth', depthNow.toFixed(2), 'ahead', ahead.toFixed(1), 'lat', lat.toFixed(1), 'off', p.off.toFixed(2), 'ox', p.ox.toFixed(2), p.oz.toFixed(2), 'rt', p.rt.toFixed(2), 'from', p.fromX.toFixed(2), p.fromZ.toFixed(2), 'to', p.toX.toFixed(2), p.toZ.toFixed(2), 'toDepth', roadDepth(p.bx + p.toX, p.bz + p.toZ).toFixed(2), 'baseDepth', roadDepth(p.bx, p.bz).toFixed(2), 'kid', p.kid, p.leader);
+            dartWhy.set(k, (dartWhy.get(k) ?? 0) + 1);
+          }
+        }
+        wasRoad.set(p.id, inRoadNow);
       }
       maxActive = Math.max(maxActive, act);
       maxPool = Math.max(maxPool, poolN);
@@ -434,6 +477,7 @@ export async function run() {
   console.log(`crossings ${st.crossings} (${per(st.crossings)}/min), jaywalks ${st.jaywalks}, AI-car conflicts while crossing ${m.conflicts}; claims avg ${(m.claims / m.frames).toFixed(2)}/frame; car holds at crossings ${holds.length}, p95 ${([...holds].sort((a, b) => a - b)[Math.floor(holds.length * 0.95)] ?? 0).toFixed(1)}s, over 8 s ${holds.filter((h) => h > 8).length}, longest ${maxHeld.toFixed(1)}s`);
   console.log(`reactions: looks ${st.looks}, dodges ${st.dodges}, scatters ${st.scatters}, bumps ${st.bumps}, hits ${st.hits}, near misses ${st.nearMisses}; events pedHit ${events.pedHit} nearMiss ${events.nearMiss}; barks ${barks}`);
   console.log(`S7: max active ${maxActive} (renderer capacity ${capacity}), max pool-counted ${maxPool} (pool ${Math.ceil(PEDS * 1.4)}); zones ${crowds.length}, avg zone peds ${(zoneSum / m.frames).toFixed(1)} (frames off open ground ${zoneClosed}), avg esnaf at doors ${(esnafSum / m.frames).toFixed(2)} (doors ${shopDoors.length}); crossings started ${stepOuts}, in the player's path within ${PLAYER_GAP_CHECK}s ${stepOutsAhead}; topic barks ${JSON.stringify(Object.fromEntries(topics))}`);
+  console.log(`DART-OUTS into the road in front of the player (within ${PLAYER_GAP_CHECK}s, 6 m of its line): ${darts} ${JSON.stringify(Object.fromEntries(dartWhy))}`);
   if (process.env.DEBUG) console.log([...why].sort((a, b) => b[1] - a[1]).slice(0, 14));
   console.log(`CPU pedBrain.update avg ${(m.cpu / m.frames).toFixed(3)} ms, p99 ${[...times].sort((a, b) => a - b)[Math.floor(times.length * 0.99)].toFixed(3)} ms, max ${m.cpuMax.toFixed(2)} ms (GC / host noise), frames over 2 ms: ${m.slow} of ${m.frames}`);
 }

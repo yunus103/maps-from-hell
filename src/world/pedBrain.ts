@@ -22,7 +22,8 @@ const SPAWN_EVERY = 0.04;
 const AHEAD_MIN_SPEED = 4; // m/s: above this, spawns favour the way the player is heading
 const STUCK_T = 18;
 const SIDEWALK_MAX = 2.25; // m from the curb: facades beyond
-const ROAD_MAX = 2.2; // m a dodge may carry someone into the street
+const ROAD_MAX = 2.2; // m a dodge may carry someone already out on a crossing further into the street
+const ROAD_OK = 0.1; // m a reaction target may lie past the curb line (the kerb itself, not the street)
 const LAT_RATE = 0.8; // m/s sideways on the sidewalk
 const TURN_RATE = 7; // rad/s
 const FADE = 0.22; // s clip crossfade
@@ -1374,6 +1375,7 @@ export function createPedBrain(
 
   // Offset target (x, z) for a reaction, never further than `max` from where the ped stands.
   function reachTo(p: Ped, x: number, z: number, max: number) {
+    [x, z] = offRoad(p, x, z);
     const dx = x - p.x, dz = z - p.z;
     const d = hyp(dx, dz);
     const k = d > max ? max / d : 1;
@@ -1389,25 +1391,64 @@ export function createPedBrain(
     p.fromZ = p.oz;
   }
 
+  // How far (x, z) lies inside a carriageway or junction box (m, > 0 = in the road).
+  function roadDepth(x: number, z: number) {
+    const pos = graph.locate(x, z);
+    if (pos.kind === 'node') {
+      const nd = graph.nodes[pos.node];
+      return nd.radius - hyp(x - nd.x, z - nd.z);
+    }
+    if (pos.kind !== 'edge') return -9;
+    return edges[pos.edge].width / 2 - Math.abs(nav.project(pos.edge, x, z).lat);
+  }
+  // A straight move that stays on the kerb all the way (round a corner the chord cuts across the junction).
+  function kerbPath(ax: number, az: number, bx: number, bz: number) {
+    for (let k = 1; k <= 4; k++) if (roadDepth(ax + ((bx - ax) * k) / 4, az + ((bz - az) * k) / 4) > ROAD_OK) return false;
+    return true;
+  }
+  // A reaction target kept off the carriageway: slid back towards where the ped stands until it is on the kerb
+  // (someone already out on a crossing may move within the street).
+  function offRoad(p: Ped, x: number, z: number): [number, number] {
+    if ((crossingLeg(p) && p.leadT <= 0) || roadDepth(x, z) <= ROAD_OK) return [x, z];
+    for (let k = 1; k <= 6; k++) {
+      const u = 1 - k / 6;
+      const tx = p.x + (x - p.x) * u, tz = p.z + (z - p.z) * u;
+      if (roadDepth(tx, tz) <= ROAD_OK) return [tx, tz];
+    }
+    return [p.x, p.z];
+  }
   // Escape from the line the car drives along: perpendicular, to whichever side clears it best (staying legal).
+  // Only someone already out on a crossing may escape within the street; everyone else stays off the carriageway:
+  // jumping into the road in front of the player was the dumbest thing they did.
   function escape(p: Ped, cx: number, cz: number, vx: number, vz: number, halfW: number, need: number): [number, number] {
     const sp = hyp(vx, vz) || 1;
     const hx = vx / sp, hz = vz / sp;
     const perp = (p.x - cx) * hz - (p.z - cz) * hx; // + = right of the car's travel
+    const inStreet = !!crossingLeg(p) && p.leadT <= 0;
     let best: [number, number] = [p.x, p.z];
     let bestScore = -Infinity;
     for (const sg of [Math.sign(perp) || 1, -(Math.sign(perp) || 1)]) {
       const mag = Math.min(LEAP_MAX, Math.max(0.8, halfW + need - perp * sg));
-      const [tx, tz] = clampTarget(p, p.x + hz * sg * mag, p.z - hx * sg * mag);
+      let [tx, tz] = clampTarget(p, p.x + hz * sg * mag, p.z - hx * sg * mag, inStreet ? ROAD_MAX : 0);
+      // the clamp can pull a target sideways along the sidewalk: never leap further than LEAP_MAX
+      const d = hyp(tx - p.x, tz - p.z);
+      if (d > LEAP_MAX) [tx, tz] = [p.x + ((tx - p.x) / d) * LEAP_MAX, p.z + ((tz - p.z) / d) * LEAP_MAX];
+      // the way there too: a leap round a corner cuts across the junction
+      if (!inStreet && !kerbPath(p.x, p.z, tx, tz)) continue;
       const clear = Math.abs((tx - cx) * hz - (tz - cz) * hx) - halfW;
-      const travel = hyp(tx - p.x, tz - p.z);
-      const score = Math.min(clear, need + 0.5) * 3 - travel * 0.4 - (sg === Math.sign(perp) ? 0 : 0.6);
+      const score = Math.min(clear, need + 0.5) * 3 - d * 0.4 - (sg === Math.sign(perp) ? 0 : 0.6);
       if (score > bestScore) [bestScore, best] = [score, [tx, tz]];
     }
-    // the clamp can pull a target sideways along the sidewalk: never leap further than LEAP_MAX
-    const dx = best[0] - p.x, dz = best[1] - p.z;
-    const d = hyp(dx, dz);
-    if (d > LEAP_MAX) return [p.x + (dx / d) * LEAP_MAX, p.z + (dz / d) * LEAP_MAX];
+    // both ways lead into the street (squeezed onto the street edge): back onto the own pavement
+    if (bestScore === -Infinity && !inStreet && p.mode !== 'zone' && p.legs[p.li]?.kind !== 'line') {
+      const o = offAt(p, p.x, p.z);
+      if (o.s >= 0 && o.s <= edges[p.edge].length) {
+        const q = nav.at(p.edge, o.s, nav.lat(p.edge, p.side, Math.min(SIDEWALK_MAX, Math.max(o.off, 0.7))));
+        const [tx, tz] = offRoad(p, q.x, q.z);
+        const d = hyp(tx - p.x, tz - p.z);
+        best = d > LEAP_MAX ? [p.x + ((tx - p.x) / d) * LEAP_MAX, p.z + ((tz - p.z) / d) * LEAP_MAX] : [tx, tz];
+      }
+    }
     return best;
   }
 
@@ -1688,8 +1729,10 @@ export function createPedBrain(
       angles.push(a);
       const r = rr([1.5, 2.5]);
       startReact(p, 'gather', 99);
-      p.toX = p.ox + v.x + Math.sin(a) * r - p.x;
-      p.toZ = p.oz + v.z + Math.cos(a) * r - p.z;
+      // round someone lying in the street, onlookers stay on the kerb
+      const [gx, gz] = offRoad(p, v.x + Math.sin(a) * r, v.z + Math.cos(a) * r);
+      p.toX = p.ox + gx - p.x;
+      p.toZ = p.oz + gz - p.z;
       p.focus = v.id;
       p.focusGen = v.gen;
       p.cue = k === 0 ? 0 : -1;
@@ -1714,8 +1757,9 @@ export function createPedBrain(
     [a, b].forEach((p, k) => {
       const sg = k ? -1 : 1;
       startReact(p, 'argue', dur);
-      p.toX = p.ox + mx + ux * sg * 0.65 - p.x;
-      p.toZ = p.oz + mz + uz * sg * 0.65 - p.z;
+      const [tx, tz] = offRoad(p, mx + ux * sg * 0.65, mz + uz * sg * 0.65);
+      p.toX = p.ox + tx - p.x;
+      p.toZ = p.oz + tz - p.z;
       p.focus = (k ? a : b).id;
       p.role = k;
       p.cue = k ? 1.35 : 0.1; // one after the other
@@ -1919,7 +1963,7 @@ export function createPedBrain(
         const pad = Math.min(0.1, (bestB - bestA) / 2);
         goal = Math.min(Math.max(goal, bestA + pad), bestB - pad);
         // Only room on the street: wait while a car is close, unless we've waited long enough to risk it.
-        if (goal < 0.15 && p.squeezeT < 4 && carNear(p, p.squeezeT > 2 ? 7 : 14)) {
+        if (goal < 0.15 && (playerApproaching(p) || (p.squeezeT < 4 && carNear(p, p.squeezeT > 2 ? 7 : 14)))) {
           goal = Math.max(p.off, 0.15);
           if (nearest < 1) factor = 0;
         }
@@ -1933,6 +1977,14 @@ export function createPedBrain(
     p.offGoal = goal;
     p.off += Math.sign(goal - p.off) * Math.min(lateral, LAT_RATE * dt);
     return factor;
+  }
+  // The player's car heading this way and here within ~4 s: nobody steps off the kerb in front of it, however long they've waited.
+  function playerApproaching(p: Ped) {
+    const sp = hyp(player.vx, player.vz);
+    const dx = p.x - player.x, dz = p.z - player.z;
+    const d = hyp(dx, dz);
+    if (d < 10) return true;
+    return sp > 1 && d < sp * PLAYER_GAP + 8 && dx * player.vx + dz * player.vz > d * sp * 0.3;
   }
   function carNear(p: Ped, r: number) {
     if ((p.x - player.x) ** 2 + (p.z - player.z) ** 2 < r * r) return true;
