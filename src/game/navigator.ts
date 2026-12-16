@@ -112,6 +112,12 @@ const MAX_CLOCK_STEP = 0.25; // s
 const URGENT_DIST = 15;
 const PASSED_PLACE = 6; // m past the destination before "arrive" becomes "U-turn"
 const ETA_MIN_SPEED = 2; // m/s: a crawling car still counts as approaching the junction (voice chatter hold)
+// Call pacing: back-to-back calls on short blocks sounded like a robot reading a list. A call waits NAV_GAP after the
+// last spoken one unless its junction is due within NAV_DUE_ETA (then it is what matters now and goes at once).
+// Closer than NAV_LATE_ETA the car is already turning: the arrow covers it, the voice would only be noise.
+const NAV_GAP = 3.5; // s
+const NAV_DUE_ETA = 3; // s
+const NAV_LATE_ETA = 0.8; // s
 
 interface Cmd {
   pub: NavCommand;
@@ -132,7 +138,8 @@ const NO_VIEW: Omit<NavView, 'mood' | 'dest' | 'car'> = { icon: 'none', distance
 type Dir = 'left' | 'right' | 'straight';
 const isDir = (t: Turn): t is Dir => t !== 'uturn';
 
-export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => number = Math.random): Navigator {
+// held(): voice.ts VoiceHold, a cutscene is playing (optional so headless stubs need not provide it).
+export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boolean }, rand: () => number = Math.random): Navigator {
   let rnd = rand; // Daily Route swaps in a seeded stream
   let mods: ShiftModifiers = BASE_MODIFIERS;
   let level = 0;
@@ -156,6 +163,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
   let door: { real: Place; decoy: Place | null } | null = null;
   let insiderRolled = false;
   let carHeading = 0;
+  let carSpeed = 0;
+  let navAt = -Infinity; // clock the last direction call was handed to the voice
   let enteredFake: { edge: EdgeId; followed: boolean } | null = null;
   const memory = new Map<NodeId, 'right' | 'wrong'>(); // last distrust at a junction: right = dodged a lie
   let premiumT = 0;
@@ -711,17 +720,26 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
     return getLang() === 'tr' ? s.replace('.', ',') : s;
   }
 
+  // A plain "go straight" is filler: the arrow says it. Tells, modifier voices, scripted lines and a straight that
+  // carries the junction memory or the detour excuse are still spoken.
+  const filler = (c: Cmd) => (c.line === 'dir_straight' || c.line.startsWith('md_straight_')) && !c.memLine && !c.pub.detour;
+
   function speakCheck() {
-    if (!cmd || cmd.spoken) return;
+    // A cutscene holds the voice: the call stays unspoken and goes out afterwards if it still applies.
+    if (!cmd || cmd.spoken || voice.held?.()) return;
     const d = cmdDistance();
     // The precise tell is called early so its number (an oddly exact one near the real distance) reads odd.
     const precise = cmd.pub.tell === 'precise' && d !== null;
     if (d !== null && d > mods.callDistance && !precise) return;
+    const eta = d === null ? Infinity : d / Math.max(carSpeed, ETA_MIN_SPEED);
+    const due = eta <= NAV_DUE_ETA;
     if (fakeQuiet > 0 || (quiet > 0 && (d === null || d > URGENT_DIST))) return;
+    if (clock - navAt < NAV_GAP && !due) return;
     cmd.spoken = true;
     // A dead phone says nothing; 'told' still marks the moment for a navigating passenger.
     events.push({ type: 'told', command: cmd.pub });
-    if (mods.phoneDead) return;
+    if (mods.phoneDead || filler(cmd) || (eta < NAV_LATE_ETA && !scripted())) return;
+    navAt = clock;
     const params: Record<string, string | number> = { ...cmd.opts.params };
     if (precise) {
       const said = PRECISE_DIST.reduce((a, b) => (Math.abs(b - d) < Math.abs(a - d) ? b : a));
@@ -963,6 +981,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       carX = car.x;
       carZ = car.z;
       carHeading = car.heading;
+      carSpeed = car.speed;
 
       checkFakeHit(car);
       checkAd(car);
@@ -994,6 +1013,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice, rand: () => num
       if (recalcing) icon = 'recalc';
       else if (c?.locked) icon = 'none';
       else if (c) icon = c.pub.said === 'arrive' ? (c.pub.arriveSide === 'left' ? 'arrive_left' : 'arrive_right') : c.pub.said;
+      // New target while off the streets: no call can be made until the car is back on one. 'none' here left the
+      // phone's arrow box blank (no arrow, no distance) for up to OFF_LOST; it is the route being worked out.
+      else if (offTime > 0) icon = 'recalc';
       // Silent Mode: a junction arrow only shows up close to the junction.
       if (mods.silent && c && c.pub.node >= 0 && icon !== 'recalc') {
         const d = cmdDistance();

@@ -396,8 +396,26 @@ function visitScene(offer: OrderOffer, at: 'pickup' | 'arrival'): CutsceneDef | 
   const r = regularDef(m.regular);
   const v = r.visits[m.visit];
   if (!v || (at === 'pickup') !== (v.template === 'shopfront')) return null;
-  const role = at === 'pickup' ? 'shopkeeper' : 'customer';
-  return { id: `${r.id}_${m.visit + 1}`, template: v.template, cast: { [role]: r.archetype }, beats: [beat(r.speaker, r.label, v.line, role)] };
+  return regularScene(r, m.visit);
+}
+
+function regularScene(r: RegularDef, visit: number): CutsceneDef {
+  const v = r.visits[visit];
+  const role = v.template === 'shopfront' ? 'shopkeeper' : 'customer';
+  return { id: `${r.id}_${visit + 1}`, template: v.template, cast: { [role]: r.archetype }, beats: [beat(r.speaker, r.label, v.line, role)] };
+}
+
+// Dev console (ui/cutscene.ts __cs): every story cutscene by id, e.g. nermin_1, riza_3, teklif_accept, pazarlik_pickup.
+export function devScenes(): Record<string, CutsceneDef> {
+  const out: Record<string, CutsceneDef> = {};
+  for (const r of REGULARS) r.visits.forEach((_, i) => (out[`${r.id}_${i + 1}`] = regularScene(r, i)));
+  for (const id of SPECIAL_ORDER) {
+    for (const at of ['accept', 'pickup', 'arrival'] as const) {
+      const scene = SPECIALS[id][at];
+      if (scene) out[`${id}_${at}`] = { id: `${id}_${at}`, ...scene };
+    }
+  }
+  return out;
 }
 
 function specialScene(offer: OrderOffer, at: 'accept' | 'pickup' | 'arrival'): CutsceneDef | null {

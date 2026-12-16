@@ -130,6 +130,18 @@ interface Request {
   valid: (() => boolean) | null;
   topic: string | null;
   yoldas: boolean;
+  beat: boolean; // a cutscene beat (sayBeat): the only kind that plays while the voice is held
+}
+
+// The cutscene player's side of the voice (ui/cutscene.ts). While held, YOLDAŞ, passengers and calls are shut out:
+// hold(true) cuts the line playing and drops everything queued, and say()/sayText() are ignored until hold(false).
+export interface VoiceHold {
+  hold(on: boolean): void;
+  held(): boolean; // the navigator keeps its call for after the cutscene instead of losing it
+  sayBeat(text: L10n, o: SayTextOptions): void;
+  prefetchBeat(text: L10n, o: SayTextOptions): void; // warms the clip so the subtitle doesn't blink out between beats
+  speaking(): boolean; // a beat is loading or playing (its subtitle may still linger after)
+  paused(): boolean; // the pause menu: the cutscene's own clock stops with the voice
 }
 
 interface Playing {
@@ -155,7 +167,7 @@ interface ClipEntry {
   err: 'fetch' | 'decode' | null;
 }
 
-export function createVoice(): Voice {
+export function createVoice(): Voice & VoiceHold {
   const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
   const picked: Record<Lang, SpeechSynthesisVoice | null> = { en: null, tr: null };
   const ranked: Record<Lang, SpeechSynthesisVoice[]> = { en: [], tr: [] }; // picked first, then the other voices
@@ -164,6 +176,7 @@ export function createVoice(): Voice {
 
   let mods: ShiftModifiers = BASE_MODIFIERS;
   let paused = false;
+  let held = false;
   let unlocked = false;
   let cur: Playing | null = null;
   let pending: Request[] = []; // waiting for the slot, in say() order
@@ -439,7 +452,8 @@ export function createVoice(): Voice {
     const calm = !nav && !crit && !react && (turnEta === null || turnEta > CALM_ETA) && share < TALK_CAP;
     const next = nav ?? crit ?? react ?? (calm ? pending.find((q) => q.tier === 'chatter') : undefined);
     if (!next) return;
-    if (clock - quietSince < GAP && !(noGap && next === nav)) return;
+    // Beats follow each other at the cutscene's own pace (it waits for each to finish).
+    if (clock - quietSince < GAP && !(noGap && next === nav) && !next.beat) return;
     noGap = false;
     pending = pending.filter((q) => q !== next);
     play(next);
@@ -478,6 +492,8 @@ export function createVoice(): Voice {
       (free ? (speaker?.pitch ?? PITCH) : req.opts.hesitant ? HES_PITCH : PITCH) + (yoldas && yoldasMale[lang] ? PITCH_UP - PITCH : 0);
     // Free text may come from a slow speaker (the grandpa): its safety-net finish scales with the rate.
     const spoken = free ? Math.max(SUB_MAX - SUB_TAIL, (readTime * RATE) / rate + 1) : SUB_MAX - SUB_TAIL;
+    // Subtitle only: a cutscene beat stays up as long as it takes to read, however long (lines in play are capped).
+    const silent = (read: number) => (req.beat ? read + 0.5 : Math.min(SUB_MAX - SUB_TAIL, read));
     const p: Playing = {
       sub: {
         text: muted ? emoji : text,
@@ -488,7 +504,7 @@ export function createVoice(): Voice {
       done: false,
       doneAge: 0,
       // A clip's age only runs once it starts (startClip sets the real finish); a fallback to speech resets it.
-      estimate: clip ? clip.dur + 0.5 : voice ? spoken : Math.min(SUB_MAX - SUB_TAIL, readTime),
+      estimate: clip ? clip.dur + 0.5 : voice ? spoken : silent(readTime),
       readTime,
       req,
       token,
@@ -515,7 +531,7 @@ export function createVoice(): Voice {
       p.loadWait = -1;
       p.audible = !!(v && synth);
       p.readTime = Math.max(1, text.length / READ_CHARS_PER_S);
-      p.estimate = p.age + (p.audible ? spoken : Math.min(SUB_MAX - SUB_TAIL, p.readTime));
+      p.estimate = p.age + (p.audible ? spoken : silent(p.readTime));
       if (!v || !synth) return;
       const u = new SpeechSynthesisUtterance(text);
       u.voice = v;
@@ -573,7 +589,7 @@ export function createVoice(): Voice {
     const critical = CRITICAL.has(id) || MUST_HEAR.test(id);
     return {
       id, free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
-      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(id), yoldas: true,
+      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(id), yoldas: true, beat: false,
     };
   }
 
@@ -581,22 +597,27 @@ export function createVoice(): Voice {
     submit(request(id, opts));
   }
 
-  // Same slot and rules as say(). The Beta Voice language flip only applies to YOLDAŞ.
-  function sayText(text: L10n, o: SayTextOptions = {}) {
+  function textRequest(text: L10n, o: SayTextOptions, beat: boolean): Request {
     const s = o.speaker;
     const yoldas = !s || s.kind === 'yoldas';
     const lang = yoldas ? betaFlip(s?.lang ?? getLang()) : (s.lang ?? getLang());
     const opts: SayOptions = { priority: o.priority, params: o.params };
-    const critical = !!o.critical;
-    submit({
+    const critical = beat || !!o.critical;
+    return {
       id: null, free: { text, o }, opts, critical, tier: tierOf(o.priority, critical), ttl: o.ttl ?? 0, lang,
-      wait: 0, seq: seq++, valid: o.valid ?? null, topic: o.topic ?? null, yoldas,
-    });
+      wait: 0, seq: seq++, valid: o.valid ?? null, topic: o.topic ?? null, yoldas, beat,
+    };
+  }
+
+  // Same slot and rules as say(). The Beta Voice language flip only applies to YOLDAŞ.
+  function sayText(text: L10n, o: SayTextOptions = {}) {
+    submit(textRequest(text, o, false));
   }
 
   // Nothing plays from here: update() picks the next line, after this frame's events (a delivery's new target
   // has already made the old commands invalid by then).
   function submit(req: Request) {
+    if (held !== req.beat) return;
     if (paused && req.tier !== 'nav' && !req.critical) return;
     if (req.tier === 'nav') pending = pending.filter((q) => q.tier !== 'nav'); // only the latest command counts
     if (req.tier === 'react' && req.topic) {
@@ -662,14 +683,43 @@ export function createVoice(): Voice {
       cur = null;
       pending = pending.filter((q) => q.critical && q.tier !== 'nav');
     },
+    // Leaving the shift also ends a hold: the cutscene player sees held() go false and stops.
     stop() {
       if (cur && !cur.done) cut(cur);
       cur = null;
       pending = [];
       pendingNav = null;
+      held = false;
     },
+    hold(on) {
+      if (on) {
+        if (cur && !cur.done) cut(cur);
+        cur = null;
+        pending = [];
+        pendingNav = null;
+      } else {
+        // A skipped beat stops mid-word; a finished one keeps its subtitle for the usual tail.
+        if (cur?.req.beat && !cur.done) cut(cur);
+        pending = pending.filter((q) => !q.beat);
+      }
+      held = on;
+    },
+    held: () => held,
+    sayBeat(text, o) {
+      submit(textRequest(text, o, true));
+    },
+    prefetchBeat(text, o) {
+      const req = textRequest(text, o, true);
+      const s = o.speaker;
+      const c = clipFor(speakerKey(req, !s || s.kind === 'yoldas', s), req.lang, fill(text[req.lang], o.params, req.lang));
+      if (c && unlocked) clipBuffer(c.url);
+      else if (c) fetchBytes(c.url);
+    },
+    speaking: () => !!cur && cur.req.beat && !cur.done,
+    paused: () => paused,
     update(dt) {
-      setMusicDuck(!paused && !!cur && !cur.done && cur.audible);
+      // A cutscene keeps the music down between its beats too.
+      setMusicDuck(!paused && (held || (!!cur && !cur.done && cur.audible)));
       if (paused) return;
       clock += dt;
       for (const q of pending) q.wait += dt;

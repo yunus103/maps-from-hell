@@ -2,23 +2,41 @@ import * as THREE from 'three';
 import './cutscene.css';
 import { createPedCrowd, pickLook, type PedPose } from '../world/pedRig';
 import type { Archetype } from '../world/pedCast';
-import { anchorById } from '../world/tiles/anchors';
+import { anchorById, anchorsNear } from '../world/tiles/anchors';
 import type { Vec3 } from '../world/tiles/anchorTypes';
 import type { CutsceneRequest } from '../game/missions/contract';
+import { devScenes } from '../game/missions/stories';
 import type { L10n, Voice } from '../game/types';
+import type { VoiceHold } from '../game/voice';
 import { tx } from '../game/lang';
 import { asArchetype, speakerFor } from '../fx/doorFigure';
 
 // Code-driven cutscenes (S6, reused by the S8 FTUE): letterbox, a held shot from the anchor's camera mark, street-cast
 // figures on the character marks and the beats spoken one after another. Skippable; the shift's clocks wait for onDone.
+// The voice is held for the whole scene (VoiceHold): YOLDAŞ's calls and chatter neither cut a beat nor queue behind it.
 
-const BLEND = 0.4; // s, chase cam → shot and back
-const MAX_SECONDS = 6;
-const READ_RATE = 14; // chars/s: a beat whose line never reports its end lasts this long (+ BEAT_PAD)
+const BLEND = 0.6; // s, chase cam → a nearby shot and back
+// A shot farther than this from the chase camera is reached by a dip to black instead: a blend would sweep the
+// camera through the buildings in between.
+const CUT_DIST = 12; // m
+const DIP_OUT = 0.22; // s to black
+const DIP_IN = 0.32; // s from black
+const LEAD_IN = 0.15; // s of the settled shot before the first beat
+const BEAT_GAP = 0.35; // s between one beat's last word and the next beat
+const END_HOLD = 0.7; // s on the shot after the last beat, its subtitle still up
+const MIN_SECONDS = 6; // safety cap floor (scene.maxSeconds raises it)
+// Safety cap ceiling: shift.ts CUTSCENE_TIMEOUT (12 s) resumes the shift on its own, and with it the voice's lines.
+const MAX_SECONDS = 11.5;
+const READ_RATE = 14; // chars/s: estimate of a beat's length (safety cap; a beat that never got the voice)
 const BEAT_PAD = 1.2; // s
-const BEAT_GAP = 0.25; // s between beats
-const UNSTARTED = 3; // s: a line still queued after this runs on the clock alone
-const SKIP_GRACE = 0.3; // s: the key that triggered the scene must not skip it
+const UNSTARTED = 3; // s: a beat the voice never started runs on the clock alone after this
+const SKIP_GRACE = 0.6; // s: the key or tap that triggered the scene (or a thumb on the gas) must not skip it
+// A slow push-in over the held shot, so a 10 s line is not a still frame.
+const PUSH = 0.7; // m toward the look point
+const PUSH_FOV = 0.06; // share of the fov narrowed
+const PUSH_TIME = 10; // s
+const STOP_DECEL = 6; // m/s²: braking estimate for where the car comes to rest (shot beside the car); low = short of it
+const STOP_MAX = 25; // m
 const MAX_CAST = 4;
 const BASKET_DROP = 2.5; // s from the balcony rail to the sidewalk
 const SIDE_STEP = 1; // m between figures that share a door
@@ -39,7 +57,9 @@ export interface CutscenePlayer {
   update(dt: number, car: THREE.Object3D): void; // after the chase camera
 }
 
-export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.PerspectiveCamera, voice: Voice, root: HTMLElement): CutscenePlayer {
+export function createCutscenePlayer(
+  scene: THREE.Scene, camera: THREE.PerspectiveCamera, voice: Voice & VoiceHold, root: HTMLElement,
+): CutscenePlayer {
   const crowd = createPedCrowd(scene, MAX_CAST, true);
   const actors: Actor[] = Array.from({ length: MAX_CAST }, () => ({
     role: '', mix: 0,
@@ -62,25 +82,38 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
   const hint = document.createElement('div');
   hint.className = 'cs-skip';
   bars.append(hint);
-  root.append(bars);
+  const fadeEl = document.createElement('div');
+  fadeEl.className = 'cs-fade';
+  root.append(bars, fadeEl);
+  let fadeShown = 0;
+  function fade(v: number) {
+    const q = Math.round(Math.min(Math.max(v, 0), 1) * 50) / 50;
+    if (q === fadeShown) return;
+    fadeShown = q;
+    fadeEl.style.opacity = String(q);
+  }
 
   let phase: Phase = 'idle';
   let req: CutsceneRequest | null = null;
   let done: (() => void) | null = null;
-  let t = 0; // s since play (in, hold) or since the blend back started (out)
-  let maxT = MAX_SECONDS;
-  let carShot: 'incar' | 'near' | null = null; // shots that follow the car instead of a fixed mark
+  let t = 0; // s since play (in, hold) or since the way back started (out)
+  let maxT = MIN_SECONDS;
+  let dip = false; // reach the shot through black (far from the chase camera)
+  let inLen = BLEND; // s until the shot is settled
+  let outDip: boolean | null = null; // decided on the first frame back, once the chase camera has a pose
+  let incar = false; // the shot follows the car instead of a fixed mark
   const shot: Shot = { p: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50 };
   const shotQ = new THREE.Quaternion();
+  const camP = new THREE.Vector3();
   const fromP = new THREE.Vector3();
   const fromQ = new THREE.Quaternion();
   let fromFov = 50;
   const m4 = new THREE.Matrix4();
   const fwd = new THREE.Vector3();
+  let prevX = 0, prevZ = 0, carSpeed = 0; // m/s, from frame to frame (where the car will come to rest)
 
   let beat = -1;
   let beatT = 0;
-  let beatStarted = false;
   let beatSeen = false;
   let gap = 0;
   let talker = -1;
@@ -112,29 +145,25 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
   }
 
   // right of a heading (0 = +Z) is (-cos h, sin h); forward is (sin h, cos h)
+  // In-car (phone calls): a front three-quarter from the road side, the driver's side, with the car filling the frame.
   function setCarShot(car: THREE.Object3D) {
     const c = carFrame(car);
     const rx = -c.fz, rz = c.fx;
-    if (carShot === 'incar') {
-      shot.p.set(c.x + rx * 0.5 - c.fx * 3.4, c.y + 1.9, c.z + rz * 0.5 - c.fz * 3.4);
-      shot.look.set(c.x + c.fx * 10, c.y + 1.2, c.z + c.fz * 10);
-      shot.fov = 55;
-    } else {
-      shot.p.set(c.x + rx * 5 + c.fx * 3, c.y + 2, c.z + rz * 5 + c.fz * 3);
-      shot.look.set(c.x + rx * 1.5, c.y + 1, c.z + rz * 1.5);
-      shot.fov = 45;
-    }
+    shot.p.set(c.x - rx * 3.2 + c.fx * 2.8, c.y + 1.4, c.z - rz * 3.2 + c.fz * 2.8);
+    shot.look.set(c.x - rx * 0.3 + c.fx * 0.2, c.y + 0.9, c.z - rz * 0.3 + c.fz * 0.2);
+    shot.fov = 40;
   }
 
   function stage(car: THREE.Object3D) {
     const s = req!.scene;
     cast = 0;
-    carShot = null;
+    incar = false;
     basket.visible = false;
     const id = req!.doorAnchor ?? s.anchor;
     const a = s.template === 'incar' || !id ? undefined : anchorById(id);
     if (s.template === 'incar') {
-      carShot = 'incar';
+      incar = true;
+      setCarShot(car);
       return;
     }
     if (a?.type === 'cutscene') {
@@ -179,40 +208,46 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
       });
       return;
     }
-    // No anchor: a shot beside the car, the cast on the sidewalk next to it.
-    carShot = 'near';
+    // No anchor: the cast on the sidewalk where the car will come to rest, filmed from the road ahead of it, so the
+    // car rolls into the frame and the figures are seen from the front (not from behind, out of the facade).
     const c = carFrame(car);
+    const rx = -c.fz, rz = c.fx;
+    const stop = Math.min((carSpeed * carSpeed) / (2 * STOP_DECEL), STOP_MAX);
+    const sx = c.x + c.fx * stop, sz = c.z + c.fz * stop;
+    const faceX = sx + c.fx * 3, faceZ = sz + c.fz * 3; // between the car and the camera
     roles().forEach((role, i) => {
-      const x = c.x - c.fz * 2.5 + c.fx * (1 - i * SIDE_STEP), z = c.z + c.fx * 2.5 + c.fz * (1 - i * SIDE_STEP);
-      addActor(role, x, c.y - 0.4, z, Math.atan2(c.x - x, c.z - z));
+      const x = sx + rx * 2.5 + c.fx * (1 - i * SIDE_STEP), z = sz + rz * 2.5 + c.fz * (1 - i * SIDE_STEP);
+      addActor(role, x, c.y - 0.4, z, Math.atan2(faceX - x, faceZ - z));
     });
+    shot.p.set(sx - rx * 0.5 + c.fx * 7, c.y + 1.6, sz - rz * 0.5 + c.fz * 7);
+    shot.look.set(sx + rx * 1.8 + c.fx * 0.5, c.y + 1, sz + rz * 1.8 + c.fz * 0.5);
+    shot.fov = 42;
   }
 
   function startBeat(i: number) {
     beat = i;
     beatT = 0;
-    beatStarted = beatSeen = false;
+    beatSeen = false;
     const b = req!.scene.beats[i];
     const named = b.role ? actors.slice(0, cast).findIndex((a) => a.role === b.role) : -1;
     talker = b.speaker === 'yoldas' ? -1 : named >= 0 ? named : actors.slice(0, cast).findIndex((a) => a.role !== 'courier');
-    voice.sayText(b.line, { speaker: speakerFor(b.speaker, b.label), critical: true, onPlay: () => (beatStarted = true) });
+    voice.sayBeat(b.line, { speaker: speakerFor(b.speaker, b.label) });
   }
 
-  // The beat's line has finished (or would have, read at READ_RATE).
+  // The beat's line has been said (its subtitle may linger; the next beat replaces it).
   function beatOver(): boolean {
-    const b = req!.scene.beats[beat];
-    const text = tx(b.line);
-    if (beatT > text.length / READ_RATE + BEAT_PAD + (beatStarted ? 0 : UNSTARTED)) return true;
-    if (!beatStarted) return false;
-    const cur = voice.current();
-    if (cur) beatSeen = true;
-    return beatSeen && !cur;
+    if (voice.speaking()) {
+      beatSeen = true;
+      return false;
+    }
+    if (beatSeen) return true;
+    return beatT > tx(req!.scene.beats[beat].line).length / READ_RATE + BEAT_PAD + UNSTARTED;
   }
 
-  function finish(cut: boolean) {
-    if (cut) voice.flush();
+  function finish() {
     phase = 'out';
     t = 0;
+    outDip = null;
     fromP.copy(camera.position);
     fromQ.copy(camera.quaternion);
     fromFov = camera.fov;
@@ -220,6 +255,9 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
     crowd.draw(poses, 0);
     basket.visible = false;
     bars.classList.remove('on');
+    root.classList.remove('cs-on');
+    // Before onDone: the shift's resume lines (re_picked_up…) must get through.
+    voice.hold(false);
     const cb = done;
     done = null;
     req = null;
@@ -227,7 +265,7 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
   }
 
   function skip() {
-    if ((phase === 'in' || phase === 'hold') && t > SKIP_GRACE) finish(true);
+    if ((phase === 'in' || phase === 'hold') && t > SKIP_GRACE && !voice.paused()) finish();
   }
   addEventListener('keydown', (e) => {
     if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) skip();
@@ -236,12 +274,26 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
 
   const ease = (x: number) => x * x * (3 - 2 * x);
 
-  return {
+  // Safety cap: the beats read at READ_RATE, plus the way in, the gaps and the end hold.
+  function capFor(r: CutsceneRequest): number {
+    const beats = r.scene.beats;
+    const read = beats.reduce((s, b) => s + tx(b.line).length / READ_RATE + BEAT_PAD, 0);
+    const est = DIP_OUT + DIP_IN + LEAD_IN + read + Math.max(beats.length - 1, 0) * BEAT_GAP + END_HOLD;
+    return Math.min(MAX_SECONDS, Math.max(r.scene.maxSeconds ?? MIN_SECONDS, est));
+  }
+
+  function pose(p: THREE.Vector3, q: THREE.Quaternion, fov: number) {
+    camera.position.copy(p);
+    camera.quaternion.copy(q);
+    camera.fov = fov;
+  }
+
+  const player: CutscenePlayer = {
     play(r, onDone) {
-      if (phase === 'in' || phase === 'hold') finish(true);
+      if (phase === 'in' || phase === 'hold') finish();
       req = r;
       done = onDone;
-      maxT = r.scene.maxSeconds ?? MAX_SECONDS;
+      maxT = capFor(r);
       fromP.copy(camera.position);
       fromQ.copy(camera.quaternion);
       fromFov = camera.fov;
@@ -250,62 +302,99 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
       gap = 0;
       beat = -1;
       talker = -1;
-      voice.flush();
+      // Stops YOLDAŞ mid-word and drops her queue; nothing but the beats plays until finish().
+      voice.hold(true);
+      for (const b of r.scene.beats) voice.prefetchBeat(b.line, { speaker: speakerFor(b.speaker, b.label) });
       hint.textContent = tx(SKIP);
+      fade(0); // a scene right after another one's dip back
       bars.classList.add('on');
+      root.classList.add('cs-on');
       pendingStage = true;
     },
     ownsCamera: () => phase === 'in' || phase === 'hold',
     active: () => phase === 'in' || phase === 'hold',
     update(dt, car) {
+      if (dt > 0) carSpeed = Math.hypot(car.position.x - prevX, car.position.z - prevZ) / dt;
+      prevX = car.position.x;
+      prevZ = car.position.z;
       if (phase === 'idle') return;
+      // Pause menu (or a garage stop): the scene waits with the voice; the camera keeps its pose.
+      if (voice.paused()) return;
+      // The shift was left (voice.stop() ends the hold): drop the scene; the way back starts next frame.
+      if (phase !== 'out' && !voice.held()) return finish();
       t += dt;
       if (phase === 'out') {
-        // the chase camera has written this frame's pose: ease from the held shot back to it
-        const w = ease(Math.min(t / BLEND, 1));
-        camera.position.lerpVectors(fromP, camera.position, w);
-        camera.quaternion.slerpQuaternions(fromQ, camera.quaternion, w);
-        camera.fov = fromFov + (camera.fov - fromFov) * w;
+        // the chase camera has written this frame's pose: go from the held shot back to it
+        outDip ??= fromP.distanceTo(camera.position) > CUT_DIST;
+        if (outDip) {
+          if (t < DIP_OUT) pose(fromP, fromQ, fromFov);
+          fade(t < DIP_OUT ? t / DIP_OUT : 1 - (t - DIP_OUT) / DIP_IN);
+        } else {
+          const w = ease(Math.min(t / BLEND, 1));
+          camera.position.lerpVectors(fromP, camera.position, w);
+          camera.quaternion.slerpQuaternions(fromQ, camera.quaternion, w);
+          camera.fov = fromFov + (camera.fov - fromFov) * w;
+        }
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
-        if (t >= BLEND) phase = 'idle';
+        if (t >= (outDip ? DIP_OUT + DIP_IN : BLEND)) {
+          phase = 'idle';
+          fade(0);
+        }
         return;
       }
       if (pendingStage) {
         pendingStage = false;
         stage(car);
+        dip = fromP.distanceTo(shot.p) > CUT_DIST;
+        inLen = dip ? DIP_OUT + DIP_IN : BLEND;
       }
-      if (carShot) setCarShot(car);
-      m4.lookAt(shot.p, shot.look, UP);
+      if (incar) setCarShot(car);
+      const k = ease(Math.min(Math.max(t - inLen, 0) / PUSH_TIME, 1));
+      camP.subVectors(shot.look, shot.p).normalize().multiplyScalar(PUSH * k).add(shot.p);
+      const fov = shot.fov * (1 - PUSH_FOV * k);
+      m4.lookAt(camP, shot.look, UP);
       shotQ.setFromRotationMatrix(m4);
-      const w = phase === 'in' ? ease(Math.min(t / BLEND, 1)) : 1;
-      camera.position.lerpVectors(fromP, shot.p, w);
-      camera.quaternion.slerpQuaternions(fromQ, shotQ, w);
-      camera.fov = fromFov + (shot.fov - fromFov) * w;
+      if (dip) {
+        // hold the last chase frame while it goes black, cut, then come up on the shot
+        if (t < DIP_OUT) pose(fromP, fromQ, fromFov);
+        else pose(camP, shotQ, fov);
+        fade(t < DIP_OUT ? t / DIP_OUT : 1 - (t - DIP_OUT) / DIP_IN);
+      } else {
+        const w = ease(Math.min(t / BLEND, 1));
+        camera.position.lerpVectors(fromP, camP, w);
+        camera.quaternion.slerpQuaternions(fromQ, shotQ, w);
+        camera.fov = fromFov + (fov - fromFov) * w;
+      }
       camera.updateProjectionMatrix();
       camera.updateMatrixWorld();
-      if (phase === 'in' && t >= BLEND) phase = 'hold';
+      if (phase === 'in' && t >= inLen) {
+        phase = 'hold';
+        fade(0);
+      }
 
       const beats = req!.scene.beats;
-      if (beat < 0) startBeat(0);
-      else if (gap > 0) {
+      if (beat < 0) {
+        if (t >= inLen + LEAD_IN) startBeat(0);
+      } else if (gap > 0) {
         gap -= dt;
         if (gap <= 0) {
           if (beat + 1 < beats.length) startBeat(beat + 1);
-          else return finish(false);
+          else return finish();
         }
       } else {
         beatT += dt;
         if (beatOver()) {
           talker = -1;
-          gap = BEAT_GAP;
+          gap = beat + 1 < beats.length ? BEAT_GAP : END_HOLD;
         }
       }
-      if (t >= maxT) return finish(true);
+      if (t >= maxT) return finish();
 
       if (basket.visible) {
-        const k = ease(Math.min(t / BASKET_DROP, 1));
-        const y = basketTop + (basketBottom - basketTop) * k;
+        // the basket starts down once the shot is up
+        const kb = ease(Math.min(Math.max(t - inLen, 0) / BASKET_DROP, 1));
+        const y = basketTop + (basketBottom - basketTop) * kb;
         box.position.y = y - basket.position.y;
         const knot = y + 0.14; // the box's top
         rope.scale.y = Math.max(basketTop - knot, 0.01);
@@ -321,4 +410,26 @@ export function createCutscenePlayer(scene: THREE.Scene, camera: THREE.Perspecti
       crowd.draw(poses, cast, camera.position.x, camera.position.z);
     },
   };
+
+  // Dev console: __cs.list() names every story scene; __cs.play('teklif_arrival') plays one where the car is.
+  // Door, balcony and shop-front scenes use the nearest fitting anchor (or anchorId), else the shot beside the car.
+  if (import.meta.env.DEV) {
+    const api = {
+      list: () => Object.keys(devScenes()),
+      play(id: string, anchorId?: string) {
+        const s = devScenes()[id];
+        if (!s) return `unknown scene; __cs.list() has them`;
+        const type = s.template === 'shopfront' ? 'pickup' : 'door';
+        const near = s.template === 'door' || s.template === 'balcony' || s.template === 'shopfront'
+          ? anchorsNear(camera.position.x, camera.position.z, 2000, type).find((a) => s.template !== 'balcony' || (a.type === 'door' && a.balcony))
+          : undefined;
+        const doorAnchor = anchorId ?? near?.id;
+        player.play(doorAnchor ? { scene: s, doorAnchor } : { scene: s }, () => console.info('[cs] done', id));
+        return doorAnchor ?? s.anchor ?? null;
+      },
+    };
+    (window as unknown as { __cs: typeof api }).__cs = api;
+  }
+
+  return player;
 }
