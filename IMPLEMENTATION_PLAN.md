@@ -60,7 +60,7 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
 - Dec 15 2026: **S3b (Beşiktaş second pass) merged and accepted by the owner as good enough to move on** ("don't overdo it, I want to finish the game"). Beşiktaş is now the default map (`?map=old` loads the original city). S3b delivered: OSM-traced layout (124 streets, 120 named), a map-wide street sign system (`src/world/streetSigns.ts`, reusable for later districts), a min-width rule enforced in the export, landmarks at their real spots, a solid kartal, and the stadium and mosque from Tripo with real photos (120 credits). Known rough spots, left open on purpose: the stadium looks grey and lumpy from the road (photos show a white membrane roof), a large empty plaza around the stadium and clock tower, the YOLDAŞ arrow box was blank in one screenshot, bare shore-corner walls, flat Akaretler roofs. **Wave 2 is next, but only on the owner's go, from a fresh orchestrator session, split into sub-sessions the same way.** The order and mission list gets redone in S6 on top of the Beşiktaş anchors.
 - Dec 15–16 2026: **Wave 2 merged** (S5 cards 6c92026, S4 vehicles 89ac340, S6 missions 84479f1, S7 NPCs 8e322a8). Wave 2.5 fixes merged: NPCs never dart into the road and crowds are halved (d294b97), ESP holds the road (eb7a930), S7 barks and S5 lines voiced on the new ElevenLabs account (9c9a003). Vehicles were redone twice: the scripted v2 (b2d827b) was rejected, and **v3** (6551b38) rebuilt all eight from Flow multiview concept sheets plus Tripo H3.5 HD with minimal Blender processing (`assets/raw/vehicles/remake/finish_min.py`). The owner is lukewarm on v3 but vehicles are **closed for the demo**. A dev vehicle viewer is at `?viewer` (d9fef85).
 - Owner calls (Dec 16): **goal is ship a demo, measure, shelve if it doesn't land**; tips/economy stay generous; cosmetic flaws are dropped. Vercel deploys `main` on push (dashboard git integration). **Main is not pushed yet** (16 commits ahead as of 6551b38).
-- **Demo blockers before push:**
+- **Demo blockers before push (8):**
   1. The sea-edge railings have no collision.
   2. The slope in front of the stadium is hollow.
   3. YOLDAŞ keeps talking through cutscenes and reads stale nav lines afterwards.
@@ -68,6 +68,7 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
   5. The chase camera pulls too far back at speed.
   6. The EV engine sound shifts gears.
   7. NPC barks are too quiet.
+  8. **Mobile is unplayable (friend's report on a phone, Dec 15):** the game fills only half the screen, and in fullscreen the image breaks. This is likely canvas resize/DPR on fullscreen or orientation change. It was reported after the last push, so it is still live. Check on a real phone or with mobile emulation (resize + fullscreen + rotate).
 
   Also pending: the owner revises some YOLDAŞ lines in `assets/raw/voice/revision/yoldas_lines.md`, then only the changed lines are voiced. ~10 `{param}` lines still fall back to browser TTS.
 - Later (after the demo): smarter YOLDAŞ nav lines (merge close turns), a Forza-style free-look camera, a final UI pass (3D garage, live cosmetic preview), and v3 vehicle known flaws (wheel radius 2–5 cm larger, van taller than its physics box, headlights not self-lit). Wave 3 (S8 FTUE onward) is decided after the demo metrics.

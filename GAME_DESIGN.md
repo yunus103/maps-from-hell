@@ -46,6 +46,11 @@
 | D34 | Drift stays an extra: bonus points, penalised on fragile packages, tied into builds through cards. Softens D4 | ✅ Decided |
 | D35 | Language: Turkish fully voiced; English keeps text translation + TTS as today, no English voice-over. Refines D7 | ✅ Decided |
 | D36 | Story (§6) comes after the demo | ✅ Decided |
+| D37 | Demo vehicle set: sedan, moto, minivan, panel van, taxi, hot hatch, electric SUV, muscle. Taxi replaces pat-pat. Handling is easy and fun on every vehicle, with ESP holding the road. Vehicle-specific jobs give a reason to buy (see §10) | ✅ Decided (Dec 15–16 2026); refines D31 |
+| D38 | Economy stays **generous**: money should flow, never feel strict | ✅ Decided (Dec 16 2026) |
+| D39 | NPCs in moderation: few, placed crowds, never running into the road. "We're not making GTA" (see §5.4) | ✅ Decided (Dec 16 2026) |
+| D40 | **Ship the demo first, measure, and shelve the game if it doesn't land.** Cosmetic flaws are listed, not polished. The demo goes live by pushing `main` (Vercel) | ✅ Decided (Dec 16 2026) |
+| D41 | After the demo: a Forza-style free-look mouse camera around the car, a final UI pass (garage with live 3D cars, cosmetics previewed on the car before buying), smarter YOLDAŞ nav lines | 🟡 Later |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -358,6 +363,8 @@ Progress is never lost. Story deliveries have their own conditions and can be re
 
 All mission content is data, so the partner can add it without code. Full lists (orders, twists, regulars, specials) are written in their own session.
 
+> **As built (S6, Dec 15 2026):** the order generator, twists, voiced door moments, cutscene templates and regular and special frameworks are in for Beşiktaş, along with vehicle-specific jobs. Not yet seen live: the basket and kapıcı twists. Known issue: the door figure is hidden behind the delivery card.
+
 ### 5.4 NPCs (Dec 10 2026)
 
 - **Fewer, smarter:** crowds follow places (çarşı, iskele, durak, meydan); side streets stay sparse. Crowd zones are map anchors, not random scatter. Also a perf win.
@@ -365,6 +372,11 @@ All mission content is data, so the partner can add it without code. Full lists 
 - **Archetypes:** model + bark set + behaviour. Shared ones (teyze, amca, genç, çocuk, esnaf) plus a few city-specific ones.
 - **Barks:** 3–5 hit shouts per archetype and gender, rare pass-by lines with a cooldown, reactions to the horn and near misses. Roughly 8–10 lines per archetype.
 - **Animation** is a separate asset task done in the NPC session (Tripo bases are an option).
+- **As built (Dec 16 2026, D39):**
+  - **Archetypes:** teyze, amca, esnaf, taraftar, oltacı. All come from Tripo bases sharing one retargeted walk/run/idle/fall set.
+  - **Crowds:** about half the earlier count, only at the crowd zones and kept modest.
+  - **Reactions:** never carry a pedestrian into the road in front of the car.
+  - **Barks:** voiced with ElevenLabs; they are too quiet and will get louder.
 
 ### 5.5 District character (original idea, kept)
 
@@ -480,6 +492,19 @@ Vehicles change **play style**, not just stats. Each opens different parts of th
 All vehicles need **accessory sockets** (spoiler, rims, mirror ornament, dashboard item, rear window) for cosmetics.
 
 > **Dec 11 2026 (D31):** the demo ships **8 vehicles**, more through updates. Buying vehicles is a main replay driver, so each must feel clearly different (handling, sound, character), never a recolour. Draft list: moto, patpat, cheap old sedan, enişte minivan (Doblo-like), taxi, panel van, domestic electric SUV (Togg-like), hot hatch, expensive muscle car. Recognisable silhouettes with our own names: no real brand names, logos or exact designs. Models come from Tripo and are finished in Blender: separate wheels, a separate paint material, the cosmetic sockets, LOD, collider, handling tuning. Traffic cars follow the same style rules. The final list is set in the vehicle session.
+
+> **Dec 16 2026 (D37), as built:**
+> - **The 8 vehicles:** sedan (start car), moto (delivery scooter with a box), minivan (Doblo-like), panel van, taxi (Istanbul taxi, TAKSİ sign, checker stripe), hot hatch, electric SUV (no gears, no exhaust), and a classic muscle car. Pat-pat was dropped because it was boring to drive.
+> - **Cargo:** `cargoTier` sets what each can carry: moto 0; sedan, taxi, hatch and muscle 1; minivan and esuv 2; van 3.
+> - **Jobs:** vehicle-specific jobs on the order board (S6, 17 jobs) make buying a vehicle matter.
+> - **Purchase:** vehicles are bought with money and also need a courier rank.
+> - **Handling:** easy and fun across the board; ESP holds the road and handbrake drifts stay controllable.
+> - **Models (v3):** from Google Flow multi-view concept sheets → Tripo H3.5 HD multiview (Ultra Mesh, high polycount, 4K) → minimal Blender processing (`assets/raw/vehicles/remake/finish_min.py`).
+>   - The Blender step only scales, decimates gently to ~80k tris, keeps Tripo's texture, splits the paint into a luminance map, and separates the wheels and sockets.
+>   - Each model is ~1 MB.
+>   - Look: good-looking, not chunky or toy-like; each rear is distinct.
+> - **Status:** the owner is lukewarm on v3, but vehicles are closed for the demo. Revisit after the demo metrics.
+> - **Accessories:** must fit every vehicle, through the per-vehicle sockets `socket_roof/mirror/rear/horn`.
 
 ---
 
