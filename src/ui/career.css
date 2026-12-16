@@ -1,5 +1,5 @@
 /* city picker, rank panel, board tag */
-.city-pick { display: flex; flex-direction: column; align-items: center; gap: 1.2em; color: var(--cream); }
+.city-pick { display: flex; flex-direction: column; align-items: center; gap: 1.2em; padding-top: 1.2em; color: var(--cream); }
 .city-pick .scr-title { text-align: center; }
 .city-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2em; }
 .city-card {
@@ -46,7 +46,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .rank-coll { font-size: 0.85em; opacity: 0.65; }
 
 @media (max-height: 500px) {
-  .city-pick { gap: 0.7em; }
+  .city-pick { gap: 0.7em; padding-top: 0.8em; }
   .city-card { min-width: 9em; padding: 0.7em 0.9em; }
   .city-name { font-size: 1.2em; }
   .rank-panel { grid-column: 1 / -1; gap: 0.25em; }

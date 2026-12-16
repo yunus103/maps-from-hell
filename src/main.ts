@@ -10,7 +10,7 @@ import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } fro
 import { createTrack, type Track } from './track';
 import { CAMERA_QUERY_GROUPS, createBlock } from './block';
 import { createTuning } from './tuning';
-import { playMusic, playSting, setAudioPaused, startRadio, stopMusic, updateAudio } from './audio';
+import { playMusic, playSting, setAudioPaused, setSceneDuck, startRadio, stopMusic, updateAudio } from './audio';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
@@ -24,7 +24,7 @@ import { createNavigator } from './game/navigator';
 import { createShift, needsFtue } from './game/shift';
 import { createDamage } from './game/damage';
 import { createMarkers } from './game/markers';
-import { createHud } from './ui/hud';
+import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
 import { createPauseMap } from './ui/pauseMap';
 import { createTouchControls, isTouch } from './ui/touch';
@@ -84,8 +84,8 @@ const FAKE_HIT_KICK = 0.45; // m of camera shake
 const HARD_HIT_STOP = 0.05; // s, plain crashes at or above HARD_HIT
 const HARD_HIT = 16; // m/s
 const SPARK_IMPACT = 5; // m/s; softer taps and scrapes get no sparks
-const BOOST_KICK = 0.12; // m
-const BOOST_PUNCH = 0.25;
+// The boost has no force (sound and flames only), so the camera only gives a small nudge; a punch read as a rear hit.
+const BOOST_KICK = 0.05; // m
 const CRUNCH_LIGHT = 7; // m/s
 const CRUNCH_HEAVY = 14; // m/s
 const CRUNCH_GAP = 0.25; // s, so a scrape along a wall doesn't machine-gun crunches
@@ -114,7 +114,9 @@ const pinnedPr = Number(params.get('pr')) || null;
 const ADAPTIVE = pinnedLevel === null && pinnedPr === null;
 let qualityLevel = ladder[pinnedLevel ?? 0];
 renderer.setPixelRatio(pinnedPr ?? qualityLevel.pixelRatio);
-renderer.setSize(window.innerWidth, window.innerHeight);
+// CSS (.game-canvas in index.html) makes the canvas fill the viewport; only the drawing buffer is sized from here.
+renderer.setSize(window.innerWidth, window.innerHeight, false);
+renderer.domElement.classList.add('game-canvas');
 // Post runs several passes per frame; the debug overlay should count all of them.
 renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
@@ -270,19 +272,60 @@ addEventListener('keydown', (e) => {
 document.documentElement.lang = getLang();
 onLangChange((l) => (document.documentElement.lang = l));
 
-window.addEventListener('resize', () => {
+// The drawing buffer follows the canvas's laid-out size, not window.innerWidth/innerHeight: iOS fires resize and
+// orientationchange with the old size (a rotation left the game in half the screen), and toolbar and fullscreen
+// changes can land without a usable event. So every hint re-measures now, next frame and once more after the
+// browser settles; unchanged sizes are skipped, since a resize reallocates every post target.
+let viewW = window.innerWidth;
+let viewH = window.innerHeight;
+function fitCanvas() {
+  const w = renderer.domElement.clientWidth;
+  const h = renderer.domElement.clientHeight;
   // A hidden or collapsed pane reports 0×0; zero-size render targets flood the console with GL errors.
-  if (window.innerWidth === 0 || window.innerHeight === 0) return;
-  camera.aspect = window.innerWidth / window.innerHeight;
+  if (w === 0 || h === 0 || (w === viewW && h === viewH)) return;
+  viewW = w;
+  viewH = h;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  post.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(w, h, false);
+  post.setSize(w, h);
+}
+const SETTLE_MS = 300;
+let settleTimer = 0;
+function refit() {
+  fitCanvas();
+  requestAnimationFrame(fitCanvas);
+  clearTimeout(settleTimer);
+  settleTimer = window.setTimeout(fitCanvas, SETTLE_MS);
+}
+addEventListener('resize', refit);
+addEventListener('orientationchange', refit);
+window.visualViewport?.addEventListener('resize', refit);
+document.addEventListener('fullscreenchange', refit);
+document.addEventListener('webkitfullscreenchange', refit);
+new ResizeObserver(refit).observe(renderer.domElement);
+
+// three already calls preventDefault on a lost context, so the browser may hand it back and three rebuilds its GL
+// state (iOS drops it when backgrounded or short on memory). If no restore comes while the page is visible, the
+// frame would stay broken for good: reload instead (the wallet and progress are saved; a running shift is lost).
+const RESTORE_WAIT_MS = 4000;
+let restoreTimer = 0;
+function awaitRestore() {
+  clearTimeout(restoreTimer);
+  if (renderer.getContext().isContextLost() && !document.hidden) restoreTimer = window.setTimeout(() => location.reload(), RESTORE_WAIT_MS);
+}
+renderer.domElement.addEventListener('webglcontextlost', awaitRestore);
+document.addEventListener('visibilitychange', awaitRestore);
+renderer.domElement.addEventListener('webglcontextrestored', () => {
+  clearTimeout(restoreTimer);
+  viewW = viewH = 0; // the size may have changed while lost
+  refit();
 });
 
 function applyQuality(l: QualityLevel, index: number) {
   if (l.pixelRatio !== qualityLevel.pixelRatio) {
     renderer.setPixelRatio(l.pixelRatio);
-    post.setSize(window.innerWidth, window.innerHeight);
+    post.setSize(viewW, viewH);
   }
   post.setAo(l.ao);
   post.setMsaa(l.msaa);
@@ -398,6 +441,7 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => honk(false));
 const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
+const flipPrompt = createFlipPrompt(document.getElementById('ui')!);
 createFullscreenButton(touchUi.corner);
 // Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
 // ?noclip turns it off (perf A/B reference).
@@ -763,7 +807,9 @@ function updateGame(dt: number, impact: number) {
     }
   }
   voice.update(dt);
-  npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.current() !== null);
+  // Held = a cutscene owns the voice: no pedestrian or driver lines over its beats.
+  npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.current() !== null || voice.held());
+  setSceneDuck(cutscene.active());
   markers.update(dt, cutscene.active());
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {
@@ -869,6 +915,9 @@ renderer.setAnimationLoop((time) => {
   touchUi.setVisible(simulate);
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
   if (simulate && (input.reset || car.needsReset())) resetToRoad();
+  const flipped = simulate && car.isFlipped();
+  flipPrompt(flipped);
+  touchUi.setResetHint(flipped);
   // Safety net: fell through a gap in the city mesh (quay edges, slopes) — back onto the nearest road.
   const carAt = car.body.translation();
   if (simulate && carAt.y < FALL_RESPAWN_Y) resetToRoad();
@@ -891,7 +940,6 @@ renderer.setAnimationLoop((time) => {
       const { spec } = activeVehicle();
       const m = game.shift.state.mods;
       car.params.boostDuration = carParams.boostDuration * (spec.tune.boostDuration ?? 1) * m.boostTimeMul;
-      car.params.boostForce = carParams.boostForce * spec.massScale * (spec.tune.boostForce ?? 1) * m.boostForceMul;
     }
     accumulator = Math.min(accumulator + dt, PHYSICS_DT * MAX_STEPS_PER_FRAME);
     while (accumulator >= PHYSICS_DT) {
@@ -917,8 +965,6 @@ renderer.setAnimationLoop((time) => {
   }
   if (car.stats.boosting && !wasBoosting) {
     chase.kick(BOOST_KICK);
-    chase.punch(BOOST_PUNCH);
-    playSfx('whoosh');
   }
   wasBoosting = car.stats.boosting;
   updateAudio(dt, car.stats, simulate ? input.throttle : 0, car.params.maxSpeed, impact);

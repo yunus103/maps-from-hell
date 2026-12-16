@@ -2,7 +2,7 @@
 #ui { --teal: #2a9d8f; --teal-lo: #1e7268; }
 
 .pcard, .pcard-wait {
-  position: absolute; right: 19.4em; top: calc(50% - 14.6em);
+  position: absolute; right: calc(var(--safe-r) + 19.4em); top: calc(50% - 14.6em);
   opacity: 0; visibility: hidden; transform: translateY(-0.6em);
   transition: opacity 0.2s, transform 0.2s, visibility 0s 0.2s;
 }

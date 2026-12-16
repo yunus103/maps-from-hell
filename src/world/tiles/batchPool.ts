@@ -93,15 +93,14 @@ function runList(maxInstances: number): RunList {
 // three draws a BatchedMesh with multiDrawElementsWEBGL(counts, starts) only; a run list's counts array maps to its
 // instance counts, and such draws go out instanced instead.
 const instanceCounts = new WeakMap<Int32Array, Int32Array>();
-// Per context: whether it has WEBGL_multi_draw (without it three draws entry by entry, not instanced).
-const multiDraw = new WeakMap<WebGLRenderingContext | WebGL2RenderingContext, boolean>();
+// Without WEBGL_multi_draw three draws entry by entry, not instanced. Patched per extension object, not per context:
+// a restored context hands three a fresh, unpatched one (renderer.extensions is rebuilt and caches it).
+const patched = new WeakSet<object>();
 function instancedMultiDraw(renderer: THREE.WebGLRenderer): boolean {
-  const gl = renderer.getContext();
-  const known = multiDraw.get(gl);
-  if (known !== undefined) return known;
-  const ext = gl.getExtension('WEBGL_multi_draw');
-  multiDraw.set(gl, !!ext);
-  if (!ext) return false;
+  if (!renderer.extensions.has('WEBGL_multi_draw')) return false;
+  const ext = renderer.extensions.get('WEBGL_multi_draw') as WEBGL_multi_draw;
+  if (patched.has(ext)) return true;
+  patched.add(ext);
   const draw = ext.multiDrawElementsWEBGL.bind(ext);
   ext.multiDrawElementsWEBGL = (mode, counts, countsOffset, type, offsets, offsetsOffset, n) => {
     const inst = instanceCounts.get(counts as Int32Array);

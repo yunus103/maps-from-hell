@@ -42,8 +42,18 @@ export const QUALITY = TABLE[MOBILE ? 'mobile' : 'desktop'][TIER];
 // resolution step last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).
 export type QualityLevel = { pixelRatio: number; ao: boolean; msaa: number };
 
+// iPhone/iPad WebKit (iPadOS reports a Mac UA, hence the touch check). iOS context-loses or reloads a page under
+// memory pressure well below the device's RAM, and every post target grows with the pixel ratio; past 2x a phone
+// screen shows no difference, so the tier's ratios are scaled down to start at 2 there (High: 2.5/2 -> 2/1.6, which
+// keeps its fallback step).
+const IOS =
+  typeof navigator !== 'undefined' &&
+  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+const IOS_MAX_PR = 2;
+
 export function qualityLadder(dpr: number): QualityLevel[] {
-  const [top, step] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(dpr, r)))];
+  const scale = IOS ? Math.min(1, IOS_MAX_PR / QUALITY.pixelRatios[0]) : 1;
+  const [top, step] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(dpr, r * scale)))];
   const levels: QualityLevel[] = [{ pixelRatio: top, ao: QUALITY.ao, msaa: QUALITY.msaa }];
   if (QUALITY.ao) levels.push({ pixelRatio: top, ao: false, msaa: QUALITY.msaa });
   if (QUALITY.msaa > 0) levels.push({ pixelRatio: top, ao: false, msaa: 0 });

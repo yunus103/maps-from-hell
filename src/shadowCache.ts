@@ -83,7 +83,9 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
     const sm = renderer.shadowMap;
     const render: ShadowRender = sm.render.bind(sm);
     sun.shadow.autoUpdate = false;
-    sm.render = (lights, scene, camera) => {
+    // A restored context comes back with an empty static depth copy.
+    renderer.domElement.addEventListener('webglcontextrestored', () => (staticDirty = true));
+    sm.render =(lights, scene, camera) => {
       if (!sm.enabled || !lights.includes(sun) || (!sm.autoUpdate && !sm.needsUpdate)) return render(lights, scene, camera);
       const needs = sm.needsUpdate;
       const target = renderer.getRenderTarget();

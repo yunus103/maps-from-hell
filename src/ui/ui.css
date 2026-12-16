@@ -66,7 +66,7 @@
 
 /* ---- status chips (top-left) ---- */
 .hud-status {
-  position: absolute; top: 1.2em; left: 1.2em;
+  position: absolute; top: 1.2em; left: calc(var(--safe-l) + 1.2em);
   display: grid; grid-template-columns: auto auto; gap: 0.5em; align-items: stretch;
 }
 .chip {
@@ -137,7 +137,7 @@
 
 /* ---- YOLDAŞ phone (right) ---- */
 .hud-phone {
-  position: absolute; right: 2.2em; top: 50%;
+  position: absolute; right: calc(var(--safe-r) + 2.2em); top: 50%;
   width: 15.5em;
   transform: translateY(-58%) rotate(2.5deg) translateX(1em);
   transform-origin: 50% 100%;
@@ -257,7 +257,7 @@
 .hud-sub.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 /* menus: a wide, smaller strip docked at the very bottom, below the cards */
 .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
-  bottom: 0.5em; max-width: 94vw; font-size: 1.1em; padding: 0.4em 1em 0.5em;
+  bottom: 0.5em; max-width: calc(94vw - var(--safe-l) - var(--safe-r)); font-size: 1.1em; padding: 0.4em 1em 0.5em;
 }
 .sub-who {
   flex: none; padding: 0.1em 0.45em; border-radius: 0.4em;
@@ -273,7 +273,7 @@
 
 /* ---- speed (bottom-right) ---- */
 .hud-speed {
-  position: absolute; right: 1.6em; bottom: 1.4em;
+  position: absolute; right: calc(var(--safe-r) + 1.6em); bottom: 1.4em;
   display: flex; align-items: baseline; gap: 0.3em;
   color: var(--cream); text-shadow: 0 0.12em 0 var(--ink), 0 0 0.6em rgba(0, 0, 0, 0.5);
 }
@@ -713,7 +713,7 @@
   .upd-cards { gap: 1em; }
   .screen.scr-home { padding: 2em 4vw; }
   .title-side { display: none; }
-  .hud-order { max-width: calc(100vw - 31em); } /* centred, so this keeps it clear of the status column */
+  .hud-order { max-width: calc(100vw - 31em - var(--safe-l) - var(--safe-r)); } /* centred, so this keeps it clear of the status column */
   .leg { max-width: 7em; }
 }
 @media (max-width: 940px) {
@@ -862,13 +862,13 @@ html.is-touch .btn:hover { transform: none; box-shadow: var(--drop); }
 /* speed + subtitles sit between the two thumb clusters */
 html.is-touch .hud-speed { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 0.3em); }
 html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="driving"] .hud-sub, html.is-touch .hud[data-phase="free"] .hud-sub {
-  bottom: calc(var(--safe-b) + 3.9em); width: max-content; max-width: calc(100vw - 2 * (var(--tb) * 2.25 + 24px)); font-size: 1.15em; padding: 0.45em 0.9em 0.5em;
+  bottom: calc(var(--safe-b) + 3.9em); width: max-content; max-width: calc(100vw - 2 * (var(--tb) * 2.25 + 24px) - var(--safe-l) - var(--safe-r)); font-size: 1.15em; padding: 0.45em 0.9em 0.5em;
 }
 
 /* ---- phone landscape (≈ 360–500 px tall) ---- */
 @media (max-height: 500px) {
   .hud-status { top: 0.6em; left: calc(var(--safe-l) + 0.6em); font-size: 0.85em; gap: 0.4em; }
-  .hud-order { top: 0.6em; font-size: 0.85em; max-width: calc(100vw - 30em); }
+  .hud-order { top: 0.6em; font-size: 0.85em; max-width: calc(100vw - 30em - var(--safe-l) - var(--safe-r)); }
   .order-route { display: none; } /* the phone already names the current target */
   .hud-phone, .hud-phone.show { top: 5em; right: calc(var(--safe-r) + 0.8em); width: 10.5em; transform: rotate(1.5deg); font-size: 0.9em; }
   .phone-clamp, .hud-phone::after, .phone-face { display: none; }
@@ -892,7 +892,15 @@ html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="d
   .hud-hint { top: 4.5em; }
 
   .screen { padding: 0.8em calc(var(--safe-r) + 1.2em) 0.8em calc(var(--safe-l) + 1.2em); gap: 0.7em; }
-  .screen.scr-update, .screen.scr-board { padding-bottom: 2.6em; }
+  .screen.scr-update { padding-bottom: 2.6em; }
+  /* Board: room for a two-line docked subtitle. Content taller than the screen used to centre-overflow into that
+     padding, under the subtitle (the fare row); auto margins centre it only while it fits, else it scrolls. */
+  .screen.scr-board { padding-bottom: 4em; }
+  /* Same for every column screen (the city picker's title was cut off at the top). */
+  .screen:not(.scr-home) { justify-content: flex-start; }
+  .screen:not(.scr-home) > :first-child { margin-top: auto; }
+  .screen:not(.scr-home) > :last-child { margin-bottom: auto; }
+  .scr-board .scr-sub { display: none; }
   .scr-head { gap: 0.6em; padding-right: 7em; } /* clear of the corner buttons */
   .head-ico { width: 2.6em; height: 2.6em; border-radius: 0.7em; }
   .head-gif { width: 3.2em; height: 3.2em; }
@@ -970,6 +978,11 @@ html.is-touch .hud[data-phase="ftue"] .hud-sub, html.is-touch .hud[data-phase="d
   .perk { padding: 0.25em 0.6em 0.25em 0.4em; font-size: 0.9em; }
   .perk-ico { width: 1.4em; height: 1.4em; }
   .cont-btns { flex: 0 1 15em; min-width: 12em; margin: 0; }
+}
+
+/* iPhone Safari landscape with its bars: the board's tickets only fit without the item art */
+@media (max-height: 380px) {
+  .scr-board .ticket-art { display: none; }
 }
 
 /* ---- short landscape (browser chrome showing, iPhone Safari ≈ 340 px): the phone turns into a flat card ---- */

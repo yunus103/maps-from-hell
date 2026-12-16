@@ -1,7 +1,7 @@
 /* Drift meter: left column under the status chips; popups float to its right. */
 
 .drift {
-  position: absolute; top: 13em; left: 1.2em;
+  position: absolute; top: 13em; left: calc(var(--safe-l) + 1.2em);
   opacity: 0; visibility: hidden; transform: translateX(-0.8em);
   transition: opacity 0.3s, transform 0.3s, visibility 0s 0.3s;
 }

@@ -21,6 +21,8 @@
         -webkit-tap-highlight-color: transparent;
       }
       canvas { display: block; touch-action: none; }
+      /* Fills the viewport whatever size its drawing buffer last got; main.ts sizes the buffer from this box. */
+      .game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
       /* Boot screen: plain HTML/CSS so it shows before the bundle loads; src/ui/boot.ts fills the bar and removes it. */
       #boot {
         position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;

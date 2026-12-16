@@ -100,7 +100,7 @@ html.is-touch .set-switch { height: 44px; }
 
 /* ---- HUD car radio: bottom-left on desktop ---- */
 .hud-radio {
-  position: absolute; left: 1.2em; bottom: 1.4em; width: max-content; white-space: nowrap;
+  position: absolute; left: calc(var(--safe-l) + 1.2em); bottom: 1.4em; width: max-content; white-space: nowrap;
   display: flex; align-items: center; gap: 0.4em;
   padding: 0.35em 0.45em; background: var(--cream); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
 }
