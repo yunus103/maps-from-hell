@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { CarStats } from './car';
+import { readLook } from './input';
 
 const DEG = Math.PI / 180;
 // Beyond this the "drift" is really a spin; don't swing the camera around with it.
@@ -10,7 +11,6 @@ export const cameraParams = {
   distance: 6.2,
   height: 2.9,
   lookHeight: 1.3,
-  distPerSpeed: 0.05,
   lookAhead: 0.22, // metres the look point leads the car per m/s, along its travel direction
   maxLookAhead: 7,
   yawFollow: 8,
@@ -66,6 +66,13 @@ const PUNCH_DIST = 0.35; // fraction of the distance a full punch takes away
 const PUNCH_FOV = 9; // degrees
 const REVERSING = -0.5;
 const SPEED_PITCH_FULL = 40; // m/s // m/s of vLong below which the car counts as backing up
+// Free look (mouse drag, right stick): the camera orbits the car, and after LOOK_HOLD s without look input eases back
+// behind it. Yaw goes all the way round; elevation above the look pivot stays in these bounds so the camera neither
+// scrapes the road nor ends up overhead.
+const LOOK_HOLD = 1; // s
+const LOOK_RETURN = 2.5; // 1/s
+const LOOK_MIN_ELEV = 3 * DEG;
+const LOOK_MAX_ELEV = 50 * DEG;
 
 // Fraction (0..1) of the way from `from` to `to` that a ball of `radius` can travel before hitting the world.
 // agents: also stop at traffic and parked cars (normally they pass through the view without moving the camera).
@@ -129,6 +136,9 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
   let impactShake = 0;
   let punch = 0;
   let fovNow: number | null = null;
+  let lookYaw = 0;
+  let lookPitch = 0; // rad of extra elevation, + = higher, looking down at the car
+  let lookIdle = Infinity;
   const ahead = new THREE.Vector3();
   const castFrom = new THREE.Vector3();
   const lastPos = new THREE.Vector3();
@@ -151,12 +161,33 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     const lead = stats.vLong > 0 ? Math.min(stats.speed * p.lookAhead, p.maxLookAhead) / Math.max(stats.speed, 1e-3) : 0;
     ahead.lerp(desired.set(vel.x * lead, 0, vel.z * lead), 1 - Math.exp(-LOOK_AHEAD_FOLLOW * dt));
 
+    const l = readLook(dt);
+    lookIdle = l.held || l.yaw !== 0 || l.pitch !== 0 ? 0 : lookIdle + dt;
+    lookYaw = Math.atan2(Math.sin(lookYaw + l.yaw), Math.cos(lookYaw + l.yaw));
+    const elev0 = Math.atan2(p.height * p.vehicleScale - p.lookHeight, p.distance * p.vehicleScale);
+    lookPitch = Math.min(Math.max(lookPitch + l.pitch, LOOK_MIN_ELEV - elev0), LOOK_MAX_ELEV - elev0);
+    if (lookIdle > LOOK_HOLD) {
+      const k = Math.exp(-LOOK_RETURN * dt);
+      lookYaw *= k;
+      lookPitch *= k;
+    }
+    const camYaw = yaw + lookYaw;
+
     punch *= Math.exp(-PUNCH_DECAY * dt);
-    const dist = (p.distance * p.vehicleScale + stats.speed * p.distPerSpeed) * (1 - PUNCH_DIST * punch);
+    let dist = p.distance * p.vehicleScale * (1 - PUNCH_DIST * punch);
+    let camH = p.height * p.vehicleScale * (1 - 0.3 * punch);
+    if (lookPitch !== 0) {
+      // Swing the camera up or down around the look pivot, same radius.
+      const rise = camH - p.lookHeight;
+      const r = Math.hypot(dist, rise);
+      const e = Math.atan2(rise, dist) + lookPitch;
+      dist = r * Math.cos(e);
+      camH = p.lookHeight + r * Math.sin(e);
+    }
     desired.set(
-      target.position.x - Math.sin(yaw) * dist,
-      target.position.y + p.height * p.vehicleScale * (1 - 0.3 * punch),
-      target.position.z - Math.cos(yaw) * dist,
+      target.position.x - Math.sin(camYaw) * dist,
+      target.position.y + camH,
+      target.position.z - Math.cos(camYaw) * dist,
     );
     pivot.copy(target.position).setY(target.position.y + p.lookHeight);
     // Keep the camera out of walls: cast at camera height from above the car back to where the camera wants to be.
@@ -168,9 +199,11 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     pull += (free - pull) * (1 - Math.exp(-(free < pull ? CLEAR_IN_RATE : CLEAR_RETURN_RATE) * dt));
     // Pulled in along the ground only: the height stays, so the camera never drops into the car.
     camera.position.lerpVectors(castFrom, desired, pull);
-    look.copy(pivot).add(ahead);
-    look.x += Math.sin(yaw) * p.lookDistance;
-    look.z += Math.cos(yaw) * p.lookDistance;
+    // The travel lead fades as the view turns away from the car's front; looking back, it would pull the aim
+    // toward the camera.
+    look.copy(pivot).addScaledVector(ahead, Math.max(Math.cos(lookYaw), 0));
+    look.x += Math.sin(camYaw) * p.lookDistance;
+    look.z += Math.cos(camYaw) * p.lookDistance;
     const run = Math.hypot(look.x - camera.position.x, look.z - camera.position.z);
     look.y -= run * Math.tan(p.speedPitch * DEG * Math.min(stats.speed / SPEED_PITCH_FULL, 1));
     camera.lookAt(look);
@@ -199,6 +232,8 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
       driftLook = 0;
       impactShake = 0;
       punch = 0;
+      lookYaw = 0;
+      lookPitch = 0;
       ahead.set(0, 0, 0);
       if (hasLast) {
         camera.position.copy(lastPos);

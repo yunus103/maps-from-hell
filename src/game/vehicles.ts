@@ -92,7 +92,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
       // for the short box so it turns like the earlier, sedan-sized tune (headless sim: same radii within ~20%).
       tune: {
         engineForce: 1.35, maxSpeed: 1.12, maxSteerDeg: 0.8, highSpeedSteer: 1.25, yawInertia: 1.6, frontGrip: 1.08,
-        comHeight: 0.85, rollReduce: 1.8, boostForce: 1.2,
+        comHeight: 0.85, rollReduce: 1.8,
         // A planted rear: with ESP off the short box otherwise spun out at 60 km/h on part throttle.
         rearGrip: 1.15, powerOversteer: 0.4,
       },
@@ -226,7 +226,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     spec: {
       massScale: 0.85,
       tune: {
-        engineForce: 1.3, maxSpeed: 1.12, frontGrip: 1.15, rearGrip: 1.1, boostForce: 1.35, yawInertia: 0.9, driftAssist: 1, driftGripLift: 1.2,
+        engineForce: 1.3, maxSpeed: 1.12, frontGrip: 1.15, rearGrip: 1.1, yawInertia: 0.9, driftAssist: 1, driftGripLift: 1.2,
       },
       scale: { x: 0.93, y: 0.83, z: 0.84 },
     },
@@ -243,7 +243,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     cargoTier: 1,
     perks: [
       t('+20% fare on urgent orders', 'Acil siparişte +%20 ücret'),
-      t('Strongest drift boost, punchy launch', 'Drift sonrası en güçlü hızlanma'),
+      t('Punchy launch', 'Seri kalkış'),
       t('Grippy and darty', 'Yola yapışır, çevik döner'),
     ],
   },
@@ -260,6 +260,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
       massScale: 1.4,
       tune: { engineForce: 1.35, maxSpeed: 1.08, highSpeedStability: 1.6, rearGrip: 1.1, comHeight: 1.15, driftAssist: 0.8 },
       scale: { x: 1.05, y: 1, z: 1.02 },
+      singleSpeed: true, // launch surge, no gears: car.ts updateGearbox
     },
     damageMul: 0.8,
     heavyLoad: 1,
@@ -269,7 +270,8 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     tipMul: 1,
     fragileCare: 1,
     lieMul: 0.8,
-    sound: { idle: 3200, span: 13000, sub: 0.25, rough: 0.12, lpBase: 1800, lpRev: 3200, lpThr: 1200, vol: 0.55, electric: true },
+    // A soft motor whine: low at rest, rising with speed (audio.ts electric path), well under the combustion engines.
+    sound: { idle: 1800, span: 16000, sub: 0.15, rough: 0.3, lpBase: 700, lpRev: 2200, lpThr: 300, vol: 0.9, electric: true },
     bars: { speed: 4, handling: 4, toughness: 4, cargo: 3 },
     cargoTier: 2,
     perks: [
@@ -289,7 +291,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     camScale: 1,
     spec: {
       massScale: 1.2,
-      tune: { engineForce: 1.55, maxSpeed: 1.3, rearGrip: 0.92, powerOversteer: 1.3, driftAssist: 1.1, boostForce: 1.2, yawInertia: 1.05 },
+      tune: { engineForce: 1.55, maxSpeed: 1.3, rearGrip: 0.92, powerOversteer: 1.3, driftAssist: 1.1, yawInertia: 1.05 },
       scale: { x: 1, y: 0.85, z: 1.07 },
     },
     damageMul: 1,

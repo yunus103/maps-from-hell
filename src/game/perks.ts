@@ -26,7 +26,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_sahin', family: 'perk', rarity: 'common', tags: ['drift'], card: '', line: 'prk_sahin',
     name: t('Şahin Spirit', 'Şahin Ruhu'),
-    desc: t('Drift boost lasts twice as long, drift cash +50%.', "Drift boost'u 2 kat uzun, drift parası +%50."),
+    desc: t('Drift cash +50%. Flames last twice as long.', 'Drift parası +%50. Alev de 2 kat uzun, şov olsun.'),
     mods: { boostTimeMul: 2, driftCashMul: 1.5 },
   },
   {
@@ -56,8 +56,8 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_exhaust', family: 'perk', rarity: 'common', tags: ['drift'], card: '', line: 'prk_exhaust',
     name: t('Exhaust Pops', 'Egzoz Patlatma'),
-    desc: t('Drift boost is 40% stronger.', "Drift boost'u %40 daha güçlü."),
-    mods: { boostForceMul: 1.4 },
+    desc: t('Long drifts pop the exhaust: the chain waits 60% longer for the next one.', 'Uzun drift egzozu patlatır, zincir bir sonrakini %60 daha uzun bekler.'),
+    mods: { popLinkMul: 1.6 },
   },
   {
     id: 'p_pirate', family: 'perk', rarity: 'rare', tags: ['nav', 'local'], card: '', line: 'prk_pirate',
@@ -116,7 +116,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_dede', family: 'perk', rarity: 'legendary', tags: ['drift'], card: '', line: 'prk_dede', upgradeOf: 'p_sahin',
     name: t("Grandpa's Şahin", 'Dede Yadigârı Şahin'),
-    desc: t('Drift boost lasts 3× as long, drift cash ×2.', 'Boost 3 kat uzun, drift parası 2 kat.'),
+    desc: t('Drift cash ×2. Flames last 3× as long.', 'Drift parası 2 kat. Alev 3 kat uzun, dede usulü.'),
     mods: { boostTimeMul: 3, driftCashMul: 2 },
   },
   {

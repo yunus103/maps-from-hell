@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Car } from '../car';
 import { MOBILE } from '../quality';
-import type { SampleId } from '../sfx';
+import { playSfx, type SampleId } from '../sfx';
 import { createBits, type Bit } from './bits';
 import { createSkids } from './skids';
 import { createSmoke } from './smoke';
@@ -22,6 +22,10 @@ const SLIP_FROM = 9 * DEG;
 const SLIP_FULL = 28 * DEG;
 const SPARK_COLOR = new THREE.Color(3.2, 2.1, 0.7); // > 1: blooms
 const FLAME_COLORS = [new THREE.Color(3, 1.3, 0.35), new THREE.Color(2.6, 2, 0.6)];
+// Exhaust pops through a drift boost: a quick double bang at the start, then one every POP_GAP s.
+const POP_DOUBLE = 0.07; // s
+const POP_GAP = [0.12, 0.32]; // s
+const SOOT = new THREE.Color(0x4a4440);
 const COIN_COLOR = new THREE.Color(2, 1.45, 0.35);
 const CONFETTI = [0xd9702e, 0x2a9d8f, 0xf0b43c, 0xf4ecd9, 0xe4b9a9].map((c) => new THREE.Color(c));
 const DUST = new THREE.Color(0xb9b0a2);
@@ -112,6 +116,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   const puffAcc = new Float32Array(car.wheelCount);
   let flameAcc = 0;
   let wasBoosting = false;
+  let popIn = 0; // s to the next exhaust pop while boosting
   let chugAcc = 0;
   let chugNext = 0;
   const chugTex = softPuffTexture();
@@ -238,23 +243,42 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
     }
   }
 
+  // One backfire: a spit of flame streaks out of the exhaust, a soot puff and the bang.
+  function pop(power: number) {
+    const e = exhaust();
+    emitBits(Math.round(10 * power), groundY(), () => ({
+      x: e.x, y: e.y, z: e.z,
+      vx: -fwd.x * rand(4, 9) * power + rand(-1.5, 1.5), vy: rand(0.3, 2), vz: -fwd.z * rand(4, 9) * power + rand(-1.5, 1.5),
+      sx: 0.09, sy: 0.09, sz: 0.45, life: rand(0.15, 0.3), color: pick(FLAME_COLORS), streak: true, gravity: 2, drag: 4,
+    }));
+    puff(e.x, e.y, e.z, -fwd.x * 1.5, 0.8, -fwd.z * 1.5, 0.9 + 0.5 * power, 0.6, 0.45, SOOT);
+    playSfx('pop', Math.min(1, 0.45 + 0.35 * power));
+  }
+
   function boostFx(dt: number) {
     const boosting = car.stats.boosting;
     if (boosting && !wasBoosting) {
       const e = exhaust();
       const gy = groundY();
-      emitBits(14, gy, () => ({
+      emitBits(22, gy, () => ({
         x: e.x, y: e.y, z: e.z,
-        vx: -fwd.x * rand(5, 10) + rand(-2, 2), vy: rand(0.5, 3), vz: -fwd.z * rand(5, 10) + rand(-2, 2),
-        sx: 0.07, sy: 0.07, sz: 0.5, life: rand(0.25, 0.45), color: pick(FLAME_COLORS), streak: true, gravity: 4, drag: 3,
+        vx: -fwd.x * rand(5, 11) + rand(-2.5, 2.5), vy: rand(0.5, 3.5), vz: -fwd.z * rand(5, 11) + rand(-2.5, 2.5),
+        sx: 0.08, sy: 0.08, sz: 0.55, life: rand(0.25, 0.5), color: pick(FLAME_COLORS), streak: true, gravity: 4, drag: 3,
       }));
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         puff(e.x, e.y, e.z, Math.cos(a) * 2.5 - fwd.x * 2, Math.sin(a) * 1.2 + 0.6, Math.sin(a) * 2.5 - fwd.z * 2, 1.8, 0.7, 0.6, CHAIN_SMOKE[1]);
       }
+      playSfx('pop', 1);
+      popIn = POP_DOUBLE;
     }
     wasBoosting = boosting;
     if (!boosting) return;
+    popIn -= dt;
+    if (popIn <= 0) {
+      pop(rand(0.6, 1.4));
+      popIn = rand(POP_GAP[0], POP_GAP[1]);
+    }
     flameAcc += dt * (MOBILE ? 25 : 45);
     const gy = flameAcc >= 1 ? groundY() : 0;
     while (flameAcc >= 1) {

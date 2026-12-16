@@ -447,8 +447,8 @@ export interface ShiftModifiers {
   packageDamageMul: number; // × fragile package loss (hits and drift)
   packageDriftMul: number; // × fragile package loss from drifting only
   carDamageMul: number; // × car health lost
-  boostTimeMul: number; // × car drift-boost duration
-  boostForceMul: number; // × car drift-boost force
+  boostTimeMul: number; // × car drift-boost duration (flames and pops only, no push)
+  popLinkMul: number; // × the drift chain's link window after a drift long enough to pop the exhaust
   mechanicMul: number; // × mechanic price per point
   repairBillMul: number; // × end-of-shift repair bill
   discoveryMul: number; // × fake-street discovery bonus
@@ -502,7 +502,7 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   packageDriftMul: 1,
   carDamageMul: 1,
   boostTimeMul: 1,
-  boostForceMul: 1,
+  popLinkMul: 1,
   mechanicMul: 1,
   repairBillMul: 1,
   discoveryMul: 1,
@@ -800,3 +800,9 @@ export interface PackageFx {
   update(dt: number, car: CarSample, state: ShiftState): HudFx[]; // condition/time feedback for the active order
   onShiftEvent(e: ShiftEvent, state: ShiftState): HudFx[]; // pickedUp / delivered / packageRuined
 }
+
+// ---------- Traffic driver shouts (world/trafficBrain.ts -> world/npcVoice.ts) ----------
+
+// hit: the player rammed the car; near: a close pass, or a cut-off that made it brake hard.
+// seed: picks the driver's voice (stable while the car lives).
+export type DriverYell = { topic: 'hit' | 'near'; vehicle: 'car' | 'taxi' | 'dolmus' | 'moto'; seed: number; x: number; z: number };

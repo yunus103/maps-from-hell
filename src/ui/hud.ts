@@ -10,6 +10,7 @@ import { SS } from './settingsPanel';
 import { createDestPointer } from './destPointer';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
+import { usingPad } from '../input';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -857,4 +858,26 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   result.addEventListener('pointerdown', hideResult);
 
   return { update, event, hit, receiptUntil: () => resultEnds, setMinimapSource: minimap.setSource };
+}
+
+// "Press R" while the car lies on its roof or side (car.isFlipped); names the pad's Y when the pad was driven last.
+// Styled and placed as the FTUE hint (gone by then), which touch hides: there touch.ts pulses the reset button instead.
+export function createFlipPrompt(root: HTMLElement): (on: boolean) => void {
+  const box = el('div', 'hud-part hud-hint', root);
+  el('span', 'hint-ico fb', box, '⟲');
+  const text = el('span', 'hint-text', box);
+  let pad = false;
+  let shown = false;
+  const relabel = () => (text.textContent = tx(pad ? S.flip_prompt_pad : S.flip_prompt_key));
+  relabel();
+  onLangChange(relabel);
+  return (on) => {
+    if (on && usingPad() !== pad) {
+      pad = usingPad();
+      relabel();
+    }
+    if (on === shown) return;
+    shown = on;
+    box.classList.toggle('show', on);
+  };
 }

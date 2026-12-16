@@ -129,14 +129,12 @@ export function createTuning(onChange: () => void): GUI {
   const boost = adv.addFolder('Boost').close();
   boost.add(c, 'boostMinTime', 0.2, 5, 0.05);
   boost.add(c, 'boostDuration', 0.1, 3, 0.05);
-  boost.add(c, 'boostForce', 0, 30000, 100);
 
   const cam = gui.addFolder('Camera').close();
   const k = cameraParams;
   cam.add(k, 'distance', 2, 15, 0.1);
   cam.add(k, 'height', 0.5, 8, 0.05);
   cam.add(k, 'lookHeight', 0, 3, 0.05);
-  cam.add(k, 'distPerSpeed', 0, 0.2, 0.005);
   cam.add(k, 'yawFollow', 0.5, 20, 0.1);
   cam.add(k, 'driftYawBlend', 0, 1, 0.01);
   cam.add(k, 'driftLookFollow', 0.2, 10, 0.1);

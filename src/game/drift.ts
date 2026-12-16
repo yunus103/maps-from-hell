@@ -9,6 +9,8 @@ import { settings } from '../settings';
 
 const RAD2DEG = 180 / Math.PI;
 const LINK_TIME = 1.8; // s after a drift ends in which the next drift links into the chain
+// A drift this long ends in an exhaust pop (car.ts boostMinTime); Egzoz Patlatma stretches the link window after it.
+const POP_DRIFT = 1.2; // s
 const CHAIN_CAP = 10;
 const CHAIN_MIN_DRIFT = 0.3; // s a linked drift must last before it counts, so one wobble can't farm chain levels
 const CRASH_IMPACT = 6; // m/s; wall taps (2–5) keep the chain
@@ -206,7 +208,7 @@ export function createDriftScore(graph: RoadGraph, voice: Voice, rand: () => num
     } else if (drifting) {
       drifting = false;
       linked = false;
-      if (active) linkLeft = LINK_TIME;
+      if (active) linkLeft = LINK_TIME * (segTime >= POP_DRIFT ? state.mods.popLinkMul : 1);
     } else if (active) {
       linkLeft -= dt;
       if (linkLeft <= 0) bank();

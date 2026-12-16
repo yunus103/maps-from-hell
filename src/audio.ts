@@ -439,6 +439,13 @@ export function setMusicDuck(on: boolean) {
   applyDuck();
 }
 
+// Cutscenes pull the car's own loops (engine, screech, wind) down so the spoken beats carry.
+const SCENE_DUCK = 0.3;
+let sceneDuck = 1;
+export function setSceneDuck(on: boolean) {
+  sceneDuck = on ? SCENE_DUCK : 1;
+}
+
 // Oscillator types only change here, when the active vehicle's engine voice changes.
 function applyEngineProfile(snd: EngineSound, t: number) {
   engine.profile = snd;
@@ -456,27 +463,38 @@ export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSp
   master.gain.setTargetAtTime(paused ? 0 : channelGain('sfx'), t, 0.05);
   out.gain.setTargetAtTime(audioParams.volume, t, 0.05);
 
-  // Revs come from the car's gearbox so what you hear matches how it pulls.
-  if (stats.gear > gear) shiftT = SHIFT_DIP;
-  gear = stats.gear;
-  shiftT = Math.max(0, shiftT - dt);
-  let rev = Math.max(stats.rpm - (shiftT > 0 ? 0.15 : 0), 0);
-  // Spinning rears in a drift: revs follow the throttle more than road speed.
-  if (stats.drifting) rev = Math.max(rev, 0.55 + throttle * 0.35);
   const snd = activeVehicle().sound;
   if (snd !== engine.profile) applyEngineProfile(snd, t);
-  const rpm = snd.idle + rev * snd.span + throttle * 250;
+  let rev: number;
+  let gain: number;
+  if (snd.electric) {
+    // No gearbox: the motor whine is road speed, gliding up and down without steps, and near silent at rest.
+    rev = Math.min(stats.speed / maxSpeed, 1);
+    gain = 0.008 + throttle * 0.02 + rev * 0.03;
+  } else {
+    // Revs come from the car's gearbox so what you hear matches how it pulls.
+    if (stats.gear > gear) shiftT = SHIFT_DIP;
+    gear = stats.gear;
+    shiftT = Math.max(0, shiftT - dt);
+    rev = Math.max(stats.rpm - (shiftT > 0 ? 0.15 : 0), 0);
+    // Spinning rears in a drift: revs follow the throttle more than road speed.
+    if (stats.drifting) rev = Math.max(rev, 0.55 + throttle * 0.35);
+    gain = 0.05 + throttle * 0.045 + rev * 0.02;
+  }
+  const rpm = snd.idle + rev * snd.span + throttle * (snd.electric ? 0 : 250);
   const f = rpm / 30;
-  engine.o1.frequency.setTargetAtTime(f, t, 0.05);
-  engine.o2.frequency.setTargetAtTime(f * 0.5, t, 0.05);
-  engine.o3.frequency.setTargetAtTime(f * 2.02, t, 0.05);
+  // Electric pitch glides slower: a whine that jumps reads as a gear change.
+  const glide = snd.electric ? 0.15 : 0.05;
+  engine.o1.frequency.setTargetAtTime(f, t, glide);
+  engine.o2.frequency.setTargetAtTime(f * 0.5, t, glide);
+  engine.o3.frequency.setTargetAtTime(f * 2.02, t, glide);
   engine.lp.frequency.setTargetAtTime(snd.lpBase + rev * snd.lpRev + throttle * snd.lpThr + (stats.boosting ? 600 : 0), t, 0.08);
-  engine.gain.gain.setTargetAtTime((0.05 + throttle * 0.045 + rev * 0.02) * snd.vol, t, 0.08);
+  engine.gain.gain.setTargetAtTime(gain * snd.vol * sceneDuck, t, 0.08);
 
   const slide = Math.min(Math.max((stats.rearSlip - 8 * DEG) / (20 * DEG), 0), 1);
   const speedT = Math.min(stats.speed / 8, 1);
-  screech.gain.setTargetAtTime(slide * speedT * 0.07, t, 0.05);
+  screech.gain.setTargetAtTime(slide * speedT * 0.07 * sceneDuck, t, 0.05);
 
   const windT = Math.min(stats.speed / maxSpeed, 1);
-  wind.gain.setTargetAtTime(windT * windT * 0.06, t, 0.1);
+  wind.gain.setTargetAtTime(windT * windT * 0.06 * sceneDuck, t, 0.1);
 }

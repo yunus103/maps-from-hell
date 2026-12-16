@@ -11,7 +11,7 @@ const HARDPOINT_Y = 0.7;
 // Collision box (centre y in chassis space); also used for the inertia estimate.
 const BOX = { w: CAR_DIMS.W, h: 0.9, l: CAR_DIMS.L, y: 0.85 };
 // Force-like params scale with a vehicle's massScale, so a lighter or heavier body keeps the tuned sedan's balance.
-const MASS_KEYS: CarParamKey[] = ['mass', 'springK', 'damperC', 'engineForce', 'brakeForce', 'reverseForce', 'handbrakeForce', 'boostForce'];
+const MASS_KEYS: CarParamKey[] = ['mass', 'springK', 'damperC', 'engineForce', 'brakeForce', 'reverseForce', 'handbrakeForce'];
 // How long after a handbrake pull a slide still counts as an intended drift.
 const HANDBRAKE_WINDOW = 0.6;
 const SPAWN_Y = 1;
@@ -24,15 +24,21 @@ const SPAWN_CAM_R = 0.4; // m, open air the chase camera needs at a reset spot
 const spawnQuat = new THREE.Quaternion();
 const spawnAxis = new THREE.Vector3(0, 1, 0);
 const BEACHED_TIME = 2; // s
+// Flipped: the car's up axis this far from vertical (y below FLIP_UP, ~66°), moving slower than FLIP_STILL m/s.
+const FLIP_TIME = 2; // s
+const FLIP_UP = 0.4;
+const FLIP_STILL = 1.5;
 // Automatic 5-speed box: each gear's top speed as a fraction of maxSpeed (the last is the limiter).
 const GEAR_TOPS = [0.22, 0.38, 0.55, 0.75, 1];
 const UPSHIFT_AT = 0.97; // fraction of the gear's top speed
 const DOWNSHIFT_AT = 0.7; // fraction of the lower gear's top speed
 const IDLE_RPM = 0.2;
+// Single-speed (electric) drive: full force up to EV_BASE of maxSpeed, then constant power (force ∝ 1/speed), plus a
+// launch surge that is EV_LAUNCH extra at standstill and gone by EV_BASE. Top speed stays maxSpeed.
+const EV_BASE = 0.4;
+const EV_LAUNCH = 0.5;
 // Above this yaw rate (rad/s) a slide past 90° (a donut) still counts as a drift.
 const DONUT_YAW_RATE = 1.5;
-// Seconds for the boost to ease in and out.
-const BOOST_EASE = 0.3;
 // Velocity change (m/s) in one physics step, beyond gravity, that counts as a hit.
 const IMPACT_MIN = 2;
 // Hits on fixed boxes count at a fraction of their velocity change, by size: small street furniture (café chairs,
@@ -121,9 +127,10 @@ export const carParams = {
   powerOversteerMaxSpeed: 20, // m/s; power-over fades out above this, so fast grip corners stay grippy
   highSpeedStability: 0.3, // extra rear grip outside a drift, ramping in over 15 m/s above powerOversteerMaxSpeed
 
+  // A drift longer than boostMinTime ends in a boost: flames, pops and a wider FOV for boostDuration, no push
+  // (a shove from behind read as being rear-ended).
   boostMinTime: 1.2,
   boostDuration: 1,
-  boostForce: 4000,
 
   airLevel: 20, // 1/s²: how hard the car rights itself while all wheels are off the ground
 };
@@ -135,6 +142,7 @@ export type VehicleSpec = {
   massScale: number;
   tune: Partial<Record<CarParamKey, number>>;
   scale: { x: number; y: number; z: number };
+  singleSpeed?: boolean; // electric: no gearbox, no shift cuts
 };
 const SEDAN_SPEC: VehicleSpec = { massScale: 1, tune: {}, scale: { x: 1, y: 1, z: 1 } };
 
@@ -224,6 +232,7 @@ export class Car {
   private sag = 0; // m, static spring sag the visual body is raised by
   private handbrakeWindow = 0;
   private beachedTime = 0;
+  private flippedTime = 0;
   private straightTime = 0;
   private boostTime = 0;
   private shiftTimer = 0;
@@ -323,6 +332,7 @@ export class Car {
     this.stats.gear = 1;
     this.stuckTime = 0;
     this.beachedTime = 0;
+    this.flippedTime = 0;
     for (const w of this.wheels) w.compression = 0;
   }
 
@@ -383,6 +393,12 @@ export class Car {
     return this.beachedTime >= BEACHED_TIME;
   }
 
+  // True once the car has lain still on its roof or side for FLIP_TIME: the HUD prompts for a reset, nothing resets by
+  // itself. "Still" leaves out a car falling into the sea, which has its own respawn.
+  isFlipped(): boolean {
+    return this.flippedTime >= FLIP_TIME;
+  }
+
   // Call once per fixed step, before world.step().
   step(input: DriveInput, dt: number) {
     const p = this.params;
@@ -407,6 +423,7 @@ export class Car {
     fwd.set(0, 0, 1).applyQuaternion(quat);
     left.set(1, 0, 0).applyQuaternion(quat);
     com.copy(up).multiplyScalar(p.comHeight).add(pos);
+    this.flippedTime = up.y < FLIP_UP && Math.hypot(lv.x, lv.y, lv.z) < FLIP_STILL ? this.flippedTime + dt : 0;
 
     vec.set(lv.x, lv.y, lv.z);
     const vLong = vec.dot(fwd);
@@ -591,12 +608,7 @@ export class Car {
       if (stats.driftTime >= p.boostMinTime) this.boostTime = p.boostDuration;
       stats.driftTime = 0;
     }
-    if (this.boostTime > 0) {
-      this.boostTime -= dt;
-      const elapsed = p.boostDuration - this.boostTime;
-      const ease = clamp01(Math.min(elapsed, this.boostTime) / BOOST_EASE);
-      if (grounded >= 2) body.applyImpulse(force.copy(fwd).multiplyScalar(p.boostForce * ease * dt), true);
-    }
+    this.boostTime = Math.max(this.boostTime - dt, 0);
 
     this.unstick(input, speed, grounded, dt);
 
@@ -655,6 +667,13 @@ export class Car {
     const p = this.params;
     const stats = this.stats;
     this.shiftTimer = Math.max(this.shiftTimer - dt, 0);
+    const drift = p.driftPower * Math.max(1 - speedFrac * speedFrac, 0);
+    if (this.spec.singleSpeed) {
+      stats.gear = 1;
+      stats.rpm = IDLE_RPM + (1 - IDLE_RPM) * Math.min(speedFrac, 1);
+      const motor = speedFrac >= 1 ? 0 : speedFrac < EV_BASE ? 1 + EV_LAUNCH * (1 - speedFrac / EV_BASE) : EV_BASE / speedFrac;
+      return motor + (drift - motor) * this.driftRamp;
+    }
     if (drifting) {
       // hold gear
     } else if (stats.gear < GEAR_TOPS.length && speedFrac > GEAR_TOPS[stats.gear - 1] * UPSHIFT_AT) {
@@ -668,7 +687,6 @@ export class Car {
     // Flat torque, tailing off to 40% near redline.
     const torque = stats.rpm < 0.85 ? 1 : 1 - ((stats.rpm - 0.85) / 0.15) * 0.6;
     const geared = this.shiftTimer > 0 || speedFrac >= 1 ? 0 : torque * p.gearSpread ** -(stats.gear - 1);
-    const drift = p.driftPower * Math.max(1 - speedFrac * speedFrac, 0);
     return geared + (drift - geared) * this.driftRamp;
   }
 

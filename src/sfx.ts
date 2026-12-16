@@ -3,7 +3,7 @@ import { audioOut, audioUrl, fetchBuffer, playSampleBuffer, worldPanner } from '
 
 export type SfxId =
   | 'crack' | 'squish' | 'thud_box' | 'tick' | 'cheer' | 'boo'
-  | 'bank' | 'chain_up' | 'chain_lost' | 'near_miss' | 'bonus'
+  | 'bank' | 'chain_up' | 'chain_lost' | 'near_miss' | 'bonus' | 'pop'
   | 'horn' | 'ped_hey' | 'bonk' | 'pigeons' | 'wrench' | 'cash'
   | 'horn_bell' | 'horn_truck' | 'horn_wedding' | 'horn_zurna' | 'horn_cucaracha' | 'horn_mehter';
 
@@ -204,6 +204,14 @@ const CUES: Record<SfxId, (t: number, g: number) => number> = {
   bonus(t, g) {
     [660, 880, 1100, 1320].forEach((f, i) => tone('triangle', f, f, t + i * 0.05, 0.18, 0.15 * g));
     return 0.35;
+  },
+  // Exhaust backfire: a low-passed bang over a short body thump and a sharp crack; each one pitched a little apart.
+  pop(t, g) {
+    const k = 0.8 + Math.random() * 0.4;
+    noise(t, 0.1, 0.6 * g, 'lowpass', 2600 * k, 280, 1.2, 0.002);
+    tone('sine', 150 * k, 45, t, 0.13, 0.5 * g, 0.002);
+    noise(t, 0.025, 0.22 * g, 'highpass', 3500);
+    return 0.14;
   },
   // Two detuned squares, a little nasal.
   horn(t, g) {

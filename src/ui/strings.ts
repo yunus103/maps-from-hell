@@ -247,4 +247,6 @@ export const S = {
   guide_collection: { en: 'Synergy Collection {found}/{total}', tr: 'Sinerji Koleksiyonu {found}/{total}' },
   guide_or: { en: 'or', tr: 'veya' },
   row_card_cash: { en: 'Card payouts', tr: 'Kart ödülleri' },
+  flip_prompt_key: { en: 'Press R to flip the car back', tr: "Arabayı düzeltmek için R'ye bas" },
+  flip_prompt_pad: { en: 'Press Y to flip the car back', tr: "Arabayı düzeltmek için Y'ye bas" },
 } satisfies Record<string, L10n>;

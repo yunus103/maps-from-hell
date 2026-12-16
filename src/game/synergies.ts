@@ -92,6 +92,6 @@ export const BUILDS: BuildDef[] = [
   { name: t("Aunties' Favourite", 'Teyzelerin Gözdesi'), cards: ['teyze_voice', 'p_sweet', 'p_teyze_net'], comment: t("The whole street's chatting with you. Am I a wall?", 'Bütün mahalle seninle muhabbette, ben duvar mıyım?') },
   { name: t('Ad Baron', 'Reklam Baronu'), cards: ['ad', 'sponsored', 'p_hype'], comment: t("Money money money. Roads? Who cares.", 'Para para para. Yol mol umurunda değil.') },
   { name: t('Powder Keg', 'Sinir Küpü'), cards: ['mood', 'p_deaf', 'p_credit'], comment: t("You're driving me mad on purpose, I know it.", 'Beni bile bile delirtiyon, biliyom.') },
-  { name: t('In a Hurry', 'Aceleci'), cards: ['speedrun', 'p_esnaf', 'p_exhaust'], comment: t('Where to, smuggling goods out of a fire?', 'Nereye böyle, yangından mal mı kaçırıyon?') },
+  { name: t('In a Hurry', 'Aceleci'), cards: ['speedrun', 'p_esnaf', 'p_haggle'], comment: t('Where to, smuggling goods out of a fire?', 'Nereye böyle, yangından mal mı kaçırıyon?') },
   { name: t('Doorman', 'Kapıcı'), cards: ['door', 'p_hunter', 'p_haggle'], comment: t("Dikilitaş, Beşiktaş, what's the difference?", 'Ha Dikilitaş ha Beşiktaş, ne fark eder?') },
 ];

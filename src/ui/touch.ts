@@ -169,7 +169,15 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) hornBtn.addEventListener(ev, () => horn(false));
   releases.push(() => horn(false));
-  tap('cbtn-reset', S.touch_reset, RESET, queueReset);
+  const resetBtn = tap('cbtn-reset', S.touch_reset, RESET, queueReset);
+  let resetHinted = false;
+  // The car lies flipped (car.isFlipped): the reset button pulses in orange until it's back on its wheels.
+  function setResetHint(on: boolean) {
+    if (on === resetHinted) return;
+    resetHinted = on;
+    resetBtn.style.animation = on ? 'gate-pulse 0.8s ease-in-out infinite' : '';
+    resetBtn.style.background = on ? 'var(--orange)' : '';
+  }
   tap('cbtn-pause', S.touch_pause, PAUSE, pause);
 
   const releaseAll = () => releases.forEach((r) => r());
@@ -200,5 +208,5 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   relabelRotate();
   onLangChange(relabelRotate);
 
-  return { corner, setVisible, isPortrait: () => portrait.matches && isTouch() };
+  return { corner, setVisible, setResetHint, isPortrait: () => portrait.matches && isTouch() };
 }
