@@ -57,10 +57,13 @@ const HOLD_DECEL = 2; // m/s², holds slopes up to ~11°
 const SLIP_READ_SPEED = 0.3; // m/s
 const SNAPSHOT_SPEED = 1.5; // m/s
 // ESP (grip assist, settings.esp): no power-over or automatic drifts, a planted rear, tyres that keep most of their
-// grip past the peak, and firmer counter-steer. A handbrake pull still starts a drift on purpose.
-const ESP_REAR_GRIP = 0.2; // extra rear grip multiplier outside a drift
+// grip past the peak, firmer counter-steer, and braking that doesn't unload the rear. A handbrake pull drops all of it
+// for the handbrake window, so a drift is still one deliberate input away.
+const ESP_REAR_GRIP = 0.35; // extra rear grip multiplier outside a drift
 const ESP_SLIDE_GRIP = 0.97;
 const ESP_ASSIST = 0.9;
+const ESP_DRIFT_MAX_DEG = 30; // ESP's spin guard: lower angle cap, and it stays on at low speed (no handbrake spin-outs)
+const ESP_BRAKE_LAT = 0.3; // share of rear braking that eats lateral grip (friction circle); trail-braking kicked the tail out
 
 export const carParams = {
   mass: 1200,
@@ -418,6 +421,7 @@ export class Car {
     this.handbrakeWindow = input.handbrake ? HANDBRAKE_WINDOW : Math.max(this.handbrakeWindow - dt, 0);
     const powerOver = clamp01((p.powerOversteerMaxSpeed - speed) / 5);
     const esp = settings.esp;
+    const espGrip = esp && this.handbrakeWindow <= 0; // ESP's grip help, off while the player asks for a drift
     const wasDrifting = stats.drifting;
     const yawRate = Math.abs(body.angvel().y);
     if (speed < p.driftMinSpeed || (vLong <= 0 && yawRate < DONUT_YAW_RATE)) {
@@ -439,7 +443,7 @@ export class Car {
     let steer = input.steer * maxSteer * (1 + (p.highSpeedSteer - 1) * speedT);
     if (vLong > 0) {
       const start = p.assistStartDeg * DEG;
-      steer += (esp && !stats.drifting ? ESP_ASSIST : p.driftAssist) * beta * clamp01((absBeta - start) / Math.max(start, DEG));
+      steer += (espGrip && !stats.drifting ? ESP_ASSIST : p.driftAssist) * beta * clamp01((absBeta - start) / Math.max(start, DEG));
     }
     steer = Math.min(Math.max(steer, -maxSteer), maxSteer);
 
@@ -448,10 +452,11 @@ export class Car {
     if (stats.drifting) {
       rearMul = p.driftGripLift + (p.driftGripThrottle - p.driftGripLift) * input.throttle;
       const half = p.spinGuardSpeed / 2;
-      const over = clamp01((absBeta - p.driftMaxDeg * DEG) / (10 * DEG)) * clamp01((speed - half) / half);
+      const maxDeg = esp ? Math.min(p.driftMaxDeg, ESP_DRIFT_MAX_DEG) : p.driftMaxDeg;
+      const over = clamp01((absBeta - maxDeg * DEG) / (10 * DEG)) * (esp ? 1 : clamp01((speed - half) / half));
       rearMul += (p.spinGuardGrip - rearMul) * over;
     } else {
-      rearMul = esp ? 1 + ESP_REAR_GRIP : 1 - p.powerOversteer * input.throttle * Math.abs(input.steer) * clamp01(speed / 4.2) * powerOver;
+      rearMul = espGrip ? 1 + ESP_REAR_GRIP : 1 - p.powerOversteer * input.throttle * Math.abs(input.steer) * clamp01(speed / 4.2) * powerOver;
       rearMul *= 1 + p.highSpeedStability * clamp01((speed - p.powerOversteerMaxSpeed) / 15);
     }
 
@@ -539,9 +544,9 @@ export class Car {
       fx = Math.min(Math.max(fx, -axleGrip), axleGrip);
 
       // Friction circle only for braking: trail-braking eats lateral grip, throttle is handled by rearMul.
-      const brakeUse = Math.min(braking, axleGrip);
+      const brakeUse = Math.min(braking, axleGrip) * (espGrip && !stats.drifting && !w.front ? ESP_BRAKE_LAT : 1);
       const latBudget = Math.sqrt(Math.max(latMaxF * latMaxF - brakeUse * brakeUse, 0));
-      const slide = esp && !stats.drifting ? Math.max(p.slideGrip, ESP_SLIDE_GRIP) : p.slideGrip;
+      const slide = espGrip && !stats.drifting ? Math.max(p.slideGrip, ESP_SLIDE_GRIP) : p.slideGrip;
       const curve = lateralGrip(slip, p.peakSlipDeg * DEG, p.falloffDeg * DEG, slide);
       const fy = -Math.sign(vy) * Math.min(curve * latMaxF, stopLat, latBudget);
 
