@@ -4,7 +4,7 @@
 //
 //   node --env-file=.env tools/audio/gen-voice.mjs --dry              counts per tier, nothing generated
 //   node --env-file=.env tools/audio/gen-voice.mjs --tier 2 --limit 50
-//   options: --tier N (highest tier to generate), --limit N (clips), --headroom 0.2 (share of the monthly
+//   options: --tier N (highest tier to generate), --only N (just tier N), --limit N (clips), --headroom 0.2 (share of the monthly
 //            quota left untouched), --s6 (only the S6 mission lines, in group order), --group N (only S6 group N)
 //            quota left untouched), --manifest (only rebuild the manifest), --prune (delete clips no line uses)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -88,6 +88,7 @@ if (arg('dry') || arg('manifest')) {
 }
 
 const maxTier = +arg('tier', 5);
+const onlyTier = +arg('only', 0);
 const limit = +arg('limit', Infinity);
 const headroom = +arg('headroom', 0.2);
 const q = await quota();
@@ -100,7 +101,7 @@ const s6 = arg('s6') || arg('group');
 const only = arg('group') ? +arg('group') : 0;
 const queue = s6
   ? missing.filter((it) => (only ? it.group === only : it.group)).sort((a, b) => a.group - b.group || a.sub - b.sub)
-  : missing.filter((it) => it.tier <= maxTier);
+  : missing.filter((it) => (onlyTier ? it.tier === onlyTier : it.tier <= maxTier));
 for (const it of queue) {
   if (done >= limit) break;
   const cost = requestText(it).length;

@@ -13,6 +13,7 @@ export const TIERS = {
   4: 'customers',
   5: 'rest (updates, ads, misc YOLDAŞ, mechanic)',
   6: 'pedestrian barks (npcLines.ts; not in the default --tier 5 run)',
+  7: 'traffic driver shouts (npcLines.ts DRIVER; --only 7)',
 };
 
 // S6 mission voice batch, generated in this order with `gen-voice.mjs --s6` (or one group with --group N).
@@ -203,6 +204,9 @@ export async function collect() {
     for (const arch of ARCHETYPES)
       for (const topic of ['hit', 'near', 'horn', 'pass', 'stopTraffic', 'gather', 'argue'])
         for (const l of npc.npcLines(arch, topic)) add(6, npc.NPC_SPEAKER[arch], l[LANG]);
+    // Traffic drivers: every line in each driver voice (the car decides who is behind the wheel).
+    for (const topic of ['hit', 'near'])
+      for (const l of npc.driverLines(topic)) for (const sp of npc.DRIVER_VOICES) add(7, sp, l[LANG]);
   } finally {
     await server.close();
   }

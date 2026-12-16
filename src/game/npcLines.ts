@@ -1,8 +1,8 @@
-// Pedestrian bark lines (S7). Plain data: which archetype says what on which topic, and in which voice.
+// Pedestrian bark lines (S7) and traffic drivers' shouts (DRIVER, below). Plain data: which archetype says what on which topic, and in which voice.
 // Turkish is the owner-approved text; EN is a short natural gloss for the EN build.
 // Topics match PedBark.topic (world/pedCast.ts). 'gather' and 'argue' are shared by every adult archetype.
 import type { Archetype, BarkTopic } from '../world/pedCast';
-import type { L10n } from './types';
+import type { DriverYell, L10n } from './types';
 
 const t = (en: string, tr: string): L10n => ({ en, tr });
 
@@ -89,4 +89,44 @@ const SHARED: Record<'gather' | 'argue', L10n[]> = {
 export function npcLines(arch: Archetype, topic: BarkTopic): readonly L10n[] {
   if (topic === 'gather' || topic === 'argue') return SHARED[topic];
   return OWN[arch === 'kadin' ? 'teyze' : arch][topic] ?? [];
+}
+
+// Traffic drivers shouting from their car. Every line is voiced in each DRIVER_VOICES speaker, so no line may
+// give away who says it (no "ayol").
+export const DRIVER_VOICES = ['mechanic', 'customer_f', 'student'] as const;
+
+const DRIVER: Record<DriverYell['topic'], L10n[]> = {
+  hit: [
+    t('Who the hell gave you a license!', 'Ehliyeti kim verdi lan sana!'),
+    t('Man, I haven\'t even peeled the plastic off yet!', 'Abi daha jelatinini sökmedim!'),
+    t('This thing has no insurance, damn it!', 'Kasko yok lan bunda!'),
+    t('Get out and let\'s talk, pal!', 'İn aşağı da konuşalım hemşerim!'),
+    t('I\'m still paying this thing off, brother!', 'Bunun daha taksiti bitmedi kardeşim!'),
+    t('You didn\'t see a whole car, chief?!', 'Koskoca arabayı görmedin mi reis!'),
+    t('Well done, boss, there goes the bumper!', 'Helal olsun başkan, tamponu indirdin!'),
+    t('You\'re paying the body shop!', 'Kaportacının parasını sen vericen!'),
+    t('Not even the evil eye bead could save it!', 'Nazar boncuğu bile kurtarmadı be!'),
+    t('I just had it washed this morning!', 'Daha sabah yıkattım be!'),
+    t('We\'re filling out an accident report, don\'t move!', 'Tutanak tutcaz, kıpırdama!'),
+    t('You think this is a fairground or what!', 'Lunapark mı sandın lan burayı!'),
+  ],
+  near: [
+    t('You think you own the road?!', 'Yol babanın malı mı lan!'),
+    t('Is signalling a sin, bro?!', 'Sinyal vermek haram mı birader!'),
+    t('You doing a rally here or what?!', 'Ralli mi yapıyon lan burda!'),
+    t('Man, you scared the hell out of me!', 'Ödüm koptu be adam!'),
+    t('Is your mirror just for decoration?!', 'Dikiz aynası süs mü abi!'),
+    t('Where\'s the fire?!', 'Yangından mal mı kaçırıyon!'),
+    t('You cut right under my nose!', 'Burnumun dibinden kırdın be!'),
+    t('I\'ve got the deed to this lane, chief!', 'Bu şeridin tapusu bende reis!'),
+  ],
+};
+
+export const driverLines = (topic: DriverYell['topic']): readonly L10n[] => DRIVER[topic];
+
+// Taxi and dolmuş drivers get the deep İstanbul voice, couriers the young one, other cars any of the three.
+export function driverSpeaker(vehicle: DriverYell['vehicle'], seed: number): string {
+  if (vehicle === 'taxi' || vehicle === 'dolmus') return 'mechanic';
+  if (vehicle === 'moto') return 'student';
+  return DRIVER_VOICES[seed % DRIVER_VOICES.length];
 }

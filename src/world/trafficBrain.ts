@@ -1,4 +1,4 @@
-import type { CarSample, CityEvent, DistrictId, RoadGraph } from '../game/types';
+import type { CarSample, CityEvent, DistrictId, DriverYell, RoadGraph } from '../game/types';
 import { CLASS_RANK, CLASS_SPEED, UTURN_RUN, createLanes, laneId, type Path } from './trafficPaths';
 import { hyp } from '../hyp';
 
@@ -98,6 +98,11 @@ const NEAR_SPEED = 8;
 const NEAR_GAP = 1.3;
 const NEAR_CONFIRM = 0.4;
 const NEAR_COOLDOWN = 3;
+// Driver shouts (DriverYell): one per car per YELL_CD (a hit still gets its own after a near-miss shout). A cut-off
+// is the player ahead within CUT_GAP, moving, making this car brake hard from above CUT_SPEED.
+const YELL_CD = 10; // s
+const CUT_SPEED = 6; // m/s
+const CUT_GAP = 8; // m
 const PLAYER_HALF_W = 0.93;
 const PLAYER_HALF_L = 2.25;
 const PLAYER_CLEAR = 0.35; // m kept from the player's box sideways
@@ -211,6 +216,8 @@ export interface TCar {
   giveWayT: number; // s holding still after backing up for a deadlock
   hitStop: number;
   nearCd: number;
+  yellCd: number; // s until this driver shouts again
+  hitYellCd: number; // s until a hit makes it shout again
   nearPending: number;
   special: Special;
   phase: number;
@@ -290,7 +297,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       next: 0, nextDir: 1, nextPath: null, route: [], ri: 0, cruise: 8, speed: 0, prevSpeed: 0,
       x: 0, y: -50, z: 0, heading: 0, pitch: 0, blink: 0, braking: false,
       blocker: -1, waitT: 0, lineT: 0, holdT: 0, ignoreAi: 0, hornCd: 0, blockP: 0, blockedT: 0, backT: 0, intoP: false, giveWayT: 0,
-      hitStop: 0, nearCd: 0, nearPending: 0, special: 'none', phase: 0, spT: 0, ot: 0, otT: 0, otPast: 0, otStart: 0, splitLat: 0,
+      hitStop: 0, nearCd: 0, yellCd: 0, hitYellCd: 0, nearPending: 0, special: 'none', phase: 0, spT: 0, ot: 0, otT: 0, otPast: 0, otStart: 0, splitLat: 0,
       knockT: 0, recoverT: 0, upright: true, kvx: 0, kvz: 0, kspin: 0, kvy: 0, struck: false, yielding: false,
     });
   }
@@ -314,6 +321,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   const director = { near: -Infinity, uturn: -Infinity, park: -Infinity };
   let honks: { x: number; z: number }[] = [];
   let events: CityEvent[] = [];
+  let yells: DriverYell[] | null = null;
   let live = false;
   let yields: readonly YieldObstacle[] = [];
 
@@ -957,7 +965,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.blink = 0;
     c.yielding = false;
     c.blocker = -1;
-    c.waitT = c.lineT = c.holdT = c.ignoreAi = c.blockP = c.blockedT = c.backT = c.giveWayT = c.hitStop = c.nearPending = 0;
+    c.waitT = c.lineT = c.holdT = c.ignoreAi = c.blockP = c.blockedT = c.backT = c.giveWayT = c.hitStop = c.nearPending = c.yellCd = c.hitYellCd = 0;
     c.ot = c.otT = c.knockT = c.recoverT = 0;
     c.hornCd = rand() * 3;
     c.special = 'none';
@@ -1178,6 +1186,13 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     stats.recovered++;
   }
 
+  function yell(c: TCar, topic: DriverYell['topic']) {
+    if (!yells || (topic === 'hit' ? c.hitYellCd : c.yellCd) > 0) return;
+    c.yellCd = YELL_CD;
+    if (topic === 'hit') c.hitYellCd = YELL_CD;
+    yells.push({ topic, vehicle: c.kind === 'car' && c.persona === 'taxi' ? 'taxi' : c.kind, seed: c.id * 31 + c.gen, x: c.x, z: c.z });
+  }
+
   // ---------- one car ----------
   function contact(c: TCar, dt: number, car: CarSample) {
     const fx = Math.sin(c.heading);
@@ -1192,6 +1207,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       c.hitStop = HIT_STOP;
       c.nearPending = 0;
       honks.push({ x: c.x, z: c.z });
+      yell(c, 'hit');
       if (car.impact >= KNOCK_IMPACT && c.mode === 'drive') knock(c, car);
       c.struck = true;
     }
@@ -1199,7 +1215,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       c.nearPending -= dt;
       if (c.nearPending <= 0) {
         c.nearCd = NEAR_COOLDOWN;
-        if (live) events.push({ type: 'nearMiss', target: 'car' });
+        if (live) {
+          events.push({ type: 'nearMiss', target: 'car' });
+          yell(c, 'near');
+        }
       }
     } else if (live && c.nearCd <= 0 && c.hitStop <= 0 && car.speed > NEAR_SPEED) {
       const clearance = gap - PLAYER_HALF_W;
@@ -1210,6 +1229,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   function step(c: TCar, dt: number, car: CarSample) {
     c.hitStop = Math.max(0, c.hitStop - dt);
     c.nearCd = Math.max(0, c.nearCd - dt);
+    c.yellCd = Math.max(0, c.yellCd - dt);
+    c.hitYellCd = Math.max(0, c.hitYellCd - dt);
     contact(c, dt, car);
     if (live && c.mode === 'drive' && aboutToHit(c, car)) {
       loosen(c);
@@ -1351,6 +1372,9 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     if (c.speed < v) c.speed = Math.min(v, c.speed + d.accel * dt);
     else c.speed = Math.max(v, c.speed - (v < c.speed - 2 || gap < d.minGap * 1.5 ? HARD_DECEL : SOFT_DECEL) * dt);
     c.braking = c.speed < c.prevSpeed - 0.8 * dt || (c.speed < 0.2 && c.active);
+    // Cut off by the player: braking harder than SOFT_DECEL allows.
+    if (live && c.blocker === -2 && gap < CUT_GAP && pSpeed > PLAYER_STILL && c.prevSpeed > CUT_SPEED && c.prevSpeed - c.speed > SOFT_DECEL * 1.2 * dt)
+      yell(c, 'near');
 
     // ---- deadlock breaker ----
     const byChoice = c.special !== 'none' || c.yielding || c.hitStop > 0 || c.recoverT > 0 || c.giveWayT > 0 || waitsOnPlayer(c);
@@ -1725,13 +1749,18 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   return {
     cars,
     stats,
-    update(dt: number, car: CarSample, view: TrafficView, clock01: number, isLive: boolean, out: CityEvent[], horns: { x: number; z: number }[]) {
+    // shouts: where drivers' shouts at the player go (optional: the headless sims leave it out).
+    update(
+      dt: number, car: CarSample, view: TrafficView, clock01: number, isLive: boolean, out: CityEvent[], horns: { x: number; z: number }[],
+      shouts?: DriverYell[],
+    ) {
       time += dt;
       clock = clock01;
       live = isLive;
       events = out;
       preChecks = 0;
       honks = horns;
+      yells = shouts ?? null;
       px = car.x;
       pz = car.z;
       pfx = Math.sin(car.heading);

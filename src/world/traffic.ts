@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { CarSample, CityEvent, RoadGraph } from '../game/types';
+import type { CarSample, CityEvent, DriverYell, RoadGraph } from '../game/types';
 import { QUALITY, MOBILE } from '../quality';
 import { worldMaterial } from '../palette';
 import { playSfx } from '../sfx';
@@ -8,6 +8,7 @@ import { AGENT_GROUPS, DOLMUS, MOTO, SEDAN, createInstanced, dolmusGeometry, isT
 import type { Parked } from './parked';
 import { createTrafficBrain, type TCar, type TrafficView, type YieldObstacle } from './trafficBrain';
 import { hyp } from '../hyp';
+import { queueDriverYell } from './npcVoice';
 
 // Draws the ambient traffic (trafficBrain.ts decides everything) and owns its Rapier bodies: kinematic while
 // driving, dynamic for a few seconds after a hard hit so the car gets knocked around. Blinkers, hazards and
@@ -135,6 +136,7 @@ export function createTraffic(
 
   let time = 0;
   const horns: { x: number; z: number }[] = [];
+  const yells: DriverYell[] = [];
   const samplePool: TrafficSample[] = brain.cars.map((c) => ({ x: 0, z: 0, vx: 0, vz: 0, heading: 0, halfL: c.halfL, halfW: c.halfW }));
   const samples: TrafficSample[] = [];
   function fillSamples() {
@@ -254,12 +256,14 @@ export function createTraffic(
       frustum.setFromProjectionMatrix(projView);
       camPos.setFromMatrixPosition(camera.matrixWorld);
       horns.length = 0;
-      brain.update(dt, car, view, clock01(), live, out, horns);
+      yells.length = 0;
+      brain.update(dt, car, view, clock01(), live, out, horns, yells);
       if (live) {
         for (const h of horns) {
           const gain = 1 - hyp(h.x - car.x, h.z - car.z) / HORN_RANGE;
           if (gain > 0) playSfx('horn', gain);
         }
+        for (const y of yells) queueDriverYell(y);
       }
       sync();
     },

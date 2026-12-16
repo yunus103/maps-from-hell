@@ -1,13 +1,18 @@
-// Plays pedestrian bark lines (game/npcBarks.ts picks them): a pre-generated clip when the voice manifest has
-// one for (speaker, language, text), otherwise nothing (or a sfx cue, see fallbackSfx). Both come from where the
-// person stands (audio.ts world panner): clear up close, fading as the car drives away, panned left/right.
-import { audioUrl, fetchBuffer, playBufferAt, setListener } from '../audio';
+// Plays pedestrian bark lines and traffic drivers' shouts (game/npcBarks.ts picks them): a pre-generated clip when
+// the voice manifest has one for (speaker, language, text), otherwise nothing (or a sfx cue, see fallbackSfx). Both
+// come from where the person stands (audio.ts world panner): clear up close, fading as the car drives away, panned.
+import { audioOut, audioUrl, fetchBuffer, setListener, worldPanner } from '../audio';
 import { getLang } from '../game/lang';
 import { createNpcBarkPicker, estimateSeconds, type NpcPick } from '../game/npcBarks';
-import type { CityBark, Lang } from '../game/types';
+import type { CityBark, DriverYell, Lang } from '../game/types';
 import { playSfxAt } from '../sfx';
 
-const LINE_GAIN = 0.9;
+const LINE_GAIN = 1.1; // stays under YOLDAŞ (voice bus, VOICE_GAIN 1.2 in audio.ts)
+// Own falloff instead of audio.ts WORLD_REF/WORLD_MAX (4 / 36 m, tuned for the sfx cues): at those, players drove
+// past before a line was heard. Full level within LINE_REF, silent at LINE_MAX (npcBarks HEAR_RANGE is 40 m).
+const LINE_REF = 7;
+const LINE_MAX = 50;
+const MAX_YELLS = 8;
 const MANIFEST_RETRY_S = 20;
 const LOAD_PATIENCE = 1.5; // s a clip may take to load before the line is dropped
 
@@ -31,6 +36,29 @@ function clipHash(speaker: string, lang: Lang, text: string): string {
 }
 const spoken = (text: string) => text.replaceAll('*', '').replace(/(?<!\.)\.\.(?!\.)/g, '.').trim();
 
+// Traffic drivers' shouts, queued by world/traffic.ts and drained by the next update (city.drainBarks only
+// carries the pedestrians' barks).
+const driverYells: DriverYell[] = [];
+export function queueDriverYell(y: DriverYell) {
+  if (driverYells.length < MAX_YELLS) driverYells.push(y);
+}
+
+// A clip placed in the world at (x, z), through the sfx channel; false when audio is not unlocked yet.
+function playAt(buf: AudioBuffer, x: number, z: number): boolean {
+  const o = audioOut();
+  if (!o) return false;
+  const src = o.ac.createBufferSource();
+  src.buffer = buf;
+  const g = o.ac.createGain();
+  g.gain.value = LINE_GAIN;
+  const p = worldPanner(o.ac, x, z, o.out);
+  p.refDistance = LINE_REF;
+  p.maxDistance = LINE_MAX;
+  src.connect(g).connect(p);
+  src.start();
+  return true;
+}
+
 export interface NpcVoice {
   // Call every frame with city.drainBarks(); yoldasSpeaking = a YOLDAŞ/passenger subtitle is on.
   // heading: the car's (CarSample.heading); the listener rides on the car.
@@ -38,8 +66,9 @@ export interface NpcVoice {
   isBusy(): boolean;
 }
 
-// fallbackSfx: also cue a sfx when a line has no clip. Off by default: pedestrians.ts already plays the bark's
-// own sfx (hey / bonk) when the bark is emitted, so this would double it.
+// fallbackSfx: also cue a sfx when a pedestrian's line has no clip. Off by default: pedestrians.ts already plays
+// the bark's own sfx (hey / bonk) when the bark is emitted, so this would double it. Drivers never get it: their
+// car already honks.
 export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   const dev = new URLSearchParams(location.search).has('dev');
   const picker = createNpcBarkPicker();
@@ -59,7 +88,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   }
 
   function fallback(p: NpcPick) {
-    if (opts.fallbackSfx) playSfxAt('ped_hey', p.x, p.z, p.topic === 'hit' ? 1.3 : 1);
+    if (opts.fallbackSfx && p.arch !== 'driver') playSfxAt('ped_hey', p.x, p.z, p.topic === 'hit' ? 1.3 : 1);
   }
 
   function play(p: NpcPick) {
@@ -77,7 +106,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     busyUntil = now + dur + LOAD_PATIENCE;
     const start = (buf: AudioBuffer) => {
       busyUntil = now + buf.duration;
-      if (!playBufferAt(buf, p.x, p.z, LINE_GAIN, () => {})) fallback(p);
+      if (!playAt(buf, p.x, p.z)) fallback(p);
     };
     const cached = buffers.get(url);
     if (cached) return start(cached);
@@ -95,7 +124,8 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     update(dt, barks, carX, carZ, heading, yoldasSpeaking) {
       now += dt;
       setListener(carX, carZ, heading);
-      const p = picker.pick(now, barks, carX, carZ, yoldasSpeaking, now < busyUntil);
+      const p = picker.pick(now, barks, carX, carZ, yoldasSpeaking, now < busyUntil, driverYells);
+      driverYells.length = 0;
       if (p) play(p);
     },
     isBusy: () => now < busyUntil,
