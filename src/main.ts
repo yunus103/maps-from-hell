@@ -93,6 +93,12 @@ const PAYOUT_JINGLE_DELAY = 1500; // ms after the shift-end sting, once the slip
 // The camera's clearance cast normally ignores traffic and parked cars; when backing up it includes them.
 const CAMERA_AGENT_GROUPS = (CAMERA_QUERY_GROUPS | (AGENT_GROUPS >>> 16)) >>> 0;
 
+// Dev vehicle viewer: the game never boots on this page (the pending await parks the rest of this module).
+if (params.has('viewer')) {
+  await import('./viewer/vehicleViewer');
+  await new Promise(() => {});
+}
+
 await RAPIER.init();
 bootProgress(0.1);
 

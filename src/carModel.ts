@@ -95,12 +95,12 @@ export const carModelReady: Promise<void> = Promise.all([
   startModel ? loadVehicleModel(startModel) : undefined,
 ]).then(() => undefined);
 
-const LIVERIES: Record<Livery, { paint: string; show: string[] }> = {
+export const LIVERIES: Record<Livery, { paint: string; show: string[] }> = {
   courier: { paint: '#5a9be8', show: ['courier_box', 'roof_rack', 'sticker', 'door_alt'] },
   taxi: { paint: '#e2b231', show: ['taxi_sign', 'taxi_checker'] },
   yoldas: { paint: '#2a9d8f', show: ['courier_box', 'roof_rack', 'yoldas_band'] },
 };
-const LIVERY_PARTS = ['courier_box', 'roof_rack', 'sticker', 'taxi_sign', 'taxi_checker', 'yoldas_band', 'door_alt'];
+export const LIVERY_PARTS = ['courier_box', 'roof_rack', 'sticker', 'taxi_sign', 'taxi_checker', 'yoldas_band', 'door_alt'];
 // Livery parts that share the roof socket: a roof cosmetic replaces them.
 const ROOF_PARTS = ['courier_box', 'taxi_sign'];
 // GLB wheel nodes per physics wheel (WHEEL_LAYOUT order); a two-wheeler's right-side slots stay empty.
