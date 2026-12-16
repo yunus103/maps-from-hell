@@ -74,10 +74,12 @@ const LEAF_AMBIENT = 1.6;
 const CATCH_FLOOR = 8; // m below the sea: something under the water so a car that falls in stops
 // Kit modules that get a post collider: the footprint of their bottom metre, this tall.
 // Street clutter too: a car bumps up a curb but stops at a planter, a bin or a parked scooter instead of passing through.
+// K_quay_rail (the sea-edge railings, one box per 4 m panel) keeps the car out of the sea.
 const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyonet', 'K_car', 'K_oil_drum', 'K_bench', 'K_bus_stop',
   'K_bus_shelter', 'K_planter', 'K_pot_a', 'K_pot_b', 'K_pot_box', 'K_bucket_flowers', 'K_trash', 'K_simit_cart', 'K_tup_cart',
   'K_crate_stack', 'K_crate_stand', 'K_scooter', 'K_elecbox', 'K_freezer', 'K_tyre_stack', 'K_pallet_stack', 'K_chairs_plastic',
-  'K_tea_table', 'K_tea_counter', 'K_engine_block', 'K_jerrycans', 'K_pot_fig', 'K_pot_lemon', 'K_pot_snake', 'K_playground'];
+  'K_tea_table', 'K_tea_counter', 'K_engine_block', 'K_jerrycans', 'K_pot_fig', 'K_pot_lemon', 'K_pot_snake', 'K_playground',
+  'K_quay_rail'];
 const POST_HEIGHT = 3;
 
 const enum Cat {
