@@ -341,6 +341,18 @@ for d in DISTRICTS:
         continue
     districts.append({"id": d, "name": {"en": str(prop(o, "name_en", d)), "tr": str(prop(o, "name_tr", d))},
                       "poly": [[r3(p[0]), r3(-p[1])] for p in outline(o)]})
+areas = []
+for o in sorted(bpy.data.objects, key=lambda o: o.name):
+    m = re.fullmatch(r"D_(\w+?)_(\d+)", o.name)   # extra outlines of a district id (a second İstanbul district)
+    if m and m.group(1) in DISTRICTS:
+        districts.append({"id": m.group(1), "name": {"en": str(prop(o, "name_en", m.group(1))),
+                                                     "tr": str(prop(o, "name_tr", m.group(1)))},
+                          "poly": [[r3(p[0]), r3(-p[1])] for p in outline(o)]})
+    m = re.fullmatch(r"A_([a-z]+)", o.name)
+    if m and o.type == "MESH":
+        areas.append({"id": m.group(1), "name": {"en": str(prop(o, "name_en", m.group(1))),
+                                                 "tr": str(prop(o, "name_tr", m.group(1)))},
+                      "poly": [[r3(p[0]), r3(-p[1])] for p in outline(o)]})
 for o in sorted(bpy.data.objects, key=lambda o: o.name):
     if re.fullmatch(r"W_\d+", o.name):
         pts = outline(o)
@@ -630,6 +642,8 @@ data = {
     "districts": districts,
     "water": water,
 }
+if areas:
+    data["areas"] = areas
 if signs:
     data["signs"] = signs
 if landmarks:

@@ -19,6 +19,11 @@ const HAZE_DIST = 380; // m to ~63 % of the way
 const HAZE_FAR_RIBBONS = 0.5; // the bands carry their own baked aerial perspective: fog only tops it up
 const HAZE_MID = 0.6;
 const HAZE_LIGHTS = 0.35;
+const HAZE_LANDMARK = 0.35; // far copies of landmarks on the map (galata_far): must still read from across the map
+// World heights over which a far landmark goes from the scene fog (its foot melts into the fogged streets around it)
+// to the light haze (its top stands out over them).
+const LANDMARK_FOOT = 22;
+const LANDMARK_TOP = 34;
 const FERRY = { x: 470, z: 650, speed: 5, bob: 0.12 }; // crosses x = FERRY.x between z = ±FERRY.z, m/s
 // Bosphorus life in front of the far shore: a second, nearer ferry the other way, sailing and fishing boats
 // drifting (x, z centre, drift amplitude along z, period s, phase), each a few small meshes.
@@ -51,6 +56,26 @@ function haze(mat: THREE.Material, amount: number) {
   mat.customProgramCacheKey = () => `haze${amount}`;
 }
 
+// As haze(), but only above the landmark's foot: below LANDMARK_FOOT it takes the full scene fog like the tiles.
+function landmarkHaze(mat: THREE.Material, amount: number) {
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWorldY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vWorldY;')
+      .replace(
+        '#include <fog_fragment>',
+        `#ifdef USE_FOG
+        float lmHaze = ${amount.toFixed(2)} * (1.0 - exp(-max(vFogDepth - ${HAZE_NEAR}.0, 0.0) / ${HAZE_DIST}.0));
+        float lmFog = smoothstep(fogNear, fogFar, vFogDepth);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, mix(lmFog, lmHaze, smoothstep(${LANDMARK_FOOT}.0, ${LANDMARK_TOP}.0, vWorldY)));
+      #endif`,
+      );
+  };
+  mat.customProgramCacheKey = () => `landmark-haze${amount}`;
+}
+
 const c1 = new THREE.Color();
 const c2 = new THREE.Color();
 const scaled = (hex: number, k: number) => c1.setHex(hex).multiplyScalar(k).getHex();
@@ -74,6 +99,8 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
   haze(midMat, HAZE_MID);
   const lightsMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false });
   haze(lightsMat, HAZE_LIGHTS);
+  const landmarkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  landmarkHaze(landmarkMat, HAZE_LANDMARK);
   const skyline = new THREE.Group();
   skyline.name = 'skyline';
   skyline.position.y = waterY;
@@ -83,7 +110,7 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       const lights = /lights/.test((mesh.material as THREE.Material).name);
-      mesh.material = lights ? lightsMat : mat;
+      mesh.material = lights ? lightsMat : /^galata_far/.test(mesh.name) ? landmarkMat : mat;
       if (lights) lightMeshes.push(mesh);
     });
     skyline.add(root);

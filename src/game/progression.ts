@@ -82,6 +82,15 @@ export const STORIES: { id: string; name: L10n }[] = [
   { id: 'mac_gunu', name: { tr: 'Maç Günü', en: 'Match Day' } },
   { id: 'teklif', name: { tr: 'Teklif', en: 'The Proposal' } },
   { id: 'pazarlik', name: { tr: 'Pazarlık', en: 'The Haggle' } },
+  { id: 'kemal_1', name: { tr: 'Kemal Usta: Vida', en: 'Master Kemal: Screws' } },
+  { id: 'kemal_2', name: { tr: 'Kemal Usta: Pervane', en: 'Master Kemal: The Propeller' } },
+  { id: 'kemal_3', name: { tr: 'Kemal Usta: Gemi Çanı', en: "Master Kemal: The Ship's Bell" } },
+  { id: 'eleni_1', name: { tr: 'Madam Eleni: Sepet', en: 'Madame Eleni: The Basket' } },
+  { id: 'eleni_2', name: { tr: 'Madam Eleni: Lakerda', en: 'Madame Eleni: Lakerda' } },
+  { id: 'eleni_3', name: { tr: 'Madam Eleni: Kız Kardeş', en: 'Madame Eleni: The Sister' } },
+  { id: 'olta', name: { tr: 'Olta', en: 'The Fishing Reel' } },
+  { id: 'vapur', name: { tr: 'Vapur', en: 'The Ferry' } },
+  { id: 'duvak', name: { tr: 'Duvak', en: 'The Veil' } },
 ];
 
 interface Save { points: number; shifts: number; found: Record<CollectionId, string[]>; city: CityId }

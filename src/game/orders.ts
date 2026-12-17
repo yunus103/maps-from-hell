@@ -4,6 +4,7 @@ import type {
 } from './types';
 import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
 import { exitDir } from '../world/roadGraph';
+import { districtAt, districts } from '../world/districtMap';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
 import { LIE_SLACK_S } from './yoldas/lies';
 import { districtTuning } from './missions/tuning';
@@ -29,6 +30,12 @@ const PASSENGER_FARE = 1.3;
 const TIP_SHARE = 0.6;
 const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1.3, urgent: 1.4, heavy: 1.2, passenger: 1 };
 const TIP_LONG = 1.3;
+const CROSS_CHANCE = 0.3; // per board, on a map with two districts
+const CROSS_MIN = 1300; // m, full route car → pickup → dropoff
+const CROSS_MAX = 2200;
+const CROSS_PAY = 1.1; // × the normal fare and tip
+const CROSS_PICKUPS = 8; // nearest shops of the item in the car's district tried
+const CROSS_TRIES = 6;
 const LONG_MARGIN = 1.3; // × the board's second-longest route
 // Late tips decay softly to a floor instead of falling off a cliff.
 const TIP_DECAY = 0.7; // share lost over one extra expected time
@@ -411,6 +418,48 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   return offers.map((o) =>
     o === longest ? { ...o, ...buildOffer(graph, from, o.item, o.pickup, o.dropoff, true, mods), id: o.id } : o,
   );
+}
+
+// On a map with two districts, some boards turn one plain slot into a cross-district order: pickup in the district the
+// car is in, dropoff in the other, a longer route and a bit more pay. The card's note says where it goes. Call after
+// the story / job slots are placed; only slots without a mission are touched.
+export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, offers: OrderOffer[]): OrderOffer[] {
+  const areas = districts();
+  if (areas.length < 2) return offers;
+  const at = graph.sample(from.edge, from.t);
+  const here = areas.find((a) => a.id === districtAt(at.x, at.z));
+  if (!here || rand() >= CROSS_CHANCE) return offers;
+  const there = areas.find((a) => a !== here)!;
+  const note: L10n = { en: `${here.name.en} → ${there.name.en}`, tr: `${here.name.tr} → ${there.name.tr}` };
+  const plain = offers.flatMap((o, i) => (!o.mission && o.package !== 'passenger' ? [i] : []));
+  const inside = (p: Place, id: string) => districtAt(p.x, p.z) === id;
+  // The first slot (in random order) whose item has a shop here and a long enough way over there.
+  while (plain.length > 0) {
+    const slot = plain.splice(Math.floor(rand() * plain.length), 1)[0];
+    const old = offers[slot];
+    const used = new Set(offers.filter((_, i) => i !== slot).flatMap((o) => [o.pickup.id, o.dropoff.id]));
+    const pickups = graph.places
+      .filter((p) => p.kind === 'shop' && p.shop === old.item.shop && inside(p, here.id) && !used.has(p.id))
+      .map((p) => ({ p, lead: routeLeg(graph, from, p).length }))
+      .sort((a, b) => a.lead - b.lead)
+      .slice(0, CROSS_PICKUPS);
+    const homes = graph.places.filter((p) => p.kind === 'home' && inside(p, there.id) && !used.has(p.id));
+    const pairs = pickups.flatMap(({ p, lead }) =>
+      homes.filter((h) => { const total = lead + graph.placeDist(p, h); return total >= CROSS_MIN && total <= CROSS_MAX; }).map((h) => ({ p, h })),
+    );
+    for (let i = 0; i < CROSS_TRIES && pairs.length > 0; i++) {
+      const { p, h } = pairs.splice(Math.floor(rand() * pairs.length), 1)[0];
+      const built = buildOffer(graph, from, old.item, p, h, false, mods);
+      if (built.routeLength < CROSS_MIN || built.routeLength > CROSS_MAX) continue;
+      const out = offers.slice();
+      out[slot] = {
+        ...built, customer: old.customer, customerPortrait: old.customerPortrait, note,
+        baseFare: Math.round(built.baseFare * CROSS_PAY), tipMax: Math.round(built.tipMax * CROSS_PAY),
+      };
+      return out;
+    }
+  }
+  return offers;
 }
 
 export function startOrder(offer: OrderOffer): ActiveOrder {

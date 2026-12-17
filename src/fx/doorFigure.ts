@@ -17,7 +17,7 @@ const SIDEWALK = 3; // m from the place's lane point to the sidewalk, when the m
 export function speakerFor(key: string, label: L10n): Speaker | undefined {
   if (key === 'yoldas') return undefined;
   if (key === 'mechanic') return { kind: 'mechanic', label, pitch: 0.85, rate: 1.1, voiceRank: 1, voiceKey: key };
-  const female = key === 'customer_f' || key === 'nermin';
+  const female = key === 'customer_f' || key === 'nermin' || key === 'teyze' || key === 'bride';
   const pitch = key === 'nermin' ? 1.0 : female ? 1.1 + Math.random() * 0.2 : 0.9 + Math.random() * 0.15;
   return { kind: 'customer', label, pitch, rate: 1.1, voiceRank: female ? 2 : 1, voiceKey: key };
 }
