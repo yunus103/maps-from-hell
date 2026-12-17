@@ -6,7 +6,7 @@ import { hyp } from '../hyp';
 
 // Pedestrian logic without rendering (pedestrians.ts draws it, tools/pedSim.ts runs it headless). Design notes:
 // scratchpad ped_design.md. Every ped has a goal (shop, door, bus stop, stall, simit cart queue, chat group, home)
-// and a route on the sidewalk network; reactions (look, dodge, scatter, tumble, angry) pre-empt the goal and hand
+// and a route on the sidewalk network; reactions (look, scatter, tumble, angry) pre-empt the goal and hand
 // back to it. Peds spawn and despawn only where the camera can't see them.
 
 // ---------- tuning ----------
@@ -22,8 +22,8 @@ const SPAWN_EVERY = 0.04;
 const AHEAD_MIN_SPEED = 4; // m/s: above this, spawns favour the way the player is heading
 const STUCK_T = 18;
 const SIDEWALK_MAX = 2.25; // m from the curb: facades beyond
-const ROAD_MAX = 2.2; // m a dodge may carry someone already out on a crossing further into the street
 const ROAD_OK = 0.1; // m a reaction target may lie past the curb line (the kerb itself, not the street)
+const KERB_IN = 0.15; // m from the curb line: the nearest a walker's centre comes to the street
 const LAT_RATE = 0.8; // m/s sideways on the sidewalk
 const TURN_RATE = 7; // rad/s
 const FADE = 0.22; // s clip crossfade
@@ -34,7 +34,6 @@ const PLAYER_DECEL = 6; // m/s² the player is assumed to brake at for teyze
 const AI_DECEL = 3.5;
 const LOOK_RANGE = 10;
 const THREAT_RANGE = 32;
-const DODGE_T = 0.95; // s to impact: dive
 const HIT_PAD = 0.28;
 const HIT_SPEED = 2.5;
 const BUMP_SPEED = 0.7;
@@ -42,7 +41,13 @@ const HIT_CD = 4;
 const NEAR_SPEED = 8;
 const NEAR_GAP = 1.5;
 const NEAR_CD = 2;
-const BARK_CD = 1.2;
+const BARK_CD = 1.2; // s between sound-only barks of one kind (voiced lines: the bark player picks)
+// A close pass: the player's car going by an upright adult this fast, its box side this close; the line comes as the
+// car's front is CLOSE_LEAD s from drawing level, once per person per CLOSE_CD.
+const CLOSE_SPEED = 5.6; // m/s (20 km/h)
+const CLOSE_GAP = 1.8;
+const CLOSE_LEAD = 0.3;
+const CLOSE_CD = 12;
 const GRAVITY = 12;
 const LIE_T = 1.5;
 const TURN_IN_R = 22; // m: cars off the street but this close to a crossing (turning in) count for the gap
@@ -57,7 +62,7 @@ const SERVE_T: [number, number] = [2.5, 4];
 const CHAT_R = 0.5;
 const CHAT_OFF = 1.6;
 const PED_R = 0.24;
-const LEAP_MAX = 2.6;
+const STEP_BACK = 0.8; // m a startled pedestrian steps back from a car
 const SIT_FWD = 0.4;
 const PLAZA_R = 95; // m: terrace seats this close to the player are kept occupied
 const PLAZA_FILL = 0.6;
@@ -68,6 +73,7 @@ const SEP_R = 0.62; // m between people standing about
 const SEP_CAR = 0.6; // m clearance round a stopped car for people reacting next to it
 const DWELL_SLOTS = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1];
 const CLAIM_LEAD = 0.8; // s a crossing is claimed before stepping off the curb
+const ZEBRA_SLOT = 1.3; // m along the street a curb slot may lie from the zebra's centre (stripes ±1.6 m)
 const HOLD_MAX = 5; // s a car may wait on crossers before nobody new steps off in front of it
 const HOLD_BUDGET = 8.5; // s: no crossing started in front of a waiting car may end later than this into its wait
 const WAIT_R = 32; // m: a slow car this close behind a crosser is waiting on it (cars stop well short of wide crossings)
@@ -108,27 +114,25 @@ type Persona = {
   speed: [number, number];
   walk: Clip[]; // walking clips (one picked per ped)
   margin: number; // s of free road wanted beyond the crossing time
-  jay: number; // chance to cut across mid-block when the goal is across the street
-  runCross: boolean;
   brakeTrust: boolean; // steps out if cars can still stop (and raises a hand)
   goals: Partial<Record<GoalKind, number>>;
 };
 // 'post': an esnaf standing at his shop door (spawned there, not a goal anyone picks).
 type GoalKind = 'shop' | 'door' | 'bus' | 'stall' | 'simit' | 'chat' | 'home' | 'vend' | 'tea' | 'post';
-// jay: kept low (S7: people stepping out mid-block killed the driving); crossings happen at the corners.
+// Nobody crosses mid-block (owner, Dec 17): only on the painted zebras.
 const PERSONA: Record<Archetype, Persona> = {
-  teyze: { speed: [0.85, 1.0], walk: ['walk_carry'], margin: 1.0, jay: 0, runCross: false, brakeTrust: true, goals: { shop: 3, stall: 3, simit: 1, chat: 2, door: 1.5, home: 1 } },
-  amca: { speed: [0.95, 1.1], walk: ['walk_back', 'walk_back', 'walk'], margin: 3.2, jay: 0, runCross: false, brakeTrust: false, goals: { tea: 3.5, chat: 3, simit: 1.5, shop: 1, door: 1.5, bus: 0.5, stall: 1 } },
-  business: { speed: [1.35, 1.6], walk: ['walk', 'walk_phone'], margin: 2.0, jay: 0.05, runCross: false, brakeTrust: false, goals: { bus: 3, door: 2, shop: 1, simit: 1, home: 1, tea: 0.5 } },
-  genc_m: { speed: [1.3, 1.55], walk: ['walk', 'walk', 'walk_phone'], margin: 1.0, jay: 0.15, runCross: true, brakeTrust: false, goals: { chat: 2.5, simit: 1.5, bus: 1.5, shop: 1, door: 1, home: 0.5, tea: 0.8 } },
-  genc_f: { speed: [1.25, 1.5], walk: ['walk', 'walk_phone'], margin: 1.2, jay: 0.1, runCross: true, brakeTrust: false, goals: { chat: 2.5, simit: 1, bus: 1.5, shop: 1.5, door: 1, stall: 0.5 } },
-  kadin: { speed: [1.2, 1.4], walk: ['walk', 'walk_phone'], margin: 2.4, jay: 0.05, runCross: false, brakeTrust: false, goals: { shop: 3, door: 2, bus: 1.5, chat: 1.5, stall: 1.5, home: 1 } },
-  simitci: { speed: [1.05, 1.2], walk: ['walk'], margin: 2.2, jay: 0, runCross: false, brakeTrust: false, goals: { vend: 1 } },
+  teyze: { speed: [0.85, 1.0], walk: ['walk_carry'], margin: 1.0, brakeTrust: true, goals: { shop: 3, stall: 3, simit: 1, chat: 2, door: 1.5, home: 1 } },
+  amca: { speed: [0.95, 1.1], walk: ['walk_back', 'walk_back', 'walk'], margin: 3.2, brakeTrust: false, goals: { tea: 3.5, chat: 3, simit: 1.5, shop: 1, door: 1.5, bus: 0.5, stall: 1 } },
+  business: { speed: [1.35, 1.6], walk: ['walk', 'walk_phone'], margin: 2.0, brakeTrust: false, goals: { bus: 3, door: 2, shop: 1, simit: 1, home: 1, tea: 0.5 } },
+  genc_m: { speed: [1.3, 1.55], walk: ['walk', 'walk', 'walk_phone'], margin: 1.0, brakeTrust: false, goals: { chat: 2.5, simit: 1.5, bus: 1.5, shop: 1, door: 1, home: 0.5, tea: 0.8 } },
+  genc_f: { speed: [1.25, 1.5], walk: ['walk', 'walk_phone'], margin: 1.2, brakeTrust: false, goals: { chat: 2.5, simit: 1, bus: 1.5, shop: 1.5, door: 1, stall: 0.5 } },
+  kadin: { speed: [1.2, 1.4], walk: ['walk', 'walk_phone'], margin: 2.4, brakeTrust: false, goals: { shop: 3, door: 2, bus: 1.5, chat: 1.5, stall: 1.5, home: 1 } },
+  simitci: { speed: [1.05, 1.2], walk: ['walk'], margin: 2.2, brakeTrust: false, goals: { vend: 1 } },
   // esnaf stands at a shop door (or in a çarşı zone), taraftar lives at the stadium, oltacı on the iskele: all
   // three come from the crowd zones / shop doors, not the street cast.
-  esnaf: { speed: [1.0, 1.2], walk: ['walk'], margin: 2.4, jay: 0, runCross: false, brakeTrust: false, goals: { shop: 2, tea: 1, chat: 1 } },
-  taraftar: { speed: [1.3, 1.5], walk: ['walk'], margin: 1.2, jay: 0.1, runCross: true, brakeTrust: false, goals: { chat: 2.5, simit: 1, bus: 1, home: 1 } },
-  oltaci: { speed: [0.9, 1.05], walk: ['walk_carry'], margin: 3, jay: 0, runCross: false, brakeTrust: false, goals: { home: 2, chat: 1, tea: 1 } },
+  esnaf: { speed: [1.0, 1.2], walk: ['walk'], margin: 2.4, brakeTrust: false, goals: { shop: 2, tea: 1, chat: 1 } },
+  taraftar: { speed: [1.3, 1.5], walk: ['walk'], margin: 1.2, brakeTrust: false, goals: { chat: 2.5, simit: 1, bus: 1, home: 1 } },
+  oltaci: { speed: [0.9, 1.05], walk: ['walk_carry'], margin: 3, brakeTrust: false, goals: { home: 2, chat: 1, tea: 1 } },
 };
 // District flavour on top of the persona: mahalle teyzes chat on doorsteps, çarşı shops, meydan waits for buses,
 // sahil strolls (long 'home' walks).
@@ -175,7 +179,8 @@ type Seat = Spot & { off: number; x: number; z: number; yaw: number; taken: numb
 
 // gather: walks up to someone knocked down and stands round them; film: phone up at an incident; argue: two
 // bystanders having it out.
-type React = 'none' | 'look' | 'dodge' | 'scatter' | 'tumble' | 'down' | 'getup' | 'angry' | 'stagger' | 'gather' | 'film' | 'argue';
+// scatter: a startled step back from a car bearing down (towards the wall; never into the street).
+type React = 'none' | 'look' | 'scatter' | 'tumble' | 'down' | 'getup' | 'angry' | 'stagger' | 'gather' | 'film' | 'argue';
 // fixed: seated on a terrace / the tea-house waiter (off the street network); zone: lives inside a crowd zone's
 // outline (straight walks between its spots, off the sidewalk graph).
 type Mode = 'nav' | 'dwell' | 'fixed' | 'zone';
@@ -208,6 +213,7 @@ export interface Ped {
   edge: number; side: Side; s: number; off: number; offGoal: number; homeOff: number; dir: number;
   lt: number; // progress inside a line / cross leg (m)
   crossState: 0 | 1 | 2; // 0 approach curb, 1 waiting, 2 crossing
+  crossBack: boolean; // a car bearing down early in the crossing: back to the curb we came from
   crossWait: number;
   hurry: boolean;
   squeezeT: number; // s held up on a blocked sidewalk
@@ -222,7 +228,7 @@ export interface Ped {
   dwellT: number; dwellMax: number; tx: number; tz: number; tyaw: number; chat: number; cart: number; seat: number;
   // reaction
   react: React; rt: number; fromX: number; fromZ: number; toX: number; toZ: number; reactDur: number; minGap: number; carFast: boolean;
-  hitCd: number; scared: boolean;
+  hitCd: number; scared: boolean; nearT: number; // nearT: no close-pass line before this time
   focus: number; focusGen: number; // gather / argue: who they are looking at
   ax: number; az: number; // film: the point filmed
   cue: number; // s into the reaction to bark (−1 none)
@@ -238,7 +244,7 @@ export interface Ped {
 }
 
 export interface PedStats {
-  spawns: number; despawns: number; resetFills: number; crossings: number; jaywalks: number; dodges: number; scatters: number;
+  spawns: number; despawns: number; resetFills: number; crossings: number; scatters: number;
   nearMisses: number; hits: number; bumps: number; looks: number; stuck: number; routeFails: number; enters: number;
 }
 
@@ -246,11 +252,10 @@ export type PedBrain = ReturnType<typeof createPedBrain>;
 
 // `seated`: extra slots for people seated on terraces (and their waiters), cheap: no nav, no reactions.
 // avoid(): how good the free slice [a, b] of the sidewalk is to walk in (lower is better).
-function sliceScore(p: Ped, a: number, b: number, spill: boolean, keepRight: boolean, right: number) {
+function sliceScore(p: Ped, a: number, b: number, keepRight: boolean, right: number) {
   const c = Math.min(Math.max(p.off, a + Math.min(0.1, (b - a) / 2)), b - Math.min(0.1, (b - a) / 2));
-  const road = c < 0.15 ? (spill ? 0.6 : 3) : 0; // the street is the last resort (not in a çarşı crush)
   const side = keepRight ? (c - p.off) * right * -0.8 : 0;
-  return Math.abs(c - p.off) + Math.abs(c - p.homeOff) * 0.3 + road + side;
+  return Math.abs(c - p.off) + Math.abs(c - p.homeOff) * 0.3 + side;
 }
 
 // S7 inputs from the map anchors (world/tiles/anchorTypes.ts): crowd zones and the shop doors esnaf stand at.
@@ -313,8 +318,14 @@ export function createPedBrain(
   if (dressing) nav.setDressing(dressing);
   const ownCarts = !dressing?.simit.length;
   const addCart = (edge: number, side: Side, s: number, off: number) => {
+    // the cart, its vendor and a full queue all on the pavement
+    for (const [ds, o] of [[0, off], [1.25, off], [-0.4 - (QUEUE_MAX - 1) * CART_SPACING, off + 0.85]]) {
+      const q = nav.at(edge, s + ds, nav.lat(edge, side, o));
+      if (nav.roadDepth(q.x, q.z) > -PED_R) return false;
+    }
     const p = nav.at(edge, s, nav.lat(edge, side, off));
     carts.push({ edge, side, s, off, x: p.x, y: p.y + CURB, z: p.z, yaw: Math.atan2(p.dirX, p.dirZ), queue: [], vendor: -1, serveT: rr(SERVE_T) });
+    return true;
   };
   if (!ownCarts) {
     for (const c of dressing!.simit) {
@@ -334,8 +345,7 @@ export function createPedBrain(
         if (traps.has(id) || placeNear(id, s, side, 9)) continue;
         const q = nav.at(id, s, 0);
         if (carts.some((c) => hyp(c.x - q.x, c.z - q.z) < 60)) continue;
-        addCart(id, side, s, 0.55);
-        n++;
+        if (addCart(id, side, s, 0.55)) n++;
       }
     }
   }
@@ -352,7 +362,9 @@ export function createPedBrain(
       if (!best) continue;
       const yaw = Math.atan2(best.x - st.x, best.z - st.z);
       const w = nav.sidewalkOf(st.x, st.z);
-      if (w && !traps.has(w.edge)) seats.push({ ...w, x: st.x, z: st.z, yaw, taken: -1 });
+      if (w && !traps.has(w.edge)) {
+        if (nav.roadDepth(st.x + Math.sin(yaw) * SIT_FWD, st.z + Math.cos(yaw) * SIT_FWD) < -PED_R) seats.push({ ...w, x: st.x, z: st.z, yaw, taken: -1 });
+      }
       // off the street network (a tea terrace): seated regulars, spawned straight onto the stool
       else if (!w && graph.locate(st.x, st.z).kind === 'off') plazaSeats.push({ x: st.x + Math.sin(yaw) * SIT_FWD, y: st.y, z: st.z + Math.cos(yaw) * SIT_FWD, yaw, tx: best.x, tz: best.z, taken: -1 });
     }
@@ -393,7 +405,7 @@ export function createPedBrain(
   type Zone = {
     kind: ZoneKind; poly: [number, number][]; density: number; cx: number; cz: number; y: number;
     x0: number; x1: number; z0: number; z1: number;
-    edges: number[]; // streets near the outline: a zone ped's reference street, the road test
+    edges: number[]; // streets near the outline: a zone ped's reference street
     idle: { x: number; y: number; z: number; yaw: number }[]; // yaw: how someone standing there alone faces
     seats: { x: number; y: number; z: number; yaw: number }[]; // x/z/y: where the sitter's feet go
     seatBy: number[];
@@ -423,14 +435,17 @@ export function createPedBrain(
     }
     const cap = ZONE_SPOT_CAP[c.kind];
     const zi = zones.length;
+    // Zone outlines may take in a bit of street: nobody stands or sits on the carriageway.
+    const idle = c.idle.filter((sp) => nav.roadDepth(sp.x, sp.z) < -PED_R);
+    const zSeats = c.seats.map((s) => ({ x: s.x + Math.sin(s.yaw) * SIT_FWD, y: s.y - SEAT_DROP, z: s.z + Math.cos(s.yaw) * SIT_FWD, yaw: s.yaw }))
+      .filter((st) => nav.roadDepth(st.x, st.z) < -PED_R);
     const z: Zone = {
       kind: c.kind, poly: c.poly, density: c.density, cx: c.cx, cz: c.cz, y: c.idle[0]?.y ?? 0, x0, x1, z0, z1, edges: near,
-      idle: [], seats: c.seats.map((s) => ({ x: s.x + Math.sin(s.yaw) * SIT_FWD, y: s.y - SEAT_DROP, z: s.z + Math.cos(s.yaw) * SIT_FWD, yaw: s.yaw })),
-      seatBy: c.seats.map(() => -1), slots: new Array(c.idle.length * cap).fill(-1), cap,
+      idle: [], seats: zSeats, seatBy: zSeats.map(() => -1), slots: new Array(idle.length * cap).fill(-1), cap,
       walkers: Math.min(8, Math.max(1, Math.round(Math.abs(area) / 2 / 25))), want: 0, n: 0, near: false,
     };
     // A lone stander faces the water at the iskele (out over the nearest pier edge), the street at a durak.
-    c.idle.forEach((s, i) => {
+    idle.forEach((s, i) => {
       let yaw = zi * 1.7 + i * 2.4;
       if (c.kind === 'iskele') {
         let bd = Infinity, qx = s.x, qz = s.z;
@@ -461,17 +476,8 @@ export function createPedBrain(
     }
     return be;
   }
-  // On a carriageway or in a junction box (zone outlines may take in a bit of street).
-  function onRoad(z: Zone, x: number, zz: number) {
-    const pos = graph.locate(x, zz);
-    if (pos.kind === 'node') return true;
-    for (const e of z.edges) {
-      const pr = nav.project(e, x, zz);
-      if (pr.s > 0 && pr.s < edges[e].length && Math.abs(pr.lat) < edges[e].width / 2 + 0.3) return true;
-    }
-    return false;
-  }
-  const zoneFree = (z: Zone, x: number, zz: number) => inPoly(x, zz, z.poly) && !onRoad(z, x, zz);
+  // Inside the outline, clear of every carriageway and junction box.
+  const zoneFree = (z: Zone, x: number, zz: number) => inPoly(x, zz, z.poly) && nav.roadDepth(x, zz) < -0.3;
   // A straight walk that stays inside the outline and off the street.
   function segOk(z: Zone, ax: number, az: number, bx: number, bz: number) {
     const n = Math.max(2, Math.ceil(hyp(bx - ax, bz - az) / 2.5));
@@ -487,6 +493,7 @@ export function createPedBrain(
     if (!w || traps.has(w.edge) || !nav.ok[w.edge]) continue;
     const off = Math.max(BAND[0], Math.min(w.off, nav.wallOff(w.edge, w.side, w.s) - 0.05));
     const q = nav.at(w.edge, w.s, nav.lat(w.edge, w.side, off));
+    if (nav.roadDepth(q.x, q.z) > -PED_R) continue;
     posts.push({ edge: w.edge, side: w.side, s: w.s, off, yaw: Math.atan2(w.side * q.dirZ, -w.side * q.dirX), taken: -1 });
   }
 
@@ -500,9 +507,9 @@ export function createPedBrain(
       id: i, active: false, gen: 0, arch: 'genc_m', kid: false, leader: -1, follower: -1, vendor: -1, rand: 0, speed: 1.3, walkClip: 'walk', margin: 2,
       x: 0, y: 0, z: 0, yaw: 0, bx: 0, bz: 0, by: 0, ox: 0, oz: 0, air: 0, vy: 0, vx: 0, vz: 0, spin: 0, pitch: 0, roll: 0,
       mode: 'nav', goal: 'door', goalSpot: { edge: 0, side: 1, s: 0 }, goalOff: 2, legs: [], li: 0, edge: 0, side: 1, s: 0, off: WALK_OFF, offGoal: WALK_OFF,
-      homeOff: WALK_OFF, dir: 1, lt: 0, crossState: 0, crossWait: 0, hurry: false, squeezeT: 0, leadT: 0, handDone: false, handT: 0, moving: 0, crossDs: 0, crossRow: 0, plaza: -1, wx: 0, wz: 0,
+      homeOff: WALK_OFF, dir: 1, lt: 0, crossState: 0, crossBack: false, crossWait: 0, hurry: false, squeezeT: 0, leadT: 0, handDone: false, handT: 0, moving: 0, crossDs: 0, crossRow: 0, plaza: -1, wx: 0, wz: 0,
       dwellT: 0, dwellMax: 0, tx: 0, tz: 0, tyaw: 0, chat: -1, cart: -1, seat: -1,
-      react: 'none', rt: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, reactDur: 0, minGap: 99, carFast: false, hitCd: 0, scared: false,
+      react: 'none', rt: 0, fromX: 0, fromZ: 0, toX: 0, toZ: 0, reactDur: 0, minGap: 99, carFast: false, hitCd: 0, scared: false, nearT: 0,
       focus: -1, focusGen: 0, ax: 0, az: 0, cue: -1, role: 0, hornT: 0, stopV: 0, glare: false,
       zone: -1, zspot: -1, zslot: -1, zseat: -1, zwalk: false, ty: 0, post: -1,
       clip: 'idle', ct: 0, prev: 'idle', pt: 0, fade: 1, seen: false, unseenT: 0, stuckT: 0,
@@ -510,7 +517,7 @@ export function createPedBrain(
   }
   type Chat = { edge: number; side: Side; s: number; members: number[]; endT: number; open: boolean };
   const chats: Chat[] = [];
-  const stats: PedStats = { spawns: 0, despawns: 0, resetFills: 0, crossings: 0, jaywalks: 0, dodges: 0, scatters: 0, nearMisses: 0, hits: 0, bumps: 0, looks: 0, stuck: 0, routeFails: 0, enters: 0 };
+  const stats: PedStats = { spawns: 0, despawns: 0, resetFills: 0, crossings: 0, scatters: 0, nearMisses: 0, hits: 0, bumps: 0, looks: 0, stuck: 0, routeFails: 0, enters: 0 };
   const barks: PedBark[] = [];
   const barkCd: Partial<Record<BarkKind, number>> = {};
   let events: CityEvent[] = [];
@@ -540,9 +547,13 @@ export function createPedBrain(
   let view: PedView = { visible: () => false, camX: 0, camZ: 0 };
 
   function bark(kind: BarkKind, p: Ped, topic?: BarkTopic) {
-    if (!live || (barkCd[kind] ?? 0) > time) return;
-    barkCd[kind] = time + BARK_CD;
-    barks.push({ kind, topic: p.kid ? undefined : topic, arch: p.arch, kid: p.kid, ped: p.id, x: p.x, z: p.z });
+    if (!live) return;
+    const t = p.kid ? undefined : topic;
+    if (!t) {
+      if ((barkCd[kind] ?? 0) > time) return;
+      barkCd[kind] = time + BARK_CD;
+    }
+    barks.push({ kind, topic: t, arch: p.arch, kid: p.kid, ped: p.id, x: p.x, z: p.z });
   }
 
   function setClip(p: Ped, c: Clip, t = 0) {
@@ -568,14 +579,14 @@ export function createPedBrain(
   function spotPoint(sp: Spot, off: number) {
     return nav.at(sp.edge, sp.s, nav.lat(sp.edge, sp.side, off));
   }
-  function randomSpot(minD: number, maxD: number, fromX: number, fromZ: number, busy = false): Spot | null {
+  // Somewhere on island `isl` (the sidewalks reachable without crossing off it).
+  function randomSpot(minD: number, maxD: number, fromX: number, fromZ: number, isl: number): Spot | null {
+    const sides = nav.islandSides(isl);
     for (let k = 0; k < 14; k++) {
-      const id = pick(nav.okIds);
-      if (busy && rand() * 1.5 > DISTRICT_W[edges[id].district]) continue;
+      const { edge: id, side } = pick(sides);
       const [r0, r1] = nav.sRange(id);
       if (r1 - r0 < 4) continue;
       const s = r0 + 1 + rand() * (r1 - r0 - 2);
-      const side: Side = rand() < 0.5 ? 1 : -1;
       const q = nav.at(id, s, 0);
       const d = hyp(q.x - fromX, q.z - fromZ);
       if (d >= minD && d <= maxD) return { edge: id, side, s };
@@ -628,14 +639,17 @@ export function createPedBrain(
       if (d < minD || d > SPAWN_MAX) continue;
       // Driving: mostly fill ahead, where the player is about to look; behind is left to thin out.
       if (sp > AHEAD_MIN_SPEED && (dx * player.vx + dz * player.vz) / (d * sp) < -0.2 && rand() < 0.8) continue;
-      return { edge: id, side: rand() < 0.5 ? 1 : -1, s };
+      const side: Side = rand() < 0.5 ? 1 : -1;
+      if (nav.island(id, side) < 0) continue; // no sidewalk there
+      return { edge: id, side, s };
     }
     return null;
   }
   const inRange = (sp: Spot, p: Ped, lo: number, hi: number) => {
+    if (nav.island(sp.edge, sp.side) !== nav.island(p.edge, p.side)) return false; // no zebra leads there
     const q = nav.at(sp.edge, sp.s, 0);
     const d = hyp(q.x - p.x, q.z - p.z);
-    return d >= lo && d <= hi && nav.ok[sp.edge];
+    return d >= lo && d <= hi;
   };
 
   function pickGoal(p: Ped) {
@@ -643,7 +657,8 @@ export function createPedBrain(
     const dg = DISTRICT_GOALS[edges[p.edge].district];
     const goals: Partial<Record<GoalKind, number>> = {};
     for (const k of Object.keys(per.goals) as GoalKind[]) goals[k] = per.goals[k]! * (dg[k] ?? 1);
-    for (let tries = 0; tries < 6; tries++) {
+    const isl = nav.island(p.edge, p.side);
+    for (let tries = 0; tries < 6 && isl >= 0; tries++) {
       const g = weighted(goals);
       let sp: Spot | null = null;
       let off = 2.05;
@@ -688,7 +703,7 @@ export function createPedBrain(
       } else if (g === 'chat') {
         let ci = chats.findIndex((c) => c.open && c.members.length < 3 && inRange(c, p, 6, 130));
         if (ci < 0) {
-          const s0 = randomSpot(15, 110, p.x, p.z);
+          const s0 = randomSpot(15, 110, p.x, p.z, isl);
           const c0 = s0 && clearSpot(s0, CHAT_OFF, CHAT_R + 0.3);
           if (s0 && c0 && Math.abs(c0.off - CHAT_OFF) < 0.45) {
             s0.s = c0.s;
@@ -703,21 +718,23 @@ export function createPedBrain(
           off = CHAT_OFF;
         }
       } else if (g === 'home') {
-        sp = randomSpot(70, 220, p.x, p.z);
+        sp = randomSpot(70, 220, p.x, p.z, isl);
       } else if (g === 'vend') {
-        sp = randomSpot(50, 160, p.x, p.z);
+        sp = randomSpot(50, 160, p.x, p.z, isl);
         off = 1.0;
       } else {
-        sp = randomSpot(20, 140, p.x, p.z);
+        sp = randomSpot(20, 140, p.x, p.z, isl);
       }
       if (!sp) continue;
-      const legs = nav.route({ edge: p.edge, side: p.side, s: p.s }, sp, rand() < per.jay);
+      // past the corners the walking line leaves the sidewalk
+      const [r0, r1] = nav.sRange(sp.edge);
+      sp.s = Math.min(Math.max(sp.s, r0 + 0.5), r1 - 0.5);
+      const legs = nav.route({ edge: p.edge, side: p.side, s: p.s }, sp);
       if (!legs) {
         stats.routeFails++;
         leaveGroups(p);
         continue;
       }
-      if (rand() < per.jay) jaywalk(p, legs);
       p.goal = g;
       p.goalSpot = sp;
       p.legs = legs;
@@ -772,21 +789,6 @@ export function createPedBrain(
     }
   }
 
-  // A youngster whose route walks to the corner only to cross this very street cuts straight across mid-block
-  // (gap permitting, running) and walks back along the far side.
-  function jaywalk(p: Ped, legs: Leg[]) {
-    const [a, b] = legs;
-    if (a?.kind !== 'side' || b?.kind !== 'cross' || b.edge !== a.edge || a.edge !== p.edge) return;
-    const dir = Math.sign(a.s1 - a.s0);
-    if (Math.abs(a.s1 - a.s0) < 14) return;
-    const sj = a.s0 + dir * (3 + rand() * 4);
-    legs.splice(0, 2,
-      { kind: 'side', edge: a.edge, side: a.side, s0: a.s0, s1: sj },
-      { kind: 'cross', edge: a.edge, s: sj, from: a.side, jay: true },
-      { kind: 'side', edge: a.edge, side: -a.side as Side, s0: sj, s1: a.s1 },
-    );
-  }
-
   // ---------- legs ----------
   function startLeg(p: Ped) {
     const l = p.legs[p.li];
@@ -805,11 +807,13 @@ export function createPedBrain(
       p.s = l.s;
       curbSlot(p, l);
       p.crossState = 0;
+      p.crossBack = false;
       p.crossWait = 0;
       p.hurry = false;
     }
   }
-  // Several people waiting at one crossing stand side by side (then a row back), not in one spot.
+  // Several people waiting at one crossing stand side by side (then a row back), not in one spot, all within the
+  // zebra's stripes.
   const CURB_SLOTS: [number, number][] = [];
   for (let row = 0; row < 4; row++) for (const k of [0, 1, -1, 2, -2, 3, -3]) CURB_SLOTS.push([k * 0.75 + (row % 2) * 0.375, row]);
   function curbSlot(p: Ped, l: Extract<Leg, { kind: 'cross' }>) {
@@ -825,7 +829,7 @@ export function createPedBrain(
     }
     for (const [ds, row] of CURB_SLOTS) {
       const s = l.s + ds;
-      if (s < r0 + 0.3 || s > r1 - 0.3) continue;
+      if (Math.abs(ds) > ZEBRA_SLOT || s < r0 + 0.3 || s > r1 - 0.3) continue;
       const q = nav.at(l.edge, s, nav.lat(l.edge, l.from, CURB_WAIT_OFF + row * 0.7));
       let free = true;
       for (let i = 0; i < taken.length && free; i += 2) free = (taken[i] - q.x) ** 2 + (taken[i + 1] - q.z) ** 2 > SEP_R * SEP_R;
@@ -929,7 +933,7 @@ export function createPedBrain(
   }
   function freshS7(p: Ped) {
     p.focus = p.cue = p.zone = p.zspot = p.zslot = p.zseat = p.post = -1;
-    p.hornT = p.stopV = 0;
+    p.hornT = p.stopV = p.nearT = 0;
     p.glare = p.zwalk = false;
   }
 
@@ -1074,6 +1078,7 @@ export function createPedBrain(
         const a = slot * 2.094 + i * 1.3;
         const rad = z.cap > 1 ? 0.6 : 0;
         [zc.x, zc.y, zc.z, zc.spot, zc.slot] = [sp.x + Math.sin(a) * rad, sp.y, sp.z + Math.cos(a) * rad, i, slot];
+        if (nav.roadDepth(zc.x, zc.z) > -PED_R) continue;
         zc.dwell = arch === 'oltaci' ? rr([90, 240]) : arch === 'esnaf' ? rr([60, 180]) : z.kind === 'durak' ? rr([25, 60]) : arch === 'taraftar' ? rr([15, 40]) : rr([10, 30]);
       } else if (sitter && r < 0.8 && z.seats.length) {
         const i = Math.floor(rand() * z.seats.length);
@@ -1360,9 +1365,9 @@ export function createPedBrain(
     offOut.lat = pr.lat;
     return offOut;
   }
-  // Pull a target point back inside [−ROAD_MAX, SIDEWALK_MAX] off the ped's curb. Past either end of the street
+  // Pull a target point back inside [−roadMax, SIDEWALK_MAX] off the ped's curb. Past either end of the street
   // (a junction, a corner leg) there is no sidewalk line to clamp to: projecting there snapped people metres away.
-  function clampTarget(p: Ped, x: number, z: number, roadMax = ROAD_MAX) {
+  function clampTarget(p: Ped, x: number, z: number, roadMax: number) {
     if (p.mode === 'zone') return [x, z]; // open ground (square, pier): nothing to clamp to
     const cl = crossingLeg(p);
     const edge = cl?.edge ?? p.edge;
@@ -1394,66 +1399,17 @@ export function createPedBrain(
     p.fromZ = p.oz;
   }
 
-  // How far (x, z) lies inside a carriageway or junction box (m, > 0 = in the road).
-  function roadDepth(x: number, z: number) {
-    const pos = graph.locate(x, z);
-    if (pos.kind === 'node') {
-      const nd = graph.nodes[pos.node];
-      return nd.radius - hyp(x - nd.x, z - nd.z);
-    }
-    if (pos.kind !== 'edge') return -9;
-    return edges[pos.edge].width / 2 - Math.abs(nav.project(pos.edge, x, z).lat);
-  }
-  // A straight move that stays on the kerb all the way (round a corner the chord cuts across the junction).
-  function kerbPath(ax: number, az: number, bx: number, bz: number) {
-    for (let k = 1; k <= 4; k++) if (roadDepth(ax + ((bx - ax) * k) / 4, az + ((bz - az) * k) / 4) > ROAD_OK) return false;
-    return true;
-  }
-  // A reaction target kept off the carriageway: slid back towards where the ped stands until it is on the kerb
-  // (someone already out on a crossing may move within the street).
+  // A reaction target kept off the carriageway, the straight walk there too: cut short where it would first step
+  // off the kerb (someone knocked down across the street is watched from this side). Nobody steps into the street,
+  // not even someone out on a crossing (they make for the curb in stepNav instead).
   function offRoad(p: Ped, x: number, z: number): [number, number] {
-    if ((crossingLeg(p) && p.leadT <= 0) || roadDepth(x, z) <= ROAD_OK) return [x, z];
-    for (let k = 1; k <= 6; k++) {
-      const u = 1 - k / 6;
-      const tx = p.x + (x - p.x) * u, tz = p.z + (z - p.z) * u;
-      if (roadDepth(tx, tz) <= ROAD_OK) return [tx, tz];
-    }
-    return [p.x, p.z];
+    const n = Math.max(1, Math.ceil(hyp(x - p.x, z - p.z) / 0.5));
+    let k = 0;
+    while (k < n && nav.roadDepth(p.x + ((x - p.x) * (k + 1)) / n, p.z + ((z - p.z) * (k + 1)) / n) <= ROAD_OK) k++;
+    return k === n ? [x, z] : [p.x + ((x - p.x) * k) / n, p.z + ((z - p.z) * k) / n];
   }
-  // Escape from the line the car drives along: perpendicular, to whichever side clears it best (staying legal).
-  // Only someone already out on a crossing may escape within the street; everyone else stays off the carriageway:
-  // jumping into the road in front of the player was the dumbest thing they did.
-  function escape(p: Ped, cx: number, cz: number, vx: number, vz: number, halfW: number, need: number): [number, number] {
-    const sp = hyp(vx, vz) || 1;
-    const hx = vx / sp, hz = vz / sp;
-    const perp = (p.x - cx) * hz - (p.z - cz) * hx; // + = right of the car's travel
-    const inStreet = !!crossingLeg(p) && p.leadT <= 0;
-    let best: [number, number] = [p.x, p.z];
-    let bestScore = -Infinity;
-    for (const sg of [Math.sign(perp) || 1, -(Math.sign(perp) || 1)]) {
-      const mag = Math.min(LEAP_MAX, Math.max(0.8, halfW + need - perp * sg));
-      let [tx, tz] = clampTarget(p, p.x + hz * sg * mag, p.z - hx * sg * mag, inStreet ? ROAD_MAX : 0);
-      // the clamp can pull a target sideways along the sidewalk: never leap further than LEAP_MAX
-      const d = hyp(tx - p.x, tz - p.z);
-      if (d > LEAP_MAX) [tx, tz] = [p.x + ((tx - p.x) / d) * LEAP_MAX, p.z + ((tz - p.z) / d) * LEAP_MAX];
-      // the way there too: a leap round a corner cuts across the junction
-      if (!inStreet && !kerbPath(p.x, p.z, tx, tz)) continue;
-      const clear = Math.abs((tx - cx) * hz - (tz - cz) * hx) - halfW;
-      const score = Math.min(clear, need + 0.5) * 3 - d * 0.4 - (sg === Math.sign(perp) ? 0 : 0.6);
-      if (score > bestScore) [bestScore, best] = [score, [tx, tz]];
-    }
-    // both ways lead into the street (squeezed onto the street edge): back onto the own pavement
-    if (bestScore === -Infinity && !inStreet && p.mode !== 'zone' && p.legs[p.li]?.kind !== 'line') {
-      const o = offAt(p, p.x, p.z);
-      if (o.s >= 0 && o.s <= edges[p.edge].length) {
-        const q = nav.at(p.edge, o.s, nav.lat(p.edge, p.side, Math.min(SIDEWALK_MAX, Math.max(o.off, 0.7))));
-        const [tx, tz] = offRoad(p, q.x, q.z);
-        const d = hyp(tx - p.x, tz - p.z);
-        best = d > LEAP_MAX ? [p.x + ((tx - p.x) / d) * LEAP_MAX, p.z + ((tz - p.z) / d) * LEAP_MAX] : [tx, tz];
-      }
-    }
-    return best;
-  }
+  // Metres a crossing of edge e takes this ped: from its curb slot to the far walking line.
+  const crossLen = (p: Ped, e: number) => edges[e].width + CURB_WAIT_OFF + p.crossRow * 0.7 + WALK_OFF;
 
   function threat(p: Ped, c: { x: number; z: number; vx: number; vz: number; heading: number; halfL: number; halfW: number }, isPlayer: boolean) {
     const sp = hyp(c.vx, c.vz);
@@ -1479,45 +1435,33 @@ export function createPedBrain(
       if (isPlayer && sp > HIT_SPEED && p.hitCd <= 0) return hit(p, c, sp);
       if (sp > BUMP_SPEED && p.react !== 'stagger') return bump(p, c, side, isPlayer);
     }
-    if (sp < 0.6 || !upright(p) || p.react === 'scatter') return;
+    if (sp < 0.6 || !upright(p)) return;
+    if (isPlayer) closePass(p, c, sp, along, side);
+    if (p.react === 'scatter') return;
     const hx = c.vx / sp, hz = c.vz / sp;
     const ahead = rx * hx + rz * hz;
     const perp = rx * hz - rz * hx;
     if (ahead < -1) return;
     const corridor = c.halfW + 1.0;
     const tta = Math.max(0, (ahead - c.halfL) / sp);
-    if (Math.abs(perp) < corridor && ahead < sp * 2.6 + 4) {
-      if (tta < DODGE_T && sp > 3.5) {
-        const [tx, tz] = escape(p, c.x, c.z, c.vx, c.vz, c.halfW, 1.1);
-        startReact(p, 'dodge', 0.55);
-        p.toX = p.ox + tx - p.x;
-        p.toZ = p.oz + tz - p.z;
-        p.minGap = 99;
-        p.carFast = isPlayer && sp > NEAR_SPEED;
-        p.scared = isPlayer;
-        stats.dodges++;
-        setClip(p, 'dive');
-        p.yaw = Math.atan2(tx - p.x, tz - p.z);
-        if (isPlayer) bark('hey', p, 'near');
-        if (p.mode === 'nav' && p.legs[p.li]?.kind === 'cross') p.hurry = true;
+    const cl = crossingLeg(p);
+    const onZebra = !!cl && p.leadT <= 0;
+    // a child out in the street with its adult keeps up with them (stepFollower) rather than freeze there
+    const kidOut = () => p.leader >= 0 && nav.roadDepth(p.x, p.z) > ROAD_OK;
+    if (Math.abs(perp) < corridor && ahead < sp * 2.6 + 4 && tta < 2.6) {
+      if (onZebra) {
+        // out on the zebra: run for the nearer curb (stepNav)
+        if (!p.hurry) stats.scatters++;
+        p.hurry = true;
+        p.handT = 0;
+        if (p.lt < crossLen(p, cl.edge) / 2) p.crossBack = true;
         return;
       }
-      if (tta < 2.6 && (isPlayer || p.off < 0.5 || p.legs[p.li]?.kind === 'cross')) {
-        const [tx, tz] = escape(p, c.x, c.z, c.vx, c.vz, c.halfW, 1.4);
-        startReact(p, 'scatter', Math.max(0.6, hyp(tx - p.x, tz - p.z) / RUN));
-        p.toX = p.ox + tx - p.x;
-        p.toZ = p.oz + tz - p.z;
-        p.minGap = 99;
-        p.carFast = isPlayer && sp > NEAR_SPEED;
-        p.scared = isPlayer;
-        stats.scatters++;
-        setClip(p, 'run');
-        p.yaw = Math.atan2(tx - p.x, tz - p.z);
-        if (isPlayer && offAt(p, c.x, c.z).off > -0.3) bark('grumble', p); // a car on the sidewalk
-        return;
-      }
+      if (kidOut()) return;
+      if (isPlayer || p.off < 0.5) return startle(p, c, sp, isPlayer);
     }
-    if (isPlayer && p.react === 'none' && d2 < LOOK_RANGE * LOOK_RANGE && ahead > 0 && sp > 0.8) {
+    if (onZebra) return;
+    if (isPlayer && p.react === 'none' && d2 < LOOK_RANGE * LOOK_RANGE && ahead > 0 && sp > 0.8 && !kidOut()) {
       const carOff = offAt(p, c.x, c.z).off;
       if (carOff > -1.6) {
         // A car creeping along the curb or onto the sidewalk: stop, look, step back towards the wall.
@@ -1527,6 +1471,45 @@ export function createPedBrain(
         stats.looks++;
         setClip(p, 'startle');
       }
+    }
+  }
+
+  // A car bearing down on someone on the pavement (or in a zone): a startled step back, towards the wall on a
+  // sidewalk, else away from the car's line; never a leap, never into the street.
+  function startle(p: Ped, c: PedCar, sp: number, isPlayer: boolean) {
+    const hx = c.vx / sp, hz = c.vz / sp;
+    const sg = Math.sign((p.x - c.x) * hz - (p.z - c.z) * hx) || 1;
+    let tx = p.x + hz * sg * STEP_BACK, tz = p.z - hx * sg * STEP_BACK;
+    const o = offAt(p, p.x, p.z);
+    const len = edges[p.edge].length;
+    if (p.mode !== 'zone' && p.legs[p.li]?.kind !== 'line' && o.s > 0.01 && o.s < len - 0.01) {
+      const off = Math.max(o.off, Math.min(o.off + STEP_BACK, nav.wallOff(p.edge, p.side, o.s)));
+      const q = nav.at(p.edge, o.s, nav.lat(p.edge, p.side, off));
+      [tx, tz] = [q.x, q.z];
+    }
+    startReact(p, 'scatter', 0.7);
+    reachTo(p, tx, tz, STEP_BACK);
+    p.minGap = 99;
+    p.carFast = isPlayer && sp > NEAR_SPEED;
+    p.scared = isPlayer;
+    stats.scatters++;
+    setClip(p, 'startle');
+    p.yaw = Math.atan2(c.x - p.x, c.z - p.z);
+    if (isPlayer && offAt(p, c.x, c.z).off > -0.3) bark('grumble', p); // a car on the sidewalk
+  }
+  // The player's car going by close and fast: one line from whoever it passes, as its front draws level (not after).
+  // Someone right in its path gets the hit line instead.
+  function closePass(p: Ped, c: PedCar, sp: number, along: number, side: number) {
+    if (sp < CLOSE_SPEED || time < p.nearT || p.kid || p.vendor >= 0 || (p.seat >= 0 && p.mode === 'dwell') || (p.zseat >= 0 && !p.zwalk)) return;
+    const gap = Math.abs(side) - c.halfW;
+    if (gap > CLOSE_GAP || gap < HIT_PAD || along < -c.halfL || along > c.halfL + sp * CLOSE_LEAD) return;
+    p.nearT = time + CLOSE_CD;
+    bark('hey', p, 'near');
+    // Nobody stands in the car's path any more, so the near-miss bonus comes from fast close passes too.
+    if (live && sp > NEAR_SPEED && gap < NEAR_GAP && nearCd <= 0) {
+      events.push({ type: 'nearMiss', target: 'ped' });
+      nearCd = NEAR_CD;
+      stats.nearMisses++;
     }
   }
 
@@ -1549,14 +1532,14 @@ export function createPedBrain(
     setClip(p, 'dive');
     if (p.cart >= 0 || p.chat >= 0) leaveGroups(p);
     if (live) events.push({ type: 'pedHit' });
-    bark('scream', p);
+    bark('scream', p, 'hit'); // at impact; getting up is sound only
     film(p.x, p.z);
   }
 
   function bump(p: Ped, c: { x: number; z: number; heading: number; vx: number; vz: number }, side: number, isPlayer: boolean) {
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     const sg = Math.sign(side) || 1;
-    const [tx, tz] = clampTarget(p, p.x + fz * sg * 1.1 + c.vx * 0.15, p.z - fx * sg * 1.1 + c.vz * 0.15);
+    const [tx, tz] = clampTarget(p, p.x + fz * sg * 1.1 + c.vx * 0.15, p.z - fx * sg * 1.1 + c.vz * 0.15, 0);
     startReact(p, 'stagger', 0.6);
     reachTo(p, tx, tz, 1.2);
     p.scared = isPlayer;
@@ -1576,17 +1559,13 @@ export function createPedBrain(
         if (u >= 1) endReact(p);
         break;
       }
-      case 'dodge':
       case 'scatter':
       case 'stagger': {
-        const e = p.react === 'dodge' ? Math.min(1, Math.max(0, (p.rt - 0.12) / 0.4)) : u;
-        const ease = 1 - (1 - e) * (1 - e);
+        const ease = 1 - (1 - u) * (1 - u);
         p.ox = p.fromX + (p.toX - p.fromX) * ease;
         p.oz = p.fromZ + (p.toZ - p.fromZ) * ease;
-        if (p.react === 'dodge') p.air = Math.sin(e * Math.PI) * 0.4;
         trackGap(p);
-        if (u >= 1 && (p.react !== 'dodge' || p.rt > 0.95)) {
-          p.air = 0;
+        if (u >= 1) {
           if (p.scared) faceAngry(p);
           else endReact(p);
         }
@@ -1625,10 +1604,11 @@ export function createPedBrain(
         }
         break;
       case 'getup':
-        if (u >= 1) faceAngry(p, 'hit');
+        if (u >= 1) faceAngry(p);
         break;
       case 'angry':
         p.yaw = turnTo(p.yaw, Math.atan2(player.x - p.x, player.z - p.z), dt);
+        trackGap(p); // a startle is over before a fast car has gone by
         if (u >= 1) endReact(p);
         break;
       case 'film':
@@ -1687,11 +1667,11 @@ export function createPedBrain(
     setClip(p, p.walkClip === 'walk_carry' ? 'walk_carry' : 'walk');
     return false;
   }
-  function faceAngry(p: Ped, topic?: BarkTopic) {
+  function faceAngry(p: Ped) {
     startReact(p, 'angry', ANGRY_T);
     setClip(p, p.arch === 'teyze' && rand() < 0.5 ? 'stop' : 'angry');
     p.scared = false;
-    bark('fist', p, topic);
+    bark('fist', p);
   }
 
   // ---------- bystanders (S7): filming, gathering round someone knocked down, arguing, the horn ----------
@@ -1869,8 +1849,8 @@ export function createPedBrain(
 
   // Lane keeping on a crowded sidewalk: everything standing ahead (map props, queues, chat rings, people) and
   // everyone coming the other way blocks a slice of the width; walk in the free slice nearest to where we are,
-  // keeping right of oncoming people. With no room on the sidewalk, step down onto the street edge, unless a car
-  // is near (then wait: "pardon"). Returns a speed factor.
+  // keeping right of oncoming people. With no room on the sidewalk, wait ("pardon"): nobody steps down onto the
+  // street. Returns a speed factor.
   // Flat pair lists with their used length (see buckets on why not `length = 0`).
   const blocks: number[] = [];
   const slices: number[] = [];
@@ -1879,23 +1859,24 @@ export function createPedBrain(
   function avoid(p: Ped, dt: number): number {
     const hi = Math.min(BAND[1], nav.wallOff(p.edge, p.side, p.s));
     const list = buckets.get(bkey(p.edge, p.side));
-    // Çarşı: a crowded sidewalk spills onto the street edge.
-    let crowd = 0;
-    if (list && edges[p.edge].district === 'carsi') for (let t = 0; t < list.n; t++) if (Math.abs(peds[list.ids[t]].s - p.s) < 6) crowd++;
-    const spill = crowd >= 4;
-    const lo = spill ? -1.2 : -0.9;
+    const lo = KERB_IN;
+    // Held up a while: squeeze past props and people (brushing them) rather than stand there for good.
+    const squeeze = p.squeezeT > 1;
+    const clear = squeeze ? 0.06 : PED_R;
+    const room = squeeze ? 0.3 : 0.5;
     nBlocks = 0;
     let factor = 1;
     let nearest = 99;
     const look = 2.6;
     let inside = false;
+    let blocked = false;
     for (const o of nav.obstacles(p.edge, p.side)) {
       const ds = (o.s - p.s) * p.dir;
       if (ds < -o.r - 0.2 || ds > look + o.r) continue;
-      blocks[nBlocks++] = o.off - o.r - PED_R;
-      blocks[nBlocks++] = o.off + o.r + PED_R;
-      if (Math.abs(ds) < o.r + 0.1 && Math.abs(o.off - p.off) < o.r + PED_R - 0.05) inside = true;
-      else if (Math.abs(o.off - p.off) < o.r + PED_R) nearest = Math.min(nearest, ds - o.r);
+      blocks[nBlocks++] = o.off - o.r - clear;
+      blocks[nBlocks++] = o.off + o.r + clear;
+      if (Math.abs(ds) < o.r + 0.1 && Math.abs(o.off - p.off) < o.r + clear - 0.05) inside = true;
+      else if (Math.abs(o.off - p.off) < o.r + clear) nearest = Math.min(nearest, ds - o.r);
     }
     let keepRight = false;
     if (list) {
@@ -1913,10 +1894,10 @@ export function createPedBrain(
           // slower ahead: overtake if there's room, else tag along
           if (Math.abs(q.off - p.off) < 0.6) factor = Math.min(factor, Math.max(0.4, q.moving / p.speed));
         }
-        blocks[nBlocks++] = q.off - 0.5;
-        blocks[nBlocks++] = q.off + 0.5;
+        blocks[nBlocks++] = q.off - room;
+        blocks[nBlocks++] = q.off + room;
         if (oncoming) keepRight = true;
-        if (Math.abs(q.off - p.off) < 0.5) nearest = Math.min(nearest, ds - 0.4);
+        if (Math.abs(q.off - p.off) < room) nearest = Math.min(nearest, ds - 0.4);
       }
     }
     // free slices of [lo, hi]
@@ -1954,25 +1935,23 @@ export function createPedBrain(
       for (let i = 0; i < nSlices; i += 2) {
         const a = slices[i], b = slices[i + 1];
         if (b - a < 0.04) continue;
-        const sc = sliceScore(p, a, b, spill, keepRight, right);
+        const sc = sliceScore(p, a, b, keepRight, right);
         if (sc < bestScore) {
           bestScore = sc;
           bestA = a;
           bestB = b;
         }
       }
-      if (bestScore === Infinity) factor = nearest < 1 ? 0 : Math.min(factor, 0.4);
-      else {
+      if (bestScore === Infinity) {
+        blocked = true;
+        // still no way past after squeezing: brush through the props rather than step into the street
+        factor = nearest < 1 && p.squeezeT < 2.5 ? 0 : Math.min(factor, 0.4);
+      } else {
         const pad = Math.min(0.1, (bestB - bestA) / 2);
         goal = Math.min(Math.max(goal, bestA + pad), bestB - pad);
-        // Only room on the street: wait while a car is close, unless we've waited long enough to risk it.
-        if (goal < 0.15 && (playerApproaching(p) || (p.squeezeT < 4 && carNear(p, p.squeezeT > 2 ? 7 : 14)))) {
-          goal = Math.max(p.off, 0.15);
-          if (nearest < 1) factor = 0;
-        }
       }
     }
-    p.squeezeT = factor < 0.05 ? p.squeezeT + dt : 0;
+    p.squeezeT = blocked ? p.squeezeT + dt : 0;
     if (inside) factor = Math.max(factor, 0.3); // spawned or shoved into a prop: walk out of it
     // Sidestep before walking into it.
     const lateral = Math.abs(goal - p.off);
@@ -1980,19 +1959,6 @@ export function createPedBrain(
     p.offGoal = goal;
     p.off += Math.sign(goal - p.off) * Math.min(lateral, LAT_RATE * dt);
     return factor;
-  }
-  // The player's car heading this way and here within ~4 s: nobody steps off the kerb in front of it, however long they've waited.
-  function playerApproaching(p: Ped) {
-    const sp = hyp(player.vx, player.vz);
-    const dx = p.x - player.x, dz = p.z - player.z;
-    const d = hyp(dx, dz);
-    if (d < 10) return true;
-    return sp > 1 && d < sp * PLAYER_GAP + 8 && dx * player.vx + dz * player.vz > d * sp * 0.3;
-  }
-  function carNear(p: Ped, r: number) {
-    if ((p.x - player.x) ** 2 + (p.z - player.z) ** 2 < r * r) return true;
-    for (const c of ai) if ((p.x - c.x) ** 2 + (p.z - c.z) ** 2 < r * r) return true;
-    return false;
   }
 
   function stepNav(p: Ped, dt: number) {
@@ -2056,9 +2022,8 @@ export function createPedBrain(
       }
       return;
     }
-    const total = e.width + wo + WALK_OFF;
-    const run = per.runCross && (l.jay || p.hurry);
-    const v = p.hurry ? RUN : run ? RUN * 0.85 : p.speed;
+    const total = crossLen(p, l.edge);
+    const v = p.hurry ? RUN : p.speed;
     if (p.crossState === 1) {
       p.moving = 0;
       p.crossWait += dt;
@@ -2067,7 +2032,7 @@ export function createPedBrain(
       // look along the street while waiting
       p.yaw = turnTo(p.yaw, Math.atan2(-l.from * q.dirZ, l.from * q.dirX) + Math.sin(time * 1.3 + p.id) * 0.9, dt);
       // impatience lowers the margin
-      const need = (e.width + 1 + p.crossRow * 0.7) / (per.runCross && l.jay ? RUN * 0.85 : p.speed) + Math.max(0.3, p.margin - p.crossWait * 0.12);
+      const need = (e.width + 1 + p.crossRow * 0.7) / p.speed + Math.max(0.3, p.margin - p.crossWait * 0.12);
       const g = gapOk(l.edge, cs, need, per.brakeTrust, true);
       // A car held at this crossing for a while gets its turn: newcomers let it pass (teyze, rarely, doesn't).
       const fair = !heldBy(p, l.edge, cs, (e.width + 1 + p.crossRow * 0.7) / v + CLAIM_LEAD);
@@ -2089,7 +2054,6 @@ export function createPedBrain(
           p.stopV = Math.max(0.01, hyp(player.vx, player.vz));
           bark('stop', p, 'stopTraffic');
         }
-        if (l.jay) stats.jaywalks++;
       }
       if (p.crossWait > 40) {
         // give up: go round another way
@@ -2114,10 +2078,21 @@ export function createPedBrain(
       p.moving = 0;
       if (p.stopV > 0) p.yaw = turnTo(p.yaw, Math.atan2(player.x - p.x, player.z - p.z), dt);
     } else {
-      p.lt += v * dt;
+      p.lt += (p.crossBack ? -v : v) * dt;
       p.moving = v;
     }
-    const u = Math.min(1, p.lt / total);
+    if (p.crossBack && p.lt <= 0) {
+      // back on the curb we came from: wait for the next gap
+      p.crossState = 1;
+      p.crossBack = false;
+      p.hurry = false;
+      p.crossWait = 0;
+      p.side = l.from;
+      const q = nav.at(l.edge, cs, nav.lat(l.edge, l.from, wo));
+      setBase(p, q.x, q.y + CURB, q.z);
+      return;
+    }
+    const u = Math.min(1, Math.max(0, p.lt / total));
     const latA = nav.lat(l.edge, l.from, wo);
     const latB = nav.lat(l.edge, -l.from as Side, WALK_OFF);
     const lat = latA + (latB - latA) * u;
@@ -2125,7 +2100,7 @@ export function createPedBrain(
     setBase(p, q.x, q.y + (Math.abs(lat) > e.width / 2 ? CURB : 0), q.z);
     p.side = (lat > 0 ? 1 : -1) as Side;
     // a car that will now arrive before we're across: hurry (teyze: hand up again)
-    if (p.handT <= 0 && u < 0.92) {
+    if (p.handT <= 0 && u < 0.92 && !p.crossBack) {
       const left = (total - p.lt) / v;
       const g = gapOk(l.edge, cs, left * 0.8, false);
       if (!g.ok) {
@@ -2142,7 +2117,7 @@ export function createPedBrain(
     }
     // the player she held her hand up to keeps coming, fast and close: she glares once she's across
     if (p.stopV > 0 && hyp(player.vx, player.vz) > Math.max(4, p.stopV * 0.9) && (player.x - p.x) ** 2 + (player.z - p.z) ** 2 < 12 * 12) p.glare = true;
-    if (u >= 1) {
+    if (u >= 1 && !p.crossBack) {
       p.edge = l.edge;
       p.side = -l.from as Side;
       p.s = cs;
@@ -2210,23 +2185,24 @@ export function createPedBrain(
       const m = hyp(sx, sz);
       if (m < 1e-4) continue;
       const k = Math.min(1, (reacting ? 1.6 : 0.6) * dt / m);
-      if (reacting) {
-        p.ox += sx * k;
-        p.oz += sz * k;
-      } else if (zoneIdle) {
-        // open ground: ease apart freely
-        p.tx += sx * k;
-        p.tz += sz * k;
-        p.bx += sx * k;
-        p.bz += sz * k;
-      } else {
-        // along the street only, so nobody is eased into a wall or the road
+      let mx = sx * k, mz = sz * k;
+      if (!reacting && !zoneIdle) {
+        // along the street only, so nobody is eased into a wall
         const q = nav.at(p.edge, p.s, 0);
-        const along = (sx * q.dirX + sz * q.dirZ) * k;
-        p.tx += q.dirX * along;
-        p.tz += q.dirZ * along;
-        p.bx += q.dirX * along;
-        p.bz += q.dirZ * along;
+        const along = mx * q.dirX + mz * q.dirZ;
+        mx = q.dirX * along;
+        mz = q.dirZ * along;
+      }
+      // nor off the kerb (past a corner, say); someone already in the street (knocked down) is still eased clear of the car
+      if (nav.roadDepth(p.x + mx, p.z + mz) > ROAD_OK && nav.roadDepth(p.x, p.z) <= ROAD_OK) continue;
+      if (reacting) {
+        p.ox += mx;
+        p.oz += mz;
+      } else {
+        p.tx += mx;
+        p.tz += mz;
+        p.bx += mx;
+        p.bz += mz;
       }
       p.x = p.bx + p.ox;
       p.z = p.bz + p.oz;
@@ -2304,7 +2280,9 @@ export function createPedBrain(
     const l = L.legs[L.li];
     let tx: number;
     let tz: number;
-    if ((L.mode === 'dwell' || l?.kind === 'side') && nav.ok[L.edge]) {
+    // waiting at a curb counts as on the sidewalk: "right behind" an adult facing along the street is in the road
+    const atCurb = l?.kind === 'cross' && (L.crossState < 2 || L.leadT > 0);
+    if ((L.mode === 'dwell' || l?.kind === 'side' || atCurb) && nav.ok[L.edge]) {
       // beside the adult, half a step behind, wherever the sidewalk has room; else right behind
       const wall = nav.wallOff(L.edge, L.side, L.s);
       const obs = nav.obstacles(L.edge, L.side);
@@ -2692,7 +2670,7 @@ export function createPedBrain(
       const pr = nav.project(edge, p.x, p.z);
       if (!l && Math.abs(pr.lat) > e.width / 2 + 0.3) continue; // landed on the sidewalk
       const v = p.hurry ? RUN : Math.max(p.speed, 0.5);
-      const left = l ? (e.width + CURB_WAIT_OFF + p.crossRow * 0.7 + WALK_OFF - p.lt) / v + Math.max(0, p.handT) + p.leadT : 0;
+      const left = l ? (p.crossBack ? p.lt : crossLen(p, edge) - p.lt) / v + Math.max(0, p.handT) + p.leadT : 0;
       const s = Math.min(Math.max(pr.s, 0), e.length);
       const c = (claimPool[n] ??= { edgeId: 0, s: 0, halfWidth: 0, lat: 0, until: 0 });
       c.edgeId = edge;
@@ -2758,7 +2736,7 @@ export function createPedBrain(
         stepReact(p, dt);
         p.moving = 0;
       } else {
-        // walk back onto the path after a dodge / launch
+        // walk back onto the path after a reaction / launch
         const off = hyp(p.ox, p.oz);
         if (off > 0.01) {
           const k = Math.min(off, 1.1 * dt) / off;

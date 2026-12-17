@@ -16,9 +16,9 @@ import { hyp } from '../hyp';
 
 // QUALITY.peds is the old city-wide count; the crowd now packs a ~110 m bubble around the player.
 // Owner, Dec 16: "GTA yapmıyoruz": a believable street, not a crowd sim; fewer people, no frame cost for them.
-const BUBBLE_MUL = 2.0; // base = peds × this (desktop 56, desktop low 44, mobile 20, mobile low 16)
+const BUBBLE_MUL = 1.4; // base = peds × this (desktop 39, desktop low 31, mobile 14, mobile low 11)
 const POOL_MUL = 1.2; // pool = base × this: rush hour and busy districts add people
-const SEATED_MUL = 0.15; // terrace regulars on top (desktop 8, mobile low 2): seated, so cheap
+const SEATED_MUL = 0.15; // terrace regulars on top (desktop 6, mobile low 2): seated, so cheap
 const VIEW_FAR = 260;
 const SFX_CUTOFF = 40; // m: the world panner is silent past ~36 m, don't build nodes for these
 const MAX_BARKS = 32; // queued for drainBarks()

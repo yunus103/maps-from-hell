@@ -1,7 +1,8 @@
 // Headless pedestrian check: runs pedBrain next to the real trafficBrain on real trap layouts with a scripted player
 // (legal lanes, delivery stops, turn-rounds, now and then a run along the sidewalk) and a chase camera, and reports:
 // spawns/despawns in view (must be 0), teleports in view, stuck peds, peds inside buildings or on the road where
-// they have no business, crossings, jaywalks, gap-acceptance conflicts with AI cars, near misses, hits and CPU cost.
+// they have no business, anyone on the carriageway off a zebra crossing, crossings (zebras only), gap-acceptance
+// conflicts with AI cars, near misses, close-pass and hit barks, and CPU cost.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/pedSim.ts')).run();await s.close()})"
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
@@ -19,7 +20,7 @@ const SHIFT_SECONDS = Number(process.env.SECONDS ?? 480);
 const DT = 1 / 30;
 const POOL = 23;
 const DOLMUS = 2;
-const PEDS = Number(process.env.PEDS ?? 56); // pedestrians.ts base: desktop QUALITY.peds × BUBBLE_MUL (2.0); mobile low 16
+const PEDS = Number(process.env.PEDS ?? 39); // pedestrians.ts base: desktop QUALITY.peds × BUBBLE_MUL (1.4); mobile low 11
 const CAM_BACK = 7;
 const CAM_UP = 3;
 const CAM_PITCH = 0.17;
@@ -207,15 +208,11 @@ export async function run() {
   const wasRoad = new Map<number, boolean>();
   const dartWhy = new Map<string, number>();
   let darts = 0;
-  const roadDepth = (x: number, z: number) => {
-    const pos = graph.locate(x, z);
-    if (pos.kind === 'node') {
-      const nd = graph.nodes[pos.node];
-      return nd.radius - Math.hypot(x - nd.x, z - nd.z);
-    }
-    if (pos.kind !== 'edge') return -9;
-    return graph.edges[pos.edge].width / 2 - Math.abs(nav.project(pos.edge, x, z).lat);
-  };
+  let onZebra = 0, offZebra = 0, roadOff = 0, offStripe = 0, retreats = 0;
+  const wasBack = new Map<number, boolean>();
+  const roadOffWhy = new Map<string, number>();
+  const knockedAt = new Map<string, number>();
+  const roadDepth = nav.roadDepth;
 
   for (let shift = 0; shift < SHIFTS; shift++) {
     applyLayout(graph, (shift + 1) * 7919);
@@ -279,7 +276,7 @@ export async function run() {
           holdBy.set(c.id, set);
           for (const p of peds) {
             const l = p.legs[p.li];
-            if (p.active && l?.kind === 'cross' && p.crossState === 2 && Math.hypot(p.x - c.x, p.z - c.z) < 25) set.add(`${p.arch}${l.jay ? 'J' : ''}${p.handT > 0 ? 'H' : ''}`);
+            if (p.active && l?.kind === 'cross' && p.crossState === 2 && Math.hypot(p.x - c.x, p.z - c.z) < 25) set.add(`${p.arch}${p.handT > 0 ? 'H' : ''}`);
           }
         }
         heldT.set(c.id, h);
@@ -314,6 +311,9 @@ export async function run() {
         const going = p.mode === 'nav' && l?.kind === 'cross' && p.crossState === 2 && p.leadT <= 0 ? 1 : 0;
         if (going && !wasCross.get(p.id)) {
           stepOuts++;
+          const zb = nav.zebra((l as { edge: number }).edge);
+          if (zb && Math.min(Math.abs((l as { s: number }).s - zb[0]), Math.abs((l as { s: number }).s - zb[1])) < 0.01 && Math.abs(p.crossDs) <= 1.6) onZebra++;
+          else offZebra++;
           // the player's arrival time at this ped, if it is in the car's path
           const hx = Math.sin(pl.heading), hz = Math.cos(pl.heading);
           const ahead = (p.x - pl.x) * hx + (p.z - pl.z) * hz;
@@ -321,6 +321,36 @@ export async function run() {
           if (ahead > 0 && lat < 6 && pl.speed > 1 && ahead / pl.speed < PLAYER_GAP_CHECK) stepOutsAhead++;
         }
         wasCross.set(p.id, going);
+        if (p.crossBack && !wasBack.get(p.id)) retreats++;
+        wasBack.set(p.id, p.crossBack);
+        // Strict: anyone (zone people, dwellers, reactions included) on drivable road who isn't out on a zebra
+        // crossing or knocked down. Crossers must be on the stripes.
+        if (p.mode !== 'fixed' && !resetFrame) {
+          const ref3 = p.leader >= 0 ? peds[p.leader] : p;
+          const rl3 = ref3.legs[ref3.li];
+          const zebraNow = ref3.mode === 'nav' && rl3?.kind === 'cross' && ref3.crossState === 2 && ref3.leadT <= 0;
+          if (p.react === 'tumble') knockedAt.set(`${p.id}:${p.gen}`, t);
+          const down = t - (knockedAt.get(`${p.id}:${p.gen}`) ?? -99) < 9; // flung, lying, getting up, walking back
+          const depth = nav.roadDepth(p.x, p.z);
+          if (down) {
+            // flung by the player's car: slapstick, not a choice
+          } else if (zebraNow && rl3?.kind === 'cross') {
+            const zb = nav.zebra(rl3.edge);
+            const ps = nav.project(rl3.edge, p.x, p.z).s;
+            if (!zb || Math.min(Math.abs(ps - zb[0]), Math.abs(ps - zb[1])) > 1.6 + 0.3) {
+              offStripe++;
+              if (process.env.DEBUG && offStripe % 40 === 1) console.log('STRIPE', p.kid, p.react, 'ps', ps.toFixed(1), 'zebra', JSON.stringify(zb), 'leg s', rl3.s.toFixed(1), 'crossDs', ref3.crossDs, 'lt', ref3.lt.toFixed(2), 'back', ref3.crossBack, 'ox', p.ox.toFixed(2), p.oz.toFixed(2));
+            }
+          } else if (depth > 0.1) {
+            roadOff++;
+            if (process.env.DEBUG && roadOff % 60 === 1) {
+              const pos = graph.locate(p.x, p.z);
+              console.log('ROAD', p.mode, p.react, rl3?.kind, ref3.goal, ref3.post, ref3.cart, ref3.chat, ref3.seat, 'depth', depth.toFixed(2), 'pos', JSON.stringify(pos), 'at', p.x.toFixed(1), p.z.toFixed(1), 'edge', p.edge, 'side', p.side, 's', p.s.toFixed(1), 'range', JSON.stringify(nav.sRange(p.edge).map((v) => +v.toFixed(1))), 'off', p.off.toFixed(2), 'w', graph.edges[p.edge].width, 'len', graph.edges[p.edge].length.toFixed(1), 'ox', p.ox.toFixed(2), p.oz.toFixed(2), rl3?.kind === 'line' ? JSON.stringify(rl3.pts.map((q) => q.map((v) => +v.toFixed(1)))) : '', pos.kind === 'node' ? JSON.stringify(graph.nodes[pos.node].edges.map((id) => [id, graph.edges[id].width, +nav.project(id, p.x, p.z).s.toFixed(1), +nav.project(id, p.x, p.z).lat.toFixed(1)])) + ' r ' + Math.hypot(p.x - graph.nodes[pos.node].x, p.z - graph.nodes[pos.node].z).toFixed(1) + ' R ' + graph.nodes[pos.node].radius : '');
+            }
+            const k = `${p.mode}/${p.react}/${rl3?.kind ?? '-'}${p.kid ? '/kid' : ''}`;
+            roadOffWhy.set(k, (roadOffWhy.get(k) ?? 0) + 1);
+          }
+        }
         // Depth into the carriageway: on a sidewalk leg by the nav's own kerb line (junction discs overlap the
         // pavement corners), elsewhere by the road graph. Only the part beyond the ped's own route counts: a corner
         // path may graze a junction disc, and someone already out on a crossing is in the street legitimately
@@ -343,7 +373,7 @@ export async function run() {
           const lat = Math.abs((p.x - pl.x) * hz - (p.z - pl.z) * hx);
           if (ahead > 0 && lat < 6 && ahead / pl.speed < PLAYER_GAP_CHECK) {
             darts++;
-            const k = `${p.mode}/${p.react}/${l?.kind ?? '-'}${l?.kind === 'cross' && l.jay ? '/jay' : ''}${curbLeft > 0 ? '/curbRun' : ''}`;
+            const k = `${p.mode}/${p.react}/${l?.kind ?? '-'}${curbLeft > 0 ? '/curbRun' : ''}`;
             if (process.env.DEBUG) console.log('DART', k, 'depth', depthNow.toFixed(2), 'ahead', ahead.toFixed(1), 'lat', lat.toFixed(1), 'off', p.off.toFixed(2), 'ox', p.ox.toFixed(2), p.oz.toFixed(2), 'rt', p.rt.toFixed(2), 'from', p.fromX.toFixed(2), p.fromZ.toFixed(2), 'to', p.toX.toFixed(2), p.toZ.toFixed(2), 'toDepth', roadDepth(p.bx + p.toX, p.bz + p.toZ).toFixed(2), 'baseDepth', roadDepth(p.bx, p.bz).toFixed(2), 'kid', p.kid, p.leader);
             dartWhy.set(k, (dartWhy.get(k) ?? 0) + 1);
           }
@@ -404,8 +434,9 @@ export async function run() {
         }
         if (graph.edges[p.edge].district === 'carsi' && Math.hypot(p.x + 164, p.z - 78) < 40) m.carsiMain++;
         m.maxStuck = Math.max(m.maxStuck, p.stuckT);
+        if (process.env.DEBUG && p.stuckT > 12 && p.stuckT - DT <= 12) console.log('STUCK', p.mode, p.react, p.legs[p.li]?.kind, p.kid, p.leader, 'cs', p.crossState, 'edge', p.edge, 'side', p.side, 's', p.s.toFixed(1), 'off', p.off.toFixed(2), 'goal', p.offGoal.toFixed(2), 'wall', nav.wallOff(p.edge, p.side, p.s).toFixed(2), 'leg', JSON.stringify(p.legs[p.li]).slice(0, 160), 'obst', JSON.stringify(nav.obstacles(p.edge, p.side).filter((q) => Math.abs(q.s - p.s) < 3).map((q) => [+q.s.toFixed(1), +q.off.toFixed(2), q.r])), 'peds', peds.filter((o) => o !== p && o.active && o.edge === p.edge && o.side === p.side && Math.abs(o.s - p.s) < 3).map((o) => `${o.mode}/${o.react}/${o.legs[o.li]?.kind}/${o.s.toFixed(1)}/${o.off.toFixed(2)}/${o.moving.toFixed(1)}`).join(' '));
         // legality: inside a building (off the street network) or standing in the road without a reason
-        const flying = p.react === 'tumble' || p.react === 'down' || p.react === 'getup' || p.react === 'dodge' || p.react === 'scatter' || p.react === 'angry' || p.react === 'stagger';
+        const flying = p.react === 'tumble' || p.react === 'down' || p.react === 'getup' || p.react === 'scatter' || p.react === 'angry' || p.react === 'stagger';
         const tag = `${p.mode}/${p.react}/${p.legs[p.li]?.kind ?? '-'}${p.kid ? '/kid' : ''}${p.vendor >= 0 ? '/vendor' : ''}/${p.goal}`;
         const note = (k: string) => why.set(`${k} ${tag}`, (why.get(`${k} ${tag}`) ?? 0) + 1);
         const ref = p.leader >= 0 ? peds[p.leader] : p; // a kid goes where its adult goes
@@ -456,7 +487,7 @@ export async function run() {
               if (!conflictPair.has(k)) {
                 conflictPair.add(k);
                 m.conflicts++;
-                if (process.env.DEBUG) console.log('CONFLICT', p.arch, 'jay', p.legs[p.li]?.kind === 'cross' && (p.legs[p.li] as { jay?: boolean }).jay, 'lt', p.lt.toFixed(2), 'hurry', p.hurry, 'handT', p.handT.toFixed(2), 'react', p.react, 'cs', p.crossState, 'carV', Math.hypot(c.vx, c.vz).toFixed(1), 'claimed', claimList.some((y) => y.edgeId === p.legs[p.li]?.edge), 'u', (p.lt / (graph.edges[p.legs[p.li]!.edge].width + 1.8)).toFixed(2), 'carFwd', ((p.x - c.x) * c.vx + (p.z - c.z) * c.vz).toFixed(1), 'edgeW', graph.edges[p.legs[p.li]!.edge].width, 'carProj', JSON.stringify(nav.project(p.legs[p.li]!.edge, c.x, c.z)), 'pedProj', JSON.stringify(nav.project(p.legs[p.li]!.edge, p.x, p.z)), 'carHdgAlong', (c.vx * nav.at(p.legs[p.li]!.edge, 1, 0).dirX + c.vz * nav.at(p.legs[p.li]!.edge, 1, 0).dirZ).toFixed(1));
+                if (process.env.DEBUG) console.log('CONFLICT', p.arch, 'lt', p.lt.toFixed(2), 'hurry', p.hurry, 'handT', p.handT.toFixed(2), 'react', p.react, 'cs', p.crossState, 'carV', Math.hypot(c.vx, c.vz).toFixed(1), 'claimed', claimList.some((y) => y.edgeId === p.legs[p.li]?.edge), 'u', (p.lt / (graph.edges[p.legs[p.li]!.edge].width + 1.8)).toFixed(2), 'carFwd', ((p.x - c.x) * c.vx + (p.z - c.z) * c.vz).toFixed(1), 'edgeW', graph.edges[p.legs[p.li]!.edge].width, 'carProj', JSON.stringify(nav.project(p.legs[p.li]!.edge, c.x, c.z)), 'pedProj', JSON.stringify(nav.project(p.legs[p.li]!.edge, p.x, p.z)), 'carHdgAlong', (c.vx * nav.at(p.legs[p.li]!.edge, 1, 0).dirX + c.vz * nav.at(p.legs[p.li]!.edge, 1, 0).dirZ).toFixed(1));
               }
             }
           }
@@ -474,8 +505,10 @@ export async function run() {
   console.log(`IN VIEW -> pop-ins ${m.popIn}, pop-outs ${m.popOut}, teleports ${m.teleportSeen}; frustum<120m ignoring occlusion: pop-ins ${m.popInNoOcc}, pop-outs ${m.popOutNoOcc}`);
   console.log(`stuck despawns ${st.stuck}, longest stuck ${m.maxStuck.toFixed(1)}s, route failures ${st.routeFails}`);
   console.log(`illegal ped-frames: inside buildings ${m.inBuilding}, inside map props ${m.inProp}, on the street edge (spill/squeeze) ${m.inRoad} of which > 1 m out ${m.deepRoad} (of ${m.active})`);
-  console.log(`crossings ${st.crossings} (${per(st.crossings)}/min), jaywalks ${st.jaywalks}, AI-car conflicts while crossing ${m.conflicts}; claims avg ${(m.claims / m.frames).toFixed(2)}/frame; car holds at crossings ${holds.length}, p95 ${([...holds].sort((a, b) => a - b)[Math.floor(holds.length * 0.95)] ?? 0).toFixed(1)}s, over 8 s ${holds.filter((h) => h > 8).length}, longest ${maxHeld.toFixed(1)}s`);
-  console.log(`reactions: looks ${st.looks}, dodges ${st.dodges}, scatters ${st.scatters}, bumps ${st.bumps}, hits ${st.hits}, near misses ${st.nearMisses}; events pedHit ${events.pedHit} nearMiss ${events.nearMiss}; barks ${barks}`);
+  console.log(`crossings ${st.crossings} (${per(st.crossings)}/min), started on a zebra ${onZebra}, elsewhere ${offZebra}, run back to the curb ${retreats}; AI-car conflicts while crossing ${m.conflicts}; claims avg ${(m.claims / m.frames).toFixed(2)}/frame; car holds at crossings ${holds.length}, p95 ${([...holds].sort((a, b) => a - b)[Math.floor(holds.length * 0.95)] ?? 0).toFixed(1)}s, over 8 s ${holds.filter((h) => h > 8).length}, longest ${maxHeld.toFixed(1)}s`);
+  console.log(`ON THE ROAD off a zebra (ped-frames; 9 s after a hit excluded): ${roadOff} ${JSON.stringify(Object.fromEntries(roadOffWhy))}; crossers off the stripes ${offStripe}`);
+  console.log(`close-pass barks ${topics.get('near') ?? 0} (${per(topics.get('near') ?? 0)}/min), hit barks ${topics.get('hit') ?? 0} for ${st.hits} hits`);
+  console.log(`reactions: looks ${st.looks}, startles ${st.scatters}, bumps ${st.bumps}, hits ${st.hits}, near misses ${st.nearMisses}; events pedHit ${events.pedHit} nearMiss ${events.nearMiss}; barks ${barks}`);
   console.log(`S7: max active ${maxActive} (renderer capacity ${capacity}), max pool-counted ${maxPool} (pool ${Math.ceil(PEDS * 1.2)}); zones ${crowds.length}, avg zone peds ${(zoneSum / m.frames).toFixed(1)} (frames off open ground ${zoneClosed}), avg esnaf at doors ${(esnafSum / m.frames).toFixed(2)} (doors ${shopDoors.length}); crossings started ${stepOuts}, in the player's path within ${PLAYER_GAP_CHECK}s ${stepOutsAhead}; topic barks ${JSON.stringify(Object.fromEntries(topics))}`);
   console.log(`DART-OUTS into the road in front of the player (within ${PLAYER_GAP_CHECK}s, 6 m of its line): ${darts} ${JSON.stringify(Object.fromEntries(dartWhy))}`);
   if (process.env.DEBUG) console.log([...why].sort((a, b) => b[1] - a[1]).slice(0, 14));
