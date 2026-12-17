@@ -322,12 +322,24 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
   }
   for (const n of nodes) mark(n.x, n.z, n.radius + sidewalk);
   const openPolys = [...map.water.map((w) => w.poly), ...map.districts.filter((d) => d.id === 'meydan').map((d) => d.poly)];
+  // Scanline fill, same even-odd rule as inPoly at cell centres: testing every cell against the polygons took
+  // minutes once the Karaköy shoreline (~3000 vertices) came in.
+  const xsRow: number[] = [];
   for (let j = 0; j < nz; j++) {
-    for (let i = 0; i < nx; i++) {
-      if (grid[j * nx + i]) continue;
-      const cx = x0 + (i + 0.5) * GRID;
-      const cz = z0 + (j + 0.5) * GRID;
-      if (openPolys.some((p) => inPoly(cx, cz, p))) grid[j * nx + i] = 1;
+    const cz = z0 + (j + 0.5) * GRID;
+    for (const p of openPolys) {
+      xsRow.length = 0;
+      for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
+        const [xa, za] = p[a];
+        const [xb, zb] = p[b];
+        if (za > cz !== zb > cz) xsRow.push(((xb - xa) * (cz - za)) / (zb - za) + xa);
+      }
+      xsRow.sort((u, v) => u - v);
+      for (let k = 0; k + 1 < xsRow.length; k += 2) {
+        const i0 = Math.max(0, Math.ceil((xsRow[k] - x0) / GRID - 0.5));
+        const i1 = Math.min(nx - 1, Math.ceil((xsRow[k + 1] - x0) / GRID - 0.5) - 1);
+        for (let i = i0; i <= i1; i++) grid[j * nx + i] = 1;
+      }
     }
   }
   const open = (x: number, z: number) => {
