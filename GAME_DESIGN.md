@@ -50,7 +50,16 @@
 | D38 | Economy stays **generous**: money should flow, never feel strict | ✅ Decided (Dec 16 2026) |
 | D39 | NPCs in moderation: few, placed crowds, never running into the road. "We're not making GTA" (see §5.4) | ✅ Decided (Dec 16 2026) |
 | D40 | **Ship the demo first, measure, and shelve the game if it doesn't land.** Cosmetic flaws are listed, not polished. The demo goes live by pushing `main` (Vercel) | ✅ Decided (Dec 16 2026) |
-| D41 | After the demo: a Forza-style free-look mouse camera around the car, a final UI pass (garage with live 3D cars, cosmetics previewed on the car before buying), smarter YOLDAŞ nav lines | 🟡 Later |
+| D41 | After the demo: a Forza-style free-look mouse camera around the car, a final UI pass (garage with live 3D cars, cosmetics previewed on the car before buying), smarter YOLDAŞ nav lines | 🟡 Partly superseded by D42–D43 |
+| D42 | The drift boost has **no force**: a long drift ends in flames and exhaust pops only (the shove felt like a crash). Drift cards pay in drift cash or a longer drift-chain window instead of boost strength. Free-look camera shipped | ✅ Decided (Dec 16 2026) |
+| D43 | **Before the demo:** a voiced intro cinematic, the final UI pass with a live 3D garage (cosmetics previewed before buying), one more İstanbul district, analytics. Then a devlog video; the trailer last | ✅ Decided (Dec 16 2026) |
+| D44 | **Second demo district: Karaköy–Galata.** Linked to Beşiktaş by a shortened, wide Kabataş–Fındıklı coastal boulevard (no fake streets on it). Drivable Galata Bridge with anglers, ending in a U-turn (Eminönü closed). Galata Tower hand-modelled in Blender from photos (not Tripo). Fun before accuracy: no undrivable streets. About a third of order boards carry a cross-district job (see §5.0) | ✅ Decided and built (Dec 17 2026) |
+| D45 | **NPCs: fewer and better.** No jaywalking: pedestrians cross only on painted zebras; no crowds on drivable road; no dive or jump animations. Barks are a priority system of their own: independent of YOLDAŞ, preloaded, never cut, clearly heard on a near pass. Every hit traffic car speaks. A rare "kadın sürücü" traffic car plays an owner-supplied clip (see §5.4) | ✅ Decided and built (Dec 17 2026) |
+| D46 | **Delivery markers stay small and local:** a small pin and a thin ring, visible only within ~50 m, no light beam, so YOLDAŞ's near-delivery lies still work. YOLDAŞ says two close turns (under ~45 m apart) as one line (see §2.8) | ✅ Decided and built (Dec 17 2026) |
+| D47 | **UI pass:** responsive on PC, Android and iOS with no per-frame cost; an NFS-style 3D garage where every cosmetic can be tried on the car before buying; an interactive pause map (zoom, pan, street names, landmarks revealed by driving past them); icon touch controls with a size setting (see §2.8, §12) | ✅ Decided and built (Dec 17 2026) |
+| D48 | **Audio:** the radio plays per-station playlists, with a fourth station, Kurye FM (ElevenLabs tracks); per-district city ambience (gulls, ferry horns, street vendors, harbour, workshops) that follows where the car is. Nothing religious without a separate decision | ✅ Decided and built (Dec 17 2026) |
+| D49 | **Analytics:** PostHog (EU), cookieless with no consent banner, so the first screen is the game. Returning players are measured from the save data (shifts played, days since first play), not from a personal id | ✅ Decided (Dec 17 2026), waiting for the project key |
+| D50 | **Pre-demo order:** district and garage first, then the intro cinematic, then the YOLDAŞ line rewrite (owner rewrites the list: more absurd, funnier, ruder), then release prep and a mobile perf pass. **After the demo:** small absurd random events, story. **Not needed now:** a traffic jam system, fast travel (the map is not big enough). **Dropped:** fishing pier railings, moto courier behaviour | ✅ Decided (Dec 17 2026) |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -172,6 +181,8 @@ A full route minimap would kill YOLDAŞ, so:
 2. **In pause:** the full city map with the destination pin, no route line. Players learn the city and find their own street.
 3. **As a perk:** a driving minimap only through a courier perk card. A cursed update may hide the pointer.
 
+> **As built (Dec 17 2026, D46–D47):** the pause map is full screen with zoom (1–6×), pan and a "find me" button; it shows avenue and street names, districts and the sea. Landmarks stay a "?" pin until the player drives past them, then a toast fires and the pin opens a card. Delivery markers are a small pin and a thin ring, shown only within ~50 m. YOLDAŞ chains two turns under ~45 m apart into one line ("Sağa dön. Oradan da hemen sağa."); the second half may be a lie too, but if that junction carries a tell, the lines stay separate so the tell is heard.
+
 ---
 
 ## 3. Drift
@@ -182,7 +193,7 @@ Drift must be fun even for a player who ignores every order. "Toy first."
 - **Arcade tire model**, not simulation. Rapier handles collisions and the body; lateral grip is custom code with separate front/rear values.
 - Handbrake drops rear grip; counter-steer holds the angle.
 - **Adjustable drift assist** (auto counter-steer amount): on for beginners, off for experts.
-- **Drift boost** (Mario Kart mini-turbo logic): a long drift grants a short speed burst. Drift is useful for delivery, not only for score.
+- **Drift boost** (Mario Kart mini-turbo logic): a long drift grants a short speed burst. Drift is useful for delivery, not only for score. *(Dec 16 2026, D42: the burst is now flames and exhaust pops only, no force.)*
 - Starter car is a RWD Şahin/Doğan-style sedan — "Şahin drift" is an existing Turkish meme.
 
 ### 3.2 Scoring
@@ -324,6 +335,7 @@ Progress is never lost. Story deliveries have their own conditions and can be re
 - **Shifts:** the player picks the start city every shift. The order board draws from the city the car is in. Buying vehicles stays a menu action.
 - **Tech notes:** tile streaming already loads only the area around the car. A bigger world needs scalable routing (the all-pairs Floyd–Warshall per layout only works up to ~200 nodes) and a distance-culled far layer.
 - **Later:** per-city garages, more cities as updates, a world-city expansion only as a far-future idea.
+- **As built (Dec 17 2026, D44):** Karaköy–Galata extends the Beşiktaş map (same map folder and coordinate system; district bounds and landmarks live in `src/world/districtMap.ts`). About 62 streets, 24 shops and homes, 11 fake-street spots. The Galata hill rises ~21 m from the quay (grades up to ~11%), and the tower square is a roundabout. Landmarks: Galata Tower, Galata Bridge with anglers and the historic peninsula skyline beyond, Karaköy and Kabataş piers with ferries, Nusretiye and Kılıç Ali Paşa mosques, the Tophane fountain, Galataport; the Yüksek Kaldırım and Kamondo stairs are scenery. District content: two regulars (Kemal, Eleni) and three specials (olta, vapur, duvak) with cutscenes. Cross-district orders show on ~29% of boards (1.4–2.2 km legs). Beşiktaş → Karaköy square is about 1.25 km.
 
 ### 5.1 Four map layers
 
@@ -377,6 +389,12 @@ All mission content is data, so the partner can add it without code. Full lists 
   - **Crowds:** about half the earlier count, only at the crowd zones and kept modest.
   - **Reactions:** never carry a pedestrian into the road in front of the car.
   - **Barks:** voiced with ElevenLabs; they are too quiet and will get louder.
+- **As built (Dec 17 2026, D45), replacing the jaywalking and dodge ideas above:**
+  - **Crossing:** only on painted zebras; cobbled streets without zebras have no crossings. Spots in crowd zones that fall on drivable road are removed at load.
+  - **Reactions:** a pedestrian on the pavement flinches back toward the wall; one on a zebra runs to the nearest kerb. The fall-and-get-up on a hit stays.
+  - **Count:** about 39 on desktop, 14 on mobile, 11 on mobile-low.
+  - **Barks:** their own priority system, independent of YOLDAŞ (YOLDAŞ dips to 75% and the radio to 50% under an NPC line). One NPC speaks at a time; a line is never cut. Clips are preloaded. Full volume to ~12 m, half at ~35 m, silent at ~65 m. A near pass (≥20 km/h, ≤1.8 m) triggers a line as the car comes level.
+  - **Traffic drivers:** every hit car speaks (about 40% of the shouts are one word). A rare pink "kadın sürücü" car, the first car of a shift, plays an owner-supplied clip (`public/audio/sfx/kadin_surucu.mp3`).
 
 ### 5.5 District character (original idea, kept)
 
@@ -531,6 +549,8 @@ Built on Turkish car culture:
 - **Paint, rims, spoilers, decals.**
 - **Drift** — tire smoke color, tire marks, drift sound.
 - **YOLDAŞ voice packs & phone cases** — passive-aggressive teyze, motivational coach, conspiracy theorist, hungover YOLDAŞ. The most valuable cosmetic, because it is also content.
+
+> **As built (Dec 17 2026, D47):** the garage is a full-screen 3D stage ("Usta Rıza's workshop") with orbit and zoom; any cosmetic can be tried on the car before buying. Mirror charms are hidden behind the opaque glass of the current vehicle models, so the garage shows them in a small "inside view" box.
 
 ---
 
