@@ -23,7 +23,7 @@ import { crashLine } from './game/lines';
 import { createNavigator } from './game/navigator';
 import { createShift, needsFtue } from './game/shift';
 import { createDamage } from './game/damage';
-import { createMarkers } from './game/markers';
+import { createMarkers } from './fx/markers';
 import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
 import { createPauseMap } from './ui/pauseMap';

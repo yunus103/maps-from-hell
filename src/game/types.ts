@@ -150,6 +150,7 @@ export type LieKind = 'fake' | 'detour' | 'spite' | 'door';
 export type LineId =
   | YoldasLineId // YOLDAŞ v2 lines (game/yoldasLines.ts)
   | 'dir_left' | 'dir_right' | 'dir_straight' | 'dir_uturn' | 'dir_arrive_left' | 'dir_arrive_right'
+  | 'then_left' | 'then_right' | 'then_arrive_left' | 'then_arrive_right' // second half of a merged call (navigator)
   | 'hes_left' | 'hes_right' | 'hes_straight' // tell: hesitation
   | 'sug_left' | 'sug_right' | 'sug_straight' // tell: "I would suggest"
   | 'pre_left' | 'pre_right' | 'pre_straight' // tell: suspiciously precise distance, param {d}
@@ -202,6 +203,7 @@ export interface SayOptions {
   persona?: Persona; // Merge Update: which of the two YOLDAŞ voices says it (absent = 'a')
   valid?: () => boolean; // still worth saying? Re-checked while it waits and while it plays; false drops it
   topic?: string; // reactions on one topic: the latest waiting one wins, a burst folds into the one playing
+  then?: LineId; // said right after this line ends on its own (not when cut), with no gap: a merged nav call
 }
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';

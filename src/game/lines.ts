@@ -43,6 +43,31 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '📍➡️',
   },
+  // Second half of a merged call ("Sağa dön." + "Hemen ardından sola."): the junction right after the one just called.
+  then_left: {
+    text: t('Then straight away, left.', 'Hemen ardından sola.'),
+    variants: [t('And right after that, left.', 'Sonra hemen sola kır.'), t('Then left, right away.', 'Oradan da hemen sola.')],
+    mood: 'neutral',
+    emoji: '⤴️⬅️',
+  },
+  then_right: {
+    text: t('Then straight away, right.', 'Hemen ardından sağa.'),
+    variants: [t('And right after that, right.', 'Sonra hemen sağa kır.'), t('Then right, right away.', 'Oradan da hemen sağa.')],
+    mood: 'neutral',
+    emoji: '⤴️➡️',
+  },
+  then_arrive_left: {
+    text: t('Then it is right there on the left.', 'Hemen ardından solda.'),
+    variants: [t('Just ahead, on the left.', 'Az ileride solda.')],
+    mood: 'helpful',
+    emoji: '⤴️📍⬅️',
+  },
+  then_arrive_right: {
+    text: t('Then it is right there on the right.', 'Hemen ardından sağda.'),
+    variants: [t('Just ahead, on the right.', 'Az ileride sağda.')],
+    mood: 'helpful',
+    emoji: '⤴️📍➡️',
+  },
 
   hes_left: { text: t('Uhh… turn left.', 'Şey… sola dön.'), mood: 'neutral', emoji: '🤔⬅️' },
   hes_right: { text: t('Uhh… turn right.', 'Şey… sağa dön.'), mood: 'neutral', emoji: '🤔➡️' },
