@@ -299,6 +299,20 @@ for d, (en, tr, poly) in L.DISTRICTS.items():
     o["name_en"], o["name_tr"] = en, tr
     o.hide_render = True
     o.display_type = "WIRE"
+for k, (d, en, tr, poly) in enumerate(getattr(L, "DISTRICT_POLYS", ())):   # extra outlines of the same ids
+    mb = MB()
+    mb.poly([(x, y, 0.0) for x, y in poly], "concrete")
+    o = mb.obj(f"D_{d}_{k}", "REGIONS")
+    o["name_en"], o["name_tr"] = en, tr
+    o.hide_render = True
+    o.display_type = "WIRE"
+for a_id, (en, tr, poly) in getattr(L, "AREAS", {}).items():   # Istanbul districts (city.json areas[])
+    mb = MB()
+    mb.poly([(x, y, 0.0) for x, y in poly], "concrete")
+    o = mb.obj(f"A_{a_id}", "REGIONS")
+    o["name_en"], o["name_tr"] = en, tr
+    o.hide_render = True
+    o.display_type = "WIRE"
 sea = MB()
 sea.poly([(p[0], p[1], L.WATER_Z) for p in G.WATER], "water")
 sea.obj("W_0", "REGIONS")

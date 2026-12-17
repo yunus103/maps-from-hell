@@ -63,6 +63,9 @@ def signed_area(poly):
 
 
 def district_at(p):
+    for d, _, _, poly in getattr(L, "DISTRICT_POLYS", ()):   # extra outlines (a second district on the map) first
+        if point_in_poly(p, poly):
+            return d
     for d, (_, _, poly) in L.DISTRICTS.items():
         if point_in_poly(p, poly):
             return d
@@ -199,7 +202,68 @@ class Edge:
         return out
 
 
+class SegGrid:
+    """Segments of a long open polyline bucketed in square cells, for exact nearest-segment queries (the two-district
+    map made the plain scans over the ~2000-point network outline / ~3000-point coast dominate the build)."""
+
+    def __init__(self, line, cell=16.0):
+        self.line, self.c = line, cell
+        self.cells = {}
+        for i in range(len(line) - 1):
+            a, b = line[i], line[i + 1]
+            for gx in range(math.floor(min(a[0], b[0]) / cell), math.floor(max(a[0], b[0]) / cell) + 1):
+                for gy in range(math.floor(min(a[1], b[1]) / cell), math.floor(max(a[1], b[1]) / cell) + 1):
+                    self.cells.setdefault((gx, gy), []).append(i)
+        self.n = len(line) - 1
+        ks = list(self.cells)
+        self.box = (min(k[0] for k in ks), max(k[0] for k in ks), min(k[1] for k in ks), max(k[1] for k in ks))
+
+    def rings(self, p):
+        """Segment indices ring by ring around p's cell: yields (r, [new indices]); r * cell is a lower bound on the
+        distance from p to every segment not yet yielded. Starts at the first ring that can reach an occupied cell."""
+        cx, cy = math.floor(p[0] / self.c), math.floor(p[1] / self.c)
+        x0, x1, y0, y1 = self.box
+        seen = set()
+        r = max(0, x0 - cx, cx - x1, y0 - cy, cy - y1)
+        while len(seen) < self.n:
+            new = []
+            for gx in range(cx - r, cx + r + 1):
+                for gy in ((cy - r, cy + r) if r and gx not in (cx - r, cx + r) else range(cy - r, cy + r + 1)):
+                    for i in self.cells.get((gx, gy), ()):
+                        if i not in seen:
+                            seen.add(i)
+                            new.append(i)
+            yield r, new
+            r += 1
+
+
+_GRIDS = {}
+
+
+def seg_grid(line):
+    g = _GRIDS.get(id(line))
+    if g is None or g.line is not line:
+        g = _GRIDS[id(line)] = SegGrid(line)
+    return g
+
+
+def _seg_dist(p, a, b):
+    d = sub(b, a)
+    l2 = dot(d, d)
+    t = 0 if l2 == 0 else max(0.0, min(1.0, dot(sub(p, a), d) / l2))
+    return math.hypot(p[0] - a[0] - d[0] * t, p[1] - a[1] - d[1] * t)
+
+
 def dist_to_polyline(p, line):
+    if len(line) > 64:   # same result as the scan below, through the cell index
+        g = seg_grid(line)
+        best = 1e9
+        for r, idx in g.rings(p):
+            for i in idx:
+                best = min(best, _seg_dist(p, line[i], line[i + 1]))
+            if best < r * g.c:
+                break
+        return best
     best = 1e9
     for a, b in zip(line, line[1:]):
         d = sub(b, a)
@@ -478,21 +542,38 @@ def _hit(p, q, r, s):
     return None
 
 
+def _first_hit(poly):
+    """unloop's search (the smallest i, then the smallest j > i + 1, whose segments cross), through a cell index."""
+    n = len(poly)
+    cell = 16.0
+    cells = {}
+    box = []
+    for k in range(n):
+        a, b = poly[k], poly[(k + 1) % n]
+        bx = (math.floor(min(a[0], b[0]) / cell), math.floor(max(a[0], b[0]) / cell),
+              math.floor(min(a[1], b[1]) / cell), math.floor(max(a[1], b[1]) / cell))
+        box.append(bx)
+        for gx in range(bx[0], bx[1] + 1):
+            for gy in range(bx[2], bx[3] + 1):
+                cells.setdefault((gx, gy), []).append(k)
+    for i in range(n - 2):
+        bx = box[i]
+        cand = set()
+        for gx in range(bx[0], bx[1] + 1):
+            for gy in range(bx[2], bx[3] + 1):
+                cand.update(cells.get((gx, gy), ()))
+        for j in sorted(k for k in cand if k >= i + 2 and not (i == 0 and k == n - 1)):
+            x = _hit(poly[i], poly[i + 1], poly[j], poly[(j + 1) % n])
+            if x:
+                return (i, j, x)
+    return None
+
+
 def unloop(poly):
     # Cut the self-intersection loops an offset makes at tight corners; keep the biggest outline.
     for _ in range(80):
         n = len(poly)
-        found = None
-        for i in range(n):
-            for j in range(i + 2, n):
-                if i == 0 and j == n - 1:
-                    continue
-                x = _hit(poly[i], poly[i + 1], poly[j], poly[(j + 1) % n])
-                if x:
-                    found = (i, j, x)
-                    break
-            if found:
-                break
+        found = _first_hit(poly)
         if not found:
             return poly
         i, j, x = found
@@ -724,8 +805,9 @@ def filler(network, land, rng):
     net_line = [p[:2] for p in network] + [network[0][:2]]
     out = []
     pitch, cell = 25.0, 22.0
-    for j in range(-17, 18):
-        for i in range(-17, 18):
+    i0, i1, j0, j1 = getattr(L, "FILLER_CELLS", (-17, 17, -17, 17))
+    for j in range(j0, j1 + 1):
+        for i in range(i0, i1 + 1):
             cx, cy = (i + (0.5 if j % 2 else 0.0)) * pitch, j * pitch
             corners = [(cx + dx * cell / 2, cy + dy * cell / 2) for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             corners = [(x * ca - y * sa, x * sa + y * ca) for x, y in corners]

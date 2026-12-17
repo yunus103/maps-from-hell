@@ -566,3 +566,11 @@ LOTS = {
 OUTER_ROWS = {"mahalle": 3, "carsi": 3, "sahil": 2, "meydan": 2, "sanayi": 2}
 OUTER_ROW_DEPTH = 14
 PASSAGE = {"carsi": 0.2, "mahalle": 0.14}
+
+
+# Karaköy–Galata + the Kabataş link (karakoy/layout_karakoy.py) are appended to this map: same frame, same lists.
+import os as _os  # noqa: E402
+import sys as _sys  # noqa: E402
+_sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "karakoy"))
+import layout_karakoy as _K  # noqa: E402
+_K.merge(globals())
