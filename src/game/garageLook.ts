@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Car } from '../car';
 import { DEFAULT_MODEL, modelParams, setAttachment, setVehicleModel, type CarModel } from '../carModel';
-import { onEconomyChange } from './economy';
+import { onEconomyChange, type Slot } from './economy';
 import { activeVehicle, type VehicleDef } from './vehicles';
-import { equippedCosmetic } from './cosmetics';
+import { cosmetic, equippedCosmetic, type CosmeticDef } from './cosmetics';
 import { cameraParams } from '../chaseCamera';
 
 const SWING_K = 60; // spring
@@ -29,6 +29,14 @@ const STICKER: Record<string, { w: number; h: number }> = {
 };
 // Roof items are sized for a car roof; the moto's delivery-box lid needs them smaller or they hide the rider.
 const ROOF_SCALE: Record<string, number> = { 'moto.glb': 0.5 };
+// Roof item placement per model (m, socket space). `z` slides the item back: the taxi's TAKSİ sign is baked into its
+// body (z -0.15..0.15) and the hatch has a shark fin (up to z -0.25). `rails` lifts the carpet, the one item wider
+// than the gap, onto the minivan's roof rails.
+const ROOF_FIT: Record<string, { z?: number; rails?: number }> = {
+  'taxi.glb': { z: -0.15 },
+  'hatch.glb': { z: -0.1 },
+  'minivan.glb': { rails: 0.04 },
+};
 const STICKER_PX_PER_M = 790;
 
 function colored(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
@@ -180,27 +188,38 @@ function stickerMesh(text: string, size: { w: number; h: number }): THREE.Object
 }
 
 const ONE = { x: 1, y: 1, z: 1 };
-export const paintOf = (v: VehicleDef): string => equippedCosmetic('paint')?.color || v.paint;
 
-// Vehicle model, paint and equipped cosmetics onto `model`; returns the mirror charm (null if none).
-export function dressModel(model: CarModel, v: VehicleDef): THREE.Object3D | null {
-  setVehicleModel(model, v.model ?? DEFAULT_MODEL);
+// A loadout override, for the garage's try-on: a slot given here (an id, or null for empty) wins over the equipped one.
+export type Look = Partial<Record<Slot, string | null>>;
+const worn = (slot: Slot, look?: Look): CosmeticDef | undefined =>
+  look && slot in look ? cosmetic(look[slot] ?? undefined) : equippedCosmetic(slot);
+export const paintOf = (v: VehicleDef, look?: Look): string => worn('paint', look)?.color || v.paint;
+
+// Vehicle model, paint and cosmetics (the equipped ones, or `look`'s) onto `model`; returns the mirror charm (null if none).
+export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.Object3D | null {
+  const file = v.model ?? DEFAULT_MODEL;
+  setVehicleModel(model, file);
   const s = v.model ? ONE : v.spec.scale;
   model.group.scale.set(s.x, s.y, s.z);
-  model.paint.color.set(paintOf(v));
-  model.respray = !!equippedCosmetic('paint')?.color;
+  model.paint.color.set(paintOf(v, look));
+  model.respray = !!worn('paint', look)?.color;
 
-  const mirror = equippedCosmetic('mirror');
+  const mirror = worn('mirror', look);
   const charm = mirror ? MIRROR[mirror.id]() : null;
   setAttachment(model, 'mirror', 'mirror', charm);
 
-  const sticker = equippedCosmetic('sticker');
-  const size = STICKER[v.model ?? DEFAULT_MODEL] ?? STICKER[DEFAULT_MODEL];
+  const sticker = worn('sticker', look);
+  const size = STICKER[file] ?? STICKER[DEFAULT_MODEL];
   setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size) : null);
 
-  const roof = equippedCosmetic('roof');
+  const roof = worn('roof', look);
   const roofItem = roof ? ROOF[roof.id]() : null;
-  roofItem?.scale.multiplyScalar(ROOF_SCALE[v.model ?? DEFAULT_MODEL] ?? 1);
+  if (roof && roofItem) {
+    const fit = ROOF_FIT[file];
+    roofItem.scale.multiplyScalar(ROOF_SCALE[file] ?? 1);
+    roofItem.position.z += fit?.z ?? 0;
+    if (roof.id === 'roof_carpet') roofItem.position.y += fit?.rails ?? 0;
+  }
   setAttachment(model, 'roof', 'roof', roofItem);
   return charm;
 }

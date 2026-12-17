@@ -1,0 +1,393 @@
+// The garage's live 3D stage: one vehicle on a concrete floor disc in front of the workshop backdrop (CSS, behind
+// the transparent canvas). Drag orbits, wheel/pinch zooms, no pan; after a few idle seconds the slow spin resumes.
+// Picking a cosmetic slot flies the camera to that slot's socket. The car is framed into the "hole" the garage UI
+// leaves free (a view offset), so the panels never cover it.
+// Its own renderer, created on first use and kept (contexts are a scarce resource); it only draws while its canvas
+// is mounted, which is while the garage is open.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createCarModel, socketOf, type CarModel, type ModelDims, type Socket } from '../carModel';
+import { equipped, type Slot } from '../game/economy';
+import { SLOTS } from '../game/cosmetics';
+import { dressModel, type Look } from '../game/garageLook';
+import type { VehicleDef } from '../game/vehicles';
+import { MOBILE } from '../quality';
+
+const FOV_WIDE = 30; // deg, landscape stage
+const FOV_TALL = 42; // deg, portrait stage: a 30° lens would need the camera 25 m out to fit the car's length
+const ELEVATION = 0.3; // rad above the horizon, overview
+const START_THETA = 0.75; // rad: opens on a front three-quarter view
+const FIT = 0.95; // × the fitted overview distance: a little tighter than the worst case
+const ROOF_ITEM_H = 0.6; // m above the body bounds kept in frame for roof cosmetics
+const IDLE_MS = 4000; // no input this long: the overview's spin resumes
+const SPIN = 0.22; // rad/s, idle turntable
+const FLIGHT_S = 0.8;
+const DISC_MARGIN = 0.45; // m past the footprint's half-diagonal
+const SIDE_PAD = 0.14; // × hole width kept clear on each side: the ‹ › buttons sit there
+const SHADOW_RADIUS = 3.5; // m, the key light's shadow frustum
+const MIN_POLAR = 0.25; // rad from straight up
+const MAX_POLAR = 1.54; // rad: just above the floor
+
+// Close-ups per slot, with the car fixed nose to +z: camera azimuth (OrbitControls theta: 0 = in front, π = behind),
+// elevation, distance from the socket (m, from the bounding radius r, sized for a 4:3 frame with a 30° lens) and
+// `drop` (m) to aim below it. Paint keeps the overview.
+type View = { theta: number; elev: number; dist: (r: number) => number; socket: Socket; drop?: number };
+const VIEWS: Partial<Record<Slot, View>> = {
+  // Through the windscreen, low and close, aimed at the hanging charm so the roof stays out of frame.
+  mirror: { theta: 0, elev: 0.04, dist: () => 0.8, socket: 'mirror', drop: 0.1 },
+  sticker: { theta: Math.PI, elev: 0.1, dist: (r) => 0.5 + r * 0.55, socket: 'rear' },
+  roof: { theta: 2.4, elev: 0.6, dist: (r) => r * 2.2, socket: 'roof' },
+  horn: { theta: -0.55, elev: 0.15, dist: (r) => r * 2, socket: 'horn' },
+};
+
+type Stage = {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  model: CarModel;
+  blob: THREE.Mesh;
+  floor: THREE.Group;
+};
+let st: Stage | null = null;
+let host: HTMLElement | null = null;
+let hole: HTMLElement | null = null;
+let onGrab: (() => void) | null = null;
+const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
+
+// Floor disc alpha: solid in the middle, fading out to the edge so it melts into the backdrop's floor.
+function fadeTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, '#fff');
+  grad.addColorStop(0.6, '#fff');
+  grad.addColorStop(1, '#000');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+function blobTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(0,0,0,0.85)');
+  grad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function create(): Stage {
+  // Mobile tier: no MSAA, no shadow map (the blob does the contact shadow), a low DPR.
+  const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE ? 1.25 : 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // as the game's post chain, so paint reads as on the road
+  renderer.shadowMap.enabled = !MOBILE;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.domElement.className = 'gar-canvas';
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(room, 0.04).texture;
+  room.dispose();
+  pmrem.dispose();
+  scene.environmentIntensity = 0.4;
+
+  // Warm workshop light: tungsten key, brown bounce from the floor, a cool rim to lift the silhouette off the wall.
+  scene.add(new THREE.HemisphereLight(0xffe2bf, 0x5a3d28, 0.7));
+  const key = new THREE.DirectionalLight(0xffd9a6, 2.8);
+  key.position.set(4, 7.7, 5);
+  if (!MOBILE) {
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.radius = 5;
+    key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 0.02;
+    Object.assign(key.shadow.camera, { left: -SHADOW_RADIUS, right: SHADOW_RADIUS, top: SHADOW_RADIUS, bottom: -SHADOW_RADIUS, near: 1, far: 20 });
+  }
+  const rim = new THREE.DirectionalLight(0xbcd8ff, 0.9);
+  rim.position.set(-5, 4, -6);
+  const lamp = new THREE.DirectionalLight(0xffa860, 0.6); // the workbench lamp, low from the front left
+  lamp.position.set(-4, 1.5, 4);
+  scene.add(key, rim, lamp);
+
+  // Floor: a unit disc of warm workshop concrete, scaled to just past the car's footprint, edges fading out, with
+  // a faint orange line where the turntable would end.
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(1, 72).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ color: 0x7a6656, roughness: 0.75, alphaMap: fadeTexture(), transparent: true, depthWrite: false }),
+  );
+  disc.receiveShadow = true;
+  const stripe = new THREE.Mesh(
+    new THREE.RingGeometry(0.88, 0.895, 72).rotateX(-Math.PI / 2).translate(0, 0.002, 0),
+    new THREE.MeshBasicMaterial({ color: 0xd9702e, transparent: true, opacity: 0.3, depthWrite: false }),
+  );
+  stripe.renderOrder = 1; // over the floor it lies on
+  const floor = new THREE.Group();
+  floor.add(disc, stripe);
+  const blob = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0.004, 0),
+    // Lighter where the shadow map darkens the floor too.
+    new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: MOBILE ? 0.8 : 0.55 }),
+  );
+  blob.renderOrder = 1; // over the transparent floor
+  scene.add(floor, blob);
+
+  const camera = new THREE.PerspectiveCamera(FOV_WIDE, 1, 0.1, 120);
+  const model = createCarModel();
+  scene.add(model.group);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, {
+    enableDamping: true, dampingFactor: 0.08, enablePan: false, rotateSpeed: 0.7, zoomSpeed: 0.8,
+    minPolarAngle: MIN_POLAR, maxPolarAngle: MAX_POLAR, autoRotateSpeed: (SPIN * 60) / (Math.PI * 2),
+  });
+  controls.addEventListener('start', () => {
+    grabbing = true;
+    flight = -1;
+    controls.autoRotate = false;
+    onGrab?.();
+  });
+  controls.addEventListener('end', () => {
+    grabbing = false;
+    idleAt = performance.now();
+  });
+  return { renderer, scene, camera, controls, model, blob, floor };
+}
+
+// ---------- framing ----------
+// Stage size and the free hole's centre and size, in canvas px. Read on resize only.
+const frame = { w: 0, h: 0, hx: 0, hy: 0, hw: 0, hh: 0 };
+let focus: Slot | null = null;
+let fitted: ModelDims | null = null;
+let radius = 3; // m, bounding sphere with room for a roof item
+let diag = 5; // m, the footprint's diagonal: the widest the car gets on screen as it spins
+let tall = 2; // m, body height plus room for a roof item
+const center = new THREE.Vector3();
+const size = new THREE.Vector3();
+const homeTarget = new THREE.Vector3();
+let placed = false; // the camera has a pose: later reframes fly instead of jump
+
+function measure() {
+  if (!st || !host || !hole) return;
+  const w = host.clientWidth;
+  const h = host.clientHeight;
+  if (!w || !h) return;
+  const sr = host.getBoundingClientRect();
+  const hr = hole.getBoundingClientRect();
+  Object.assign(frame, { w, h, hx: hr.left - sr.left + hr.width / 2, hy: hr.top - sr.top + hr.height / 2, hw: hr.width || w, hh: hr.height || h });
+  const { renderer, camera } = st;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w < h ? FOV_TALL : FOV_WIDE;
+  // Shifts the picture so the orbit centre lands in the middle of the hole.
+  camera.setViewOffset(w, h, w / 2 - frame.hx, h / 2 - frame.hy, w, h);
+  camera.updateProjectionMatrix();
+  reframe(placed);
+}
+
+
+// Bounds, blob shadow and zoom limits for the model as it now stands (the GLB may arrive after the dress).
+function fitModel(p: Stage) {
+  const { model, blob, floor } = p;
+  fitted = model.dims;
+  const { bounds } = model.dims;
+  bounds.getSize(size).multiply(model.group.scale);
+  bounds.getCenter(center).multiply(model.group.scale);
+  blob.scale.set(size.x * 1.35, 1, size.z * 1.18);
+  blob.position.set(center.x, 0, center.z);
+  size.y += ROOF_ITEM_H;
+  radius = size.length() / 2;
+  diag = Math.hypot(size.x, size.z);
+  tall = size.y;
+  floor.scale.setScalar(diag / 2 + DISC_MARGIN);
+  homeTarget.set(0, center.y * 0.85, 0);
+}
+
+// Overview distance that fits the spinning car into the hole: its footprint diagonal across, its height plus the
+// foreshortened footprint up, and half the diagonal again for the near side bulging toward the lens.
+function homeDistance(cam: THREE.PerspectiveCamera) {
+  const tan = Math.tan((cam.fov * Math.PI) / 360) / frame.h; // per px of the hole
+  const up = tall * Math.cos(ELEVATION) + diag * Math.sin(ELEVATION);
+  const across = diag / (2 * tan * frame.hw * (1 - 2 * SIDE_PAD)) + diag / 4; // never under the ‹ › buttons
+  return Math.max(across, (up / (2 * tan * frame.hh) + diag / 4) * FIT);
+}
+
+// A close-up's distance (written for a 4:3 frame and a 30° lens) for this lens, so the subject fills the same share
+// of the hole's 4:3 area as it filled the old preview.
+const TAN_15 = Math.tan((15 * Math.PI) / 180);
+const viewDistance = (cam: THREE.PerspectiveCamera, v: View) =>
+  (v.dist(radius) * TAN_15 * frame.h) / (Math.tan((cam.fov * Math.PI) / 360) * Math.min(frame.hh, frame.hw * 0.75));
+
+// ---------- camera flights ----------
+const sph = new THREE.Spherical();
+const fromS = new THREE.Spherical();
+const toS = new THREE.Spherical();
+const fromT = new THREE.Vector3();
+const toT = new THREE.Vector3();
+const offset = new THREE.Vector3();
+let flight = -1; // 0..1 while flying, -1 at rest
+let grabbing = false;
+let idleAt = 0;
+
+function setPose(p: Stage, target: THREE.Vector3, s: THREE.Spherical, fly: boolean) {
+  const { camera, controls } = p;
+  if (!fly) {
+    controls.target.copy(target);
+    camera.position.copy(target).add(offset.setFromSpherical(s));
+    flight = -1;
+    return;
+  }
+  fromT.copy(controls.target);
+  fromS.setFromVector3(offset.copy(camera.position).sub(controls.target));
+  toT.copy(target);
+  toS.copy(s);
+  toS.theta = fromS.theta + THREE.MathUtils.euclideanModulo(toS.theta - fromS.theta + Math.PI, Math.PI * 2) - Math.PI;
+  flight = 0;
+}
+
+// Sends the camera to the current focus: the slot's close-up, or the overview from the present side.
+function reframe(fly: boolean) {
+  if (!st || !frame.w) return;
+  const p = st;
+  if (fitted !== p.model.dims) fitModel(p);
+  const view = focus ? VIEWS[focus] : undefined;
+  const { controls, camera } = p;
+  controls.maxDistance = homeDistance(camera) * 1.7;
+  if (view) {
+    p.model.group.updateMatrixWorld(true);
+    socketOf(p.model, view.socket).getWorldPosition(toT);
+    toT.y -= view.drop ?? 0;
+    const d = viewDistance(camera, view);
+    sph.set(d, Math.PI / 2 - view.elev, view.theta);
+    controls.minDistance = Math.min(d * 0.6, radius);
+    controls.autoRotate = false;
+    setPose(p, toT, sph, fly);
+    return;
+  }
+  sph.setFromVector3(offset.copy(camera.position).sub(controls.target));
+  sph.set(homeDistance(camera), Math.PI / 2 - ELEVATION, placed ? sph.theta : START_THETA);
+  controls.minDistance = Math.min(radius * 1.1, sph.radius);
+  setPose(p, homeTarget, sph, fly);
+  placed = true;
+}
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+// ---------- loop ----------
+let charm: THREE.Object3D | null = null;
+let running = false;
+
+function loop(p: Stage) {
+  let last = performance.now();
+  let t = 0;
+  running = true;
+  const tick = (now: number) => {
+    if (!p.renderer.domElement.isConnected) {
+      running = false;
+      return;
+    }
+    requestAnimationFrame(tick);
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    t += dt;
+    if (!frame.w) return;
+    // The GLB landed after the dress: new bounds, new framing.
+    if (fitted !== p.model.dims) reframe(true);
+    const { controls, camera } = p;
+    if (flight >= 0) {
+      flight = Math.min(1, flight + dt / FLIGHT_S);
+      const k = ease(flight);
+      controls.target.lerpVectors(fromT, toT, k);
+      sph.set(
+        THREE.MathUtils.lerp(fromS.radius, toS.radius, k),
+        THREE.MathUtils.lerp(fromS.phi, toS.phi, k),
+        THREE.MathUtils.lerp(fromS.theta, toS.theta, k),
+      );
+      camera.position.copy(controls.target).add(offset.setFromSpherical(sph));
+      // The controls sit out the flight: their zoom limits already belong to the destination.
+      camera.lookAt(controls.target);
+      if (flight === 1) flight = -1;
+    } else {
+      if (!grabbing && now - idleAt > IDLE_MS && !(focus && VIEWS[focus])) controls.autoRotate = true;
+      controls.update(dt);
+    }
+    charm?.rotation.set(0, 0, Math.sin(t * 2.2) * 0.18);
+    p.renderer.render(p.scene, camera);
+  };
+  requestAnimationFrame(tick);
+}
+
+// ---------- API ----------
+// Puts the stage canvas into `parent` and frames the car into `holeEl`; `grab` runs when the player first drags.
+export function mountStage(parent: HTMLElement, holeEl: HTMLElement, grab: () => void) {
+  st ??= create();
+  host = parent;
+  hole = holeEl;
+  onGrab = grab;
+  placed = false;
+  grabbing = false;
+  idleAt = performance.now() - IDLE_MS; // spins from the start
+  parent.prepend(st.renderer.domElement);
+  observer?.disconnect();
+  observer?.observe(parent);
+  observer?.observe(holeEl);
+  if (!observer) window.addEventListener('resize', measure);
+  measure();
+  if (!running) loop(st);
+}
+
+export function unmountStage() {
+  observer?.disconnect();
+  window.removeEventListener('resize', measure);
+  st?.renderer.domElement.remove(); // stops the loop
+  host = hole = null;
+  onGrab = null;
+  frame.w = 0;
+}
+
+let dressed = '';
+// Shows `v` wearing the equipped cosmetics, with `look`'s slots tried on over them. Unchanged loadouts are skipped:
+// every dress builds fresh meshes (the sticker a canvas texture).
+export function dressStage(v: VehicleDef, look: Look) {
+  st ??= create();
+  const key = `${v.id}|${SLOTS.map((s) => (s in look ? look[s] : equipped(s)) ?? '').join('|')}`;
+  if (key === dressed) return;
+  dressed = key;
+  const old: THREE.Object3D[] = [];
+  st.model.body.traverse((o) => o.name.startsWith('cosmetic-') && old.push(o));
+  charm = dressModel(st.model, v, look);
+  for (const o of old) if (!o.parent) dispose(o);
+}
+
+function dispose(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    // Only the sticker owns its material; the rest share garageLook's one vertex-colour material.
+    const m = o.material as THREE.MeshBasicMaterial;
+    if (m.map) {
+      m.map.dispose();
+      m.dispose();
+    }
+  });
+}
+
+// Flies the camera to a slot's close-up; null (or paint) goes to the overview. A slot asked for again flies back
+// to it (the player may have orbited away); within the overview the player's angle stays.
+export function focusStage(slot: Slot | null) {
+  const view = slot ? VIEWS[slot] : undefined;
+  const was = focus ? VIEWS[focus] : undefined;
+  focus = slot;
+  if (view || was) reframe(placed);
+}
