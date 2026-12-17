@@ -39,7 +39,7 @@ const REPLAY_BEFORE = 0.5; // a cut critical line is replayed if less than this 
 // A late clip holds its subtitle back this long (or for the line's ttl, if longer) before speechSynthesis takes over.
 const CLIP_WAIT = 1.5;
 const CLIP_CACHE = 64; // decoded clips kept (LRU); compressed bytes are all kept (YOLDAŞ files are ~15 KB)
-const PRELOAD_FIRST = /^(ftue_|dir_|shift_start|shift_board)/; // fetched before the rest of YOLDAŞ
+const PRELOAD_FIRST = /^(ftue_|dir_|then_|shift_start|shift_board)/; // fetched before the rest of YOLDAŞ
 const PRELOAD_PARALLEL = 4;
 const MANIFEST_RETRY_MS = 20000; // a clip miss re-reads the manifest at most this often (clips generated meanwhile)
 

@@ -40,7 +40,10 @@ function circle(cx: number, cz: number, r: number, a0: number, turns: number): P
 
 function stubVoice(log: string[]): Voice {
   return {
-    say: (id) => log.push(id),
+    say: (id, o) => {
+      log.push(id);
+      if (o?.then) log.push(`then:${o.then}`);
+    },
     sayText() {},
     current: () => null,
     setModifiers() {},
@@ -213,6 +216,7 @@ async function deliveries(graph: WorldGraph, runs: number, perShift: number, dis
   let shortLegMax = 0;
   let timeouts = 0;
   let fakeHits = 0;
+  let mergedLies = 0; // lies told as the second half of a merged call
 
   let e: EdgeId = stops[0].edge;
   let s = graph.edges[e].length / 2;
@@ -235,7 +239,10 @@ async function deliveries(graph: WorldGraph, runs: number, perShift: number, dis
         c.impact = 5;
         bumped = true;
       }
-      for (const ev of nav.update(DT, c)) {
+      const evs = nav.update(DT, c);
+      for (const ev of evs) {
+        // A merged half is 'told' in the same update that issues its command.
+        if (ev.type === 'told' && ev.command.isLie && evs.some((x) => x.type === 'command' && x.command === ev.command)) mergedLies++;
         if (ev.type === 'lie') {
           kinds[ev.kind] = (kinds[ev.kind] ?? 0) + 1;
           lies++;
@@ -361,6 +368,7 @@ async function deliveries(graph: WorldGraph, runs: number, perShift: number, dis
   console.log(`decisions: ${JSON.stringify(decisions)}  actual ignore share of honest calls=${((100 * (decisions.ignoreTruth ?? 0)) / honest).toFixed(0)}%`);
   const tally = (re: RegExp) => said.filter((x) => re.test(x)).length;
   console.log(`lines: md_=${tally(/^md_/)} stam_=${tally(/^stam_/)} hes/sug_x=${tally(/_x$/)} spite_won=${tally(/^spite_won/)} ins_=${tally(/^ins_/)} fake_warn=${tally(/^fake_warn/)} detour_why=${tally(/^detour_why/)} mood_up/down=${tally(/^mood_/)}`);
+  console.log(`merged calls: ${tally(/^then:/)} (arrive ${tally(/^then:then_arrive/)}) of ${tally(/^(dir|md)_(left|right)/)} plain turn calls, lies in a merged half=${mergedLies}`);
   console.log(`xs lines: ${said.filter((x) => x.startsWith('xs_')).join(' ')}`);
 }
 
