@@ -53,6 +53,8 @@ export interface MapData {
   signs?: MapSign[];
   // Signature spots, for later mission/NPC placement (centre and rough footprint radius, game coords).
   landmarks?: { id: string; name: L10n; x: number; z: number; r: number }[];
+  // İstanbul districts the map spans (districtMap.ts), XZ outlines. Blender: flat meshes A_<id> in REGIONS.
+  areas?: { id: 'besiktas' | 'karakoy'; name: L10n; poly: [number, number][] }[];
 }
 
 // One authored sign. Blender: empty S_<n> in GRAPH (props kind, lines "a|b", arrows "left|up", mount, span);

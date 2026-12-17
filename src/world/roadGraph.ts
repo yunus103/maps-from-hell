@@ -1,6 +1,7 @@
 import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, RoadPos, Spawn, Turn } from '../game/types';
 import type { MapData } from './mapData';
 import { assembleGraph, loadTileSet } from './tiles/tileData';
+import { setDistrictData } from './districtMap';
 import { hyp } from '../hyp';
 import { MAP_DIR } from './mapSelect';
 
@@ -20,6 +21,7 @@ export async function loadMap(): Promise<MapData> {
   if (!res.ok) throw new Error(`${MAP_FILE}: HTTP ${res.status}`);
   const map: MapData = await res.json();
   if (tiles) assembleGraph(map, tiles);
+  setDistrictData(map);
   return map;
 }
 
