@@ -14,6 +14,8 @@ import { createPedBrain, type CrossingClaim, type CrowdZone, type PedCar, type P
 import { MAP_DIR } from '../src/world/mapSelect';
 import type { Anchor } from '../src/world/tiles/anchorTypes';
 import { dressingFromLayout } from '../src/world/pedCast';
+import { createNpcBarkPicker, estimateSeconds } from '../src/game/npcBarks';
+import type { DriverYell } from '../src/game/types';
 
 const SHIFTS = Number(process.env.SHIFTS ?? 3);
 const SHIFT_SECONDS = Number(process.env.SECONDS ?? 480);
@@ -200,6 +202,11 @@ export async function run() {
   let resetFrame = false;
   let barks = 0;
   const topics = new Map<string, number>();
+  // The real bark picker on top (game/npcBarks.ts): what would actually be said; a line holds the slot for its reading estimate.
+  const picker = createNpcBarkPicker();
+  const yells: DriverYell[] = [];
+  const spoken = new Map<string, number>();
+  let pickT = 0, busyUntil = 0;
   let zoneClosed = 0;
   let maxActive = 0, maxPool = 0, zoneSum = 0, esnafSum = 0, stepOuts = 0, stepOutsAhead = 0, nextHonk = 20;
   const wasCross = new Map<number, number>();
@@ -256,7 +263,8 @@ export async function run() {
       brain.claims(claimList);
       yields.length = 0;
       for (const c of claimList) yields.push({ edge: c.edgeId, s: c.s, halfWidth: c.halfWidth });
-      traffic.update(DT, sample, tview, t / SHIFT_SECONDS, true, out, horns);
+      yells.length = 0;
+      traffic.update(DT, sample, tview, t / SHIFT_SECONDS, true, out, horns, yells);
       cars.length = 0;
       for (const c of traffic.cars) {
         if (!c.active) continue;
@@ -294,6 +302,13 @@ export async function run() {
       for (const ev of out) if (ev.type === 'pedHit' || ev.type === 'nearMiss') events[ev.type]++;
       barks += brain.barks.length;
       for (const b of brain.barks) if (b.topic) topics.set(b.topic, (topics.get(b.topic) ?? 0) + 1);
+      pickT += DT;
+      const said = picker.pick(pickT, brain.barks, pl.x, pl.z, false, pickT < busyUntil, yells);
+      if (said) {
+        busyUntil = pickT + estimateSeconds(said.text.tr);
+        const k = `${said.arch === 'driver' ? 'driver' : 'ped'}/${said.topic}`;
+        spoken.set(k, (spoken.get(k) ?? 0) + 1);
+      }
       brain.barks.length = 0;
       if (t > nextHonk) {
         nextHonk += HONK_EVERY;
@@ -508,6 +523,7 @@ export async function run() {
   console.log(`crossings ${st.crossings} (${per(st.crossings)}/min), started on a zebra ${onZebra}, elsewhere ${offZebra}, run back to the curb ${retreats}; AI-car conflicts while crossing ${m.conflicts}; claims avg ${(m.claims / m.frames).toFixed(2)}/frame; car holds at crossings ${holds.length}, p95 ${([...holds].sort((a, b) => a - b)[Math.floor(holds.length * 0.95)] ?? 0).toFixed(1)}s, over 8 s ${holds.filter((h) => h > 8).length}, longest ${maxHeld.toFixed(1)}s`);
   console.log(`ON THE ROAD off a zebra (ped-frames; 9 s after a hit excluded): ${roadOff} ${JSON.stringify(Object.fromEntries(roadOffWhy))}; crossers off the stripes ${offStripe}`);
   console.log(`close-pass barks ${topics.get('near') ?? 0} (${per(topics.get('near') ?? 0)}/min), hit barks ${topics.get('hit') ?? 0} for ${st.hits} hits`);
+  console.log(`picker: spoken ${JSON.stringify(Object.fromEntries(spoken))}, stats ${JSON.stringify(picker.stats)}`);
   console.log(`reactions: looks ${st.looks}, startles ${st.scatters}, bumps ${st.bumps}, hits ${st.hits}, near misses ${st.nearMisses}; events pedHit ${events.pedHit} nearMiss ${events.nearMiss}; barks ${barks}`);
   console.log(`S7: max active ${maxActive} (renderer capacity ${capacity}), max pool-counted ${maxPool} (pool ${Math.ceil(PEDS * 1.2)}); zones ${crowds.length}, avg zone peds ${(zoneSum / m.frames).toFixed(1)} (frames off open ground ${zoneClosed}), avg esnaf at doors ${(esnafSum / m.frames).toFixed(2)} (doors ${shopDoors.length}); crossings started ${stepOuts}, in the player's path within ${PLAYER_GAP_CHECK}s ${stepOutsAhead}; topic barks ${JSON.stringify(Object.fromEntries(topics))}`);
   console.log(`DART-OUTS into the road in front of the player (within ${PLAYER_GAP_CHECK}s, 6 m of its line): ${darts} ${JSON.stringify(Object.fromEntries(dartWhy))}`);
