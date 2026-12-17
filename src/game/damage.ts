@@ -61,7 +61,7 @@ function softDot(): THREE.Texture {
   return tex;
 }
 
-// The hood shares the car's paint material, which uses vertex colours as brightness.
+// The smoke stain rides on the raised hood.
 function makeSoot(w: number, d: number): THREE.Mesh {
   return new THREE.Mesh(
     new THREE.PlaneGeometry(w, d),
@@ -69,11 +69,14 @@ function makeSoot(w: number, d: number): THREE.Mesh {
   );
 }
 
-function makeHood(paint: THREE.Material): { pivot: THREE.Group; soot: THREE.Mesh } {
+function makeHood(paint: THREE.MeshStandardMaterial): { pivot: THREE.Group; soot: THREE.Mesh } {
   const geo = new THREE.BoxGeometry(HOOD_SIZE.w, HOOD_SIZE.h, HOOD_SIZE.d).translate(0, HOOD_SIZE.h / 2, HOOD_SIZE.d / 2);
   const n = geo.attributes.position.count;
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.85), 3));
-  const hood = new THREE.Mesh(geo, paint);
+  // The plain damage proxy has no atlas UVs. Share the live paint colour only.
+  const panel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: paint.roughness });
+  panel.color = paint.color;
+  const hood = new THREE.Mesh(geo, panel);
   hood.castShadow = true;
   const soot = makeSoot(HOOD_SIZE.w * 0.8, HOOD_SIZE.d * 0.7);
   soot.rotation.x = -Math.PI / 2;

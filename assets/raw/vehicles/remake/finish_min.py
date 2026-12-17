@@ -192,7 +192,7 @@ def find_wheels(body):
     return wheels
 
 
-def split_wheels(body, wheels):
+def split_wheels(body, wheels, replace_rims=False):
     objs = []
     for w in wheels:
         me = body.data
@@ -200,7 +200,10 @@ def split_wheels(body, wheels):
         d = np.hypot(co[:, 1] - w["hub"].y, co[:, 2] - w["hub"].z)
         if w["sx"]:
             x = co[:, 0] * w["sx"]
-            inside = (x > w["xi"] - 0.09) & (x < w["xo"] + 0.03) & (d < w["r"] + 0.01)
+            # A generated hub can protrude beyond the footprint. Remove it all
+            # when fitting replacement wheels or it stays fixed as the car rolls.
+            outside = True if replace_rims else x < w["xo"] + 0.03
+            inside = (x > w["xi"] - 0.09) & outside & (d < w["r"] + 0.01)
         else:
             inside = (np.abs(co[:, 0]) < w["xo"] + (0 if C["wheel_xmax"] else 0.03)) & (d < w["r"] + 0.01)
         n = len(me.polygons)
@@ -589,4 +592,5 @@ def main():
     review(mats["paint"])
 
 
-main()
+if __name__ == "__main__":
+    main()

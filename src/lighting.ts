@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { tailGlow } from './coat';
 import { worldMaterial } from './palette';
 import { MOBILE, QUALITY } from './quality';
 import { setLampPools } from './world/lampPools';
@@ -349,6 +350,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   function applyLenses() {
     collectLenses();
     const glow = lightParams.glow;
+    tailGlow.value = glow * .21 + (braking ? 1.25 : 0);
     for (const l of lensMats) {
       const k = l.tail ? (1 + glow * TAIL_PER_GLOW) * (braking ? BRAKE_MUL : 1) : 1 + glow * HEAD_PER_GLOW;
       l.mat.color.copy(l.base).multiplyScalar(k);

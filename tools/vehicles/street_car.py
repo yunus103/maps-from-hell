@@ -1,0 +1,234 @@
+"""Blender -b --factory-startup --python-exit-code 1 -P tools/vehicles/street_car.py -- sedan OUTPUT_DIRECTORY"""
+import math
+import json
+import struct
+from pathlib import Path
+import sys
+import bpy
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "assets/raw/vehicles/remake"))
+import finish_min as kit
+
+vid = kit.VID
+out = Path(kit.ARGS[1]).resolve()
+out.mkdir(parents=True, exist_ok=True)
+
+
+def wheel(ob, spec, material):
+    # Revolve a rounded sidewall and recessed steel rim about the existing X pivot.
+    # All surfaces use one vertex-colour batch per wheel, including bolts and vents.
+    r = spec["r"]
+    half = max(.18 * r, (spec["xo"] - spec["xi"]) / 2)
+    side = spec["sx"]
+    rim = {"sedan": .585, "van": .56, "taxi": .64, "muscle": .70, "esuv": .72}.get(vid, .62)
+    vertices, faces, colours, smooth = [], [], [], []
+
+    def band(profile, segments=40, offset=(0, 0)):
+        last = []
+        for depth, radius, tone, rounded in profile:
+            ring = []
+            for i in range(segments if radius else 1):
+                a = math.tau * i / segments
+                ring.append(len(vertices))
+                vertices.append((side * depth * half, r * (offset[0] + radius * math.cos(a)),
+                                 r * (offset[1] + radius * math.sin(a))))
+            if last:
+                for i in range(segments):
+                    j = (i + 1) % segments
+                    face = list(dict.fromkeys([last[i % len(last)], last[j % len(last)],
+                                               ring[j % len(ring)], ring[i % len(ring)]]))
+                    faces.append(face if side > 0 else face[::-1])
+                    colours.extend([(tone * .96, tone, tone * 1.04, 1)] * len(face))
+                    smooth.append(rounded)
+            last = ring
+
+    sport = vid in ("muscle", "esuv")
+    band([(-.92, 0, 0, False), (-.92, .86, .016, False), (-.82, .97, .024, True),
+          (-.68, 1, .022, True), (.68, 1, .015, True), (.84, .974, .024, True),
+          (.99, .89, .034, True), (1.02, .84, .027, True), (1, rim + .036, .022, True),
+          (.94, rim, .012, True), (1, rim, .24, False), (1.015, rim - .035, .65, True),
+          (.90, rim - .08, .35, True), (.84, rim - .10, .045 if sport else .13, True),
+          (.91, .27, .068 if sport else .42, True),
+          (1.01, .21, .55, True), (1.02, .17, .10, False), (1.07, .14, .25, True),
+          (1.07, 0, .35, False)])
+    if sport:
+        count = 5 if vid == "muscle" else 10
+        for i in range(count):
+            a = i * math.tau / count
+            k = len(vertices)
+            for depth in (.85, 1.015):
+                for radius, da in [(.19,-.29), (rim-.05,-.11), (rim-.05,.11), (.19,.29)]:
+                    angle = a + da * 5/count + (.18 * radius if vid == "esuv" else 0)
+                    vertices.append((side * depth * half, r * radius * math.cos(angle), r * radius * math.sin(angle)))
+            for face in [(4,5,6,7), (0,1,5,4), (2,3,7,6), (1,2,6,5)]:
+                faces.append([k + j for j in (face if side > 0 else face[::-1])])
+                tone = (.58 if vid == "muscle" else .36) if face[0] == 4 else .12
+                colours.extend([(tone, tone, tone * 1.04, 1)] * 4)
+                smooth.append(False)
+    vents = [] if sport else [(12, rim - .19, .057, .922, .028)]
+    for count, orbit, size, depth, tone in vents + [(5, .215, .026, 1.055, .16)]:
+        for i in range(count):
+            a = i * math.tau / count
+            band([(depth - .09, size, 0, False), (depth, size, .12, False),
+                  (depth, 0, tone, False)], 7, (orbit * math.cos(a), orbit * math.sin(a)))
+    mesh = bpy.data.meshes.new(ob.name + "_rim")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.materials.append(material)
+    mesh.polygons.foreach_set("use_smooth", smooth)
+    attr = mesh.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    attr.data.foreach_set("color", np.array(colours, np.float32).ravel())
+    mesh.color_attributes.active_color = attr
+    mesh.update()
+    ob.data = mesh
+
+
+def liners(specs, material):
+    # A fixed inner arch behind each turning wheel. Extend the lip over the
+    # irregular Tripo cut on vehicles with a tight arch.
+    verts, faces = [], []
+    for spec in specs:
+        x, y, z = spec["hub"]
+        r, side = spec["r"], spec["sx"]
+        lip = {"sedan": .042, "van": .055, "taxi": .062, "esuv": .047}.get(vid, -.015)
+        for i in range(33):
+            a = -.28 + (math.pi + .56) * i / 32
+            outer = spec["xo"] + lip - .032 * math.cos(a)**4
+            for depth, radius in [(spec["xi"]-.07, 1.17), (spec["xi"]-.07, 1.01),
+                                  (outer, .985 if vid == "taxi" else 1.01), (outer, 1.085), (outer-.09, 1.14)]:
+                verts.append((side * depth, y + radius * r * math.cos(a), z + radius * r * math.sin(a)))
+            if i:
+                for j in range(len(verts)-5, len(verts)-1):
+                    face = (j-5, j-4, j+1, j)
+                    faces.append(face if side > 0 else face[::-1])
+        # Close the wheel well on the chassis side.
+        base = len(verts)
+        verts.append((side*(spec["xi"]-.07), y, z))
+        for j in range(32):
+            p = base - 33 * 5 + 1 + 5*j
+            faces.append((base, p, p+5) if side > 0 else (base, p+5, p))
+    mesh = bpy.data.meshes.new("liners")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(material)
+    attr = mesh.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    attr.data.foreach_set("color", np.tile(np.array([.014, .016, .021, 1], np.float32), len(verts)))
+    mesh.color_attributes.active_color = attr
+    mesh.update()
+    ob = bpy.data.objects.new("liners", mesh)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def surface(img, samples):
+    # Neutralise only the yellow studio paint. Reserve alpha for the colour mask.
+    # RGB remains opaque even on glass and tyres. A nonzero floor avoids transparent
+    # pixel optimisation in encoders. The shader reverses this bias.
+    img.scale(2048, 2048)
+    px = kit.pixels(img)
+    h, s, v = kit.hsv(px)
+    hs, ss, vs = kit.hsv(samples)
+    good = (hs > .07) & (hs < .19) & (ss > .35) & (vs > .30)
+    hue = np.median(hs[good])
+    lum = np.array([.2126, .7152, .0722], np.float32)
+    gain = .87 / np.median(samples[good] @ lum)
+    mask = np.clip((.054 - np.abs(h - hue)) / .025, 0, 1)
+    mask *= np.clip((s - .12) / .26, 0, 1) * np.clip((v - .04) / .18, 0, 1)
+    grey = np.minimum(1, (px @ lum) * gain)
+    neutral = np.clip(mask * 3, 0, 1)[..., None]
+    rgb = px * (1 - neutral) + grey[..., None] * neutral
+    packed = bpy.data.images.new("coat_v4", 2048, 2048, alpha=True)
+    packed.alpha_mode = "CHANNEL_PACKED"
+    packed.pixels.foreach_set(np.dstack((rgb, .125 + .875 * mask)).astype(np.float32).ravel())
+    packed.pack()
+    mat = bpy.data.materials.new("paint")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    t = nt.nodes.new("ShaderNodeTexImage")
+    t.image = packed
+    nt.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(t.outputs["Alpha"], bsdf.inputs["Alpha"])
+    return mat
+
+
+def taxi_sign(body):
+    # The light box is fused to the HD roof. Split at its foot without
+    # deleting any faces or changing the UVs, normals or socket coordinates.
+    kit.select_only(body)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="FACE")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    faces = body.data.polygons
+    centers = np.empty((len(faces), 3), np.float32)
+    faces.foreach_get("center", centers.ravel())
+    mask = centers[:, 2] > 1.59
+    assert 10 < mask.sum() < 2500
+    faces.foreach_set("select", mask)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.separate(type="SELECTED")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    sign, = [o for o in bpy.context.selected_objects if o != body]
+    sign.name = sign.data.name = "roof_sign"
+    return sign
+
+
+def main():
+    body = kit.import_body()
+    img = kit.base_image(body)
+    specs = kit.find_wheels(body)
+    wheels = kit.split_wheels(body, specs, replace_rims=True)
+    bike = kit.C["two_wheels"]
+    rubber = bpy.data.materials.new("wheel")
+    rubber.diffuse_color = (1, 1, 1, 1)
+    rubber.roughness = .58
+    for obj in [body] + wheels:
+        if obj != body and not bike:
+            wheel(obj, specs[wheels.index(obj)], rubber)
+            continue
+        ref = obj.copy()
+        ref.data = obj.data.copy()
+        bpy.context.scene.collection.objects.link(ref)
+        kit.decimate(obj, (35000 if bike else 53000) if obj == body else 2500)
+        kit.keep_normals(obj, ref)
+        kit.white_colors(obj)
+    samples = kit.face_samples(body.data, kit.pixels(img))
+    paint = surface(img, samples)
+    for obj in [body] + (wheels if bike else []):
+        obj.data.materials.clear()
+        obj.data.materials.append(paint)
+    zmin = min((o.matrix_world @ v.co).z for o in wheels for v in o.data.vertices)
+    for obj in [body] + wheels:
+        obj.location.z -= zmin
+    bpy.context.view_layer.update()
+    sockets = kit.sockets(body, samples)
+    extras = kit.donors(sockets)
+    if not bike:
+        extras.append(liners(specs, rubber))
+    if vid == "taxi":
+        extras.append(taxi_sign(body))
+    for obj in extras:
+        if obj.type == "MESH" and not obj.data.color_attributes:
+            kit.white_colors(obj)
+    # Collapse can leave a duplicate triangle. Validate before saving the editable copy too.
+    for obj in [body] + wheels + extras:
+        if obj.type == "MESH":
+            obj.data.validate()
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / (vid + ".blend")))
+    path = out / (vid + ".glb")
+    kit.export([body] + wheels + sockets + extras, str(path))
+    # Linking alpha is how Blender includes the fourth channel in the WebP.
+    # It's data, not coverage. Keep raw viewers and shadow passes opaque.
+    data = path.read_bytes()
+    size = struct.unpack_from("<I", data, 12)[0]
+    doc = json.loads(data[20:20+size])
+    coat, = [m for m in doc["materials"] if m["name"] == "paint"]
+    coat.pop("alphaMode", None)
+    meta = json.dumps(doc, separators=(",", ":")).encode()
+    meta += b" " * (-len(meta) % 4)
+    path.write_bytes(data[:8] + struct.pack("<II", len(data) + len(meta) - size, len(meta))
+                     + b"JSON" + meta + data[20+size:])
+
+
+main()

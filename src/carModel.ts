@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { activeVehicle } from './game/vehicles';
+import { hasCoatMask, shadeCoat } from './coat';
 import { splitTwoSided, twoSidedPair } from './twoSided';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
@@ -221,7 +222,10 @@ export function createCarModel(): CarModel {
   const paint = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.36, clearcoat: 0.25, clearcoatRoughness: 0.2, color: modelParams.paint });
   // The baked vertex colour (AO × height gradient) only shades the paint halfway: at full strength it stacked on
   // the scene's own shading and N8AO, and light paints read dull and dark in the chase view.
+  paint.name = 'paint';
+  paint.customProgramCacheKey = () => hasCoatMask(paint.map) ? 'mfh-coat-v4' : 'mfh-paint';
   paint.onBeforeCompile = (sh) => {
+    if (hasCoatMask(paint.map)) shadeCoat(sh);
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, ${PAINT_SHADING.toFixed(2)});`);
   };
   const wheels = WHEEL_LAYOUT.map(() => {
@@ -286,8 +290,8 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
     if (m.name === 'glass') splitTwoSided(o, glassPair(m));
     else o.material = m;
   });
-  // Tripo-made vehicles keep their panel detail in a neutral brightness map on `paint`; the shared paint material
-  // multiplies it in (and drops it again for a model without one).
+  // The paint texture holds panel colour and a mask on v4, neutral brightness on older assets.
+  // Recompile on model changes so the correct shader is used in the garage and on the road.
   if (model.paint.map !== paintMap) {
     model.paint.map = paintMap;
     model.paint.needsUpdate = true;
