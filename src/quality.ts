@@ -16,7 +16,7 @@ const URL_TIER = URL_PARAMS.get('tier');
 export const TIER: GraphicsTier =
   URL_TIER === 'low' || URL_TIER === 'medium' || URL_TIER === 'high' ? URL_TIER : (settings.graphics ?? guessTier());
 
-// pixelRatios: the tier's resolution and the one step adaptive quality may take under it (each capped at the
+// pixelRatios: the tier's resolution and the steps adaptive quality may take under it (each capped at the
 // screen's DPR). ao/msaa: the tier's start; adaptive quality may turn them off, never on past the tier.
 // Desktop never shortens a draw distance between tiers: lower tiers save on resolution, AO, MSAA, lights and NPCs.
 // Phones: measured at 844×390, 16 lamp lights and N8AO were the two big per-pixel costs after resolution.
@@ -30,16 +30,16 @@ const TABLE = {
   },
   mobile: {
     // Hard-edged shadows (no PCF taps); the lamps' ground pools stay, only the real spot lights go.
-    low: { ...MOBILE_BASE, pixelRatios: [1.5], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
-    medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5], lampLights: 2 },
+    low: { ...MOBILE_BASE, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
+    medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5, 1.25], lampLights: 2 },
     high: { ...MOBILE_BASE, pixelRatios: [2.5, 2] },
   },
 };
 
 export const QUALITY = TABLE[MOBILE ? 'mobile' : 'desktop'][TIER];
 
-// Runtime quality steps, best first. Each step changes one thing: AO off, then MSAA off, then the tier's one
-// resolution step last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).
+// Runtime quality steps, best first. Each step changes one thing: AO off, then MSAA off, then the tier's
+// resolution steps last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).
 export type QualityLevel = { pixelRatio: number; ao: boolean; msaa: number };
 
 // iPhone/iPad WebKit (iPadOS reports a Mac UA, hence the touch check). iOS context-loses or reloads a page under
@@ -53,11 +53,11 @@ const IOS_MAX_PR = 2;
 
 export function qualityLadder(dpr: number): QualityLevel[] {
   const scale = IOS ? Math.min(1, IOS_MAX_PR / QUALITY.pixelRatios[0]) : 1;
-  const [top, step] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(dpr, r * scale)))];
+  const [top, ...steps] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(dpr, r * scale)))];
   const levels: QualityLevel[] = [{ pixelRatio: top, ao: QUALITY.ao, msaa: QUALITY.msaa }];
   if (QUALITY.ao) levels.push({ pixelRatio: top, ao: false, msaa: QUALITY.msaa });
   if (QUALITY.msaa > 0) levels.push({ pixelRatio: top, ao: false, msaa: 0 });
-  if (step !== undefined) levels.push({ pixelRatio: step, ao: false, msaa: 0 });
+  for (const step of steps) levels.push({ pixelRatio: step, ao: false, msaa: 0 });
   return levels;
 }
 

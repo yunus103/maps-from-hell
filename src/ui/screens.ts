@@ -162,7 +162,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   function buildTitle() {
     const sc = screen('scr-home');
     // Set from here so the path resolves against the page like every other ui/ asset.
-    sc.style.setProperty('--key-art', 'url(ui/brand/key_art.jpg)');
+    sc.style.setProperty('--key-art', `url("${new URL(import.meta.env.BASE_URL + 'ui/brand/key_art.jpg', document.baseURI).href}")`);
     const col = el('div', 'title-col', sc);
     const lang = getLang();
     const logoWrap = el('div', `title-logo logo-${lang}`, col);
