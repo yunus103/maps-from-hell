@@ -582,7 +582,8 @@ def build_land(ex, land_h, loops=()):
 
 def build_ground():
     g = G()
-    gp = [(-1500, 1500)] + [(LG.COAST[0][0], 1500)] + LG.COAST + [(LG.COAST[-1][0], -1500), (-1500, -1500)]
+    gp = [(-1500, 1500)] + [(LG.COAST[0][0], 1500)] + LG.COAST + (
+        [L.SEA_TAIL[0]] if hasattr(L, "SEA_TAIL") else [(LG.COAST[-1][0], -1500), (-1500, -1500)])
     flat_face(g, [(p[0], p[1], -0.3) for p in gp], "hill", 0.75)
     return g
 

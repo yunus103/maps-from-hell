@@ -7,8 +7,10 @@
 # Coordinates: Beşiktaş map coordinates (Blender X east, Y north; backdrop.ts adds the skyline at the water level and
 # no other offset), water level z = 0 here. The sea is south-east of the map: across it the Asian shore (Üsküdar
 # with its mosques, Kız Kulesi off Salacak, Kuzguncuk, Beylerbeyi), the Bosphorus bridge far to the north-east from
-# an Ortaköy shore beyond the map, Galata / Karaköy with the tower to the south-west, and haze ribbons all round:
-# Çamlıca behind Üsküdar (the big mosque and the TV tower), the Levent towers north, Şişli / Taksim west.
+# an Ortaköy shore beyond the map, the historic peninsula across the Golden Horn past the end of the Galata Bridge
+# (Yeni Cami at the water, Süleymaniye on its hill, Ayasofya / Sultanahmet towards Sarayburnu; Karaköy–Galata itself
+# is map geometry now), and haze ribbons all round: Çamlıca behind Üsküdar (the big mosque and the TV tower), the
+# Levent towers north, Şişli / Fatih west, that sector centred on the two districts and pushed out past the peninsula.
 # skyline3d's builders work in "view coordinates" (x right, y depth when facing world +X): V() converts.
 import math
 import os
@@ -50,8 +52,9 @@ def arc(r, deg):
 
 
 # ---------------------------------------------------------------- far ribbons, three sectors
-def sector(tag, centre_deg, half_deg, bands, extras):
-    """bands: (r, haze t, base, amp, seed, colour, hmax); extras(L, f, s1, k) adds landmarks to band k."""
+def sector(tag, centre_deg, half_deg, bands, extras, origin=(0.0, 0.0)):
+    """bands: (r, haze t, base, amp, seed, colour, hmax); extras(L, f, s1, k) adds landmarks to band k; the arcs are
+    centred on origin (map X, Y)."""
     objs = []
     lights = Layer(f"skyline_lights_{tag}", 1000, 0.0)
     for k, (r, t, base, amp, seed, col, hmax) in enumerate(bands):
@@ -67,6 +70,7 @@ def sector(tag, centre_deg, half_deg, bands, extras):
     objs.append(lo)
     for o in objs:
         o.rotation_euler = (0, 0, ANG(centre_deg))
+        o.location = (origin[0], origin[1], 0.0)
     return objs
 
 
@@ -108,13 +112,13 @@ def west_far(L, f, s1, k):
 
 
 far = []
-far += sector("asia", -62, 62, (
+far += sector("asia", -55, 55, (
     (1500, 0.62, 112, 40, 3, 0xcdbfc2, 22), (1320, 0.5, 96, 36, 5, 0xbcaebb, 22), (1150, 0.38, 74, 30, 7, 0xa59bb2, 20)),
     asia_far)
 far += sector("north", 62, 62, (
     (1450, 0.6, 96, 34, 11, 0xc6bfc8, 22), (1250, 0.46, 82, 32, 13, 0xb3aabb, 22)), north_far)
 far += sector("west", 182, 58, (
-    (1400, 0.6, 84, 30, 17, 0xc8bec2, 22), (1220, 0.46, 70, 28, 19, 0xb2a9b8, 22)), west_far)
+    (1900, 0.6, 110, 38, 17, 0xc8bec2, 26), (1700, 0.46, 92, 34, 19, 0xb2a9b8, 26)), west_far, origin=(-450.0, -300.0))
 
 
 # ---------------------------------------------------------------- mid: 3D shores
@@ -136,8 +140,7 @@ rg = random.Random(77)
 MK = 1.8
 
 # -- the Asian shore, north-east (Beylerbeyi) to south-west (Salacak, Harem); inland = left of travel (south-east)
-asia_w = [(1200, 260), (1030, 0), (820, -230), (560, -430), (290, -590), (40, -700), (-220, -800), (-480, -900),
-          (-760, -1010)]
+asia_w = [(1200, 260), (1030, 0), (820, -230), (560, -430), (290, -590), (40, -700), (-220, -800)]
 ac = S3.Curve([V(*p) for p in asia_w])
 aL = ac.L
 atp = lambda u: smooth(0, 160, u) * smooth(0, 200, aL - u)
@@ -231,22 +234,35 @@ S3.trees(me_, eland, rg, eplaced, 16, eL - 16, 12, [(70, 24, 40)], vmin=20)
 # -- the bridge: from the Ortaköy shore across to Beylerbeyi, seen end-on-ish from the quay
 S3.bridge3d(me_, ml, V(860, 520), V(1300, 150), lambda x_, y_: 12.0, deck=60.0, tower=128.0)
 
-# -- Galata / Karaköy to the south-west: the hill, the tower, Cihangir massing
-gal_w = [(-1300, -470), (-1080, -540), (-860, -610), (-640, -660)]
-gc = S3.Curve([V(*p) for p in gal_w][::-1])   # travel west: inland (left) = south, away from the map
-gL = gc.L
-gtp = lambda u: smooth(0, 120, u) * smooth(0, 160, gL - u)
-gvmax = lambda u: 240 * gtp(u)
-gland = S3.Land(gc, gvmax, lambda u, v: 1.5 + 62 * math.sin(math.pi * min(1.0, v / (gvmax(u) + 1.0) * 0.92)) ** 0.8 *
-                gtp(u) ** 0.6 * (0.75 + 0.25 * math.sin(u * 0.025)))
-gland.add_pad(gL * 0.5, 110, 14)
-gland.build(me_, S3.terrain_color)
-x, y, yaw = gc.world(gL * 0.5, 110)
-me_.frame(0, 0, x, y, yaw, 1.4, gland.h(gL * 0.5, 110))
-S3.galata3d(me_, 0.0)
-gplaced = S3.city(me_, ml, gland, random.Random(43), 8, gL - 8, 6, 240, [(gL * 0.5, 110, 18)], dens=0.55, per=(1, 3),
-                  step_u=(34, 50), step_v=(28, 40))
-S3.trees(me_, gland, rg, gplaced, 16, gL - 16, 18, [(gL * 0.5, 110, 18)])
+# -- the historic peninsula across the Golden Horn, where the Galata Bridge's closed deck runs out (landmarks_karakoy):
+# shore from Sarayburnu (east) to Unkapanı (west), inland = left of travel (south)
+pen_w = [(-640, -1450), (-900, -1420), (-1110, -1350), (-1270, -1275), (-1440, -1160), (-1640, -960)]
+pc = S3.Curve([V(*p) for p in pen_w])
+pL = pc.L
+ptp = lambda u: smooth(0, 120, u) * smooth(0, 140, pL - u)
+pvmax = lambda u: 300 * ptp(u)
+pland = S3.Land(pc, pvmax, lambda u, v: 1.5 + (40 + 14 * math.sin(u * 0.012)) *
+                math.sin(math.pi * min(1.0, v / (pvmax(u) + 1.0) * 0.9)) ** 0.8 * ptp(u) ** 0.6)
+U_EM = pc.L * 0.5    # Eminönü, at the bridge's end
+PSITES = [  # (u, v, keep radius, builder)
+    (U_EM - 25, 34, 40, S3.yeni),                                # Yeni Cami on the Eminönü square
+    (U_EM + 190, 150, 52, S3.suleymaniye),                       # Süleymaniye on the third hill
+    (U_EM - 300, 170, 44, S3.ayasofya),                          # Ayasofya ...
+    (U_EM - 380, 250, 44, S3.blue),                              # ... and the Blue Mosque behind it
+    (U_EM + 380, 120, 22, lambda m, z: S3.small(m, z, 1)),       # Rüstem Paşa / the Unkapanı side
+]
+for u_, v_, rad, _ in PSITES:
+    pland.add_pad(u_, v_, rad)
+pland.build(me_, S3.terrain_color)
+pkeep = [(u_, v_, rad + 16) for u_, v_, rad, _ in PSITES]
+for u_, v_, rad, builder in PSITES:
+    x, y, yaw = pc.world(u_, v_)
+    me_.frame(0, 0, x, y, yaw)
+    me_.sc, me_.zo = MK, pland.h(u_, v_)
+    builder(me_, 0.0)
+pplaced = S3.city(me_, ml, pland, random.Random(43), 8, pL - 8, 10, 300, pkeep, dens=0.6, per=(1, 3),
+                  step_u=(32, 46), step_v=(26, 36))
+S3.trees(me_, pland, rg, pplaced, 16, pL - 16, 18, pkeep)
 
 # -- boats at anchor and passing in the strait (the game's ferries sail on top of this)
 for bx_, by_ in ((350, -420), (-120, -560), (620, -260), (150, -380), (-420, -620), (820, 60)):

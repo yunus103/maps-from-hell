@@ -372,6 +372,7 @@ COAST_TAIL = [(round(x, 2), round(y, 2)) for x, y in
               _resample(_fillet_run(_EAST, 7.0), 5.0)[:-1] + _resample([br(BR_LEN, _BRO)] + _TIP + [br(BR_LEN, -_BRO)], 4.0)
               + _resample(_fillet_run(_WEST, 7.0), 5.0)[1:]]
 LAND_S, LAND_W = -540, -1440   # land plate corner past the Golden Horn's end of COAST
+SEA_TAIL = [(-1500.0, -541.0), (-1500.0, -1500.0)]   # the sea past it: west under the plate's corner, then south
 # Piers (centrelines): Karaköy iskelesi (Kadıköy ferries, vapur berth), Kabataş iskelesi
 KARAKOY_PIER = [(-958, -899), (-950, -936)]
 KABATAS_PIER = [(-404, -420), (-372, -446)]
@@ -545,6 +546,7 @@ def merge(ns):
     coast = ns["COAST"]
     ns["COAST"] = coast[:coast.index((-372, -336)) + 1] + COAST_TAIL
     ns["LAND_S"], ns["LAND_W"] = LAND_S, LAND_W
+    ns["SEA_TAIL"] = SEA_TAIL
     ns["K_KEEP_OUT0"] = len(ns["KEEP_OUT"])
     ns["KEEP_OUT"] += KEEP_OUT
     ns["K_SQ0"] = len(ns["SQUARES"])

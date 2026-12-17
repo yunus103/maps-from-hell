@@ -1179,7 +1179,11 @@ def dress(globs):
     lawns(palace_poly)
     park_lawn()
     corner_cuts()
+    import landmarks_karakoy as LK   # Karaköy–Galata on the same map (karakoy/, on sys.path from layout_besiktas)
+    LK.dress(ns)
     landmark_empties()
     import anchors_besiktas as AB
     AB.apply(ns, dict(yildiz_gate=gate, works=works))
+    import anchors_karakoy as AK
+    AK.apply(ns)
     print("BESIKTAS_LANDMARKS_OK", sorted(ns["lm_world"]))

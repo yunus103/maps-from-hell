@@ -89,6 +89,9 @@ def patch(plan):
         return _skin(self, b, k, rich)
     P.skin = skin
     P.skin_exposed = lambda self: (_skin_exposed(self), skin_open_walls(self))
+    import dress_karakoy as DK   # Karaköy–Galata on the same map (karakoy/, on sys.path from layout_besiktas)
+    DK.patch(plan)
+    P.run_all = lambda self: road_clear(DK.run_all_steps(self))
 
 
 def skin_open_walls(self):

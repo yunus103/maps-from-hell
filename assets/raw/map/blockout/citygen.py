@@ -309,7 +309,9 @@ def offset_line(line, d):
 
 
 COAST = catmull(L.COAST)
-WATER = [(COAST[0][0], 1500)] + COAST + [(COAST[-1][0], -1500), (1500, -1500), (1500, 1500)]
+# SEA_TAIL: where the sea goes after the coast's last point (default: straight south); a coast that ends heading
+# west (Karaköy's Golden Horn) needs the sea to wrap round the land plate's corner instead.
+WATER = [(COAST[0][0], 1500)] + COAST + list(getattr(L, "SEA_TAIL", [(COAST[-1][0], -1500)])) + [(1500, -1500), (1500, 1500)]
 
 
 def in_water(p):
