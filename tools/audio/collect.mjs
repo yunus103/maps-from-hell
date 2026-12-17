@@ -207,6 +207,8 @@ export async function collect() {
     // Traffic drivers: every line in each driver voice (the car decides who is behind the wheel).
     for (const topic of ['hit', 'near'])
       for (const l of npc.driverLines(topic)) for (const sp of npc.DRIVER_VOICES) add(7, sp, l[LANG]);
+    for (const l of npc.driverShortLines()) for (const sp of npc.DRIVER_VOICES) add(7, sp, l[LANG]);
+    for (const l of npc.kadinLines()) add(7, npc.KADIN_SPEAKER, l[LANG]);
   } finally {
     await server.close();
   }

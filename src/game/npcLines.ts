@@ -86,9 +86,26 @@ const SHARED: Record<'gather' | 'argue', L10n[]> = {
   argue: [t('You watch out too!', 'Sen de dikkat etsene!'), t('Me watch out? Tell that to the car!', 'Ben mi dikkat edeyim, o arabaya söyle!'), t('Don\'t yell at me, pal!', 'Bana bağırma kardeşim!')],
 };
 
+// Close passes fire far more often than the rest, so 'near' also draws on lines the archetype already has (and
+// already voiced) that fit a car brushing past. Indices into OWN[arch][topic].
+const NEAR_EXTRA: Partial<Record<Exclude<Archetype, 'kadin'>, [Exclude<BarkTopic, 'gather' | 'argue'>, number][]>> = {
+  teyze: [['hit', 2]],
+  amca: [['hit', 0]],
+  genc_m: [['hit', 0], ['hit', 1]],
+  genc_f: [['hit', 2]],
+  business: [['horn', 1]],
+  esnaf: [['hit', 2]],
+  taraftar: [['hit', 2]],
+  oltaci: [['hit', 2]],
+};
+const NEAR: Partial<Record<Archetype, L10n[]>> = {};
+for (const [arch, own] of Object.entries(OWN) as [Exclude<Archetype, 'kadin'>, Lines][])
+  NEAR[arch] = [...(own.near ?? []), ...(NEAR_EXTRA[arch] ?? []).map(([tp, i]) => own[tp]![i])];
+
 export function npcLines(arch: Archetype, topic: BarkTopic): readonly L10n[] {
   if (topic === 'gather' || topic === 'argue') return SHARED[topic];
-  return OWN[arch === 'kadin' ? 'teyze' : arch][topic] ?? [];
+  const a = arch === 'kadin' ? 'teyze' : arch;
+  return (topic === 'near' ? NEAR[a] : OWN[a][topic]) ?? [];
 }
 
 // Traffic drivers shouting from their car. Every line is voiced in each DRIVER_VOICES speaker, so no line may
@@ -109,6 +126,10 @@ const DRIVER: Record<DriverYell['topic'], L10n[]> = {
     t('I just had it washed this morning!', 'Daha sabah yıkattım be!'),
     t('We\'re filling out an accident report, don\'t move!', 'Tutanak tutcaz, kıpırdama!'),
     t('You think this is a fairground or what!', 'Lunapark mı sandın lan burayı!'),
+    t('Did you get your license from a butcher, you oaf!', 'Ehliyeti kasaptan mı aldın ayı!'),
+    t('What\'s up, bro, look where you\'re going!', 'Hayırdır birader, önüne baksana lan!'),
+    t('Are you blind, you idiot!', 'Kör müsün lan mal!'),
+    t('I spit on any car you drive, you dog!', 'Senin kullanacağın arabaya tüküreyim it!'),
   ],
   near: [
     t('You think you own the road?!', 'Yol babanın malı mı lan!'),
@@ -119,13 +140,28 @@ const DRIVER: Record<DriverYell['topic'], L10n[]> = {
     t('Where\'s the fire?!', 'Yangından mal mı kaçırıyon!'),
     t('You cut right under my nose!', 'Burnumun dibinden kırdın be!'),
     t('I\'ve got the deed to this lane, chief!', 'Bu şeridin tapusu bende reis!'),
+    t('Use your signal, you clod!', 'Sinyal versene davar!'),
+    t('What\'s up, bro, look where you\'re going!', 'Hayırdır birader, önüne baksana lan!'),
+    t('Are you blind, you idiot!', 'Kör müsün lan mal!'),
   ],
 };
+// One-word shouts (owner's): traffic throws these more often than the long lines, on hits and close calls alike.
+const DRIVER_SHORT: L10n[] = [t('Scumbag!', 'Şerefsiz!'), t('Animal!', 'Hayvan!'), t('Ox!', 'Öküz!'), t('Donkey!', 'Eşek!')];
+export const DRIVER_SHORT_SHARE = 0.4; // chance a driver's shout is a one-worder
 
 export const driverLines = (topic: DriverYell['topic']): readonly L10n[] => DRIVER[topic];
+export const driverShortLines = (): readonly L10n[] => DRIVER_SHORT;
+
+// The kadın sürücü car (trafficBrain persona 'female'): someone shouts at it when the player tangles with it. The
+// owner's own clip (KADIN_CLIP) replaces these placeholders once it is in public/audio.
+export const KADIN_SPEAKER = 'mechanic';
+export const KADIN_CLIP = 'sfx/kadin_surucu.mp3';
+const KADIN: L10n[] = [t('Woman driver!', 'Kadın sürücü!'), t('Of course, a woman driver!', 'Tabii ya, kadın sürücü!')];
+export const kadinLines = (): readonly L10n[] => KADIN;
 
 // Taxi and dolmuş drivers get the deep İstanbul voice, couriers the young one, other cars any of the three.
-export function driverSpeaker(vehicle: DriverYell['vehicle'], seed: number): string {
+export function driverSpeaker(vehicle: DriverYell['vehicle'], seed: number, female = false): string {
+  if (female) return 'customer_f';
   if (vehicle === 'taxi' || vehicle === 'dolmus') return 'mechanic';
   if (vehicle === 'moto') return 'student';
   return DRIVER_VOICES[seed % DRIVER_VOICES.length];

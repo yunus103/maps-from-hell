@@ -807,8 +807,8 @@ function updateGame(dt: number, impact: number) {
     }
   }
   voice.update(dt);
-  // Held = a cutscene owns the voice: no pedestrian or driver lines over its beats.
-  npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.current() !== null || voice.held());
+  // Held = a cutscene owns the voice: no pedestrian or driver lines over its beats. They don't wait for YOLDAŞ.
+  npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.held());
   setSceneDuck(cutscene.active());
   markers.update(dt, cutscene.active());
   const after = shift.state.phase;

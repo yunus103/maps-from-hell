@@ -17,6 +17,8 @@ const MUSIC_FADE = 1.5; // s crossfade between loops
 const DUCK_VOICE = 0.35; // loop level under speech
 const DUCK_STING = 0.2; // loop level under a sting
 const DUCK_TIME = 0.15; // s attack/release time constant
+const DUCK_NPC_MUSIC = 0.5; // loop level under a pedestrian / driver line
+const DUCK_NPC_VOICE = 0.75; // YOLDAŞ under a pedestrian / driver line: both are heard, the street on top
 const SCREECH_SAMPLE_GAIN = 0.8; // the recorded loop vs the band-passed noise it replaces (similar RMS)
 
 const DEG = Math.PI / 180;
@@ -189,9 +191,18 @@ function applyMix() {
   const t = ac.currentTime;
   master.gain.setTargetAtTime(paused ? 0 : channelGain('sfx'), t, 0.05);
   musicBus.gain.setTargetAtTime(musicParams.volume * channelGain('music'), t, 0.05);
-  voiceBus.gain.setTargetAtTime(VOICE_GAIN * channelGain('voice'), t, 0.05);
+  voiceBus.gain.setTargetAtTime(VOICE_GAIN * channelGain('voice') * (npcTalking ? DUCK_NPC_VOICE : 1), t, 0.05);
 }
 onSettingsChange(applyMix);
+
+// world/npcVoice.ts: a pedestrian or driver line is playing (dips the music and YOLDAŞ a little).
+let npcTalking = false;
+export function setNpcDuck(on: boolean) {
+  if (on === npcTalking) return;
+  npcTalking = on;
+  applyMix();
+  applyDuck();
+}
 
 // speechSynthesis volume (0..1) for the voice fallback, which bypasses the voice bus.
 export const ttsVolume = () => Math.min(1, channelGain('voice'));
@@ -354,7 +365,7 @@ function musicBuffer(name: MusicTrack | MusicSting, keep: boolean): Promise<Audi
 
 function applyDuck() {
   if (!ac) return;
-  const level = Math.min(voiceDucked ? DUCK_VOICE : 1, stingsPlaying > 0 ? DUCK_STING : 1);
+  const level = Math.min(voiceDucked ? DUCK_VOICE : 1, stingsPlaying > 0 ? DUCK_STING : 1, npcTalking ? DUCK_NPC_MUSIC : 1);
   musicDuck.gain.setTargetAtTime(level, ac.currentTime, DUCK_TIME);
 }
 
