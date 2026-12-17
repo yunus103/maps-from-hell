@@ -93,7 +93,9 @@ const PRE_MAX = 4; // candidates per frame
 const LOOSE_T = 0.5; // s an early-dynamic car waits for the hit before rejoining traffic
 const RECOVER_T = 1.3;
 const WRECK_RETRY = 3; // s between a wreck's attempts to rejoin
-const HIT_REACH = 2.5;
+// m from the player's centre to a car's box: a corner-to-corner crash is ~2.5, so 2.5 missed some. Only the
+// nearest car in reach takes the hit (hitId).
+const HIT_REACH = 3.2;
 const HIT_STOP = 3;
 const NEAR_SPEED = 8;
 const NEAR_GAP = 1.3;
@@ -326,6 +328,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   let events: CityEvent[] = [];
   let yells: DriverYell[] | null = null;
   let live = false;
+  let hitId = -1; // the car the player hit this frame (nearest in HIT_REACH), -1 = none
   let femaleDue = true; // the first plain car spawned in a live shift is the kadın sürücü
   let yields: readonly YieldObstacle[] = [];
 
@@ -1204,15 +1207,17 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   }
 
   // ---------- one car ----------
-  function contact(c: TCar, dt: number, car: CarSample) {
+  // m from the player's centre to car c's box
+  function boxGap(c: TCar, car: CarSample) {
     const fx = Math.sin(c.heading);
     const fz = Math.cos(c.heading);
     const dx = car.x - c.x;
     const dz = car.z - c.z;
-    const qa = Math.max(Math.abs(dx * fx + dz * fz) - c.halfL, 0);
-    const ql = Math.max(Math.abs(dx * fz - dz * fx) - c.halfW, 0);
-    const gap = hyp(qa, ql);
-    if (live && car.impact >= HIT_IMPACT && gap < HIT_REACH && c.hitStop <= 0) {
+    return hyp(Math.max(Math.abs(dx * fx + dz * fz) - c.halfL, 0), Math.max(Math.abs(dx * fz - dz * fx) - c.halfW, 0));
+  }
+  function contact(c: TCar, dt: number, car: CarSample) {
+    const gap = boxGap(c, car);
+    if (c.id === hitId && c.hitStop <= 0) {
       events.push({ type: 'trafficHit', impact: car.impact });
       c.hitStop = HIT_STOP;
       c.nearPending = 0;
@@ -1787,6 +1792,14 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         c.unseenT = c.visible ? 0 : c.unseenT + dt;
       }
       population(dt, view);
+      hitId = -1;
+      if (live && car.impact >= HIT_IMPACT) {
+        let best = HIT_REACH;
+        for (const c of cars) {
+          const g = c.active ? boxGap(c, car) : Infinity;
+          if (g < best) [best, hitId] = [g, c.id];
+        }
+      }
       for (const c of cars) if (c.active) step(c, dt, car);
       cut = false;
     },
