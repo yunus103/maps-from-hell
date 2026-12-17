@@ -203,7 +203,7 @@ export const S = {
   touch_reset: { en: 'Reset car', tr: 'Aracı sıfırla' },
   touch_horn: { en: 'Horn', tr: 'Korna' },
   fullscreen: { en: 'Fullscreen', tr: 'Tam ekran' },
-  rotate_title: { en: 'Rotate your phone', tr: 'Telefonunu yan çevir' },
+  rotate_title: { en: 'Turn your screen sideways', tr: 'Ekranı yan çevir' },
   rotate_body: { en: 'YOLDAŞ only navigates in landscape.', tr: 'YOLDAŞ sadece yatay ekranda yol tarif eder.' },
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
   gate_tap: { en: 'Tap to start', tr: 'Dokun ve başla' },

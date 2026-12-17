@@ -1,7 +1,9 @@
 /* ============== settings card (pause), HUD car radio, quick mute ============== */
 
 /* ---- pause: the main panel and the settings card side by side, wrapping on narrow screens ---- */
-.screen.scr-pause { justify-content: flex-start; }
+.screen.scr-pause { justify-content: flex-start; padding-top: calc(var(--inset-t) + 3.4em); }
+/* the sound / fullscreen corner buttons sit above the screens layer: the panels start below them */
+html.is-touch .screen.scr-pause { padding-top: calc(var(--inset-t) + max(44px, 2.6em) + 0.8em); }
 /* full width: as a shrink-to-fit box its width came from the cards' intrinsic sizes and wrapped them needlessly */
 .pause-row { margin: auto 0; width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1.4em; }
 .set-panel { align-items: stretch; gap: 0.75em; width: min(26em, 100%); padding: 1.6em 1.8em 1.4em; transform: rotate(0.6deg); }
@@ -46,7 +48,7 @@
 .set-dial { flex: 1; min-width: max-content; display: flex; align-items: center; gap: 0.35em; }
 .dial-btn { width: 2em; height: 2em; padding: 0; font-size: 0.9em; }
 .dial-name {
-  flex: 1; min-width: max-content; padding: 0.35em 0.5em; text-align: center; white-space: nowrap; font-size: 0.9em;
+  flex: 1; min-width: max-content; padding: 0.35em 0.5em; text-align: center; white-space: nowrap; font-size: max(10px, 0.9em);
   color: var(--gold); background: var(--ink); border-radius: 0.45em; text-shadow: 0 0 0.5em rgba(240, 180, 60, 0.55);
 }
 
@@ -54,11 +56,11 @@
 .set-esp { margin-top: 0.3em; padding-top: 0.8em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
 .set-esp-text { flex: 1; display: flex; flex-direction: column; gap: 0.2em; }
 .set-esp .set-label { width: auto; }
-.set-sub { font-size: 0.8em; font-weight: 700; opacity: 0.75; line-height: 1.25; }
+.set-sub { font-size: max(9px, 0.8em); font-weight: 700; opacity: 0.75; line-height: 1.25; }
 .set-switch { position: relative; width: 5.4em; height: 2.2em; padding: 0; border-radius: 99px; }
 .switch-knob {
   position: absolute; top: 0.15em; left: 0.15em; display: grid; place-items: center;
-  min-width: 3.2em; height: calc(100% - 0.3em); padding: 0 0.4em; font-size: 0.8em; border-radius: 99px;
+  min-width: 3.2em; height: calc(100% - 0.3em); padding: 0 0.4em; font-size: max(9px, 0.8em); border-radius: 99px;
   color: var(--ink); background: var(--cream); transition: left 0.15s, background 0.15s;
 }
 .set-switch[aria-checked="true"] { background: var(--green); border-color: var(--green); }
@@ -74,39 +76,43 @@ html.is-touch .set-switch { height: 44px; }
   .screen.scr-pause { padding: calc(var(--inset-t) + 0.2em) calc(var(--inset-r) + 0.4em) calc(var(--inset-b) + 0.2em) calc(var(--inset-l) + 0.4em); }
   .pause-row { flex-wrap: nowrap; align-items: center; gap: 0.8em; }
   /* touch: the sound / fullscreen corner buttons (2 × 44 px) sit top-right over this screen; the row centres left of them */
-  html.is-touch .screen.scr-pause { padding-right: calc(var(--inset-r) + 100px); }
-  /* 852×393 budget (no scrolling): ≈ 630 px wide = pause panel 22em + gap + settings card 42em × 0.9; both ≤ 356 px tall.
+  html.is-touch .screen.scr-pause { padding-top: calc(var(--inset-t) + 0.2em); padding-right: calc(var(--inset-r) + 100px); }
+  /* 852×393 budget (no scrolling), all at 10 px: ≈ 630 px wide = pause panel 21.5em + gap + settings card 39em; both
+     ≤ 356 px tall.
      Pause panel: title and language on one row, the subtitle dropped, so the buttons and the lie tells fit. */
   .scr-pause .pause-row > .panel:not(.set-panel) {
     display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.5em; row-gap: 0.5em;
-    flex: 0 1 22em; min-width: 0; width: auto; padding: 0.9em 1em;
+    flex: 0 1 21.5em; min-width: 0; width: auto; padding: 0.9em 1em;
   }
   .scr-pause .pause-row > .panel:not(.set-panel) > * { grid-column: 1 / -1; grid-row: auto; }
-  .scr-pause .pause-row > .panel:not(.set-panel) > .scr-title { grid-column: 1; grid-row: 1; font-size: 1.6em; overflow-wrap: anywhere; }
+  .scr-pause .pause-row > .panel:not(.set-panel) > .scr-title { grid-column: 1; grid-row: 1; font-size: 1.4em; overflow-wrap: anywhere; }
   .scr-pause .pause-row > .panel:not(.set-panel) > .lang { grid-column: 2; grid-row: 1; }
   .scr-pause .panel:not(.set-panel) .scr-sub, .scr-pause .panel:not(.set-panel) .lang-ico { display: none; }
+  .scr-pause .panel:not(.set-panel) .lang-btn { min-width: 40px; padding-inline: 0.3em; }
   .scr-pause .panel-btns { align-self: stretch; }
   .scr-pause .panel-btns .btn { min-width: 0; }
-  .scr-pause .tells { font-size: 0.78em; }
+  .scr-pause .tells { font-size: 0.9em; }
   .panel.set-panel {
-    display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; align-content: center;
-    column-gap: 1.2em; row-gap: 0.45em; flex: 0 1 42em; min-width: 0; width: auto; padding: 0.9em 1.1em; font-size: 0.9em;
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: center; align-content: center;
+    column-gap: 0.8em; row-gap: 0.45em; flex: 0 1 39em; min-width: 0; width: auto; padding: 0.9em 1.1em;
   }
   .panel.set-panel > * { grid-column: 1; }
-  .set-panel .set-label { width: 5em; }
+  .set-panel .set-label { width: 4.6em; }
   /* the station name keeps the room: narrower arrow keys, the name ellipsizes only past that */
   html.is-touch .set-panel .dial-btn { width: 34px; }
   .set-panel .set-esp-text { min-width: 0; }
   .set-panel .set-switch { flex-shrink: 1; min-width: 4.6em; }
   .set-panel .set-perf {
     grid-column: 2; grid-row: 1 / span 7; align-self: stretch; justify-content: center; gap: 0.45em;
-    margin: 0; padding: 0 0 0 1.2em; border-top: none; border-left: 0.12em dashed rgba(232, 220, 194, 0.35);
+    margin: 0; padding: 0 0 0 0.7em; border-top: none; border-left: 0.12em dashed rgba(232, 220, 194, 0.35);
   }
   .set-panel .set-esp { margin-top: 0.1em; padding-top: 0.5em; }
-  .set-panel .go-note { min-height: 0; }
+  .set-panel .go-note { display: none; } /* no room for the option notes at 10 px; the names say enough */
   .set-panel .go-group { gap: 0.25em; }
   .set-panel .set-dial { min-width: 0; }
-  .set-panel .dial-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .set-panel .dial-name { min-width: 0; padding-inline: 0.3em; overflow: hidden; text-overflow: ellipsis; }
+  .set-panel .go-opts { gap: 0.3em; }
+  .set-panel .go-opt { padding-inline: 0.2em; }
 }
 
 /* ---- HUD car radio: bottom-left on desktop ---- */
@@ -136,8 +142,8 @@ html.is-touch .set-switch { height: 44px; }
 html:has(.cbtn-mute[aria-pressed="true"]) .radio-eq i { animation: none; transform: scaleY(0.2); }
 
 /* touch: just above the steering pad (touch.css), compact, finger-sized arrows */
-html.is-touch .hud-radio { left: var(--inset-l); bottom: calc(var(--inset-b) + var(--tb) + 10px); font-size: 0.85em; }
-html.is-touch .radio-btn { width: 36px; height: 36px; }
+html.is-touch .hud-radio { left: var(--inset-l); bottom: calc(var(--inset-b) + var(--tb) + 10px); }
+html.is-touch .radio-btn { width: 44px; height: 44px; font-size: 1em; }
 html.is-touch .radio-lcd { min-width: 7em; }
 
 /* ---- quick mute in the corner (always shown) ---- */
@@ -160,6 +166,8 @@ html.is-touch .radio-lcd { min-width: 7em; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 #ui .target-name.long { font-size: 0.85em; }
+/* phone landscape: the phone is 9 px, the target stays readable */
+@media (max-height: 500px) { #ui .target-name, #ui .target-name.long { font-size: 10px; } }
 
 /* ---- performance options (graphics tier, clip recording, FPS limit): settings card + first-launch screen ---- */
 .go-group { display: flex; flex-direction: column; gap: 0.35em; align-self: stretch; }
@@ -173,8 +181,8 @@ html.is-touch .radio-lcd { min-width: 7em; }
 .go-opt[aria-checked="true"] { color: var(--ink); background: var(--gold); border-color: var(--gold); }
 .go-opt:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.15em; }
 .go-opt-name { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.go-tag { font-size: 0.6em; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; }
-.go-opt-desc { font-size: 0.8em; font-weight: 700; line-height: 1.25; opacity: 0.85; text-align: center; }
+.go-tag { font-size: max(9px, 0.6em); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; }
+.go-opt-desc { font-size: max(9px, 0.8em); font-weight: 700; line-height: 1.25; opacity: 0.85; text-align: center; }
 .go-compact .go-opt { justify-content: center; padding: 0.3em 0.4em; }
 .go-note { min-height: 2.5em; }
 .set-perf { display: flex; flex-direction: column; gap: 0.7em; margin-top: 0.3em; padding-top: 0.8em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
@@ -205,7 +213,7 @@ html:not(.is-touch) .set-ctl { display: none; }
   .setup-panel .scr-title { font-size: 1.5em; }
   .setup-panel .scr-sub { display: none; }
   .go-opt { padding: 0.35em 0.3em; }
-  .go-opt-desc { font-size: 0.68em; }
+  .go-opt-desc { font-size: max(9px, 0.68em); }
 }
 .panel.setup-panel { display: flex; flex-direction: column; align-items: stretch; container-type: inline-size; }
 .setup-go { justify-content: center; }
@@ -216,5 +224,3 @@ html:not(.is-touch) .set-ctl { display: none; }
   .setup-panel .go-opt-name { flex: none; width: 6.5em; align-items: flex-start; }
   .setup-panel .go-opt-desc { text-align: left; font-size: 0.85em; }
 }
-/* iPhone Safari landscape with its bars: the pause settings card fits only without the option notes */
-@media (max-height: 380px) { .set-panel .go-note { display: none; } }

@@ -29,20 +29,23 @@ const SHADOW_RADIUS = 3.5; // m, the key light's shadow frustum
 const INSET_H = 0.28; // × stage height: the mirror charm's picture-in-picture box (smaller where the hole is small)
 const INSET_MARGIN = 16; // px between the inset and what it docks to
 const INSET_BADGE = 44; // px kept free at the top of the hole for the try-on badge
-const INSET_FILL = 0.7; // share of the inset's height the charm (string and body) fills
+const INSET_FILL = 0.58; // share of the inset's height the charm (string and body) fills, set above the caption
 const MIN_POLAR = 0.25; // rad from straight up
 const MAX_POLAR = 1.54; // rad: just above the floor
 
-// Close-ups per slot, with the car fixed nose to +z: camera azimuth (OrbitControls theta: 0 = in front, π = behind),
-// elevation, distance from the socket (m, from the bounding radius r, sized for a 4:3 frame with a 30° lens) and
-// `drop` (m) to aim below it. Paint keeps the overview.
-type View = { theta: number; elev: number; dist: (r: number) => number; socket: Socket; drop?: number };
+// Views per slot, with the car fixed nose to +z: camera azimuth (OrbitControls theta: 0 = in front, π = behind) and
+// elevation (may dip below the aim). Whole-car views take `fit` × the overview distance and aim `aim` of the way
+// from the car's centre to the socket; close-ups take `dist` (m, from the bounding radius r, sized for a 4:3 frame
+// with a 30° lens) from the socket, `drop` m below it. Paint keeps the overview.
+type View = { theta: number; elev: number; socket: Socket; fit?: number; aim?: number; dist?: (r: number) => number; drop?: number };
 const VIEWS: Partial<Record<Slot, View>> = {
-  // The charm hangs inside behind glass baked opaque: a front three-quarter of the cabin, the charm itself in the inset.
-  mirror: { theta: 0.6, elev: 0.22, dist: (r) => r * 2.2, socket: 'mirror' },
-  sticker: { theta: Math.PI, elev: 0.1, dist: (r) => 0.5 + r * 0.55, socket: 'rear' },
-  roof: { theta: 2.4, elev: 0.6, dist: (r) => r * 2.2, socket: 'roof' },
-  horn: { theta: -0.55, elev: 0.15, dist: (r) => r * 2, socket: 'horn' },
+  // The charm hangs inside behind glass baked opaque: a front three-quarter of the car, the charm itself in the inset.
+  mirror: { theta: 0.6, elev: 0.22, socket: 'mirror', fit: 0.92, aim: 0.3 },
+  // Level with the rear glass, aimed a little under it: the window and sticker are the subject, a roof item only
+  // peeks over the roof line.
+  sticker: { theta: Math.PI, elev: -0.03, socket: 'rear', dist: (r) => 0.5 + r * 0.55, drop: 0.12 },
+  roof: { theta: 2.4, elev: 0.5, socket: 'roof', fit: 1, aim: 0.35 },
+  horn: { theta: -0.55, elev: 0.15, socket: 'horn', fit: 0.9, aim: 0.35 },
 };
 
 type Stage = {
@@ -53,7 +56,7 @@ type Stage = {
   model: CarModel;
   blob: THREE.Mesh;
   floor: THREE.Group;
-  inset: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; holder: THREE.Group };
+  inset: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; holder: THREE.Group; bar: THREE.Mesh };
 };
 let st: Stage | null = null;
 let host: HTMLElement | null = null;
@@ -62,7 +65,7 @@ let hole: HTMLElement | null = null;
 let onGrab: (() => void) | null = null;
 const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
 // The panel changes height with every item: that only moves the inset, it doesn't reframe the car.
-const dockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => placeInset()) : null;
+const dockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => onDockResize()) : null;
 let dockEl: HTMLElement | null = null;
 
 // Floor disc alpha: solid in the middle, fading out to the edge so it melts into the backdrop's floor.
@@ -188,7 +191,7 @@ function createInset(env: THREE.Texture | null) {
   const holder = new THREE.Group();
   scene.add(bar, holder);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 5);
-  return { scene, camera, holder };
+  return { scene, camera, holder, bar };
 }
 
 // Points the inset camera so the charm, from its hanging point down, fills INSET_FILL of the frame. Charms are
@@ -203,11 +206,14 @@ function frameCharm(camera: THREE.PerspectiveCamera, charm: THREE.Mesh) {
   const span = Math.max(charmBox.max.y - charmBox.min.y, charmBox.max.x - charmBox.min.x) / INSET_FILL;
   const dist = span / 2 / Math.tan((camera.fov * Math.PI) / 360) + charmBox.max.z;
   camera.position.set(charmMid.x + dist * 0.18, charmMid.y + dist * 0.08, dist);
+  charmMid.y -= span * 0.12; // the charm sits in the upper part, clear of the caption
   camera.lookAt(charmMid);
 }
 
 // ---------- framing ----------
-// Stage size and the free hole's centre and size, in canvas px. Read on resize only.
+// Stage size and the free hole's centre and size, in canvas px. Read on resize only. `frame` is what the car is
+// framed into: the hole, less the inset's band when the inset sits in the hole's corner.
+const raw = { hx: 0, hy: 0, hw: 0, hh: 0 };
 const frame = { w: 0, h: 0, hx: 0, hy: 0, hw: 0, hh: 0 };
 let focus: Slot | null = null;
 let fitted: ModelDims | null = null;
@@ -226,21 +232,41 @@ function measure() {
   if (!w || !h) return;
   const sr = host.getBoundingClientRect();
   const hr = hole.getBoundingClientRect();
-  Object.assign(frame, { w, h, hx: hr.left - sr.left + hr.width / 2, hy: hr.top - sr.top + hr.height / 2, hw: hr.width || w, hh: hr.height || h });
+  Object.assign(frame, { w, h });
+  Object.assign(raw, { hx: hr.left - sr.left + hr.width / 2, hy: hr.top - sr.top + hr.height / 2, hw: hr.width || w, hh: hr.height || h });
   const { renderer, camera } = st;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w < h ? FOV_TALL : FOV_WIDE;
-  // Shifts the picture so the orbit centre lands in the middle of the hole.
-  camera.setViewOffset(w, h, w / 2 - frame.hx, h / 2 - frame.hy, w, h);
-  camera.updateProjectionMatrix();
   placeInset();
+  applyFrame();
   reframe(placed);
+}
+
+// `frame` from the hole and the inset; shifts the picture so the orbit centre lands in its middle. True if it moved.
+function applyFrame(): boolean {
+  if (!st || !frame.w) return false;
+  const { hx } = raw;
+  let { hy, hh } = raw;
+  if (insetOn && insetCorner) {
+    const cut = Math.min(hh * 0.45, insetBand - (raw.hy - raw.hh / 2));
+    hh -= cut;
+    hy += cut / 2;
+  }
+  const moved = hx !== frame.hx || hy !== frame.hy || hh !== frame.hh || raw.hw !== frame.hw;
+  Object.assign(frame, { hx, hy, hw: raw.hw, hh });
+  const { camera } = st;
+  const { w, h } = frame;
+  camera.setViewOffset(w, h, w / 2 - hx, h / 2 - hy, w, h);
+  camera.updateProjectionMatrix();
+  return moved;
 }
 
 // The inset square in the hole's bottom-right corner: canvas px for the viewport (origin bottom-left), CSS for the box.
 const insetBox = { x: 0, y: 0, s: 0 };
 let insetOn = false;
+let insetCorner = false; // in the hole's corner (not under the panel): the car is framed below it
+let insetBand = 0; // px from the stage top to just under a corner inset
 // Off the car: landscape docks it under the detail panel (right-aligned, no wider than it) when there is room;
 // otherwise (portrait, or a panel reaching the bottom) the hole's top-right corner, under the try-on badge's row.
 // The ‹ › buttons only show in the dealer and the drag hint sits at the hole's bottom, so neither meets it.
@@ -250,20 +276,23 @@ function placeInset() {
   const sr = host.getBoundingClientRect();
   const pr = dockEl?.getBoundingClientRect();
   let sz = 0, left = 0, top = 0;
+  const holeBottom = raw.hy + raw.hh / 2;
   if (pr && frame.w >= frame.h) {
-    const room = frame.h - (pr.bottom - sr.top) - INSET_MARGIN * 3;
+    const room = holeBottom - (pr.bottom - sr.top) - INSET_MARGIN * 2.5;
     sz = Math.min(want, pr.width, room);
     left = pr.right - sr.left - sz;
     top = pr.bottom - sr.top + INSET_MARGIN * 1.5;
   }
-  if (sz < want * 0.6) {
-    sz = Math.min(want, frame.hh * 0.4, frame.hw * 0.4);
-    left = frame.hx + frame.hw / 2 - sz - INSET_MARGIN;
-    top = frame.hy - frame.hh / 2 + INSET_BADGE;
+  insetCorner = sz < want * 0.6;
+  if (insetCorner) {
+    sz = Math.min(want, raw.hh * 0.3, raw.hw * 0.4);
+    left = raw.hx + raw.hw / 2 - sz - INSET_MARGIN;
+    top = raw.hy - raw.hh / 2 + INSET_BADGE;
   }
   sz = Math.round(sz);
   left = Math.round(left);
   top = Math.round(top);
+  insetBand = top + sz + INSET_MARGIN;
   Object.assign(insetBox, { x: left, y: frame.h - top - sz, s: sz });
   Object.assign(insetEl.style, { left: `${left}px`, top: `${top}px`, width: `${sz}px`, height: `${sz}px` });
 }
@@ -274,6 +303,12 @@ function showInset(force = false) {
   if (on === insetOn && !force) return;
   insetOn = on;
   if (insetEl) insetEl.hidden = !on;
+  if (applyFrame()) reframe(placed);
+}
+
+function onDockResize() {
+  placeInset();
+  if (applyFrame()) reframe(true);
 }
 
 
@@ -306,8 +341,8 @@ function homeDistance(cam: THREE.PerspectiveCamera) {
 // A close-up's distance (written for a 4:3 frame and a 30° lens) for this lens, so the subject fills the same share
 // of the hole's 4:3 area as it filled the old preview.
 const TAN_15 = Math.tan((15 * Math.PI) / 180);
-const viewDistance = (cam: THREE.PerspectiveCamera, v: View) =>
-  (v.dist(radius) * TAN_15 * frame.h) / (Math.tan((cam.fov * Math.PI) / 360) * Math.min(frame.hh, frame.hw * 0.75));
+const viewDistance = (cam: THREE.PerspectiveCamera, base: number) =>
+  (base * TAN_15 * frame.h) / (Math.tan((cam.fov * Math.PI) / 360) * Math.min(frame.hh, frame.hw * 0.75));
 
 // ---------- camera flights ----------
 const sph = new THREE.Spherical();
@@ -353,17 +388,20 @@ function reframe(fly: boolean) {
   if (view) {
     p.model.group.updateMatrixWorld(true);
     socketOf(p.model, view.socket).getWorldPosition(toT);
+    if (view.aim !== undefined) toT.lerpVectors(homeTarget, toT, view.aim);
     toT.y -= view.drop ?? 0;
-    const d = viewDistance(camera, view);
+    const d = view.fit ? homeDistance(camera) * view.fit : viewDistance(camera, view.dist?.(radius) ?? radius);
     // The view's azimuth is in the car's frame: add the car's yaw (0 on this stage, kept for safety).
     sph.set(d, Math.PI / 2 - view.elev, view.theta + p.model.group.rotation.y);
     controls.minDistance = Math.min(d * 0.6, radius);
+    controls.maxPolarAngle = Math.max(MAX_POLAR, sph.phi + 0.02);
     setPose(p, toT, sph, fly);
     return;
   }
   sph.setFromVector3(offset.copy(camera.position).sub(controls.target));
   sph.set(homeDistance(camera), Math.PI / 2 - ELEVATION, placed ? sph.theta : START_THETA);
   controls.minDistance = Math.min(radius * 1.1, sph.radius);
+  controls.maxPolarAngle = MAX_POLAR;
   setPose(p, homeTarget, sph, fly);
   placed = true;
 }
@@ -413,6 +451,7 @@ function loop(p: Stage) {
     const twin = p.inset.holder.children[0];
     if (insetOn && twin && charm) {
       twin.rotation.copy(charm.rotation);
+      p.inset.bar.visible = !p.model.leans; // a two-wheeler has no rear-view mirror: just the charm
       // The scissor clears just this square to transparent (the DOM box shows through), then draws the charm.
       const { renderer } = p;
       renderer.setScissorTest(true);

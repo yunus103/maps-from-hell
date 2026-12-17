@@ -12,6 +12,7 @@ const MAX_ZOOM = 6;
 const FIND_ZOOM = 3;
 const STEP = 1.75; // +/− buttons and keys
 const FIT_PAD = 0.03; // preview: fraction of the canvas kept free around the map
+const COMPACT = matchMedia('(max-height: 500px), (max-width: 600px)'); // legend behind a toggle
 const FREE_GAP = 8; // big map: px between the map at 1× and the chrome around it
 const TAP_SLOP = 8; // px a tap may wander
 const DOUBLE_TAP_MS = 320;
@@ -137,7 +138,19 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
     }
 
     const bottom = el('div', 'pm-bottom', sheet);
-    const legend = el('div', 'pm-legend', bottom);
+    // Short / narrow screens: the legend folds behind a toggle (closed by default) so it never sits on the map.
+    const legWrap = el('div', 'pm-legwrap', bottom);
+    const legBtn = el('button', 'btn pm-legbtn', legWrap);
+    legBtn.type = 'button';
+    legBtn.setAttribute('aria-expanded', 'false');
+    el('span', 'pm-legq', legBtn, '?');
+    el('span', 'btn-label', legBtn, tx(PM.legend));
+    const legend = el('div', 'pm-legend', legWrap);
+    const setLegend = (show: boolean) => {
+      bottom.classList.toggle('leg-open', show);
+      legBtn.setAttribute('aria-expanded', String(show));
+    };
+    legBtn.onclick = () => setLegend(!bottom.classList.contains('leg-open'));
     const item = (cls: string, mark: string, text: string) => {
       const row = el('span', 'pm-leg', legend);
       el('i', cls, row, mark);
@@ -178,9 +191,20 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
     // into it; zoomed in, the map edges can be panned up to its edges, out from under the chrome.
     const free = { l: 0, t: 0, r: 0, b: 0 };
     function measureFree() {
-      // offset* ignore the sheet's open animation (a transform); the zoom column's transform is vertical only.
+      bottom.classList.toggle('compact', COMPACT.matches);
+      // The global sound / fullscreen buttons (touch.ts, above the screens layer) overlap the sheet's top-right:
+      // the top bar stops short of them and the zoom column starts below them. offset* ignore the sheet's open
+      // animation (a transform); the corner is not transformed.
+      const corner = document.querySelector<HTMLElement>('.corner')?.getBoundingClientRect();
+      const sheetX = sheet.offsetLeft + sheet.clientLeft, sheetY = sheet.offsetTop + sheet.clientTop;
+      const cornerB = corner && corner.width > 0 ? Math.max(0, corner.bottom - sheetY) : 0;
+      const cornerL = corner && corner.width > 0 ? Math.min(w, corner.left - sheetX) : w;
+      sheet.style.setProperty('--corner-room', `${Math.max(0, w - cornerL) + FREE_GAP}px`);
+      zoomCol.style.transform = 'none';
+      zoomCol.style.top = `${Math.max((h - zoomCol.offsetHeight) / 2, cornerB + FREE_GAP)}px`;
+
       free.l = FREE_GAP;
-      free.t = top.offsetTop + top.offsetHeight + FREE_GAP;
+      free.t = Math.max(top.offsetTop + top.offsetHeight, cornerB) + FREE_GAP;
       free.r = zoomCol.offsetLeft - FREE_GAP;
       free.b = bottom.offsetTop - FREE_GAP;
       if (free.r - free.l < 60 || free.b - free.t < 60) Object.assign(free, { l: 0, t: 0, r: w, b: h }); // degenerate
@@ -382,6 +406,7 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
         return;
       }
       lastTap = { ...p, t: now };
+      setLegend(false);
       const id = hitAt(p.x, p.y);
       if (id) openCard(id);
       else closeCard();

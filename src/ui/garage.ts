@@ -334,6 +334,7 @@ export function createGarage(root: HTMLElement) {
     d.badge.hidden = cat === 'dealer' || sel === equippedId(cat);
     d.badge.textContent = tx(G.try_on);
     d.hint.textContent = tx(G.drag);
+    d.hint.hidden = cat !== 'dealer' && cat !== 'paint'; // over the car in the close-ups
     d.insetCap.textContent = tx(G.inside);
   }
 

@@ -10,6 +10,7 @@ export const PM = {
   spots: { en: 'Spots found: {n}/{total}', tr: 'Keşfedilen yer: {n}/{total}' },
   unknown_name: { en: '???', tr: '???' },
   unknown_line: { en: "You've never been past here.", tr: 'Buradan hiç geçmedin.' },
+  legend: { en: 'Legend', tr: 'Lejant' },
   leg_unknown: { en: 'Unknown spot', tr: 'Bilinmeyen yer' },
   leg_mechanic: { en: 'Mechanic', tr: 'Tamirci' },
   leg_garage: { en: 'Garage', tr: 'Garaj' },

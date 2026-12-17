@@ -59,6 +59,12 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   pad.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
   const corner = el('div', 'corner', ui);
   const releases: (() => void)[] = [];
+  // Per-pointer lifts: a finger that ends anywhere (off the button, captured or not) lets go of what it held.
+  const lifts: ((id: number) => void)[] = [];
+  const lift = (e: PointerEvent) => lifts.forEach((f) => f(e.pointerId));
+  addEventListener('pointerup', lift, true);
+  addEventListener('pointercancel', lift, true);
+  let shown: boolean | null = null;
   const labelled: [HTMLElement, L10n][] = [];
   const label = (e: HTMLElement, text: L10n) => {
     labelled.push([e, text]);
@@ -104,6 +110,7 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
     };
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (!shown) return; // hidden (paused, menus): a press must not arm a pedal for the next drive
       try {
         b.setPointerCapture(e.pointerId);
       } catch {
@@ -122,6 +129,9 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
     releases.push(() => {
       ids.clear();
       sync();
+    });
+    lifts.push((id) => {
+      if (ids.delete(id)) sync();
     });
   }
 
@@ -176,6 +186,7 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   };
   steer.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (!shown) return;
     try {
       steer.setPointerCapture(e.pointerId);
     } catch {
@@ -196,6 +207,9 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   releases.push(() => {
     presses.clear();
     syncSteer();
+  });
+  lifts.push((id) => {
+    if (presses.delete(id)) syncSteer();
   });
 
   // Right thumb, in an arc around where it rests: gas on the edge, brake inside it, handbrake up the arc, horn on top.
@@ -231,7 +245,6 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', releaseAll);
 
-  let shown: boolean | null = null;
   // Called every frame with "simulating"; html.is-driving gates the rotate card and the driving corner.
   function setVisible(v: boolean) {
     if (v === shown) return;
@@ -239,8 +252,9 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
     pad.classList.toggle('show', v);
     corner.classList.toggle('drive', v);
     root.classList.toggle('is-driving', v);
+    // Both ways: nothing held before a pause or a menu carries into the next drive.
+    releaseAll();
     if (v) zone = null;
-    else releaseAll();
   }
 
   const rotate = el('div', 'rotate', ui);

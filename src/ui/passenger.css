@@ -40,7 +40,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pcard-tag {
-  font-size: 0.72em; line-height: 1.15; opacity: 0.75; font-style: italic;
+  font-size: max(9px, 0.72em); line-height: 1.15; opacity: 0.75; font-style: italic;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 
@@ -54,7 +54,7 @@
   background: linear-gradient(90deg, var(--red), var(--gold) 45%, var(--teal));
   background-size: 12em 100%; transition: width 0.25s;
 }
-.pcard-tip { font-weight: 900; font-size: 1.05em; min-width: 2.6em; text-align: right; opacity: 0.6; }
+.pcard-tip { font-weight: 900; font-size: max(10px, 1.05em); min-width: 2.6em; text-align: right; opacity: 0.6; }
 .pcard-tip.up { color: var(--green); opacity: 1; }
 .pcard-tip.down { color: var(--red); opacity: 1; }
 
@@ -102,10 +102,10 @@
   .pcard-bubble { height: 2.5em; margin-top: 0.45em; }
   .pcard-want { width: 2em; height: 2em; }
   .pcard-want-fb { font-size: 1.7em; }
-  .pcard-wait { font-size: 0.75em; right: calc(var(--inset-r) + 13.7em); top: calc(var(--inset-t) + 52px); }
+  .pcard-wait { font-size: 0.9em; right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
 }
 /* short landscape: the phone becomes a 126 px flat card */
 @media (max-height: 360px) {
   .pcard { right: calc(var(--inset-r) + 14.9em); }
-  .pcard-wait { right: calc(var(--inset-r) + 17.9em); }
+  .pcard-wait { right: calc(var(--inset-r) + 14.9em); }
 }

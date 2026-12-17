@@ -1,7 +1,8 @@
 /* city picker, rank panel, board tag */
 .city-pick { color: var(--cream); }
 .city-pick .scr-title { text-align: center; }
-.city-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2em; }
+/* one row where three fit (a card's blurb would otherwise set its width and push the third down) */
+.city-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14em, 100%), 1fr)); gap: 1.2em; width: min(62em, 100%); }
 .city-card {
   position: relative; display: flex; flex-direction: column; gap: 0.3em; min-width: min(12em, 100%); max-width: 100%; padding: 1.2em 1.4em;
   font: inherit; text-align: left; color: var(--ink);
@@ -16,7 +17,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .city-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; }
 
 .board-tag {
-  display: inline-block; margin: 0.4em 0 0; padding: 0.15em 0.7em; font-size: 0.85em; font-weight: 800;
+  display: inline-block; margin: 0.4em 0 0; padding: 0.15em 0.7em; font-size: max(9px, 0.85em); font-weight: 800;
   color: var(--ink); background: var(--gold); border: 0.13em solid var(--ink); border-radius: 99px;
 }
 .rank-line { margin: 0; font-weight: 800; color: var(--cream); }
@@ -47,7 +48,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 
 /* upright phones: the city cards stack full width */
 @media (orientation: portrait) and (max-width: 640px) {
-  .city-cards { flex-direction: column; align-items: stretch; width: min(26em, 100%); }
+  .city-cards { width: min(26em, 100%); }
 }
 @media (max-height: 500px) {
   .city-pick { gap: 0.7em; }

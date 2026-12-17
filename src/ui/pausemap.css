@@ -68,6 +68,7 @@ html.is-touch .pm .pm-kbd { display: none; }
 .pm-count { font-size: max(0.8em, 10px); opacity: 0.85; }
 
 .pm-zoom {
+  /* top set by pauseMap.ts: centred, but never under the global corner buttons */
   position: absolute; right: 0.7em; top: 50%; transform: translateY(-50%);
   display: flex; flex-direction: column; gap: 0.5em;
 }
@@ -88,6 +89,18 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
   font-size: max(0.85em, 11px); color: var(--cream);
   background: rgba(38, 34, 31, 0.8); border: 0.14em solid var(--ink); border-radius: 0.8em;
 }
+.pm-legwrap { position: relative; min-width: 0; display: flex; align-items: flex-end; }
+.pm-legbtn { display: none; }
+.pm-bottom.compact .pm-legbtn { display: inline-flex; pointer-events: auto; gap: 0.45em; padding: 0.4em 0.8em 0.45em 0.6em; }
+.pm-legq {
+  display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; font-size: 0.9em; line-height: 1;
+  color: var(--cream); background: var(--ink); border-radius: 50%;
+}
+.pm-bottom.compact .pm-legend {
+  display: none; position: absolute; left: 0; bottom: calc(100% + 0.4em);
+  width: max-content; max-width: min(26em, calc(100vw - 4em));
+}
+.pm-bottom.compact.leg-open .pm-legend { display: flex; }
 .pm-leg { display: inline-flex; align-items: center; white-space: nowrap; }
 .pm-leg i { font-style: normal; font-weight: 900; margin-right: 0.35em; }
 .pm-legend .leg-you { color: var(--paper); }
