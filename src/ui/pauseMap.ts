@@ -1,4 +1,4 @@
-import './nav.css';
+import './pausemap.css';
 import type { NavMapInfo, NavView, RoadGraph } from '../game/types';
 import { tx } from '../game/lang';
 import { S } from './strings';

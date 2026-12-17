@@ -59,6 +59,7 @@ import { bootDone, bootProgress } from './ui/boot';
 import { createCutscenePlayer } from './ui/cutscene';
 import { createDoorFigure } from './fx/doorFigure';
 import { installS6Debug } from './debug';
+import './ui/safeDebug';
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.

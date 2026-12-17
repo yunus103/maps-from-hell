@@ -24,12 +24,30 @@
   z-index: 10;
   font-family: var(--font);
   font-weight: 700;
-  font-size: clamp(13px, 1.5vh, 24px);
-  font-size: clamp(13px, 1.5dvh, 24px); /* dvh: phone browser bars don't count */
+  /* Height-led, but a narrow screen also caps it (a phone's 1.5vh would hit the floor and blow the UI up 2×).
+     dvh: phone browser bars don't count. 1.5dvh ≈ 16px at 1080p, ≈ 22px at 1440p; phones land on the 10px floor. */
+  font-size: clamp(10px, min(1.5vh, 1.1vw), 24px);
+  font-size: clamp(10px, min(1.5dvh, 1.1dvw), 24px);
+
+  /* Safe areas (notch, home bar) and the insets that keep UI off the edges. An inset is the larger of the safe area
+     and the gutter, never their sum: a notched phone would otherwise lose the gutter twice. ?notch (safeDebug.ts)
+     overrides --safe-* to fake an iPhone on desktop. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --gutter: clamp(8px, 1.2em, 28px);
+  --inset-t: max(var(--safe-t), var(--gutter));
+  --inset-r: max(var(--safe-r), var(--gutter));
+  --inset-b: max(var(--safe-b), var(--gutter));
+  --inset-l: max(var(--safe-l), var(--gutter));
   color: var(--ink);
   user-select: none;
   -webkit-user-select: none;
 }
+/* ?notch: an iPhone 15's safe areas (landscape: notch side + home bar; portrait: notch + home bar) */
+html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21px; }
+@media (orientation: portrait) { html.notch-sim #ui { --safe-l: 0px; --safe-r: 0px; --safe-t: 59px; --safe-b: 34px; } }
 #ui *, #ui *::before, #ui *::after { box-sizing: border-box; }
 #ui .num { font-variant-numeric: tabular-nums; }
 :where(#ui) img { display: block; }
@@ -730,7 +748,7 @@
 /* buttons and menus: taps stay instant and never double-tap zoom */
 #ui button, #ui .btn { touch-action: manipulation; }
 /* --tb: base touch button size; also sizes the gap the subtitles keep between the two thumb clusters */
-#ui { --tb: clamp(64px, 20vh, 96px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
+#ui { --tb: clamp(64px, 20vh, 96px); }
 .screen { touch-action: pan-y; } /* fallback scroll for menus taller than the screen */
 
 .touch { position: absolute; inset: 0; display: none; }
