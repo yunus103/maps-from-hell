@@ -53,6 +53,33 @@ def _lerp(x, pts):
     return pts[-1][1]
 
 
+def fillet(prev, corner, nxt, r, n=4):
+    """Round a street bend: the arc of radius r tangent to prev -> corner and corner -> nxt. Returns the arc's via
+    points (first tangent point included) and its end tangent point, where the node goes. Used where two streets
+    met at a sharp two-street node: citygen closes the outside of such a node with a straight chord, which cut the
+    carriageway, and the block behind it (garden wall, buildings) stood in the road and in the pedestrians' path."""
+    ux, uy = corner[0] - prev[0], corner[1] - prev[1]
+    vx, vy = nxt[0] - corner[0], nxt[1] - corner[1]
+    lu, lv = math.hypot(ux, uy), math.hypot(vx, vy)
+    ux, uy, vx, vy = ux / lu, uy / lu, vx / lv, vy / lv
+    turn = math.acos(max(-1.0, min(1.0, ux * vx + uy * vy)))
+    t = r * math.tan(turn / 2)
+    s = 1 if ux * vy - uy * vx > 0 else -1   # left turn: centre on the left
+    t1 = (corner[0] - ux * t, corner[1] - uy * t)
+    t2 = (corner[0] + vx * t, corner[1] + vy * t)
+    c = (t1[0] - uy * s * r, t1[1] + ux * s * r)
+    a0 = math.atan2(t1[1] - c[1], t1[0] - c[0])
+    arc = [(round(c[0] + r * math.cos(a0 + s * turn * k / n), 2), round(c[1] + r * math.sin(a0 + s * turn * k / n), 2))
+           for k in range(n)]
+    return arc, (round(t2[0], 2), round(t2[1], 2))
+
+
+def toward(p, q, d):
+    """The point d metres from p towards q."""
+    k = d / math.hypot(q[0] - p[0], q[1] - p[1])
+    return round(p[0] + (q[0] - p[0]) * k, 2), round(p[1] + (q[1] - p[1]) * k, 2)
+
+
 SHORE_Y = [(-480, -330), (-400, -280), (-361, -207), (-292, -138), (-219, -97), (-188, -53), (-81, -14), (-9, 11),
            (57, 28), (148, 49), (262, 80), (480, 140)]
 
@@ -111,6 +138,25 @@ XY = {
     "AS1": (362, 135), "AS2": (364, 166), "AS4": (356, 240), "EM": (325, 167), "HV": (290, 190), "EK": (328, 199),
     "EK2": (328, 226), "NF": (287, 228),
 }
+# Sharp two-street bends, filleted (fillet()). The arc goes in one street and the node on the other's straight run,
+# a few metres clear of the arc where there is room: a junction disc that still holds part of the curve closes it
+# with a chord again. X1 (Leşger -> Köyiçi Meydan Sk): arc in Leşger, node 2.5 m up Köyiçi Meydan (the grocer's
+# place needs the rest). I4 (Ihlamurdere Cd -> Yaverağa Sk) and SR (Saray Cd -> SE5): arc in the arriving street,
+# node 4 m along the leaving one. MA (Mehmet Ali Bey Sk -> Saray Cd), SK (Sadıkoğlu -> Sinanpaşa Kuyu) and AS4 (Asariye
+# Cd -> Şerefli Veli Sk): the leaving street bends again soon after, so the arc is in it and the node 6 m back on the
+# arriving street's straight run.
+_arc, _t2 = fillet(XY["X3"], XY["X1"], XY["K2"], 7.0)
+ARC_X1, XY["X1"] = _arc + [_t2], toward(_t2, XY["K2"], 2.5)
+_arc, _t2 = fillet(XY["I3"], XY["I4"], (-12, 258), 8.0)
+ARC_I4, XY["I4"] = _arc + [_t2], toward(_t2, (-12, 258), 4.0)
+_arc, _t2 = fillet((178, 238), XY["MA"], (212, 230), 8.0)
+ARC_MA, XY["MA"] = _arc + [_t2], toward(_arc[0], (178, 238), 6.0)
+_arc, _t2 = fillet((230, 120), XY["SK"], (256, 98), 8.0)
+ARC_SK, XY["SK"] = _arc + [_t2], toward(_arc[0], (230, 120), 6.0)
+_arc, _t2 = fillet((212, 230), XY["SR"], XY["SE5"], 8.0)
+ARC_SR, XY["SR"] = _arc + [_t2], toward(_t2, XY["SE5"], 4.0)
+_arc, _t2 = fillet((365, 203), XY["AS4"], (342, 230), 8.0)
+ARC_AS4, XY["AS4"] = _arc + [_t2], toward(_arc[0], (365, 203), 6.0)
 Z = {  # name: z override (rounded terrain otherwise); fixed for the grade fit
     "B1": 0.0, "B2": 1.75, "B4": 5.5, "B5": 7.25,  # Barbaros: an even <= 8 % climb between its wide junctions
 }
@@ -197,7 +243,7 @@ EDGES = [
     ("O3", "I1", "street", nm("Ihlamurdere Caddesi")),
     ("I1", "I2", "street", nm("Ihlamurdere Caddesi", via=[(-28, 160)])),
     ("I2", "I3", "street", nm("Ihlamurdere Caddesi", via=[(-37, 200)])),
-    ("I3", "I4", "street", nm("Ihlamurdere Caddesi")),
+    ("I3", "I4", "street", nm("Ihlamurdere Caddesi", via=ARC_I4)),
     ("I4", "UZ", "alley", nm("Yaverağa Sokağı", via=[(-12, 258)])),
     # çarşı
     ("KM", "O2", "street", nm("Ortabahçe Caddesi", via=[(42, 46)])),
@@ -209,7 +255,7 @@ EDGES = [
     ("HF", "B2", "street", nm("Hasfırın Caddesi", via=[(122, 99)])),
     ("O2", "K1", "alley", nm("Şehit Asım Caddesi")),  # balık pazarı
     ("X1", "K2", "alley", nm("Köyiçi Meydan Sokağı", oneWay=True)),
-    ("X3", "X1", "alley", nm("Leşger Sokağı", oneWay=True)),
+    ("X3", "X1", "alley", nm("Leşger Sokağı", oneWay=True, via=ARC_X1)),
     ("X3", "K3", "alley", nm("Kazan Sokağı")),
     ("X2", "X3", "alley", {}),
     ("C7", "X2", "alley", {"oneWay": True}),
@@ -243,10 +289,10 @@ EDGES = [
     ("B4", "MZ", "street", nm("Mazharpaşa Sokağı")),
     ("MZ", "SE3", "street", nm("Mazharpaşa Sokağı")),
     ("B5", "MA", "street", nm("Mehmet Ali Bey Sokağı", via=[(178, 238)])),
-    ("MA", "SR", "street", nm("Saray Caddesi", via=[(212, 230)])),
+    ("MA", "SR", "street", nm("Saray Caddesi", via=ARC_MA + [(212, 230)] + ARC_SR)),
     ("SR", "SE5", "street", {}),
     ("SE2", "SK", "street", nm("Sadıkoğlu Sokağı", via=[(230, 120)])),
-    ("SK", "C9", "street", nm("Sinanpaşa Kuyu Sokağı", via=[(256, 98)])),
+    ("SK", "C9", "street", nm("Sinanpaşa Kuyu Sokağı", via=ARC_SK + [(256, 98)])),
     # Yıldız
     ("SE3", "AS1", "street", nm("Çitlenbik Sokağı", via=[(282, 133)])),
     ("C10", "AS1", "street", nm("Asariye Caddesi")),
@@ -261,7 +307,7 @@ EDGES = [
     ("EK2", "NF", "alley", nm("Döngel Sokağı")),
     ("HV", "NF", "street", nm("Şair Naifi Sokağı")),
     ("NF", "SE5", "street", nm("Şair Naifi Sokağı")),
-    ("AS4", "EK2", "street", nm("Şerefli Veli Sokağı", via=[(342, 230)])),
+    ("AS4", "EK2", "street", nm("Şerefli Veli Sokağı", via=ARC_AS4 + [(342, 230)])),
 ]
 
 # Trap candidates: (a, b, t, (kind0, kind1), ftue). kinds[0] is used by the FTUE layout.
@@ -330,7 +376,7 @@ PLACES = [
     ("C8", "C9", 0.62, 1, "shop", "lahmacun", "Lahmacun Palace", "Lahmacun Sarayı"),  # Çırağan Cd
     ("HF", "B2", 0.55, 1, "shop", "bakery", "Hasfirin Bakery", "Hasfırın Fırını"),
     ("SE4", "SE5", 0.62, 1, "shop", "bakery", "Hill Bakery", "Tepe Fırını", T),  # top of Serencebey
-    ("X1", "K2", 0.6, 1, "shop", "grocer", "Greengrocer Hasan", "Manav Hasan"),
+    ("X1", "K2", 0.48, 1, "shop", "grocer", "Greengrocer Hasan", "Manav Hasan"),
     ("I2", "SA2", 0.62, 1, "shop", "grocer", "Bakkal Remzi", "Bakkal Remzi", T),  # Altıntaş
     ("C5", "IS", 0.62, 1, "shop", "icecream", "Ali's Ice Cream", "Dondurmacı Ali"),  # iskele square
     ("B2", "B4", 0.62, -1, "shop", "pharmacy", "Night Pharmacy", "Nöbetçi Eczane"),  # Barbaros

@@ -991,7 +991,7 @@ def road_works():
         ns["lmc"].append((rect(cs, n, 1.4, 0.15), zz - 0.5, zz + 2.9))
         # beyond the barrier: a sand heap and pallets of kerbstones
         hc = at(tb + 6.0, -2.0)
-        lumpy(g, (hc[0], hc[1], ground(hc)), 3.0, 2.4, 1.4, 10, 5, "hill", 0.18, hash(name) % 97, z_floor=ground(hc))
+        lumpy(g, (hc[0], hc[1], ground(hc)), 3.0, 2.4, 1.4, 10, 5, "hill", 0.18, sum(map(ord, name)) % 97, z_floor=ground(hc))
         for j in range(2):
             pc = at(tb + 5.0, 3.0 + j * 1.6)
             zz = ground(pc)

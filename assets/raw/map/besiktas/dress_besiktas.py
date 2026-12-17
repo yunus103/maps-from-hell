@@ -137,10 +137,26 @@ def road_clear(self):
     man = json.load(open(os.path.join(os.path.dirname(PL.__file__), "..", "kit", "kit_manifest.json")))["modules"]
     rad = {k: max(abs(v) for v in (m["bbox"][0], m["bbox"][1], m["bbox"][3], m["bbox"][4])) for k, m in man.items()}
     cl = self._cl_grid()
+
+    def on_road(loc):
+        """Base inside a carriageway at its level (a lamp or bin left on the inside of a tight bend), medians aside."""
+        for _, eid in cl.near(loc[:2], 20.0):
+            e = self.city.edges[eid]
+            for s_ in e.samples(0, e.L, 1.0):
+                p = e.pos(s_)
+                d = math.hypot(p[0] - loc[0], p[1] - loc[1])
+                if e.median / 2 + 0.3 < d < e.h - 0.3 and abs(loc[2] - e.z(s_)) < 0.6:
+                    return True
+        return False
+
     keep, n = [], 0
     for rec in self.inst:
         nm, loc = rec[0], rec[1]
         if "tree" in nm.lower() and in_sightline(loc[:2]):
+            n += 1
+            continue
+        bb = man.get(nm, {}).get("bbox")
+        if rec[6] is None and bb and (bb[5] - bb[2]) * rec[3][2] > 0.3 and on_road(loc):
             n += 1
             continue
         if rec[6] is None and (any(w in nm.lower() for w in SOLID_LOOSE) or man.get(nm, {}).get("cat", "").endswith("_prop")):
