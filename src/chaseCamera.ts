@@ -105,7 +105,7 @@ const CUT_TEST = `if ( uCutOn > 0.5 ) {
 // Adds the see-through cone to a built-in lit/unlit material, keeping any shader tweak it already has.
 export function addCameraCutout(m: THREE.Material) {
   const prev = m.onBeforeCompile;
-  const key = `${prev.toString()}|camcut`;
+  const key = `${m.customProgramCacheKey()}|${prev.toString()}|camcut`; // keep the previous key: two hazes share one onBeforeCompile text
   m.onBeforeCompile = (shader, renderer) => {
     prev.call(m, shader, renderer);
     Object.assign(shader.uniforms, cutUniforms);
