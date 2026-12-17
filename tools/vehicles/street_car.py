@@ -174,6 +174,39 @@ def taxi_sign(body):
     return sign
 
 
+def save_editable(path):
+    # The game's shader interprets alpha as a paint mask. Mirror that in Blender
+    # after the glTF export so the editable files open with opaque stock paint.
+    mat = bpy.data.materials["paint"]
+    nt = mat.node_tree
+    bsdf = nt.nodes.get("Principled BSDF")
+    tex = bsdf.inputs["Base Color"].links[0].from_node
+    nt.links.remove(bsdf.inputs["Alpha"].links[0])
+    bsdf.inputs["Alpha"].default_value = 1
+    tex.location = (-960, 300)
+    scale = nt.nodes.new("ShaderNodeMapRange")
+    scale.location = (-640, 0)
+    scale.inputs["From Min"].default_value = .125
+    nt.links.new(tex.outputs["Alpha"], scale.inputs["Value"])
+    tint = nt.nodes.new("ShaderNodeMixRGB")
+    tint.location = (-420, 300)
+    tint.blend_type = "MULTIPLY"
+    tint.label = "Body paint"
+    c = kit.STOCK[vid]
+    tint.inputs[2].default_value = [(((c >> k & 255) / 255 + .055) / 1.055) ** 2.4 for k in (16, 8, 0)] + [1]
+    nt.links.new(scale.outputs[0], tint.inputs[0])
+    nt.links.new(tex.outputs["Color"], tint.inputs[1])
+    nt.links.new(tint.outputs[0], bsdf.inputs["Base Color"])
+    if "wheel" in bpy.data.materials:
+        rubber = bpy.data.materials["wheel"]
+        rubber.use_nodes = True
+        nodes = rubber.node_tree
+        col = nodes.nodes.new("ShaderNodeVertexColor")
+        col.layer_name = "Col"
+        nodes.links.new(col.outputs["Color"], nodes.nodes.get("Principled BSDF").inputs["Base Color"])
+    bpy.ops.wm.save_as_mainfile(filepath=str(path))
+
+
 def main():
     body = kit.import_body()
     img = kit.base_image(body)
@@ -215,7 +248,6 @@ def main():
     for obj in [body] + wheels + extras:
         if obj.type == "MESH":
             obj.data.validate()
-    bpy.ops.wm.save_as_mainfile(filepath=str(out / (vid + ".blend")))
     path = out / (vid + ".glb")
     kit.export([body] + wheels + sockets + extras, str(path))
     # Linking alpha is how Blender includes the fourth channel in the WebP.
@@ -229,6 +261,8 @@ def main():
     meta += b" " * (-len(meta) % 4)
     path.write_bytes(data[:8] + struct.pack("<II", len(data) + len(meta) - size, len(meta))
                      + b"JSON" + meta + data[20+size:])
+    save_editable(out / (vid + ".blend"))
 
 
-main()
+if __name__ == "__main__":
+    main()
