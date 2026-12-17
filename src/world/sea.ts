@@ -153,7 +153,11 @@ export function createSea(opts: SeaOptions): Sea {
         base *= 0.92 + 0.5 * (sl.x * 0.8 + sl.y * 0.6);
 
         float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
-        vec3 col = mix(base, skyCol, clamp(fres * 0.9 + 0.08, 0.0, 1.0));
+        // Preserve turquoise at the shallow viewing angle of the chase camera.
+        // Broken crest strokes follow the same wave field as the sun glitter.
+        vec3 col = mix(base, skyCol, .06 + fres * .39);
+        float crest = smoothstep(.034, .066, dot(sl, vec2(.87, .49)));
+        col += vec3(.13, .21, .22) * crest * glitter * (1. - smoothstep(70., 290., dist));
 
         vec3 R = reflect(-V, N);
         float s = max(dot(R, sunDir), 0.0);

@@ -30,3 +30,12 @@ After reviewing the staged GLBs, update public/map/kit.glb and public/models/veh
 - Kit 9,091,696 → 8,969,660 bytes. Fleet 608,725 → 474,345 triangles. Combined GLBs of all eight vehicles 6,922,688 → 7,535,012 bytes. One fewer 2048² RGBA texture per model saves about 21.3 MiB if fully resident with mipmaps. Download size and GPU residency are different budgets.
 - A production build still reports large JS chunks. The optional sfx/kadin_surucu.mp3 is absent. The existing NPC fallback remains active.
 - Before shipping, profile sustained drives on actual Android and iOS devices, including garage switching, memory pressure and traffic at night. Review thresholds with frame-time traces.
+
+## Street geometry pass (after 65bff68)
+
+The kit export above now runs street_detail.py on the shared Beşiktaş and Karaköy modules. Keep using the untouched kit.blend as input. To also produce an editable copy with packed textures, choose a fresh output path and append --editable after the GLB filename. The copy uses the same stem with a .blend extension. Reusing the finished copy as input would duplicate details.
+
+- Entrance canopies, lanterns, bay cladding, cornices, side windows, planter boxes, vines, shop awnings and produce displays use the existing material slots. The atlas adds staggered stone courses, paving and tinted window highlights. Water keeps more of its base colour at shallow angles and picks up broken daylight highlights.
+- All 877 module names retained. Triangle counts changed on 160 ground floors, 288 facades, 16 corners, 25 shops, four bays and one tree. No road graph, collision, vehicle or UI edits in this pass.
+- Kit size increased from 8,969,660 to 10,430,908 bytes. Counting each module once gives 826,628 to 975,143 triangles. Visible instance counts vary by street and camera.
+- Compared 12 fixed views against the previous pass with ambient agents disabled. Checked six low-profile views in desktop Chrome at 844 × 390 CSS pixels and DPR 2. Real device performance and clipping across all possible module placements remain unverified.

@@ -189,7 +189,7 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
       shallow: scaled(SEA_DAY.shallow, dim),
       deep: scaled(SEA_DAY.deep, dim),
       horizon: p.skyHorizon,
-      sky: c1.setHex(p.skyTop).lerp(c2.setHex(p.skyHorizon), 0.5).getHex(),
+      sky: c1.setHex(p.skyTop).lerp(c2.setHex(p.skyHorizon), 0.24).getHex(),
       sun: p.sunColor,
       glitter: Math.min(p.sunIntensity / 2.5, 1) * (1 - night),
     });

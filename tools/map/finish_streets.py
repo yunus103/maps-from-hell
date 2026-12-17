@@ -13,6 +13,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "assets/raw/map/kit"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from street_detail import dress
 import kit_lib
 from kit_modules import balcony, cumba, GF, FH
 
@@ -70,6 +72,7 @@ changed = {
 }
 # Use a clean scene, so none of the kit's preview instances get exported.
 scene = bpy.data.scenes.new("Street export")
+preview = bpy.context.window.scene
 bpy.context.window.scene = scene
 for name in names:
     ob = bpy.data.collections[name].objects[0]
@@ -77,6 +80,7 @@ for name in names:
         ob.data = kit_lib.to_mesh(changed[name], name)
     if name.startswith(("K_facade_", "K_ground_", "K_corner_")):
         contact(ob.data)
+    dress(ob, name)
     scene.collection.objects.link(ob)
 bpy.context.view_layer.update()
 bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", use_active_scene=True,
@@ -85,6 +89,13 @@ bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", use_active_
     export_draco_position_quantization=14, export_draco_normal_quantization=10,
     export_draco_texcoord_quantization=12, export_draco_color_quantization=8)
 result = read_glb(target)
-scratch.cleanup()
 assert sorted(n["name"] for n in result["nodes"]) == names
 print("Verified", len(names), "modules")
+if "--editable" in sys.argv:
+    # Restore the kit's authored lineup scenes. The export-only scene would
+    # show all 877 modules stacked at their local origins.
+    bpy.context.window.scene = preview
+    bpy.data.scenes.remove(scene)
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=str(target.with_suffix(".blend")))
+scratch.cleanup()

@@ -94,7 +94,11 @@ def grad_cell(c, kind, rng):
     if kind == "glass":
         bot, top = c * 0.65, c * 0.45 + np.array([0.86, 0.94, 0.98]) * 0.55
         k = smooth(0.0, 1.0, t)[..., None] ** 1.4
-        return np.clip(np.broadcast_to(bot * (1 - k) + top * k, (CH, CW, 3)), 0, 1)
+        # Painted reflections of a staggered roofline below a band of bright sky.
+        horizon = .48 + .035*np.sin(s*16) + .06*(s>.54)
+        reflection = smooth(horizon-.015,horizon+.018,t) * .11
+        glint = .085 * (1-smooth(.015,.055,abs(t-.72-.32*(s-.5))))
+        return np.clip(bot * (1-k) + top*k + (reflection+glint)[...,None],0,1)
     st = {"wall": 1.0, "soft": 0.5, "flat": 0.15, "louver": 0.5}[kind]
     # painterly wall gradient: darker and warmer at the base, sun-bleached and lighter toward the top
     bot = c * (1 - st * np.array([0.21, 0.26, 0.28]))
@@ -114,61 +118,48 @@ def grad_cell(c, kind, rng):
     return np.clip(out, 0, 1)
 
 
-def tile_cobble(rng, N=512, n=15, jit=0.24, cols=(0xdccab4, 0xd2c2bc, 0xe0cfb8, 0xcfbfbb, 0xd8c4a8, 0xe4d6c6, 0xcdbcae),
-                mortar=0xa49088):
-    # Rounded setts: jittered grid Voronoi, each pixel only tests the 3x3 neighbouring cells (seamless wrap).
-    ij = np.stack(np.meshgrid(np.arange(n), np.arange(n), indexing="ij"), -1).astype(float)  # [i, j, (x, y)]
-    off = rng.uniform(-jit, jit, (n, n, 2))
-    pts = (ij + 0.5 + off) / n
-    px = (np.arange(N) + 0.5) / N
-    X, Y = np.meshgrid(px, px, indexing="xy")
-    ci, cj = (X * n).astype(int), (Y * n).astype(int)
-    ds, ids = [], []
-    for di in (-1, 0, 1):
-        for dj in (-1, 0, 1):
-            ii, jj = (ci + di) % n, (cj + dj) % n
-            p = pts[ii, jj]
-            dx = (X - p[..., 0] + 0.5) % 1 - 0.5
-            dy = (Y - p[..., 1] + 0.5) % 1 - 0.5
-            ds.append(np.sqrt(dx * dx + dy * dy) * n)
-            ids.append(ii * n + jj)
-    ds, ids = np.stack(ds, -1), np.stack(ids, -1)
-    order = np.argsort(ds, -1)
-    f1 = np.take_along_axis(ds, order[..., :1], -1)[..., 0]
-    f2 = np.take_along_axis(ds, order[..., 1:2], -1)[..., 0]
-    idx = np.take_along_axis(ids, order[..., :1], -1)[..., 0]
-    edge = f2 - f1
-    stone = smooth(0.07, 0.2, edge) * (1 - smooth(0.5, 0.66, f1))   # round the corners off
-    dome = 0.9 + 0.12 * (1 - smooth(0.0, 0.75, f1)) ** 0.8
-    pal = np.array([hex3(c) for c in cols])
-    sc = pal[rng.integers(0, len(cols), n * n)] * rng.uniform(0.95, 1.04, (n * n, 1))
-    img = sc[idx] * dome[..., None]
-    img *= (1 + 0.03 * pnoise(N, 50, rng))[..., None]
-    mo = hex3(mortar) * (1 + 0.05 * pnoise(N, 30, rng))[..., None]
-    return img * stone[..., None] + mo * (1 - stone[..., None])
+def masonry(N, nx, ny, colors, mortar, seed, wear):
+    # Running bond with a periodic stagger, hand-cut corners and a light-catching bevel.
+    # Separate streams keep tree cards and shop textures stable as the paving evolves.
+    rng = np.random.default_rng(seed)
+    y, x = (np.indices((N, N)) + .5) / N
+    grain = pnoise(N, 1.25, rng)
+    wave = pnoise(N, 7, rng)
+    v = y * ny + wear * (.085 * wave + .044 * grain)
+    row = np.floor(v).astype(int) % ny
+    u = x * nx + .5 * (row % 2) + rng.uniform(-.11,.11,ny)[row] + wear * .075 * pnoise(N, 4, rng)
+    col = np.floor(u).astype(int) % nx
+    dx, dy = (u % 1 - .5) * ny / nx, v % 1 - .5
+    bevel = .048 + wear * .055
+    ax = abs(dx) - (.5 * ny / nx - bevel)
+    ay = abs(dy) - (.5 - bevel)
+    d = bevel - np.hypot(np.maximum(ax,0), np.maximum(ay,0)) - np.minimum(np.maximum(ax,ay),0)
+    d += wear * (.019*grain + .014*wave)
+    mask = smooth(.018,.074,d)
+    light = np.where(ax > ay,-np.sign(dx)*.63,np.sign(dy))
+    relief = .965 + (.19*light-.09)*(1-smooth(.04,.165,d)) + .04*smooth(.1,.34,d)
+    shade = relief + .052*wave + .027*grain + .06*pnoise(N, 34, rng)
+    stones = np.array([hex3(c) for c in colors])[rng.integers(len(colors),size=(ny,nx))]
+    base = stones[row,col] * shade[...,None]
+    joints = hex3(mortar) * (.88 + .13*grain + .11*wave)[...,None]
+    return joints + (base-joints)*mask[...,None]
+
+
+def tile_cobble(rng, N=512, n=15):
+    # Preserve the pre-existing random sequence of unrelated atlas cells.
+    rng.uniform(size=(n,n,2))
+    rng.integers(7 if N == 512 else 4,size=n*n)
+    rng.uniform(size=(n*n,1))
+    rng.standard_normal((2,N,N))
+    return masonry(N, 10 if N==512 else 5, 14 if N==512 else 8,
+                   (0xb6a599,0xc2b2a5,0xafa19e,0xafa6a0,0xc7b49b,0xd0bcaa,0xb7a891),
+                   0x83756d, N+47, 1.).transpose(1,0,2)
 
 
 def tile_paver(rng, N=256):
-    img = np.zeros((N, N, 3))
-    base = hex3(0xd6b4a0)
-    y = np.arange(N)
-    for r in range(8):
-        off = 32 if r % 2 else 0
-        for cidx in range(5):
-            col = base * rng.uniform(0.88, 1.06) * np.array([1, rng.uniform(0.94, 1.04), rng.uniform(0.93, 1.05)])
-            x0 = cidx * 64 - off
-            xs = np.arange(x0, x0 + 64) % N
-            img[r * 32:(r + 1) * 32][:, xs] = col
-    m = np.zeros((N, N), bool)
-    m[(y % 32) < 2, :] = True
-    for r in range(8):
-        off = 32 if r % 2 else 0
-        for cidx in range(5):
-            x = (cidx * 64 - off) % N
-            m[r * 32:(r + 1) * 32, x:x + 2] = True
-    img[m] = hex3(0xe2d4c4)
-    img *= (1 + 0.06 * pnoise(N, 30, rng))[..., None]
-    return img
+    rng.uniform(size=8*5*3)
+    rng.standard_normal((N,N))
+    return masonry(N,4,6,(0xe4c8ad,0xd4bda4,0xd8baa1,0xebd1b6,0xe2c2aa),0xc0a58e,73,.28)
 
 
 def tile_asphalt(rng, N=256):
@@ -336,7 +327,7 @@ def build_palette(path_col, path_emit):
             t = ((np.arange(CH) + 0.5) / CH)[:, None, None]
             emi[y0:y0 + CH, x0:x0 + CW] = hex3(GLOW[name]) * (0.7 + 0.3 * t)
     tiles = {"cobble": tile_cobble(rng), "paver": tile_paver(rng), "asphalt": tile_asphalt(rng),
-             "cobble_warm": tile_cobble(rng, N=256, n=14, jit=0.15, cols=(0xc2a88a, 0xb0987e, 0xd0bca0, 0xa89a8c), mortar=0x5a4c40),
+             "cobble_warm": tile_cobble(rng, N=256, n=14),
              "asphalt_4m": tile_asphalt4(rng, "base"), "asphalt_sanayi": tile_asphalt4(rng, "sanayi"),
              "asphalt_clean": tile_asphalt4(rng, "clean")}
     for k, (x0, y0, n, _) in TILES.items():
