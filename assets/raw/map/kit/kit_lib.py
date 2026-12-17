@@ -19,19 +19,19 @@ ZG0, ZG1 = -1.0, 17.0       # building walls sample their cell by absolute heigh
 
 # name, sRGB hex, gradient kind (wall = strong, soft, flat, glass, louver = soft + painted shutter slats)
 SWATCHES = [
-    ("coral", 0xf2694a, "wall"), ("mustard", 0xf4ad1c, "wall"), ("turquoise", 0x17b6ae, "wall"),
-    ("mint", 0x86dca4, "wall"), ("pink", 0xf68c9c, "wall"), ("cream", 0xf6dc9c, "wall"),
-    ("lilac", 0xc8b6d8, "wall"), ("sky", 0xa8cfe4, "wall"), ("orange", 0xf4893a, "wall"),
+    ("coral", 0xe67b5e, "wall"), ("mustard", 0xe4b35e, "wall"), ("turquoise", 0x56b4af, "wall"),
+    ("mint", 0x91c9ad, "wall"), ("pink", 0xe7a59b, "wall"), ("cream", 0xf3dcae, "wall"),
+    ("lilac", 0xc3afba, "wall"), ("sky", 0x8eb9c8, "wall"), ("orange", 0xeb975e, "wall"),
     ("trim", 0xfaeed2, "soft"), ("white", 0xfbf7ee, "soft"),
     ("wood_dark", 0x5a3220, "soft"), ("wood_mid", 0x8c522c, "soft"), ("wood_light", 0xc8894c, "soft"),
     ("roof", 0xd0603a, "soft"), ("roof_dark", 0x93442c, "soft"),
     ("metal", 0x33363c, "flat"), ("metal_light", 0xe2e2dc, "soft"), ("steel", 0x939ba3, "soft"),
-    ("glass", 0x3f7898, "glass"), ("glassLit", 0x3f7898, "glass"), ("shopGlass", 0x467a90, "glass"),
+    ("glass", 0x547888, "glass"), ("glassLit", 0x547888, "glass"), ("shopGlass", 0x507784, "glass"),
     ("stone", 0xc8b298, "wall"), ("stone_light", 0xddd3c2, "soft"), ("concrete", 0xc2bcb0, "soft"),
     ("red", 0xdc3c30, "soft"), ("green", 0x2fa458, "soft"), ("blue", 0x2f6cc4, "soft"),
     ("yellow", 0xf8c628, "soft"), ("awn_white", 0xfaf4e6, "soft"),
     ("green_dark", 0x266c46, "soft"), ("teal_dark", 0x1a706c, "soft"), ("oxblood", 0x8e2a26, "soft"),
-    ("plant", 0x5fa63c, "soft"), ("plant_dark", 0x3a7030, "soft"),
+    ("plant", 0x83ae51, "soft"), ("plant_dark", 0x497e49, "soft"),
     ("flower_red", 0xe8403a, "soft"), ("flower_pink", 0xf47aaa, "soft"), ("flower_yel", 0xf8d440, "soft"),
     ("pot", 0xc8643a, "soft"), ("lamp", 0xfff1c9, "flat"), ("screen", 0x3b5070, "flat"),
     ("cat", 0xea9448, "soft"), ("fur_white", 0xf4efe4, "soft"), ("simit", 0xb8682a, "soft"),
@@ -39,7 +39,7 @@ SWATCHES = [
     ("sea", 0x2a9ed4, "glass"), ("hill", 0xc9b49a, "soft"), ("fabric_blue", 0x6aa0e0, "soft"),
     ("fabric_purple", 0x9c6ac8, "soft"), ("skin_dark", 0x7a5040, "soft"),
     ("shutter_green", 0x2f7a4c, "louver"), ("shutter_wood", 0x8a5230, "louver"),
-    ("glassLit2", 0x3f7898, "glass"), ("glassLit3", 0x3f7898, "glass"), ("shutter_blue", 0x3a6aa8, "louver"),
+    ("glassLit2", 0x547888, "glass"), ("glassLit3", 0x547888, "glass"), ("shutter_blue", 0x3a6aa8, "louver"),
     ("roof_pale", 0xe48a58, "soft"), ("rust", 0xa4552e, "soft"), ("khaki", 0xcabb94, "wall"),
 ]
 SW = {n: (i, h, k) for i, (n, h, k) in enumerate(SWATCHES)}
@@ -92,12 +92,12 @@ def grad_cell(c, kind, rng):
     t = ((np.arange(CH) + 0.5) / CH)[:, None]
     s = ((np.arange(CW) + 0.5) / CW)[None, :]
     if kind == "glass":
-        bot, top = c * 0.5, c * 0.45 + np.array([0.86, 0.94, 0.98]) * 0.55
+        bot, top = c * 0.65, c * 0.45 + np.array([0.86, 0.94, 0.98]) * 0.55
         k = smooth(0.0, 1.0, t)[..., None] ** 1.4
         return np.clip(np.broadcast_to(bot * (1 - k) + top * k, (CH, CW, 3)), 0, 1)
     st = {"wall": 1.0, "soft": 0.5, "flat": 0.15, "louver": 0.5}[kind]
     # painterly wall gradient: darker and warmer at the base, sun-bleached and lighter toward the top
-    bot = c * (1 - st * np.array([0.26, 0.36, 0.44]))
+    bot = c * (1 - st * np.array([0.21, 0.26, 0.28]))
     top = c * (1 - st * 0.32) + np.array([1.0, 0.96, 0.88]) * st * 0.32
     k1, k2 = smooth(0.0, 0.5, t)[..., None], smooth(0.5, 1.0, t)[..., None]
     out = np.where(t[..., None] < 0.5, bot * (1 - k1) + c * k1, c * (1 - k2) + top * k2)
@@ -181,7 +181,7 @@ def tile_asphalt(rng, N=256):
 def tile_asphalt4(rng, kind, N=512):
     # Painterly 4 m asphalt (seamless): warm mid-grey, soft multi-scale grain, aggregate speckle, two lighter
     # worn wheel tracks along v, low-contrast sealed cracks and patch seams. kind: base / sanayi / clean.
-    base = {"base": 0x7c736a, "sanayi": 0x655e57, "clean": 0x8a8178}[kind]
+    base = {"base": 0x847a74, "sanayi": 0x736960, "clean": 0x8a8178}[kind]
     img = np.broadcast_to(hex3(base), (N, N, 3)).copy()
     grain = 0.025 * pnoise(N, 40, rng) + 0.03 * pnoise(N, 12, rng) + 0.02 * pnoise(N, 3, rng)
     img *= (1 + grain)[..., None]
@@ -287,7 +287,7 @@ def card_interior(rng, w, h, kind):
     # then a cool glass tint and two diagonal reflection streaks. Emission is a warm top-lit gradient.
     t = (np.arange(h)[:, None] + 0.5) / h
     img = np.broadcast_to(np.array([0.55, 0.42, 0.3]) * (0.55 + 0.45 * t)[..., None], (h, w, 3)).copy()
-    cols = [hex3(c) for c in (0xd8443a, 0xf8c628, 0x2f6cc4, 0x2fa458, 0xf47aaa, 0xf4893a, 0xfaf4e6, 0x9c6ac8)]
+    cols = [hex3(c) for c in (0xd8443a, 0xf8c628, 0x2f6cc4, 0x2fa458, 0xf47aaa, 0xeb975e, 0xfaf4e6, 0x9c6ac8)]
     if kind == "int_tech":
         cols = [hex3(c) for c in (0x22262c, 0x30343a, 0x9fd4ff, 0x6aa0e0)]
     shelves = [0.28, 0.5, 0.72] if kind != "int_cafe" else [0.62, 0.8]

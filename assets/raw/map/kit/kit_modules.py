@@ -838,6 +838,22 @@ def roof_flat(W):
 
 
 # ------------------------------------------------------------------ cumba / balcony
+def geraniums(g, x, y, z, flower):
+    # The back of the planter sits flush against the timber / railing. Keep the flowers
+    # in the opaque batch, even at grazing angles on mobile.
+    g.box(x - .48, x + .48, y - .22, y, z - .18, z, "pot", skip=("back", "top"))
+    g.box(x - .51, x + .51, y - .24, y, z - .05, z + .02, "roof_pale", skip=("back", "bottom"))
+    for dx in (-.33, .33):
+        g.box(x + dx - .02, x + dx + .02, y - .23, y + .01, z - .2, z - .05, "metal")
+    for i, height in enumerate((.10, .15, .09, .13, .08)):
+        cx = x + (i - 2) * .19
+        cy = y - (.19 if i % 2 else .13)
+        g.sphere((cx, cy, z + .04), .137, 5, 2, "plant" if i % 2 else "plant_dark", sx=1.18)
+        g.sphere((cx + .03, cy - .06, z + height), .077, 5, 2, flower if i != 2 else "flower_pink")
+    for dx in (-.29, .22):
+        g.sphere((x + dx, y - .26, z - .06), .073, 4, 2, "plant", sz=2.1)
+
+
 def cumba(w=2.8, dp=0.85, c=0.0, floors=1, nwin=3):
     g = G()
     h = floors * FH - 0.3
@@ -871,6 +887,8 @@ def cumba(w=2.8, dp=0.85, c=0.0, floors=1, nwin=3):
             fz = f * FH
             g.fbox(F, -0.02, Lf + 0.02, fz + 0.82, fz + 0.92, 0, 0.05, "wood_mid", skip=("back",))
             g.fbox(F, -0.02, Lf + 0.02, fz + 2.4, fz + 2.5, 0, 0.04, "wood_mid", skip=("back",))
+    if c > 0:
+        geraniums(g, -.43 if floors == 1 else .42, -dp - .05, .91, "flower_red")
     plan = [(-w / 2, 0), (-w / 2 + c, -dp), (w / 2 - c, -dp), (w / 2, 0)]
     g.face([(x, y, 0) for x, y in plan], "wood_dark", (0, 0, -1), shade=0.6)
 
@@ -894,6 +912,8 @@ def balcony(w=3.0, dp=1.0, extras=0):
     for x in (-w / 2 + 0.25, w / 2 - 0.25):
         g.beam((x, -0.02, -0.7), (x, -dp + 0.15, -0.16), 0.1, 0.12, "trim")
     railing(g, F0, -w / 2, w / 2, 0, 0.0, dp, "metal", h=1.0, step=0.13)
+    if extras != 1:
+        geraniums(g, -.68 if extras == 0 else 1.12, -dp - .015, .98, "flower_pink" if extras else "flower_red")
     if extras >= 1:
         pot(g, (-w / 2 + 0.3, -dp + 0.25, 0), 0, "flower_red")
         pot(g, (w / 2 - 0.3, -dp + 0.25, 0), 0, "flower_pink", tall=True)

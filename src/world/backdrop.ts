@@ -15,9 +15,9 @@ const SKIRT = 2000; // sea skirt radius, inside the camera's far plane
 // instead, up to HAZE_* of the way. Exponential past HAZE_NEAR, so each shore layer sits visibly deeper in the haze
 // than the one in front of it.
 const HAZE_NEAR = 40;
-const HAZE_DIST = 380; // m to ~63 % of the way
+const HAZE_DIST = 430; // m to ~63 % of the way
 const HAZE_FAR_RIBBONS = 0.5; // the bands carry their own baked aerial perspective: fog only tops it up
-const HAZE_MID = 0.6;
+const HAZE_MID = 0.51;
 const HAZE_LIGHTS = 0.35;
 const HAZE_LANDMARK = 0.35; // far copies of landmarks on the map (galata_far): must still read from across the map
 // World heights over which a far landmark goes from the scene fog (its foot melts into the fogged streets around it)
@@ -41,7 +41,7 @@ const WATER_FRAME: Record<string, { x: number; z: number; rot: number }> = {
   old: { x: 0, z: 0, rot: 0 },
   besiktas: { x: -41, z: -39, rot: -1.2 }, // shore from (-300, 212) to (318, -27), sea to the south-east; +60 m so the inner ferry clears the pier head
 };
-const SEA_DAY = { shallow: 0x2fb8b0, deep: 0x1a5fa6 };
+const SEA_DAY = { shallow: 0x42bbb8, deep: 0x277ba7 };
 const NIGHT_DIM = 0.75; // sea and far ribbons lose this much brightness at full night
 
 function haze(mat: THREE.Material, amount: number) {

@@ -50,8 +50,8 @@ const SHADOW_TURN = (15 * Math.PI) / 180;
 // cut off into sunlight across the street) shows at the bottom of the chase view.
 const SHADOW_AHEAD = 8;
 const SHADOW_MAP_SIZE = Math.round(QUALITY.shadowMapSize * SHADOW_GROW);
-const SHADOW_STRENGTH = 0.8;
-const FOG_BLUE = 0.22;
+const SHADOW_STRENGTH = 0.76;
+const FOG_BLUE = 0.32;
 const SUN_DISTANCE = 100; // shadow camera distance from its focus: above the tallest roofs on the hills
 const SKY_RADIUS = 2200; // inside the camera's far plane, beyond the skyline
 const CLOUD_AMOUNT = 0.85;
@@ -83,16 +83,16 @@ const DAY = {
   // reads as a warm material, not a blue-grey slab.
   sunElevation: 50, // degrees
   sunAzimuth: 235, // degrees, 0 = +Z
-  sunColor: 0xffd9a6,
-  sunIntensity: 3.2,
-  skyTop: 0x3a8ee6,
-  skyHorizon: 0xe8e0cc,
+  sunColor: 0xffdfb5,
+  sunIntensity: 3.05,
+  skyTop: 0x519ed8,
+  skyHorizon: 0xfde7cc,
   // Sky fill a saturated cool blue: shadows read blue against the golden sun instead of grey.
-  hemiSky: 0xb9c7de,
-  hemiGround: 0xa88158,
-  hemiIntensity: 0.95,
-  fogNear: 60,
-  fogFar: 300,
+  hemiSky: 0xc6ddf7,
+  hemiGround: 0xe6ad81,
+  hemiIntensity: 1.65,
+  fogNear: 22,
+  fogFar: 270,
   glow: 0, // lit windows and lamp lenses
   lampIntensity: 0, // street-lamp lights
   headlights: 0,
@@ -104,13 +104,13 @@ const MORNING: typeof DAY = {
   ...DAY,
   sunElevation: 36,
   sunAzimuth: 230,
-  sunColor: 0xffcb85,
+  sunColor: 0xffd197,
   sunIntensity: 3.3,
   skyHorizon: 0xf0dcc0,
-  hemiSky: 0xb2c2de,
-  hemiGround: 0xa87a50,
-  fogNear: 50,
-  fogFar: 280,
+  hemiSky: 0xc5d8f4,
+  hemiGround: 0xe5ad86,
+  fogNear: 12,
+  fogFar: 249,
 };
 
 export const PRESETS: Record<string, typeof DAY> = {
@@ -126,11 +126,11 @@ export const PRESETS: Record<string, typeof DAY> = {
     sunIntensity: 3.4,
     skyTop: 0x3c6cb8,
     skyHorizon: 0xf3b886,
-    hemiSky: 0xb7b4d6,
-    hemiGround: 0x8a6046,
-    hemiIntensity: 1.15,
-    fogNear: 90,
-    fogFar: 340,
+    hemiSky: 0xb9c8ea,
+    hemiGround: 0xe39a76,
+    hemiIntensity: 1.55,
+    fogNear: 22,
+    fogFar: 245,
     glow: 1.2,
     lampIntensity: 40,
     headlights: 10,
@@ -142,17 +142,17 @@ export const PRESETS: Record<string, typeof DAY> = {
     sunAzimuth: 140,
     sunColor: 0x8fa8d8,
     sunIntensity: 0.5,
-    skyTop: 0x0b1628,
-    skyHorizon: 0x24304a,
-    hemiSky: 0x3d5584,
-    hemiGround: 0x2a2520,
-    hemiIntensity: 0.8,
-    fogNear: 40,
+    skyTop: 0x142443,
+    skyHorizon: 0x364867,
+    hemiSky: 0x627ba1,
+    hemiGround: 0x694956,
+    hemiIntensity: 1.02,
+    fogNear: 20,
     fogFar: 240,
     glow: 3,
-    lampIntensity: 150,
+    lampIntensity: 128,
     headlights: 70,
-    carFill: 8,
+    carFill: 11,
   },
 };
 

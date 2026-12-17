@@ -19,20 +19,20 @@ import { MOBILE, QUALITY } from './quality';
 
 export const postParams = {
   enabled: true,
-  aoIntensity: 3,
+  aoIntensity: 2.25,
   aoRadius: 2.5, // metres
   bloomIntensity: 0.4,
   bloomThreshold: 0.9, // only near-white highlights bloom
-  saturation: 0.1, // -1..1
-  contrast: 0.1,
-  vignette: 0.3,
-  splitTone: 1, // 0..1: warm highlights, cool shadows
+  saturation: 0.01, // -1..1
+  contrast: 0.018,
+  vignette: 0.17,
+  splitTone: 0.7, // 0..1: warm highlights, cool shadows
 };
 
 // Without AO (mobile, non-High tiers, or adaptive quality dropping it) the frame loses N8AO's contact darkening and
 // reads flat next to desktop High. A small push on the grade the effect pass already runs makes up for it at no cost.
-const NO_AO_SATURATION = 0.05;
-const NO_AO_CONTRAST = 0.03;
+const NO_AO_SATURATION = 0.015;
+const NO_AO_CONTRAST = 0.012;
 
 // Warm/cool split grade after tone mapping: a nudge, merged into the same pass as the other effects.
 class SplitToneEffect extends Effect {
@@ -43,7 +43,7 @@ class SplitToneEffect extends Effect {
       uniform float amount;
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
         float l = dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        vec3 tint = mix(vec3(-0.006, 0.0, 0.016), vec3(0.025, 0.008, -0.02), smoothstep(0.15, 0.75, l));
+        vec3 tint = mix(vec3(0.004, 0.003, 0.012), vec3(0.025, 0.008, -0.02), smoothstep(0.15, 0.75, l));
         outputColor = vec4(inputColor.rgb + tint * amount, inputColor.a);
       }`,
       { uniforms: new Map([['amount', new THREE.Uniform(1)]]) },
