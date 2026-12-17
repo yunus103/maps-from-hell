@@ -11,6 +11,7 @@ import { createTrack, type Track } from './track';
 import { CAMERA_QUERY_GROUPS, createBlock } from './block';
 import { createTuning } from './tuning';
 import { playMusic, playSting, setAudioPaused, setSceneDuck, startRadio, stopMusic, updateAudio } from './audio';
+import { createAmbience } from './ambience';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
@@ -160,11 +161,13 @@ world.step = (eventQueue?: RAPIER.EventQueue, hooks?: RAPIER.PhysicsHooks) =>
     world.colliders, world.softBodies, world.impulseJoints, world.multibodyJoints, world.ccdSolver, eventQueue, hooks,
   );
 
-const level: Track & { graph?: WorldGraph; traps?: Traps } = params.has('track')
+const mapData = params.has('track') ? null : await loadMap();
+const level: Track & { graph?: WorldGraph; traps?: Traps } = !mapData
   ? createTrack(scene, world)
   : LEGACY
-    ? createBlock(scene, world, await loadMap())
-    : await createCityMap(scene, world, await loadMap());
+    ? createBlock(scene, world, mapData)
+    : await createCityMap(scene, world, mapData);
+const ambience = mapData ? createAmbience(mapData) : null;
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
 bootProgress(0.6);
@@ -485,7 +488,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
 });
 
-if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls } });
+if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls, ambience } });
 if (import.meta.env.DEV && game) {
   installS6Debug(game, car, graph!, world, (x, z) => {
     const s = level.nearest(x, z);
@@ -968,6 +971,10 @@ renderer.setAnimationLoop((time) => {
   }
   wasBoosting = car.stats.boosting;
   updateAudio(dt, car.stats, simulate ? input.throttle : 0, car.params.maxSpeed, impact);
+  if (ambience) {
+    const p = car.body.translation();
+    ambience.update(dt, p.x, p.z, car.stats.speed, simulate);
+  }
   updateGame(dt, impact);
 
   lighting.setBraking(simulate && input.brake > 0 && car.stats.vLong > 1);

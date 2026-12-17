@@ -24,6 +24,7 @@ const MUSIC_FADE = 1.5; // s crossfade between loops
 const DUCK_VOICE = 0.35; // loop level under speech
 const DUCK_STING = 0.2; // loop level under a sting
 const DUCK_TIME = 0.15; // s attack/release time constant
+const AMB_DUCK_VOICE = 0.55; // city ambience level under speech
 const SCREECH_SAMPLE_GAIN = 0.8; // the recorded loop vs the band-passed noise it replaces (similar RMS)
 
 const DEG = Math.PI / 180;
@@ -44,6 +45,7 @@ let master: GainNode; // game sounds: engine, impacts, sfx; muted while the game
 let voiceBus: GainNode;
 let musicBus: GainNode; // music volume
 let musicDuck: GainNode; // loops only: dips under voice and stings
+let ambBus: GainNode; // city ambience (ambience.ts), under the sfx master; dips under voice
 let engine: Engine;
 let screech: GainNode;
 let wind: GainNode;
@@ -75,6 +77,8 @@ function init() {
   musicBus.connect(out);
   musicDuck = ac.createGain();
   musicDuck.connect(musicBus);
+  ambBus = ac.createGain();
+  ambBus.connect(master);
 
   // Engine: firing-frequency saw + sub square + rough harmonic through a lowpass.
   const o1 = ac.createOscillator();
@@ -184,6 +188,11 @@ export function audioMix(): { ac: AudioContext; out: AudioNode } | null {
 // For one-shot cues (sfx.ts): they go through the master gain so pause/mute applies to them too.
 export function audioOut(): { ac: AudioContext; out: AudioNode } | null {
   return ac ? { ac, out: master } : null;
+}
+
+// City ambience: a bus under the sfx master (slider, mute, pause), ducked under YOLDAŞ with the music.
+export function ambienceOut(): { ac: AudioContext; out: AudioNode } | null {
+  return ac ? { ac, out: ambBus } : null;
 }
 
 // Settings slider × mute flags for one channel (1 = the tuned level).
@@ -364,6 +373,7 @@ function applyDuck() {
   if (!ac) return;
   const level = Math.min(voiceDucked ? DUCK_VOICE : 1, stingsPlaying > 0 ? DUCK_STING : 1);
   musicDuck.gain.setTargetAtTime(level, ac.currentTime, DUCK_TIME);
+  ambBus.gain.setTargetAtTime(voiceDucked ? AMB_DUCK_VOICE : 1, ac.currentTime, DUCK_TIME);
 }
 
 function fadeOut(l: Loop | null, fade: number) {
