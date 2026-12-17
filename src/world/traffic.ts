@@ -33,6 +33,7 @@ const BRAKE_K = 1.9;
 const TAIL_K = 0.6; // tail lights at night, not braking
 const REVERSE_K = 1.6;
 const PER_GLOW = 0.35;
+const FEMALE_PINK = 0xe86aa6; // the kadın sürücü car (trafficBrain persona 'female')
 const COLORS = [0xf2f2f2, 0xb8bcc2, 0x4a4e55, 0x26282c, 0xb3302b, 0x2f5d9a, 0xf2c12e, 0xf2c12e, 0x2f5a44, 0xd8c7a0];
 
 // What pedestrians see of a traffic car (gap acceptance, dodging).
@@ -182,7 +183,7 @@ export function createTraffic(
         vec.z = c.z;
         body.setTranslation(vec, true);
         if (c.kind === 'car') {
-          mesh.setColorAt(c.slot, color.setHex(COLORS[Math.floor(Math.random() * COLORS.length)]));
+          mesh.setColorAt(c.slot, color.setHex(c.persona === 'female' ? FEMALE_PINK : COLORS[Math.floor(Math.random() * COLORS.length)]));
           mesh.instanceColor!.needsUpdate = true;
         }
       }

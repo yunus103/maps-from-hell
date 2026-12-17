@@ -11,7 +11,8 @@ import { hyp } from '../hyp';
 // junction) and has a personality. Anything surprising is telegraphed with blinkers / hazards / brake lights,
 // and a small director spaces the special events the player can see.
 
-export type Persona = 'normal' | 'aggressive' | 'dolmus' | 'taxi' | 'parker' | 'courier'; // truck: add here
+// female: the kadın sürücü car (rare, a bit hesitant; someone shouts at it when the player tangles with it).
+export type Persona = 'normal' | 'aggressive' | 'dolmus' | 'taxi' | 'parker' | 'courier' | 'female'; // truck: add here
 export type Blink = 0 | 1 | 2 | 3; // off, left, right, hazards
 type Special = 'none' | 'curb' | 'uturn' | 'park';
 type Mode = 'drive' | 'knocked' | 'wreck';
@@ -139,9 +140,11 @@ const DRIVE: Record<Persona, Drive> = {
   aggressive: { speed: [1.05, 1.15], headway: 0.7, minGap: 1.4, accel: 3.8, honkAfter: 1.2, honkChance: 0.75, honkCd: 4, yieldMax: 1, gapTake: 10, otClear: 50, aLat: 4.2 },
   taxi: { speed: [1, 1.1], headway: 0.9, minGap: 1.8, accel: 3.4, honkAfter: 1.5, honkChance: 0.6, honkCd: 5, yieldMax: 1.5, gapTake: 6, otClear: 55, aLat: 3.6 },
   courier: { speed: [1.05, 1.2], headway: 0.8, minGap: 1.2, accel: 3.6, honkAfter: 1, honkChance: 0.5, honkCd: 4, yieldMax: 1.5, gapTake: 8, otClear: 50, aLat: 4 },
+  female: { speed: [0.75, 0.88], headway: 1.7, minGap: 3, accel: 2.2, honkAfter: 4, honkChance: 0.1, honkCd: 10, yieldMax: 3.5, gapTake: 0, otClear: 90, aLat: 2.4 },
 };
 const AGGRESSIVE_SHARE = 0.18;
 const PARKER_SHARE = 0.15;
+const FEMALE_SHARE = 0.06; // of plain cars, and only while no other kadın sürücü is about (the first one comes early)
 
 // Specials: per-car timers (s between attempts) and stop lengths.
 const DOLMUS_EVERY: [number, number] = [20, 35];
@@ -323,6 +326,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   let events: CityEvent[] = [];
   let yells: DriverYell[] | null = null;
   let live = false;
+  let femaleDue = true; // the first plain car spawned in a live shift is the kadın sürücü
   let yields: readonly YieldObstacle[] = [];
 
   const P = (c: TCar) => DRIVE[c.persona];
@@ -939,7 +943,13 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     if (c.kind === 'moto') return 'courier';
     if (opt.isTaxi(c.slot)) return 'taxi';
     const r = rand();
-    return r < AGGRESSIVE_SHARE ? 'aggressive' : r < AGGRESSIVE_SHARE + PARKER_SHARE ? 'parker' : 'normal';
+    if (r < AGGRESSIVE_SHARE) return 'aggressive';
+    if (r < AGGRESSIVE_SHARE + PARKER_SHARE) return 'parker';
+    if (live && (femaleDue || rand() < FEMALE_SHARE) && !cars.some((o) => o.active && o.persona === 'female')) {
+      femaleDue = false;
+      return 'female';
+    }
+    return 'normal';
   }
 
   function activate(c: TCar, edge: number, dir: 1 | -1, s: number) {
@@ -1190,7 +1200,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     if (!yells || (topic === 'hit' ? c.hitYellCd : c.yellCd) > 0) return;
     c.yellCd = YELL_CD;
     if (topic === 'hit') c.hitYellCd = YELL_CD;
-    yells.push({ topic, vehicle: c.kind === 'car' && c.persona === 'taxi' ? 'taxi' : c.kind, seed: c.id * 31 + c.gen, x: c.x, z: c.z });
+    yells.push({ topic, vehicle: c.kind === 'car' && c.persona === 'taxi' ? 'taxi' : c.kind, seed: c.id * 31 + c.gen, x: c.x, z: c.z, female: c.persona === 'female' });
   }
 
   // ---------- one car ----------
