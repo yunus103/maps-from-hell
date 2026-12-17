@@ -18,6 +18,7 @@ import random
 import sys
 
 import bpy
+from mathutils import Matrix
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", "..", ".."))
@@ -271,6 +272,45 @@ for bx_, by_ in ((350, -420), (-120, -560), (620, -260), (150, -380), (-420, -62
            "cabin", rg)
 
 mid = [ms.build("mid"), me_.build("mid"), ml.build("mid_lights")]
+
+
+def galata_far():
+    """The Galata Tower's far stand-in (karakoy/tower/galata_tower.blend) in the fog-free mid layer, so the tower
+    still reads from the link and Beşiktaş past the fog's far end. Where the near tower stands (Karaköy dress:
+    SPOTS galata_kulesi, yaw 180, base 21.1 m) and 3 % inside it, so up close the near one wins without z-fighting.
+    The skyline group sits at y = waterY in the game (WATER_Z -1.2: hence + 1.2). The mid material has no texture:
+    the kit palette texel x the model's AO tint is baked into "Col"."""
+    with bpy.data.libraries.load(os.path.join(HERE, "..", "karakoy", "tower", "galata_tower.blend"),
+                                 link=False) as (src, dst):
+        dst.objects = ["galata_far"]
+    ob = dst.objects[0]
+    me = ob.data
+    img = bpy.data.images.load(os.path.join(HERE, "..", "kit", "textures", "kit_palette.png"), check_existing=True)
+    w, h = img.size
+    px = img.pixels[:]
+    ao = me.color_attributes["Col"].data
+    uv = me.uv_layers["UVMap"].data
+    flat = []
+    for i, lp in enumerate(me.loops):
+        x = min(w - 1, max(0, int(uv[i].uv[0] * w)))
+        y = min(h - 1, max(0, int(uv[i].uv[1] * h)))
+        k = (y * w + x) * 4
+        t = K.lin(px[k:k + 3])
+        flat += [t[0] * ao[i].color[0], t[1] * ao[i].color[1], t[2] * ao[i].color[2], 1.0]
+    me.color_attributes.remove(me.color_attributes["Col"])
+    ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    ca.data.foreach_set("color", flat)
+    me.color_attributes.active_color = ca
+    me.uv_layers.remove(me.uv_layers["UVMap"])
+    me.materials.clear()
+    me.materials.append(MATS["mid"])
+    ob.matrix_world = (Matrix.Translation((-1043.0, -667.0, 21.1 - 0.06 + 1.2)) @ Matrix.Rotation(math.pi, 4, "Z")
+                       @ Matrix.Scale(0.97, 4))
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+mid.append(galata_far())
 
 
 # ---------------------------------------------------------------- export

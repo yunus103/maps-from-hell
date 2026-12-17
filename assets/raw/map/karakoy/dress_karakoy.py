@@ -224,7 +224,7 @@ def bridge_anglers(self):
     rng = self.rng
     REGION["k"] = True
     for side in (-1, 1):
-        for i, s in enumerate(range(26, 170, 19)):
+        for i, s in enumerate(range(14, 170, 22)):
             s_ = s + rng.uniform(-3, 3) + (6 if side > 0 else 0)
             lat = side * (K._BRO - 0.9)
             p = K.br(s_, lat)
@@ -271,5 +271,15 @@ def run_all_steps(self):
         getattr(self, step)()
     REGION["k"] = False
     # the bridge's tram median carries the tracks and catenary (landmarks_karakoy), nothing from the generic passes
-    self.inst = [it for it in self.inst if not on_bridge(it[1], 3.9)]
+    drop_inst(self, lambda it: on_bridge(it[1], 3.9))
     return self
+
+
+def drop_inst(P, pred):
+    """Drop the planner's instances matching pred. P.mid_keep holds planner indices: renumbered with the survivors."""
+    keep = [(k, it) for k, it in enumerate(P.inst) if not pred(it)]
+    old = {k: n for n, (k, _) in enumerate(keep)}
+    P.mid_keep = {old[k] for k in P.mid_keep if k in old}
+    n = len(P.inst) - len(keep)
+    P.inst = [it for _, it in keep]
+    return n

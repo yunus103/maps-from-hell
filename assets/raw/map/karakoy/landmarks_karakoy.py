@@ -12,7 +12,6 @@ import math
 import os
 import random
 
-import bmesh
 import bpy
 from mathutils import Matrix
 
@@ -64,15 +63,6 @@ def load_fresh(names):
     return out
 
 
-def merge_far(me):
-    gr = bpy.data.objects["city_ground"]
-    bm = bmesh.new()
-    bm.from_mesh(gr.data)
-    bm.from_mesh(me)
-    bm.to_mesh(gr.data)
-    bm.free()
-
-
 # ---------------------------------------------------------------- Galata Tower
 def tower():
     path = os.path.join(HERE, "tower", "galata_tower.blend")
@@ -90,9 +80,8 @@ def tower():
     ca, sa = math.cos(yaw), math.sin(yaw)
     for poly, z0, z1 in json.loads(col["prisms"]):
         ns["lmc"].append(([(x + px * ca - py * sa, y + px * sa + py * ca) for px, py in poly], z + z0, z + z1))
-    # far stand-in, a hair inside the near shell (no z-fight where both draw), merged into the always-loaded ground
-    far.data.transform(Matrix.Translation((x, y, z - 0.06)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Scale(0.97, 4))
-    merge_far(far.data)
+    # the far stand-in goes into skyline_mid.glb (skyline/build_skyline_besiktas.py): the fog-free mid layer, so the
+    # tower still reads from the link and Beşiktaş past the 300 m fog end
     bpy.data.objects.remove(far, do_unlink=True)
     bpy.data.objects.remove(col, do_unlink=True)
 
@@ -188,6 +177,9 @@ def bridge():
     while s < S1:
         c = K.br(s, 0.0)
         zz = tz(s)
+        if s <= Ls - 6 and street_clear(c) < 0.5:
+            s += 26.0
+            continue
         g.cyl(c[0], c[1], zz, zz + 7.2, 0.13, 8, "metal", smooth_=False)
         a, b = K.br(s, -3.0), K.br(s, 3.0)
         g.beam((a[0], a[1], zz + 6.6), (b[0], b[1], zz + 6.6), 0.08, 0.08, "metal", zr)
@@ -205,6 +197,9 @@ def bridge():
         while s < Ls - 8:
             s2 = min(Ls - 8, s + 6.0)
             a, b = K.br(s, l), K.br(s2, l)
+            if min(street_clear(a), street_clear(b), street_clear(K.br((s + s2) / 2, l))) < 0.35:
+                s = s2
+                continue
             za, zb = mz(s, l), mz(s2, l)
             g.cyl(a[0], a[1], za, za + 1.0, 0.05, 6, "teal_dark", smooth_=False)
             for hh in (0.5, 1.0):
@@ -216,6 +211,8 @@ def bridge():
     for side in (-1, 1):
         for s in range(20, int(Ls) - 5, 22):
             c = K.br(s + (11 if side > 0 else 0), side * (K._BRO - 0.7))
+            if street_clear(c) < 0.5:
+                continue
             zz = ground(c)
             g.cyl(c[0], c[1], zz, zz + 6.5, 0.1, 8, "black", smooth_=False)
             a = K.br(s + (11 if side > 0 else 0), side * (K._BRO - 1.9))
@@ -242,6 +239,8 @@ def eminonu_end(vz, S1):
     for deg in range(18, 166, 9):
         a = math.radians(deg)
         c = tip(14.8, a)
+        if street_clear(c) < 0.4:
+            continue
         t = (-math.sin(a) * P_[0] + math.cos(a) * fwd[0], -math.sin(a) * P_[1] + math.cos(a) * fwd[1])
         zz = ground(c)
         obox(g, c, t, 1.15, 0.33, zz, zz + 0.95, "red" if k % 2 == 0 else "white", 1.0, zr)
@@ -249,7 +248,7 @@ def eminonu_end(vz, S1):
         col_box(c, t, 1.2, 0.4, zz - 1.0, zz + 1.1)
         k += 1
     # sign: facing back along the bridge (the driver comes along +fwd)
-    cs = tip(12.6, math.radians(90))
+    cs = tip(15.75, math.radians(90))          # between the jersey line and the railing, out of the U-turn
     zz = ground(cs)
     for sg in (-1, 1):
         pc = (cs[0] + P_[0] * sg * 1.6, cs[1] + P_[1] * sg * 1.6)

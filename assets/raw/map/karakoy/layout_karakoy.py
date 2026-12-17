@@ -118,6 +118,7 @@ def toward(p, q, d):
 
 # Sharp two-street bends, filleted as in layout_besiktas (citygen closes the outside of a bent two-street node with a
 # chord that cuts the carriageway): the arc goes in the arriving street, the node 3 m along the leaving one's straight.
+# Radius >= half width + sidewalk + 3 m: a tighter arc folds the inner kerb offset over itself and lots stand in the road.
 # TK (Tophane İskele -> Kemankeş), RH1 (Rıhtım past the iskele), FM1 / FM2 (the fish-quay loop), TS3 (Tersane ->
 # Yanıkkapı: the Azapkapı works stub leaves the straight there), BG2 (Boğazkesen -> Kumbaracı, Cihangir stub).
 def _bend(arrive, corner, leave, r):
@@ -125,11 +126,11 @@ def _bend(arrive, corner, leave, r):
     return arc + [t2], toward(t2, leave, 3.0)
 
 
-ARC_TK, XY["TK"] = _bend(XY["TM"], XY["TK"], XY["KM3"], 8.0)
+ARC_TK, XY["TK"] = _bend(XY["TM"], XY["TK"], XY["KM3"], 14.0)
 ARC_RH1, XY["RH1"] = _bend(XY["KQ"], XY["RH1"], XY["RH2"], 12.0)
-ARC_FM1, XY["FM1"] = _bend(XY["TS1"], XY["FM1"], XY["FM2"], 9.0)
-ARC_FM2, XY["FM2"] = _bend(XY["FM1"], XY["FM2"], XY["TS2"], 9.0)
-ARC_TS3, XY["TS3"] = _bend((-1205, -768), XY["TS3"], (-1216, -690), 10.0)
+ARC_FM1, XY["FM1"] = _bend(XY["TS1"], XY["FM1"], XY["FM2"], 12.0)
+ARC_FM2, XY["FM2"] = _bend(XY["FM1"], XY["FM2"], XY["TS2"], 12.0)
+ARC_TS3, XY["TS3"] = _bend((-1205, -768), XY["TS3"], (-1216, -690), 13.0)
 ARC_BG2, XY["BG2"] = _bend((-812, -486), (-824, -452), (-870, -462), 12.0)
 
 Z = {

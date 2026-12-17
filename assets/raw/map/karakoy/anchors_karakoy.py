@@ -4,13 +4,14 @@
 # (Madam Eleni's balcony on the tower ring); A_cut_kopru (marks necmi, fisher) on the bridge's Golden Horn rail,
 # A_cut_kule (bride, photographer) in front of the Kuledibi florist with the tower in shot, A_cut_karakoy_iskele
 # (captain) at the pier root with the vapur at the head. Each cutscene stands by a place (the drop-off is the place
-# nearest to it): the bridgehead balık ekmek, the florist, the quay ice cream.
+# nearest to it).
 import math
 import random
 
 import plan as PL
 import anchors_besiktas as AB
 import layout_karakoy as K
+import dress_karakoy as DK
 
 L = PL.L
 ns = None
@@ -51,14 +52,29 @@ def crowd(cid, kind, density, poly, idle=None, n_idle=6, seats=()):
     return len(idle), len(seat)
 
 
-def cut(cid, template, p, d, cam, cam_h, look, look_h, marks):
+def cut(cid, template, p, d, cam, cam_h, look, look_h, marks, fov=50.0):
     o = AB.empty(cid, p, 0.0, d, props=dict(type="cutscene", radius=8.0, template=template), size=2)
-    c = AB.empty("CAM_" + cid[6:], cam, cam_h, toward(cam, look), o, dict(fov=50.0))
+    c = AB.empty("CAM_" + cid[6:], cam, cam_h, toward(cam, look), o, dict(fov=fov))
     AB.empty("LOOK_" + cid[6:], look, look_h, None, c)
     counts = {}
     for role, q, dm in marks:
         counts[role] = counts.get(role, 0) + 1
         AB.empty(f"MARK_{role}_{counts[role]}", q, 0.0, dm, o)
+
+
+def clear_shot(cam, look, half_deg, dist, keep=("K_fisherman", "K_bait_bucket", "K_quay_rail")):
+    """Loose street props (not part of a building) in front of a cutscene cam, inside the wedge round its view: a
+    lamp, a sign pole, a parked scooter or bunting would stand across the shot."""
+    u = toward(cam, look)
+    c = math.cos(math.radians(half_deg))
+
+    def in_shot(it):
+        if it[6] is not None or it[0].startswith(keep):
+            return False
+        dx, dy = it[1][0] - cam[0], it[1][1] - cam[1]
+        d = math.hypot(dx, dy)
+        return d < 1.0 or (d < dist and dx * u[0] + dy * u[1] > c * d)
+    return DK.drop_inst(ns["P"], in_shot)
 
 
 def apply(globs):
@@ -98,14 +114,27 @@ def apply(globs):
                                                          (0.7, "-walk"), (0.84, "walk"))]
         rep.append(crowd(cid, "carsi", 2.5, poly, idle))
     # ---- cutscenes
-    p = br(2.0, -14.6)
-    cut("A_cut_kopru", "spot", p, west, br(-3.0, -11.0), 1.7, br(120.0, -48.0), 5.0,
-        [("necmi", br(1.0, -15.6), west), ("fisher", br(3.6, -15.6), west)])
-    e = P.city.edge("TW2", "TW1")
-    pk = AB.point(("TW2", "TW1", 0.5, "-walk"))
-    pb, pp = AB.point(("TW2", "TW1", 0.44, "-walk")), AB.point(("TW2", "TW1", 0.58, "-kerb"))
-    cut("A_cut_kule", "spot", pk, toward(pk, K.TOWER), AB.point(("TW2", "TW1", 0.68, "-walk")), 1.6, K.TOWER, 17.0,
-        [("bride", pb, toward(pb, pp)), ("photographer", pp, toward(pp, pb))])
+    # on the west sidewalk at the Golden Horn rail, between the anglers at s 14 and 36 and the lamps at 20 and 42;
+    # the cam looks past them out over the Golden Horn to the peninsula skyline (40 deg off the bridge axis)
+    pc = br(26.75, -15.0)
+    v = (math.cos(math.radians(40)), -math.sin(math.radians(40)))     # (s, lat)
+    kc, kl = br(26.75 - 6.5 * v[0], -15.6 - 6.5 * v[1]), br(26.75 + 120 * v[0], -15.6 + 120 * v[1])
+    cut("A_cut_kopru", "spot", pc, west, kc, 1.7, kl, 5.0,
+        [("necmi", br(25.5, -15.6), west), ("fisher", br(28.0, -15.6), west)])
+    cleared = [clear_shot(kc, kl, 42.0, 14.0)]
+    # up Serdar-ı Ekrem: the classic street view of the whole tower, cone included (clear sight line, no pole or
+    # tree across it); the photographer shoots the bride in the foreground, the tower between them
+    e = P.city.edge("TW2", "SE1")
+    q, tn = e.pos(52.2), e.tan(52.2)
+    kc = (q[0] + tn[1] * (e.h + 1.3), q[1] - tn[0] * (e.h + 1.3))
+    u = toward(kc, K.TOWER)
+    n = (-u[1], u[0])
+    pk = (kc[0] + u[0] * 7.0, kc[1] + u[1] * 7.0)
+    pb = (kc[0] + u[0] * 9.5 + n[0] * 1.9, kc[1] + u[1] * 9.5 + n[1] * 1.9)
+    pp = (kc[0] + u[0] * 5.0 - n[0] * 1.3, kc[1] + u[1] * 5.0 - n[1] * 1.3)
+    cut("A_cut_kule", "spot", pk, u, kc, 1.6, K.TOWER, 18.0,
+        [("bride", pb, toward(pb, pp)), ("photographer", pp, toward(pp, pb))], fov=55.0)
+    cleared.append(clear_shot(kc, K.TOWER, 12.0, 45.0))      # the strip in front of the tower
     at, u, Lp = pier_frame(K.KARAKOY_PIER)
     back = (-u[0], -u[1])
     cut("A_cut_karakoy_iskele", "spot", at(-6.0, 0.0), u, at(-13.0, -4.0), 2.2, at(Lp + 14.0, 6.0), 4.0,
@@ -138,8 +167,9 @@ def apply(globs):
                                                                       target=tgt.name))
     # the drop-off of each spot scene is the place nearest to it: report the distances
     near = {}
-    for cid, q in (("A_cut_kopru", br(2.0, -14.6)), ("A_cut_kule", pk), ("A_cut_karakoy_iskele", at(-6.0, 0.0))):
+    for cid, q in (("A_cut_kopru", pc), ("A_cut_kule", pk), ("A_cut_karakoy_iskele", at(-6.0, 0.0))):
         best = min((math.dist(q, o.location[:2]), o.name) for o in bpy.data.objects if o.name.startswith("P_")
                    and o.get("kind") in ("home", "shop"))
         near[cid] = (round(best[0], 1), best[1])
-    print("KARAKOY_ANCHORS crowd", rep, "cutscene 3 signature", len(sigs), "regular 2; nearest places", near)
+    print("KARAKOY_ANCHORS crowd", rep, "cutscene 3 signature", len(sigs), "regular 2; nearest places", near,
+          "props cleared from the kopru / kule shots", cleared)
