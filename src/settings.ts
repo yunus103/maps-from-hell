@@ -17,10 +17,12 @@ export const settings = {
   graphics: null as GraphicsTier | null,
   clip: null as boolean | null, // null: platform default (desktop on, mobile off)
   fpsCap: 60 as FpsCap, // 0 = uncapped
+  controlSize: 'medium' as ControlSize, // touch pedals and steering pad
 };
 
 export type GraphicsTier = 'low' | 'medium' | 'high';
 export type FpsCap = 0 | 30 | 60;
+export type ControlSize = 'small' | 'medium' | 'large';
 
 const saved = readJSON<Partial<typeof settings> | null>(KEY, null);
 if (saved) Object.assign(settings, saved, { mute: { ...settings.mute, ...saved.mute } });

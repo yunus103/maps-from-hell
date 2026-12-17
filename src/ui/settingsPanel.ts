@@ -2,8 +2,9 @@ import './settings.css';
 import type { L10n } from '../game/types';
 import { tx } from '../game/lang';
 import { RADIO_NAMES, stepRadio } from '../audio';
-import { onSettingsChange, saveSettings, settings, type Channel } from '../settings';
+import { onSettingsChange, saveSettings, settings, type Channel, type ControlSize } from '../settings';
 import { el } from './hud';
+import { S } from './strings';
 import { applyDraft, buildGraphicsOptions, currentDraft, GO } from './graphicsOptions';
 import { TIER } from '../quality';
 
@@ -63,6 +64,29 @@ function volumeRow(parent: HTMLElement, ch: Channel, label: L10n) {
   return sync;
 }
 
+const CONTROL_SIZES: [ControlSize, L10n][] = [['small', S.control_small], ['medium', S.control_medium], ['large', S.control_large]];
+
+// Touch pedal/steering size (touch.ts scales --tb); CSS hides the group without touch. Applies at once.
+function controlSizeGroup(parent: HTMLElement) {
+  const box = el('div', 'go-group go-compact set-ctl', parent);
+  el('div', 'go-label', box, tx(S.control_size));
+  const row = el('div', 'go-opts', box);
+  row.setAttribute('role', 'radiogroup');
+  row.setAttribute('aria-label', tx(S.control_size));
+  const btns = CONTROL_SIZES.map(([size, label]) => {
+    const b = el('button', 'go-opt', row);
+    b.type = 'button';
+    b.setAttribute('role', 'radio');
+    el('span', 'go-opt-name', b, tx(label));
+    b.onclick = () => {
+      settings.controlSize = size;
+      saveSettings();
+    };
+    return b;
+  });
+  return () => CONTROL_SIZES.forEach(([size], i) => btns[i].setAttribute('aria-checked', String(settings.controlSize === size)));
+}
+
 // Audio mix, radio station and ESP; every change applies and persists at once.
 export function buildSettingsPanel(parent: HTMLElement) {
   const card = el('div', 'panel set-panel', parent);
@@ -73,7 +97,7 @@ export function buildSettingsPanel(parent: HTMLElement) {
   });
   const syncs = [volumeRow(card, 'music', SS.music), volumeRow(card, 'sfx', SS.sfx), volumeRow(card, 'voice', SS.voice)];
 
-  const radio = el('div', 'set-row', card);
+  const radio = el('div', 'set-row set-radio', card);
   el('span', 'set-label', radio, tx(SS.radio));
   const dial = el('div', 'set-dial', radio);
   const prev = el('button', 'dial-btn', dial, '◀');
@@ -116,6 +140,7 @@ export function buildSettingsPanel(parent: HTMLElement) {
     saveSettings();
     syncReload();
   });
+  const syncCtl = controlSizeGroup(perf);
   const reloadRow = el('div', 'set-reload', perf);
   el('span', 'set-sub', reloadRow, tx(GO.reload_note));
   const apply = el('button', 'btn btn-primary set-apply', reloadRow);
@@ -131,6 +156,7 @@ export function buildSettingsPanel(parent: HTMLElement) {
     for (const f of syncs) f();
     syncRadio();
     syncEsp();
+    syncCtl();
     card.classList.toggle('all-muted', settings.muteAll);
   };
   refresh();

@@ -1,163 +1,304 @@
-/* Garaj: dealer + cosmetics overlay. Same sticker language as the screens: ink outlines, hard drops, paper cards. */
+/* Garaj: a full-screen live 3D garage. The stage (garageStage.ts) fills the overlay; the UI sits on top in a grid
+   and leaves .gar-hole empty, which is where the stage frames the car. Same sticker language as the screens: ink
+   outlines, hard drops, paper cards. */
 
 .garage {
-  position: absolute; inset: 0; z-index: 5;
-  /* One track the size of the overlay: the shell's max-height resolves against it, so the body scrolls and the foot
-     (the only way out on touch) stays on screen. An auto track grew with the content. */
-  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 2vh) calc(env(safe-area-inset-right, 0px) + 2vw) calc(env(safe-area-inset-bottom, 0px) + 2vh) calc(env(safe-area-inset-left, 0px) + 2vw);
+  /* Level with the corner's mute/fullscreen buttons (touch.css .corner, z 4), which main.ts creates later: they
+     stay on top, in the top-right the top bar keeps free for them (--gar-corner: two buttons and their gaps). */
+  position: absolute; inset: 0; z-index: var(--z-garage);
+  --gar-corner: calc(2 * 2.6em + 1.1em);
+  background: var(--ink);
+  opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0s 0.25s;
+}
+html.is-touch .garage { --gar-corner: calc(2 * 44px + 1.1em); }
+.garage.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.25s; }
+
+/* ---- stage ---- */
+/* Its own stacking context, so the canvas, vignette and inset z-indexes stay inside it, under the UI. */
+.gar-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+/* Usta Rıza's workshop, out of focus behind the car. The gradient shows until (or if) the picture loads. */
+.gar-stage::before {
+  content: ""; position: absolute; inset: -3%;
   background:
-    radial-gradient(ellipse at 50% 40%, rgba(38, 34, 31, 0.45), rgba(38, 34, 31, 0.88) 75%);
-  opacity: 0; visibility: hidden; transition: opacity 0.2s, visibility 0s 0.2s;
+    var(--backdrop, none) center 40% / cover no-repeat,
+    radial-gradient(ellipse at 50% 38%, #8a5a34 0%, #4a3122 45%, #1e1714 100%);
+  filter: blur(6px) brightness(0.6) saturate(1.1);
 }
-.garage.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.2s; }
+/* Vignette over the picture and the car: pulls the eye to the middle, keeps the panels' edges readable. */
+.gar-stage::after {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(20, 15, 12, 0.7) 100%),
+    linear-gradient(to top, rgba(20, 15, 12, 0.45), transparent 30%);
+}
+.gar-canvas { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+/* Mirror charm inset: the box sits under the canvas, which clears its square and draws the charm into it. Placed
+   and sized by garageStage.ts. */
+.gar-inset {
+  position: absolute; z-index: 0; box-sizing: border-box; container-type: size;
+  /* Warm tan, darker than the paper: a white die or bead still reads against it. */
+  background: radial-gradient(ellipse at 50% 35%, #d8bf93, #a8865c 80%);
+  border: var(--line); border-radius: 1em; box-shadow: 0 0.3em 0 var(--ink);
+}
+.gar-inset[hidden] { display: none; }
+@container (max-width: 150px) { .gar-inset-more { display: none; } }
+.gar-inset-cap {
+  /* Inside the box: the canvas only clears the box's square, anything outside it could be painted over. */
+  position: absolute; left: 50%; bottom: 0.5em; translate: -50% 0; rotate: -2deg; white-space: nowrap;
+  padding: 0.15em 0.7em; font-size: max(9px, 0.85em); font-weight: 900; color: var(--ink);
+  background: var(--gold); border: 0.14em solid var(--ink); border-radius: 99px;
+}
+.gar-canvas:active { cursor: grabbing; }
 
-.gar-shell {
-  display: flex; flex-direction: column; gap: 0.9em;
-  width: min(74em, 100%); max-height: 100%;
-  padding: 1.3em 1.5em 1.1em;
-  background: var(--asphalt); color: var(--cream);
-  border: var(--line); border-radius: 1.4em; box-shadow: 0 0.4em 0 var(--ink);
-  animation: gar-in 0.3s cubic-bezier(.2, .9, .3, 1.2) both;
+/* ---- layout ---- */
+.gar-ui {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  display: grid; gap: 1em 1.2em;
+  padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l);
+  grid-template-columns: minmax(11em, auto) minmax(0, 1fr) clamp(19em, 26vw, 27em);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "back  title wallet"
+    "rail  hole  panel"
+    "strip strip strip";
+  color: var(--cream);
 }
-@keyframes gar-in { from { opacity: 0; transform: translateY(1.5em) scale(0.97); } }
+/* Not on the hole: the stage measures it on open, mid-slide it would read the wrong spot. */
+.gar-ui > :not(.gar-hole) { animation: gar-in 0.3s cubic-bezier(.2, .9, .3, 1.2) backwards; }
+@keyframes gar-in { from { opacity: 0; transform: translateY(1em); } }
+.gar-ui > * { pointer-events: auto; min-width: 0; min-height: 0; }
+.gar-ui > .gar-hole { pointer-events: none; }
 
-/* ---- head ---- */
-.gar-head { display: flex; align-items: center; gap: 0.9em; }
-.gar-ico {
-  flex: none; display: grid; place-items: center; width: 2.4em; height: 2.4em; font-size: 1.7em;
-  background: var(--orange); border: var(--line); border-radius: 0.6em; box-shadow: var(--drop);
-  transform: rotate(-6deg);
+/* ---- top ---- */
+.garage .gar-back {
+  grid-area: back; justify-self: start; align-self: center;
+  min-width: max(44px, 3em); min-height: max(44px, 2.8em); justify-content: center; gap: 0.6em; padding: 0.4em 0.7em 0.45em 0.55em; font-size: 1.05em;
 }
-.gar-head-text { flex: 1; min-width: 0; }
-.gar-title { margin: 0; font-size: 2.3em; font-weight: 900; line-height: 1; text-shadow: 0 0.08em 0 var(--ink); }
-.gar-sub { margin: 0.25em 0 0; opacity: 0.8; font-size: 0.95em; }
+.gar-back-arrow { font-size: 1.6em; line-height: 0.8; }
+.gar-titles { grid-area: title; align-self: center; min-width: 0; }
+.gar-title { margin: 0; font-size: 2.1em; font-weight: 900; line-height: 1; text-shadow: 0 0.08em 0 var(--ink); }
+.gar-sub { margin: 0.25em 0 0; opacity: 0.85; font-size: 0.92em; text-shadow: 0 0.1em 0 var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gar-wallet {
-  display: flex; align-items: center; gap: 0.5em; padding: 0.35em 0.9em 0.35em 0.45em;
+  grid-area: wallet; justify-self: end; align-self: center; margin-right: var(--gar-corner);
+  display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.9em 0.3em 0.45em;
   background: var(--cream); color: var(--ink); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
 }
-.gar-wallet-ico { width: 2.2em; height: 2.2em; }
-.gar-wallet-ico.fb { width: auto; height: auto; font-size: 1.6em; }
+.gar-wallet-ico { width: 2em; height: 2em; }
+.gar-wallet-ico.fb { width: auto; height: auto; font-size: 1.5em; }
 .gar-wallet-text { display: flex; flex-direction: column; line-height: 1.05; }
-.gar-wallet-label { font-size: 0.72em; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
-.gar-wallet-val { font-size: 1.6em; font-weight: 900; color: var(--green); }
+.gar-wallet-label { font-size: max(9px, 0.72em); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
+.gar-wallet-val { font-size: 1.5em; font-weight: 900; color: var(--green); }
 
-/* ---- tabs ---- */
-.gar-tabs { display: flex; gap: 0.5em; border-bottom: 0.16em dashed rgba(232, 220, 194, 0.35); padding-bottom: 0.7em; }
-.gar-tab {
+/* ---- category rail ---- */
+.gar-rail { grid-area: rail; align-self: center; display: flex; flex-direction: column; gap: 0.45em; scrollbar-width: none; }
+.gar-rail::-webkit-scrollbar { display: none; }
+.gar-cat {
+  cursor: pointer; flex: none;
+  display: flex; align-items: center; gap: 0.55em; min-height: max(40px, 3em); padding: 0.3em 0.55em 0.3em 0.4em;
+  font: 900 1.05em var(--font); color: var(--cream); text-align: left;
+  background: rgba(38, 34, 31, 0.82); border: 0.16em solid var(--ink); border-radius: 0.7em; box-shadow: 0 0.2em 0 var(--ink);
+  transition: transform 0.1s, background 0.12s;
+}
+.gar-cat:hover { transform: translateX(0.15em); }
+.gar-cat.is-on { background: var(--cream); color: var(--ink); transform: translateX(0.4em); box-shadow: 0 0.2em 0 var(--ink), inset 0.35em 0 0 var(--orange); }
+.gar-cat-ico { flex: none; width: 1.6em; font-size: 1.2em; line-height: 1; text-align: center; }
+.gar-cat-name { flex: 1; white-space: nowrap; }
+.gar-cat .kbd { flex: none; }
+.gar-cat.is-on .kbd { background: var(--ink); }
+
+/* ---- hole: the car's frame ---- */
+.gar-hole { grid-area: hole; position: relative; }
+.gar-arrow {
   pointer-events: auto; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 0.6em; padding: 0.4em 0.6em 0.45em 1em;
-  font: 900 1.1em var(--font); color: var(--cream);
-  background: transparent; border: 0.16em solid var(--cream); border-radius: 0.7em;
-  transition: background 0.12s, transform 0.08s;
-}
-.gar-tab:hover { transform: translateY(-0.08em); }
-.gar-tab.is-on { background: var(--cream); color: var(--ink); box-shadow: 0 0.2em 0 var(--ink); }
-.gar-tab:focus-visible, .gar-chip:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; }
-
-.gar-body { overflow: auto; min-height: 0; flex: 1; padding: 0.4em 0.3em 0.6em; touch-action: pan-y; }
-
-/* ---- vehicles ---- */
-.gar-cars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1em; }
-.gar-car {
-  position: relative; display: flex; flex-direction: column; gap: 0.55em;
-  padding: 0.8em 0.9em 0.9em;
-  color: var(--ink); background: var(--paper);
-  border: var(--line); border-radius: 0.9em; box-shadow: 0 0.3em 0 var(--ink);
-  animation: deal 0.4s cubic-bezier(.2, .9, .3, 1.2) backwards;
-}
-.gar-car:nth-child(2) { animation-delay: 0.06s; }
-.gar-car:nth-child(3) { animation-delay: 0.12s; }
-.gar-car:nth-child(4) { animation-delay: 0.18s; }
-.gar-car.is-active { outline: 0.22em solid var(--orange); outline-offset: 0.2em; }
-.gar-car-plate {
-  position: relative; display: grid; place-items: center; height: 6.2em;
-  background:
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0 0.5em, transparent 0.5em 1.1em),
-    var(--paint);
-  border: 0.16em solid var(--ink); border-radius: 0.6em;
-}
-.gar-car-emoji { font-size: 3.8em; line-height: 1; filter: drop-shadow(0 0.06em 0 rgba(38, 34, 31, 0.6)); }
-.gar-car.is-locked .gar-car-emoji { filter: grayscale(0.35) drop-shadow(0 0.06em 0 rgba(38, 34, 31, 0.6)); }
-.gar-car-tag {
-  position: absolute; top: -0.7em; right: -0.5em; padding: 0.15em 0.55em;
-  font-size: 0.75em; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase;
-  background: var(--orange); border: 0.14em solid var(--ink); border-radius: 99px; transform: rotate(4deg);
-}
-.gar-car-name { font-size: 1.25em; font-weight: 900; line-height: 1.1; }
-.gar-car-blurb { font-size: 0.85em; line-height: 1.3; opacity: 0.8; min-height: 2.6em; }
-.gar-bars { display: grid; grid-template-columns: auto 1fr; gap: 0.25em 0.6em; align-items: center; font-size: 0.82em; }
-.gar-bar-label { opacity: 0.75; white-space: nowrap; }
-.gar-pips { display: flex; gap: 0.2em; }
-.gar-pips i { flex: 1; height: 0.6em; border-radius: 0.2em; background: rgba(38, 34, 31, 0.15); border: 0.1em solid rgba(38, 34, 31, 0.35); }
-.gar-pips i.on { background: var(--orange); border-color: var(--ink); }
-.gar-perks { margin: 0; padding: 0 0 0 1.1em; font-size: 0.8em; line-height: 1.3; flex: 1; }
-.gar-perks li::marker { content: "▸ "; color: var(--orange-lo); }
-.gar-cta { min-width: 0; width: 100%; justify-content: center; font-size: 0.95em; padding: 0.55em 0.6em; text-align: center; }
-
-/* ---- cosmetics ---- */
-/* The preview is the hero: a bit over half the width, the slot list scrolls beside it. */
-.gar-cos { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.3em; align-items: start; }
-.gar-preview {
-  position: sticky; top: 0; display: flex; flex-direction: column; align-items: center; gap: 0.7em;
-  padding: 1.2em 0.8em 0.9em; color: var(--ink);
-  background: radial-gradient(ellipse at 50% 85%, rgba(38, 34, 31, 0.25), transparent 60%), var(--paper);
-  border: var(--line); border-radius: 0.9em; box-shadow: 0 0.3em 0 var(--ink);
-}
-/* The 3D turntable (garagePreview.ts) draws into the canvas. */
-.pv-stage { width: 100%; aspect-ratio: 4 / 3; max-height: 60vh; }
-.pv-canvas { display: block; width: 100%; height: 100%; }
-.pv-caption { display: flex; flex-direction: column; align-items: center; gap: 0.3em; font-size: 0.9em; }
-.pv-veh { font-weight: 900; }
-.pv-horn { padding: 0.1em 0.6em; border: 0.13em solid var(--ink); border-radius: 99px; font-size: 0.9em; }
-
-.gar-slots { display: flex; flex-direction: column; gap: 0.9em; }
-.gar-slot-title { margin: 0 0 0.4em; font-size: 0.82em; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
-.gar-chips { display: flex; flex-wrap: wrap; gap: 0.5em; }
-.gar-chip {
-  pointer-events: auto; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 0.5em; padding: 0.35em 0.75em 0.35em 0.4em; max-width: 17em;
-  font: inherit; color: var(--ink); text-align: left;
-  background: var(--paper); border: 0.16em solid var(--ink); border-radius: 0.7em; box-shadow: 0 0.2em 0 var(--ink);
+  position: absolute; top: 50%; translate: 0 -50%;
+  display: grid; place-items: center; width: max(44px, 3.4em); height: max(44px, 3.4em); padding: 0 0 0.15em;
+  font: 900 1em var(--font); color: var(--ink);
+  background: var(--cream); border: var(--line); border-radius: 50%; box-shadow: var(--drop);
   transition: transform 0.08s, box-shadow 0.08s;
 }
-.gar-chip:hover { transform: translateY(-0.08em); box-shadow: 0 0.3em 0 var(--ink); }
-.gar-chip:active { transform: translateY(0.15em); box-shadow: 0 0.05em 0 var(--ink); }
-.gar-chip.is-on { background: var(--gold); }
-.gar-chip.is-short { opacity: 0.55; }
-.gar-chip.is-locked { opacity: 0.5; cursor: not-allowed; }
-.gar-chip.is-locked:hover { transform: none; box-shadow: 0 0.2em 0 var(--ink); }
-.gar-chip.is-short:hover { transform: none; box-shadow: 0 0.2em 0 var(--ink); }
-.gar-chip-ico { flex: none; display: grid; place-items: center; width: 1.8em; height: 1.8em; font-size: 1.15em; line-height: 1; }
-.gar-swatch { flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--sw); border: 0.14em solid var(--ink); }
-.gar-chip-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-.gar-chip-name { font-weight: 900; font-size: 0.88em; overflow: hidden; text-overflow: ellipsis; }
-.gar-chip-price { font-size: 0.75em; opacity: 0.7; }
-.gar-chip-price.is-price { opacity: 1; color: var(--green); font-weight: 900; }
+.gar-arrow > span { font-size: 2.2em; line-height: 1; }
+.gar-arrow:hover { transform: translateY(-0.1em); }
+.gar-arrow:active { transform: translateY(0.15em); box-shadow: 0 0.05em 0 var(--ink); }
+.gar-arrow.is-prev { left: 0.3em; }
+.gar-arrow.is-next { right: 0.3em; }
+.gar-arrow[hidden], .gar-tryon[hidden] { display: none; }
+.gar-tryon {
+  position: absolute; top: 0.3em; left: 50%; translate: -50% 0; rotate: -2deg; max-width: calc(100% - 1em);
+  padding: 0.35em 0.9em 0.4em; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--ink); background: var(--gold); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
+  animation: gar-pop 0.25s cubic-bezier(.2, .9, .3, 1.4) both;
+}
+@keyframes gar-pop { from { opacity: 0; scale: 0.8; } }
+.gar-hint {
+  position: absolute; bottom: 0.3em; left: 50%; translate: -50% 0; max-width: calc(100% - 1em);
+  padding: 0.3em 0.9em; font-size: max(9px, 0.9em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--cream); background: rgba(38, 34, 31, 0.75); border-radius: 99px;
+  transition: opacity 0.5s;
+}
+.gar-hint::before { content: "⟲ "; }
+.gar-hint.is-gone { opacity: 0; }
+.gar-hint[hidden] { display: none; }
 
-/* ---- foot ---- */
-.gar-foot { display: flex; align-items: center; gap: 1em; justify-content: space-between; }
-.gar-foot-text { margin: 0; font-size: 0.85em; opacity: 0.7; }
-.gar-close { flex: none; }
+/* ---- detail panel ---- */
+.gar-panel {
+  /* As tall as its content (CTA right under the info), capped by its grid area; the body scrolls past that. */
+  grid-area: panel; align-self: start; max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  color: var(--ink); background: var(--paper);
+  border: var(--line); border-radius: 1em; box-shadow: 0 0.35em 0 var(--ink);
+}
+.gar-pan-body {
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  display: flex; flex-direction: column; gap: 0.65em; padding: 0.9em 1.1em 0.7em;
+}
+.gar-kicker { font-size: max(9px, 0.75em); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+.gar-pan-head { display: flex; align-items: center; gap: 0.8em; }
+.gar-pan-htext { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; }
+.gar-pan-name { margin: 0; font-size: 1.45em; font-weight: 900; line-height: 1.08; overflow-wrap: anywhere; }
+.gar-pan-tag {
+  padding: 0.1em 0.6em; font-size: max(10px, 0.85em); font-weight: 900; line-height: 1.3;
+  border: 0.14em solid var(--ink); border-radius: 99px; background: var(--cream);
+}
+.gar-pan-tag.is-on { background: var(--gold); }
+.gar-pan-tag.is-price { background: var(--green); color: var(--paper); }
+.gar-pan-tag.is-short { background: var(--red); color: var(--paper); }
+.gar-pan-tag.is-locked { background: var(--asphalt); color: var(--cream); }
+.gar-pan-blurb { margin: 0; font-size: max(9px, 0.92em); line-height: 1.35; opacity: 0.8; }
+.gar-listen {
+  cursor: pointer; align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 0.45em; min-height: max(40px, 2.6em); padding: 0.3em 0.9em;
+  font: 900 1em var(--font); color: var(--ink);
+  background: var(--cream); border: 0.16em solid var(--ink); border-radius: 99px; box-shadow: 0 0.2em 0 var(--ink);
+}
+.gar-listen:active { transform: translateY(0.12em); box-shadow: 0 0.05em 0 var(--ink); }
+.gar-bars { display: grid; grid-template-columns: auto 1fr; gap: 0.3em 0.7em; align-items: center; font-size: max(10px, 0.88em); }
+.gar-bar-label { opacity: 0.75; white-space: nowrap; }
+.gar-pips { display: flex; gap: 0.2em; }
+.gar-pips i { flex: 1; height: 0.65em; border-radius: 0.2em; background: rgba(38, 34, 31, 0.15); border: 0.1em solid rgba(38, 34, 31, 0.35); }
+.gar-pips i.on { background: var(--orange); border-color: var(--ink); }
+.gar-perks { margin: 0; padding: 0 0 0 1.1em; font-size: max(9px, 0.85em); line-height: 1.3; }
+.gar-perks li + li { margin-top: 0.2em; }
+.gar-perks li::marker { content: "▸ "; color: var(--orange-lo); }
+.gar-pan-foot { flex: none; display: flex; flex-direction: column; gap: 0.45em; padding: 0.65em 1.1em 0.9em; border-top: 0.16em dashed rgba(38, 34, 31, 0.25); }
+.garage .gar-cta { width: 100%; min-width: 0; min-height: max(44px, 3em); justify-content: center; gap: 0.8em; padding: 0.5em 0.8em; font-size: 1.1em; }
+.gar-cta .btn-label { text-align: center; }
+.gar-pan-note { margin: 0; font-size: max(9px, 0.78em); line-height: 1.3; opacity: 0.7; }
 
-/* ---- small screens ---- */
-@media (max-width: 1100px) {
-  .gar-cars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Art: vehicle plate in its stock colour, paint swatch or the item's emoji. */
+.gar-pan-art, .gar-card-art {
+  flex: none; display: grid; place-items: center;
+  background: var(--art, rgba(38, 34, 31, 0.08)); border: 0.16em solid var(--ink); border-radius: 0.6em;
 }
-@media (max-width: 720px), (max-height: 520px) {
-  .gar-cos { grid-template-columns: 1fr; }
-  .gar-preview { position: static; }
-  .pv-stage { aspect-ratio: 16 / 10; max-height: 42vh; }
-  .gar-sub, .gar-foot-text { display: none; }
+.gar-pan-art { width: 4.2em; height: 4.2em; }
+.gar-pan-art > span { font-size: 2.5em; line-height: 1; }
+.is-plate { background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0 0.5em, transparent 0.5em 1.1em), var(--art); }
+.is-plate > span { filter: drop-shadow(0 0.06em 0 rgba(38, 34, 31, 0.6)); }
+.gar-swatch { display: block; width: 70%; height: 70%; max-width: 3em; max-height: 3em; aspect-ratio: 1; border-radius: 50%; background: var(--sw); border: 0.14em solid var(--ink); box-shadow: inset 0 -0.3em 0 rgba(0, 0, 0, 0.18); }
+
+/* ---- item strip ---- */
+.gar-strip {
+  grid-area: strip; display: flex; gap: 0.7em; overflow-x: auto; overflow-y: hidden;
+  padding: 0.7em 0.8em 0.85em; scroll-snap-type: x proximity; overscroll-behavior-x: contain; touch-action: pan-x;
+  background: rgba(38, 34, 31, 0.82); border: var(--line); border-radius: 1em; box-shadow: 0 0.3em 0 var(--ink);
+  scrollbar-width: thin; scrollbar-color: var(--orange) transparent;
 }
-@media (max-height: 520px) {
-  .gar-shell { gap: 0.6em; padding: 0.9em 1.1em 0.8em; }
-  .gar-ico { font-size: 1.3em; }
-  .gar-title { font-size: 1.8em; }
-  .gar-tabs { padding-bottom: 0.5em; }
-  .gar-car-plate { height: 4.4em; }
-  .gar-car-emoji { font-size: 2.8em; }
+.gar-card {
+  cursor: pointer; flex: none; scroll-snap-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 0.3em; width: 9em; padding: 0.45em 0.45em 0.5em;
+  font: inherit; color: var(--ink); text-align: center;
+  background: var(--paper); border: 0.16em solid var(--ink); border-radius: 0.8em; box-shadow: 0 0.22em 0 var(--ink);
+  transition: transform 0.1s, box-shadow 0.1s, background 0.12s;
 }
-@media (max-width: 560px) {
-  .gar-cars { grid-template-columns: 1fr; }
+.gar-card:hover { transform: translateY(-0.1em); }
+.gar-card.is-sel { background: var(--cream); outline: 0.22em solid var(--gold); outline-offset: 0.12em; transform: translateY(-0.15em); }
+.gar-card-art { width: 100%; height: 3.3em; }
+.gar-card-art > span { font-size: 2em; line-height: 1; }
+/* Locked: dimmed under a lock, colours still readable. */
+.gar-card-art { position: relative; }
+.gar-card.is-locked .gar-card-art::after {
+  content: "🔒"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.3em;
+  background: rgba(38, 34, 31, 0.5); border-radius: 0.4em;
+}
+.gar-card-name {
+  width: 100%; min-height: 2.3em; font-size: max(10px, 0.82em); font-weight: 900; line-height: 1.15; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.gar-card-state {
+  max-width: 100%; padding: 0.05em 0.55em; font-size: max(9px, 0.75em); line-height: 1.2; border-radius: 0.7em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.gar-card-state.is-on { background: var(--gold); border: 0.12em solid var(--ink); font-weight: 900; }
+.gar-card-state.is-price { color: var(--green); font-weight: 900; }
+.gar-card-state.is-short { color: var(--red); font-weight: 900; }
+.gar-card-state.is-locked { opacity: 0.75; }
+
+.gar-cat:focus-visible, .gar-card:focus-visible, .gar-arrow:focus-visible, .gar-listen:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; }
+/* Keyboard hints mean nothing on a touch screen. */
+@media (pointer: coarse) { .garage .kbd { display: none; } }
+
+/* ---- short landscape (phones on their side): the rail becomes a tab row in the top bar, icon-only but the open
+   one; the panel takes the right side down to the bottom, the strip runs under the car. ---- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .gar-ui {
+    gap: 0.6em 0.8em;
+    grid-template-columns: auto minmax(0, 1fr) clamp(15em, 36%, 24em);
+    grid-template-areas:
+      "back  rail  wallet"
+      "hole  hole  panel"
+      "strip strip panel";
+  }
+  .gar-titles { display: none; }
+  .garage .gar-back { padding: 0.3em 0.75em 0.35em; }
+  .gar-wallet-label { display: none; }
+  .gar-wallet-val { font-size: 1.3em; }
+  .gar-wallet-ico { width: 1.6em; height: 1.6em; }
+  .gar-pan-body { padding: 0.7em 0.9em 0.5em; gap: 0.5em; }
+  .gar-pan-foot { padding: 0.5em 0.9em 0.7em; }
+  .gar-pan-art { width: 3.4em; height: 3.4em; }
+  .gar-pan-art > span { font-size: 2em; }
+  .gar-pan-name { font-size: 1.25em; }
+  .gar-strip { padding: 0.45em 0.6em 0.55em; gap: 0.5em; }
+  .gar-card { width: 9.4em; padding: 0.35em 0.35em 0.4em; gap: 0.2em; }
+  .gar-card-art { height: 2.5em; }
+  .gar-card-art > span { font-size: 1.6em; }
+}
+/* Both small layouts: the rail is a row of tabs. */
+@media (orientation: landscape) and (max-height: 560px), (orientation: portrait) {
+  .gar-rail { flex-direction: row; align-self: center; gap: 0.4em; overflow-x: auto; padding: 0.1em 0.1em 0.3em; }
+  .gar-cat { min-width: max(44px, 3.4em); justify-content: center; padding: 0.3em 0.6em; }
+  .gar-cat:hover { transform: none; }
+  .gar-cat.is-on { transform: none; box-shadow: 0 0.2em 0 var(--ink), inset 0 -0.3em 0 var(--orange); }
+  .gar-cat:not(.is-on) .gar-cat-name { display: none; }
+  .gar-cat .kbd { display: none; }
+}
+
+/* ---- portrait: top bar, tab row, car, panel, strip ---- */
+@media (orientation: portrait) {
+  .gar-ui {
+    gap: 0.6em;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "back  title wallet"
+      "rail  rail  rail"
+      "hole  hole  hole"
+      "panel panel panel"
+      "strip strip strip";
+  }
+  .gar-sub { display: none; }
+  .gar-title { font-size: 1.7em; }
+  .gar-wallet-label { display: none; }
+  .gar-wallet-val { font-size: 1.3em; }
+  .gar-wallet-ico { width: 1.6em; height: 1.6em; }
+  /* Content height, capped: whatever it doesn't use goes to the car above. */
+  .gar-panel { max-height: 38dvh; }
+  .gar-pan-body { padding: 0.7em 0.9em 0.5em; gap: 0.5em; }
+  .gar-pan-foot { padding: 0.5em 0.9em 0.7em; }
+  .gar-pan-art { width: 3.4em; height: 3.4em; }
+  .gar-pan-art > span { font-size: 2em; }
+  .gar-pan-name { font-size: 1.25em; }
+  .gar-bars { grid-template-columns: auto 1fr auto 1fr; }
+  .gar-strip { padding: 0.45em 0.6em 0.55em; gap: 0.5em; }
+  .gar-card { width: 9.4em; padding: 0.35em 0.35em 0.4em; gap: 0.2em; }
+  .gar-card-art { height: 2.5em; }
+  .gar-card-art > span { font-size: 1.6em; }
 }

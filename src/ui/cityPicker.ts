@@ -34,7 +34,7 @@ export function createCityPicker(deps: CityPickerDeps) {
   function build(parent: HTMLElement, relang: boolean) {
     if (!relang) selected = lastCity();
     cards.clear();
-    const sc = el('div', 'city-pick', parent);
+    const sc = el('div', 'screen city-pick', parent); // a .screen: insets, dimmed scene, scrolls when tall
     el('h2', 'scr-title', sc, tx(T.title));
     const row = el('div', 'city-cards', sc);
     CITIES.forEach((c, i) => {

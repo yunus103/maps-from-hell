@@ -1,3 +1,4 @@
+import './touch.css';
 import type { L10n } from '../game/types';
 import { onLangChange, tx } from '../game/lang';
 import { queueReset, touchInput } from '../input';
@@ -5,16 +6,23 @@ import { S } from './strings';
 import { el } from './hud';
 import { enterFullscreen, fullscreenSupported } from './fullscreen';
 import { SPEAKER, SS } from './settingsPanel';
-import { onSettingsChange, saveSettings, settings } from '../settings';
+import { onSettingsChange, saveSettings, settings, type ControlSize } from '../settings';
 
-type Key = keyof typeof touchInput;
-
-const ARROW_LEFT = '<svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" /></svg>';
-const ARROW_RIGHT = '<svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8" /></svg>';
+// Hand-drawn control icons: cream strokes with round caps, like the corner icons.
+const CHEV_LEFT = '<svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" /></svg>';
+const CHEV_RIGHT = '<svg viewBox="0 0 24 24"><path d="m9.5 5 7 7-7 7" /></svg>';
+// tall pedal: a push-up chevron over grip ridges
+const GAS = '<svg viewBox="0 0 24 36"><path d="m7 12 5-5 5 5M7 18.5h10M7 23.5h10M7 28.5h10" /></svg>';
+// wide pedal: grip ridges only
+const BRAKE = '<svg viewBox="0 0 36 24"><path d="M9 7.5h18M8 12h20M9 16.5h18" /></svg>';
+// a pulled lever on its base plate
+const HANDBRAKE = '<svg viewBox="0 0 24 24"><path d="M4.5 19.5h15M9 19.5l6.5-12.5M13.2 5.8l4.6 2.4" /></svg>';
+// a bulb horn: squeeze ball, tube, bell (a speaker outline read as "mute")
+const HORN = '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3.3" /><path d="M9.3 12h4M13.3 12 20 7.2v9.6z" /></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>';
-// A glyph, not a speaker outline: the speaker read as "mute".
-const HORN = '<span class="cbtn-glyph">📯</span>';
 const RESET = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /></svg>';
+
+const SIZE_SCALE: Record<ControlSize, number> = { small: 0.85, medium: 1, large: 1.15 };
 
 const root = document.documentElement;
 export const isTouch = () => root.classList.contains('is-touch');
@@ -33,6 +41,17 @@ document.addEventListener('dblclick', (e) => e.preventDefault());
 
 const portrait = matchMedia('(orientation: portrait)');
 
+// A drive that can't go on upright: the rotate card stays up (over the pause screen) until the phone turns back.
+// True when the hold was set, so a caller (resume in portrait) knows not to start driving.
+export function holdForRotate(): boolean {
+  if (!isTouch() || !portrait.matches) return false;
+  root.classList.add('rotate-hold');
+  return true;
+}
+portrait.addEventListener('change', () => {
+  if (!portrait.matches) root.classList.remove('rotate-hold');
+});
+
 export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (down: boolean) => void) {
   const pad = el('div', 'touch', ui);
   // Pedals and steering run on pointer events only; cancelling touchend drops the synthetic click, and with it the
@@ -40,8 +59,20 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   pad.addEventListener('touchend', (e) => e.preventDefault(), { passive: false });
   const corner = el('div', 'corner', ui);
   const releases: (() => void)[] = [];
+  // Per-pointer lifts: a finger that ends anywhere (off the button, captured or not) lets go of what it held.
+  const lifts: ((id: number) => void)[] = [];
+  const lift = (e: PointerEvent) => lifts.forEach((f) => f(e.pointerId));
+  addEventListener('pointerup', lift, true);
+  addEventListener('pointercancel', lift, true);
+  let shown: boolean | null = null;
+  const labelled: [HTMLElement, L10n][] = [];
+  const label = (e: HTMLElement, text: L10n) => {
+    labelled.push([e, text]);
+    e.setAttribute('aria-label', tx(text));
+  };
+  onLangChange(() => labelled.forEach(([e, text]) => e.setAttribute('aria-label', tx(text))));
 
-  // Quick mute (every channel), on screen everywhere for mouse and touch; M on the keyboard.
+  // Quick mute (every channel); M on the keyboard. Touch hides it while driving: it waits on the pause screen.
   const mute = el('button', 'cbtn cbtn-mute', corner);
   mute.type = 'button';
   mute.innerHTML = SPEAKER;
@@ -62,20 +93,24 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   onSettingsChange(syncMute);
   onLangChange(syncMute);
 
-  function hold(parent: HTMLElement, key: Key, cls: string, label: L10n) {
+  // A held control: down while any finger is on it, tracked per pointer so a second finger lifting off doesn't
+  // release what the first still holds.
+  function hold(parent: HTMLElement, cls: string, text: L10n, svg: string, onChange: (down: boolean) => void) {
     const b = el('div', `tbtn ${cls}`, parent);
-    const span = el('span', 'tbtn-label', b);
-    const relabel = () => (span.textContent = tx(label));
-    relabel();
-    onLangChange(relabel);
-    // Tracked per pointer so a second finger lifting off doesn't release a button the first still holds.
+    b.setAttribute('role', 'button');
+    b.innerHTML = svg;
+    label(b, text);
     const ids = new Set<number>();
+    let down = false;
     const sync = () => {
-      touchInput[key] = ids.size > 0;
-      b.classList.toggle('on', ids.size > 0);
+      if (ids.size > 0 === down) return;
+      down = ids.size > 0;
+      b.classList.toggle('on', down);
+      onChange(down);
     };
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      if (!shown) return; // hidden (paused, menus): a press must not arm a pedal for the next drive
       try {
         b.setPointerCapture(e.pointerId);
       } catch {
@@ -95,41 +130,63 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
       ids.clear();
       sync();
     });
+    lifts.push((id) => {
+      if (ids.delete(id)) sync();
+    });
   }
 
-  function tap(cls: string, label: L10n, svg: string, onTap: () => void) {
+  function tap(cls: string, text: L10n, svg: string, onTap: () => void) {
     const b = el('button', `cbtn ctl-touch ${cls}`, corner);
     b.type = 'button';
     b.innerHTML = svg;
-    b.setAttribute('aria-label', tx(label));
+    label(b, text);
     b.onclick = onTap;
     return b;
   }
 
-  // Left thumb owns one zone: side comes from x vs the zone centre, re-read on every move, so the thumb can rock
-  // left/right without lifting. The handbrake sits with the pedals so steering and handbrake work at once.
+  // Left thumb: one pill, one hit zone. The side comes from x vs the pill's centre, re-read on every move, so the
+  // thumb can rock left/right without lifting. The centre is cached: read on the first press after a show, a
+  // resize, a rotation or a control-size change, never per move.
   const steer = el('div', 'touch-steer', pad);
-  const left = el('div', 'tbtn tbtn-left', steer);
-  left.innerHTML = ARROW_LEFT;
-  const right = el('div', 'tbtn tbtn-right', steer);
-  right.innerHTML = ARROW_RIGHT;
+  const left = el('div', 'steer-half steer-l', steer);
+  left.innerHTML = CHEV_LEFT;
+  label(left, S.touch_steer_left);
+  const right = el('div', 'steer-half steer-r', steer);
+  right.innerHTML = CHEV_RIGHT;
+  label(right, S.touch_steer_right);
+  let zone: { cx: number; dead: number } | null = null;
+  const forgetZone = () => (zone = null);
+  addEventListener('resize', forgetZone);
+  addEventListener('orientationchange', forgetZone);
+  window.visualViewport?.addEventListener('resize', forgetZone);
+
   const presses = new Map<number, number>(); // pointer → side
+  let steerL = false;
+  let steerR = false;
   const syncSteer = () => {
-    const all = [...presses.values()];
-    touchInput.left = all.some((side) => side < 0);
-    touchInput.right = all.some((side) => side > 0);
-    left.classList.toggle('on', touchInput.left);
-    right.classList.toggle('on', touchInput.right);
+    let l = false;
+    let r = false;
+    for (const side of presses.values()) {
+      if (side < 0) l = true;
+      else if (side > 0) r = true;
+    }
+    touchInput.left = l;
+    touchInput.right = r;
+    if (l !== steerL) left.classList.toggle('on', (steerL = l));
+    if (r !== steerR) right.classList.toggle('on', (steerR = r));
   };
   const readSteer = (e: PointerEvent) => {
-    const r = steer.getBoundingClientRect();
-    const dx = e.clientX - (r.left + r.width / 2);
-    const dead = r.width * 0.06;
-    presses.set(e.pointerId, Math.abs(dx) < dead ? 0 : Math.sign(dx));
+    if (!zone) {
+      const r = steer.getBoundingClientRect();
+      zone = { cx: r.left + r.width / 2, dead: r.width * 0.06 };
+    }
+    const dx = e.clientX - zone.cx;
+    presses.set(e.pointerId, Math.abs(dx) < zone.dead ? 0 : Math.sign(dx));
     syncSteer();
   };
   steer.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (!shown) return;
     try {
       steer.setPointerCapture(e.pointerId);
     } catch {
@@ -151,46 +208,53 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
     presses.clear();
     syncSteer();
   });
-
-  const pedals = el('div', 'touch-pedals', pad);
-  hold(pedals, 'handbrake', 'tbtn-hand', S.touch_handbrake);
-  hold(pedals, 'brake', 'tbtn-brake', S.touch_brake);
-  hold(pedals, 'gas', 'tbtn-gas', S.touch_gas);
-  // The horn sounds while held, so it listens to press and release instead of click.
-  const hornBtn = tap('cbtn-horn', S.touch_horn, HORN, () => {});
-  hornBtn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    try {
-      hornBtn.setPointerCapture(e.pointerId);
-    } catch {
-      // Synthetic or already-ended pointers can't be captured; the press still counts.
-    }
-    horn(true);
+  lifts.push((id) => {
+    if (presses.delete(id)) syncSteer();
   });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) hornBtn.addEventListener(ev, () => horn(false));
-  releases.push(() => horn(false));
+
+  // Right thumb, in an arc around where it rests: gas on the edge, brake inside it, handbrake up the arc, horn on top.
+  const pedals = el('div', 'touch-pedals', pad);
+  hold(pedals, 'tbtn-gas', S.touch_gas, GAS, (d) => (touchInput.gas = d));
+  hold(pedals, 'tbtn-brake', S.touch_brake, BRAKE, (d) => (touchInput.brake = d));
+  hold(pedals, 'tbtn-hand', S.touch_handbrake, HANDBRAKE, (d) => (touchInput.handbrake = d));
+  hold(pedals, 'tbtn-horn', S.touch_horn, HORN, horn);
+
   const resetBtn = tap('cbtn-reset', S.touch_reset, RESET, queueReset);
   let resetHinted = false;
   // The car lies flipped (car.isFlipped): the reset button pulses in orange until it's back on its wheels.
   function setResetHint(on: boolean) {
     if (on === resetHinted) return;
     resetHinted = on;
-    resetBtn.style.animation = on ? 'gate-pulse 0.8s ease-in-out infinite' : '';
-    resetBtn.style.background = on ? 'var(--orange)' : '';
+    resetBtn.classList.toggle('hint', on);
   }
   tap('cbtn-pause', S.touch_pause, PAUSE, pause);
+
+  // Control size setting → --tb-scale on #ui; written only when it changes.
+  let scale = 0;
+  const syncSize = () => {
+    const s = SIZE_SCALE[settings.controlSize] ?? 1;
+    if (s === scale) return;
+    scale = s;
+    ui.style.setProperty('--tb-scale', String(s));
+    zone = null;
+  };
+  syncSize();
+  onSettingsChange(syncSize);
 
   const releaseAll = () => releases.forEach((r) => r());
   addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', releaseAll);
 
-  let shown: boolean | null = null;
+  // Called every frame with "simulating"; html.is-driving gates the rotate card and the driving corner.
   function setVisible(v: boolean) {
     if (v === shown) return;
     shown = v;
     pad.classList.toggle('show', v);
     corner.classList.toggle('drive', v);
-    if (!v) releaseAll();
+    root.classList.toggle('is-driving', v);
+    // Both ways: nothing held before a pause or a menu carries into the next drive.
+    releaseAll();
+    if (v) zone = null;
   }
 
   const rotate = el('div', 'rotate', ui);
@@ -208,5 +272,12 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   relabelRotate();
   onLangChange(relabelRotate);
 
-  return { corner, setVisible, setResetHint, isPortrait: () => portrait.matches && isTouch() };
+  // main asks once per frame, before it pauses an upright drive: while driving, that pause also holds the rotate card.
+  function isPortrait() {
+    const p = portrait.matches && isTouch();
+    if (p && shown) holdForRotate();
+    return p;
+  }
+
+  return { corner, setVisible, setResetHint, isPortrait };
 }

@@ -1,7 +1,7 @@
-/* Drift meter: left column under the status chips; popups float to its right. */
+/* Drift meter: left column under the status chips (they end at inset-t + 11.2em); popups float to its right. */
 
 .drift {
-  position: absolute; top: 13em; left: calc(var(--safe-l) + 1.2em);
+  position: absolute; top: calc(var(--inset-t) + 12em); left: var(--inset-l);
   opacity: 0; visibility: hidden; transform: translateX(-0.8em);
   transition: opacity 0.3s, transform 0.3s, visibility 0s 0.3s;
 }
@@ -20,7 +20,7 @@
 .drift-ico { width: 2.2em; height: 2.2em; flex: none; }
 .drift-ico.fb { width: auto; height: auto; font-size: 1.6em; }
 .drift-nums { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1; }
-.drift-label { font-size: 0.72em; font-weight: 900; letter-spacing: 0.12em; color: var(--orange-lo); }
+.drift-label { font-size: max(9px, 0.72em); font-weight: 900; letter-spacing: 0.12em; color: var(--orange-lo); }
 .is-bank .drift-label { color: var(--green); }
 .is-lost .drift-label { color: var(--red); }
 .drift-pts { font-size: 2.1em; font-weight: 900; letter-spacing: 0.01em; white-space: nowrap; }
@@ -65,9 +65,9 @@
   background: var(--red); border-radius: 0.1em; transform-origin: 50% 100%;
   transform: rotate(calc(var(--a) * 1deg)); transition: transform 0.1s linear;
 }
-.drift-angle { flex: none; min-width: 2.3em; font-size: 0.85em; font-weight: 900; }
+.drift-angle { flex: none; min-width: 2.3em; font-size: max(9px, 0.85em); font-weight: 900; }
 .drift-risk {
-  display: none; flex: none; padding: 0.05em 0.45em; font-size: 0.85em; font-weight: 900;
+  display: none; flex: none; padding: 0.05em 0.45em; font-size: max(9px, 0.85em); font-weight: 900;
   background: var(--paper); border: 0.12em solid var(--ink); border-radius: 99px;
 }
 .drift-risk.show { display: block; }
@@ -87,14 +87,16 @@
 .drift-pop.pop-bonus { background: var(--gold); }
 .drift-pop.pop-chain { background: var(--orange); }
 
-/* ---- phone landscape: under the smaller status chips, above the steering pad ---- */
+/* ---- phone landscape (root 10 px): the minimap owns the left column under the status block, so the meter sits on
+   the map's right (96 px map + 8 px gap), top-aligned with it; popups still float further right, short of the road
+   centre ---- */
 @media (max-height: 500px) {
-  .drift { top: 9.5em; left: calc(var(--safe-l) + 0.6em); }
-  .drift-box { font-size: 0.85em; min-width: 11em; }
-  .drift-pops { font-size: 0.85em; }
+  .drift { top: calc(var(--inset-t) + 72px); left: calc(var(--inset-l) + 104px); }
+  .drift-box { font-size: 0.8em; min-width: 11em; }
+  .drift-pops { font-size: 1em; }
 }
 @media (max-height: 360px) {
-  .drift { top: 8.8em; }
+  .drift { left: calc(var(--inset-l) + 92px); } /* 84 px map */
   .drift-box { font-size: 0.75em; }
-  .drift-pops { font-size: 0.75em; }
+  .drift-pops { font-size: 0.9em; }
 }

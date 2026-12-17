@@ -19,11 +19,11 @@ function moodFace(m: number): string {
 type Portrait = 'happy' | 'neutral' | 'annoyed';
 const portraitFor = (m: number): Portrait => (m >= 0.6 ? 'happy' : m >= 0.3 ? 'neutral' : 'annoyed');
 
-// Restart a one-shot CSS animation class.
+// Restart a one-shot CSS animation class. Re-added a frame later (this runs inside the render loop's frame), so the
+// removal gets styled in between without forcing a layout mid-frame.
 function kick(e: HTMLElement, cls: string) {
   e.classList.remove(cls);
-  void e.offsetWidth;
-  e.classList.add(cls);
+  requestAnimationFrame(() => e.classList.add(cls));
 }
 
 export function createPassengerCard(root: HTMLElement): { update(v: PassengerView | null, phase: GamePhase): void } {

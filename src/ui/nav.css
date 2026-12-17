@@ -1,8 +1,9 @@
-/* ============== navigation UI: destination pointer, mood meter, pause map ============== */
+/* ============== navigation UI: destination pointer, mood meter, minimap ============== */
 
-/* top-centre, just under the order strip; clear of toasts (above centre), the stamp, subtitles and touch pads */
+/* top-centre, just under the order strip (which ends at inset-t + 5.1em); clear of toasts (above centre), the stamp,
+   subtitles and touch pads */
 .dest-pointer {
-  position: absolute; top: 6.4em; left: 50%; transform: translateX(-50%);
+  position: absolute; top: calc(var(--inset-t) + 5.6em); left: 50%; transform: translateX(-50%);
   display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.8em 0.25em 0.35em;
   background: var(--cream); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
   color: var(--green);
@@ -10,7 +11,7 @@
 .dest-pointer.is-pickup { color: var(--orange-lo); }
 .dp-arrow { width: 1.9em; height: 1.9em; }
 .dp-arrow svg { width: 100%; height: 100%; fill: currentColor; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
-.dp-dist { font-weight: 900; font-size: 1.15em; color: var(--ink); white-space: nowrap; }
+.dp-dist { font-weight: 900; font-size: max(10px, 1.15em); color: var(--ink); white-space: nowrap; }
 
 .mood-meter {
   display: flex; align-items: center; gap: 0.5em; margin-top: 0.4em; padding: 0.2em 0.4em;
@@ -27,48 +28,28 @@
 .mood-meter[data-level="1"] .mood-segs i:nth-child(-n+2),
 .mood-meter[data-level="2"] .mood-segs i:nth-child(-n+3),
 .mood-meter[data-level="3"] .mood-segs i { background: var(--mood-col); }
-.mood-label { font-size: 0.8em; font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
+.mood-label { min-width: 0; font-size: max(9px, 0.8em); font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
 
 .phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
 
-.map-panel { width: min(26em, 100%); gap: 0.6em; padding: 1.2em 1.4em; }
-.map-head { display: flex; align-items: center; justify-content: center; gap: 1em; width: 100%; }
-.btn.map-open, .btn.map-close { display: none; }
-.map-title { margin: 0; font-size: 1.3em; font-weight: 900; color: var(--orange-hi); }
-.map-canvas { width: 100%; aspect-ratio: 1; background: #3b3836; border: 0.14em solid var(--ink); border-radius: 0.7em; }
-.map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; font-size: 0.85em; }
-.map-leg i { font-style: normal; font-weight: 900; margin-right: 0.3em; }
-.leg-you { color: var(--paper); }
-.map-legend .leg-pick { color: var(--orange); }
-.map-legend .leg-drop { color: #5fb985; }
-.leg-fake { color: #e5645a; }
-
-@media (max-height: 500px) {
-  .dest-pointer { top: 4.4em; font-size: 0.85em; }
-  /* phone landscape: no room beside the pause panel and settings, so the map opens full screen from a button */
-  /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
-  .scr-pause .pause-row > .panel.map-panel:not(.open) { display: none; }
-  .scr-pause .pause-row > .panel.map-panel.open {
-    /* right inset clears the sound/fullscreen icons, which sit above the whole screens layer */
-    display: flex; position: fixed; inset: 0.6em calc(var(--safe-r, 0px) + 6em) 0.6em 0.6em; z-index: 50; width: auto;
-    padding: 0.7em 1em; gap: 0.4em;
-  }
-  .map-panel.open .map-canvas { flex: 1; min-height: 0; width: auto; height: 100%; max-width: 100%; }
-  .btn.map-open, .btn.map-close { display: inline-flex; }
-  .btn.map-close { min-width: 0; flex: none; padding-inline: 1.2em; }
-}
-
-/* Korsan Harita: top-right under the corner buttons; the YOLDAŞ phone sits mid-right below it */
+/* Korsan Harita: top-right under the corner buttons (2.6em, or 44 px on touch); ends at inset-t + 12em, above the
+   YOLDAŞ phone (mid-right) */
 .minimap {
-  position: absolute; top: 4.4em; right: calc(var(--safe-r, 0px) + 1.2em);
-  width: 140px; height: 140px; border-radius: 50%; overflow: hidden;
+  position: absolute; top: calc(var(--inset-t) + 3.4em); right: var(--inset-r);
+  width: clamp(100px, 8.5em, 200px); height: clamp(100px, 8.5em, 200px); border-radius: 50%; overflow: hidden;
   border: var(--line); box-shadow: var(--drop); pointer-events: none;
 }
+html.is-touch .minimap { top: calc(var(--inset-t) + max(44px, 2.6em) + 0.8em); }
 .mm-canvas { display: block; width: 100%; height: 100%; }
-@media (max-width: 700px), (max-height: 500px) {
-  .minimap { width: 110px; height: 110px; }
-}
-/* phone landscape: the phone and corner buttons own the right edge, so the map goes top-left under the status chips */
+
+/* phone landscape (root 10 px): the corner buttons and the phone own the right edge, so the map goes top-left under
+   the 2×2 status block (ends at inset-t + 65 px) and above the radio (starts ≥ 246 px down on an iPhone) */
 @media (max-height: 500px) {
-  .minimap { right: auto; left: calc(var(--safe-l, 0px) + 0.8em); top: 10em; } /* below the three status chips */
+  .dest-pointer { top: calc(var(--inset-t) + 5.5em); font-size: 0.85em; } /* order strip ends at inset-t + 45 px */
+  .minimap, html.is-touch .minimap { right: auto; left: var(--inset-l); top: calc(var(--inset-t) + 72px); width: 96px; height: 96px; }
+}
+/* Safari with its bars (≈ 340 px): smaller map; the phone is a flat card and its mood meter spans it */
+@media (max-height: 360px) {
+  .minimap, html.is-touch .minimap { width: 84px; height: 84px; }
+  .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; }
 }
