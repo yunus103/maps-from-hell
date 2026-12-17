@@ -36,6 +36,7 @@ import { createCity } from './world/city';
 import { createNpcVoice } from './world/npcVoice';
 import { LEGACY, loadMap, type WorldGraph } from './world/roadGraph';
 import { cityStream, createCityMap } from './world/cityMap';
+import { MAP_ID } from './world/mapSelect';
 import { createDriftScore } from './game/drift';
 import { createMechanic } from './game/mechanic';
 import { createPackageFx } from './game/packageFx';
@@ -462,14 +463,23 @@ const clip = createClipRecorder(renderer.domElement, () => 'ui/brand/logo_en.png
 const CLIP_PHASES: GamePhase[] = [...DRIVE_PHASES, 'paused'];
 const clipUi = createClipUi(touchUi.corner, clip, () => !game || CLIP_PHASES.includes(game.shift.state.phase));
 if (game) {
-  const start = () => (needsFtue() ? game.shift.startFtue() : game.shift.toTitle());
+  const start = async () => {
+    const view = params.get('luleci');
+    if (MAP_ID === 'besiktas' && (view === 'before' || view === 'after')) {
+      // Matched free-drive previews on the downhill segment from node 117 to 118.
+      const spawn = { x: -978, z: 676, heading: Math.atan2(8.172, -5.435) };
+      await cityStream.placeAt(spawn.x, spawn.z);
+      game.shift.startFree(spawn);
+    } else if (needsFtue()) game.shift.startFtue();
+    else game.shift.toTitle();
+  };
   // First launch: the graphics setup overlay comes first, so the FTUE doesn't run (and talk) behind it.
   let gated = !isTouch();
   let started = false;
   const begin = () => {
     if (started || !gated || settings.graphics === null) return;
     started = true;
-    start();
+    void start();
   };
   onSettingsChange(begin);
   if (isTouch())

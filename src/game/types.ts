@@ -640,7 +640,7 @@ export interface Shift {
   startFtue(): void; // phase 'ftue'
   startShift(): void; // full reset, phase 'city' (no run yet)
   pickCity(id: CityId): void; // phase 'city' only, open cities only: remembers the city, starts the run, → board
-  startFree(): void; // phase 'free'
+  startFree(spawn?: Spawn): void; // phase 'free'
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;
   toTitle(): void; // phase 'title'

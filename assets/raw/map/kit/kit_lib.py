@@ -867,7 +867,7 @@ def set_glow(g):
         MAT["M_kit2"].node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = g
 
 
-def to_mesh(g, name):
+def to_mesh(g, name, *, extra_material=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in g.v], [], g.f)
     me.materials.append(MAT["M_kit"])
@@ -875,6 +875,8 @@ def to_mesh(g, name):
     me.materials.append(MAT["M_shadow"])
     if "M_kit2" in MAT:   # absent when an older consumer (dress_city) only binds the first three
         me.materials.append(MAT["M_kit2"])
+    if extra_material is not None:
+        me.materials.append(extra_material)
     me.polygons.foreach_set("material_index", g.slot)
     me.polygons.foreach_set("use_smooth", g.sm)
     uv = me.uv_layers.new(name="UVMap")

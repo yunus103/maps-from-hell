@@ -46,3 +46,20 @@ The kit export above now runs street_detail.py on the shared Beşiktaş and Kara
 - Matched the awn_white palette cell on projecting material-zero faces in both editable Blender snapshots, weighted by the tile placements. Of 1,657 shop and ground e/f placements, 1,657 previously had integrated striped canvas and 390 now do. Excludes mechanics, 12 independent awning placements, stalls and landmarks.
 - street_trees.py replaces crown cards with shaded volumes and perimeter sprays while retaining the authored trunks and contact shadows. No new materials. The exporter still verifies 877 module names. Kit size fell from 10,430,908 to 10,012,256 bytes, unique triangles from 975,143 to 936,281.
 - Repeated 12 desktop and six simulated low-quality mobile views. The browser captures exclude traffic and pedestrians. Road closures can differ. No physical-device timing data.
+
+## Lüleci Hendek pilot (base 651181f)
+
+Run npm run dev and use the URL printed by Vite. Append ?luleci=before or ?luleci=after to enter free drive at node 117 facing node 118 after the normal graphics and touch gates. Use ?luleci to load the variants with the ordinary menus. Plain URLs keep the original kit and do not fetch the extra GLB.
+
+Rebuild to a staging directory with Blender 5.2, then review before copying the GLB to public/map/luleci.glb.
+
+~~~
+blender -b --factory-startup --python-exit-code 1 -P tools/map/luleci.py -- C:/staging/luleci.glb
+~~~
+
+The scripted export creates a local-coordinate module file and a separate editable street layout. Only the new 1024² plaster and timber atlas is packed by the script. The other four slots reuse game materials at runtime. For a textured Blender preview, append the matching M_kit, M_kit2, M_signs and M_shadow materials from the finished street kit and remap the placeholder slots.
+
+- 25 building IDs, 61 replacement modules, 76,450 triangles in the asset. These replace existing geometry. The 1,905,328-byte download and one new material batch are pilot-only.
+- The script samples 16 rays per unique vertex and normal to bake local occlusion. Adjacent modules do not occlude one another in the bake. The original lighting, roads, far silhouettes and vehicle files remain unchanged.
+- Recheck the building IDs and prop exceptions in cityMap.ts after any layout regeneration. On the restaurant lot, the loose tables are omitted and the simit cart uses a matching post collider. Small decorative mouldings and steps have no dedicated collision.
+- Six matched desktop views with traffic and pedestrians off, including two fixed close-ups. Physical-device frame time, memory, and extended driving with traffic still need measurement. Reuse facade families and atlas cells across lots before considering city-wide adoption.

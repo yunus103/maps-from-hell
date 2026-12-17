@@ -101,9 +101,9 @@ const CATEGORY: [string, Cat][] = [
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
-type Cls = 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow';
+type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow';
 
-type Mats = Record<Cls, THREE.Material>;
+type Mats = Record<Exclude<Cls, 'plaster'>, THREE.Material> & { plaster?: THREE.Material };
 function materials(kit: THREE.Object3D): Mats {
   const src: Record<string, THREE.MeshStandardMaterial> = {};
   kit.traverse((o) => {
@@ -318,6 +318,10 @@ function* meshParts(mesh: THREE.Mesh, inv: THREE.Matrix4, cutout: Cutout, parts:
   const geo = standard(mesh.geometry).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld));
   yield geo.index!.count / 3 / BESPOKE_TRIS;
   const name = (mesh.material as THREE.Material).name;
+  if (name === 'M_Luleci') {
+    parts.push({ cls: 'plaster', geo });
+    return;
+  }
   if (name === 'M_signs' || name === 'M_shadow' || name === 'M_kit2') {
     parts.push({ cls: name === 'M_signs' ? 'signs' : name === 'M_shadow' ? 'shadow' : 'kit2', geo });
     return;
@@ -345,7 +349,7 @@ type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */;
 // The instances one streamed tile (or the whole monolithic city) inserted: hidden until the tile is live.
 type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number> };
 type Role = 'part' | 'standIn' | 'skip';
-type KitInfo = { names: string[]; module(name: string): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[] };
+type KitInfo = { names: string[]; module(name: string, building?: number): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[] };
 
 // Batches in draw order. Only buildings (with their dressing), the bespoke city and tree leaves cast sun shadows.
 // Street props and details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they
@@ -391,8 +395,10 @@ function placementMatrix(inst: Placement, out = scratch.m) {
 // camera (and any still shown) are shown or hidden per category by view direction and distance, and buildings near
 // enough to leave the far tier pick theirs. Streamed tiles insert into and delete from the same batches.
 function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit: KitInfo, streamed: boolean) {
-  const batches = GROUPS.map(([cls, cast]) => {
-    const b = new CityBatch(mats[cls], cls !== 'signs' && cls !== 'shadow', streamed);
+  const groups = GROUPS.slice();
+  if (mats.plaster) groups.push(['plaster', true]);
+  const batches = groups.map(([cls, cast]) => {
+    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed);
     const m = b.mesh;
     m.name = `city-${cls}${cast || cls === 'leaf' ? '' : '-nocast'}`;
     m.castShadow = cast;
@@ -403,7 +409,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   });
   const batchOf = (cls: Cls, cat: Cat) => {
     const split = cls === 'kit' || cls === 'kit2';
-    return batches[GROUPS.findIndex(([c, cast]) => c === cls && (!split || cast === (cat === Cat.Building)))];
+    return batches[groups.findIndex(([c, cast]) => c === cls && (!split || cast === (cat === Cat.Building)))];
   };
 
   const chunks = new Map<number, Chunk>();
@@ -507,7 +513,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       const name = kit.names[inst.m];
       const r = role(inst, index, name);
       if (r === 'skip') continue;
-      const parts = kit.module(name);
+      const parts = kit.module(name, inst.b);
       const matrix = placementMatrix(inst);
       const b = inst.b !== undefined && kit.hasLod[inst.b] ? inst.b : -1;
       // Parts of a building with a stand-in (balconies, cumbas, signs, wires...) live and swap with the building.
@@ -793,8 +799,16 @@ function* posts(world: RAPIER.World, kit: KitInfo, list: Placement[], out: RAPIE
   let n = 0;
   for (const inst of list) {
     const name = kit.names[inst.m];
-    if (!POSTS.some((pre) => name.startsWith(pre))) continue;
-    const c = post(world, kit.module(name), placementMatrix(inst), scratch.q, scratch.s);
+    // The pilot bakes the cart into the shop mesh. Use its normal post at
+    // the same local offset as in tools/map/luleci.py, including lot scale.
+    const cart = inst.b === 1781 && name === 'K_shop_w8_lokanta' &&
+      kit.module(name, inst.b) !== kit.module(name);
+    if (!cart && !POSTS.some((pre) => name.startsWith(pre))) continue;
+    const parts = cart ? kit.module('K_simit_cart') : kit.module(name, inst.b);
+    if (!parts.length) continue;
+    const matrix = placementMatrix(inst);
+    if (cart) matrix.multiply(new THREE.Matrix4().makeTranslation(5.42, 0.02, 1.02));
+    const c = post(world, parts, matrix, scratch.q, scratch.s);
     if (c) out.push(c);
     if (++n % 32 === 0) yield 32;
   }
@@ -961,7 +975,10 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const draco = new DRACOLoader().setDecoderPath(`${base}draco/`);
   const loader = new GLTFLoader().setDRACOLoader(draco);
   const set = await loadTileSet();
-  const [kitGlb, mono] = await Promise.all([
+  // The pilot is opt-in. Ordinary runs incur no extra download or batch.
+  const view = new URLSearchParams(location.search).get('luleci');
+  const pilot = MAP_DIR === 'map/besiktas/' && view !== null && view !== 'before';
+  const [kitGlb, mono, street] = await Promise.all([
     loader.loadAsync(`${base}map/kit.glb`),
     set
       ? null
@@ -970,6 +987,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
           loader.loadAsync(`${base}${MAP_DIR}city_col.glb`),
           fetch(`${base}${MAP_DIR}city_layout.json`).then((r) => r.json() as Promise<Layout>),
         ]),
+    pilot ? loader.loadAsync(`${base}map/luleci.glb`) : null,
     createBackdrop(scene, map),
   ]);
   if (!set) draco.dispose(); // streamed tiles keep decoding
@@ -978,10 +996,31 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const mats = materials(kitGlb.scene);
   const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
   const modules = new Map<string, Part[]>();
-  const module = (name: string) => {
+  const variants = new Map<string, THREE.Object3D>();
+  if (street) {
+    for (const node of street.scene.children) variants.set(node.name, node);
+    street.scene.traverse((o) => {
+      const material = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (material?.name !== 'M_Luleci' || mats.plaster) return;
+      material.vertexColors = true;
+      if (material.map) material.map.anisotropy = QUALITY.anisotropy;
+      if (FADE) fadeShader(material, 'plaster');
+      mats.plaster = material;
+    });
+  }
+  const module = (name: string, building?: number) => {
+    if (street && building !== undefined) {
+      // The new steps and doorway occupy the old pavement planters' footprint.
+      if (building === 2205 && (name === 'K_pot_lemon' || name === 'K_pot_a')) return [];
+      if (building === 2204 && name === 'K_pot_lemon') return [];
+      // Keep the model's own cafe table. The two loose sets overlap the cart.
+      if (building === 1781 && (name === 'K_stool' || name === 'K_tea_table')) return [];
+      const variant = `B${building}_${name}`;
+      if (variants.has(variant)) name = variant;
+    }
     let parts = modules.get(name);
     if (!parts) {
-      const node = kitGlb.scene.getObjectByName(name);
+      const node = variants.get(name) ?? kitGlb.scene.getObjectByName(name);
       if (!node) console.warn(`city: no kit module ${name}`);
       modules.set(name, (parts = node ? partsOf(node, cutout) : []));
     }

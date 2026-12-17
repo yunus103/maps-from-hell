@@ -729,11 +729,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setPhase('board');
   }
 
-  function startFree() {
+  function startFree(spawn = graph.spawn) {
     clearOrder();
     clearHold();
     emitLayout(layoutSeed(rand));
-    placeCar(graph.spawn);
+    placeCar(spawn);
     state.pausedFrom = null;
     setPhase('free');
   }
