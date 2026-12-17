@@ -4,7 +4,7 @@ import re
 import bmesh
 import bpy
 from kit_lib import G, F0, Fr, to_mesh, word_rect
-from kit_modules import hsh, awning, hang_sign, leaf_cards, GROUND_LAYOUT, GF, FH, SHOPS, WX, WXC
+from kit_modules import hsh, hang_sign, leaf_cards, GROUND_LAYOUT, GF, FH, SHOPS, WX, WXC
 from kit_modules2 import LAY2
 
 SHADES = ("oxblood", "teal_dark", "blue", "roof", "green_dark", "orange")
@@ -123,18 +123,37 @@ def produce(g,x):
     g.ground_shadow(x+.67,-.4,1.06,.62,strength=.82)
 
 
-def shop(g, a, b, name, seed, opened):
+def stone_arch(g, x):
+    # Segmental arch above the existing glazed transom. Show the soffit in
+    # oblique views, keep the hidden rear and internal joints open.
+    def point(i, outer, depth):
+        theta = math.pi * i / 8
+        return (x + (.69 + outer*.14)*math.cos(theta), -depth,
+                2.78 + (.29 + outer*.14)*math.sin(theta))
+    for i in range(8):
+        a, b = i, i+1
+        g.face([point(a,0,.16),point(a,1,.16),point(b,1,.16),point(b,0,.16)],
+               "trim" if i%3 else "stone_light", (0,-1,0))
+        g.face([point(a,0,0),point(a,0,.16),point(b,0,.16),point(b,0,0)],"stone")
+        g.face([point(a,1,.16),point(a,1,0),point(b,1,0),point(b,1,.16)],"trim")
+    for sign in (-1,1):
+        a = x + sign*.69
+        g.box(a-.16,a+.16,-.205,0,2.65,2.79,"trim",skip=("back",))
+    g.box(x-.095,x+.095,-.21,0,3,3.27,"stone_light",skip=("back",))
+    g.wall_shadow(x,2.83,1.04,.46,.62)
+
+
+def shop(g, a, b, seed, opened):
     colour = SHADES[seed % 6]
     word, icon = TRADES[(seed//7) % len(TRADES)]
     mid = (a+b)/2
     width = min(b-a-.16,4.6)
     g.sign((mid,-.115,2.935),(1,0,0),width,width/10.67,word_rect(word))
-    if not opened or not hsh(name, "aw") % 2:
-        awning(g,F0,a-.1,b+.1,2.64,1.27,colour,"awn_white",drop=.39,val=.19)
+    # Open shops already have a mix of bare and shaded windows in ground2.
+    # The shuttered variants should have neither canvas nor stray support arms.
     for x in (a-.08,b+.08):
         g.box(x-.082,x+.082,-.19,0,-.1,2.65,colour,skip=("back",))
         g.box(x-.11,x+.11,-.225,.01,.02,.35,"wood_mid",skip=("back",))
-        g.beam((x,-.14,1.93),(x,-.90,2.29),.03,.03,"metal")
     if seed%3:
         hang_sign(g,F0,a+.03,3.56,icon,arm=1.13,tilt=3 if seed%2 else -4)
     if opened:
@@ -158,16 +177,19 @@ def street_detail(name):
         door = next(it[1] for it in layout if it[0]=="door")
         if var in ("e","f"):
             _,a,b = layout[0]
-            shop(g,a,b,name,seed,var=="e")
+            shop(g,a,b,seed,var=="e")
             lantern(g,door,2.91)
         elif var=="c":
             lantern(g,door,2.94)
         else:
-            if seed%5 != 0:
+            entrance = hsh(name, "entry") % 10
+            if entrance < 2:
                 portico(g,door,seed)
-            else:
+            elif entrance < 5:
+                stone_arch(g,door)
+            elif entrance < 8:
                 lantern(g,door,2.95)
-            if seed%4 != 0:
+            if hsh(name, "pot") % 5 < 2:
                 orchard(g,.48 if door>2 else w-.48,seed)
             if seed%3==0:
                 vine(g,w-.52,3.38,seed,2.9)
@@ -186,8 +208,18 @@ def street_detail(name):
             return None
         spec = SHOPS[tag]
         w = spec["w"]
-        if not spec["awning"]:
-            awning(g,F0,.28,w-1.6,2.65,1.36,SHADES[seed%6],"awn_white",drop=.41,val=.2)
+        if tag in ("cayocagi","lokanta"):
+            # Traditional timber glazing with a narrow coloured transom.
+            wood = "wood_mid" if tag=="cayocagi" else "wood_dark"
+            panes = round((w-2.1)/1.3)
+            for i in range(panes+1):
+                x = .4 + i*(w-2.1)/panes
+                g.box(x-.044,x+.044,-.115,.19,.49,2.61,wood,skip=("back",))
+                if i < panes:
+                    mid = x+(w-2.1)/panes*.5
+                    g.box(mid-.025,mid+.025,-.07,.1,2.14,2.59,"trim",skip=("back",))
+            g.box(.35,w-1.65,-.13,.14,2.09,2.16,wood,skip=("back",))
+            g.box(.34,w-1.64,-.205,.06,.49,.56,wood,skip=("back",))
         for x in (.175,w-.18):
             g.box(x-.095,x+.095,-.22,0,-.14,2.74,"wood_mid",skip=("back",))
             g.box(x-.15,x+.15,-.255,0,2.58,2.73,"trim")
@@ -198,14 +230,18 @@ def street_detail(name):
     elif name.startswith(("K_facade_w","K_corner_w")):
         w,n = map(int,re.search(r"w(\d+)_f(\d+)",name).groups())
         side_bays(g,w,n,name.startswith("K_corner"),seed)
-        if seed%5!=0:
+        if seed%5<3 and "_pink" not in name:
             xs = (WXC if name.endswith("_c") else WX)[w]
             garden_window(g,xs[(seed//5)%len(xs)],GF+FH*((seed//17)%n)+.82,seed)
         # Deep return at the roofline. Bracket shadows break the flat parapet.
         top = GF+n*FH
-        g.box(-.06,w+.06,-.46,.03,top-.045,top+.075,"roof_dark",skip=("back",))
-        g.box(-.075,w+.075,-.49,.02,top+.075,top+.145,"roof",skip=("back",))
-        if seed%3:
+        # Respect the existing stone parapets, timber eaves and deep cornices.
+        corn = hsh(name, "cornice") % 3
+        if corn != 2:
+            depth = .64 if corn == 1 else .38
+            g.box(-.06,w+.06,-depth,.03,top-.045,top+.075,"roof_dark",skip=("back",))
+            g.box(-.075,w+.075,-depth-.035,.02,top+.075,top+.145,"roof",skip=("back",))
+        if hsh(name, "creeper")%5==0:
             x = .52 if seed%2 else w-.52
             vine(g,x,GF+FH*(seed%n),seed,2.65)
         if seed%4==1:

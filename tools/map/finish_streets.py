@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "assets/raw/map/kit"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from street_detail import dress
+from street_trees import dress_tree
 import kit_lib
-from kit_modules import balcony, cumba, GF, FH
+from kit_modules import balcony, cumba, shop, GF, FH
 
 
 def contact(me):
@@ -65,6 +66,9 @@ for filename in ("kit_palette.png", "kit_palette_emit.png"):
 names = sorted(n["name"] for n in original["nodes"])
 kit_lib.MAT.update({m: bpy.data.materials[m] for m in ("M_kit", "M_signs", "M_shadow", "M_kit2")})
 changed = {
+    # These two high-frequency fronts account for most of the waterfront rows.
+    "K_shop_w6_cayocagi": shop("cayocagi", name="cayocagi", canvas=False),
+    "K_shop_w8_lokanta": shop("lokanta", name="lokanta", canvas=False),
     "K_cumba_b": cumba(3, .9, .38, 1, 3),
     "K_cumba_c": cumba(3, .9, .38, 2, 3),
     "K_balcony_w3_a": balcony(3, 1, 0),
@@ -81,6 +85,7 @@ for name in names:
     if name.startswith(("K_facade_", "K_ground_", "K_corner_")):
         contact(ob.data)
     dress(ob, name)
+    dress_tree(ob, name)
     scene.collection.objects.link(ob)
 bpy.context.view_layer.update()
 bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", use_active_scene=True,

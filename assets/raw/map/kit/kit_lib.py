@@ -151,9 +151,10 @@ def tile_cobble(rng, N=512, n=15):
     rng.integers(7 if N == 512 else 4,size=n*n)
     rng.uniform(size=(n*n,1))
     rng.standard_normal((2,N,N))
-    return masonry(N, 10 if N==512 else 5, 14 if N==512 else 8,
-                   (0xb6a599,0xc2b2a5,0xafa19e,0xafa6a0,0xc7b49b,0xd0bcaa,0xb7a891),
-                   0x83756d, N+47, 1.).transpose(1,0,2)
+    # Broad limestone setts and softer seams keep the uphill view legible.
+    return masonry(N, 8 if N==512 else 4, 12 if N==512 else 6,
+                   (0xc4af98,0xc9b69f,0xbaa998,0xb4a8a1,0xceb699,0xd1bea6,0xbdaa94),
+                   0x968275, N+47, 1.16).transpose(1,0,2)
 
 
 def tile_paver(rng, N=256):

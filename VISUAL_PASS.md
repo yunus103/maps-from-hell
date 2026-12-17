@@ -39,3 +39,10 @@ The kit export above now runs street_detail.py on the shared Beşiktaş and Kara
 - All 877 module names retained. Triangle counts changed on 160 ground floors, 288 facades, 16 corners, 25 shops, four bays and one tree. No road graph, collision, vehicle or UI edits in this pass.
 - Kit size increased from 8,969,660 to 10,430,908 bytes. Counting each module once gives 826,628 to 975,143 triangles. Visible instance counts vary by street and camera.
 - Compared 12 fixed views against the previous pass with ambient agents disabled. Checked six low-profile views in desktop Chrome at 844 × 390 CSS pixels and DPR 2. Real device performance and clipping across all possible module placements remain unverified.
+
+## Street pass 3, compared with 8061e15
+
+- Storefront canvas is now limited to selected original shop models and open ground-floor variants. The common lokanta and cayocagi use timber transoms. No added canvas on closed shutters. Doors vary between stone arches, timber hoods, lanterns and plain frames. Parapets retain their original profiles. Limestone setts are broader with softer joints.
+- Matched the awn_white palette cell on projecting material-zero faces in both editable Blender snapshots, weighted by the tile placements. Of 1,657 shop and ground e/f placements, 1,657 previously had integrated striped canvas and 390 now do. Excludes mechanics, 12 independent awning placements, stalls and landmarks.
+- street_trees.py replaces crown cards with shaded volumes and perimeter sprays while retaining the authored trunks and contact shadows. No new materials. The exporter still verifies 877 module names. Kit size fell from 10,430,908 to 10,012,256 bytes, unique triangles from 975,143 to 936,281.
+- Repeated 12 desktop and six simulated low-quality mobile views. The browser captures exclude traffic and pedestrians. Road closures can differ. No physical-device timing data.

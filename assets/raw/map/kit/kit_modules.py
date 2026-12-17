@@ -565,7 +565,7 @@ def hang_sign(g, F, a, z, icon, arm=1.2, tilt=0.0):
     g.glob = save
 
 
-def shop(tag, name="", named=False):
+def shop(tag, name="", named=False, *, canvas=True):
     # named: a game place's storefront; the game mounts its own name board over the fascia cap and a name blade at
     # the left edge, so the stacked second board, the upper hanging icons and the generic blade stay off.
     S = SHOPS[tag]
@@ -614,7 +614,7 @@ def shop(tag, name="", named=False):
     plain(g, Fr((0, D, 0), (0, -1, 0)), 0, D, SKIRT, GF, side, 0.92)
     plain(g, Fr((W, 0, 0), (0, 1, 0)), 0, D, SKIRT, GF, side, 0.92)
     plain(g, Fr((W, D, 0), (-1, 0, 0)), 0, W, SKIRT, GF, side, 0.85)
-    if S["awning"]:
+    if canvas and S["awning"]:
         awning(g, F, wa0 - 0.1, wa1 + 0.1, 2.6, 1.15, *S["awning"])
         g.shadow(F.p((wa0 + wa1) / 2, 0, 0.75), F.u * ((wa1 - wa0) / 2 + 0.4), -F.n * 0.75, 0.012, 0.7)
     # sign cluster: staggered heights / arm lengths, a couple of them hanging crooked
