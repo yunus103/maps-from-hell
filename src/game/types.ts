@@ -806,5 +806,5 @@ export interface PackageFx {
 // ---------- Traffic driver shouts (world/trafficBrain.ts -> world/npcVoice.ts) ----------
 
 // hit: the player rammed the car; near: a close pass, or a cut-off that made it brake hard.
-// seed: picks the driver's voice (stable while the car lives).
-export type DriverYell = { topic: 'hit' | 'near'; vehicle: 'car' | 'taxi' | 'dolmus' | 'moto'; seed: number; x: number; z: number };
+// seed: picks the driver's voice (stable while the car lives). female: the kadın sürücü car.
+export type DriverYell = { topic: 'hit' | 'near'; vehicle: 'car' | 'taxi' | 'dolmus' | 'moto'; seed: number; x: number; z: number; female?: boolean };
