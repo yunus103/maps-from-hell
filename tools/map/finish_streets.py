@@ -6,6 +6,7 @@ from pathlib import Path
 import json
 import struct
 import sys
+import tempfile
 
 import bpy
 import numpy as np
@@ -50,10 +51,15 @@ def read_glb(path):
 
 target = Path(sys.argv[sys.argv.index("--") + 1]).resolve()
 original = read_glb(ROOT / "public/map/kit.glb")
-textures = ROOT / "assets/raw/map/kit/textures"
+# The source images are untracked and shared by every branch. Point only this
+# Blender session at fresh atlases and keep the originals on disk untouched.
+scratch = tempfile.TemporaryDirectory()
+textures = Path(scratch.name)
 kit_lib.build_palette(str(textures / "kit_palette.png"), str(textures / "kit_palette_emit.png"))
-bpy.data.images["kit_palette.png"].reload()
-bpy.data.images["kit_palette_emit.png"].reload()
+for filename in ("kit_palette.png", "kit_palette_emit.png"):
+    image = bpy.data.images[filename]
+    image.filepath = str(textures / filename)
+    image.reload()
 names = sorted(n["name"] for n in original["nodes"])
 kit_lib.MAT.update({m: bpy.data.materials[m] for m in ("M_kit", "M_signs", "M_shadow", "M_kit2")})
 changed = {
@@ -79,5 +85,6 @@ bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", use_active_
     export_draco_position_quantization=14, export_draco_normal_quantization=10,
     export_draco_texcoord_quantization=12, export_draco_color_quantization=8)
 result = read_glb(target)
+scratch.cleanup()
 assert sorted(n["name"] for n in result["nodes"]) == names
 print("Verified", len(names), "modules")
