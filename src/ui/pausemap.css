@@ -1,28 +1,126 @@
 /* ============== pause map ============== */
 
+/* ---- preview beside the pause panel (desktop / tablet) ---- */
 .map-panel { width: min(26em, 100%); gap: 0.6em; padding: 1.2em 1.4em; }
-.map-head { display: flex; align-items: center; justify-content: center; gap: 1em; width: 100%; }
-.btn.map-open, .btn.map-close { display: none; }
 .map-title { margin: 0; font-size: 1.3em; font-weight: 900; color: var(--orange-hi); }
-.map-canvas { width: 100%; aspect-ratio: 1; background: #3b3836; border: 0.14em solid var(--ink); border-radius: 0.7em; }
-.map-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1em; font-size: 0.85em; }
-.map-leg i { font-style: normal; font-weight: 900; margin-right: 0.3em; }
-.leg-you { color: var(--paper); }
-.map-legend .leg-pick { color: var(--orange); }
-.map-legend .leg-drop { color: #5fb985; }
-.leg-fake { color: #e5645a; }
+.map-preview {
+  position: relative; display: block; width: 100%; padding: 0; overflow: hidden;
+  pointer-events: auto; cursor: zoom-in; font: inherit;
+  background: #d6c8a7; border: 0.14em solid var(--ink); border-radius: 0.7em; box-shadow: var(--drop);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.map-preview:hover { transform: translateY(-0.1em); box-shadow: 0 0.35em 0 var(--ink); }
+.map-preview:active { transform: translateY(0.2em); box-shadow: 0 0.05em 0 var(--ink); }
+.map-preview:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.25em; }
+.map-canvas { display: block; width: 100%; aspect-ratio: 1; }
+.map-hint {
+  position: absolute; right: 0.6em; bottom: 0.6em; display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.3em 0.35em 0.3em 0.8em; font-size: 0.9em; font-weight: 900; color: var(--ink);
+  background: var(--cream); border: 0.14em solid var(--ink); border-radius: 99px; box-shadow: 0 0.15em 0 var(--ink);
+}
+html.is-touch .map-hint { padding-right: 0.8em; }
+html.is-touch .map-hint .kbd { display: none; }
+.btn.map-open { display: none; }
 
 @media (max-height: 500px) {
-  /* phone landscape: no room beside the pause panel and settings, so the map opens full screen from a button */
+  /* phone landscape: no room beside the pause panel and settings, so a button in the pause panel opens the map */
   /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
-  .scr-pause .pause-row > .panel.map-panel:not(.open) { display: none; }
-  .scr-pause .pause-row > .panel.map-panel.open {
-    /* right inset clears the sound/fullscreen icons, which sit above the whole screens layer */
-    display: flex; position: fixed; inset: 0.6em calc(var(--safe-r, 0px) + 6em) 0.6em 0.6em; z-index: 50; width: auto;
-    padding: 0.7em 1em; gap: 0.4em;
-  }
-  .map-panel.open .map-canvas { flex: 1; min-height: 0; width: auto; height: 100%; max-width: 100%; }
-  .btn.map-open, .btn.map-close { display: inline-flex; }
-  .btn.map-close { min-width: 0; flex: none; padding-inline: 1.2em; }
+  .scr-pause .pause-row > .panel.map-panel { display: none; }
+  .btn.map-open { display: inline-flex; }
 }
 
+/* ---- full-screen map ---- */
+.pm {
+  /* the sound / fullscreen corner buttons sit above the whole screens layer: the top bar stays clear of them */
+  --corner-room: 7.6em;
+  position: fixed; inset: 0; z-index: 50; pointer-events: auto;
+  background: rgba(38, 34, 31, 0.82);
+  animation: pm-in 0.18s ease-out both;
+}
+html.is-touch .pm { --corner-room: calc(88px + 2.4em); }
+@keyframes pm-in { from { opacity: 0; } }
+.pm-sheet {
+  position: absolute; inset: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l); overflow: hidden;
+  background: #d6c8a7; border: var(--line); border-radius: 1.2em; box-shadow: 0 0.4em 0 var(--ink);
+  animation: pm-sheet-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+@keyframes pm-sheet-in { from { transform: scale(0.96); } }
+.pm-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.pm-canvas:active { cursor: grabbing; }
+
+.pm .btn { min-width: 0; font-size: 1em; min-height: 40px; }
+html.is-touch .pm .btn { min-height: 44px; }
+html.is-touch .pm .pm-kbd { display: none; }
+
+.pm-top {
+  position: absolute; top: 0.7em; left: 0.7em; max-width: calc(100% - 1.4em - var(--corner-room));
+  display: flex; align-items: center; gap: 0.6em; pointer-events: none;
+}
+.pm-top > .btn { pointer-events: auto; flex: none; }
+.pm-close { gap: 0.45em; padding: 0.4em 0.6em 0.45em 0.75em; }
+.pm-x { font-size: 1.1em; line-height: 1; }
+.pm-title {
+  display: flex; flex-direction: column; min-width: 0; padding: 0.3em 0.9em 0.4em;
+  color: var(--cream); background: rgba(38, 34, 31, 0.8); border: 0.14em solid var(--ink); border-radius: 0.8em;
+}
+.pm-name, .pm-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-name { margin: 0; font-size: 1.15em; font-weight: 900; line-height: 1.15; color: var(--orange-hi); }
+.pm-count { font-size: max(0.8em, 10px); opacity: 0.85; }
+
+.pm-zoom {
+  position: absolute; right: 0.7em; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 0.5em;
+}
+.pm .pm-zbtn {
+  width: max(2.6em, 40px); height: max(2.6em, 40px); padding: 0; justify-content: center;
+  font-size: 1em; line-height: 1;
+}
+html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
+.pm-zglyph { font-size: 1.5em; font-weight: 900; }
+.pm-zbtn:disabled { opacity: 0.45; cursor: default; transform: none; box-shadow: var(--drop); }
+
+.pm-bottom {
+  position: absolute; left: 0.7em; right: 0.7em; bottom: 0.7em;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 0.8em; pointer-events: none;
+}
+.pm-legend {
+  display: flex; flex-wrap: wrap; gap: 0.25em 0.9em; min-width: 0; max-width: 44em; padding: 0.4em 0.8em 0.45em;
+  font-size: max(0.85em, 11px); color: var(--cream);
+  background: rgba(38, 34, 31, 0.8); border: 0.14em solid var(--ink); border-radius: 0.8em;
+}
+.pm-leg { display: inline-flex; align-items: center; white-space: nowrap; }
+.pm-leg i { font-style: normal; font-weight: 900; margin-right: 0.35em; }
+.pm-legend .leg-you { color: var(--paper); }
+.pm-legend .leg-pick { color: var(--orange); }
+.pm-legend .leg-drop { color: #5fb985; }
+.pm-legend .leg-fake { color: #e5645a; }
+.pm-legend .leg-unknown {
+  display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; font-size: 0.85em;
+  color: var(--paper); background: #8d8781; border: 0.12em solid var(--ink); border-radius: 50%;
+}
+.pm-legend .leg-place { font-weight: 400; }
+.pm-find { flex: none; pointer-events: auto; gap: 0.5em; padding: 0.45em 0.7em 0.5em 0.65em; }
+.pm-find svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+/* landmark card, positioned over its pin by pauseMap.ts; taps go through to the map */
+.pm-card {
+  position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none;
+  display: flex; align-items: center; gap: 0.7em; width: max-content; max-width: min(22em, calc(100% - 16px));
+  padding: 0.6em 0.9em 0.7em 0.6em; color: var(--ink);
+  background: var(--paper); border: var(--line); border-radius: 0.9em; box-shadow: 0.3em 0.35em 0 var(--ink);
+}
+.pm-card[hidden], .pm-card-img[hidden], .pm-card-line[hidden] { display: none; }
+.pm-card.unknown { padding-left: 0.9em; }
+.pm-card-img { flex: none; width: 3.8em; height: 3.8em; object-fit: contain; }
+.pm-card-text { min-width: 0; }
+.pm-card-name { margin: 0; font-size: max(1.1em, 13px); font-weight: 900; line-height: 1.15; }
+.pm-card.unknown .pm-card-name { color: #8d8781; }
+.pm-card-line { margin: 0.2em 0 0; font-size: max(0.9em, 11px); font-weight: 700; line-height: 1.25; }
+
+/* short screens (phone landscape): tighter chrome so the map keeps its height */
+@media (max-height: 500px) {
+  .pm-top { top: 0.5em; left: 0.5em; }
+  .pm-zoom { right: 0.5em; gap: 0.4em; }
+  .pm-bottom { left: 0.5em; right: 0.5em; bottom: 0.5em; }
+  .pm-legend { gap: 0.15em 0.8em; padding: 0.3em 0.7em 0.35em; }
+}
