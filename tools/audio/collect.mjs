@@ -104,7 +104,7 @@ function trStrings(code) {
 const source = (f) => readFileSync(resolve(ROOT, 'src/game', f), 'utf8');
 
 function yoldasTier(id) {
-  if (/^(dir|hes|sug|rude|rhyme|ftue|shift|mrg)_/.test(id)) return 1;
+  if (/^(dir|then|hes|sug|rude|rhyme|ftue|shift|mrg)_/.test(id)) return 1;
   if (/^re_/.test(id)) return 2;
   return 5;
 }

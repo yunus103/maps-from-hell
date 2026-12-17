@@ -118,6 +118,9 @@ const ETA_MIN_SPEED = 2; // m/s: a crawling car still counts as approaching the 
 const NAV_GAP = 3.5; // s
 const NAV_DUE_ETA = 3; // s
 const NAV_LATE_ETA = 0.8; // s
+// Two turns this close (junction to junction along the called exit) go out as one call: "Sağa dön." + "Hemen ardından
+// sola." The second junction's lie roll is made early so the merged half can carry a lie; a tell there skips the merge.
+const MERGE_DIST = 45; // m
 
 interface Cmd {
   pub: NavCommand;
@@ -131,6 +134,12 @@ interface Cmd {
   locked: boolean; // Premium Trial: no direction shown
   memLine: LineId | null; // said right after the command
   kind: LieKind | null; // budget lie this command tells
+  preSaid: Cmd | null; // already said as the second half of this earlier call (merged call)
+}
+
+interface Roll {
+  n: NodeId; ein: EdgeId; meant: EdgeId; tell: TellKind | null; crowd: boolean; detour: boolean; persona: Persona;
+  kind: LieKind | null; insider: boolean; stammer: boolean;
 }
 
 const NO_VIEW: Omit<NavView, 'mood' | 'dest' | 'car'> = { icon: 'none', distance: null, distanceText: null, glitch: false, target: null };
@@ -201,10 +210,11 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let events: NavEvent[] = [];
   let carry: NavEvent[] = []; // raised outside update(), handed out by the next one
   // Lie roll of the current node visit: recalcs and re-resolves reuse it instead of rolling again.
-  let roll: {
-    n: NodeId; ein: EdgeId; meant: EdgeId; tell: TellKind | null; crowd: boolean; detour: boolean; persona: Persona;
-    kind: LieKind | null; insider: boolean; stammer: boolean;
-  } | null = null;
+  let roll: Roll | null = null;
+  // The next junction's roll, made early for a merged call; taken over (with the events it held back) on arrival.
+  let ahead: (Roll & { events: NavEvent[] }) | null = null;
+  // Second half of the call just spoken: the junction it covers and what it said there.
+  let merged: { from: Cmd; n: NodeId; ein: EdgeId; said: NavCommand['said']; side: 'left' | 'right' | null } | null = null;
 
   const incident = (e: EdgeId, n: NodeId) => graph.edges[e].a === n || graph.edges[e].b === n;
 
@@ -393,13 +403,118 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       opts = {};
     }
     firstLinePending = false;
-    cmd = { pub, costs, bestCost, line, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null };
+    cmd = { pub, costs, bestCost, line, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, preSaid: null };
     glitchTime = -1;
     events.push({ type: 'command', command: pub });
   }
 
-  // Command for node n, approached along edge ein.
+  function exitCosts(n: NodeId, ein: EdgeId, place: Place) {
+    let exits = graph.nodes[n].edges.filter((x) => x !== ein);
+    if (!exits.length) exits = [ein];
+    const costs = new Map<EdgeId, number>();
+    let best = exits[0];
+    let bestCost = Infinity;
+    for (const x of exits) {
+      const c = exitCost(graph, n, x, place);
+      costs.set(x, c);
+      if (c < bestCost) {
+        bestCost = c;
+        best = x;
+      }
+    }
+    return { exits, costs, best, bestCost };
+  }
+
+  function turnFrom(n: NodeId, ein: EdgeId): (x: EdgeId) => Turn {
+    const from = graph.other(ein, n);
+    return (x) => graph.turn(from, n, graph.other(x, n));
+  }
+
+  const swapped = (t: Turn): Turn => (!mods.swapLeftRight ? t : t === 'left' ? 'right' : t === 'right' ? 'left' : t);
+
+  // Budget lie (or the delivery's one insider roll) at junction n; the lie event goes to `out`.
+  function budgetRoll(n: NodeId, ein: EdgeId, place: Place, best: EdgeId, turnTo: (x: EdgeId) => Turn, out: NavEvent[]) {
+    let meant = best;
+    let kind: LieKind | null = null;
+    let insider = false;
+    // The final-approach rule is about the real door, also while routing to the wrong-door decoy.
+    const route = routeJunctions(graph, n, ein, target ?? place);
+    if (route[0]?.node === n) {
+      const lie = plan.atJunction(route, lieCtx(place), rnd);
+      if (lie) {
+        meant = lie.exit;
+        kind = lie.kind;
+        out.push({ type: 'lie', kind, node: n });
+      } else if (mood.happy() && !insiderRolled && !flavoured() && awayFromTarget(route) && isDir(turnTo(best))) {
+        // One roll per delivery, at its first happy chance: a per-junction roll made it near-certain.
+        insiderRolled = true;
+        insider = rnd() < INSIDER_CHANCE * mods.insiderMul;
+      }
+    }
+    return { meant, kind, insider };
+  }
+
+  function tellRoll(said: Turn, kind: LieKind | null): { tell: TellKind | null; stammer: boolean } {
+    const m = mood.level();
+    // A safe detour is a budget lie too: it carries the lie tells, it just costs less to follow.
+    if (rnd() < (kind ? lieTellChance(level, m, mood.happy(), mods.tellChanceMul) : honestTellChance(m))) return { tell: pickTell(said, level, rnd), stammer: false };
+    return { tell: null, stammer: !kind && isDir(said) && rnd() < stammerChance(m) };
+  }
+
+  // Merged calls only where the plain direction voice speaks: no modifier voices, scripts or junk on the call.
+  const mergeOff = () =>
+    scripted() || flavoured() || mods.premium || mods.phoneDead || mods.betaVoice || !!via || !!adAt;
+
+  // Second half for call c when the junction after it is within MERGE_DIST, else null.
+  function mergeAhead(c: Cmd): LineId | null {
+    if (mergeOff() || c.locked || c.memLine || c.pub.detour || c.pub.node < 0) return null;
+    if (c.pub.said !== 'left' && c.pub.said !== 'right') return null;
+    const n0 = c.pub.node;
+    const x = c.pub.meantEdge;
+    if (x === null) return null;
+    const e = graph.edges[x];
+    const place = dest();
+    if (!place || e.fake) return null;
+    const n = graph.other(x, n0);
+    if (place.edge === x) {
+      const along = (n0 === e.a ? place.t : 1 - place.t) * e.length;
+      if (along > MERGE_DIST) return null;
+      const side = ((place.side === 1) === (n === e.b)) !== mods.swapLeftRight ? 'left' : 'right';
+      merged = { from: c, n, ein: x, said: 'arrive', side };
+      return `then_arrive_${side}`;
+    }
+    if (e.length > MERGE_DIST || memory.has(n)) return null;
+    const { best, bestCost } = exitCosts(n, x, place);
+    if (bestCost === Infinity) return null;
+    const turnTo = turnFrom(n, x);
+    // A call said again (recalc at the same junction) keeps the roll it already made there.
+    if (!ahead || ahead.n !== n || ahead.ein !== x) {
+      const evs: NavEvent[] = [];
+      const { meant, kind, insider } = budgetOn() ? budgetRoll(n, x, place, best, turnTo, evs) : { meant: best, kind: null, insider: false };
+      const r = mods.honest || insider ? { tell: null, stammer: false } : tellRoll(swapped(turnTo(meant)), kind);
+      if (insider) evs.push({ type: 'insider', node: n });
+      ahead = { n, ein: x, meant, tell: r.tell, crowd: false, detour: kind === 'detour', persona, kind, insider, stammer: r.stammer, events: evs };
+    }
+    const a = ahead;
+    const said = swapped(turnTo(a.meant));
+    // A tell must be heard as itself; a detour carries its excuse. Those junctions get their own call (the roll stays).
+    if (a.tell || a.stammer || a.insider || a.detour || (said !== 'left' && said !== 'right')) return null;
+    merged = { from: c, n, ein: x, said, side: null };
+    return `then_${said}`;
+  }
+
+  // Command for node n, approached along edge ein; already spoken when it is the second half of a merged call.
   function issue(n: NodeId, ein: EdgeId) {
+    const m = merged;
+    merged = null;
+    issueCmd(n, ein);
+    if (!m || !cmd || m.n !== n || m.ein !== ein || cmd.pub.said !== m.said || (cmd.pub.arriveSide ?? null) !== m.side) return;
+    cmd.spoken = true;
+    cmd.preSaid = m.from;
+    events.push({ type: 'told', command: cmd.pub });
+  }
+
+  function issueCmd(n: NodeId, ein: EdgeId) {
     upcoming = n;
     flipTime = 0;
     bestProg = incident(ein, n) ? progress(ein, n) : 0;
@@ -437,26 +552,18 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       return setCmd(pub, new Map(), 0, uturnLine(), {});
     }
 
-    let exits = graph.nodes[n].edges.filter((x) => x !== ein);
-    if (!exits.length) exits = [ein];
-    const costs = new Map<EdgeId, number>();
-    let best = exits[0];
-    let bestCost = Infinity;
-    for (const x of exits) {
-      const c = exitCost(graph, n, x, place);
-      costs.set(x, c);
-      if (c < bestCost) {
-        bestCost = c;
-        best = x;
-      }
-    }
+    const { exits, costs, best, bestCost } = exitCosts(n, ein, place);
     if (bestCost === Infinity) {
       // Only fake exits ahead (a dead end): never point into a blocker.
       const pub: NavCommand = { node: -1, said: 'uturn', meantEdge: ein, isLie: false, tell: null, arriveSide: null };
       return setCmd(pub, new Map(), 0, uturnLine(), {});
     }
-    const from = graph.other(ein, n);
-    const turnTo = (x: EdgeId) => graph.turn(from, n, graph.other(x, n));
+    const turnTo = turnFrom(n, ein);
+    if (ahead && ahead.n === n && ahead.ein === ein && !scripted()) {
+      roll = ahead;
+      events.push(...ahead.events);
+    }
+    ahead = null;
 
     let meant = best;
     let line: LineId | null = null;
@@ -504,38 +611,19 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       } else if (!honestNow && mods.merge) {
         if (fresh.length && rnd() < MERGE_LIE) meant = fresh[Math.floor(rnd() * fresh.length)];
       } else if (budgetOn()) {
-        // The final-approach rule is about the real door, also while routing to the wrong-door decoy.
-        const route = routeJunctions(graph, n, ein, target ?? place);
-        if (route[0]?.node === n) {
-          const lie = plan.atJunction(route, lieCtx(place), rnd);
-          if (lie) {
-            meant = lie.exit;
-            kind = lie.kind;
-            detour = kind === 'detour';
-            events.push({ type: 'lie', kind, node: n });
-          } else if (mood.happy() && !insiderRolled && !flavoured() && awayFromTarget(route) && isDir(turnTo(best))) {
-            // One roll per delivery, at its first happy chance: a per-junction roll made it near-certain.
-            insiderRolled = true;
-            insider = rnd() < INSIDER_CHANCE * mods.insiderMul;
-          }
-        }
+        ({ meant, kind, insider } = budgetRoll(n, ein, place, best, turnTo, events));
+        detour = kind === 'detour';
       }
     }
 
     const isLie = !detour && (costs.get(meant) ?? Infinity) > bestCost + TIE;
-    let said = turnTo(meant);
-    if (mods.swapLeftRight) said = said === 'left' ? 'right' : said === 'right' ? 'left' : said;
+    const said = swapped(turnTo(meant));
     // The scripted line names the direction, so it must be the one the arrow shows; otherwise the generic hesitant call.
     if (forcedLines && (said === 'left' || said === 'right')) line = forcedLines[said];
 
     // No tells on user comments, on the merged personas (the voice is the tell), on insider calls or while honesty is guaranteed.
     const tellsOff = crowd || insider || mods.merge || mods.honest || premiumPerfect() || mods.phoneDead;
-    if (!line && !scripted() && !rolled && !tellsOff) {
-      const m = mood.level();
-      // A safe detour is a budget lie too: it carries the lie tells, it just costs less to follow.
-      if (rnd() < (kind ? lieTellChance(level, m, mood.happy(), mods.tellChanceMul) : honestTellChance(m))) tell = pickTell(said, level, rnd);
-      else if (!kind && isDir(said) && rnd() < stammerChance(m)) stammer = true;
-    }
+    if (!line && !scripted() && !rolled && !tellsOff) ({ tell, stammer } = tellRoll(said, kind));
     if (!scripted()) roll = { n, ein, meant, tell, crowd, detour, persona, kind, insider, stammer };
     if (!line) line = lineFor(said, tell, opts, crowd, insider, stammer);
     if (insider && !rolled) {
@@ -749,8 +837,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     }
     // Worth saying until the junction is passed, the route changes or the order ends: all of them replace cmd.
     const c = cmd;
-    const valid = () => cmd === c;
-    voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid });
+    const valid = () => cmd === c || cmd?.preSaid === c;
+    const then = precise ? null : mergeAhead(c);
+    voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid, then: then ?? undefined });
     if (cmd.memLine) voice.say(cmd.memLine, { priority: 'react', valid });
     if (cmd.pub.detour) voice.say('detour_why', { priority: 'react', valid, ttl: DETOUR_WHY_TTL });
     quiet = QUIET_AFTER_LINE;
@@ -861,6 +950,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       targetKind = kind;
       cmd = null;
       roll = null;
+      ahead = null;
+      merged = null;
       hidden = null;
       heldOutcome = null;
       glitchTime = -1;
@@ -946,6 +1037,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       targetKind = null;
       cmd = null;
       roll = null;
+      ahead = null;
+      merged = null;
       hidden = null;
       heldOutcome = null;
       upcoming = null;
@@ -987,11 +1080,20 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       checkAd(car);
       if (door?.decoy && hyp(car.x - door.decoy.x, car.z - door.decoy.z) < DOOR_REACH) {
         door.decoy = null;
+        ahead = null;
+        merged = null;
         events.push({ type: 'wrongDoor' }, { type: 'lieExposed', kind: 'door', caught: false });
         react('door_wrong', { valid: fresh(PUNCHLINE_FRESH) });
         needResolve = true;
       }
 
+      if (voice.held?.()) {
+        merged = null;
+        if (cmd?.preSaid) {
+          cmd.preSaid = null;
+          cmd.spoken = false;
+        }
+      }
       track(dt, car);
       if (target) speakCheck();
       const d = target ? cmdDistance() : null;

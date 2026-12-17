@@ -411,6 +411,15 @@ export function createVoice(): Voice & VoiceHold {
     quietSince = clock;
   }
 
+  // A line that ends on its own hands the slot straight to its merged second half (SayOptions.then); a cut one does not.
+  function finish(p: Playing) {
+    endLine(p);
+    const then = p.req.opts.then;
+    if (!then || held || !live(p.req) || pending.some((q) => q.tier === 'nav')) return;
+    submit(request(then, { priority: 'nav', valid: p.req.valid ?? undefined, persona: p.req.opts.persona }));
+    noGap = true;
+  }
+
   // Stops the line now playing; the subtitle goes with it.
   function cut(p: Playing) {
     token++;
@@ -521,7 +530,7 @@ export function createVoice(): Voice & VoiceHold {
     if (req.topic === 'crash') folded = 0;
     free?.onPlay?.();
     const end = () => {
-      if (cur === p && !p.done) endLine(p);
+      if (cur === p && !p.done) finish(p);
     };
 
     p.tts = (reason) => {
@@ -670,7 +679,7 @@ export function createVoice(): Voice & VoiceHold {
         if (buf) {
           const line = cur!;
           startClip(line, buf, () => {
-            if (cur === line && !line.done) endLine(line);
+            if (cur === line && !line.done) finish(line);
           });
         }
       }
@@ -729,7 +738,7 @@ export function createVoice(): Voice & VoiceHold {
         if (p.loadWait >= p.loadLimit) p.tts!('timeout');
       } else if (p) {
         p.age += dt;
-        if (!p.done && p.age >= p.estimate) endLine(p);
+        if (!p.done && p.age >= p.estimate) finish(p);
         if (p.done && p.age >= Math.max(SUB_MIN, p.doneAge + SUB_TAIL)) cur = null;
       }
       schedule();
