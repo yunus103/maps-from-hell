@@ -5,11 +5,18 @@ import { onSettingsChange, saveSettings, settings, type Channel } from './settin
 export const audioParams = { volume: 0.6 };
 export const musicParams = { volume: 0.45 };
 
-export type MusicTrack = 'title' | 'radio_arabesk' | 'radio_anatolian' | 'radio_lofi';
+// Each station is a playlist: a track plays through, then crossfades into the next one.
+const STATIONS = [
+  ['radio_anatolian', 'radio_baglama_fuzz', 'radio_kornaya_bas'],
+  ['radio_arabesk', 'radio_yagmurlu_kopru', 'radio_fantezi_gece'],
+  ['radio_lofi', 'radio_gece_vardiyasi', 'radio_cay_molasi'],
+  ['radio_kirmizi_isik', 'radio_sag_serit', 'radio_son_teslimat'],
+] as const;
+export type MusicTrack = 'title' | (typeof STATIONS)[number][number];
 export type MusicSting = 'sting_shift_end' | 'jingle_payout' | 'sting_update';
-const RADIO: MusicTrack[] = ['radio_anatolian', 'radio_arabesk', 'radio_lofi'];
 // Station names are brand names, the same in both languages.
-export const RADIO_NAMES = ['Anadolu FM', 'Arabesk 45', 'Boğaz Lo-fi'];
+export const RADIO_NAMES = ['Anadolu FM', 'Arabesk 45', 'Boğaz Lo-fi', 'Kurye FM'];
+const stationPos = STATIONS.map((s) => Math.floor(Math.random() * s.length)); // where each station is in its playlist
 const MIX_DEFAULT = 0.8; // a channel slider at this value plays the tuned level
 
 const VOICE_GAIN = 1.2; // clips peak around -3 dB
@@ -19,6 +26,7 @@ const DUCK_STING = 0.2; // loop level under a sting
 const DUCK_TIME = 0.15; // s attack/release time constant
 const DUCK_NPC_MUSIC = 0.5; // loop level under a pedestrian / driver line
 const DUCK_NPC_VOICE = 0.75; // YOLDAŞ under a pedestrian / driver line: both are heard, the street on top
+const AMB_DUCK_VOICE = 0.55; // city ambience level under speech
 const SCREECH_SAMPLE_GAIN = 0.8; // the recorded loop vs the band-passed noise it replaces (similar RMS)
 
 const DEG = Math.PI / 180;
@@ -39,6 +47,7 @@ let master: GainNode; // game sounds: engine, impacts, sfx; muted while the game
 let voiceBus: GainNode;
 let musicBus: GainNode; // music volume
 let musicDuck: GainNode; // loops only: dips under voice and stings
+let ambBus: GainNode; // city ambience (ambience.ts), under the sfx master; dips under voice
 let engine: Engine;
 let screech: GainNode;
 let wind: GainNode;
@@ -70,6 +79,8 @@ function init() {
   musicBus.connect(out);
   musicDuck = ac.createGain();
   musicDuck.connect(musicBus);
+  ambBus = ac.createGain();
+  ambBus.connect(master);
 
   // Engine: firing-frequency saw + sub square + rough harmonic through a lowpass.
   const o1 = ac.createOscillator();
@@ -179,6 +190,11 @@ export function audioMix(): { ac: AudioContext; out: AudioNode } | null {
 // For one-shot cues (sfx.ts): they go through the master gain so pause/mute applies to them too.
 export function audioOut(): { ac: AudioContext; out: AudioNode } | null {
   return ac ? { ac, out: master } : null;
+}
+
+// City ambience: a bus under the sfx master (slider, mute, pause), ducked under YOLDAŞ with the music.
+export function ambienceOut(): { ac: AudioContext; out: AudioNode } | null {
+  return ac ? { ac, out: ambBus } : null;
 }
 
 // Settings slider × mute flags for one channel (1 = the tuned level).
@@ -346,6 +362,7 @@ const musicBufs = new Map<string, Promise<AudioBuffer | null>>(); // loops: curr
 const MUSIC_CACHE = 2;
 let loop: Loop | null = null;
 let wanted: MusicTrack | null = null;
+let nextTimer = 0; // radio: crossfade into the station's next track
 let voiceDucked = false;
 let stingsPlaying = 0;
 
@@ -367,6 +384,7 @@ function applyDuck() {
   if (!ac) return;
   const level = Math.min(voiceDucked ? DUCK_VOICE : 1, stingsPlaying > 0 ? DUCK_STING : 1, npcTalking ? DUCK_NPC_MUSIC : 1);
   musicDuck.gain.setTargetAtTime(level, ac.currentTime, DUCK_TIME);
+  ambBus.gain.setTargetAtTime(voiceDucked || npcTalking ? AMB_DUCK_VOICE : 1, ac.currentTime, DUCK_TIME);
 }
 
 function fadeOut(l: Loop | null, fade: number) {
@@ -379,11 +397,15 @@ function fadeOut(l: Loop | null, fade: number) {
 }
 
 // Crossfades to a looping track. Safe to call before the first gesture: it starts once audio is allowed.
+// A radio track also loops, so a late timer (suspended tab) never leaves silence; the timer moves the playlist on.
 export async function playMusic(track: MusicTrack, fade = MUSIC_FADE): Promise<void> {
   if (wanted === track) return;
   wanted = track;
+  clearTimeout(nextTimer);
   const buf = await musicBuffer(track, true);
   if (wanted !== track || !buf || !ac) return;
+  const st = radioStation();
+  if (st !== null) nextTimer = window.setTimeout(() => nextTrack(st), Math.max(buf.duration - MUSIC_FADE, 1) * 1000);
   const t = ac.currentTime;
   const gain = ac.createGain();
   gain.gain.setValueAtTime(0, t);
@@ -400,26 +422,35 @@ export async function playMusic(track: MusicTrack, fade = MUSIC_FADE): Promise<v
 
 export function stopMusic(fade = MUSIC_FADE) {
   wanted = null;
+  clearTimeout(nextTimer);
   fadeOut(loop, fade);
   loop = null;
 }
 
+const stationTrack = (st: number) => STATIONS[st][stationPos[st]];
+
+function nextTrack(st: number) {
+  if (radioStation() !== st) return;
+  stationPos[st] = (stationPos[st] + 1) % STATIONS[st].length;
+  playMusic(stationTrack(st));
+}
+
 // Car radio: starts on the player's saved station.
 export function startRadio(fade = MUSIC_FADE) {
-  playMusic(RADIO[settings.station % RADIO.length], fade);
+  playMusic(stationTrack(settings.station % STATIONS.length), fade);
 }
 
 // Index of the station playing, or null when the radio is off (title music, silence).
 export function radioStation(): number | null {
-  const i = wanted ? RADIO.indexOf(wanted) : -1;
+  const i = STATIONS.findIndex((s) => (s as readonly string[]).includes(wanted ?? ''));
   return i >= 0 ? i : null;
 }
 
 // Next/previous station: saved as the preferred one, and tuned in right away if the radio is on.
 export function stepRadio(dir: 1 | -1) {
-  settings.station = (settings.station + dir + RADIO.length) % RADIO.length;
+  settings.station = (settings.station + dir + STATIONS.length) % STATIONS.length;
   saveSettings();
-  if (radioStation() !== null) playMusic(RADIO[settings.station], 0.6);
+  if (radioStation() !== null) playMusic(stationTrack(settings.station), 0.6);
 }
 
 // One-shot over the music bus; the loop dips under it.
