@@ -1,0 +1,124 @@
+/* Touch driving controls, the top-right corner buttons and the rotate card (touch.ts). Vars come from #ui (ui.css). */
+
+#ui {
+  --tb-scale: 1; /* "Control size" setting: 0.85 / 1 / 1.15, written by touch.ts */
+  /* Base control size: 19 % of the usable height (the width on a tall screen), safe areas taken off.
+     iPhone 852×393 with the notch ≈ 71 px, Android 915×412 ≈ 78 px, tablets cap at 100 px. */
+  --tb: calc(var(--tb-scale) * clamp(52px, min(19vw, (100dvh - var(--safe-t) - var(--safe-b)) * 0.19), 100px));
+  /* Both thumb clusters are this wide. --thumb-band is what each side keeps for its cluster: the speed and the
+     driving subtitles live in the band between them. */
+  --cluster-w: calc(var(--tb) * 2.3);
+  --thumb-band: calc(max(var(--inset-l), var(--inset-r)) + var(--cluster-w) + 10px);
+}
+@supports not (height: 1dvh) {
+  #ui { --tb: calc(var(--tb-scale) * clamp(52px, min(19vw, (100vh - var(--safe-t) - var(--safe-b)) * 0.19), 100px)); }
+}
+
+.touch { position: absolute; inset: 0; display: none; }
+html.is-touch .touch.show { display: block; }
+
+/* ---- shared look: glassy sticker. Cream rim, ink ring and a hard drop; faint until a finger is on it ---- */
+.steer-half, .tbtn {
+  display: grid; place-items: center;
+  pointer-events: auto; touch-action: none;
+  color: var(--cream);
+  border: 3px solid rgba(232, 220, 194, 0.9);
+  box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px var(--ink);
+  opacity: 0.42;
+  transition: opacity 0.08s, transform 0.06s, box-shadow 0.06s, background-color 0.06s;
+}
+.steer-half.on, .tbtn.on {
+  opacity: 0.95; transform: translateY(3px);
+  box-shadow: 0 0 0 2px var(--ink), 0 1px 0 2px var(--ink);
+}
+.steer-half svg, .tbtn svg {
+  width: 58%; height: 58%; pointer-events: none;
+  fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* ---- left thumb: one pill split down the middle (touch.ts reads the side from x) ---- */
+.touch-steer {
+  position: absolute; left: var(--inset-l); bottom: var(--inset-b);
+  display: flex; gap: 4px; width: var(--cluster-w); height: var(--tb);
+  pointer-events: auto; touch-action: none;
+}
+.steer-half { flex: 1; background: rgba(38, 34, 31, 0.8); }
+.steer-l { border-radius: 99px 0.6em 0.6em 99px; }
+.steer-r { border-radius: 0.6em 99px 99px 0.6em; }
+.steer-half svg { height: 46%; stroke-width: 3.4; }
+.steer-half.on { background: var(--orange); }
+
+/* ---- right thumb: pedals in an arc around the resting thumb (units of --tb, from the cluster's bottom-right).
+   gas 0.92×1.38 on the edge · brake 1.24×0.74 inside it · handbrake ⌀0.84 up the arc · horn ⌀0.56 over the gas ---- */
+.touch-pedals {
+  position: absolute; right: var(--inset-r); bottom: var(--inset-b);
+  width: var(--cluster-w); height: calc(var(--tb) * 2.06);
+}
+.touch-pedals .tbtn { position: absolute; }
+.tbtn-gas {
+  right: 0; bottom: 0; width: calc(var(--tb) * 0.92); height: calc(var(--tb) * 1.38);
+  border-radius: calc(var(--tb) * 0.24) calc(var(--tb) * 0.24) calc(var(--tb) * 0.12) calc(var(--tb) * 0.12);
+  background: rgba(47, 125, 79, 0.85);
+}
+.tbtn-gas svg { width: 62%; height: 70%; }
+.tbtn-gas.on { background: #3c9a62; }
+.tbtn-brake {
+  right: calc(var(--tb) * 1.06); bottom: 0; width: calc(var(--tb) * 1.24); height: calc(var(--tb) * 0.74);
+  border-radius: calc(var(--tb) * 0.14);
+  background: rgba(184, 58, 48, 0.85);
+}
+.tbtn-brake svg { width: 66%; height: 66%; }
+.tbtn-brake.on { background: #d24a3d; }
+.tbtn-hand {
+  right: calc(var(--tb) * 1.2); bottom: calc(var(--tb) * 0.88); width: calc(var(--tb) * 0.84); height: calc(var(--tb) * 0.84);
+  border-radius: 50%; background: rgba(169, 83, 29, 0.85);
+}
+.tbtn-hand.on { background: var(--orange); }
+.tbtn-horn {
+  right: calc(var(--tb) * 0.18); bottom: calc(var(--tb) * 1.5); width: calc(var(--tb) * 0.56); height: calc(var(--tb) * 0.56);
+  border-radius: 50%; background: rgba(38, 34, 31, 0.8);
+}
+.tbtn-horn svg { width: 64%; height: 64%; stroke-width: 2.4; }
+.tbtn-horn.on { background: var(--gold); color: var(--ink); }
+
+/* ---- top-right corner: mute + fullscreen (+ clip while driving) on desktop; touch driving shows clip, reset, pause ---- */
+.corner {
+  position: absolute; z-index: 4; top: var(--inset-t); right: var(--inset-r);
+  display: flex; gap: 0.5em;
+}
+.cbtn {
+  pointer-events: auto; cursor: pointer;
+  display: grid; place-items: center; width: 2.6em; height: 2.6em; padding: 0;
+  color: var(--cream); background: rgba(38, 34, 31, 0.55);
+  border: 0.14em solid rgba(232, 220, 194, 0.5); border-radius: 0.7em;
+}
+.cbtn:hover { background: rgba(38, 34, 31, 0.8); }
+.cbtn svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.ctl-touch { display: none; }
+html.is-touch .corner.drive .ctl-touch { display: grid; }
+html.is-touch .cbtn { width: 44px; height: 44px; border-width: 2px; }
+/* driving on touch: mute and fullscreen move off the road (the pause screen shows them); pause sits apart at the edge */
+html.is-touch .corner.drive .cbtn-mute, html.is-touch .corner.drive .cbtn-fs { display: none; }
+html.is-touch .corner.drive .cbtn-clip { order: 1; }
+html.is-touch .corner.drive .cbtn-reset { order: 2; }
+html.is-touch .corner.drive .cbtn-pause { order: 3; margin-left: 0.5em; }
+/* clip buffer button (share/clipUi.ts): driving only */
+.cbtn-clip { display: none; }
+.corner.drive .cbtn-clip:not([hidden]) { display: grid; }
+.cbtn-reset.hint { color: var(--ink); background: var(--orange); border-color: var(--cream); animation: gate-pulse 0.8s ease-in-out infinite; }
+
+/* ---- rotate card: only while a drive is on (or held by an upright phone, touch.ts holdForRotate) ---- */
+.rotate {
+  position: absolute; z-index: 20; inset: 0; display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 0.6em;
+  padding: calc(var(--inset-t) + 1em) calc(var(--inset-r) + 1em) calc(var(--inset-b) + 1em) calc(var(--inset-l) + 1em);
+  pointer-events: auto; text-align: center; color: var(--cream); background: var(--ink);
+}
+@media (orientation: portrait) {
+  html.is-touch.is-driving .rotate, html.is-touch.rotate-hold .rotate { display: flex; }
+}
+.rotate-ico { font-size: 5em; line-height: 1; color: var(--orange); animation: rotate-hint 1.6s ease-in-out infinite; }
+@keyframes rotate-hint { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+.rotate-title { font-size: 1.8em; font-weight: 900; text-wrap: balance; }
+.rotate-body { max-width: 24em; font-size: 1.1em; opacity: 0.8; text-wrap: balance; }
+.rotate-tap { margin-top: 0.6em; padding: 0.4em 1em; border: 0.14em solid var(--orange); border-radius: 99px; color: var(--orange-hi); }

@@ -20,6 +20,7 @@ import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { buildRankPanel } from './rankPanel';
 import { createTitleFullscreenButtons } from './fullscreen';
+import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { jobById } from '../game/missions/vehicleJobs';
 
@@ -434,7 +435,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('h2', 'scr-title', p, tx(S.paused));
     el('p', 'scr-sub', p, tx(S.paused_sub));
     const btns = el('div', 'panel-btns', p);
-    button(btns, S.resume, 'Enter', actions.resume, 'btn-primary');
+    // An upright phone can't drive (main pauses it again at once): show the rotate card instead.
+    button(btns, S.resume, 'Enter', () => holdForRotate() || actions.resume(), 'btn-primary');
     guideButton(btns);
     button(btns, S.quit_title, 'Q', actions.quitToTitle, 'btn-secondary');
     const tells = el('div', 'tells', p);

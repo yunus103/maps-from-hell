@@ -38,10 +38,12 @@
 .mech.is-full .mech-state { color: var(--green); }
 .mech-bar { min-width: 0; width: 100%; flex: none; }
 
-/* ---- phone landscape: mid-height, narrower than the gap between the thumb clusters ---- */
+/* touch: inside the band between the thumb clusters (touch.css --thumb-band) */
+html.is-touch .mech { max-width: min(26em, 100vw - 2 * var(--thumb-band)); }
+.mech-state { overflow-wrap: anywhere; }
+/* ---- phone landscape: just below mid-height (the passenger card ends ≈ 175 px down on the right), above the pedals ---- */
 @media (max-height: 500px) {
-  .mech { top: 50%; max-width: 46vw; font-size: 0.85em; }
+  .mech { top: 52%; max-width: min(46vw, 100vw - 2 * var(--thumb-band)); font-size: 0.85em; }
   .mech-body { min-width: 0; }
   .mech-state { font-size: 1.1em; }
 }
-html.is-touch .mech { max-width: min(26em, 46vw); }

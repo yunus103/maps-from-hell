@@ -1,9 +1,9 @@
 /* city picker, rank panel, board tag */
-.city-pick { display: flex; flex-direction: column; align-items: center; gap: 1.2em; padding-top: 1.2em; color: var(--cream); }
+.city-pick { color: var(--cream); }
 .city-pick .scr-title { text-align: center; }
 .city-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2em; }
 .city-card {
-  position: relative; display: flex; flex-direction: column; gap: 0.3em; min-width: 12em; padding: 1.2em 1.4em;
+  position: relative; display: flex; flex-direction: column; gap: 0.3em; min-width: min(12em, 100%); max-width: 100%; padding: 1.2em 1.4em;
   font: inherit; text-align: left; color: var(--ink);
   background: var(--paper); border: var(--line); border-radius: 0.8em; box-shadow: 0 0.35em 0 var(--ink);
 }
@@ -23,7 +23,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .rank-line.rank-bonus { color: var(--gold); }
 
 .rank-panel { display: flex; flex-direction: column; gap: 0.4em; padding: 0.7em 0 0.2em; border-top: 0.14em dashed var(--ink); }
-.rank-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; font-weight: 900; }
+.rank-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.6em; font-weight: 900; }
 .rank-name { color: var(--orange-lo); }
 .rank-promo { padding: 0.4em 0.6em; text-align: center; font-weight: 900; color: var(--ink); background: var(--gold); border: 0.14em solid var(--ink); border-radius: 0.5em; }
 .rank-bar { height: 0.7em; background: rgba(38, 34, 31, 0.18); border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
@@ -45,8 +45,12 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 }
 .rank-coll { font-size: 0.85em; opacity: 0.65; }
 
+/* upright phones: the city cards stack full width */
+@media (orientation: portrait) and (max-width: 640px) {
+  .city-cards { flex-direction: column; align-items: stretch; width: min(26em, 100%); }
+}
 @media (max-height: 500px) {
-  .city-pick { gap: 0.7em; padding-top: 0.8em; }
+  .city-pick { gap: 0.7em; }
   .city-card { min-width: 9em; padding: 0.7em 0.9em; }
   .city-name { font-size: 1.2em; }
   .rank-panel { grid-column: 1 / -1; gap: 0.25em; }

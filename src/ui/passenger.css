@@ -1,8 +1,9 @@
-/* Passenger card: right side, to the left of the YOLDAŞ phone, top-aligned with it. Teal = passenger (YOLDAŞ is orange). */
+/* Passenger card: right side, to the left of the YOLDAŞ phone, near its top. Teal = passenger (YOLDAŞ is orange).
+   The phone spans inset-r + 1em … + 16.5em (its grips and tilt reach ≈ 17.4em); the card keeps a 1em gap. */
 #ui { --teal: #2a9d8f; --teal-lo: #1e7268; }
 
 .pcard, .pcard-wait {
-  position: absolute; right: calc(var(--safe-r) + 19.4em); top: calc(50% - 14.6em);
+  position: absolute; right: calc(var(--inset-r) + 18.4em); top: calc(50% - 14.6em);
   opacity: 0; visibility: hidden; transform: translateY(-0.6em);
   transition: opacity 0.2s, transform 0.2s, visibility 0s 0.2s;
 }
@@ -38,7 +39,10 @@
   font-weight: 900; font-size: 0.95em; line-height: 1.2; text-shadow: 0 0.08em 0 var(--teal-lo);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.pcard-tag { font-size: 0.72em; line-height: 1.15; opacity: 0.75; font-style: italic; }
+.pcard-tag {
+  font-size: 0.72em; line-height: 1.15; opacity: 0.75; font-style: italic;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
 
 .pcard-row { display: flex; align-items: center; gap: 0.4em; margin-top: 0.45em; }
 .pcard-mood-ico { font-size: 1.25em; line-height: 1; }
@@ -85,10 +89,11 @@
 @keyframes pcard-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-0.2em) rotate(-6deg); } 45% { transform: translateX(0.2em) rotate(5deg); } 70% { transform: translateX(-0.12em); } }
 @keyframes pcard-pop { 0% { transform: scale(0.6); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
 
-/* ---- phone landscape (≈ 360–500 px tall): the phone is 9.45em wide at right 0.8em, top 5em (root em).
-   Offsets below are root 11em / 5em converted to each element's own font size. ---- */
+/* ---- phone landscape (root 10 px): the phone is 94.5 px wide at right inset-r, top inset-t + 52 px. The card sits
+   8 px to its left (right = inset-r + 102.5 px, written in each element's own em), top-aligned, below the order
+   strip (ends 57 px down) and above the pedal cluster. ---- */
 @media (max-height: 500px) {
-  .pcard { width: 10em; padding: 0.4em 0.45em 0.45em; font-size: 0.9em; right: calc(var(--safe-r) + 12.2em); top: 5.55em; }
+  .pcard { width: 10em; padding: 0.4em 0.45em 0.45em; font-size: 0.9em; right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
   .pcard-face-box { width: 2.6em; height: 2.6em; }
   .pcard-face.fb { font-size: 1.6em; }
   .pcard-name { font-size: 11px; }
@@ -97,10 +102,10 @@
   .pcard-bubble { height: 2.5em; margin-top: 0.45em; }
   .pcard-want { width: 2em; height: 2em; }
   .pcard-want-fb { font-size: 1.7em; }
-  .pcard-wait { font-size: 0.75em; right: calc(var(--safe-r) + 14.65em); top: 6.65em; }
+  .pcard-wait { font-size: 0.75em; right: calc(var(--inset-r) + 13.7em); top: calc(var(--inset-t) + 52px); }
 }
-/* short landscape: the phone becomes a 14em flat card */
+/* short landscape: the phone becomes a 126 px flat card */
 @media (max-height: 360px) {
-  .pcard { right: calc(var(--safe-r) + 15.8em); }
-  .pcard-wait { right: calc(var(--safe-r) + 18.95em); }
+  .pcard { right: calc(var(--inset-r) + 14.9em); }
+  .pcard-wait { right: calc(var(--inset-r) + 17.9em); }
 }

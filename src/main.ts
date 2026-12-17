@@ -27,7 +27,9 @@ import { createMarkers } from './game/markers';
 import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
 import { createPauseMap } from './ui/pauseMap';
-import { createTouchControls, isTouch } from './ui/touch';
+import { PM } from './ui/pauseMapText';
+import { createDiscovery } from './game/discovery';
+import { createTouchControls, holdForRotate, isTouch } from './ui/touch';
 import { createFullscreenButton, createStartGate } from './ui/fullscreen';
 import { createCity } from './world/city';
 import { createNpcVoice } from './world/npcVoice';
@@ -64,6 +66,8 @@ import './ui/safeDebug';
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
 const MAX_STEPS_PER_FRAME = 5;
+const DISCOVERY_EVERY = 0.5; // s between landmark proximity checks
+let discoveryClock = 0;
 const RAD_TO_DEG = 180 / Math.PI;
 const params = new URLSearchParams(location.search);
 const DEV = params.has('dev');
@@ -392,6 +396,9 @@ function createGame(graph: WorldGraph) {
   };
   // The HUD goes in first so the screens layer sits on top of it.
   const hud = createHud(uiRoot);
+  // Landmarks reveal themselves on the pause map once driven past.
+  const discovery = createDiscovery(graph.map.landmarks ?? []);
+  discovery.onDiscover((l) => hud.event({ type: 'toast', text: PM.new_spot, params: { name: tx(l.name) }, icon: '📍', tone: 'good' }));
   hud.setMinimapSource(graph, () => nav.mapInfo());
   const driftMeter = createDriftMeter(uiRoot);
   const passengerCard = createPassengerCard(uiRoot);
@@ -400,7 +407,7 @@ function createGame(graph: WorldGraph) {
     share: shareShift,
     dailyStatus: () => shift.dailyStatus(),
     receiptUntil: () => hud.receiptUntil(),
-    pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() })),
+    pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
     openGarage: (tab) => garage.open(tab),
     pickCity: (id) => shift.pickCity(id),
     startDaily: () => {
@@ -417,7 +424,7 @@ function createGame(graph: WorldGraph) {
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
     npcVoice: createNpcVoice({ fallbackSfx: true }), // pedestrian lines; the "hey" sfx while they are unvoiced
-    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast, cutscene, doorFigure,
+    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast, cutscene, doorFigure, discovery,
   };
 }
 const game = graph ? createGame(graph) : null;
@@ -893,7 +900,11 @@ if (PERF) console.log(`[perf] warmUpShaders ${Math.round(performance.now() - war
 
 renderer.setAnimationLoop((time) => {
   // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
-  if (game && touchUi.isPortrait()) game.shift.setPaused(true);
+  if (game && touchUi.isPortrait()) {
+    // A drive starting upright (board pick, free drive, continue) keeps the rotate card over the pause screen.
+    if (DRIVE_PHASES.includes(game.shift.state.phase)) holdForRotate();
+    game.shift.setPaused(true);
+  }
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !game || DRIVE_PHASES.includes(game.shift.state.phase);
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
@@ -922,6 +933,11 @@ renderer.setAnimationLoop((time) => {
   // Safety net: fell through a gap in the city mesh (quay edges, slopes) — back onto the nearest road.
   const carAt = car.body.translation();
   if (simulate && carAt.y < FALL_RESPAWN_Y) resetToRoad();
+  discoveryClock += dt;
+  if (simulate && discoveryClock >= DISCOVERY_EVERY) {
+    discoveryClock = 0;
+    game?.discovery.update(carAt.x, carAt.z);
+  }
   // A NaN body (a physics blow-up) would freeze the chase camera on its last pose for good: back to the nearest
   // road from the last finite spot.
   if (!Number.isFinite(carAt.x + carAt.y + carAt.z)) {
@@ -982,6 +998,8 @@ renderer.setAnimationLoop((time) => {
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.
   if (simulate && ADAPTIVE) quality.sample(dt);
+  // The garage is an opaque full-screen 3D stage with its own renderer: the world behind it needn't draw.
+  if (game?.garage.isOpen()) return;
   renderer.info.reset();
   post.render(dt);
   if (!booted) {
