@@ -26,6 +26,10 @@ const FLIGHT_S = 0.8;
 const DISC_MARGIN = 0.45; // m past the footprint's half-diagonal
 const SIDE_PAD = 0.14; // × hole width kept clear on each side: the ‹ › buttons sit there
 const SHADOW_RADIUS = 3.5; // m, the key light's shadow frustum
+const INSET_H = 0.28; // × stage height: the mirror charm's picture-in-picture box (smaller where the hole is small)
+const INSET_MARGIN = 16; // px between the inset and what it docks to
+const INSET_BADGE = 44; // px kept free at the top of the hole for the try-on badge
+const INSET_FILL = 0.7; // share of the inset's height the charm (string and body) fills
 const MIN_POLAR = 0.25; // rad from straight up
 const MAX_POLAR = 1.54; // rad: just above the floor
 
@@ -34,8 +38,8 @@ const MAX_POLAR = 1.54; // rad: just above the floor
 // `drop` (m) to aim below it. Paint keeps the overview.
 type View = { theta: number; elev: number; dist: (r: number) => number; socket: Socket; drop?: number };
 const VIEWS: Partial<Record<Slot, View>> = {
-  // Through the windscreen, low and close, aimed at the hanging charm so the roof stays out of frame.
-  mirror: { theta: 0, elev: 0.04, dist: () => 0.8, socket: 'mirror', drop: 0.1 },
+  // The charm hangs inside behind glass baked opaque: a front three-quarter of the cabin, the charm itself in the inset.
+  mirror: { theta: 0.6, elev: 0.22, dist: (r) => r * 2.2, socket: 'mirror' },
   sticker: { theta: Math.PI, elev: 0.1, dist: (r) => 0.5 + r * 0.55, socket: 'rear' },
   roof: { theta: 2.4, elev: 0.6, dist: (r) => r * 2.2, socket: 'roof' },
   horn: { theta: -0.55, elev: 0.15, dist: (r) => r * 2, socket: 'horn' },
@@ -49,12 +53,17 @@ type Stage = {
   model: CarModel;
   blob: THREE.Mesh;
   floor: THREE.Group;
+  inset: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; holder: THREE.Group };
 };
 let st: Stage | null = null;
 let host: HTMLElement | null = null;
+let insetEl: HTMLElement | null = null;
 let hole: HTMLElement | null = null;
 let onGrab: (() => void) | null = null;
 const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => measure()) : null;
+// The panel changes height with every item: that only moves the inset, it doesn't reframe the car.
+const dockObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => placeInset()) : null;
+let dockEl: HTMLElement | null = null;
 
 // Floor disc alpha: solid in the middle, fading out to the edge so it melts into the backdrop's floor.
 function fadeTexture(): THREE.Texture {
@@ -162,7 +171,39 @@ function create(): Stage {
     grabbing = false;
     idleAt = performance.now();
   });
-  return { renderer, scene, camera, controls, model, blob, floor };
+  return { renderer, scene, camera, controls, model, blob, floor, inset: createInset(scene.environment) };
+}
+
+// The mirror charm on its own, as seen from the driver's seat: a clone of the car's charm under a dark mirror bar,
+// drawn into a corner of the same canvas (scissor), over the DOM box that gives it its sticker frame.
+function createInset(env: THREE.Texture | null) {
+  const scene = new THREE.Scene();
+  scene.environment = env;
+  scene.environmentIntensity = 0.5;
+  scene.add(new THREE.HemisphereLight(0xffe2bf, 0x5a3d28, 1.1));
+  const key = new THREE.DirectionalLight(0xffd9a6, 2.2);
+  key.position.set(1, 2, 3);
+  scene.add(key);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.04).translate(0, 0.035, -0.02), new THREE.MeshStandardMaterial({ color: 0x26221f, roughness: 0.5 }));
+  const holder = new THREE.Group();
+  scene.add(bar, holder);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 5);
+  return { scene, camera, holder };
+}
+
+// Points the inset camera so the charm, from its hanging point down, fills INSET_FILL of the frame. Charms are
+// 0.15–0.25 m tall; framed alike, the dice read as well as the prayer beads. On a dress only.
+const charmBox = new THREE.Box3();
+const charmMid = new THREE.Vector3();
+function frameCharm(camera: THREE.PerspectiveCamera, charm: THREE.Mesh) {
+  charm.geometry.computeBoundingBox();
+  charmBox.copy(charm.geometry.boundingBox!);
+  charmBox.max.y = Math.max(charmBox.max.y, 0);
+  charmBox.getCenter(charmMid);
+  const span = Math.max(charmBox.max.y - charmBox.min.y, charmBox.max.x - charmBox.min.x) / INSET_FILL;
+  const dist = span / 2 / Math.tan((camera.fov * Math.PI) / 360) + charmBox.max.z;
+  camera.position.set(charmMid.x + dist * 0.18, charmMid.y + dist * 0.08, dist);
+  camera.lookAt(charmMid);
 }
 
 // ---------- framing ----------
@@ -193,7 +234,46 @@ function measure() {
   // Shifts the picture so the orbit centre lands in the middle of the hole.
   camera.setViewOffset(w, h, w / 2 - frame.hx, h / 2 - frame.hy, w, h);
   camera.updateProjectionMatrix();
+  placeInset();
   reframe(placed);
+}
+
+// The inset square in the hole's bottom-right corner: canvas px for the viewport (origin bottom-left), CSS for the box.
+const insetBox = { x: 0, y: 0, s: 0 };
+let insetOn = false;
+// Off the car: landscape docks it under the detail panel (right-aligned, no wider than it) when there is room;
+// otherwise (portrait, or a panel reaching the bottom) the hole's top-right corner, under the try-on badge's row.
+// The ‹ › buttons only show in the dealer and the drag hint sits at the hole's bottom, so neither meets it.
+function placeInset() {
+  if (!insetEl || !host || !frame.w) return;
+  const want = frame.h * INSET_H;
+  const sr = host.getBoundingClientRect();
+  const pr = dockEl?.getBoundingClientRect();
+  let sz = 0, left = 0, top = 0;
+  if (pr && frame.w >= frame.h) {
+    const room = frame.h - (pr.bottom - sr.top) - INSET_MARGIN * 3;
+    sz = Math.min(want, pr.width, room);
+    left = pr.right - sr.left - sz;
+    top = pr.bottom - sr.top + INSET_MARGIN * 1.5;
+  }
+  if (sz < want * 0.6) {
+    sz = Math.min(want, frame.hh * 0.4, frame.hw * 0.4);
+    left = frame.hx + frame.hw / 2 - sz - INSET_MARGIN;
+    top = frame.hy - frame.hh / 2 + INSET_BADGE;
+  }
+  sz = Math.round(sz);
+  left = Math.round(left);
+  top = Math.round(top);
+  Object.assign(insetBox, { x: left, y: frame.h - top - sz, s: sz });
+  Object.assign(insetEl.style, { left: `${left}px`, top: `${top}px`, width: `${sz}px`, height: `${sz}px` });
+}
+
+// Shown in the mirror slot while a charm is on (tried or equipped); DOM written on a change only.
+function showInset(force = false) {
+  const on = focus === 'mirror' && !!charm;
+  if (on === insetOn && !force) return;
+  insetOn = on;
+  if (insetEl) insetEl.hidden = !on;
 }
 
 
@@ -242,6 +322,12 @@ let idleAt = 0;
 
 function setPose(p: Stage, target: THREE.Vector3, s: THREE.Spherical, fly: boolean) {
   const { camera, controls } = p;
+  // Settle the controls' damped momentum (a flick, the idle spin) into the current pose now: left in, it would
+  // carry on after the flight and swing the camera off the close-up.
+  controls.autoRotate = false;
+  controls.enableDamping = false;
+  controls.update();
+  controls.enableDamping = true;
   if (!fly) {
     controls.target.copy(target);
     camera.position.copy(target).add(offset.setFromSpherical(s));
@@ -269,9 +355,9 @@ function reframe(fly: boolean) {
     socketOf(p.model, view.socket).getWorldPosition(toT);
     toT.y -= view.drop ?? 0;
     const d = viewDistance(camera, view);
-    sph.set(d, Math.PI / 2 - view.elev, view.theta);
+    // The view's azimuth is in the car's frame: add the car's yaw (0 on this stage, kept for safety).
+    sph.set(d, Math.PI / 2 - view.elev, view.theta + p.model.group.rotation.y);
     controls.minDistance = Math.min(d * 0.6, radius);
-    controls.autoRotate = false;
     setPose(p, toT, sph, fly);
     return;
   }
@@ -324,16 +410,35 @@ function loop(p: Stage) {
     }
     charm?.rotation.set(0, 0, Math.sin(t * 2.2) * 0.18);
     p.renderer.render(p.scene, camera);
+    const twin = p.inset.holder.children[0];
+    if (insetOn && twin && charm) {
+      twin.rotation.copy(charm.rotation);
+      // The scissor clears just this square to transparent (the DOM box shows through), then draws the charm.
+      const { renderer } = p;
+      renderer.setScissorTest(true);
+      renderer.setViewport(insetBox.x, insetBox.y, insetBox.s, insetBox.s);
+      renderer.setScissor(insetBox.x, insetBox.y, insetBox.s, insetBox.s);
+      renderer.render(p.inset.scene, p.inset.camera);
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, frame.w, frame.h);
+    }
   };
   requestAnimationFrame(tick);
 }
 
 // ---------- API ----------
 // Puts the stage canvas into `parent` and frames the car into `holeEl`; `grab` runs when the player first drags.
-export function mountStage(parent: HTMLElement, holeEl: HTMLElement, grab: () => void) {
+// `box` is the inset's frame and caption (a child of `parent`, under the canvas).
+// `box` is the inset's frame and caption (a child of `parent`, under the canvas); `dock` is the detail panel.
+export function mountStage(parent: HTMLElement, holeEl: HTMLElement, box: HTMLElement, dock: HTMLElement, grab: () => void) {
   st ??= create();
   host = parent;
   hole = holeEl;
+  insetEl = box;
+  dockEl = dock;
+  dockObserver?.disconnect();
+  dockObserver?.observe(dock);
+  showInset(true);
   onGrab = grab;
   placed = false;
   grabbing = false;
@@ -349,9 +454,11 @@ export function mountStage(parent: HTMLElement, holeEl: HTMLElement, grab: () =>
 
 export function unmountStage() {
   observer?.disconnect();
+  dockObserver?.disconnect();
+  dockEl = null;
   window.removeEventListener('resize', measure);
   st?.renderer.domElement.remove(); // stops the loop
-  host = hole = null;
+  host = hole = insetEl = null;
   onGrab = null;
   frame.w = 0;
 }
@@ -368,6 +475,14 @@ export function dressStage(v: VehicleDef, look: Look) {
   st.model.body.traverse((o) => o.name.startsWith('cosmetic-') && old.push(o));
   charm = dressModel(st.model, v, look);
   for (const o of old) if (!o.parent) dispose(o);
+  // The inset's twin shares the charm's geometry and material.
+  const { holder } = st.inset;
+  holder.clear();
+  if (charm) {
+    holder.add(charm.clone());
+    frameCharm(st.inset.camera, charm as THREE.Mesh);
+  }
+  showInset();
 }
 
 function dispose(root: THREE.Object3D) {
@@ -389,5 +504,6 @@ export function focusStage(slot: Slot | null) {
   const view = slot ? VIEWS[slot] : undefined;
   const was = focus ? VIEWS[focus] : undefined;
   focus = slot;
+  showInset();
   if (view || was) reframe(placed);
 }

@@ -10,7 +10,8 @@
 .garage.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.25s; }
 
 /* ---- stage ---- */
-.gar-stage { position: absolute; inset: 0; overflow: hidden; }
+/* Its own stacking context, so the canvas, vignette and inset z-indexes stay inside it, under the UI. */
+.gar-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 /* Usta Rıza's workshop, out of focus behind the car. The gradient shows until (or if) the picture loads. */
 .gar-stage::before {
   content: ""; position: absolute; inset: -3%;
@@ -21,17 +22,31 @@
 }
 /* Vignette over the picture and the car: pulls the eye to the middle, keeps the panels' edges readable. */
 .gar-stage::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
   background:
     radial-gradient(ellipse 75% 70% at 50% 48%, transparent 55%, rgba(20, 15, 12, 0.7) 100%),
     linear-gradient(to top, rgba(20, 15, 12, 0.45), transparent 30%);
 }
-.gar-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.gar-canvas { position: absolute; inset: 0; z-index: 1; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+/* Mirror charm inset: the box sits under the canvas, which clears its square and draws the charm into it. Placed
+   and sized by garageStage.ts. */
+.gar-inset {
+  position: absolute; z-index: 0; box-sizing: border-box;
+  background: radial-gradient(ellipse at 50% 35%, #fff8e6, var(--cream) 70%);
+  border: var(--line); border-radius: 1em; box-shadow: 0 0.3em 0 var(--ink);
+}
+.gar-inset[hidden] { display: none; }
+.gar-inset-cap {
+  /* Inside the box: the canvas only clears the box's square, anything outside it could be painted over. */
+  position: absolute; left: 50%; bottom: 0.5em; translate: -50% 0; rotate: -2deg; max-width: 92%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 0.15em 0.7em; font-size: 0.85em; font-weight: 900; color: var(--ink);
+  background: var(--gold); border: 0.14em solid var(--ink); border-radius: 99px;
+}
 .gar-canvas:active { cursor: grabbing; }
 
 /* ---- layout ---- */
 .gar-ui {
-  position: absolute; inset: 0; pointer-events: none;
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
   display: grid; gap: 1em 1.2em;
   padding: var(--inset-t) var(--inset-r) var(--inset-b) var(--inset-l);
   grid-template-columns: minmax(11em, auto) minmax(0, 1fr) clamp(19em, 26vw, 27em);

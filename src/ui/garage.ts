@@ -48,6 +48,7 @@ const G = {
   foot: t('Money comes from shifts: whatever a shift nets goes into the wallet.', 'Para mesaiden gelir: her mesainin neti cüzdana girer.'),
   try_on: t('Try-on — like it? To the till.', 'Prova — beğendiysen kasaya.'),
   drag: t('Drag to turn', 'Çevirmek için sürükle'),
+  inside: t('Inside view', 'İçeriden görünüş'),
   prev: t('Previous', 'Önceki'),
   next: t('Next', 'Sonraki'),
 } satisfies Record<string, L10n>;
@@ -86,6 +87,7 @@ export function createGarage(root: HTMLElement) {
   let dom: {
     back: HTMLButtonElement; titles: HTMLElement; wallet: HTMLElement; rail: HTMLElement; hole: HTMLElement;
     prev: HTMLButtonElement; next: HTMLButtonElement; badge: HTMLElement; hint: HTMLElement; panel: HTMLElement; strip: HTMLElement;
+    inset: HTMLElement; insetCap: HTMLElement;
   } | null = null;
 
   const shownVehicle = (): VehicleDef => (cat === 'dealer' ? VEHICLES[veh] : activeVehicle());
@@ -193,6 +195,10 @@ export function createGarage(root: HTMLElement) {
     wrap.textContent = '';
     const stage = el('div', 'gar-stage', wrap);
     stage.style.setProperty('--backdrop', `url("${import.meta.env.BASE_URL}ui/garage/backdrop.webp")`);
+    // The mirror charm's inside view: frame and caption here, the charm drawn into it by the stage's canvas above.
+    const inset = el('div', 'gar-inset', stage);
+    inset.hidden = true;
+    const insetCap = el('span', 'gar-inset-cap', inset);
     const ui = el('div', 'gar-ui', wrap);
     const back = button(ui, 'btn gar-back', close);
     const titles = el('div', 'gar-titles', ui);
@@ -207,7 +213,7 @@ export function createGarage(root: HTMLElement) {
     const hint = el('div', 'gar-hint', hole);
     const panel = el('section', 'gar-panel', ui);
     const strip = el('div', 'gar-strip', ui);
-    dom = { back, titles, wallet, rail, hole, prev, next, badge, hint, panel, strip };
+    dom = { back, titles, wallet, rail, hole, prev, next, badge, hint, panel, strip, inset, insetCap };
     return stage;
   }
 
@@ -328,6 +334,7 @@ export function createGarage(root: HTMLElement) {
     d.badge.hidden = cat === 'dealer' || sel === equippedId(cat);
     d.badge.textContent = tx(G.try_on);
     d.hint.textContent = tx(G.drag);
+    d.insetCap.textContent = tx(G.inside);
   }
 
   function update() {
@@ -379,7 +386,7 @@ export function createGarage(root: HTMLElement) {
       open = true;
       const stage = skeleton();
       update();
-      mountStage(stage, dom!.hole, () => dom?.hint.classList.add('is-gone'));
+      mountStage(stage, dom!.hole, dom!.inset, dom!.panel, () => dom?.hint.classList.add('is-gone'));
       wrap.classList.add('show');
     },
     isOpen: () => open,
