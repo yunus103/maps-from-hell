@@ -12,6 +12,7 @@ const MAX_ZOOM = 6;
 const FIND_ZOOM = 3;
 const STEP = 1.75; // +/− buttons and keys
 const FIT_PAD = 0.03; // preview: fraction of the canvas kept free around the map
+const SHORT = matchMedia('(max-height: 500px)'); // phone landscape: the map frame steps aside for the corner
 const COMPACT = matchMedia('(max-height: 500px), (max-width: 600px)'); // legend behind a toggle
 const FREE_GAP = 8; // big map: px between the map at 1× and the chrome around it
 const TAP_SLOP = 8; // px a tap may wander
@@ -190,15 +191,29 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
     // The free area between the top bar, the zoom column and the legend row (canvas px). 1× fits the whole map
     // into it; zoomed in, the map edges can be panned up to its edges, out from under the chrome.
     const free = { l: 0, t: 0, r: 0, b: 0 };
+    let cornerBox: [number, number, number, number] | null = null; // the corner buttons over the canvas, if any
+    const cornerRect = () => {
+      const r = document.querySelector<HTMLElement>('.corner')?.getBoundingClientRect();
+      return r && r.width > 0 ? r : null;
+    };
+    // Short landscape: pull the frame's right edge in so the corner buttons sit in the margin, not on the frame.
+    // The resize this causes runs the observer again, which then finds nothing to change.
+    function frameAroundCorner() {
+      const r = SHORT.matches ? cornerRect() : null;
+      const want = r ? `${Math.round(wrap.clientWidth - r.left + FREE_GAP)}px` : '';
+      if (sheet.style.right !== want) sheet.style.right = want;
+    }
     function measureFree() {
       bottom.classList.toggle('compact', COMPACT.matches);
       // The global sound / fullscreen buttons (touch.ts, above the screens layer) overlap the sheet's top-right:
       // the top bar stops short of them and the zoom column starts below them. offset* ignore the sheet's open
       // animation (a transform); the corner is not transformed.
-      const corner = document.querySelector<HTMLElement>('.corner')?.getBoundingClientRect();
+      const corner = cornerRect();
       const sheetX = sheet.offsetLeft + sheet.clientLeft, sheetY = sheet.offsetTop + sheet.clientTop;
-      const cornerB = corner && corner.width > 0 ? Math.max(0, corner.bottom - sheetY) : 0;
-      const cornerL = corner && corner.width > 0 ? Math.min(w, corner.left - sheetX) : w;
+      const over = !!corner && corner.left < sheetX + w && corner.bottom > sheetY;
+      const cornerB = over ? Math.max(0, corner.bottom - sheetY) : 0;
+      const cornerL = over ? Math.max(0, corner.left - sheetX) : w;
+      cornerBox = over ? [cornerL - FREE_GAP, 0, w, cornerB + FREE_GAP / 2] : null;
       sheet.style.setProperty('--corner-room', `${Math.max(0, w - cornerL) + FREE_GAP}px`);
       zoomCol.style.transform = 'none';
       zoomCol.style.top = `${Math.max((h - zoomCol.offsetHeight) / 2, cornerB + FREE_GAP)}px`;
@@ -274,13 +289,14 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
       if (!g) return;
       const cam = { cx: v.cx, cz: v.cz, scale: base * v.zoom };
       const mark = Math.max(12, font.em * 0.95);
-      hits = drawMap(g, w, h, dpr, m, cam, { ...get(), found }, { labels: true, zoom: v.zoom, em: font.em, family: font.family, mark });
+      hits = drawMap(g, w, h, dpr, m, cam, { ...get(), found }, { labels: true, zoom: v.zoom, em: font.em, family: font.family, mark, avoid: cornerBox });
       zin.disabled = v.zoom >= MAX_ZOOM - 1e-3;
       zout.disabled = v.zoom <= MIN_ZOOM + 1e-3;
       placeCard();
     }
 
     new ResizeObserver(() => {
+      frameAroundCorner();
       w = canvas.clientWidth;
       h = canvas.clientHeight;
       if (w === 0 || h === 0) return;
@@ -320,9 +336,10 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
       if (!hit || hit.x < 0 || hit.x > w || hit.y < 0 || hit.y > h) return closeCard();
       const cw = card.offsetWidth, ch = card.offsetHeight;
       const gap = hit.r + 8;
-      const left = Math.min(w - cw - 8, Math.max(8, hit.x - cw / 2));
+      let left = Math.min(w - cw - 8, Math.max(8, hit.x - cw / 2));
       let topY = hit.y - gap - ch;
       if (topY < 8) topY = hit.bottom + 8; // no room above: under the landmark point
+      if (cornerBox && topY < cornerBox[3] && left + cw > cornerBox[0]) left = Math.max(8, cornerBox[0] - cw);
       card.style.transform = `translate(${Math.round(left)}px, ${Math.round(topY)}px)`;
     }
     function hitAt(x: number, y: number): string | null {

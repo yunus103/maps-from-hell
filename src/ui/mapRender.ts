@@ -247,6 +247,7 @@ export interface DrawOpts {
   em: number; // UI root font size, CSS px
   family: string; // UI font family
   mark: number; // marker unit, CSS px (car, pins, icons)
+  avoid?: [number, number, number, number] | null; // screen box no label may enter (x0, y0, x1, y1)
 }
 
 export interface Hit {
@@ -314,6 +315,15 @@ export function drawMap(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   const { view, info } = marks;
   const mk = o.mark;
   const occ: number[] = []; // label collision circles: x, y, r, ...
+  if (o.avoid) {
+    // Cover the box with circles as tall as it is, so the label tests need no second shape.
+    const [x0, y0, x1, y1] = o.avoid;
+    const r = Math.max(4, (y1 - y0) / 2);
+    for (let x = x0 + r; ; x += r) {
+      occ.push(Math.min(x, x1 - r), (y0 + y1) / 2, r * 1.42);
+      if (x >= x1 - r) break;
+    }
+  }
 
   // Fake streets: found ✕ and revealed ?.
   g.font = `900 ${Math.round(mk * 1.2)}px ${o.family}`;

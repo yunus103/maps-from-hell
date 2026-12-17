@@ -29,6 +29,7 @@ const SHADOW_RADIUS = 3.5; // m, the key light's shadow frustum
 const INSET_H = 0.28; // × stage height: the mirror charm's picture-in-picture box (smaller where the hole is small)
 const INSET_MARGIN = 16; // px between the inset and what it docks to
 const INSET_BADGE = 44; // px kept free at the top of the hole for the try-on badge
+const INSET_MIN = 110; // px: smaller, the charm and its caption stop reading
 const INSET_FILL = 0.58; // share of the inset's height the charm (string and body) fills, set above the caption
 const MIN_POLAR = 0.25; // rad from straight up
 const MAX_POLAR = 1.54; // rad: just above the floor
@@ -40,10 +41,10 @@ const MAX_POLAR = 1.54; // rad: just above the floor
 type View = { theta: number; elev: number; socket: Socket; fit?: number; aim?: number; dist?: (r: number) => number; drop?: number };
 const VIEWS: Partial<Record<Slot, View>> = {
   // The charm hangs inside behind glass baked opaque: a front three-quarter of the car, the charm itself in the inset.
-  mirror: { theta: 0.6, elev: 0.22, socket: 'mirror', fit: 0.92, aim: 0.3 },
-  // Level with the rear glass, aimed a little under it: the window and sticker are the subject, a roof item only
-  // peeks over the roof line.
-  sticker: { theta: Math.PI, elev: -0.03, socket: 'rear', dist: (r) => 0.5 + r * 0.55, drop: 0.12 },
+  mirror: { theta: 0.6, elev: 0.22, socket: 'mirror', fit: 1, aim: 0.3 },
+  // Raised behind the car, looking down onto the rear glass (most are raked back), close enough to read the
+  // sticker; aimed a touch low so a roof item only peeks in at the top edge.
+  sticker: { theta: Math.PI, elev: 0.5, socket: 'rear', dist: (r) => 0.4 + r * 0.45, drop: 0.05 },
   roof: { theta: 2.4, elev: 0.5, socket: 'roof', fit: 1, aim: 0.35 },
   horn: { theta: -0.55, elev: 0.15, socket: 'horn', fit: 0.9, aim: 0.35 },
 };
@@ -248,7 +249,8 @@ function applyFrame(): boolean {
   if (!st || !frame.w) return false;
   const { hx } = raw;
   let { hy, hh } = raw;
-  if (insetOn && insetCorner) {
+  // Portrait only: a narrow hole has no free corner, the car goes below the inset. A wide one keeps its framing.
+  if (insetOn && insetCorner && frame.w < frame.h) {
     const cut = Math.min(hh * 0.45, insetBand - (raw.hy - raw.hh / 2));
     hh -= cut;
     hy += cut / 2;
@@ -283,9 +285,9 @@ function placeInset() {
     left = pr.right - sr.left - sz;
     top = pr.bottom - sr.top + INSET_MARGIN * 1.5;
   }
-  insetCorner = sz < want * 0.6;
+  insetCorner = sz < Math.max(want * 0.6, Math.min(INSET_MIN, want));
   if (insetCorner) {
-    sz = Math.min(want, raw.hh * 0.3, raw.hw * 0.4);
+    sz = Math.max(Math.min(want, raw.hh * 0.3, raw.hw * 0.4), Math.min(INSET_MIN, raw.hh - INSET_BADGE - INSET_MARGIN));
     left = raw.hx + raw.hw / 2 - sz - INSET_MARGIN;
     top = raw.hy - raw.hh / 2 + INSET_BADGE;
   }

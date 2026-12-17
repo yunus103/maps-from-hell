@@ -97,7 +97,13 @@ html.is-touch .set-switch { height: 44px; }
     column-gap: 0.8em; row-gap: 0.45em; flex: 0 1 39em; min-width: 0; width: auto; padding: 0.9em 1.1em;
   }
   .panel.set-panel > * { grid-column: 1; }
-  .set-panel .set-label { width: 4.6em; }
+  /* labels get 70 px (one line for "YOLDAŞ sesi"); the slider takes the squeeze. The radio puts its label above the
+     dial so the station name keeps its room; ESP's label spans its text column (one line beside the toggle). */
+  .set-panel .set-label { width: 7em; }
+  .set-panel .set-esp .set-label { width: auto; }
+  .set-panel .set-radio { flex-wrap: wrap; row-gap: 0.2em; }
+  .set-panel .set-radio .set-label { width: 100%; }
+  .set-panel .set-radio .set-dial { flex: 1 1 100%; }
   /* the station name keeps the room: narrower arrow keys, the name ellipsizes only past that */
   html.is-touch .set-panel .dial-btn { width: 34px; }
   .set-panel .set-esp-text { min-width: 0; }

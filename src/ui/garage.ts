@@ -335,7 +335,10 @@ export function createGarage(root: HTMLElement) {
     d.badge.textContent = tx(G.try_on);
     d.hint.textContent = tx(G.drag);
     d.hint.hidden = cat !== 'dealer' && cat !== 'paint'; // over the car in the close-ups
-    d.insetCap.textContent = tx(G.inside);
+    // First word always; the rest only where the box is wide enough (container query), never an ellipsis.
+    const [word, ...more] = tx(G.inside).split(' ');
+    d.insetCap.textContent = word;
+    el('span', 'gar-inset-more', d.insetCap, ` ${more.join(' ')}`);
   }
 
   function update() {
