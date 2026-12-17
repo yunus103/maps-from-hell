@@ -25,8 +25,8 @@ export type MissionTag =
   | { kind: 'special'; special: SpecialId }
   | { kind: 'vehicle'; job: string; variant: string }; // vehicleJobs.ts ids
 
-export type RegularId = 'nermin' | 'riza' | 'sinan';
-export type SpecialId = 'torun' | 'mac_gunu' | 'teklif' | 'pazarlik';
+export type RegularId = 'nermin' | 'riza' | 'sinan' | 'kemal' | 'eleni';
+export type SpecialId = 'torun' | 'mac_gunu' | 'teklif' | 'pazarlik' | 'olta' | 'vapur' | 'duvak';
 
 // A board card the active vehicle cannot take: shown greyed with the vehicle it needs and the pay it would bring.
 export interface LockedCard {

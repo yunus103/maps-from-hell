@@ -5,6 +5,7 @@ import { ITEMS, buildMissionOffer } from '../orders';
 import { career, careerShifts, discover } from '../progression';
 import { readJSON, writeJSON } from '../../storage';
 import { anchorById, anchorsByType } from '../../world/tiles/anchors';
+import { districtAt } from '../../world/districtMap';
 import { districtTuning } from './tuning';
 
 // Regulars (three visits each) and the specials their last visit unlocks. Offers are built with orders.ts
@@ -33,9 +34,21 @@ const YOLDAS = l('YOLDAŞ', 'YOLDAŞ');
 const FISHMONGER = l('Balıkçı', 'Fishmonger');
 const SEVGI = l('Sevgi Hanım', 'Mrs Sevgi');
 const SEVGI_PHONE = l('Sevgi Hanım (telefonda)', 'Mrs Sevgi (on the phone)');
+const KEMAL = l('Kemal Usta', 'Master Kemal');
+const ELENI = l('Madam Eleni', 'Madame Eleni');
+const ELENI_PHONE = l('Madam Eleni (telefonda)', 'Madame Eleni (on the phone)');
+const NECMI = l('Necmi', 'Necmi');
+const ANGLER = l('Oltacı', 'Angler');
+const FERRYMAN = l('Vapurcu', 'Ferryman');
+const BRIDE = l('Gelin', 'Bride');
+const PHOTOGRAPHER = l('Fotoğrafçı', 'Photographer');
+
+// Items that only a story order carries (not in the board's ITEMS pool).
+const special = (id: string, pkg: ItemDef['package'], shop: ItemDef['shop'], icon: string, tr: string, en: string, fragility?: number): ItemDef =>
+  ({ id, name: { tr, en }, icon, package: pkg, shop, ...(fragility ? { fragility } : {}) });
 
 // ---------- Regulars ----------
-interface Visit { item: string; template: CutsceneTemplate; line: L10n; note?: L10n }
+interface Visit { item: string | ItemDef; template: CutsceneTemplate; line: L10n; note?: L10n }
 interface RegularDef {
   id: RegularId;
   slot: string; // RegularAnchor slot
@@ -116,13 +129,63 @@ const REGULARS: RegularDef[] = [
       },
     ],
   },
+  {
+    id: 'kemal', slot: 'regular_k1', atShop: true, speaker: 'grandpa', label: KEMAL, portrait: 'uncle', archetype: 'amca', finale: 'olta',
+    visits: [
+      {
+        item: special('kv_vida', 'normal', 'electronics', '🔩', 'Vida kutusu', 'Box of screws'), template: 'shopfront',
+        line: l(
+          'Al bakalım evlat, vida bunlar. Sakın dökeyim deme, valla tek tek toplatırım.',
+          "Here you go, son, screws. Don't you dare spill them, I swear I'll have you pick them up one by one.",
+        ),
+      },
+      {
+        item: special('kv_pervane', 'heavy', 'electronics', '🚤', 'Tekne pervanesi', 'Boat propeller'), template: 'shopfront',
+        line: l(
+          'Pervane bu, oyuncak sanma. Yolda gazlayıp arabayı uçurmaya kalkma, uçmuyor; zamanında ben denedim.',
+          "It's a propeller, not a toy. Don't floor it and try to make the car fly, it doesn't; I tried back in the day.",
+        ),
+      },
+      {
+        item: special('kv_can', 'fragile', 'electronics', '🔔', 'Gemi çanı', "Ship's bell", 1.2), template: 'shopfront',
+        line: l(
+          'Şunu bir götürüver. Gemi çanı bu, yolda çalarsan bütün Karaköy vapur kalkıyor sanır.',
+          "Take this one for me. It's a ship's bell, ring it on the way and all of Karaköy will think a ferry is leaving.",
+        ),
+        note: l("Necmi'nin makarası da gelmiş... Neyse, onu sonra konuşuruz.", "Necmi's reel has come in too... Anyway, we'll talk about that later."),
+      },
+    ],
+  },
+  {
+    id: 'eleni', slot: 'regular_k2', atShop: false, speaker: 'teyze', label: ELENI, portrait: 'aunt', archetype: 'teyze', finale: 'vapur',
+    visits: [
+      {
+        item: 'groceries', template: 'balcony',
+        line: l(
+          'Sepeti salıyorum evladım. Kuleyi gören tek balkon benimki. Turistler aşağıdan fotoğraf çekiyor, ben de el sallıyorum. Acaba para mı istesem?',
+          "I'm lowering the basket, dear. Mine is the only balcony with a view of the Tower. Tourists take photos from below and I wave. Maybe I should charge them?",
+        ),
+      },
+      {
+        item: special('el_lakerda', 'fragile', 'grocer', '🐟', 'Lakerda', 'Lakerda (cured bonito)', 0.9), template: 'door',
+        line: l(
+          "Lakerdayı Karaköy'den aldın değil mi? Başka yerinkini ağzıma sürmem, balığa yazık.",
+          "You got the lakerda from Karaköy, didn't you? I won't touch anyone else's, it'd be a waste of fish.",
+        ),
+      },
+      {
+        item: 'medicine', template: 'door',
+        line: l(
+          "Kız kardeşim Kadıköy'de oturuyor, tam yirmi yıldır dargınız. Niye mi? Vallahi unuttum gitti. Ama ilk adımı o atacak, ben aramam.",
+          "My sister lives in Kadıköy, we haven't spoken for twenty years. Why? Honestly, I forgot. But she'll have to take the first step, I'm not calling.",
+        ),
+      },
+    ],
+  },
 ];
 const regularDef = (id: RegularId): RegularDef => REGULARS.find((r) => r.id === id)!;
 
 // ---------- Specials ----------
-const special = (id: string, pkg: ItemDef['package'], shop: ItemDef['shop'], icon: string, tr: string, en: string, fragility?: number): ItemDef =>
-  ({ id, name: { tr, en }, icon, package: pkg, shop, ...(fragility ? { fragility } : {}) });
-
 interface SpecialDef {
   id: SpecialId;
   item: ItemDef;
@@ -132,6 +195,7 @@ interface SpecialDef {
   pickup?: Omit<CutsceneDef, 'id'>;
   arrival: Omit<CutsceneDef, 'id'>;
   hint: L10n;
+  timeMul?: number; // × expected time instead of SPECIAL_TIME
 }
 
 const SPECIALS: Record<SpecialId, SpecialDef> = {
@@ -231,19 +295,106 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
     },
     hint: l("Balık Pazarı'nda biri seni soruyormuş.", 'Someone at the Fish Market was asking about you.'),
   },
+  olta: {
+    id: 'olta',
+    item: special('sp_olta', 'fragile', null, '🎣', 'Olta makarası', 'Fishing reel', 1.2),
+    customer: KEMAL, portrait: 'uncle',
+    pickup: {
+      template: 'shopfront', cast: { shopkeeper: 'amca' },
+      beats: [beat('grandpa', KEMAL, l(
+        "Bu makara bizim Necmi'nin. Üç aydır köprüde pinekliyor, balıklar bile yolunu gözler oldu. Götür ver, para falan da isteme, onda ne gezer.",
+        "This reel is our Necmi's. He's been dozing on the bridge for three months, even the fish have started watching for him. Take it over, and don't ask for money, he hasn't got any.",
+      ), 'shopkeeper')],
+    },
+    arrival: {
+      template: 'spot', anchor: 'A_cut_kopru', cast: { necmi: 'oltaci', fisher: 'oltaci' }, maxSeconds: 10,
+      beats: [
+        beat('oltaci', NECMI, l(
+          'Makaram mı geldi? Oh be dünya varmış! Üç gündür kovaya bir tane bile atamadım, martılar bile halime acıdı.',
+          "My reel's here? Oh, the world is good after all! Three days and not one fish in the bucket, even the gulls pitied me.",
+        ), 'necmi'),
+        beat('abi', ANGLER, l('Bırak Necmi ya, sende iş yok, kabahati makaraya atma.', "Give it a rest, Necmi, you've got no skill, don't blame the reel."), 'fisher'),
+        beat('yoldas', YOLDAS, l(
+          'Balık tutmak bu kadar dertliyse ben hiç bulaşmayayım. Zaten tutacak elim de yok.',
+          "If fishing is this much trouble, I'll stay out of it. I haven't got a hand to hold the rod anyway.",
+        )),
+      ],
+    },
+    hint: l('Köprüdeki oltacılardan biri kaç gündür makarasını bekliyormuş.', 'One of the anglers on the bridge has been waiting days for his reel.'),
+  },
+  vapur: {
+    id: 'vapur',
+    item: special('sp_kurabiye', 'fragile', null, '🍪', 'Kurabiye kutusu', 'Box of cookies', 1.1),
+    customer: ELENI, portrait: 'aunt',
+    timeMul: 0.65,
+    accept: {
+      template: 'incar',
+      beats: [beat('teyze', ELENI, l(
+        'Kardeşime kurabiye yaptım. Ben götüremem, küsüz bir kere! Şunu Kadıköy vapuruna yetiştir, kaptan tanıdık, ona teslim et.',
+        "I baked cookies for my sister. I can't take them myself, we're not speaking, obviously! Get this onto the Kadıköy ferry, the captain's a friend, hand it to him.",
+      ))],
+    },
+    arrival: {
+      template: 'spot', anchor: 'A_cut_karakoy_iskele', cast: { captain: 'amca' }, maxSeconds: 9,
+      beats: [
+        beat('customer_m', FERRYMAN, l(
+          "Madam Eleni'nin kurabiyesi mi bu? Yirmi senedir her bayram aynı kutu gelir, kardeşi de açmadan geri yollar.",
+          "Is this Madame Eleni's cookies? Every holiday for twenty years the same box turns up, and her sister sends it back unopened.",
+        ), 'captain'),
+        beat('teyze', ELENI_PHONE, l(
+          'Yine mi geri yolluyormuş? Bu sefer yesin! Söyle ona, içine zehir koymadım... yani bu sefer.',
+          "She's sending it back again? This time she'll eat it! Tell her I didn't put poison in it... well, not this time.",
+        )),
+      ],
+    },
+    hint: l("Galata'daki Madam Eleni'nin acil bir işi varmış, haber bekliyor.", "Madame Eleni in Galata has an urgent job, she's waiting to hear back."),
+  },
+  duvak: {
+    id: 'duvak',
+    item: special('sp_duvak', 'fragile', 'florist', '👰', 'Duvak ve gelin buketi', 'Veil and bridal bouquet', 1.2),
+    customer: BRIDE, portrait: 'woman',
+    accept: {
+      template: 'incar',
+      beats: [beat('bride', BRIDE, l(
+        "Duvağımı çiçekçide unutmuşlar! Galata Kulesi'nin önündeyiz, fotoğrafçı 'ışık kaçıyor' diye başımın etini yiyor, ne olur bas gaza!",
+        "They left my veil at the florist! We're in front of the Galata Tower, the photographer keeps nagging me that the light is going, please step on it!",
+      ))],
+    },
+    arrival: {
+      template: 'spot', anchor: 'A_cut_kule', cast: { bride: 'genc_f', photographer: 'genc_m' }, maxSeconds: 10,
+      beats: [
+        beat('bride', BRIDE, l(
+          'Geldi mi? Sonunda! Kimse bakmasın ne olur, rüzgârdan saçım başım dağıldı zaten.',
+          "Has it come? Finally! Nobody look, please, the wind has wrecked my hair already.",
+        ), 'bride'),
+        beat('customer_m', PHOTOGRAPHER, l(
+          "Abla güneş battı artık, gece çekeriz; kule ışıkları yanınca daha şık çıkar. Kurye arkadaş da girsin mi kareye?",
+          "The sun's gone down, sis, we'll shoot at night; it'll look classier once the tower lights come on. Should the courier jump in the frame too?",
+        ), 'photographer'),
+        beat('yoldas', YOLDAS, l(
+          'Beni de çekin. Ama sağ profilden olsun, ekranım o açıdan daha iyi çıkıyor.',
+          'Take me too. But from my right side, my screen looks better from that angle.',
+        )),
+      ],
+    },
+    hint: l('Kule önünde bir gelin panik olmuş, duvağını arıyormuş.', 'A bride in front of the tower is in a panic, looking for her veil.'),
+  },
 };
-const SPECIAL_ORDER: SpecialId[] = ['torun', 'mac_gunu', 'teklif', 'pazarlik'];
+const SPECIAL_ORDER: SpecialId[] = ['torun', 'mac_gunu', 'teklif', 'pazarlik', 'olta', 'vapur', 'duvak'];
 
 // ---------- Persistence ----------
 interface Unlocked { id: SpecialId; shift: number } // shift: careerShifts() when unlocked
 interface Save { visits: Record<RegularId, number>; unlocked: Unlocked[]; done: SpecialId[] }
+
+const noVisits = (): Record<RegularId, number> => Object.fromEntries(REGULARS.map((r) => [r.id, 0])) as Record<RegularId, number>;
 
 const isSpecial = (v: unknown): v is SpecialId => typeof v === 'string' && SPECIAL_ORDER.includes(v as SpecialId);
 const visitCount = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(VISITS, Math.max(0, Math.floor(v))) : 0);
 
 function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
-  const visits = { nermin: visitCount(v?.visits?.nermin), riza: visitCount(v?.visits?.riza), sinan: visitCount(v?.visits?.sinan) };
+  const visits = noVisits();
+  for (const r of REGULARS) visits[r.id] = visitCount(v?.visits?.[r.id]);
   const done = Array.isArray(v?.done) ? v.done.filter(isSpecial) : [];
   const unlocked = Array.isArray(v?.unlocked)
     ? v.unlocked.filter((u): u is Unlocked => !!u && isSpecial(u.id) && typeof u.shift === 'number' && !done.includes(u.id))
@@ -254,10 +405,19 @@ function read(): Save {
 let save = read();
 const persist = () => writeJSON(KEY, save);
 
-// Specials waiting to be played, in unlock order; pazarlık opens with rank 1.
+// Specials with no regular: they open with a rank, and only where the map has their anchor (the teaser must not
+// promise a spot the map lacks).
+const STANDALONE: { id: SpecialId; rank: number; anchor: string }[] = [
+  { id: 'pazarlik', rank: 1, anchor: 'A_cut_balikpazari' },
+  { id: 'duvak', rank: 2, anchor: 'A_cut_kule' },
+];
+
+// Specials waiting to be played, in unlock order.
 function pending(rank: number): Unlocked[] {
   const list = save.unlocked.filter((u) => !save.done.includes(u.id));
-  if (rank >= 1 && !save.done.includes('pazarlik') && !list.some((u) => u.id === 'pazarlik')) list.push({ id: 'pazarlik', shift: -1 });
+  for (const s of STANDALONE) {
+    if (rank >= s.rank && !save.done.includes(s.id) && !list.some((u) => u.id === s.id) && anchorById(s.anchor)) list.push({ id: s.id, shift: -1 });
+  }
   return list;
 }
 
@@ -286,10 +446,12 @@ function spotPlace(g: RoadGraph, anchorId: string): Place | undefined {
 
 // A place of the kind (and shop tag) a normal leg away from `from`: one of the nearest few in range, else the one
 // closest to the shortest normal leg.
-function legFrom(g: RoadGraph, from: Place, kind: 'home' | 'shop', tag: string | null, used: Set<number>, rand: () => number): Place | undefined {
+function legFrom(
+  g: RoadGraph, from: Place, kind: 'home' | 'shop', tag: string | null, used: Set<number>, rand: () => number, ok: (p: Place) => boolean = () => true,
+): Place | undefined {
   const t = districtTuning();
   const list = g.places
-    .filter((p) => p.kind === kind && (!tag || p.shop === tag) && p !== from && !used.has(p.id))
+    .filter((p) => p.kind === kind && (!tag || p.shop === tag) && p !== from && !used.has(p.id) && ok(p))
     .map((p) => ({ p, d: g.placeDist(from, p) }))
     .sort((a, b) => a.d - b.d);
   const fit = list.filter((c) => c.d >= t.minDropoff && c.d <= t.deliveryMax).slice(0, NEAR_SHOPS);
@@ -299,14 +461,24 @@ function legFrom(g: RoadGraph, from: Place, kind: 'home' | 'shop', tag: string |
 
 const usedPlaces = (ctx: BoardCtx): Set<number> => new Set(ctx.offers.flatMap((o) => [o.pickup.id, o.dropoff.id]));
 const itemById = (id: string): ItemDef => ITEMS.find((i) => i.id === id)!;
+const itemOf = (v: Visit): ItemDef => (typeof v.item === 'string' ? itemById(v.item) : v.item);
+
+// A story place in another district than the car waits until the car is there (cross-district orders bring it over).
+// Unknown district (no areas on the map, or between them) never blocks.
+function nearCar(ctx: BoardCtx, p: Place): boolean {
+  const at = ctx.graph.sample(ctx.from.edge, ctx.from.t);
+  const here = districtAt(at.x, at.z);
+  const there = districtAt(p.x, p.z);
+  return !here || !there || here === there;
+}
 
 // ---------- Offers ----------
 function buildRegular(ctx: BoardCtx, r: RegularDef, used: Set<number>): OrderOffer | null {
   const visit = save.visits[r.id];
   const v = r.visits[visit];
-  const item = itemById(v.item);
+  const item = itemOf(v);
   const own = regularPlace(ctx.graph, r.slot);
-  if (!own || used.has(own.id)) return null;
+  if (!own || used.has(own.id) || !nearCar(ctx, own)) return null;
   const other = r.atShop ? legFrom(ctx.graph, own, 'home', null, used, ctx.rand) : legFrom(ctx.graph, own, 'shop', item.shop, used, ctx.rand);
   if (!other) return null;
   const [pickup, dropoff] = r.atShop ? [own, other] : [other, own];
@@ -339,19 +511,24 @@ function specialPlaces(ctx: BoardCtx, id: SpecialId, used: Set<number>): [Place,
   if (id === 'pazarlik') {
     pickup = free(spotPlace(g, 'A_cut_balikpazari'));
     dropoff = pickup && legFrom(g, pickup, 'home', null, used, ctx.rand);
+  } else if (id === 'duvak') {
+    // The florist is in the tower's district when the map has one there.
+    dropoff = free(spotPlace(g, SPECIALS.duvak.arrival.anchor!));
+    const district = dropoff && districtAt(dropoff.x, dropoff.z);
+    pickup = dropoff && legFrom(g, dropoff, 'shop', SPECIALS.duvak.item.shop, used, ctx.rand, (p) => !district || districtAt(p.x, p.z) === district);
   } else {
     const r = REGULARS.find((d) => d.finale === id)!;
     pickup = free(regularPlace(g, r.slot));
     dropoff = free(spotPlace(g, SPECIALS[id].arrival.anchor!));
   }
-  return pickup && dropoff && pickup !== dropoff ? [pickup, dropoff] : null;
+  return pickup && dropoff && pickup !== dropoff && nearCar(ctx, pickup) ? [pickup, dropoff] : null;
 }
 
 function buildSpecial(ctx: BoardCtx, id: SpecialId, used: Set<number>): OrderOffer | null {
   const s = SPECIALS[id];
   const places = specialPlaces(ctx, id, used);
   if (!places) return null;
-  const offer = buildMissionOffer(ctx.graph, ctx.from, s.item, places[0], places[1], ctx.mods, 1, SPECIAL_TIME);
+  const offer = buildMissionOffer(ctx.graph, ctx.from, s.item, places[0], places[1], ctx.mods, 1, s.timeMul ?? SPECIAL_TIME);
   // Fixed pay ₺180–250 in steps of 10; no tip (stars still count).
   const pay = 180 + Math.floor(ctx.rand() * 8) * 10;
   return { ...offer, baseFare: pay, tipMax: 0, customer: s.customer, customerPortrait: s.portrait, mission: { kind: 'special', special: id } };
@@ -448,6 +625,8 @@ const REGULAR_HINT: Record<RegularId, L10n> = {
   nermin: SPECIALS.torun.hint,
   riza: SPECIALS.mac_gunu.hint,
   sinan: SPECIALS.teklif.hint,
+  kemal: SPECIALS.olta.hint,
+  eleni: SPECIALS.vapur.hint,
 };
 
 export function nextHint(): L10n | null {
@@ -466,7 +645,7 @@ export function storyMods(offer: OrderOffer): Partial<ShiftModifiers> {
 // Dev console: set story progress, e.g. devStories({ nermin: 3, riza: 2 }) or devStories({ unlocked: ['teklif'] }) or
 // devStories({ reset: true }). Unlocked specials show from the next board. Returns the saved state.
 export function devStories(state: Partial<Record<RegularId, number>> & { unlocked?: SpecialId[]; done?: SpecialId[]; reset?: boolean }): Save {
-  if (state.reset) save = { visits: { nermin: 0, riza: 0, sinan: 0 }, unlocked: [], done: [] };
+  if (state.reset) save = { visits: noVisits(), unlocked: [], done: [] };
   for (const r of REGULARS) if (state[r.id] !== undefined) save.visits[r.id] = visitCount(state[r.id]);
   if (state.done) save.done = state.done.filter(isSpecial);
   if (state.unlocked) save.unlocked = state.unlocked.filter(isSpecial).map((id) => ({ id, shift: -1 }));

@@ -3,7 +3,7 @@ import type {
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
 import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard } from './contract';
-import { distanceFare, makeOffers, type RoutePos } from '../orders';
+import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
 import { anchorOfPlace } from '../../world/tiles/anchors';
@@ -154,7 +154,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     }
     const job = vehicleJobOffer(ctx);
     if (job) put(Math.max(1, offers.length - 1), job);
-    return { offers, locked: lockedCard(ctx) };
+    return { offers: withCrossDistrict(g, from, rnd, mods, offers), locked: lockedCard(ctx) };
   }
 
   // The twist this offer can have, given the map's anchors and places.
