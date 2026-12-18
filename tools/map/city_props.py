@@ -6,6 +6,7 @@ seats have their own placements and pedestrian anchors in the city layout.
 from math import cos, sin, pi
 
 from kit_lib import G
+from kit_modules2 import p_fisherman
 
 
 def tea_table(g):
@@ -107,8 +108,34 @@ def simit_cart(g):
                'oxblood', (s, 0, 0))
 
 
+def angler(g):
+    # This layout already has a separate bucket and tackle box per angler.
+    g.merge(p_fisherman(bucket=False), lambda v: v)
+    # A roll collar, quilted jacket hem, pockets and the cap's cream piping.
+    g.cyl(0, .55, 1.345, 1.445, .182, 8, 'teal_dark', r1=.142)
+    g.cyl(0, .55, .83, .89, .205, 8, 'teal_dark', r1=.203, caps=False)
+    g.cyl(0, .55, 1.675, 1.696, .135, 8, 'cream', caps=False)
+    g.cyl(0, .588, 1.582, 1.67, .1, 8, 'wood_dark', caps=False)
+    for s in (-1, 1):
+        g.box(s*.108-.045, s*.108+.045, .37, .427, .958, 1.066, 'teal_dark',
+              skip=('back', 'bottom'))
+        g.box(s*.05-.013, s*.05+.013, .436, .457, 1.609, 1.634, 'black', skip=('back',))
+    g.box(-.026, .026, .405, .453, 1.568, 1.608, 'skin_dark', skip=('back',))
+
+
+def tackle(g):
+    g.cyl(0, 0, -.018, .298, .125, 8, 'metal_light', r1=.146, caps=False)
+    g.cyl(0, 0, .277, .313, .151, 8, 'teal_dark')
+    g.cyl(0, 0, .314, .318, .125, 8, 'sea')
+    g.polyline([(-.145, 0, .285), (-.08, 0, .415), (.08, 0, .415), (.145, 0, .285)], .016, 'metal')
+    g.box(.18, .46, -.12, .12, -.014, .14, 'fabric_blue', skip=('bottom', 'top'))
+    g.box(.17, .47, -.13, .13, .14, .18, 'cream', skip=('bottom',))
+    g.box(.295, .345, -.145, -.119, .09, .175, 'oxblood', skip=('back',))
+    g.ground_shadow(.12, 0, .42, .255)
+
+
 BUILDERS = {'K_tea_table': tea_table, 'K_stool': stool, 'K_simit_cart': simit_cart,
-            'K_pot_lemon': lemon}
+            'K_pot_lemon': lemon, 'K_fisherman': angler, 'K_bait_bucket': tackle}
 
 
 def pavement_piece(name):

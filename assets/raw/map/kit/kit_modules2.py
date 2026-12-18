@@ -833,7 +833,7 @@ def p_bench():
     return g
 
 
-def p_fisherman():
+def p_fisherman(bucket=True):
     # Standing angler behind the railing (rail at y = 0, sea toward -y); rod and line out over the water.
     g = G()
     y = 0.55
@@ -853,7 +853,8 @@ def p_fisherman():
     g.cyl(0.05, y - 0.32, 0.95, 1.0, 0.05, 6, "steel")
     g.polyline([tip, (0.32, y - 3.8, 1.0), (0.33, y - 3.9, -1.5)], 0.006, "white")
     g.ground_shadow(0, y, 0.35, 0.3)
-    g.merge(p_bait_bucket(), lambda v: v + Vector((0.55, y + 0.05, 0)))
+    if bucket:
+        g.merge(p_bait_bucket(), lambda v: v + Vector((0.55, y + 0.05, 0)))
     return g
 
 
