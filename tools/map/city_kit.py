@@ -4,6 +4,7 @@ Blender -b assets/raw/map/kit/kit.blend --python-exit-code 1 -P tools/map/city_k
 """
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 import tempfile
@@ -13,7 +14,7 @@ import bpy
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'assets/raw/map/kit'), str(Path(__file__).parent)]
 import kit_lib as lib
-from kit_modules import balcony, cumba, FH
+from kit_modules import balcony, cumba, FH, WXC, p_wire_span, p_wire_wall, p_dress_ground, p_dress_floor
 from luleci import House, append, atlas, bake
 from street_trees import dress_tree
 from street_detail import dress
@@ -66,6 +67,20 @@ def joinery(g, name):
 def generate(name):
     if name in PAVEMENT:
         return pavement_piece(name)
+    # Keep the same deterministic placement of clips, cables and window
+    # accessories, including wires embedded in the dressing modules.
+    if name == 'K_wire_wall_8':
+        return p_wire_wall()
+    if name.startswith('K_wire_span_'):
+        args = {'10': (10., 3, 0., 0), '10_b': (10., 4, 1.2, 1), '14': (14., 3, 0., 2)}
+        return p_wire_span(*args[name.removeprefix('K_wire_span_')])
+    dress_name = re.fullmatch(r'K_dress_(floor|floor_alt|ground)_w([468])_([abc])', name)
+    if dress_name:
+        kind, w, var = dress_name.groups()
+        width = int(w)
+        if kind == 'ground':
+            return p_dress_ground(width, var)
+        return p_dress_floor(width, var, WXC[width] if kind == 'floor_alt' else None)
     g = House(ao=True)
     wall,wood = next((pair for key,pair in FINISH.items() if '_'+key in name), ('bone','walnut'))
     if name.startswith(('K_facade_w','K_corner_w')):
@@ -111,7 +126,11 @@ def export(target, tmp):
         if g:
             me=lib.to_mesh(g,name,extra_material=paint)
             assert len(me.polygons) and not me.validate(), name
-            bake(me,samples=8)
+            # These small dressing modules originally use the palette
+            # directly. Baking AO across every wire and leaf splits smooth
+            # vertices and obscures the original tiny coloured accents.
+            if not name.startswith(('K_wire_', 'K_dress_')):
+                bake(me,samples=8)
             ob.data=me
             changed+=1
             if changed%40==0:

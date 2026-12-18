@@ -59,6 +59,65 @@ def lemon(g):
     g.sphere((-.045, .038, 1.697), .298, 6, 3, 'plant', sz=.96)
 
 
+def fig(g):
+    # Coopers' staves, two iron hoops and a recessed soil disk. The dark
+    # foot continues under sloping paving without tilting the trunk.
+    g.ground_shadow(0, 0, .59, .59, strength=.71)
+    profile = [(-.067, .413), (.09, .437), (.132, .45), (.369, .458),
+               (.414, .473), (.474, .461), (.474, .41), (.428, .405)]
+    def stave(i):
+        a = i*pi/5
+        return [(r*cos(a), r*sin(a), h) for h, r in profile]
+    for i in range(10):
+        a, b = stave(i), stave(i+1)
+        wood = ('wood_mid', 'wood_light', 'wood_mid')[i%3]
+        for k, sw in enumerate((wood, 'metal', wood, 'metal', wood, 'wood_light', 'wood_dark')):
+            g.face([a[k], b[k], b[k+1], a[k+1]], sw, zr=(-.1, .6), shade=.94 if i%2 else 1.)
+    g.face([stave(i)[-1] for i in range(10)], 'wood_dark', (0, 0, 1), shade=.61)
+    g.beam((0, 0, .417), (.046, -.039, 1.42), .099, .085, 'wood_dark')
+    for i, (a, z) in enumerate(((.2, 1.43), (2.15, 1.37), (4.4, 1.54), (5.61, 1.69))):
+        x, y = .28*cos(a), .28*sin(a)
+        g.beam((.018, -.024, .88+i*.096), (x, y, z), .049, .046, 'wood_mid')
+        g.sphere((x, y, z), .319, 6, 3, 'plant_dark' if i < 2 else 'plant', sz=.86+i*.064)
+    g.sphere((-.086, .027, 1.778), .312, 7, 3, 'plant')
+
+
+def flower_box(g):
+    # Loose pavement boxes can be seen end-on. Solid leaves replace the
+    # single billboard while staying inside the existing metre-wide shoe.
+    g.box(-.497, .497, -.235, 0, -.052, .017, 'metal', skip=('bottom',))
+    g.box(-.452, .452, -.214, -.017, .016, .186, 'pot', skip=('bottom', 'top'))
+    g.box(-.476, .476, -.234, -.004, .169, .219, 'wood_light', skip=('bottom',))
+    g.face([(-.446, -.214, .222), (.446, -.214, .222), (.446, -.024, .222),
+            (-.446, -.024, .222)], 'wood_dark', (0, 0, 1))
+    for i in range(5):
+        x = (i-2)*.17
+        y = -.106-.036*(i%2)
+        g.sphere((x, y, .29), .122, 5, 2, 'plant_dark' if i%2 else 'plant', sz=1.18)
+        for side in (-1, 1):
+            g.sphere((x+.047*side, y+.047*side, .396+.051*(i%2)+.022*side), .054, 4, 2,
+                     ('flower_red', 'flower_pink', 'flower_yel')[i%3], sz=.95)
+
+
+def snake_plant(g):
+    g.ground_shadow(0, 0, .253, .253, strength=.73)
+    g.cyl(0, 0, -.031, .496, .147, 8, 'teal_dark', r1=.19, caps=False)
+    g.cyl(0, 0, .496, .553, .205, 8, 'teal_dark', r1=.192)
+    g.face([(.161*cos(i*pi/4), .161*sin(i*pi/4), .557) for i in range(8)],
+           'wood_dark', (0, 0, 1))
+    for i in range(9):
+        a = 2.39*i
+        def leaf(r, dx, z):
+            return (r*cos(a)-dx*sin(a), r*sin(a)+dx*cos(a), z)
+        top = 1.302-.053*i
+        r = .106+.019*i
+        blade = [leaf(.07, -.027, .546), leaf(.07, .027, .546),
+                 leaf(.74*r, .049, top-.195), leaf(r, 0, top), leaf(.74*r, -.049, top-.195)]
+        for sign in (-1, 1):
+            g.face(blade, 'plant' if i%3 else 'plant_dark', (sign*cos(a), sign*sin(a), 0),
+                   zr=(.48, 1.3), shade=.89 if sign < 0 else 1.)
+
+
 def simit_cart(g):
     # Same footprint as the source, with a framed counter and a folded valance.
     g.ground_shadow(0, 0, .95, .60)
@@ -135,6 +194,7 @@ def tackle(g):
 
 
 BUILDERS = {'K_tea_table': tea_table, 'K_stool': stool, 'K_simit_cart': simit_cart,
+            'K_pot_fig': fig, 'K_pot_box': flower_box, 'K_pot_snake': snake_plant,
             'K_pot_lemon': lemon, 'K_fisherman': angler, 'K_bait_bucket': tackle}
 
 

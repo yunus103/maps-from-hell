@@ -1322,6 +1322,27 @@ def p_lamp_wall():
     return g
 
 
+def _cable(g, points, width):
+    """Square cable in one vertical plane. Adjacent lengths share a mitred ring."""
+    path = list(map(Vector, points))
+    directions = [(q-p).normalized() for p, q in zip(path, path[1:])]
+    side = directions[0].cross(Vector((0, 0, 1))).normalized() * (width/2)
+    previous = None
+    for i, p in enumerate(path):
+        a, b = directions[max(0, i-1)], directions[min(i, len(directions)-1)]
+        tangent = (a+b).normalized()
+        # Keep the same thickness through each bend and close the two
+        # ends only. The original per-segment boxes met at an open seam.
+        normal = tangent.cross(side)/tangent.dot(a)
+        ring = [tuple(p+side*x+normal*y) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        if previous is None:
+            g.face(ring, "wire", -a)
+        else:
+            g.prism(previous, ring, "wire", caps=False)
+        previous = ring
+    g.face(previous, "wire", directions[-1])
+
+
 def p_wire_span(L, n=3, dz=0.0, seed=0):
     g = G()
     r = random.Random(hsh("wire", L, seed))
@@ -1334,7 +1355,7 @@ def p_wire_span(L, n=3, dz=0.0, seed=0):
         for k in range(13):
             t = k / 12
             pts.append((L * t, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t - sag * 4 * t * (1 - t)))
-        g.polyline(pts, 0.03, "wire")
+        _cable(g, pts, 0.03)
     if seed % 2 == 0:
         g.box(L * 0.38 - 0.1, L * 0.38 + 0.1, -0.08, 0.08, -0.9, -0.6, "metal")
     return g
@@ -1354,7 +1375,7 @@ def p_wire_wall(L=8.0):
                 t = k / 6
                 pts.append((a + (b - a) * t, y, z0 - sag * 4 * t * (1 - t)))
         pts.append((clips[-1], y, z0))
-        g.polyline(pts, 0.024, "wire")
+        _cable(g, pts, 0.024)
     for x in clips:
         g.box(x - 0.03, x + 0.03, -0.14, 0, -0.17, 0.04, "metal", skip=("back",))
     jx = L * 0.68
