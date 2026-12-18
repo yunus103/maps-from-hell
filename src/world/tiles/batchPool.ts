@@ -96,6 +96,7 @@ const instanceCounts = new WeakMap<Int32Array, Int32Array>();
 // Without WEBGL_multi_draw three draws entry by entry, not instanced. Patched per extension object, not per context:
 // a restored context hands three a fresh, unpatched one (renderer.extensions is rebuilt and caches it).
 const patched = new WeakSet<object>();
+const measureDraws = new URLSearchParams(location.search).has('perf');
 function instancedMultiDraw(renderer: THREE.WebGLRenderer): boolean {
   if (!renderer.extensions.has('WEBGL_multi_draw')) return false;
   const ext = renderer.extensions.get('WEBGL_multi_draw') as WEBGL_multi_draw;
@@ -104,8 +105,15 @@ function instancedMultiDraw(renderer: THREE.WebGLRenderer): boolean {
   const draw = ext.multiDrawElementsWEBGL.bind(ext);
   ext.multiDrawElementsWEBGL = (mode, counts, countsOffset, type, offsets, offsetsOffset, n) => {
     const inst = instanceCounts.get(counts as Int32Array);
-    if (inst) ext.multiDrawElementsInstancedWEBGL(mode, counts, countsOffset, type, offsets, offsetsOffset, inst, 0, n);
-    else draw(mode, counts, countsOffset, type, offsets, offsetsOffset, n);
+    if (!inst) return draw(mode, counts, countsOffset, type, offsets, offsetsOffset, n);
+    ext.multiDrawElementsInstancedWEBGL(mode, counts, countsOffset, type, offsets, offsetsOffset, inst, 0, n);
+    // Three accounts for one instance per run in renderMultiDraw. In the
+    // profiler only, add the other copies without counting extra GL calls.
+    if (measureDraws && mode === WebGL2RenderingContext.TRIANGLES) {
+      let extra = 0;
+      for (let i = 0; i < n; i++) extra += (counts as Int32Array)[countsOffset + i] * (inst[i] - 1);
+      renderer.info.render.triangles += extra / 3;
+    }
   };
   return true;
 }

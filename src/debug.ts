@@ -161,12 +161,15 @@ export function installPerf(ctx: PerfCtx) {
     steps++;
   }) as RAPIER.World['step'];
   let renderMs = 0;
+  let drewFrame = false;
+  let skippedMs = 0;
   // Positive heap deltas (KB) per section; a GC inside a section hides its allocations, so these are lower bounds.
   let renderKB = 0;
   let physKB = 0;
   let frameKB = 0;
   const render = post.render;
   post.render = (dt: number) => {
+    drewFrame = true;
     const h0 = heap();
     const t0 = performance.now();
     render(dt);
@@ -281,11 +284,12 @@ export function installPerf(ctx: PerfCtx) {
 
   // Scripted glide along road-graph routes: sets the car body's x/z, yaw and velocity every frame (physics still
   // steps; y is left to the suspension). Deterministic, so routes are repeatable.
-  type Route = { pts: { x: number; z: number }[]; len: number[] };
+  type Route = { pts: { x: number; y: number; z: number }[]; len: number[] };
   const ROUTES: Record<string, number[]> = {
     // mahalle → sahil → sanayi → çarşı. Node 0 (the meydan roundabout) is left out: edge polylines end at node
     // centres, so the glide would drive through the monument instead of around it.
-    tour: [15, 14, 21, 22, 51, 55, 56, 57, 37, 38, 26, 24],
+    // The lanes around nodes 55–57 are disconnected when all trap candidates are excluded.
+    tour: [15, 14, 21, 22, 51, 63, 26, 24],
     dense: [24, 26, 14, 15, 24, 26],
   };
   function shortest(a: number, b: number): { edge: number; fwd: boolean }[] {
@@ -325,14 +329,21 @@ export function installPerf(ctx: PerfCtx) {
   }
   function buildRoute(nodes: number[]): Route {
     const m = graph!.map;
-    const pts: { x: number; z: number }[] = [];
+    if (!nodes?.length || nodes.some(i => !m.nodes[i])) throw new Error('Unknown performance route or node');
+    const pts: Route['pts'] = [];
     for (let i = 1; i < nodes.length; i++) {
-      for (const s of shortest(nodes[i - 1], nodes[i])) {
-        const p = m.edges[s.edge].pts.map(([x, , z]) => ({ x, z }));
+      const a = nodes[i - 1], b = nodes[i];
+      if (a === b) continue;
+      const path = shortest(a, b);
+      // Joining the previous and next legs directly can drive through a building or off the road.
+      if (!path.length) throw new Error(`No trap-free road from ${a} to ${b}`);
+      for (const s of path) {
+        const p = m.edges[s.edge].pts.map(([x, y, z]) => ({ x, y, z }));
         if (!s.fwd) p.reverse();
         pts.push(...p);
       }
     }
+    if (pts.length < 2) throw new Error('Performance route needs two distinct nodes');
     const len = [0];
     for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
     return { pts, len };
@@ -407,8 +418,9 @@ export function installPerf(ctx: PerfCtx) {
       stepGlide(simDt / 1000);
       // Paced bench: record the wall-clock interval (what a player feels) while the game sees a fixed 60 Hz clock.
       const wall = performance.now();
-      const dt = benching && paced && lastWall ? wall - lastWall : simDt;
+      const interval = benching && paced && lastWall ? wall - lastWall : simDt;
       lastWall = wall;
+      drewFrame = false;
       physMs = 0;
       renderMs = 0;
       steps = 0;
@@ -426,10 +438,19 @@ export function installPerf(ctx: PerfCtx) {
       if (recording) frameKB += Math.max(0, heap() - h0) / 1024;
       if (q) {
         gl.endQuery(timerExt!.TIME_ELAPSED_EXT);
-        pending.push({ q, frame: recording ? n : -1 });
+        pending.push({ q, frame: recording && drewFrame ? n : -1 });
       }
       pollGpu();
 
+      // A capped game on a fast display skips rAF callbacks. The default
+      // framebuffer can be cleared by the browser between actual draws.
+      // Count each presented interval once, including the skipped time.
+      if (!drewFrame) {
+        skippedMs += interval;
+        return;
+      }
+      const dt = interval + skippedMs;
+      skippedMs = 0;
       const camNaN = Number.isNaN(ctx.camera.matrixWorld.elements[12] + ctx.camera.matrixWorld.elements[0]);
       if (camNaN !== lastCamNaN) log(camNaN ? 'CAMERA MATRIX NaN (view goes black)' : 'camera matrix finite again');
       lastCamNaN = camNaN;
@@ -522,16 +543,30 @@ export function installPerf(ctx: PerfCtx) {
     let done = false;
     benching = true;
     start();
-    void route(name, speed).then(() => (done = true));
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
+      void route(name, speed).then(() => (done = true), error => {
+        ch.port1.close();
+        ch.port2.close();
+        benching = false;
+        recording = false;
+        timeOffset = t - lastRealTime;
+        reject(error);
+      });
       ch.port1.onmessage = () => {
         if (done || frames++ >= maxFrames) {
+          ch.port1.close();
+          ch.port2.close();
           benching = false;
           timeOffset = t - lastRealTime;
-          // Let the last GPU queries land.
+          if (!done) api.stopRoute();
+          // Freeze the sample before rAF takes over. Only the last GPU
+          // queries may still arrive during the wait.
+          const sample = stop();
+          const began = sessionStart;
           setTimeout(() => {
             pollGpu();
-            resolve(stop());
+            if (timerExt && sessionStart === began) sample.gpuMs = stats(gpuA, n);
+            resolve(sample);
           }, 500);
           return;
         }
@@ -578,6 +613,8 @@ export function installPerf(ctx: PerfCtx) {
 
   function start() {
     n = 0;
+    skippedMs = 0;
+    for (const q of pending) q.frame = -1;
     gpuA.fill(NaN);
     spikes.length = events.length = longTasks.length = blackShots.length = 0;
     blackFrames = gcCount = gcFreedMB = allocMB = 0;
@@ -627,21 +664,24 @@ export function installPerf(ctx: PerfCtx) {
     recording = false;
     return report();
   }
-  function route(name: string | number[], speed = 16, lane = 2): Promise<void> {
-    if (!graph) return Promise.reject(new Error('no road graph'));
+  async function route(name: string | number[], speed = 16, lane = 2): Promise<void> {
+    if (!graph) throw new Error('no road graph');
     const nodes = typeof name === 'string' ? ROUTES[name] : name;
     const r = buildRoute(nodes);
     const first = r.pts[0];
     // The start may be in an unloaded tile: wait for its colliders before dropping the car there.
-    return cityStream.placeAt(first.x, first.z).then(() => {
-      const t = car.body.translation();
-      car.body.setTranslation({ x: first.x, y: t.y + 1, z: first.z }, true);
-      return new Promise<void>((done) => (glide = { r, s: 0, speed, lane, done }));
-    });
+    await cityStream.placeAt(first.x, first.z);
+    car.body.setTranslation({ x: first.x, y: first.y + 1, z: first.z }, true);
+    car.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    return new Promise<void>((done) => (glide = { r, s: 0, speed, lane, done }));
   }
   async function run(name: string | number[], speed = 16) {
     start();
-    await route(name, speed);
+    try {
+      await route(name, speed);
+    } finally {
+      recording = false;
+    }
     return stop();
   }
   // What a player gets: real rAF intervals, young GCs and long tasks only, no timer queries or per-frame bookkeeping.
@@ -665,9 +705,12 @@ export function installPerf(ctx: PerfCtx) {
     };
     requestAnimationFrame(loop);
     const t0 = performance.now();
-    await route(name, speed);
-    on = false;
-    obs.disconnect();
+    try {
+      await route(name, speed);
+    } finally {
+      on = false;
+      obs.disconnect();
+    }
     const secs = (performance.now() - t0) / 1000;
     const sink: number[][] = [];
     let calib = 0;
