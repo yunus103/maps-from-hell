@@ -465,7 +465,7 @@ const clipUi = createClipUi(touchUi.corner, clip, () => !game || CLIP_PHASES.inc
 if (game) {
   const start = async () => {
     const view = params.get('luleci');
-    if (MAP_ID === 'besiktas' && (view === 'before' || view === 'after')) {
+    if (MAP_ID === 'besiktas' && (view === 'city' || view === 'before' || view === 'after')) {
       // Matched free-drive previews on the downhill segment from node 117 to 118.
       const spawn = { x: -978, z: 676, heading: Math.atan2(8.172, -5.435) };
       await cityStream.placeAt(spawn.x, spawn.z);

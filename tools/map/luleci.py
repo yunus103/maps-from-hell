@@ -73,8 +73,16 @@ def atlas(path):
     return mat
 
 
+WASH = {'mintwash': (.32,.70,.72), 'skywash': (.30,.57,.98), 'mauve': (.64,.49,.79)}
+
+
 class House(lib.G):
     def face(self, pts, sw, nrm=None, zr=None, shade=1., smooth_=False, glob=None):
+        # Reuse the ivory plaster grain for secondary washes without expanding
+        # the atlas. Per-corner tints are in linear colour space.
+        wash = WASH.get(sw)
+        if wash:
+            sw = 'chalk'
         if sw not in SW:
             return super().face(pts,sw,nrm,zr,shade,smooth_,glob)
         pts=list(map(tuple,pts))
@@ -89,7 +97,10 @@ class House(lib.G):
         lo=min(p[u] for p in pts),min(p[v] for p in pts)
         du,dv=max(.6,max(p[u] for p in pts)-lo[0]),max(.22,max(p[v] for p in pts)-lo[1])
         uv=[((i%4+.03+.94*(p[u]-lo[0])/du)/4,(i//4+.03+.94*(p[v]-lo[1])/dv)/4) for p in pts]
-        self._push(pts,uv,[self._col(p,shade) for p in pts],4,False)
+        colors=[self._col(p,shade) for p in pts]
+        if wash:
+            colors=[(r*wash[0],g*wash[1],b*wash[2],a) for r,g,b,a in colors]
+        self._push(pts,uv,colors,4,False)
 
     def mould(self,x0,x1,z0,z1,depth,sw):
         # Chamfered reveal and catching edge, open at the hidden wall face.
@@ -286,15 +297,15 @@ def build(b,name):
     return g
 
 
-def bake(mesh):
+def bake(mesh, samples=16):
     # Bake short-range ambient occlusion to corner colours. A separate sample
     # per face normal prevents the front of a sill sharing its dark underside.
     coords=[v.co.copy() for v in mesh.vertices]
     tree=BVHTree.FromPolygons(coords,[tuple(f.vertices) for f in mesh.polygons if f.material_index!=2])
     colors=mesh.color_attributes['Col'].data
     rays=[]
-    for j in range(16):
-        t=(j+.5)/16
+    for j in range(samples):
+        t=(j+.5)/samples
         a=j*2.399963
         rays.append(Vector((math.sqrt(t)*math.cos(a),math.sqrt(t)*math.sin(a),math.sqrt(1-t))))
     cache={}
@@ -368,4 +379,5 @@ def main(out):
     print('Pilot complete',len(lots),len(bpy.context.scene.objects))
 
 
-main(Path(sys.argv[sys.argv.index('--')+1]).resolve())
+if __name__ == '__main__':
+    main(Path(sys.argv[sys.argv.index('--')+1]).resolve())

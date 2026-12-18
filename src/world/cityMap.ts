@@ -151,6 +151,12 @@ function materials(kit: THREE.Object3D): Mats {
     signs: new THREE.MeshStandardMaterial({ map: signs, emissiveMap: signs, emissive: 0xffffff, emissiveIntensity: SIGN_GLOW, vertexColors: true, roughness: 0.7 }),
     shadow: new THREE.MeshBasicMaterial({ map: palette, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   };
+  if (src.M_Luleci) {
+    const plaster = src.M_Luleci;
+    plaster.vertexColors = true;
+    if (plaster.map) plaster.map.anisotropy = QUALITY.anisotropy;
+    mats.plaster = plaster;
+  }
   if (FADE) for (const [cls, m] of Object.entries(mats)) fadeShader(m, cls);
   return mats;
 }
@@ -349,7 +355,7 @@ type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */;
 // The instances one streamed tile (or the whole monolithic city) inserted: hidden until the tile is live.
 type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number> };
 type Role = 'part' | 'standIn' | 'skip';
-type KitInfo = { names: string[]; module(name: string, building?: number): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[] };
+type KitInfo = { names: string[]; module(name: string, building?: number, lot?: Placement): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[] };
 
 // Batches in draw order. Only buildings (with their dressing), the bespoke city and tree leaves cast sun shadows.
 // Street props and details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they
@@ -359,6 +365,8 @@ const GROUPS: [Cls, boolean][] = [['kit', true], ['kit', false], ['leaf', true],
 const SLICE = 64; // placement inserts between budget checks
 const BESPOKE_TRIS = 100; // bespoke geometry work costs about one insert per this many triangles
 const IDENTITY = new THREE.Matrix4();
+// Same local placement in both the reusable cafe and the baked pilot.
+const CART_OFFSET = new THREE.Matrix4().makeTranslation(5.42, .02, 1.02);
 const cell = (v: number) => Math.floor(v / CHUNK);
 const cellKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 const newBuilding = (c: [number, number]): Building => ({ x: c[0], z: c[1], tier: 0, members: [], tile: null, stamp: 0, bounds: new THREE.Box3(), box: new THREE.Box3(), slack: 0, sx: 0, sz: 0 });
@@ -389,6 +397,30 @@ function placementMatrix(inst: Placement, out = scratch.m) {
   scratch.s.set(1, 1, 1);
   if (inst.s) scratch.s.fromArray(inst.s);
   return out.compose(scratch.p, scratch.q, scratch.s);
+}
+
+// Shared sockets for a (stone/stucco), b (shutters) and d (timber).
+// Preserve c with its narrow windows, thin infill walls, corner returns and
+// industrial lots. Hash the lot once at insert time, independent of tile order.
+function districtFacade(name: string, lot: Placement): string {
+  if (lot.b === undefined || !lot.d || lot.d === 'sanayi' || name.endsWith('_c') || (lot.s && lot.s[2] < .15)) return name;
+  const [x, , z] = lot.p;
+  const west = x < -500;
+  const mix = lot.d === 'sahil' ? 'aaaabbbbdd'
+    : lot.d === 'carsi' ? (west ? 'aaaabddddd' : 'aabbbbdddd')
+    : west ? (z < 700 ? 'aaaaabdddd' : 'aaaabbdddd')
+    : x < -70 ? 'aaabbbbbdd' : 'aaabbbdddd';
+  const hash = Math.imul(lot.b ^ 0x2371, 0x9e3779b1) >>> 0;
+  return name.slice(0, -1) + mix[Math.floor(hash / 4294967296 * mix.length)];
+}
+
+// plan.skin places the return just 6 cm outside the solid side wall. On the
+// deep returns that is less than the window recess. The ground module starts
+// a contiguous run with the same lot and yaw, including its pots and bays.
+function returnClearance(inst: Placement, name: string): number {
+  if (inst.b === undefined || inst.tint !== .5 || !name.startsWith('K_ground_w') ||
+      !(name.endsWith('_d') || name.endsWith('_e'))) return 0;
+  return Math.max(0, .29 * (inst.s?.[2] ?? 1) - .05);
 }
 
 // The city's BatchedMeshes and their culling. Instances are grouped in CHUNK cells; each frame the cells near the
@@ -508,13 +540,26 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   // Kit placements into `tile`; yields the inserts done.
   function* place(tile: RTile, list: Placement[], role: (inst: Placement, index: number, name: string) => Role): Generator<number, void> {
     let n = 0;
+    let side: Placement | undefined;
+    let clearance = 0;
     for (let index = 0; index < list.length; index++) {
       const inst = list[index];
       const name = kit.names[inst.m];
       const r = role(inst, index, name);
       if (r === 'skip') continue;
-      const parts = kit.module(name, inst.b);
+      const parts = kit.module(name, inst.b, inst);
       const matrix = placementMatrix(inst);
+      if (mats.plaster && MAP_DIR === 'map/besiktas/') {
+        if (side && (inst.b !== side.b || inst.r[1] !== side.r[1] || inst.r[3] !== side.r[3])) side = undefined;
+        if (name.startsWith('K_ground_')) {
+          clearance = returnClearance(inst, name);
+          side = clearance ? inst : undefined;
+        }
+        if (side) {
+          matrix.elements[12] += clearance * 2 * inst.r[1] * inst.r[3];
+          matrix.elements[14] += clearance * (1 - 2 * inst.r[1] ** 2);
+        }
+      }
       const b = inst.b !== undefined && kit.hasLod[inst.b] ? inst.b : -1;
       // Parts of a building with a stand-in (balconies, cumbas, signs, wires...) live and swap with the building.
       const cat = b >= 0 ? Cat.Building : category(name);
@@ -807,7 +852,7 @@ function* posts(world: RAPIER.World, kit: KitInfo, list: Placement[], out: RAPIE
     const parts = cart ? kit.module('K_simit_cart') : kit.module(name, inst.b);
     if (!parts.length) continue;
     const matrix = placementMatrix(inst);
-    if (cart) matrix.multiply(new THREE.Matrix4().makeTranslation(5.42, 0.02, 1.02));
+    if (cart) matrix.multiply(CART_OFFSET);
     const c = post(world, parts, matrix, scratch.q, scratch.s);
     if (c) out.push(c);
     if (++n % 32 === 0) yield 32;
@@ -977,7 +1022,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const set = await loadTileSet();
   // The pilot is opt-in. Ordinary runs incur no extra download or batch.
   const view = new URLSearchParams(location.search).get('luleci');
-  const pilot = MAP_DIR === 'map/besiktas/' && view !== null && view !== 'before';
+  const pilot = MAP_DIR === 'map/besiktas/' && (view === '' || view === 'after');
   const [kitGlb, mono, street] = await Promise.all([
     loader.loadAsync(`${base}map/kit.glb`),
     set
@@ -1008,15 +1053,39 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       mats.plaster = material;
     });
   }
-  const module = (name: string, building?: number) => {
+  const cityKit = !!mats.plaster && MAP_DIR === 'map/besiktas/';
+  const module = (name: string, building?: number, lot?: Placement): Part[] => {
+    if (cityKit) {
+      if (building === 1781 && (name === 'K_stool' || name === 'K_tea_table')) return [];
+      if (building === 2205 && name === 'K_pot_lemon') return [];
+    }
     if (street && building !== undefined) {
       // The new steps and doorway occupy the old pavement planters' footprint.
-      if (building === 2205 && (name === 'K_pot_lemon' || name === 'K_pot_a')) return [];
+      if (building === 2205 && name === 'K_pot_a') return [];
       if (building === 2204 && name === 'K_pot_lemon') return [];
-      // Keep the model's own cafe table. The two loose sets overlap the cart.
-      if (building === 1781 && (name === 'K_stool' || name === 'K_tea_table')) return [];
       const variant = `B${building}_${name}`;
       if (variants.has(variant)) name = variant;
+    }
+    // Retain the two signature shops on Lüleci Hendek using stock modules.
+    // A pilot override above already has these details baked into its mesh.
+    if (cityKit && building === 1782) {
+      if (name === 'K_ground_w8_cream_f') name = 'K_ground_w8_turquoise_e';
+      if (name === 'K_facade_w8_f3_cream_c') name = 'K_facade_w8_f3_turquoise_c';
+    }
+    if (cityKit && building === 1781 && name === 'K_shop_w8_lokanta') {
+      const key = 'lokantaWithCart';
+      let cafe = modules.get(key);
+      if (!cafe) {
+        const cart = module('K_simit_cart').map(({ cls, geo }) => ({
+          cls, geo: geo.clone().applyMatrix4(CART_OFFSET),
+        }));
+        cafe = [...module(name), ...cart];
+        modules.set(key, cafe);
+      }
+      return cafe;
+    }
+    if (lot && cityKit && name.startsWith('K_facade_w')) {
+      name = districtFacade(name, lot);
     }
     let parts = modules.get(name);
     if (!parts) {

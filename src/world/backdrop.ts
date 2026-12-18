@@ -17,7 +17,7 @@ const SKIRT = 2000; // sea skirt radius, inside the camera's far plane
 const HAZE_NEAR = 40;
 const HAZE_DIST = 430; // m to ~63 % of the way
 const HAZE_FAR_RIBBONS = 0.5; // the bands carry their own baked aerial perspective: fog only tops it up
-const HAZE_MID = 0.51;
+const HAZE_MID = 0.43;
 const HAZE_LIGHTS = 0.35;
 const HAZE_LANDMARK = 0.35; // far copies of landmarks on the map (galata_far): must still read from across the map
 // World heights over which a far landmark goes from the scene fog (its foot melts into the fogged streets around it)
@@ -34,14 +34,14 @@ const BOATS: { kind: 'sail' | 'fishing'; x: number; z: number; amp: number; peri
   { kind: 'fishing', x: 275, z: 120, amp: 12, period: 90, phase: 1 },
   { kind: 'fishing', x: 420, z: -230, amp: 20, period: 120, phase: 4 },
 ];
-const HAZE_BOATS = 0.8;
+const HAZE_BOATS = 0.61;
 // The ferry and boat lines above are laid out for a coast running north–south with the sea to the east (+x). Other
 // maps place that frame on their own coast: origin 200 m inland of the shore, rotated so local +x points out to sea.
 const WATER_FRAME: Record<string, { x: number; z: number; rot: number }> = {
   old: { x: 0, z: 0, rot: 0 },
   besiktas: { x: -41, z: -39, rot: -1.2 }, // shore from (-300, 212) to (318, -27), sea to the south-east; +60 m so the inner ferry clears the pier head
 };
-const SEA_DAY = { shallow: 0x42bbb8, deep: 0x277ba7 };
+const SEA_DAY = { shallow: 0x4acfc5, deep: 0x237fab };
 const NIGHT_DIM = 0.75; // sea and far ribbons lose this much brightness at full night
 
 function haze(mat: THREE.Material, amount: number) {
@@ -82,7 +82,15 @@ const scaled = (hex: number, k: number) => c1.setHex(hex).multiplyScalar(k).getH
 
 export async function createBackdrop(scene: THREE.Scene, map: MapData) {
   const waterY = Math.min(...map.water.map((w) => w.y));
-  const sea = createSea({ water: map.water, skirtRadius: SKIRT });
+  const sea = createSea({
+    water: map.water,
+    skirtRadius: SKIRT,
+    // The Karaköy extension is outside the old 600 m shore radius. Only
+    // edges touching the water polygon's ±1500 m closure are open water.
+    isShoreEdge: MAP_ID === 'besiktas'
+      ? ([x, z], [u, v]) => Math.max(Math.abs(x), Math.abs(z), Math.abs(u), Math.abs(v)) < 1500
+      : undefined,
+  });
   scene.add(sea.group);
 
   const base = import.meta.env.BASE_URL;

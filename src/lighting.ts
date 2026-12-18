@@ -86,11 +86,11 @@ const DAY = {
   sunAzimuth: 235, // degrees, 0 = +Z
   sunColor: 0xffdfb5,
   sunIntensity: 3.05,
-  skyTop: 0x519ed8,
-  skyHorizon: 0xfde7cc,
+  skyTop: 0x59b6ea,
+  skyHorizon: 0xffead1,
   // Sky fill a saturated cool blue: shadows read blue against the golden sun instead of grey.
-  hemiSky: 0xc6ddf7,
-  hemiGround: 0xe6ad81,
+  hemiSky: 0xbeddfd,
+  hemiGround: 0xf0b88d,
   hemiIntensity: 1.65,
   fogNear: 22,
   fogFar: 270,
@@ -186,6 +186,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     sunDir: { value: new THREE.Vector3() },
     cloudLit: { value: new THREE.Color() },
     cloudShade: { value: new THREE.Color() },
+    daylight: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec3 vDir;
@@ -196,6 +197,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     }`,
   fragmentShader: /* glsl */ `
     uniform vec3 top, horizon, sunColor, sunDir, cloudLit, cloudShade;
+    uniform float daylight;
     varying vec3 vDir;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p) {
@@ -211,12 +213,18 @@ const skyMaterial = new THREE.ShaderMaterial({
     void main() {
       vec3 d = normalize(vDir);
       // Haze hugs the horizon, then clears quickly overhead.
-      vec3 c = mix(horizon, top, smoothstep(0.0, 0.45, d.y));
+      // The chase view leaves a narrow strip above the roofs. Keep the
+      // peach haze low in daylight so blue still shows through that strip.
+      vec3 c = mix(horizon, top, smoothstep(0.0, mix(.45, .32, daylight), d.y));
       // Soft painted clouds on a flat layer, thinning out towards the horizon haze.
       if (d.y > 0.0) {
         vec2 uv = d.xz / (d.y + 0.15) * 1.4;
-        float m = smoothstep(0.5, 0.75, fbm(uv)) * smoothstep(0.02, 0.2, d.y) * ${CLOUD_AMOUNT.toFixed(2)};
-        vec3 cloud = mix(cloudShade, cloudLit, smoothstep(0.35, 0.75, fbm(uv * 1.7 + 3.0)));
+        float body = fbm(uv);
+        float m = smoothstep(.5, .75 - .055 * daylight, body) * smoothstep(.02, .2, d.y) * ${CLOUD_AMOUNT.toFixed(2)};
+        // A single noise octave modulates the wash inside each cloud.
+        // Reuse the silhouette field rather than evaluating four more octaves.
+        float wash = .64 * body + .36 * noise(uv * 2.5 + 3.);
+        vec3 cloud = mix(cloudShade, cloudLit, smoothstep(.4, .74, wash));
         cloud += sunColor * pow(max(dot(d, sunDir), 0.0), 4.0) * 0.3; // rims catching the sun
         c = mix(c, cloud, m);
       }
@@ -395,12 +403,13 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     u.sunDir.value.copy(sunDir);
     // Clouds catch the sun's colour by day and sink into the sky at night.
     const day = 1 - Math.min(p.glow / 3, 1);
+    u.daylight.value = Math.max(0, 1 - p.glow / PRESETS.sunset.glow);
     u.cloudLit.value.set(0xffffff).lerp(cloudTint.set(p.sunColor), 0.5).multiplyScalar(0.2 + 0.8 * day);
     u.cloudShade.value.set(p.skyHorizon).lerp(cloudTint.set(p.skyTop), 0.4).multiplyScalar(0.9);
 
     const fog = scene.fog as THREE.Fog;
     // Aerial perspective: distance fades towards a cooler blend of horizon and sky than the warm horizon itself.
-    fog.color.set(p.skyHorizon).lerp(cloudTint.set(p.skyTop), FOG_BLUE);
+    fog.color.set(p.skyHorizon).lerp(cloudTint.set(p.skyTop), FOG_BLUE + .16 * u.daylight.value);
     fog.near = p.fogNear;
     fog.far = p.fogFar;
 

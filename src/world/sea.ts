@@ -40,7 +40,9 @@ export interface Sea {
   dispose(): void;
 }
 
-const TEX = 128;
+// One channel at 512² covers the extended coast at ~6 m per texel. The
+// previous 128² RGBA field sampled every 23 m, blurring the narrow inlets.
+const TEX = 512;
 
 function shoreTexture(
   polys: SeaPoly[],
@@ -57,23 +59,31 @@ function shoreTexture(
       if (isShore(a, b)) segs.push([a[0], a[1], b[0], b[1]]);
     }
   }
-  const data = new Uint8Array(TEX * TEX * 4);
-  for (let j = 0; j < TEX; j++) {
-    for (let i = 0; i < TEX; i++) {
-      const px = x0 + ((i + 0.5) / TEX) * (x1 - x0);
-      const pz = z0 + ((j + 0.5) / TEX) * (z1 - z0);
-      let best = maxDist;
-      for (const [ax, az, bx, bz] of segs) {
-        const dx = bx - ax, dz = bz - az;
-        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1)));
-        best = Math.min(best, Math.hypot(px - (ax + dx * t), pz - (az + dz * t)));
+  // Stamp only the strip that can be shallow. Keep squared distances until
+  // quantization to avoid taking a square root for each segment / pixel pair.
+  const data = new Uint8Array(TEX * TEX);
+  const nearest = new Float32Array(data.length).fill(maxDist * maxDist);
+  const sx = (x1 - x0) / TEX, sz = (z1 - z0) / TEX;
+  for (const [ax, az, bx, bz] of segs) {
+    const dx = bx - ax, dz = bz - az;
+    const invLen2 = 1 / (dx * dx + dz * dz || 1);
+    const left = Math.max(0, Math.floor((Math.min(ax, bx) - maxDist - x0) / sx));
+    const right = Math.min(TEX, Math.ceil((Math.max(ax, bx) + maxDist - x0) / sx));
+    const top = Math.max(0, Math.floor((Math.min(az, bz) - maxDist - z0) / sz));
+    const bottom = Math.min(TEX, Math.ceil((Math.max(az, bz) + maxDist - z0) / sz));
+    for (let j = top; j < bottom; j++) {
+      const z = z0 + (j + 0.5) * sz - az;
+      for (let i = left; i < right; i++) {
+        const x = x0 + (i + 0.5) * sx - ax;
+        const t = Math.max(0, Math.min(1, (x * dx + z * dz) * invLen2));
+        const u = x - dx * t, v = z - dz * t;
+        const k = j * TEX + i;
+        nearest[k] = Math.min(nearest[k], u * u + v * v);
       }
-      const o = (j * TEX + i) * 4;
-      data[o] = Math.round((best / maxDist) * 255);
-      data[o + 3] = 255;
     }
   }
-  const tex = new THREE.DataTexture(data, TEX, TEX, THREE.RGBAFormat);
+  for (let i = 0; i < data.length; i++) data[i] = Math.round(Math.sqrt(nearest[i]) * 255 / maxDist);
+  const tex = new THREE.DataTexture(data, TEX, TEX, THREE.RedFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return { tex, min: new THREE.Vector2(x0, z0), size: new THREE.Vector2(x1 - x0, z1 - z0) };
@@ -145,6 +155,9 @@ export function createSea(opts: SeaOptions): Sea {
 
         // Waves calm down with distance so far water does not shimmer.
         float calm = 1.0 - smoothstep(60.0, 500.0, dist);
+        // Suppress subpixel ripples sooner at shallow viewing angles and
+        // reduced mobile resolutions. Keep broad wind bands on the far bank.
+        calm *= 1.0 - smoothstep(.45, 2.2, length(fwidth(vWorld.xz)));
         vec2 sl = slope(vWorld.xz, time, calm) * (0.5 + 0.5 * calm);
         vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y));
 
@@ -156,8 +169,10 @@ export function createSea(opts: SeaOptions): Sea {
         // Preserve turquoise at the shallow viewing angle of the chase camera.
         // Broken crest strokes follow the same wave field as the sun glitter.
         vec3 col = mix(base, skyCol, .06 + fres * .39);
-        float crest = smoothstep(.034, .066, dot(sl, vec2(.87, .49)));
-        col += vec3(.13, .21, .22) * crest * glitter * (1. - smoothstep(70., 290., dist));
+        float ridge = dot(sl, vec2(.87, .49));
+        float crest = smoothstep(.034, .066, ridge);
+        float fleck = smoothstep(.081, .106, ridge);
+        col += (vec3(.11, .19, .21) * crest + vec3(.48, .51, .49) * fleck) * glitter * calm;
 
         vec3 R = reflect(-V, N);
         float s = max(dot(R, sunDir), 0.0);
@@ -166,7 +181,7 @@ export function createSea(opts: SeaOptions): Sea {
 
         float foam = (1.0 - smoothstep(0.0, 2.2, shoreM + 0.8 * sin(time * 1.4 + vWorld.x * 0.5 + vWorld.z * 0.4)))
                      * (inside ? 0.55 : 0.0);
-        col = mix(col, vec3(1.0), foam * 0.6);
+        col = mix(col, mix(skyCol, vec3(1.0), glitter), foam * 0.6);
 
         float fog = 1.0 - exp(-pow(dist / fogDist, 1.6) * 2.2);
         col = mix(col, horizon, clamp(fog, 0.0, 1.0));
