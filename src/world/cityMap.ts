@@ -11,6 +11,7 @@ import { MeshBuilder } from '../meshBuilder';
 import { swatchUV, worldMaterial } from '../palette';
 import { QUALITY } from '../quality';
 import { lightHooks } from '../lighting';
+import { staticCastersChanged } from '../shadowCache';
 import { FTUE_SEED, createRoadGraph, roadSpot, type WorldGraph } from './roadGraph';
 import { BLOCKER_CLEAR } from './blockers';
 import { createTraps } from './traps';
@@ -368,7 +369,7 @@ type Chunk = { ix: number; iz: number; box: THREE.Box3; padded: THREE.Box3; show
 // slack: metres the camera can move from (sx, sz) before the tier could change, whichever way it looks (0 = check).
 type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */; members: Entry[]; tile: RTile | null; stamp: number; bounds: THREE.Box3; box: THREE.Box3; slack: number; sx: number; sz: number };
 // The instances one streamed tile (or the whole monolithic city) inserted: hidden until the tile is live.
-type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number> };
+type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number>; casters: THREE.Box3 };
 type Role = 'part' | 'standIn' | 'skip';
 type Capacity = { vertices: number; indices: number };
 type KitInfo = { names: string[]; module(name: string, building?: number, lot?: Placement): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[]; capacity: Partial<Record<Cls, Capacity>> };
@@ -515,7 +516,12 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     for (const e of fading) {
       e.fade = Math.min(Math.max(e.fade + e.dir * step, 0), 1);
       if (e.fade === 1 || e.fade === 0) {
-        if (e.fade === 0) e.batch.mesh.setVisibleAt(e.id, false);
+        if (e.fade === 0) {
+          e.batch.mesh.setVisibleAt(e.id, false);
+          // A respawn can leave the fallback's solid shadow over the
+          // detailed facade even after the screen-door transition ended.
+          if (e.standIn && e.b >= 0 && buildings[e.b].tier === 0) staticCastersChanged(scene, buildings[e.b].bounds);
+        }
         e.batch.setFade(e.id, 1);
         e.dir = 0;
         fading.delete(e);
@@ -544,6 +550,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     sphere.copy(geo.boundingSphere!).applyMatrix4(matrix);
     const c = chunkAt(sphere.center.x, sphere.center.z);
     c.box.union(sphere.getBoundingBox(box));
+    if (batch.mesh.castShadow) tile.casters.union(box);
     c.padded.copy(c.box).expandByScalar(FRUSTUM_PAD);
     const { min, max } = c.box;
     if (min.x < (c.ix - 1) * CHUNK || max.x > (c.ix + 2) * CHUNK || min.z < (c.iz - 1) * CHUNK || max.z > (c.iz + 2) * CHUNK) wide.add(c);
@@ -633,15 +640,17 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     }
   }
 
-  const tile = (): RTile => ({ live: false, entries: [], slots: [], buildings: new Set() });
+  const tile = (): RTile => ({ live: false, entries: [], slots: [], buildings: new Set(), casters: new THREE.Box3() });
 
   function show(t: RTile) {
     t.live = true;
+    staticCastersChanged(scene, t.casters);
     for (const e of t.entries) apply(e, false);
     for (const b of t.buildings) for (const e of buildings[b].members) if (e.standIn) apply(e, false);
   }
 
   function unload(t: RTile) {
+    if (t.live) staticCastersChanged(scene, t.casters);
     t.live = false;
     for (const e of t.entries) {
       if (e.dir !== 0) fading.delete(e);
@@ -973,10 +982,14 @@ let farStreamer: Streamer | null = null; // the far layer's cells (tileData.ts f
 let physics: RAPIER.World | null = null;
 let lastStream = 0; // performance.now() of the last stream update
 const focus = { x: 0, z: 0, vx: 0, vz: 0, at: -Infinity };
-// A placement target the stream stays on until the car reports its next focus().
-const pin = { x: 0, z: 0, on: false };
+// Keep the destination pinned through the asynchronous prime. The old
+// car still reports its position while a new district is downloading.
+const pin = { x: 0, z: 0, on: false, loading: 0 };
 
 function streamAt(x: number, z: number, vx: number, vz: number) {
+  // prime() is using the rings for its destination. Keep the current
+  // district (especially the ground under the car) live until it is ready.
+  if (pin.loading) return;
   if (pin.on) {
     streamer!.update(pin.x, pin.z, 0, 0);
     farStreamer!.update(pin.x, pin.z, 0, 0);
@@ -1033,9 +1046,14 @@ export const cityStream = {
   // As placeNow, but loads and builds everything around (x, z) first, unbudgeted (behind a menu or fade).
   async placeAt(x: number, z: number): Promise<void> {
     if (!streamer) return;
-    Object.assign(pin, { x, z, on: true });
-    await Promise.all([streamer.prime(x, z), farStreamer!.prime(x, z)]);
-    refreshQueries();
+    pin.loading++;
+    try {
+      await Promise.all([streamer.prime(x, z, true), farStreamer!.prime(x, z)]);
+      Object.assign(pin, { x, z, on: true });
+      refreshQueries();
+    } finally {
+      pin.loading--;
+    }
   },
   // Old names, until main.ts / debug.ts move to placeNow / placeAt.
   ensure: (x: number, z: number) => cityStream.placeNow(x, z),

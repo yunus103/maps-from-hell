@@ -249,9 +249,10 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   }
 
   // Everything near (x, z) loaded and built now, no budget: the spawn ring behind the loading screen, or a teleport.
-  // The caller keeps the stream's focus at (x, z) meanwhile (cityMap's pin), so no frame drops what this loads; a
-  // tile dropped anyway or whose fetch failed is fetched again, a few rounds at most.
-  async function prime(x: number, z: number) {
+  // The caller pauses update() meanwhile so the old focus can't drop a fetch.
+  // Keep both spawn rings at startup. On a teleport release the old district's
+  // slots only after fetching, just before building the destination into them.
+  async function prime(x: number, z: number, replace = false) {
     for (let round = 0; round < 3; round++) {
       evaluate(x, z, 0, 0);
       todo.length = 0;
@@ -260,6 +261,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
       await Promise.all(todo.map((s) => s.fetching ?? fetchTile(s)));
     }
     evaluate(x, z, 0, 0);
+    if (replace) releaseDistant(Infinity);
     for (const s of active) {
       if (!s.data) continue;
       if (s.wantC && s.col !== 'live') stepColliders(s, Infinity);
@@ -287,15 +289,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     return ok;
   }
 
-  function update(x: number, z: number, vx: number, vz: number) {
-    const t0 = performance.now();
-    stats.inserts = 0;
-    stats.colliderOps = 0;
-    evaluate(x, z, vx, vz);
-    startFetches();
-
-    // Leaving: colliders and renders past their hysteresis, a few per frame; data once neither ring keeps it.
-    let unloads = UNLOADS_PER_FRAME;
+  function releaseDistant(unloads: number) {
     for (const s of active) {
       if (s.col !== 'none' && !s.keepC) dropCol(s);
       if (s.render !== 'none' && !s.keepR && unloads > 0) {
@@ -307,6 +301,15 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
         active.delete(s);
       }
     }
+  }
+
+  function update(x: number, z: number, vx: number, vz: number) {
+    const t0 = performance.now();
+    stats.inserts = 0;
+    stats.colliderOps = 0;
+    evaluate(x, z, vx, vz);
+    startFetches();
+    releaseDistant(UNLOADS_PER_FRAME);
 
     ready.length = 0;
     for (const s of active) if (s.data) ready.push(s);

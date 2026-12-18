@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 // The sun's shadow map in two layers. The static casters (the city batches, see isStatic) render only when lighting.ts
-// asks for it (invalidate: the box moved, the sun turned, the view turned); their depth is kept in `cache`. Every frame
+// asks for it or a tile enters/leaves the cached volume. Their depth is kept in `cache`. Every frame
 // the cache is copied back into the light's map and only the moving casters (car, traffic, people, props) render on
 // top, so their shadows stay current at a fraction of the cost. Both layers use the same shadow camera, which lighting.ts
 // moves only on a refresh.
@@ -17,8 +17,16 @@ const COVER_HEIGHT = 300; // m above the box centre
 // The cover camera alternates between two heights, so the batches see it as moved and re-cull their shadow list on
 // every refresh (a refresh can be for cells that turned visible without the box moving).
 const COVER_STEP = 4; // m (more than batchPool's VIEW_PAD)
+const TILE_REFRESH_MS = 100; // coalesce bursts after a respawn, never delay camera or sun changes
 
 type ShadowRender = THREE.WebGLShadowMap['render'];
+
+// A stationary camera can outlast a tile request (e.g. after a respawn).
+// Only a change inside the last shadow camera can invalidate its depth.
+const tileListeners = new WeakMap<THREE.Object3D, (bounds: THREE.Box3) => void>();
+export function staticCastersChanged(scene: THREE.Scene, bounds: THREE.Box3) {
+  if (!bounds.isEmpty()) tileListeners.get(scene)?.(bounds);
+}
 
 export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THREE.Object3D) => boolean) {
   let staticDirty = true;
@@ -28,6 +36,13 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
   const root = new THREE.Object3D(); // stands in for the scene in the static pass: just the static casters
   root.layers.enableAll();
   const cover = new THREE.PerspectiveCamera(COVER_FOV, 1, 1, COVER_HEIGHT * 4);
+  const cachedVolume = new THREE.Frustum();
+  const projectionView = new THREE.Matrix4();
+  let tilesDirty = false;
+  let nextTileRefresh = 0;
+  const onTile = (bounds: THREE.Box3) => {
+    if (!staticDirty && !tilesDirty && cachedVolume.intersectsBox(bounds)) tilesDirty = true;
+  };
   cover.up.set(0, 0, -1);
   let parity = 0;
   // ?perf: refresh counts for the probe.
@@ -56,6 +71,9 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
     sun.shadow.needsUpdate = true;
     render([sun], root as THREE.Scene, cover);
     root.children = [];
+    const light = sun.shadow.camera;
+    cachedVolume.setFromProjectionMatrix(projectionView.multiplyMatrices(light.projectionMatrix, light.matrixWorldInverse));
+    tileListeners.set(scene, onTile);
     const map = sun.shadow.map as THREE.WebGLRenderTarget;
     renderer.copyTextureToTexture(map.depthTexture!, ensureCache(renderer, map).depthTexture!);
   }
@@ -91,8 +109,10 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
       const target = renderer.getRenderTarget();
       const face = renderer.getActiveCubeFace();
       const level = renderer.getActiveMipmapLevel();
-      if (staticDirty || !cache || !sun.shadow.map) {
+      if (staticDirty || !cache || !sun.shadow.map || (tilesDirty && performance.now() >= nextTileRefresh)) {
         renderStatic(renderer, render, scene, camera);
+        nextTileRefresh = performance.now() + TILE_REFRESH_MS;
+        tilesDirty = false;
         staticDirty = false;
         stats.statics++;
         dynamicDirty = true;
