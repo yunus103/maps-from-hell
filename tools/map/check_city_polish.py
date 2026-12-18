@@ -11,7 +11,7 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 DRACO = 'KHR_draco_mesh_compression'
-EDITED = {'lm_karakoy_fascia', 'city_piers'}
+EDITED = {'lm_karakoy_fascia', 'city_piers', 'city_courtyards', 'lm_msgsu', 'lm_galataport'}
 
 
 def read(path):

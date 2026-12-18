@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT/'assets/raw/map/kit'))
 sys.path.insert(0, str(Path(__file__).parent))
 import export_tiles
 from quayside import rebuild_quay, fishing_pier
+from courtyard_gardens import courtyard_gardens
+from waterfront_fronts import campus, terminal
 
 DRACO = 'KHR_draco_mesh_compression'
 
@@ -142,7 +144,7 @@ def export(path, objs):
 
 
 def main(source, dest, tmp):
-    objects = [rebuild_quay(), fishing_pier()]
+    objects = [rebuild_quay(), fishing_pier(), courtyard_gardens(), campus(), terminal()]
     coll = bpy.data.collections.new('Polished')
     scratch = bpy.data.collections.new('Pieces')
     bpy.context.scene.collection.children.link(scratch)
