@@ -19,6 +19,7 @@ from street_trees import dress_tree
 from street_detail import dress
 from city_facades import facade
 from city_ground import ground_floor
+from city_props import BUILDERS as PAVEMENT, pavement_piece
 
 # One colour family per lot, including corner returns and independently placed
 # ground floors. Keep it close to the corresponding lower-detail stand-in.
@@ -63,6 +64,8 @@ def joinery(g, name):
 
 
 def generate(name):
+    if name in PAVEMENT:
+        return pavement_piece(name)
     g = House(ao=True)
     wall,wood = next((pair for key,pair in FINISH.items() if '_'+key in name), ('bone','walnut'))
     if name.startswith(('K_facade_w','K_corner_w')):

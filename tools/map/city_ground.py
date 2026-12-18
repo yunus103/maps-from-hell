@@ -90,7 +90,10 @@ def _named_shop(g, name, wood):
     spec = SHOPS[tag]
     w = spec['w']
     cafe = tag in ('cayocagi', 'lokanta')
-    base = shop(tag, name=tag, named=name.endswith('_n'), canvas=not cafe)
+    # The layout supplies its own tables and seats for these two fronts.
+    # The six-metre çay ocağı keeps its single built-in group.
+    base = shop(tag, name=tag, named=name.endswith('_n'), canvas=not cafe,
+                furnish=tag not in ('lokanta', 'tea'))
     append(g, base, replace={SW['wood_mid'][0]: wood, SW['wood_dark'][0]: 'deep'})
     for x in (.161, w - .158):
         g.mould(x - .101, x + .101, -.12, 2.73, .155, wood)
@@ -102,10 +105,15 @@ def _named_shop(g, name, wood):
             g.box(x - .042, x + .042, -.107, .15, .5, 2.6, wood, skip=('back',))
         g.box(.35, w - 1.65, -.124, .14, 2.09, 2.16, wood, skip=('back',))
         g.mould(.33, w - 1.63, .49, .57, .191, wood)
-        # Level the pavement beneath both the built-in and loose cafe sets.
-        end = w - 1.62
-        g.mould(.22, end, -1.2, -.075, 1.52, 'ashlar')
-        g.mould(.18, end + .035, -.115, .006, 1.57, 'chalk')
+    if cafe or tag == 'tea':
+        # A loose stool is centred 1.40 m out, the rightmost at x=6.40.
+        # Keep all three feet on the landing even where the pavement falls.
+        end = w - (1.33 if tag == 'lokanta' else 1.62)
+        g.mould(.17, end, -1.2, -.075, 1.58, 'ashlar')
+        g.mould(.13, end + .035, -.115, .006, 1.63, 'chalk')
+        for i in range(1, round(end)):
+            g.box(i-.014, i+.014, -1.585, -1.56, -1.02, -.115, 'stone',
+                  skip=('back', 'bottom', 'top'))
         for j in range(2):
             g.mould(end + .06, w - .22, -1.12, -.22 + j*.21, 1.13 - j*.48, 'ashlar')
     elif not spec['awning'] and spec['out'] != 'pole':

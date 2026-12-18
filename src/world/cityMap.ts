@@ -888,11 +888,17 @@ function* posts(world: RAPIER.World, kit: KitInfo, list: Placement[], out: RAPIE
     const cart = inst.b === 1781 && name === 'K_shop_w8_lokanta' &&
       kit.module(name, inst.b) !== kit.module(name);
     if (!cart && !POSTS.some((pre) => name.startsWith(pre))) continue;
-    const parts = cart ? kit.module('K_simit_cart') : kit.module(name, inst.b);
+    const parts = cart ? kit.module('K_simit_cart') : kit.module(name, inst.b, inst);
     if (!parts.length) continue;
     const matrix = placementMatrix(inst);
+    // Grounded pieces may lean with a hill. The three-metre obstruction
+    // must stay vertical above its footprint, clear of the driving lane.
+    if (inst.r[0] || inst.r[2]) {
+      scratch.q.set(0, inst.r[1], 0, inst.r[3]).normalize();
+      matrix.compose(scratch.p, scratch.q, scratch.s);
+    }
     if (cart) matrix.multiply(CART_OFFSET);
-    const c = post(world, parts, matrix, scratch.q, scratch.s);
+    const c = post(world, parts, matrix, scratch.q, scratch.s, name === 'K_tea_table');
     if (c) out.push(c);
     if (++n % 32 === 0) yield 32;
   }
@@ -1104,9 +1110,19 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     });
   }
   const cityKit = !!mats.plaster && MAP_DIR === 'map/besiktas/';
+  // The signature cart occupies one of the restaurant's two seating areas.
+  // Both render and collision use the same exclusions, even after reloading.
+  const cartCentre = new THREE.Vector3();
+  if (cityKit && !pilot) {
+    const list = set ? set.tiles.get(set.far.buildings[1781]?.tile)?.placements : mono?.[2].instances;
+    const names = set ? set.manifest.modules : mono?.[2].modules;
+    const shop = list?.find((p) => p.b === 1781 && names?.[p.m] === 'K_shop_w8_lokanta');
+    if (shop) cartCentre.setFromMatrixPosition(placementMatrix(shop).multiply(CART_OFFSET));
+  }
   const module = (name: string, building?: number, lot?: Placement): Part[] => {
     if (cityKit) {
-      if (building === 1781 && (name === 'K_stool' || name === 'K_tea_table')) return [];
+      if (building === 1781 && (name === 'K_stool' || name === 'K_tea_table') &&
+          (pilot || (lot && Math.hypot(lot.p[0] - cartCentre.x, lot.p[2] - cartCentre.z) < 1.6))) return [];
       if (building === 2205 && name === 'K_pot_lemon') return [];
     }
     if (pilot && building !== undefined) {
@@ -1369,7 +1385,7 @@ function lens(parts: Part[]): THREE.Vector3 {
 
 // A cuboid around the module's bottom metre (pole, trunk, bollard), POST_HEIGHT tall; the camera ignores it.
 const postBoxes = new Map<Part[], THREE.Box3>();
-function post(world: RAPIER.World, parts: Part[], matrix: THREE.Matrix4, rot: THREE.Quaternion, scale: THREE.Vector3): RAPIER.Collider | null {
+function post(world: RAPIER.World, parts: Part[], matrix: THREE.Matrix4, rot: THREE.Quaternion, scale: THREE.Vector3, table: boolean): RAPIER.Collider | null {
   let box = postBoxes.get(parts);
   if (!box) {
     box = new THREE.Box3();
@@ -1383,6 +1399,12 @@ function post(world: RAPIER.World, parts: Part[], matrix: THREE.Matrix4, rot: TH
       if (cls === 'shadow') continue;
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) if (pos.getY(i) < minY + 1) box.expandByPoint(v.fromBufferAttribute(pos, i));
+    }
+    // The freestanding tea table no longer duplicates the two stools in
+    // its mesh. Retain the original clearance with one collider per set.
+    if (table) {
+      box.min.x = Math.min(box.min.x, -.72);
+      box.max.x = Math.max(box.max.x, .72);
     }
     box.max.y = minY + POST_HEIGHT;
     postBoxes.set(parts, box);
