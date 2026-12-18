@@ -159,6 +159,9 @@ export class CityBatch {
   private readonly viewPl = new Float64Array(24); // the planes the view list was culled with
   private culled = false; // the main pass drew the view list last frame (the main list's texture may be behind)
   private spheres = new Float32Array(0); // instance id → world bounding sphere (x, y, z, r)
+  private extents = new Float32Array(0); // half box around that centre, in world axes
+  private singles = 0; // incremental additions that have not joined their geometry's run
+  private regroupAfter = 0;
   private readonly viewMark = new ViewMark(); // camera when the view list was culled
   private readonly shadowViewMark = new ViewMark(); // and when the shadow list was
   private slotOf = new Int32Array(0); // instance id → index in the main list, -1 = not in it
@@ -207,7 +210,13 @@ export class CityBatch {
       }
       this.mainChanged = false;
       this.culled = true;
-      if (this.viewStale || this.viewMark.moved(camera)) {
+      // Loading into a stationary view (especially after a warp) can
+      // leave thousands of single-instance runs until the next turn.
+      // Amortise compaction over the burst, using the normal cull path.
+      if (this.regroupAfter > 0) this.regroupAfter--;
+      const fragmented = this.grouped && this.regroupAfter === 0 &&
+        this.singles > Math.max(48, this.view.count * .12);
+      if (this.viewStale || fragmented || this.viewMark.moved(camera)) {
         this.viewMark.mark(camera);
         this.cullView(camera);
       }
@@ -289,17 +298,35 @@ export class CityBatch {
         ex * x + ey * y + ez * z + ew < r ||
         fx * x + fy * y + fz * z + fw < r
       ) continue;
+      if (this.boxOutside(id, x, y, z)) continue;
       visIds[n] = id;
       visStart[n] = starts[i];
       visCount[n++] = counts[i];
     }
     const changed = this.build(view, n, true);
     this.viewStale = false;
+    this.singles = 0;
+    this.regroupAfter = 12;
     // Same instances in the same slots (maybe fewer runs): the texture is still right. Else the whole texture goes up:
     // ≤ 200 kB, and three's row-range path costs more (it reads GL state back per texture).
     if (!changed && this.viewUploaded) return;
     view.indirect.needsUpdate = true;
     this.viewUploaded = true;
+  }
+
+  // Thin walls, long strips of terrain and flattened return lots have
+  // large spheres. Reject only when the whole box also misses a plane
+  // of the widened frustum. The independent shadow volume is unchanged.
+  private boxOutside(id: number, x: number, y: number, z: number) {
+    const e = this.extents, k = id * 3;
+    const a = e[k], b = e[k + 1], c = e[k + 2];
+    const pl = this.viewPl;
+    for (let j = 0; j < 24; j += 4) {
+      const nx = pl[j], ny = pl[j + 1], nz = pl[j + 2];
+      const d = nx * x + ny * y + nz * z + pl[j + 3] + VIEW_PAD;
+      if (d < 0 && d + Math.abs(nx) * a + Math.abs(ny) * b + Math.abs(nz) * c < -.002) return true;
+    }
+    return false;
   }
 
   // A main-list instance just shown: into the view list if it is in the frustum that list was culled with.
@@ -309,6 +336,7 @@ export class CityBatch {
     const o = id * 4;
     const r = -sp[o + 3] - VIEW_PAD;
     for (let k = 0; k < 24; k += 4) if (pl[k] * sp[o] + pl[k + 1] * sp[o + 1] + pl[k + 2] * sp[o + 2] + pl[k + 3] < r) return;
+    if (this.boxOutside(id, sp[o], sp[o + 1], sp[o + 2])) return;
     const view = this.view;
     const at = view.idEnd;
     if (at >= 2 * view.half) {
@@ -316,6 +344,7 @@ export class CityBatch {
       return;
     }
     // A run of its own, after the others.
+    this.singles++;
     const run = view.count++;
     const ids = view.indirect.image.data as Uint32Array;
     view.starts[run] = start;
@@ -561,6 +590,9 @@ export class CityBatch {
       const sp = new Float32Array(this.mesh.maxInstanceCount * 4);
       sp.set(this.spheres);
       this.spheres = sp;
+      const box = new Float32Array(this.mesh.maxInstanceCount * 3);
+      box.set(this.extents);
+      this.extents = box;
     }
     this.current = this.main;
     this.shadowDirty = true;
@@ -615,6 +647,7 @@ export class CityBatch {
   add(geometryId: number, matrix: THREE.Matrix4, color: THREE.Color | null): number {
     const mesh = this.mesh;
     mesh.getBoundingSphereAt(geometryId, scratchS)!.applyMatrix4(matrix); // before the view list sees the instance
+    mesh.getBoundingBoxAt(geometryId, scratchBox)!.applyMatrix4(matrix);
     let id = this.freeIds.pop();
     if (id === undefined) {
       if (mesh.instanceCount >= mesh.maxInstanceCount) this.growInstances(Math.ceil(mesh.maxInstanceCount * GROW));
@@ -640,6 +673,11 @@ export class CityBatch {
     sp[id * 4 + 1] = scratchS.center.y;
     sp[id * 4 + 2] = scratchS.center.z;
     sp[id * 4 + 3] = scratchS.radius;
+    const { min, max } = scratchBox;
+    const { x, y, z } = scratchS.center;
+    this.extents[id * 3] = Math.max(x - min.x, max.x - x);
+    this.extents[id * 3 + 1] = Math.max(y - min.y, max.y - y);
+    this.extents[id * 3 + 2] = Math.max(z - min.z, max.z - z);
   }
 
   // The instance's LOD fade (colour alpha): 1 opaque; 0..1 fading in, -1..0 fading out (dithered complementarily).
@@ -724,6 +762,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 const scratchV = new THREE.Vector3();
 const scratchM = new THREE.Matrix4();
 const scratchS = new THREE.Sphere();
+const scratchBox = new THREE.Box3();
 const frustum = new THREE.Frustum();
 const planes = new Float64Array(24);
 const scratchQ = new THREE.Quaternion();
@@ -781,5 +820,5 @@ class ViewMark {
 // View / shadow list slack: culled against the camera's frustum widened by VIEW_ANGLE on each side, spheres grown by
 // VIEW_PAD; redone once the camera has moved VIEW_PAD or turned (plus widened its fov) by half of VIEW_ANGLE (widening a
 // side by an angle tilts its plane by a bit less than that at the frustum's top and bottom, ~cos(half the fov) of it).
-const VIEW_ANGLE = (4 * Math.PI) / 180;
-const VIEW_PAD = 2; // m
+const VIEW_ANGLE = (2.6 * Math.PI) / 180;
+const VIEW_PAD = 1.2; // m

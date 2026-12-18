@@ -1,0 +1,137 @@
+// node tools/map/check_city_batches.mjs
+// Exercise the real batch lists with Three's geometry, without a GPU.
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createServer } from 'vite';
+
+const server = await createServer({
+  server: { middlewareMode: true, hmr: false, watch: null },
+  optimizeDeps: { noDiscovery: true },
+  appType: 'custom',
+  logLevel: 'error',
+});
+globalThis.location = new URL('http://localhost/');
+try {
+  const { CityBatch } = await server.ssrLoadModule('/src/world/tiles/batchPool.ts');
+  const { createStreamer } = await server.ssrLoadModule('/src/world/tiles/streamer.ts');
+  for (const instanced of [true, false]) checkList(CityBatch, instanced);
+  await checkStreaming(createStreamer);
+} finally {
+  await server.close();
+}
+
+function checkList(CityBatch, instanced) {
+  let seed = 21;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const ext = { multiDrawElementsWEBGL() {} };
+  const renderer = { extensions: { has: () => instanced, get: () => ext } };
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true);
+  const m = batch.mesh;
+  const cube = new THREE.BoxGeometry();
+  const pole = new THREE.BoxGeometry(.17, 12, .17);
+  const long = new THREE.BoxGeometry(14, 1, .05);
+  const camera = new THREE.PerspectiveCamera(55, 1.78, .1, 310);
+  const items = new Map();
+  function add(geometry, pos, scale, yaw) {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(.08, yaw, -.03));
+    const mat = new THREE.Matrix4().compose(pos, q, scale);
+    const geometryId = batch.kit(geometry);
+    const id = batch.add(geometryId, mat, null);
+    const attr = geometry.attributes.position;
+    const samples = [pos];
+    for (let i = 0; i < attr.count; i++) samples.push(new THREE.Vector3().fromBufferAttribute(attr, i).applyMatrix4(mat));
+    items.set(id, { samples, geometryId });
+    return id;
+  }
+
+  const projection = new THREE.Matrix4();
+  const frustum = new THREE.Frustum();
+  let checked = 0;
+  function frame() {
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    m.onBeforeRender(renderer, null, camera);
+    const list = batch.view;
+    const ids = list.indirect.image.data;
+    const drawn = new Set();
+    for (let r = 0; r < list.count; r++) {
+      assert(list.inst[r] > 0 && (instanced || list.inst[r] === 1));
+      for (let j = 0; j < list.inst[r]; j++) {
+        const id = ids[ids[r]+j];
+        assert(!drawn.has(id) && items.has(id) && m.getVisibleAt(id), 'stale or duplicate instance');
+        const geo = m._geometryInfo[items.get(id).geometryId];
+        assert.equal(list.starts[r], geo.start * m.geometry.index.array.BYTES_PER_ELEMENT);
+        assert.equal(list.counts[r], geo.count);
+        drawn.add(id);
+      }
+    }
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const [id, item] of items) {
+      if (m.getVisibleAt(id) && item.samples.some(p => frustum.containsPoint(p))) {
+        assert(drawn.has(id), 'an on-screen instance was culled');
+        checked++;
+      }
+    }
+  }
+
+  frame();
+  for (let i = 0; i < 486; i++) add(cube, new THREE.Vector3((i%13)-6, 0, -34-i/12), new THREE.Vector3(1, 1, 1), 0);
+  for (let i = 0; i < 18; i++) frame();
+  assert.equal(batch.view.count, instanced ? 1 : items.size, 'late arrivals did not regroup');
+  // Grow, delete, toggle, reuse ids and animate across the cull margins.
+  for (let i = 0; i < 1840; i++) {
+    const id = add(i%2 ? pole : long,
+      new THREE.Vector3(random()*290-145, random()*85-28, random()*260-180),
+      new THREE.Vector3(.1+random()*2, .25+random(), .04+random()), random()*6.28);
+    if (i%7 === 0) m.setVisibleAt(id, false);
+  }
+  batch.reserve();
+  for (let i = 0; i < 160; i++) {
+    camera.position.set(.29*i, 1+Math.sin(i*.08), -.12*i);
+    camera.rotation.set(.16*Math.cos(i*.044), .012*i, .012*Math.sin(i*.16));
+    camera.aspect = [1.78, 2.1641, .52, 2.45][Math.floor(i/40)];
+    camera.fov = 51+6*Math.sin(i*.028);
+    for (let j = 0; j < 8; j++) {
+      const id = Math.floor(random()*items.size);
+      if (j%3) m.setVisibleAt(id, !m.getVisibleAt(id));
+      else {
+        batch.remove(id);
+        items.delete(id);
+        add(j%2 ? pole : cube, new THREE.Vector3(random()*120-60, 2, -32), new THREE.Vector3(1, 1, 1), .3);
+      }
+    }
+    frame();
+  }
+  assert(checked > 10000);
+  console.log('Batch visibility', instanced ? 'grouped' : 'fallback', checked, 'visible instances verified');
+}
+
+async function checkStreaming(createStreamer) {
+  const live = new Set(), ground = new Set(), calls = [];
+  let resolveDestination;
+  const stream = createStreamer({
+    size: 128, tiles: [0, 1, 10].map(ix => ({ key: ix + '_0', ix, iz: 0,
+      bounds: [ix*128, 0, 0, (ix+1)*128, 2, 128] })),
+  }, {
+    fetch(key) {
+      calls.push(key);
+      return key === '10_0' ? new Promise(resolve => { resolveDestination = resolve; }) : Promise.resolve({});
+    },
+    *build() { yield 1; },
+    show(key) { live.add(key); },
+    unload(key) { live.delete(key); },
+    *colliders(key) { ground.add(key); yield 1; },
+    dropColliders(key) { ground.delete(key); },
+  }, () => ({ load: 40, keep: 58, ahead: 1, col: 32, colAhead: 1, colKeep: 20 }));
+  await stream.prime(64, 64);
+  await stream.prime(192, 64);
+  const pending = stream.prime(1344, 64, true);
+  assert.deepEqual(live, new Set(['0_0', '1_0']));
+  assert.deepEqual(ground, live);
+  resolveDestination({});
+  await pending;
+  assert.deepEqual(calls, ['0_0', '1_0', '10_0']);
+  assert.deepEqual(live, new Set(['10_0']));
+  assert.deepEqual(ground, live);
+  console.log('Spawn and destination rings retained ground until replacement was ready');
+}
