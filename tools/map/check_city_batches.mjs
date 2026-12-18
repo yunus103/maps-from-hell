@@ -15,12 +15,14 @@ try {
   const { CityBatch } = await server.ssrLoadModule('/src/world/tiles/batchPool.ts');
   const { createStreamer } = await server.ssrLoadModule('/src/world/tiles/streamer.ts');
   for (const instanced of [true, false]) checkList(CityBatch, instanced);
+  checkRunDraws(CityBatch);
   await checkStreaming(createStreamer);
 } finally {
   await server.close();
 }
 
 function checkList(CityBatch, instanced) {
+  CityBatch.instanced = instanced;
   let seed = 21;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const ext = { multiDrawElementsWEBGL() {} };
@@ -103,7 +105,49 @@ function checkList(CityBatch, instanced) {
     frame();
   }
   assert(checked > 10000);
-  console.log('Batch visibility', instanced ? 'grouped' : 'fallback', checked, 'visible instances verified');
+  console.log('Batch visibility', instanced ? 'grouped' : 'individual', checked, 'visible instances verified');
+}
+
+function checkRunDraws(CityBatch) {
+  CityBatch.instanced = true;
+  const draws = [], prepared = [], stats = [];
+  let id = -1, extension = false;
+  const gl = {
+    TRIANGLES: 4, UNSIGNED_INT: 5125, UNSIGNED_SHORT: 5123,
+    drawElementsInstanced(mode, count, type, offset, copies) {
+      draws.push([id, mode, count, type, offset, copies]);
+    },
+  };
+  const uniforms = { setValue(ctx, name, value) {
+    assert.equal(ctx, gl);
+    assert.equal(name, '_gl_DrawID');
+    id = value;
+  } };
+  const renderer = {
+    extensions: { has: () => extension },
+    renderBufferDirect(camera, scene, geometry, material, mesh) { prepared.push(mesh._multiDrawCount); },
+    getContext: () => gl,
+    properties: { get: () => ({ currentProgram: { getUniforms: () => uniforms } }) },
+    info: { update(...args) { stats.push(args); } },
+  };
+  const camera = new THREE.PerspectiveCamera(55, 1.78, .1, 310);
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true);
+  const m = batch.mesh;
+  const submit = () => renderer.renderBufferDirect(camera, null, m.geometry, m.material, m, null);
+  const a = batch.kit(new THREE.BoxGeometry());
+  const b = batch.kit(new THREE.PlaneGeometry());
+  for (const shape of [a, b, a, b, a]) batch.add(shape, new THREE.Matrix4().makeTranslation(0, 0, -7), null);
+  m.onBeforeRender(renderer, null, camera);
+  submit();
+  assert.equal(m._multiDrawCount, 2);
+  assert.deepEqual(draws, [[0, 4, 36, 5123, 0, 3], [1, 4, 6, 5123, 72, 2]]);
+  assert.deepEqual(stats, [[36, 4, 3], [6, 4, 2]]);
+  renderer.renderBufferDirect(camera, null, null, null, { _multiDrawCount: 14 }, null);
+  extension = true;
+  submit();
+  assert.deepEqual(prepared, [0, 14, 2]);
+  assert.equal(draws.length, 2);
+  console.log('WebGL 2 draws, instance counts, unrelated batches and extension restoration verified');
 }
 
 async function checkStreaming(createStreamer) {

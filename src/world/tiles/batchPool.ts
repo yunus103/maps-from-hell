@@ -93,14 +93,53 @@ function runList(maxInstances: number): RunList {
 // three draws a BatchedMesh with multiDrawElementsWEBGL(counts, starts) only; a run list's counts array maps to its
 // instance counts, and such draws go out instanced instead.
 const instanceCounts = new WeakMap<Int32Array, Int32Array>();
-// Without WEBGL_multi_draw three draws entry by entry, not instanced. Patched per extension object, not per context:
-// a restored context hands three a fresh, unpatched one (renderer.extensions is rebuilt and caches it).
+// Without WEBGL_multi_draw Three sets a draw-id uniform and submits each
+// entry separately. Its plain drawElements would render just the first
+// copy in a run. Keep the same id texture and use WebGL 2 instancing here.
+const fallbackRenderers = new WeakSet<THREE.WebGLRenderer>();
+function installRunDraws(renderer: THREE.WebGLRenderer) {
+  if (fallbackRenderers.has(renderer)) return;
+  fallbackRenderers.add(renderer);
+  const direct = renderer.renderBufferDirect.bind(renderer);
+  renderer.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+    const bm = object as unknown as Internals;
+    const inst = instanceCounts.get(bm._multiDrawCounts);
+    // Only the city's indexed view and shadow run lists use this path.
+    // Context restoration can bring back the native extension.
+    if (!inst || !bm._multiDrawCount || !CityBatch.instanced || renderer.extensions.has('WEBGL_multi_draw'))
+      return direct(camera, scene, geometry, material, object, group);
+    const n = bm._multiDrawCount;
+    try {
+      // Let Three set the active program, material, uniforms, textures and
+      // VAO exactly as for its own loop. Supply our draw loop afterwards.
+      bm._multiDrawCount = 0;
+      direct(camera, scene, geometry, material, object, group);
+    } finally {
+      bm._multiDrawCount = n;
+    }
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    const type = geometry.index!.array.BYTES_PER_ELEMENT === 4 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT;
+    const { currentProgram } = renderer.properties.get(material) as {
+      currentProgram: { getUniforms(): { setValue(gl: WebGL2RenderingContext, name: string, value: number): void } };
+    };
+    const uniforms = currentProgram.getUniforms();
+    for (let i = 0; i < n; i++) {
+      const count = bm._multiDrawCounts[i];
+      uniforms.setValue(gl, '_gl_DrawID', i);
+      gl.drawElementsInstanced(gl.TRIANGLES, count, type, bm._multiDrawStarts[i], inst[i]);
+      renderer.info.update(count, gl.TRIANGLES, inst[i]);
+    }
+  };
+}
+
+// Patch per extension object, not per context. A restored context hands
+// Three a fresh, unpatched one (renderer.extensions is rebuilt).
 const patched = new WeakSet<object>();
 const measureDraws = new URLSearchParams(location.search).has('perf');
-function instancedMultiDraw(renderer: THREE.WebGLRenderer): boolean {
-  if (!renderer.extensions.has('WEBGL_multi_draw')) return false;
+function enableRunDraws(renderer: THREE.WebGLRenderer) {
+  if (!renderer.extensions.has('WEBGL_multi_draw')) return installRunDraws(renderer);
   const ext = renderer.extensions.get('WEBGL_multi_draw') as WEBGL_multi_draw;
-  if (patched.has(ext)) return true;
+  if (patched.has(ext)) return;
   patched.add(ext);
   const draw = ext.multiDrawElementsWEBGL.bind(ext);
   ext.multiDrawElementsWEBGL = (mode, counts, countsOffset, type, offsets, offsetsOffset, n) => {
@@ -115,7 +154,6 @@ function instancedMultiDraw(renderer: THREE.WebGLRenderer): boolean {
       renderer.info.render.triangles += extra / 3;
     }
   };
-  return true;
 }
 
 // Scratch for building run lists: the list's instances in order (id, index start, index count), each one's run, and
@@ -454,7 +492,8 @@ export class CityBatch {
 
   // Run lists are rebuilt whole when grouping is switched (A/B).
   private regroup(renderer: THREE.WebGLRenderer) {
-    const grouped = instancedMultiDraw(renderer) && CityBatch.instanced;
+    const grouped = CityBatch.instanced;
+    if (grouped) enableRunDraws(renderer);
     if (grouped === this.grouped) return;
     this.grouped = grouped;
     this.viewStale = true;
