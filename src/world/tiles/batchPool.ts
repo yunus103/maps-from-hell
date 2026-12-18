@@ -140,6 +140,8 @@ export class CityBatch {
   grows = 0;
   private readonly bm: Internals;
   private readonly kitIds = new Map<THREE.BufferGeometry, number>();
+  private kitVertices = 0;
+  private kitIndices = 0;
   private readonly free = new Map<string, number[]>(); // slot size key → bespoke geometry ids without an instance
   private readonly slotKey = new Map<number, string>();
   private readonly rows = new Set<number>(); // matrices texture rows written since the last flush
@@ -170,8 +172,9 @@ export class CityBatch {
 
   // tints: per-instance colours apply (else every instance stays white). round: bespoke geometry into reusable
   // power-of-two slots (streaming); false = exact sizes (one-shot build).
-  constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean, instances = 1024, verts = 4096, indices = 8192) {
-    const mesh = (this.mesh = new THREE.BatchedMesh(instances, verts, indices, material));
+  constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean,
+              private readonly capacity?: { vertices: number; indices: number }) {
+    const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
     this.bm = mesh as unknown as Internals;
     // Every batch has a colours texture: its alpha carries the LOD fade (cityMap.ts fadeShader). It exists from the
     // start because it changes the program (USE_BATCHING_COLOR), so no later tile recompiles the shader.
@@ -535,6 +538,10 @@ export class CityBatch {
     this.slotOf.fill(-1);
     this.main.count = 0;
     this.viewStale = true;
+    // A resize can change byte offsets from 16 to 32 bit. Don't reuse an
+    // old shadow list for SHADOW_VIS_FRAMES, even when the sun is static.
+    this.shadowDirty = true;
+    this.shadowAge = SHADOW_VIS_FRAMES;
     for (let i = 0; i < info.length; i++) if (info[i].active && info[i].visible) this.listAdd(i);
     this.sortedAt.set(Infinity, 0, 0);
   }
@@ -578,6 +585,8 @@ export class CityBatch {
     if (id === undefined) {
       this.fit(geo.attributes.position.count, geo.index!.count);
       this.kitIds.set(geo, (id = this.mesh.addGeometry(geo)));
+      this.kitVertices += geo.attributes.position.count;
+      this.kitIndices += geo.index!.count;
     }
     return id;
   }
@@ -649,14 +658,21 @@ export class CityBatch {
     return this.mesh.instanceCount - this.freeIds.length;
   }
 
-  // Headroom for streaming after the spawn ring is in: what is used now × GROW, once.
+  // Keep streaming headroom for bespoke slots. Where the kit size is
+  // known, those permanent parts only need space for the remaining modules.
   reserve() {
     const m = this.mesh;
     if (m.instanceCount * GROW > m.maxInstanceCount) this.growInstances(Math.ceil(m.instanceCount * GROW));
     const usedV = this.bm._nextVertexStart;
     const usedI = this.bm._nextIndexStart;
-    if (usedV * GROW > usedV + m.unusedVertexCount || usedI * GROW > usedI + m.unusedIndexCount) {
-      m.setGeometrySize(Math.ceil(Math.max(usedV * GROW, usedV + m.unusedVertexCount)), Math.ceil(Math.max(usedI * GROW, usedI + m.unusedIndexCount)));
+    const target = (used: number, kit: number, current: number, all?: number) =>
+      Math.ceil(all === undefined ? Math.max(current, used * GROW) : Math.max(all, kit) + (used - kit) * GROW);
+    const maxV = usedV + m.unusedVertexCount;
+    const maxI = usedI + m.unusedIndexCount;
+    const v = target(usedV, this.kitVertices, maxV, this.capacity?.vertices);
+    const i = target(usedI, this.kitIndices, maxI, this.capacity?.indices);
+    if (v !== maxV || i !== maxI) {
+      m.setGeometrySize(v, i);
       this.grows++;
       this.rebuildMain(); // the index may have switched to 32 bit
     }

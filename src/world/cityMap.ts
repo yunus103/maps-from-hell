@@ -204,10 +204,14 @@ function cutoutOf(tex: THREE.Texture): Cutout {
   const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
   ctx.drawImage(img, 0, 0);
   const { data, width, height } = ctx.getImageData(0, 0, img.width, img.height);
+  // Only one bit of the atlas is needed after startup, even for streamed tiles.
+  const mask = new Uint8Array(Math.ceil(width * height / 8));
+  for (let i = 0; i < width * height; i++) if (data[i * 4 + 3] < 250) mask[i >> 3] |= 1 << (i & 7);
   return (u, v) => {
     const x = Math.min(Math.max(Math.floor(u * width), 0), width - 1);
     const y = Math.min(Math.max(Math.floor(v * height), 0), height - 1);
-    return data[(y * width + x) * 4 + 3] < 250;
+    const pixel = y * width + x;
+    return (mask[pixel >> 3] & (1 << (pixel & 7))) !== 0;
   };
 }
 
@@ -231,33 +235,43 @@ function* splitLeaves(g: THREE.BufferGeometry, cutout: Cutout): Generator<number
     }
     let leaf = cutout(cu, cv);
     for (let k = 0; k < 3 && !leaf; k++) leaf = cutout(cu + (uv.getX(idx[t + k]) - cu) * 0.75, cv + (uv.getY(idx[t + k]) - cv) * 0.75);
-    (leaf ? out.leaf : out.kit).push(idx[t], idx[t + 1], idx[t + 2]);
+    // Almost every mesh is entirely opaque. Only make the second copy of
+    // its indices once a card actually needs separating.
+    if (leaf && !out.leaf.length) for (let j = 0; j < t; j++) out.kit.push(idx[j]);
+    if (leaf || out.leaf.length) (leaf ? out.leaf : out.kit).push(idx[t], idx[t + 1], idx[t + 2]);
   }
   return out;
 }
 
-// BatchedMesh needs every geometry with the same attributes: float position/normal/uv/RGBA colour, indexed.
-function standard(src: THREE.BufferGeometry): THREE.BufferGeometry {
+// Keep the exported UNORM16 RGBA and the original float positions, normals and UVs.
+// The batch copies these buffers. Only a transform needs writable positions/normals.
+function standard(src: THREE.BufferGeometry, transform: THREE.Matrix4): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   const n = src.attributes.position.count;
-  const copy = (name: string, size: number, fill: number) => {
+  const move = !transform.equals(IDENTITY);
+  const copy = (name: string, size: number) => {
     const a = src.getAttribute(name);
-    const out = new Float32Array(n * size).fill(fill);
-    if (a && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.array instanceof Float32Array && a.itemSize === size) out.set(a.array);
-    else if (a) {
+    const color = name === 'color';
+    if (a && !(a as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && a.itemSize === size &&
+        (color ? a.array instanceof Uint16Array && a.normalized : a.array instanceof Float32Array && !a.normalized)) {
+      g.setAttribute(name, move && (name === 'position' || name === 'normal') ? a.clone() : a);
+      return;
+    }
+    const out = new THREE.BufferAttribute(color ? new Uint16Array(n * size).fill(65535) : new Float32Array(n * size), size, color);
+    if (a) {
       for (let i = 0; i < n; i++) {
-        for (let k = 0; k < Math.min(size, a.itemSize); k++) out[i * size + k] = a.getComponent(i, k);
+        for (let k = 0; k < Math.min(size, a.itemSize); k++) out.setComponent(i, k, a.getComponent(i, k));
       }
     }
-    g.setAttribute(name, new THREE.BufferAttribute(out, size));
+    g.setAttribute(name, out);
   };
-  copy('position', 3, 0);
-  copy('normal', 3, 0);
-  copy('uv', 2, 0);
-  copy('color', 4, 1);
+  copy('position', 3);
+  copy('normal', 3);
+  copy('uv', 2);
+  copy('color', 4);
+  g.setIndex(src.index ?? new THREE.BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
   if (!src.attributes.normal) g.computeVertexNormals();
-  g.setIndex(new THREE.BufferAttribute(src.index ? Uint32Array.from(src.index.array) : Uint32Array.from(Array(n).keys()), 1));
-  return g;
+  return move ? g.applyMatrix4(transform) : g;
 }
 
 // Splits a world-space geometry into CHUNK cells by triangle centroid; yields work units between slices.
@@ -297,9 +311,10 @@ function subset(g: THREE.BufferGeometry, list: number[]): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry();
   for (const name of Object.keys(g.attributes)) {
     const a = g.attributes[name] as THREE.BufferAttribute;
-    const arr = new Float32Array(remap.size * a.itemSize);
+    const ArrayType = a.array instanceof Uint16Array ? Uint16Array : Float32Array;
+    const arr = new ArrayType(remap.size * a.itemSize);
     for (const [v, r] of remap) for (let k = 0; k < a.itemSize; k++) arr[r * a.itemSize + k] = a.array[v * a.itemSize + k];
-    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
   }
   out.setIndex(index);
   return out;
@@ -321,7 +336,7 @@ function partsOf(root: THREE.Object3D, cutout: Cutout): Part[] {
 // One mesh's parts in the frame `inv` maps world space into (matrixWorld up to date).
 // Yields work units (≈ inserts) between its steps.
 function* meshParts(mesh: THREE.Mesh, inv: THREE.Matrix4, cutout: Cutout, parts: Part[]): Generator<number, void> {
-  const geo = standard(mesh.geometry).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld));
+  const geo = standard(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld));
   yield geo.index!.count / 3 / BESPOKE_TRIS;
   const name = (mesh.material as THREE.Material).name;
   if (name === 'M_Luleci') {
@@ -355,7 +370,22 @@ type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */;
 // The instances one streamed tile (or the whole monolithic city) inserted: hidden until the tile is live.
 type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number> };
 type Role = 'part' | 'standIn' | 'skip';
-type KitInfo = { names: string[]; module(name: string, building?: number, lot?: Placement): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[] };
+type Capacity = { vertices: number; indices: number };
+type KitInfo = { names: string[]; module(name: string, building?: number, lot?: Placement): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[]; capacity: Partial<Record<Cls, Capacity>> };
+
+// One copy per module in the batch, however many streets use it. The cast
+// kit batch also streams unique meshes. Leaves and non-casters fit separately.
+function indexKit(root: THREE.Object3D, nodes: Map<string, THREE.Object3D>, capacity: KitInfo['capacity']) {
+  root.traverse((node) => {
+    if (node.name && !nodes.has(node.name)) nodes.set(node.name, node);
+    if (!(node instanceof THREE.Mesh)) return;
+    const cls = node.material.name === 'M_Luleci' ? 'plaster' : node.material.name === 'M_kit' ? 'kit' : null;
+    if (!cls) return;
+    const size = capacity[cls] ??= { vertices: 0, indices: 0 };
+    size.vertices += node.geometry.attributes.position.count;
+    size.indices += node.geometry.index?.count ?? node.geometry.attributes.position.count;
+  });
+}
 
 // Batches in draw order. Only buildings (with their dressing), the bespoke city and tree leaves cast sun shadows.
 // Street props and details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they
@@ -430,7 +460,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   const groups = GROUPS.slice();
   if (mats.plaster) groups.push(['plaster', true]);
   const batches = groups.map(([cls, cast]) => {
-    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed);
+    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed, cast ? kit.capacity[cls] : undefined);
     const m = b.mesh;
     m.name = `city-${cls}${cast || cls === 'leaf' ? '' : '-nocast'}`;
     m.castShadow = cast;
@@ -1041,9 +1071,11 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const mats = materials(kitGlb.scene);
   const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
   const modules = new Map<string, Part[]>();
-  const variants = new Map<string, THREE.Object3D>();
+  const nodes = new Map<string, THREE.Object3D>();
+  const capacity: KitInfo['capacity'] = {};
+  indexKit(kitGlb.scene, nodes, capacity);
   if (street) {
-    for (const node of street.scene.children) variants.set(node.name, node);
+    indexKit(street.scene, nodes, capacity);
     street.scene.traverse((o) => {
       const material = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (material?.name !== 'M_Luleci' || mats.plaster) return;
@@ -1059,12 +1091,12 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       if (building === 1781 && (name === 'K_stool' || name === 'K_tea_table')) return [];
       if (building === 2205 && name === 'K_pot_lemon') return [];
     }
-    if (street && building !== undefined) {
+    if (pilot && building !== undefined) {
       // The new steps and doorway occupy the old pavement planters' footprint.
       if (building === 2205 && name === 'K_pot_a') return [];
       if (building === 2204 && name === 'K_pot_lemon') return [];
       const variant = `B${building}_${name}`;
-      if (variants.has(variant)) name = variant;
+      if (nodes.has(variant)) name = variant;
     }
     // Retain the two signature shops on Lüleci Hendek using stock modules.
     // A pilot override above already has these details baked into its mesh.
@@ -1089,7 +1121,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     }
     let parts = modules.get(name);
     if (!parts) {
-      const node = variants.get(name) ?? kitGlb.scene.getObjectByName(name);
+      const node = nodes.get(name);
       if (!node) console.warn(`city: no kit module ${name}`);
       modules.set(name, (parts = node ? partsOf(node, cutout) : []));
     }
@@ -1116,7 +1148,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const placements = function* () {
       for (const t of set.tiles.values()) yield* t.placements;
     };
-    const kit: KitInfo = { names, module, cutout, hasLod, hasMid: midOf(placements(), names, hasLod) };
+    const kit: KitInfo = { names, module, cutout, capacity, hasLod, hasMid: midOf(placements(), names, hasLod) };
     const render = createRender(scene, mats, far.buildings.map((b) => newBuilding(b.c)), kit, true);
     const baseTile = render.tile();
     if (manifest.base) drain(render.bespoke(baseTile, (await loader.loadAsync(tileFileUrl(manifest.base))).scene));
@@ -1241,7 +1273,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const lb = layout.buildings ?? [];
     const hasLod = lb.map((b) => b.lod >= 0);
     const standIns = new Set(lb.map((b) => b.lod));
-    const kit: KitInfo = { names: layout.modules, module, cutout, hasLod, hasMid: midOf(layout.instances, layout.modules, hasLod) };
+    const kit: KitInfo = { names: layout.modules, module, cutout, capacity, hasLod, hasMid: midOf(layout.instances, layout.modules, hasLod) };
     const render = createRender(scene, mats, lb.map((b) => newBuilding(b.c)), kit, false);
     const all = render.tile();
     drain(render.place(all, layout.instances, (_inst, index) => (standIns.has(index) ? 'standIn' : 'part')));
