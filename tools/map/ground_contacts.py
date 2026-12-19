@@ -16,6 +16,7 @@ import sys
 
 import bpy
 from mathutils import Quaternion, Vector
+from mathutils.bvhtree import BVHTree
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,6 +25,7 @@ sys.path.insert(0, str(ROOT/'assets/raw/map/kit'))
 sys.path.insert(0, str(Path(__file__).parent))
 from kit_modules import GROUND_LAYOUT
 from kit_modules2 import LAY2
+from courtyard_gardens import garden_geometry, ihlamurdere_bend
 from quayside import rebuild_quay
 SURFACES = ('city_road', 'city_sidewalk', 'city_land', 'city_courtyards', 'city_stairs',
             'city_piers', 'lm_iskele_head', 'lm_kabatas_iskele_head', 'lm_karakoy_iskele_head',
@@ -36,6 +38,8 @@ RESTING = ('K_stool', 'K_tea_table', 'K_cat_', 'K_crate_', 'K_bucket_flowers',
            'K_trash', 'K_bench', 'K_aframe_', 'K_pot_', 'K_chairs_plastic',
            'K_freezer', 'K_elecbox', 'K_simit_cart', 'K_tup_cart', 'K_planter',
            'K_sacks', 'K_tea_counter', 'K_lamp_street', 'K_tree',
+           'K_scooter_', 'K_kamyonet_', 'K_engine_block', 'K_tyre_stack', 'K_jerrycans',
+           'K_oil_drum', 'K_pallet', 'K_container_', 'K_fence_chain_',
            'K_fisherman', 'K_bait_bucket', 'K_quay_rail')
 UPRIGHT = ('K_tree', 'K_lamp_street', 'K_tea_counter', 'K_simit_cart', 'K_tup_cart',
            'K_elecbox', 'K_freezer', 'K_pot_lemon', 'K_pot_fig', 'K_fisherman', 'K_quay_rail')
@@ -116,16 +120,41 @@ def key(rec):
 # Horizontal clearance for the vessel itself, excluding leaves and shadows.
 POTS = {'K_bucket_flowers': .2, 'K_pot_a': .17, 'K_pot_b': .16,
         'K_pot_teneke_a': .185, 'K_pot_teneke_b': .185, 'K_pot_lemon': .35,
-        'K_pot_fig': .425, 'K_pot_box': .47, 'K_pot_snake': .20}
+        'K_pot_fig': .475, 'K_pot_box': .47, 'K_pot_snake': .20}
 FIXED = {'K_trash': .45, 'K_lamp_street': .17, 'K_scooter': 1., 'K_planter': .87,
          'K_crate': .4, 'K_steps_3': .82, 'K_cat': .23, 'K_tree': .65,
          'K_stool': .19, 'K_simit_cart': .86, 'K_chairs': .74, 'K_aframe': .39}
 
 
-def space_pots(layout, supports, meshes):
+def garden_clear(garden, rec, p, radius, name):
+    """The added planters and thresholds are absent from the source pavement.
+    Test the foot and rim, including both ends of a long metal flower box.
+    """
+    x, y, z = p
+    def clear(x, z):
+        return garden.ray_cast((x, -z, y+1.6), (0, 0, -1), 1.55)[0] is None
+    if not clear(x, z):
+        return False
+    if name == 'K_pot_box':
+        at = dict(rec, p=p)
+        for i in range(-5, 6):
+            for dz in (-.02, .105, .25):
+                a, _, b = offset(at, i*.102, dz)
+                if not clear(a, b):
+                    return False
+        return True
+    for i in range(24):
+        angle = i*math.pi/12
+        for r in (radius+.032, radius*.86, radius*.56):
+            if not clear(x+r*math.cos(angle), z+r*math.sin(angle)):
+                return False
+    return True
+
+
+def space_pots(layout, supports, meshes, garden):
     """Separate overlapping clusters along their own frontage, on pavement only."""
-    fronts, grid = defaultdict(list), defaultdict(list)
-    pots, moves = [], {}
+    fronts, grid, vessels = defaultdict(list), defaultdict(list), defaultdict(list)
+    pots, moves, alignments = [], {}, {}
     cart = None
     for rec in layout['instances']:
         name = layout['modules'][rec['m']]
@@ -136,11 +165,20 @@ def space_pots(layout, supports, meshes):
             if match and rec.get('s', (1, 1, 1))[2] >= .15:
                 width = int(match[1])
                 plan = LAY2.get(name.split('_')[-1], GROUND_LAYOUT)[width]
-                door = next(item[1] for item in plan if item[0] == 'door')
-                fronts[rec['b']].append((rec, width, door))
+                doors = [(item[1], .48) for item in plan if item[0] == 'door']
+                doors += [(item[2]-.51, .41) for item in plan if item[0] == 'shop']
+                fronts[rec['b']].append((rec, width, doors))
+        elif name.startswith('K_shop_w') and name.endswith('_n') and 'b' in rec:
+            # Named destinations use the display and door in kit_modules.shop.
+            width = int(name.split('_')[2][1:])
+            fronts[rec['b']].append((rec, width, [(width-.95, .58)]))
         radius = POTS.get(name)
+        if name.startswith('K_cat_') and 'b' in rec:
+            radius = .28 if name == 'K_cat_loaf' else .19
         if radius and 'b' in rec:
             pots.append((rec, radius))
+            if name in POTS:
+                vessels[rec['b']].append((rec, radius))
         elif not radius:
             radius = next((r for k, r in FIXED.items() if name.startswith(k)), None)
         if radius:
@@ -158,48 +196,132 @@ def space_pots(layout, supports, meshes):
                     moves[key(p)] = target
     for rec, radius in sorted(pots, key=lambda item: -item[1]):
         p, lot = rec['p'], rec['b']
+        name = layout['modules'][rec['m']]
         owners = fronts[lot]
         if not owners:
             continue
-        owner, width, door = min(owners, key=lambda t: abs(local(p, t[0])[1] - .45))
+        owner, width, doors = min(owners, key=lambda t: abs(local(p, t[0])[1] - .45))
         x, out = local(p, owner)
         sx, _, sz = owner.get('s', (1, 1, 1))
-        if not (.1 < x < width and .1 < out*sz < 1.05):
+        blocked = not garden_clear(garden, rec, p, radius, name)
+        if name.startswith('K_cat_') and not blocked:
             continue
+        # Several sloping lots have their entire plant cluster on the
+        # same step. Permit a move onto the adjacent pavement in that case.
+        for other, size in vessels[lot]:
+            if other is rec:
+                continue
+            q = moves.get(key(other), other['p'])
+            if abs(p[1]-q[1]) < .3 and math.hypot(p[0]-q[0], p[2]-q[2]) < size+radius-.025:
+                blocked = True
+                break
+        if not blocked and not (.1 < x < width and .1 < out*sz < 1.05):
+            continue
+        if len(doors) > 1 and abs(x-doors[1][0])*sx < radius+doors[1][1]:
+            blocked = True
         h, _, kind = surface(meshes, p)
-        if kind != 'city_sidewalk' or landing(p, supports.get(lot, ())) > h:
+        if blocked:
+            h = p[1]
+        elif kind != 'city_sidewalk' or landing(p, supports.get(lot, ())) > h:
             continue
         ix, iz = math.floor(p[0]/5), math.floor(p[2]/5)
         near = []
+        def obstacle(q, size):
+            a, b = local(q, owner)
+            near.append((a*sx, b*sz, size+.025))
+
         for i in range(ix-1, ix+2):
             for j in range(iz-1, iz+2):
                 for other, r in grid[i, j]:
                     q = moves.get(key(other), other['p'])
-                    if other is not rec and math.hypot(q[0]-p[0], q[2]-p[2]) < 3.2:
-                        near.append((q[0], q[2], r+radius+.018))
+                    if other is rec or math.hypot(q[0]-p[0], q[2]-p[2]) >= 5:
+                        continue
+                    if layout['modules'][other['m']] == 'K_pot_box':
+                        other_box = dict(other, p=q, r=alignments.get(key(other), other['r']))
+                        for dx in (-.43, -.26, -.087, .087, .26, .43):
+                            obstacle(offset(other_box, dx, .12), .15)
+                    else:
+                        obstacle(q, r)
 
-        def clear(q, u, v):
-            return (v >= radius+.095 and abs(u-door*sx) > .48+radius and
-                    radius+.055 < u < width*sx-radius-.055 and
-                    all(math.hypot(q[0]-a, q[2]-b) >= d for a, b, d in near))
+        def clear(u, v, aligned=False):
+            box = aligned and name == 'K_pot_box'
+            if not (radius+.055 < u < width*sx-radius-.055 and
+                    all(abs(u-d*sx) > half+radius for d, half in doors)):
+                return False
+            if box:
+                # Against a wall the footprint is a rectangle. A circle
+                # both wastes space by the wall and misses the corners.
+                return v >= .1 and all(math.hypot(max(abs(a-u)-.5, 0), max(abs(b-v-.12)-.12, 0)) >= d
+                                        for a, b, d in near)
+            return v >= radius+.095 and all(math.hypot(u-a, v-b) >= d+radius for a, b, d in near)
 
-        if clear(p, x*sx, out*sz):
+        parallel = abs(sum(a*b for a, b in zip(rec['r'], owner['r']))) > .994
+        if not blocked and clear(x*sx, out*sz, aligned=parallel):
             continue
         # Keep the initial position whenever the only alternative would
         # block a doorway, cross a curb, or move to a neighbouring lot.
         choices = []
-        for j in range(-11, 12):
-            for v in (radius+.145, radius+.305, min(.89, radius+.53), .89):
-                u = x*sx + j*.12
-                q = offset(owner, u, v)
-                if clear(q, u, v):
-                    choices.append(((j*.12)**2 + 1.6*(out*sz-v)**2, q))
+        reach = 52 if blocked else 13
+        depths = (radius+.145, radius+.305, min(.89, radius+.53), .89, 1.07, 1.25)
+        if blocked:
+            depths += (1.39, 1.56, 1.73, 1.91, 2.08)
+        if name == 'K_pot_box':
+            # Origin is at the back of the box, 24 cm deep by 1 m long.
+            depths += (.115, .23, .36)
+        # Keep relocated long boxes parallel to the wall rather than
+        # leaving a random short end poking out into the walkway.
+        placed = dict(rec, r=owner['r']) if name == 'K_pot_box' else rec
+        positions = [x*sx + j*.12 for j in range(-reach, reach+1)]
+        # On narrow shop fronts the strip between the two passages may
+        # be only a few centimetres wider than a flower bucket.
+        if len(doors) == 2:
+            (a, left), (b, right) = sorted(doors)
+            positions.append(((a+b)*sx+left-right)/2)
+        for u in positions:
+            for v in depths:
+                if clear(u, v, aligned=True):
+                    choices.append(((u-x*sx)**2 + 1.6*(out*sz-v)**2, offset(owner, u, v)))
         for _, q in sorted(choices):
             y, _, kind = surface(meshes, q)
-            if kind == 'city_sidewalk' and abs(y-h) < .45 and landing(q, supports.get(lot, ())) <= y:
-                moves[key(rec)] = q
-                break
-    return moves
+            if kind != 'city_sidewalk' and not (blocked and kind in ('city_land', 'city_courtyards')):
+                continue
+            if abs(y-h) >= .45 or landing(q, supports.get(lot, ())) > y:
+                continue
+            if not garden_clear(garden, placed, (q[0], y, q[2]), radius, name):
+                continue
+            # Do not solve a crowded entrance by hanging a pot over the curb.
+            base = dict(owner, p=q)
+            if any(surface(meshes, offset(base, dx, radius+.14))[2] == 'city_road'
+                   for dx in (-radius*.5, 0, radius*.5)):
+                continue
+            if name == 'K_pot_fig' and any(abs(surface(meshes, offset(base, dx, dz))[0]-y) > .07
+                                           for dx, dz in ((-.42, 0), (.42, 0), (0, .42), (0, -.42))):
+                continue
+            if placed is not rec:
+                alignments[key(rec)] = placed['r']
+            moves[key(rec)] = q
+            break
+    # Three short shop fronts have no room left in the normal grid. Set
+    # the long boxes by the adjoining windows, clear of the parked scooters,
+    # tree grate and shop doors. Offsets are metres from the front-left.
+    exceptions = {
+        202: ('K_ground_w4_pink_e', {'K_pot_box': [(.535, 1.1)], 'K_pot_fig': [(1.17, .54)]}),
+        1491: ('K_ground_w4_lilac_e', {'K_pot_lemon': [(.07, .485)], 'K_pot_fig': [(1.02, .618)],
+                                      'K_pot_box': [(-1.007, .275), (5.085, .275)]}),
+        1791: ('K_ground_w4_mint_c', {'K_pot_box': [(2.392, .279)],
+                                      'K_pot_fig': [(.74, 1.265), (1.365, .49)]}),
+    }
+    for lot, (facade, plan) in exceptions.items():
+        owner, = [p for p, _, _ in fronts[lot] if layout['modules'][p['m']] == facade]
+        for name, points in plan.items():
+            pieces = [p for p, _ in vessels[lot] if layout['modules'][p['m']] == name]
+            for rec, (x, out) in zip(pieces, points, strict=True):
+                target = offset(owner, x, out)
+                assert surface(meshes, target)[2] != 'city_road', (lot, name)
+                moves[key(rec)] = target
+                if name == 'K_pot_box':
+                    alignments[key(rec)] = owner['r']
+    return moves, alignments
 
 
 def shore_moves(layout, meshes):
@@ -306,25 +428,24 @@ def rail_grade(rec, meshes, end):
     return (start+mid-.5*length*slope)*.5, up
 
 
-def bench_grade(rec, meshes, center, normal):
-    """Fit a plane to the four feet across triangulated changes of grade."""
+def support_grade(rec, meshes, center, normal, left, right, rear=0., front=0.):
+    """Fit the grade at the actual feet, wheels or posts, in local metres."""
     heights = [surface(meshes, offset(rec, u, v))[0]
-               for u in (-.75, .75) for v in (-.28, .25)]
-    if max(abs(h-center) for h in heights) > .32:
+               for u in (left, right) for v in (rear, front)]
+    if max(abs(h-center) for h in heights) > max(.32, .135*(right-left)):
         return center, normal
     a, b, c, d = heights
-    right = (c+d-a-b)/3
-    front = (b+d-a-c)/1.06
-    # Avoid tilting a whole seat over the edge of a step.
-    if math.hypot(right, front) > .26:
+    du = (c+d-a-b)/(2*(right-left))
+    dv = (b+d-a-c)/(2*(front-rear)) if front != rear else 0.
+    if math.hypot(du, dv) > .26:
         return center, normal
     r = rec['r']
     yaw = Quaternion((r[3], 0, r[1], 0)).normalized()
-    y = sum(heights)/4 + .015*front
-    return y, yaw @ Vector((-right, 1, -front)).normalized()
+    y = sum(heights)/4 - .5*((right+left)*du+(front+rear)*dv)
+    return y, yaw @ Vector((-du, 1, -dv)).normalized()
 
 
-def corrections(layout):
+def corrections(layout, garden):
     modules = layout['modules']
     meshes = list(ground_meshes())
     assert set(SURFACES[:4]) <= {a[0] for a in meshes}, 'Open the matching dressed Blender scene'
@@ -333,8 +454,16 @@ def corrections(layout):
         name = modules[rec['m']]
         if 'b' in rec and name in ('K_steps_3', 'K_shop_w8_lokanta', 'K_shop_w6_cayocagi', 'K_shop_w4_tea'):
             supports[rec['b']].append((name, rec))
-    moves = space_pots(layout, supports, meshes)
+    moves, alignments = space_pots(layout, supports, meshes, garden)
     moves.update(shore_moves(layout, meshes))
+    # Park on the flat return of the corner house, clear of the grade break.
+    for rec in layout['instances']:
+        if modules[rec['m']] == 'K_scooter_blue' and rec['p'][::2] == [-36.795, -246.697]:
+            front, = [p for p in layout['instances'] if p.get('b') == 1313
+                      and modules[p['m']] == 'K_ground_corner_w6_lilac']
+            moves[key(rec)] = offset(front, -1.3, -2.2)
+            yaw = Quaternion((0, 1, 0), 2*math.atan2(front['r'][1], front['r'][3])+math.pi/2)
+            alignments[key(rec)] = [0., round(yaw.y, 5), 0., round(yaw.w, 5)]
     changes, stats = {}, Counter()
     for rec in layout['instances']:
         name = modules[rec['m']]
@@ -362,7 +491,17 @@ def corrections(layout):
             stats['missing floor'] += 1
             continue
         if name == 'K_bench' and kind == 'city_land':
-            y, up = bench_grade(dict(rec, p=p), meshes, y, up)
+            y, up = support_grade(dict(rec, p=p), meshes, y, up, -.75, .75, -.28, .25)
+        elif name.startswith('K_scooter_'):
+            parked = dict(rec, p=p, r=alignments.get(key(rec), rec['r']))
+            y, up = support_grade(parked, meshes, y, up, -.62, .62)
+            y += .022  # the parked model's tyre extends 3 cm below its origin
+        elif name.startswith('K_kamyonet_'):
+            y, up = support_grade(rec, meshes, y, up, -1.65, 1.6, -.82, .82)
+        elif name.startswith('K_container_'):
+            y, up = support_grade(rec, meshes, y, up, -3.03, 3.03, -1.22, 1.22)
+        elif name.startswith('K_fence_chain_'):
+            y, up = support_grade(rec, meshes, y, up, 0, 4*rec.get('s', (1, 1, 1))[0])
         step = landing(p, supports.get(rec.get('b'), ()))
         if step > y:
             y, up, kind = step, Vector((0, 1, 0)), 'landing'
@@ -378,9 +517,9 @@ def corrections(layout):
         # A flower box has a 5 cm metal shoe below its origin.
         if name == 'K_pot_box':
             y += .045
-        long_piece = rail or name == 'K_bench'
+        long_piece = rail or name.startswith(('K_bench', 'K_scooter_', 'K_kamyonet_', 'K_container_', 'K_fence_chain_'))
         new_y = round(y, 3) if p != rec['p'] or abs(p[1]-y) > (.004 if long_piece else .018) else p[1]
-        r = rec['r']
+        r = alignments.get(key(rec), rec['r'])
         # Align small pieces on continuous grades, never cant a tree or lamp.
         # Reconstruct from yaw so a second bake cannot accumulate rotations.
         if (not name.startswith(UPRIGHT) and .968 <= up.y < .9996) or (long_piece and .968 <= up.y < .999995):
@@ -390,9 +529,10 @@ def corrections(layout):
             assert abs(math.hypot(*r) - 1) < .00002, (name, p, r)
             if max(abs(a-b) for a, b in zip(r, rec['r'])) < .00002:
                 r = rec['r']
-        if new_y == p[1] and r == rec['r'] and p == rec['p']:
+        final = [p[0], new_y, p[2]]
+        if final == rec['p'] and r == rec['r']:
             continue
-        changes[key(rec)] = ([p[0], new_y, p[2]], r)
+        changes[key(rec)] = (final, r)
         stats['spacing'] += int(p != rec['p'])
         stats[kind] += 1
         stats['height'] += int(new_y != p[1])
@@ -417,9 +557,12 @@ def main(source, dest):
     manifest = json.loads((tiles/'manifest.json').read_bytes())
     assert manifest['modules'] == layout['modules']
     rebuild_quay()
+    ihlamurdere_bend()
+    detail, _ = garden_geometry(layout)
+    garden = BVHTree.FromPolygons(detail.v, detail.f)
     original = [key(p) for p in layout['instances']]
     for _ in range(5):
-        changes = corrections(layout)
+        changes = corrections(layout, garden)
         if not changes:
             break
         apply(layout['instances'], changes)

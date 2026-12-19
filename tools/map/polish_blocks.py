@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT/'assets/raw/map/kit'))
 sys.path.insert(0, str(Path(__file__).parent))
 import export_tiles
 from quayside import rebuild_quay, fishing_pier
-from courtyard_gardens import courtyard_gardens
+from courtyard_gardens import courtyard_gardens, ihlamurdere_bend
 from waterfront_fronts import campus, terminal
 
 DRACO = 'KHR_draco_mesh_compression'
@@ -144,7 +144,7 @@ def export(path, objs):
 
 
 def main(source, dest, tmp):
-    objects = [rebuild_quay(), fishing_pier(), courtyard_gardens(), campus(), terminal()]
+    objects = [rebuild_quay(), fishing_pier(), ihlamurdere_bend(), courtyard_gardens(), campus(), terminal()]
     coll = bpy.data.collections.new('Polished')
     scratch = bpy.data.collections.new('Pieces')
     bpy.context.scene.collection.children.link(scratch)
@@ -160,12 +160,14 @@ def main(source, dest, tmp):
           for n, (o, bm) in cuts.items()}
     groups = {'city': {o.name: o.name for o in objects}}
     for key, parts in sorted(per_tile.items()):
-        groups[key] = {}
         for name, faces in parts:
+            if name == 'city_sidewalk' and key != '-1_-2':
+                continue  # preserve all other compressed pavement exactly
             ob, bm = cuts[name]
             ref = name+'@'+key
             part = export_tiles.piece(ref, ob, ref, bm, faces, len(faces) == len(bm.faces), cn[name], scratch)
-            groups[key][name] = part.name
+            groups.setdefault(key, {})[name] = part.name
+    assert 'city_sidewalk' in groups['-1_-2']
     for _, bm in cuts.values():
         bm.free()
     for ob in objects:

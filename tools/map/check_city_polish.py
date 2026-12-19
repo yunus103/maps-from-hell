@@ -43,7 +43,7 @@ def geometry(path, original):
             assert {'POSITION', 'NORMAL', 'COLOR_0', 'TEXCOORD_0'} <= attrs.keys(), (path, node['name'])
             acc = [doc['accessors'][i] for i in [*attrs.values(), part['indices']]]
             assert len({a['count'] for a in acc[:-1]}) == 1, path
-            if node['name'] in EDITED:
+            if node['name'] in EDITED or (node['name'] == 'city_sidewalk' and path.stem in ('city', '-1_-2')):
                 continue
             compressed = part.get('extensions', {}).get(DRACO)
             ids = [compressed['bufferView']] if compressed else [a['bufferView'] for a in acc]
