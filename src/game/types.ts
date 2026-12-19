@@ -611,6 +611,9 @@ export interface ShiftState {
   cutscene: CutsceneRequest | null; // playing: the shift's clocks are frozen until cutsceneDone()
 }
 
+// Why the trust multiplier moved: a YOLDAŞ decision, the Trust Credit card, or a cancelled order.
+export type MultReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'detour' | 'forgiven' | 'cancel';
+
 export type ShiftEvent =
   | { type: 'phase'; phase: GamePhase }
   | { type: 'target'; place: Place | null; kind: TargetKind | null }
@@ -624,7 +627,7 @@ export type ShiftEvent =
   | { type: 'delivered'; result: DeliveryResult }
   | { type: 'cancelled' }
   | { type: 'packageRuined' }
-  | { type: 'multiplier'; value: number; delta: number }
+  | { type: 'multiplier'; value: number; delta: number; reason: MultReason }
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
   | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate

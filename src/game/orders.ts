@@ -462,6 +462,15 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
   return offers;
 }
 
+// The fare's share of the trust multiplier.
+export const trustBonusFor = (baseFare: number, multiplier: number): number =>
+  Math.round(baseFare * (multiplier - 1) * FARE_TRUST_SHARE);
+
+// What an offer pays at this multiplier on time and undamaged: the board's preview of deliver().
+export function payoutAt(offer: OrderOffer, multiplier: number, mods: ShiftModifiers): { fare: number; tip: number } {
+  return { fare: offer.baseFare + trustBonusFor(offer.baseFare, multiplier), tip: Math.round(offer.tipMax * multiplier * mods.tipMul) };
+}
+
 export function startOrder(offer: OrderOffer): ActiveOrder {
   return { offer, phase: 'toPickup', elapsed: 0, tipNow: offer.tipMax, packageHealth: 100, tipBonus: 0 };
 }
@@ -526,7 +535,7 @@ export function deliver(order: ActiveOrder, multiplier: number, mods: ShiftModif
     stars = Math.min(5, Math.max(1, stars));
   }
   const condShare = COND_TIP_MIN + (1 - COND_TIP_MIN) * (condition / 100);
-  const trustBonus = ruined ? 0 : Math.round(order.offer.baseFare * (multiplier - 1) * FARE_TRUST_SHARE);
+  const trustBonus = ruined ? 0 : trustBonusFor(order.offer.baseFare, multiplier);
   return {
     offer: order.offer,
     stars,
