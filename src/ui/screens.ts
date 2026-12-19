@@ -547,7 +547,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (sum.bestDrift > 0 || driftRecord) {
       row(driftRecord ? tx(S.row_new_best_drift) : tx(S.row_best_drift), pts(driftRecord ? sum.driftScore : sum.bestDrift), driftRecord ? 'record' : 'muted');
     }
-    row(tx(S.row_mult), `×${sum.bestMultiplier.toFixed(1).replace(/\.0$/, '')}`, 'muted');
+    row(tx(S.row_mult), multLabel(sum.bestMultiplier), 'muted');
     row(tx(S.row_trusted), String(sum.trusted), 'muted');
     row(tx(S.row_dodged), String(sum.liesDodged), 'muted');
     row(tx(S.row_followed), String(sum.liesFollowed), 'muted');
