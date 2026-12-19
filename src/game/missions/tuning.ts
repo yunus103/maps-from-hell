@@ -6,7 +6,7 @@ const DEFAULT: DistrictTuning = { deliveryMin: 600, deliveryMax: 1200, minDropof
 
 const BY_MAP: Record<string, DistrictTuning> = {
   old: DEFAULT,
-  besiktas: { deliveryMin: 800, deliveryMax: 1200, minDropoff: 400, longMin: 1000, farePerM: 0.05 },
+  besiktas: { deliveryMin: 800, deliveryMax: 1200, minDropoff: 400, longMin: 1000, farePerM: 0.06 },
 };
 
 export const districtTuning = (): DistrictTuning => BY_MAP[MAP_ID] ?? DEFAULT;
