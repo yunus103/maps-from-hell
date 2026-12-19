@@ -46,7 +46,9 @@ const mmss = (sec: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 const pct = (n: number) => `${n}%`;
-const multLabel = (m: number) => `×${m.toFixed(1).replace(/\.0$/, '')}`;
+// Two decimals at most: the multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
+export const multLabel = (m: number) => `×${Math.round(m * 100) / 100}`;
+const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100) / 100}`;
 const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
 
 // ---------- HUD ----------
@@ -129,6 +131,14 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   tag(moneyChip, S.lbl_cash);
   pic(ICON + 'cash.svg', '💵', 'chip-ico', moneyChip);
   const moneyText = el('span', 'chip-val num', moneyChip);
+  // Trust multiplier: on screen for the whole shift, one bar segment per quarter step up to the cap.
+  const trustChip = el('div', 'chip chip-trust', status);
+  tag(trustChip, S.lbl_mult);
+  pic(ICON + 'multiplier.svg', '🔥', 'chip-ico', trustChip);
+  const trustText = el('span', 'chip-val num', trustChip);
+  const trustBar = el('div', 'bar trust-bar', trustChip);
+  const trustFill = el('div', 'bar-fill', trustBar);
+  let trustMax = 0;
   const ratingChip = el('div', 'chip chip-rating', status);
   tag(ratingChip, S.lbl_rating);
   const stars = el('div', 'stars', ratingChip);
@@ -161,10 +171,6 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   const tipText = el('span', 'cell-val num', tipBox);
   const tipBar = el('div', 'bar bar-thin', tipBox);
   const tipFill = el('div', 'bar-fill', tipBar);
-  const multBox = el('div', 'order-cell order-mult', order);
-  tag(multBox, S.lbl_mult);
-  pic(ICON + 'multiplier.svg', '🔥', 'cell-ico', multBox);
-  const multText = el('span', 'cell-val num', multBox);
   const pkgBox = el('div', 'order-cell order-pkg', order);
   const pkgTag = el('span', 'tag', pkgBox);
   let pkgLabel: L10n = S.lbl_fragile;
@@ -346,6 +352,13 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   function updateStatus(s: ShiftState) {
     setText(clockText, s.clockText);
     setNum(moneyText, Math.round(s.money), money);
+    setNum(trustText, s.multiplier, multLabel);
+    setFrac(trustFill, (s.multiplier - 1) / (s.mods.multMax - 1));
+    if (trustMax !== s.mods.multMax) {
+      trustMax = s.mods.multMax;
+      trustBar.style.setProperty('--steps', String(Math.round((trustMax - 1) * 4)));
+    }
+    setClass(trustChip, 'hot', s.multiplier >= 3);
     setText(ratingText, s.rating.toFixed(1));
     for (let i = 0; i < 5; i++) {
       const state = s.rating >= i + 0.75 ? 'full' : s.rating >= i + 0.25 ? 'half' : 'empty';
@@ -389,8 +402,6 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     setNum(tipText, Math.round(Math.max(0, o.tipNow * s.multiplier * s.mods.tipMul + o.tipBonus)), money);
     setFrac(tipFill, offer.tipMax > 0 ? o.tipNow / offer.tipMax : 0);
     setClass(tipBox, 'danger', r > 1.5);
-    setNum(multText, s.multiplier, multLabel);
-    setClass(multBox, 'hot', s.multiplier >= 3);
     if (offer.package === 'fragile' || offer.package === 'heavy' || offer.package === 'passenger') {
       setFrac(pkgFill, o.packageHealth / 100);
       setClass(pkgBox, 'danger', o.packageHealth < PKG_DANGER[offer.package]);
@@ -619,7 +630,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
 
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const mult = prevMult > 1 ? ` (×${prevMult.toFixed(1).replace(/\.0$/, '')})` : '';
+    const mult = prevMult > 1 ? ` (${multLabel(prevMult)})` : '';
     const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`];
     if (Math.round(r.trustBonus) > 0) lines.push(`${tx(S.res_trust_bonus)} +${money(r.trustBonus)}`);
     if (r.offer.package === 'fragile') {
@@ -813,13 +824,18 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
         slam(tx(S.stamp_smashed), 'bad', { sub: item ? tx(item.name) : tx(S.toast_ruined), icon: item?.icon, priority: 2, cause: 'order' });
         break;
       }
-      case 'multiplier':
+      case 'multiplier': {
+        if (cur?.phase === 'ftue') break; // the tutorial hides the status chips and teaches lies its own way
+        const step = tx(S.toast_trust_step, { s: `${stepLabel(e.delta)} → ${multLabel(e.value)}` });
         if (e.delta > 0) {
-          pulse(multBox, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 450);
-          if (Number.isInteger(e.value) && e.value >= 2) toast(`×${e.value}!`, { icon: 'multiplier.svg', kind: 'good', priority: 0 });
-        } else if (e.delta < 0) {
+          pulse(trustChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 450);
+          const whole = Math.floor(e.value) > Math.floor(e.value - e.delta);
+          const why = tx(e.reason === 'dodge' ? S.trust_why_dodge : S.trust_why_truth);
+          if (whole) toast(tx(S.toast_trust_whole, { m: multLabel(e.value) }), { sub: why, icon: 'multiplier.svg', kind: 'good' });
+          else toast(step, { sub: why, icon: 'multiplier.svg', kind: 'good', priority: 0 });
+        } else {
           pulse(
-            multBox,
+            trustChip,
             [
               { transform: 'translateX(0)', filter: 'grayscale(1)' },
               { transform: 'translateX(-6px)', filter: 'grayscale(1)' },
@@ -829,9 +845,16 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
             ],
             700,
           );
-          toast(tx(S.toast_mult_lost), { kind: 'bad' });
+          // A cancel says it on its own banner; a trust broken at ×1 is still named, so the lesson lands.
+          if (e.reason === 'lie' || e.reason === 'ignored') {
+            const sub = tx(e.delta < 0 ? S.toast_mult_lost : S.toast_mult_stays);
+            toast(tx(e.reason === 'lie' ? S.trust_lost_lie : S.trust_lost_ignored), { sub, kind: 'bad' });
+          } else if (e.reason === 'detour' || e.reason === 'forgiven') {
+            toast(tx(e.reason === 'detour' ? S.trust_lost_detour : S.trust_lost_forgiven), { sub: step, kind: 'bad' });
+          }
         }
         break;
+      }
       case 'money':
         if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });
         else if (e.reason === 'ad') toast(tx(S.toast_ad, { n: Math.round(e.amount) }), { kind: 'info', priority: 0 });

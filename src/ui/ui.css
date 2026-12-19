@@ -89,7 +89,7 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 
 /* ================================ HUD layout ================================
    Every HUD part is absolutely placed off the --inset-* edges. Bands (root em, desktop / touch tablet):
-   top-left status (inset-t … +11.2em) → drift meter below it · top-centre order strip (… +5.1em) → dest pointer
+   top-left status (inset-t … +14.2em) → drift meter below it · top-centre order strip (… +5.1em) → dest pointer
    (+5.6 … +8.7em) → hint / synergy / clip offer (+9em) · top-right corner (2.6em or 44 px) → minimap below it ·
    right-middle YOLDAŞ phone with the passenger card on its left · bottom: radio left, subtitles centre, speed right.
    Touch keeps the bottom corners for the thumb clusters (touch.css, --tb): radio rises above the steering pad,
@@ -111,6 +111,16 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 .chip-money .chip-val { color: var(--green); }
 .chip-rating { grid-column: 1 / -1; }
 .chip-health { grid-column: 1 / -1; }
+/* trust multiplier: full width under clock + cash, a bar segment per quarter step (--steps, set by the HUD) */
+.chip-trust { grid-column: 1 / -1; }
+.chip-trust .chip-val { color: var(--orange-lo); min-width: 2.8em; }
+.chip-trust.hot { background: #ffd9a8; }
+.trust-bar { --steps: 12; background: color-mix(in oklab, var(--ink) 22%, var(--cream)); }
+.trust-bar .bar-fill { background: var(--orange); }
+.trust-bar::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--steps) - 0.14em), var(--ink) 0 calc(100% / var(--steps)));
+}
 .chip-health.warn, .chip-rating.warn { animation: warn 0.9s steps(2) infinite; }
 @keyframes warn { 50% { background: #f1c4b4; } }
 .stars { display: flex; gap: 0.1em; }
@@ -154,8 +164,6 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 .order-tip { flex-wrap: nowrap; }
 .order-tip.danger .cell-val { color: var(--red); animation: blink 0.6s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
-.order-mult { background: var(--ink); color: var(--cream); }
-.order-mult.hot { background: var(--orange); color: var(--ink); }
 .order-pkg { display: none; }
 .order-pkg.show { display: flex; }
 .order-pkg .cell-ico { display: none; }
@@ -861,7 +869,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
 /* ================ phone landscape HUD (max-height 500px; the root size is always the 10 px floor here) ================
    Checked at 852×393 with the iPhone notch (insets l/r 59, t 12, b 21; --tb ≈ 71 px) and 915×412 Android:
-   left   status 2×2 (y 12…77) · minimap 96 px (y 84…180), drift meter on its right · radio above the steering pad
+   left   status 2 + trust + 2 (y 12…105) · minimap 96 px (y 112…208), drift meter on its right · radio above the steering pad
           (y ≥ 246) · steering pad (y ≈ 301…372)
    centre order strip (y 20…57) · dest pointer (y 59…84) · toasts above the centre · speed and two-line subtitles
           between the clusters (≈ 388 px wide)
@@ -1021,7 +1029,6 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   background: var(--ink); color: var(--cream);
   font-size: max(9px, 0.62em); font-weight: 900; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
 }
-.hud .order-mult .tag { background: var(--cream); color: var(--ink); border: 0.12em solid var(--ink); }
 .chip-pct { font-size: max(10px, 1em); font-weight: 900; min-width: 2.6em; text-align: right; }
 .chip-health.warn .chip-pct { color: var(--red); }
 

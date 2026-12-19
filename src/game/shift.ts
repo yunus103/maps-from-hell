@@ -248,7 +248,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function setMultiplier(value: number, reason: MultReason) {
     const delta = value - state.multiplier;
-    if (delta === 0) return;
+    if (delta === 0 && reason !== 'lie' && reason !== 'ignored') return; // a broken trust is still named at ×1
     state.multiplier = value;
     bestMultiplier = Math.max(bestMultiplier, value);
     emit({ type: 'multiplier', value, delta, reason });
