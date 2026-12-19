@@ -94,3 +94,57 @@ The GLB grew from 10,012,256 to 13,703,380 bytes. Unique triangles fell from 936
 Fixed Chrome views with no pedestrians or traffic, arithmetic means of per-view medians, before the final doorway pot cleanup. At 1360 × 765 on high, 12 views averaged 1,360,397 → 1,272,534 triangles with 81 → 84 draw calls. At 844 × 390 CSS pixels on simulated low, 1055 × 487 render buffer, six views averaged 790,439 → 706,430 triangles with 59 → 60 calls. Road closures, streaming and shadow updates can vary. Kemankeş initially showed +15.7% triangles. Isolating that camera with the same final JS and changing only the GLB gave 1,283,746 → 1,234,129 across three samples per kit.
 
 The comparison includes two additional storefront close-ups. A separate driving smoke check with ambient traffic and pedestrians enabled covered about 18 m from the new spawn. These checks do not establish device frame rates, memory headroom or thermal behaviour. Inspect remaining slope contacts and far LOD transitions during longer drives.
+
+## Map quality pass · 19 December 2026
+
+The comparison starts at `0068f0c` on `codex/istanbul-city-kit`. The playable assets and runtime for this pass end at `97db1c1` on `codex/istanbul-polish`. Keep the original dressed scene, kit libraries and texture sources with the project. Some raw inputs are local and stay outside Git.
+
+### Map and kit
+
+- Reworked the street-facing elevations of the Fındıklı campus and three Galataport pavilions. Rebuilt the timber fishing pier and Karaköy quay edge. The public exports retain the independent stadium repair.
+- Replaced exposed block walls with 658 planted sections, trimmed them around 185 entrances and hid 8,252 buried faces. Added 140 stair flights with room on sloping pavements and rebuilt the folded pavement at the Ihlamurdere corner.
+- Reworked the simit stand, tea tables, planters and cable joints. Spaced the pots around doorways and fitted the street furniture, parked props, fishing gear and moorings. Of 56,224 placements, 4,979 changed position or rotation. A second pass changed zero placements. The 118 pieces of deep courtyard greenery and one elevated planter are intentionally exempt from snapping.
+- Ground checks against the decoded visual surfaces found all 1,480 bench feet, 192 angler positions and 630 parked scooter tyre samples within 5 cm of support. Quay posts straddling a seam were checked across the foot. This is a sampled check. It does not prove every point of every mesh touches the pavement.
+- All 133 cells match the single-file layout, including the far placements. The road graph, anchors and exported collision files match the baseline. Runtime prop colliders can follow their new placement. The decorative stairs and mouldings have no separate physics shapes. No player vehicles, UI or game rules changed during this pass.
+
+### Rebuild from the matching city export
+
+Use Blender 5.2 from the project root. Start from a complete copy of the pre-pass `public/map` at `C:/baseline/map`, including the stadium patch. The dressed scene, active layout and kit must match this city revision. Use a fresh staging folder. Both Blender patch scripts only emit changed files. Overlay them onto a separate copy of the **complete** baseline directory. Keep the original files until validation finishes.
+
+~~~powershell
+blender -b assets/raw/map/kit/kit.blend --python-exit-code 1 -P tools/map/city_kit.py -- C:/staging/kit.glb --editable
+blender -b assets/raw/map/besiktas/besiktas_dressed.blend --python-exit-code 1 -P tools/map/polish_blocks.py -- C:/staging/geo --source C:/baseline/map/besiktas
+blender -b assets/raw/map/besiktas/besiktas_dressed.blend --python-exit-code 1 -P tools/map/ground_contacts.py -- C:/staging/poses --source C:/baseline/map/besiktas
+Copy-Item -LiteralPath C:/baseline/map/besiktas -Destination C:/staging/merged -Recurse
+Copy-Item -Path C:/staging/geo/* -Destination C:/staging/merged -Recurse -Force
+Copy-Item -Path C:/staging/poses/* -Destination C:/staging/merged -Recurse -Force
+python -B tools/map/check_city_kit.py C:/staging/kit.glb --baseline C:/baseline/map/kit.glb
+python -B tools/map/check_city_polish.py --folder C:/staging/merged --baseline C:/baseline/map/besiktas
+~~~
+
+After reviewing and installing the validated kit and merged city, run `node tools/map/check_city_batches.mjs` and `npm run build`. Recheck the bend's source face indices, individual lot exceptions and source scene names before applying to a newly generated city.
+
+### Rendering and measurements
+
+City batches preserve normalized 16-bit colours, share immutable geometry, reserve capacity from the kit and cull thin pieces using tighter bounds. Late tiles refresh stationary draw lists and nearby static shadows. A destination ring stays resident until its replacement is ready. Delaying three destination GLBs by 4.2 seconds each produced 12 requests on the baseline and 3 on the final build.
+
+Fixed Chrome views used 12 identical cameras per profile, traffic and pedestrians off, after streaming settled. The values below average the per-camera median WebGL submissions. The profiler now counts rendered frames and grouped draws correctly. Earlier frame counts included skipped animation callbacks, so FPS and GPU time averages across that change are not comparable.
+
+| Measurement | 0068f0c | 97db1c1 |
+| --- | ---: | ---: |
+| Allocated city batch attributes and indices | 183.2 MiB | 139.3 MiB |
+| High, 1360 × 765, submitted triangles | 1,817,886 | 1,720,125 |
+| Low, 844 × 390 CSS, 1055 × 487 buffer, submitted triangles | 1,180,503 | 1,106,944 |
+| High / low draw calls with multi-draw | 83.2 / 59.6 | 83.2 / 59.4 |
+| Kit triangles across 881 modules | 700,558 | 695,007 |
+| Streamed city triangles across all tiles | 804,344 | 845,129 |
+
+In an isolated paired run with `WEBGL_multi_draw` masked, WebGL 2 instancing reduced mobile-profile calls from 3,351.6 to 871.3 with the same assets. The final build averaged 871.9 calls on that path. The city buffer figure excludes textures and other game memory. Visual tile GLBs grew by 861,344 bytes across the entire map. The kit grew by 16,188 bytes and the separately loaded monolithic alternative by 469,280 bytes. The streamed game loads tiles by area.
+
+### Final smoke checks
+
+The production build passed all three map checks above. Chrome loaded both the streamed and single-file maps. The visual check used 29 fixed free-camera shots and 12 driving views per profile, including day and night. The route profiler now follows connected roads and starts from the destination elevation.
+
+With traffic and pedestrians enabled, the two low-profile routes (Beşiktaş and Karaköy) and the dense high-profile route covered about 6 km at a scripted 24 m/s. Across 14,689 rendered frames, the black-frame check detected zero incidents, WebGL reported no errors and all three routes settled without pending tiles. There were 23 frame intervals over 50 ms. Other browser checks ran alongside part of the drive. Use physical devices to assess repeatable frame pacing, memory pressure and heat before mobile release.
+
+The existing Vite chunk size warning remains. The optional `audio/sfx/kadin_surucu.mp3` clip is absent in both builds. The NPC voice fallback remains active.
