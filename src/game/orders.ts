@@ -12,7 +12,7 @@ import { districtTuning } from './missions/tuning';
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
 // streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
 export const EXPECTED_SPEED = 7; // m/s
-const EXPECTED_SLACK = 25; // s
+const EXPECTED_SLACK = 30; // s
 const JUNCTION_TIME = 0.8; // s per junction passed
 const UTURN_COST = 25; // m-equivalent of turning around mid-street
 const MIN_TIME = 45; // s

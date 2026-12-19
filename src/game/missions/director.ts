@@ -11,10 +11,10 @@ import * as stories from './stories';
 import { readText } from '../../storage';
 import { jobLines, jobMods, jobRule, jobWaypoints, lockedCard, vehicleJobOffer, type Waypoint } from './vehicleJobs';
 
-// Twists: about one or two per shift.
+// Twists: about one per (9-minute) shift.
 const TWIST_CHANCE = 0.3;
-const TWIST_MAX = 2;
-const TWIST_FORCE_AFTER = 4; // orders started without a twist before one is forced
+const TWIST_MAX = 1;
+const TWIST_FORCE_AFTER = 3; // orders started without a twist before one is forced
 const NEIGHBOUR_MAX = 150; // m (straight line) from the customer's door to a neighbour's
 const NEIGHBOUR_SLACK = 10; // s added to the budget for walking it next door
 const EKMEK_MAX_EXTRA = 300; // m: the bread stop may lengthen the pickup → door route by this much

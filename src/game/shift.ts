@@ -19,7 +19,7 @@ import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef } from './missions/contract';
 
-const SHIFT_SECONDS = 780;
+const SHIFT_SECONDS = 540;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
 const START_HOUR = 9;
 const SHIFT_HOURS = 10;
