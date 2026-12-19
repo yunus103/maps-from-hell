@@ -3,14 +3,15 @@ import type {
 } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
-import { el, money, pic } from './hud';
+import { el, money, multLabel, pic } from './hud';
 import { buildSettingsPanel } from './settingsPanel';
 import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { career, rookieTimeMul, isFound } from '../game/progression';
+import { career, careerShifts, rookieTimeMul, isFound } from '../game/progression';
+import { payoutAt } from '../game/orders';
 import { replacedBy } from '../game/updates';
 import { synergiesWith } from '../game/synergies';
 import { isSeen, markSeen } from '../game/cardSeen';
@@ -248,7 +249,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   // ---------- order board ----------
-  function offerCard(parent: HTMLElement, o: OrderOffer, i: number) {
+  function offerCard(parent: HTMLElement, o: OrderOffer, i: number, s: ShiftState) {
     const card = el('button', 'ticket', parent);
     card.type = 'button';
     card.style.setProperty('--i', String(i));
@@ -318,15 +319,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     st(S.route, `${(o.routeLength / 1000).toFixed(1)} km`);
     st(S.eta, mmss(o.expectedTime));
 
-    const pay = el('div', 'ticket-pay', card);
+    // Paid at the current trust multiplier, so the board shows what trusting YOLDAŞ is worth.
+    const boosted = s.multiplier > 1;
+    const p = payoutAt(o, s.multiplier, s.mods);
+    const pay = el('div', boosted ? 'ticket-pay boosted' : 'ticket-pay', card);
     const f = el('div', 'pay-cell', pay);
     el('span', 'stat-label', f, tx(S.fare));
-    el('span', 'pay-val num', f, money(o.baseFare));
+    el('span', 'pay-val num', f, money(p.fare));
+    if (boosted) el('span', 'pay-mult num', pay, multLabel(s.multiplier));
     const t = el('div', 'pay-cell pay-tip', pay);
     el('span', 'stat-label', t, tx(S.max_tip));
     const tv = el('span', 'pay-val num', t);
     pic(ICON + 'coin.svg', '', 'pay-ico', tv);
-    el('span', '', tv, `+${money(o.tipMax)}`);
+    el('span', '', tv, `+${money(p.tip)}`);
   }
 
   function buildBoard(s: ShiftState) {
@@ -342,8 +347,17 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('span', '', meta, s.clockText);
     el('span', '', meta, money(s.money));
     el('span', '', meta, `★ ${s.rating.toFixed(1)}`);
+    el('span', 'meta-trust', meta, tx(S.meta_trust, { m: multLabel(s.multiplier) }));
     const row = el('div', 'tickets', sc);
-    s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i));
+    s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i, s));
+    // The one plain explanation of the trust multiplier: first real shift, until the first delivery.
+    if (careerShifts() === 0 && s.daily === null && s.deliveries === 0) {
+      const tip = el('div', 'trust-tip', sc);
+      pic(ICON + 'multiplier.svg', '🔥', 'trust-tip-ico', tip);
+      const body = el('div', 'trust-tip-body', tip);
+      el('strong', '', body, tx(S.lbl_mult));
+      el('span', '', body, tx(S.trust_tip_body));
+    }
     const lk = s.locked;
     if (lk) {
       // A teaser strip under the tickets, not a fourth card: not clickable, no key.

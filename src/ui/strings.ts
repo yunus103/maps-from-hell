@@ -93,6 +93,11 @@ export const S = {
   trust_lost_ignored: { en: 'You ignored the truth!', tr: 'Doğruyu dinlemedin!' },
   trust_lost_detour: { en: 'Skipped the detour', tr: 'Sapmayı atladın' },
   trust_lost_forgiven: { en: 'Trust Credit kicked in', tr: 'Güven Kredisi devrede' },
+  meta_trust: { en: 'Trust {m}', tr: 'Güven {m}' },
+  trust_tip_body: {
+    en: 'YOLDAŞ lies sometimes. Follow her when she tells the truth, ignore her when she lies: every right call is +0.25 (up to ×4). Your tip grows with it and the fare gets a bonus. Fall for a lie or ignore the truth and it drops to ×1.',
+    tr: "YOLDAŞ bazen yalan söyler. Doğruyu söylerken dinle, yalan söylerken dinleme: her doğru karar +0.25 (en fazla ×4). Bahşişin çarpanla katlanır, ücretine de prim gelir. Yalanı yersen ya da doğruyu dinlemezsen ×1'e düşer.",
+  },
   toast_report: { en: 'Fake road discovered! +₺{n}', tr: 'Sahte yol keşfedildi! +₺{n}' },
   toast_ad: { en: 'Ad income +₺{n}', tr: 'Reklam geliri +₺{n}' },
   toast_hit: { en: 'Damage −{n}', tr: 'Hasar −{n}' },

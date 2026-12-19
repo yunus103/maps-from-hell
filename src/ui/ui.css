@@ -606,6 +606,20 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 .pay-tip { align-items: flex-end; }
 .pay-val { display: inline-flex; align-items: center; gap: 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; }
 .pay-tip .pay-val { color: var(--green); }
+.ticket-pay.boosted .pay-val { color: var(--orange-lo); }
+.pay-mult {
+  align-self: center; padding: 0.15em 0.5em; border-radius: 0.6em;
+  background: var(--orange); color: var(--ink); border: 0.12em solid var(--ink); font-weight: 900;
+}
+.head-meta .meta-trust { color: var(--orange-lo); }
+.trust-tip {
+  display: flex; align-items: center; gap: 0.8em; max-width: min(44em, 100%); padding: 0.6em 1em;
+  background: var(--cream); border: var(--line); border-radius: 0.9em; box-shadow: var(--drop); color: var(--ink);
+}
+.trust-tip-ico { width: 2.2em; height: 2.2em; flex: none; }
+.trust-tip-ico.fb { width: auto; height: auto; font-size: 1.8em; }
+.trust-tip-body { display: flex; flex-direction: column; gap: 0.15em; font-size: 0.95em; line-height: 1.3; }
+.trust-tip-body strong { color: var(--orange-lo); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85em; }
 .pay-ico { width: 1em; height: 1em; }
 
 /* ---- YOLDAŞ update: card flip ---- */
