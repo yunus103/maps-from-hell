@@ -93,16 +93,25 @@ def liners(specs, material):
     for spec in specs:
         x, y, z = spec["hub"]
         r, side = spec["r"], spec["sx"]
-        lip = {"van": .055, "taxi": .062, "esuv": .047}.get(vid, -.015)
+        lip = {"van": .055, "esuv": .047}.get(vid, -.015)
+        extension = .37 if vid == "taxi" else .28
         for i in range(33):
-            a = -.28 + (math.pi + .56) * i / 32
+            a = -extension + (math.pi + 2*extension) * i / 32
             outer = spec["xo"] + lip - .032 * math.cos(a)**4
-            inner, rim = (.985 if vid == "taxi" else 1.01), 1.085
+            inner, rim = 1.01, 1.085
             if vid == "sedan":
                 outer = .917 if y < 0 else .909 + .021 * math.cos(a)**2
                 if y < 0:
                     outer -= .044 * min(1, max(0, (.18-math.sin(a))/.36))
                 inner, rim = .985, 1.063
+            elif vid == "taxi":
+                # The bottom of the original yellow arch wraps behind the tyre.
+                outer = (.969 if y < 0 else .974) - .010 * math.cos(a)**6
+                outer -= .07 * max(0, (-math.sin(a) - .23) / .14)
+                inner, rim = .958, 1.073
+            elif vid == "muscle":
+                outer = (1.008 if y < 0 else 1.054) - .067 * math.cos(a)**4
+                inner, rim = .982, 1.061
             for depth, radius in [(spec["xi"]-.07, 1.17), (spec["xi"]-.07, 1.01),
                                   (outer, inner), (outer, rim), (outer-.09, 1.14)]:
                 verts.append((side * depth, y + radius * r * math.cos(a), z + radius * r * math.sin(a)))
@@ -128,7 +137,7 @@ def liners(specs, material):
     return ob
 
 
-def sedan_mesh(body, specs, img):
+def hd_meshes(body, specs, img, rubber):
     """Read the unwelded HD tuples. The wheel cut uses the same pivots as the game."""
     data = Path(kit.SRC).read_bytes()
     size, = struct.unpack_from("<I", data, 12)
@@ -148,11 +157,6 @@ def sedan_mesh(body, specs, img):
     uv = read(attrs["TEXCOORD_0"], 2)
     faces = read(primitive["indices"], 1, "<u4").reshape(-1, 3)
     assert np.allclose(pos.min(0) + pos.max(0), [0, pos[:, 1].max(), 0], atol=.001)
-    for spec in specs:
-        _, y, z = spec["hub"]
-        radial = np.hypot(pos[:, 1]-z, pos[:, 2]+y)
-        cut = (pos[:, 0]*spec["sx"] > spec["xi"]-.09) & (radial < spec["r"]+.01)
-        faces = faces[~cut[faces].all(axis=1)]
     # Source paint is yellow. Preserve contrast against black trim during
     # simplification even where both share a continuous UV island.
     w, h = img.size
@@ -162,40 +166,102 @@ def sedan_mesh(body, specs, img):
     def srgb(c):
         return np.where(c <= .0031308, 12.92*c, 1.055*np.maximum(c, 0)**(1/2.4)-.055)
     tone = np.maximum(srgb(red)-srgb(blue), 0).astype(np.float32)
+    attributes = np.column_stack((normal, uv, tone))
+
+    # Keep the original motorcycle tyres and hub textures. For cars only
+    # the pivot is reused, with a separate, fully closed wheel on each axle.
+    wheels = []
+    bike = kit.C["two_wheels"]
+    for spec in specs:
+        _, y, z = spec["hub"]
+        radial = np.hypot(pos[:, 1]-z, pos[:, 2]+y)
+        inside = (np.abs(pos[:, 0]) < spec["xo"] if bike else
+                  pos[:, 0]*spec["sx"] > spec["xi"]-.09)
+        radius = spec["r"]+.01
+        if vid == "taxi":
+            radius = spec["r"] * 1.037
+        if bike:
+            # Keep the fixed front fork, mudguard and casing off the spinning
+            # mesh. The narrow tyre passes close to the inside of the fork.
+            inside &= (tone < .17) & (radial < spec["r"] + .003)
+            if y < 0:
+                fork = (pos[:, 1] > z+.035) & (np.abs(pos[:, 2]+y+.42*(pos[:, 1]-z)) < .043)
+                inside &= ~(fork & (np.abs(pos[:, 0]) > .066))
+        cut = (inside & (radial < radius))[faces].all(axis=1)
+        if vid == "taxi":
+            # Place the irregular boundary behind the lip. Removing whole
+            # crossing faces here would leave notches in the bumper.
+            edge = np.unique(faces[~cut & (radial[faces] < radius).any(axis=1)])
+            edge = edge[inside[edge] & (radial[edge] < radius) & (radial[edge] > .8*spec["r"])]
+            centre = np.array([z, -y])
+            pos[edge, 1:] = centre + (pos[edge, 1:] - centre) * (radius/radial[edge, None])
+        assert cut.any(), spec["name"]
+        ob = bpy.data.objects.new(spec["name"], bpy.data.meshes.new(spec["name"]))
+        bpy.context.scene.collection.objects.link(ob)
+        ob.location = spec["hub"]
+        if bike:
+            hd_part(ob, pos, attributes, faces[cut], 5500, spec["r"])
+        else:
+            wheel(ob, spec, rubber)
+        wheels.append(ob)
+        faces = faces[~cut]
+    hd_part(body, pos, attributes, faces, 46000 if bike else 54000)
+    return wheels
+
+
+def hd_part(obj, pos, attributes, faces, target, tyre_radius=None):
+    normal, uv = attributes[:, :3], attributes[:, 3:5]
     with TemporaryDirectory() as tmp:
         stream, result = Path(tmp)/"source.bin", Path(tmp)/"triangles.bin"
         with stream.open("wb") as file:
             pos.tofile(file)
-            np.column_stack((normal, uv, tone)).tofile(file)
+            attributes.tofile(file)
             faces.tofile(file)
-        subprocess.run(["node", str(Path(__file__).with_name("simplify_sedan.mjs")),
-                        str(stream), str(result), str(len(pos)), "54000"], check=True)
+        subprocess.run(["node", str(Path(__file__).with_name("simplify_vehicle.mjs")),
+                        str(stream), str(result), str(len(pos)), str(target), vid, obj.name], check=True)
         faces = np.fromfile(result, "<u4").reshape(-1, 3)
-    assert 50000 <= len(faces) <= 54000, len(faces)
+    assert target*.95 <= len(faces) <= target, len(faces)
     indices, remap = np.unique(faces.ravel(), return_inverse=True)
     # glTF +Y up to Blender +Z up. UV origin changes once, with no reprojection.
     def z_up(a):
         v = a[indices][:, [0, 2, 1]]
         v[:, 1] *= -1
         return v
-    me = bpy.data.meshes.new("sedan_hd")
-    me.from_pydata(z_up(pos).tolist(), [], remap.reshape(-1, 3).tolist())
-    me.polygons.foreach_set("use_smooth", np.ones(len(faces), dtype=bool))
+    me = bpy.data.meshes.new(vid + "_" + obj.name + "_hd")
+    local = z_up(pos) - np.array(obj.location, dtype=np.float32)
+    triangles = remap.reshape(-1, 3)
+    normals = z_up(normal)
     texcoords = uv[faces.ravel()]
+    if tyre_radius:
+        # The scooter tyre and fixed mudguard share a strip of faces. Back
+        # the cut from inside with a double-sided annulus, leaving spokes
+        # open. Sample rubber from the underside on the existing atlas.
+        count = 48
+        angle = np.arange(count) * math.tau / count
+        strip = np.column_stack((np.zeros(count), np.cos(angle), np.sin(angle)))
+        i = np.arange(count) + len(local)
+        j = np.roll(i, -1)
+        extra = np.vstack((np.column_stack((i, i+count, j)), np.column_stack((j, i+count, j+count))))
+        rubber_uv = uv[indices[local[:, 2].argmin()]]
+        local = np.vstack((local, strip*.68*tyre_radius, strip*.95*tyre_radius))
+        normals = np.vstack((normals, np.tile([1., 0., 0.], (count*2, 1))))
+        triangles = np.vstack((triangles, extra))
+        texcoords = np.vstack((texcoords, np.tile(rubber_uv, (extra.size, 1))))
+    me.from_pydata(local.tolist(), [], triangles.tolist())
+    me.polygons.foreach_set("use_smooth", np.ones(len(triangles), dtype=bool))
     texcoords[:, 1] = 1-texcoords[:, 1]
     me.uv_layers.new(name="UVMap").data.foreach_set("uv", texcoords.ravel())
     me.update()
-    me.normals_split_custom_set_from_vertices(z_up(normal).tolist())
-    body.data = me
+    me.normals_split_custom_set_from_vertices(normals.tolist())
+    obj.data = me
+    kit.white_colors(obj)
 
 
 def surface(img, samples):
     # Neutralise only the yellow studio paint. Reserve alpha for the colour mask.
     # RGB remains opaque even on glass and tyres. A nonzero floor avoids transparent
     # pixel optimisation in encoders. The shader reverses this bias.
-    sedan = vid == "sedan"
-    if not sedan:
-        img.scale(2048, 2048)
+    assert tuple(img.size) == (4096, 4096), tuple(img.size)
     px = kit.pixels(img)
     h, s, v = kit.hsv(px)
     hs, ss, vs = kit.hsv(samples)
@@ -208,7 +274,7 @@ def surface(img, samples):
     grey = np.minimum(1, (px @ lum) * gain)
     neutral = np.clip(mask * 3, 0, 1)[..., None]
     rgb = px * (1 - neutral) + grey[..., None] * neutral
-    packed = bpy.data.images.new("coat_sedan" if sedan else "coat_v4", *img.size, alpha=True)
+    packed = bpy.data.images.new("coat_sedan" if vid == "sedan" else "coat_hd", *img.size, alpha=True)
     packed.alpha_mode = "CHANNEL_PACKED"
     packed.pixels.foreach_set(np.dstack((rgb, .125 + .875 * mask)).astype(np.float32).ravel())
     packed.pack()
@@ -243,6 +309,24 @@ def taxi_sign(body):
     sign, = [o for o in bpy.context.selected_objects if o != body]
     sign.name = sign.data.name = "roof_sign"
     return sign
+
+
+def fit_rider(rider):
+    # The donor was posed for the scripted bike. Flatten two pointed folds
+    # in the trousers and seat the hips and rest the soles on the footboard.
+    world = rider.matrix_world
+    local = world.inverted()
+    for v in rider.data.vertices:
+        p = world @ v.co
+        if .81 < p.z < 1.01 and abs(p.x) > .1 and p.y < .08:
+            p.z -= .98 * max(0, p.z - .88) * min(1, (.08 - p.y) / .11)
+        boot = min(1, max(0, (.78 - p.z) / .23))
+        p.z -= .056 * boot
+        p.y -= .018 * boot
+        hip = min(1, max(0, (p.y + .02) / .16))
+        p.z -= .036 * hip * max(0, 1 - abs(p.z - .87) / .23)
+        v.co = local @ p
+    rider.data.update()
 
 
 def save_editable(path):
@@ -282,25 +366,11 @@ def main():
     body = kit.import_body()
     img = kit.base_image(body)
     specs = kit.find_wheels(body)
-    wheels = kit.split_wheels(body, specs, replace_rims=True)
     bike = kit.C["two_wheels"]
     rubber = bpy.data.materials.new("wheel")
     rubber.diffuse_color = (1, 1, 1, 1)
     rubber.roughness = .58
-    for obj in [body] + wheels:
-        if obj != body and not bike:
-            wheel(obj, specs[wheels.index(obj)], rubber)
-            continue
-        if vid == "sedan":
-            sedan_mesh(body, specs, img)
-            kit.white_colors(body)
-            continue
-        ref = obj.copy()
-        ref.data = obj.data.copy()
-        bpy.context.scene.collection.objects.link(ref)
-        kit.decimate(obj, (35000 if bike else 53000) if obj == body else 2500)
-        kit.keep_normals(obj, ref)
-        kit.white_colors(obj)
+    wheels = hd_meshes(body, specs, img, rubber)
     samples = kit.face_samples(body.data, kit.pixels(img))
     paint = surface(img, samples)
     for obj in [body] + (wheels if bike else []):
@@ -309,15 +379,19 @@ def main():
     # Replacing wheel data does not immediately refresh matrix_world.
     bpy.context.view_layer.update()
     zmin = min((o.matrix_world @ v.co).z for o in wheels for v in o.data.vertices)
-    if vid == "sedan":
-        assert abs(zmin) < .001, zmin
-        # Keep the original rack datum. Vertex density changes the roof median.
-        kit.C["roof_y"] = .38839859
+    assert abs(zmin) < .002, zmin
+    # Keep the original rack datum. Vertex density changes the roof median.
+    kit.C["roof_y"] = {"sedan": .38839859, "esuv": .3556, "muscle": .1955}.get(vid, kit.C["roof_y"])
+    # Dark trim along the boot lid confuses the automatic rear glass estimate.
+    if vid in ("taxi", "muscle"):
+        kit.C["rear"] = [0, 1.38 if vid == "taxi" else 1.244]
     for obj in [body] + wheels:
         obj.location.z -= zmin
     bpy.context.view_layer.update()
     sockets = kit.sockets(body, samples)
     extras = kit.donors(sockets)
+    if bike:
+        fit_rider(next(o for o in extras if o.name == "rider"))
     if not bike:
         extras.append(liners(specs, rubber))
     if vid == "taxi":
@@ -330,8 +404,7 @@ def main():
         if obj.type == "MESH":
             obj.data.validate()
     path = out / (vid + ".glb")
-    settings = dict(quality=95, uv_bits=16, position_bits=16) if vid == "sedan" else {}
-    kit.export([body] + wheels + sockets + extras, str(path), **settings)
+    kit.export([body] + wheels + sockets + extras, str(path), quality=95, uv_bits=16, position_bits=16)
     # Linking alpha is how Blender includes the fourth channel in the WebP.
     # It's data, not coverage. Keep raw viewers and shadow passes opaque.
     data = path.read_bytes()

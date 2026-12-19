@@ -290,12 +290,12 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
     if (m.name === 'glass') splitTwoSided(o, glassPair(m));
     else o.material = m;
   });
-  // The paint texture holds panel colour and a mask on v4, neutral brightness on older assets.
+  // The paint texture holds panel colour and a mask on HD and v4 assets.
   // Recompile on model changes so the correct shader is used in the garage and on the road.
   if (model.paint.map !== paintMap) {
     model.paint.map = paintMap;
-    // The sedan already has reflections baked into the glass and trim.
-    model.paint.clearcoat = coatKey(paintMap) === 'mfh-sedan-hd' ? 0 : .25;
+    // The HD models already have reflections baked into the glass and trim.
+    model.paint.clearcoat = coatKey(paintMap) === 'mfh-coat-hd' ? 0 : .25;
     model.paint.needsUpdate = true;
   }
   model.leans = !root.getObjectByName('wheel_FR');

@@ -71,6 +71,10 @@ export function createLoad(model: CarModel): Load {
 
   function setLoad(kind: PackageKind | null) {
     heavy = kind === 'heavy';
+    // Leave the taxi's light box visible in front of the rocking crate.
+    const taxi = model.file === 'taxi.glb';
+    pivot.position.z = taxi ? -0.18 : 0;
+    crate.scale.z = taxi ? 0.8 : 1;
     setAttachment(model, 'load', 'roof', heavy ? pivot : null);
     if (!heavy) roll = rollV = pitch = pitchV = 0;
   }
