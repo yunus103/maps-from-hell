@@ -657,7 +657,7 @@ export interface Shift {
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   honk(): void; // horn pressed (driving): korna twist / neighbours
-  cutsceneDone(): void; // view finished or skipped the playing cutscene
+  cutsceneDone(req?: CutsceneRequest): void; // view finished or skipped the playing cutscene (req: which one)
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }
 

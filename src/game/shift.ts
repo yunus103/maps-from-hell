@@ -17,7 +17,7 @@ import { cityById, type CityId } from './cities';
 import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
-import type { CutsceneDef } from './missions/contract';
+import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 
 const SHIFT_SECONDS = 780;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
@@ -65,7 +65,7 @@ const PED_PENALTY_COOLDOWN = 2; // s
 const PED_LINE_CHANCE = 0.5;
 const DRIFT_CASH_PER_1000 = 2; // ₺ per 1000 banked drift points, × mods.driftCashMul
 const REPAIR_EVENT_EVERY = 1; // s: mechanic spending is reported at most once per second
-const CUTSCENE_TIMEOUT = 12; // s: resume on our own if the view never calls cutsceneDone()
+const CUTSCENE_TIMEOUT = 30; // s: resume on our own if the view never calls cutsceneDone() (the view caps a scene at ~22 s)
 
 const FTUE_KEY = 'mfh.ftue.v1';
 const BEST_KEY = 'mfh.best';
@@ -298,8 +298,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     return true;
   }
 
-  function cutsceneDone() {
-    if (!state.cutscene) return;
+  // `req`: the scene that ended. A stale one (replaced by a newer scene) must not end the newer one.
+  function cutsceneDone(req?: CutsceneRequest) {
+    if (!state.cutscene || (req && req !== state.cutscene)) return;
     const then = cutsceneResume;
     state.cutscene = null;
     cutsceneResume = null;
@@ -756,8 +757,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const order = startOrder({ ...offer, twist: missions.rollTwist(offer, rnd) });
     activate(order);
     if (offer.mission) syncMods();
-    missions.onAccept(offer);
-    playCutscene(() => missions.acceptScene(order.offer), order.offer, () => {});
+    // The accept lines (re_regular, a job's phone call) come after an accept scene, not cut by it.
+    const accepted = () => missions.onAccept(offer);
+    if (!playCutscene(() => missions.acceptScene(order.offer), order.offer, accepted)) accepted();
   }
 
   function pickUpdate(index: number) {

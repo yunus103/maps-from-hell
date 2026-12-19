@@ -739,10 +739,10 @@ function updateGame(dt: number, impact: number) {
         if (e.kind === 'dropoff' && e.place) lastDropoff = e.place;
         break;
       case 'cutscene':
-        cutscene.play(e.req, () => shift.cutsceneDone());
+        cutscene.play(e.req, () => shift.cutsceneDone(e.req));
         break;
       case 'door':
-        doorFigure.show(e.moment, lastDropoff, sample);
+        if (!cutscene.active()) doorFigure.show(e.moment, lastDropoff, sample);
         break;
       case 'doorClear':
         doorFigure.hide();

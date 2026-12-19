@@ -4,7 +4,7 @@ import { createPedCrowd, pickLook, type PedPose } from '../world/pedRig';
 import type { Archetype } from '../world/pedCast';
 import { anchorById, anchorsNear } from '../world/tiles/anchors';
 import type { Vec3 } from '../world/tiles/anchorTypes';
-import type { CutsceneRequest } from '../game/missions/contract';
+import type { CutsceneBeat, CutsceneRequest } from '../game/missions/contract';
 import { devScenes } from '../game/missions/stories';
 import type { L10n, Voice } from '../game/types';
 import type { VoiceHold } from '../game/voice';
@@ -25,10 +25,10 @@ const LEAD_IN = 0.15; // s of the settled shot before the first beat
 const BEAT_GAP = 0.35; // s between one beat's last word and the next beat
 const END_HOLD = 0.7; // s on the shot after the last beat, its subtitle still up
 const MIN_SECONDS = 6; // safety cap floor (scene.maxSeconds raises it)
-// Safety cap ceiling: shift.ts CUTSCENE_TIMEOUT (12 s) resumes the shift on its own, and with it the voice's lines.
-const MAX_SECONDS = 11.5;
-const READ_RATE = 14; // chars/s: estimate of a beat's length (safety cap; a beat that never got the voice)
-const BEAT_PAD = 1.2; // s
+// Safety cap ceiling, below shift.ts CUTSCENE_TIMEOUT (30 s), which resumes the shift on its own.
+const MAX_SECONDS = 22;
+const READ_RATE = 14; // chars/s: estimate of a beat without a voice clip (subtitle or speech synthesis)
+const BEAT_PAD = 1.2; // s per beat: clip load and the voice's own gaps
 const UNSTARTED = 3; // s: a beat the voice never started runs on the clock alone after this
 const SKIP_GRACE = 0.6; // s: the key or tap that triggered the scene (or a thumb on the gas) must not skip it
 // A slow push-in over the held shot, so a 10 s line is not a still frame.
@@ -274,10 +274,11 @@ export function createCutscenePlayer(
 
   const ease = (x: number) => x * x * (3 - 2 * x);
 
-  // Safety cap: the beats read at READ_RATE, plus the way in, the gaps and the end hold.
+  // Safety cap: each beat's clip length (READ_RATE without a clip), plus the way in, the gaps and the end hold.
   function capFor(r: CutsceneRequest): number {
     const beats = r.scene.beats;
-    const read = beats.reduce((s, b) => s + tx(b.line).length / READ_RATE + BEAT_PAD, 0);
+    const beatLen = (b: CutsceneBeat) => voice.beatSeconds(b.line, { speaker: speakerFor(b.speaker, b.label) }) ?? tx(b.line).length / READ_RATE;
+    const read = beats.reduce((s, b) => s + beatLen(b) + BEAT_PAD, 0);
     const est = DIP_OUT + DIP_IN + LEAD_IN + read + Math.max(beats.length - 1, 0) * BEAT_GAP + END_HOLD;
     return Math.min(MAX_SECONDS, Math.max(r.scene.maxSeconds ?? MIN_SECONDS, est));
   }
