@@ -2,6 +2,8 @@
 import math
 import json
 import struct
+import subprocess
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import sys
 import bpy
@@ -91,12 +93,18 @@ def liners(specs, material):
     for spec in specs:
         x, y, z = spec["hub"]
         r, side = spec["r"], spec["sx"]
-        lip = {"sedan": .042, "van": .055, "taxi": .062, "esuv": .047}.get(vid, -.015)
+        lip = {"van": .055, "taxi": .062, "esuv": .047}.get(vid, -.015)
         for i in range(33):
             a = -.28 + (math.pi + .56) * i / 32
             outer = spec["xo"] + lip - .032 * math.cos(a)**4
+            inner, rim = (.985 if vid == "taxi" else 1.01), 1.085
+            if vid == "sedan":
+                outer = .917 if y < 0 else .909 + .021 * math.cos(a)**2
+                if y < 0:
+                    outer -= .044 * min(1, max(0, (.18-math.sin(a))/.36))
+                inner, rim = .985, 1.063
             for depth, radius in [(spec["xi"]-.07, 1.17), (spec["xi"]-.07, 1.01),
-                                  (outer, .985 if vid == "taxi" else 1.01), (outer, 1.085), (outer-.09, 1.14)]:
+                                  (outer, inner), (outer, rim), (outer-.09, 1.14)]:
                 verts.append((side * depth, y + radius * r * math.cos(a), z + radius * r * math.sin(a)))
             if i:
                 for j in range(len(verts)-5, len(verts)-1):
@@ -120,11 +128,74 @@ def liners(specs, material):
     return ob
 
 
+def sedan_mesh(body, specs, img):
+    """Read the unwelded HD tuples. The wheel cut uses the same pivots as the game."""
+    data = Path(kit.SRC).read_bytes()
+    size, = struct.unpack_from("<I", data, 12)
+    doc = json.loads(data[20:20+size])
+    primitive, = doc["meshes"][0]["primitives"]
+    def read(index, width, dtype="<f4"):
+        acc = doc["accessors"][index]
+        view = doc["bufferViews"][acc["bufferView"]]
+        assert acc["componentType"] == (5126 if dtype == "<f4" else 5125)
+        assert view.get("byteStride", 4*width) == 4*width
+        offset = 28+size+view.get("byteOffset", 0)+acc.get("byteOffset", 0)
+        return np.frombuffer(data, dtype, acc["count"]*width, offset).reshape(-1, width)
+
+    attrs = primitive["attributes"]
+    pos = read(attrs["POSITION"], 3) * kit.C["length"]
+    normal = read(attrs["NORMAL"], 3)
+    uv = read(attrs["TEXCOORD_0"], 2)
+    faces = read(primitive["indices"], 1, "<u4").reshape(-1, 3)
+    assert np.allclose(pos.min(0) + pos.max(0), [0, pos[:, 1].max(), 0], atol=.001)
+    for spec in specs:
+        _, y, z = spec["hub"]
+        radial = np.hypot(pos[:, 1]-z, pos[:, 2]+y)
+        cut = (pos[:, 0]*spec["sx"] > spec["xi"]-.09) & (radial < spec["r"]+.01)
+        faces = faces[~cut[faces].all(axis=1)]
+    # Source paint is yellow. Preserve contrast against black trim during
+    # simplification even where both share a continuous UV island.
+    w, h = img.size
+    cols = np.clip((uv[:, 0]*w).astype(np.int32), 0, w-1)
+    rows = np.clip((uv[:, 1]*h).astype(np.int32), 0, h-1)
+    red, blue = kit.pixels(img)[h-1-rows, cols][:, (0, 2)].T
+    def srgb(c):
+        return np.where(c <= .0031308, 12.92*c, 1.055*np.maximum(c, 0)**(1/2.4)-.055)
+    tone = np.maximum(srgb(red)-srgb(blue), 0).astype(np.float32)
+    with TemporaryDirectory() as tmp:
+        stream, result = Path(tmp)/"source.bin", Path(tmp)/"triangles.bin"
+        with stream.open("wb") as file:
+            pos.tofile(file)
+            np.column_stack((normal, uv, tone)).tofile(file)
+            faces.tofile(file)
+        subprocess.run(["node", str(Path(__file__).with_name("simplify_sedan.mjs")),
+                        str(stream), str(result), str(len(pos)), "54000"], check=True)
+        faces = np.fromfile(result, "<u4").reshape(-1, 3)
+    assert 50000 <= len(faces) <= 54000, len(faces)
+    indices, remap = np.unique(faces.ravel(), return_inverse=True)
+    # glTF +Y up to Blender +Z up. UV origin changes once, with no reprojection.
+    def z_up(a):
+        v = a[indices][:, [0, 2, 1]]
+        v[:, 1] *= -1
+        return v
+    me = bpy.data.meshes.new("sedan_hd")
+    me.from_pydata(z_up(pos).tolist(), [], remap.reshape(-1, 3).tolist())
+    me.polygons.foreach_set("use_smooth", np.ones(len(faces), dtype=bool))
+    texcoords = uv[faces.ravel()]
+    texcoords[:, 1] = 1-texcoords[:, 1]
+    me.uv_layers.new(name="UVMap").data.foreach_set("uv", texcoords.ravel())
+    me.update()
+    me.normals_split_custom_set_from_vertices(z_up(normal).tolist())
+    body.data = me
+
+
 def surface(img, samples):
     # Neutralise only the yellow studio paint. Reserve alpha for the colour mask.
     # RGB remains opaque even on glass and tyres. A nonzero floor avoids transparent
     # pixel optimisation in encoders. The shader reverses this bias.
-    img.scale(2048, 2048)
+    sedan = vid == "sedan"
+    if not sedan:
+        img.scale(2048, 2048)
     px = kit.pixels(img)
     h, s, v = kit.hsv(px)
     hs, ss, vs = kit.hsv(samples)
@@ -137,7 +208,7 @@ def surface(img, samples):
     grey = np.minimum(1, (px @ lum) * gain)
     neutral = np.clip(mask * 3, 0, 1)[..., None]
     rgb = px * (1 - neutral) + grey[..., None] * neutral
-    packed = bpy.data.images.new("coat_v4", 2048, 2048, alpha=True)
+    packed = bpy.data.images.new("coat_sedan" if sedan else "coat_v4", *img.size, alpha=True)
     packed.alpha_mode = "CHANNEL_PACKED"
     packed.pixels.foreach_set(np.dstack((rgb, .125 + .875 * mask)).astype(np.float32).ravel())
     packed.pack()
@@ -220,6 +291,10 @@ def main():
         if obj != body and not bike:
             wheel(obj, specs[wheels.index(obj)], rubber)
             continue
+        if vid == "sedan":
+            sedan_mesh(body, specs, img)
+            kit.white_colors(body)
+            continue
         ref = obj.copy()
         ref.data = obj.data.copy()
         bpy.context.scene.collection.objects.link(ref)
@@ -231,7 +306,13 @@ def main():
     for obj in [body] + (wheels if bike else []):
         obj.data.materials.clear()
         obj.data.materials.append(paint)
+    # Replacing wheel data does not immediately refresh matrix_world.
+    bpy.context.view_layer.update()
     zmin = min((o.matrix_world @ v.co).z for o in wheels for v in o.data.vertices)
+    if vid == "sedan":
+        assert abs(zmin) < .001, zmin
+        # Keep the original rack datum. Vertex density changes the roof median.
+        kit.C["roof_y"] = .38839859
     for obj in [body] + wheels:
         obj.location.z -= zmin
     bpy.context.view_layer.update()
@@ -249,7 +330,8 @@ def main():
         if obj.type == "MESH":
             obj.data.validate()
     path = out / (vid + ".glb")
-    kit.export([body] + wheels + sockets + extras, str(path))
+    settings = dict(quality=95, uv_bits=16, position_bits=16) if vid == "sedan" else {}
+    kit.export([body] + wheels + sockets + extras, str(path), **settings)
     # Linking alpha is how Blender includes the fourth channel in the WebP.
     # It's data, not coverage. Keep raw viewers and shadow passes opaque.
     data = path.read_bytes()

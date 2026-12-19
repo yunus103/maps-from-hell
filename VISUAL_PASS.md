@@ -4,7 +4,7 @@ Based on 6b5a1f7. Reference image is assets/raw/lookdev/style_bible.webp. The sh
 
 ## Rebuilding
 
-Use Blender 5.2 in background mode from the repository root. The raw kit, its original external textures, the HD Tripo files and the sedan and rider donors must be available locally. They are not all tracked by Git. Use a staging directory outside public.
+Use Blender 5.2 in background mode from the repository root. The raw kit, its original external textures, the HD Tripo files and the sedan and rider donors must be available locally. They are not all tracked by Git. Use a staging directory outside public. For the sedan, install the project dev dependencies with `npm ci` and make sure Blender can run `node` from PATH.
 
 ~~~powershell
 $blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
@@ -19,7 +19,13 @@ foreach ($id in 'sedan','taxi','hatch','esuv','minivan','van','muscle','moto') {
 
 The kit pass regenerates its palette in temporary storage, rebuilds four modules, shades recesses and plinths in vertex colours and checks the complete shipping node list. Run it after a regular map export if that export overwrote public/map/kit.glb. Do not feed a previously shaded kit back as the Blender source.
 
-The car pass starts from each remake/*/*_h35_hd.glb. The 2K coat_v4 map uses RGB for albedo and alpha for paint coverage, with a 0.125 floor. The GLB is opaque. The game and viewer share src/coat.ts. The editable .blend includes a stock colour preview graph. Use the script for production export so that the packed mask survives. Cars have revolved wheels and fixed liners. The motorcycle retains its original wheel geometry after simplification. Window tint and rear lights are approximations based on texture and local position. Inspect dark paints, window edges and the taxi stripe close up before release.
+The car pass starts from each remake/*/*_h35_hd.glb. Both the 2K coat_v4 map and the sedan's 4K coat_sedan use RGB for albedo and alpha for paint coverage, with a 0.125 floor. The GLB is opaque. The game and viewer share src/coat.ts. The editable .blend includes a stock colour preview graph. Use the script for production export so that the packed mask survives. Cars have revolved wheels and fixed liners. The motorcycle retains its original wheel geometry after simplification. Window tint and rear lights are approximations based on texture and local position. Inspect dark paints, window edges and the taxi stripe close up before release.
+
+### Sedan pilot
+
+The sedan uses the original Tripo positions, normals and UVs as a set. After cutting out the tyres, `tools/vehicles/simplify_sedan.mjs` reduces the floor first, then the broad panels, then the whole body. The protection regions in metres and yellow paint contrast are specific to this source. Draco uses 16 bits for positions and UVs. The shader retains the reflections in the source glass and avoids a second clearcoat highlight. Check the windscreen wipers and trim at close range against the original before attributing irregularities to export.
+
+The pilot has 54,000 body triangles and 63,920 total with all accessories in the file, up from 62,919 total. The WebP quality setting is 95. The GLB grew from 972,112 to 2,494,360 bytes. With a full mip chain an RGBA8 texture grows from about 21.3 to 85.3 MiB. Measure on physical phones before extending this texture size to other vehicles.
 
 After reviewing the staged GLBs, update public/map/kit.glb and public/models/vehicles as appropriate. Run python -B tools/vehicles/check_street_cars.py and npm run build. Use ?viewer to inspect all eight models, then test the shop, rear sticker, mirror charm and roof fit in the garage.
 

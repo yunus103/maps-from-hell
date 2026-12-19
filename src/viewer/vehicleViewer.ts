@@ -1,7 +1,7 @@
 // Dev-only vehicle inspection page (?viewer): orbit any vehicle GLB in a neutral studio, compare all eight in a row,
 // drop a .glb on the page to inspect a candidate. Never part of the game; main.ts stops booting when it loads.
 import * as THREE from 'three';
-import { hasCoatMask, shadeCoat } from '../coat';
+import { coatKey, shadeCoat } from '../coat';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -106,7 +106,10 @@ function gameMaterial(m: THREE.Material, entry: Entry): THREE.Material {
   if (m.name === 'glass') Object.assign(out, { transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide });
   else out.metalness = 0;
   if (m.name === 'paint' && entry.paint) out.color.set(entry.paint);
-  if (hasCoatMask(out.map)) out.onBeforeCompile = shadeCoat;
+  if (m.name === 'paint') {
+    out.customProgramCacheKey = () => coatKey(out.map);
+    out.onBeforeCompile = shader => shadeCoat(shader, out.map);
+  }
   return out;
 }
 

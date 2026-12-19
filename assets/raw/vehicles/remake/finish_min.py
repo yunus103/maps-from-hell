@@ -437,16 +437,17 @@ def donors(sock):
 
 
 # ---------------------------------------------------------------- export, renders
-def export(objs, path):
+def export(objs, path, *, quality=80, position_bits=14, uv_bits=12):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=path, export_format="GLB", use_selection=True, export_yup=True, export_apply=True,
-        export_texcoords=True, export_normals=True, export_image_format="WEBP", export_image_quality=80,
+        export_texcoords=True, export_normals=True, export_image_format="WEBP", export_image_quality=quality,
         export_vertex_color="ACTIVE", export_cameras=False, export_lights=False, export_extras=False,
         export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
-        export_draco_position_quantization=14, export_draco_normal_quantization=10, export_draco_texcoord_quantization=12,
+        export_draco_position_quantization=position_bits, export_draco_normal_quantization=10,
+        export_draco_texcoord_quantization=uv_bits,
         export_draco_color_quantization=8,
     )
 

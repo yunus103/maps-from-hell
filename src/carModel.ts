@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { activeVehicle } from './game/vehicles';
-import { hasCoatMask, shadeCoat } from './coat';
+import { coatKey, shadeCoat } from './coat';
 import { splitTwoSided, twoSidedPair } from './twoSided';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
@@ -45,7 +45,7 @@ export type CarModel = {
   group: THREE.Group; // car.ts drives its transform (and its scale, for placeholder vehicles)
   body: THREE.Group; // everything visual; tilted for the moto's lean
   wheels: { pivot: THREE.Group; spin: THREE.Object3D }[];
-  paint: THREE.MeshStandardMaterial;
+  paint: THREE.MeshPhysicalMaterial;
   livery: Livery;
   root: THREE.Object3D | null; // the GLB clone or the code-built fallback
   file: string | null; // GLB under models/vehicles/ that `root` came from; null = code-built fallback
@@ -223,9 +223,9 @@ export function createCarModel(): CarModel {
   // The baked vertex colour (AO × height gradient) only shades the paint halfway: at full strength it stacked on
   // the scene's own shading and N8AO, and light paints read dull and dark in the chase view.
   paint.name = 'paint';
-  paint.customProgramCacheKey = () => hasCoatMask(paint.map) ? 'mfh-coat-v4' : 'mfh-paint';
+  paint.customProgramCacheKey = () => coatKey(paint.map);
   paint.onBeforeCompile = (sh) => {
-    if (hasCoatMask(paint.map)) shadeCoat(sh);
+    shadeCoat(sh, paint.map);
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, ${PAINT_SHADING.toFixed(2)});`);
   };
   const wheels = WHEEL_LAYOUT.map(() => {
@@ -294,6 +294,8 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
   // Recompile on model changes so the correct shader is used in the garage and on the road.
   if (model.paint.map !== paintMap) {
     model.paint.map = paintMap;
+    // The sedan already has reflections baked into the glass and trim.
+    model.paint.clearcoat = coatKey(paintMap) === 'mfh-sedan-hd' ? 0 : .25;
     model.paint.needsUpdate = true;
   }
   model.leans = !root.getObjectByName('wheel_FR');
