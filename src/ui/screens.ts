@@ -278,7 +278,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (m?.kind === 'regular') {
       const b = el('span', 'badge badge-regular', badges);
       if (o.customerPortrait) pic(`ui/customers/${o.customerPortrait}_happy.png`, '🙂', 'badge-ico badge-face', b);
-      el('span', '', b, `${m.visit + 1}/3`);
+      el('span', '', b, m.visit < 3 ? `${m.visit + 1}/3` : '♥');
     } else if (m?.kind === 'special') el('span', 'badge badge-special', badges, `★ ${tx(MS.special)}`);
     else if (m?.kind === 'vehicle') {
       const job = jobById(m.job);

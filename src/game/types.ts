@@ -660,7 +660,7 @@ export interface Shift {
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   honk(): void; // horn pressed (driving): korna twist / neighbours
-  cutsceneDone(): void; // view finished or skipped the playing cutscene
+  cutsceneDone(req?: CutsceneRequest): void; // view finished or skipped the playing cutscene (req: which one)
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }
 
@@ -733,6 +733,7 @@ export interface City {
   reset(x: number, z: number): void; // respawn moving agents at least ~40 m from (x, z)
   drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
   honk(x: number, z: number, heading: number): void; // the player's horn: pedestrians react
+  setKeepOut(spots: readonly { x: number; z: number; r: number }[]): void; // no pedestrians drawn here (cutscene stage)
 }
 
 // ---------- Drift scoring (game/drift.ts) ----------
