@@ -30,6 +30,7 @@ const MIN_SECONDS = 6; // safety cap floor (scene.maxSeconds raises it)
 const MAX_SECONDS = 22;
 const READ_RATE = 14; // chars/s: estimate of a beat without a voice clip (subtitle or speech synthesis)
 const BEAT_PAD = 1.2; // s per beat: clip load and the voice's own gaps
+const MIN_BEAT_SHARE = 0.5; // of the read-rate estimate: a beat lasts at least this long
 const UNSTARTED = 3; // s: a beat the voice never started runs on the clock alone after this
 const SKIP_GRACE = 0.6; // s: the key or tap that triggered the scene (or a thumb on the gas) must not skip it
 // A slow push-in over the held shot, so a 10 s line is not a still frame.
@@ -44,16 +45,21 @@ const actClip = (act: string | undefined): Clip => (act && (CLIPS as readonly st
 const BASKET_DROP = 2.5; // s from the balcony rail to the sidewalk
 const CAR_TOP = 1.5; // m above the car's origin: the middle of the roof and its box
 const CAR_CLEAR = 1.3; // m a sight line keeps from that point
+const BALCONY_MAX = 7; // m above the door (first or second floor): higher balconies get the voice from above, no figure
 const BALCONY_STAND = 0.5; // m out from the facade: where the figure stands on a balcony module
 const BALCONY_RAIL = 1.1; // m out from the facade: the basket's rope
 const BALCONY_STREET = 2.2; // m out from the basket's rope: where the other figures watch from
-const SIDE_STEP = 1; // m between figures that share a door
+const SIDE_STEP = 1.1; // m between figures that share a door
+const DOOR_OUT = 1; // m further out from the facade for every figure but the first
+const DOOR_CLEAR = 0.4; // m off the door plane: a figure on the plane is in the wall, and the staging then moves it
+// along the facade into the door dressing (pots, crates baked into the ground-floor module)
 // Staging against the world (StageProbe): a figure whose mark is inside geometry (a wall, a statue's rock, a bench,
 // the player's car) moves to the nearest free spot within CLEAR_RINGS that stands on ground at about its height.
 const CLEAR_RINGS = [0.35, 0.7, 1.05, 1.4, 1.9, 2.5, 3.2]; // m
 const CLEAR_DIRS = 12;
 const CLEAR_STEP = 0.5; // m of height the free spot's ground may differ from the mark's
-const CAST_GAP = 0.75; // m between two figures
+const CAST_GAP = 0.9; // m between two figures
+const CAST_SEP = 0.65; // m sideways, seen from the camera, between two figures (else one hides the other)
 const FAR_STAGE = 30; // m from the car: the stage's colliders are built before testing it
 // Framing: a cast farther than FRAME_FAR from the camera mark is approached to FRAME_NEAR (when the way is clear).
 const FRAME_FAR = 11; // m
@@ -240,7 +246,8 @@ export function createCutscenePlayer(
         // The anchor's balcony data predates the dressed facades: the figure stands on the real balcony module nearest
         // the door on that facade and the basket hangs from its rail. Without one the basket comes down alone from
         // the anchor's height and the voice comes from above (never a figure in the air or in the wall).
-        const real = probe?.balcony(dx, dz, ox, oz, dy + 2.5);
+        const found = probe?.balcony(dx, dz, ox, oz, dy + 2.5);
+        const real = found && found.y - dy <= BALCONY_MAX ? found : null; // a top-floor figure is a speck
         let rx = b.basket[0], rz = b.basket[2];
         basketTop = b.basket[1] + b.height;
         if (real) {
@@ -269,9 +276,10 @@ export function createCutscenePlayer(
           addActor(role, a.kapici.p[0], a.kapici.p[1], a.kapici.p[2], a.kapici.heading);
           return;
         }
-        // side by side along the facade
-        const off = i * SIDE_STEP;
-        addActor(role, dx - Math.cos(a.heading) * off, dy, dz + Math.sin(a.heading) * off, out);
+        // the first at the door, the rest beside it a step out on the pavement: the pots and crates that flank
+        // doors stand against the facade, and a step apart the two are not seen in line
+        const off = i * SIDE_STEP, fwd = DOOR_CLEAR + (i ? DOOR_OUT : 0);
+        addActor(role, dx - Math.cos(a.heading) * off + Math.sin(out) * fwd, dy, dz + Math.sin(a.heading) * off + Math.cos(out) * fwd, out);
       });
       return;
     }
@@ -312,6 +320,13 @@ export function createCutscenePlayer(
     }
   }
 
+  // (px, pz) and q seen one behind the other from the camera
+  function inLine(px: number, pz: number, q: PedPose): boolean {
+    const ux = q.x - shot.p.x, uz = q.z - shot.p.z;
+    const n = Math.hypot(ux, uz) || 1;
+    return Math.abs((px - shot.p.x) * uz - (pz - shot.p.z) * ux) / n < CAST_SEP;
+  }
+
   function freeSpot(x: number, y: number, z: number, placed: PedPose[], seen: boolean): [number, number, number] | null {
     const ok = (px: number, pz: number): [number, number, number] | null => {
       const g = probe!.ground(px, y, pz);
@@ -319,6 +334,7 @@ export function createCutscenePlayer(
       if (placed.some((q) => Math.hypot(q.x - px, q.z - pz) < CAST_GAP)) return null;
       if (probe!.blocked(px, g, pz)) return null;
       if (seen && !probe!.clear(shot.p, head.set(px, g + HEAD, pz))) return null;
+      if (seen && placed.some((q) => inLine(px, pz, q))) return null;
       return [px, g, pz];
     };
     const here = ok(x, z);
@@ -455,7 +471,8 @@ export function createCutscenePlayer(
       beatSeen = true;
       return false;
     }
-    if (beatSeen) return true;
+    // a voice that stopped at once (no clip, a failed load) must not flash the subtitle past
+    if (beatSeen) return beatT >= (tx(req!.scene.beats[beat].line).length / READ_RATE) * MIN_BEAT_SHARE;
     return beatT > tx(req!.scene.beats[beat].line).length / READ_RATE + BEAT_PAD + UNSTARTED;
   }
 
