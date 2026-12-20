@@ -65,7 +65,7 @@ export const SYNERGIES: SynergyDef[] = [
   },
   {
     id: 'mult_beast', name: t('Multiplier Monster', 'Çarpan Canavarı'), cards: [['p_hype'], ['p_credit']], mods: { multMax: 5 }, hidden: true,
-    desc: t('Multiplier cap ×4 → ×5.', 'Çarpan tavanı ×4 yerine ×5.'),
+    desc: t('Trust multiplier cap ×4 → ×5.', 'Güven çarpanı tavanı ×4 yerine ×5.'),
   },
   {
     id: 'heart', name: t('Courier of Hearts', 'Gönül Kuryesi'), cards: [['p_sweet'], ['passenger_rating']], mods: { passengerNegMul: 0 }, hidden: true,

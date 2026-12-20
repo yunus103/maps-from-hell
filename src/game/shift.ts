@@ -1,6 +1,6 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineId, NavEvent, OrderOffer, Place, RoadGraph,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
   Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
 import {
@@ -9,7 +9,7 @@ import {
 } from './orders';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
-import { resetLineMemory } from './lines';
+import { LINES, resetLineMemory } from './lines';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { bank, spend } from './economy';
@@ -19,7 +19,7 @@ import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef } from './missions/contract';
 
-const SHIFT_SECONDS = 780;
+const SHIFT_SECONDS = 540;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
 const START_HOUR = 9;
 const SHIFT_HOURS = 10;
@@ -27,6 +27,8 @@ const EVENING_AT = 0.85; // clock01
 const ZONE_RADIUS = 6; // m
 const ZONE_MAX_SPEED = 4; // m/s
 const MULT_STEP = 0.25;
+// YOLDAŞ's money line when the multiplier reaches a new whole number; the lines session adds it, silent until then.
+const TRUST_UP_LINE = 're_trust_up';
 const COMBO_AT = 3;
 const RATING_START = 5;
 // Rating moves this share toward each order's stars: from 5.0, five straight cancels (or ~7 very late
@@ -244,15 +246,17 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
 
-  function setMultiplier(value: number) {
+  function setMultiplier(value: number, reason: MultReason) {
     const delta = value - state.multiplier;
-    if (delta === 0) return;
+    if (delta === 0 && reason !== 'lie' && reason !== 'ignored') return; // a broken trust is still named at ×1
     state.multiplier = value;
     bestMultiplier = Math.max(bestMultiplier, value);
-    emit({ type: 'multiplier', value, delta });
+    emit({ type: 'multiplier', value, delta, reason });
     if (value >= COMBO_AT && !comboSaid) {
       comboSaid = true;
       voice.say('re_combo');
+    } else if (delta > 0 && Math.floor(value) > Math.floor(value - delta) && TRUST_UP_LINE in LINES) {
+      voice.say(TRUST_UP_LINE as string as LineId);
     }
   }
 
@@ -545,7 +549,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     voice.flush(); // chatter and calls about this order are moot now
     voice.say('re_cancel');
     rate(CANCEL_STARS);
-    state.multiplier = 1;
+    setMultiplier(1, 'cancel');
     clearOrder();
     emit({ type: 'cancelled' });
     expireOneOrder();
@@ -849,23 +853,23 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       switch (e.outcome) {
         case 'followTruth':
           trusted++;
-          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul));
+          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul), 'truth');
           break;
         case 'dodgeLie':
           liesDodged++;
           payBounty(Math.round(state.mods.lieBounty * state.mods.lieBountyMul));
-          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul));
+          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul), 'dodge');
           break;
         case 'followLie':
           liesFollowed++;
           if (forgiveLeft > 0) {
             forgiveLeft--;
-            setMultiplier(Math.max(1, state.multiplier - MULT_STEP));
-          } else setMultiplier(1);
+            setMultiplier(Math.max(1, state.multiplier - MULT_STEP), 'forgiven');
+          } else setMultiplier(1, 'lie');
           break;
         case 'ignoreTruth':
           // Skipping a safe detour only costs one step: it's a time-for-trust trade, not a betrayal.
-          setMultiplier(e.detour ? Math.max(1, state.multiplier - MULT_STEP) : 1);
+          setMultiplier(e.detour ? Math.max(1, state.multiplier - MULT_STEP) : 1, e.detour ? 'detour' : 'ignored');
           break;
         case 'ignoreLie':
           break;
