@@ -1,0 +1,9 @@
+// Cloudflare Workers Static Assets: the Vite build (npm run build) served as-is, no Worker script.
+// Cache rules live in public/_headers (copied to dist/_headers).
+{
+  "name": "maps-from-hell",
+  "compatibility_date": "2026-12-19",
+  "assets": {
+    "directory": "./dist"
+  }
+}
