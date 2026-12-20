@@ -16,6 +16,7 @@ const LANDMARK_MAX = 1;
 const LANDMARK_NEAR = 90; // m from the order's pickup or dropoff to the spot's anchor
 const SHIFT_MAX = 4; // scenes of any kind per shift (stories count)
 const GAP = 60; // s of driving between two scenes
+const RECENT = 8; // a moment among the last few seen waits (a spot near many addresses would repeat every shift)
 
 const l = (tr: string, en: string): L10n => ({ tr, en });
 const beat = (speaker: string, label: L10n, line: L10n, role?: string, act?: string): CutsceneBeat =>
@@ -169,7 +170,7 @@ const MOMENTS: Moment[] = [
     scene: {
       template: 'door', cast: { customer: 'amca' },
       beats: [
-        beat('grandpa', AMCA, l('Lan kardeşim, kapının önüne park edilir mi? Çek şu arabayı!', "Oi, mate, you don't park in front of a door! Move that car!"), 'customer', 'angry'),
+        beat('grandpa', AMCA, l('Lan kardeşim, kapının önüne park edilir mi? Çek şu siktiğimin arabasını!', "Oi, mate, you don't park in front of a door! Move your fucking car!"), 'customer', 'angry'),
         beat('yoldas', YOLDAS, l('İki dakika amca, teslimat.', 'Two minutes, uncle, delivery.')),
         beat('grandpa', AMCA, l('Senin iki dakikan bir saat sürüyor! Çek dedim!', 'Your two minutes take an hour! I said move it!'), 'customer', 'angry'),
       ],
@@ -182,7 +183,7 @@ const MOMENTS: Moment[] = [
       beats: [
         beat('teyze', KADIN, l('Yine mi dışarıdan yemek? Evde dolma var!', "Takeaway again? There's dolma at home!"), 'kadin', 'angry'),
         beat('customer_m', ADAM, l('Senin dolmanı kedi bile yemiyor be kadın!', "Even the cat won't eat your dolma, woman!"), 'adam'),
-        beat('teyze', KADIN, l('Ne dedin sen? Gel buraya!', 'What did you say? Come here!'), 'kadin', 'angry'),
+        beat('teyze', KADIN, l('Ne dedin sen, it herif? Gel buraya!', 'What did you say, you dog? Come here!'), 'kadin', 'angry'),
         beat('yoldas', YOLDAS, l('Paketi bırak, hemen kaç.', 'Drop the package and run.')),
       ],
     },
@@ -228,7 +229,7 @@ const MOMENTS: Moment[] = [
     scene: {
       template: 'shopfront', cast: { shopkeeper: 'esnaf', esnaf2: 'esnaf' },
       beats: [
-        beat('abi', ESNAF, l('Dün maçı izledin mi? Hakem bizi yaktı.', 'Did you watch the match yesterday? The ref killed us.'), 'shopkeeper', 'angry'),
+        beat('abi', ESNAF, l('Dün maçı izledin mi? Hakemin amına koyayım, bizi yaktı.', 'Did you watch the match yesterday? Fuck that ref, he killed us.'), 'shopkeeper', 'angry'),
         beat('customer_m', ESNAF2, l('Hakem değil, sizin defans yaktı.', 'Not the ref, your defence killed you.'), 'esnaf2'),
         beat('abi', ESNAF, l('Kurye, sen söyle, kim haklı?', "Courier, you tell us, who's right?"), 'shopkeeper'),
         beat('yoldas', YOLDAS, l('Hiç bulaşma. Paketi al, kaç.', 'Stay out of it. Grab the package and go.')),
@@ -290,7 +291,7 @@ const MOMENTS: Moment[] = [
       template: 'spot', anchor: 'A_cut_kartal', cast: { friend: 'taraftar' },
       extraMarks: [{ role: 'taraftar2', dx: -2.2, dz: 0.6, heading: 0.6 + Math.PI, archetype: 'taraftar' }],
       beats: [
-        beat('abi', TARAFTAR, l('Penaltı lan o! Hakem şerefsiz, maç satılmış!', "That was a penalty! The ref's a crook, the match was sold!"), 'friend', 'angry'),
+        beat('abi', TARAFTAR, l('Penaltı lan o! Pezevenk hakem, maç satılmış!', "That was a penalty! Bastard ref, the match was sold!"), 'friend', 'angry'),
         beat('student', TARAFTAR2, l('Ne penaltısı oğlum, adam kendi düştü!', 'What penalty, mate, he fell over on his own!'), 'taraftar2'),
         beat('abi', TARAFTAR, l('Sen hangi takımlısın lan?', 'Which team do you support anyway?'), 'friend', 'angry'),
       ],
@@ -302,7 +303,7 @@ const MOMENTS: Moment[] = [
       template: 'spot', anchor: 'A_cut_iskele', cast: { passenger: 'business' },
       extraMarks: [{ role: 'simitci', dx: 2.2, dz: 0.8, heading: -2.9341, archetype: 'simitci' }],
       beats: [
-        beat('plaza', PLAZA, l('Dur kaptan, dur! …Gitti.', 'Wait, captain, wait! …Gone.'), 'passenger', 'angry'),
+        beat('plaza', PLAZA, l('Dur kaptan, dur! …Gitti. Siktir.', 'Wait, captain, wait! …Gone. Fuck.'), 'passenger', 'angry'),
         beat('abi', SIMITCI, l('Otur abi, bir simit ye. Vapur kaçmaz, yenisi gelir.', "Sit down, mate, have a simit. You can't miss a ferry, another one comes."), 'simitci'),
       ],
     },
@@ -361,7 +362,7 @@ const MOMENTS: Moment[] = [
       template: 'spot', anchor: 'A_cut_kopru', cast: { necmi: 'oltaci', fisher: 'oltaci' },
       beats: [
         beat('oltaci', OLTACI, l('Vurdu! Vurdu! Büyük bu!', "A bite! A bite! It's a big one!"), 'necmi', 'clap'),
-        beat('abi', OLTACI2, l('Poşet o, poşet. Geçen hafta da aynı poşeti tuttun.', "That's a bag, a plastic bag. You caught the same bag last week."), 'fisher'),
+        beat('abi', OLTACI2, l('Poşet o, salak. Geçen hafta da aynı poşeti tuttun.', "That's a plastic bag, you idiot. You caught the same bag last week."), 'fisher'),
       ],
     },
   },
@@ -455,6 +456,7 @@ function leastSeen(list: Moment[], rand: () => number): Moment | null {
 }
 
 const room = () => scenes < SHIFT_MAX && sinceScene >= GAP;
+const fresh = (m: Moment) => !save.seen.slice(-RECENT).includes(m.id);
 
 function play(m: Moment, kind: 'street' | 'landmark' | 'first', orderIndex: number): CutsceneDef {
   if (kind === 'street') {
@@ -467,7 +469,8 @@ function play(m: Moment, kind: 'street' | 'landmark' | 'first', orderIndex: numb
 
 function landmarkFor(c: Ctx, at: 'pickup' | 'arrival'): CutsceneDef | null {
   if (landmark >= LANDMARK_MAX) return null;
-  const list = MOMENTS.filter((m) => m.near && m.at === at && anchorById(m.near) && near(m.near, c.order.offer, at));
+  // a spot scene plays at whichever end of the order is near it (its own camera, not the car's door)
+  const list = MOMENTS.filter((m) => m.near && fresh(m) && anchorById(m.near) && near(m.near, c.order.offer, at));
   if (!list.length || c.rand() >= LANDMARK_CHANCE) return null;
   const m = leastSeen(list, c.rand);
   return m && play(m, 'landmark', c.orderIndex);
@@ -482,7 +485,7 @@ function streetRoll(c: Ctx): Moment | null {
   const o = c.order.offer;
   const fits = (m: Moment) => {
     const id = m.at === 'pickup' ? o.pickup.id : o.dropoff.id;
-    return !m.near && (!m.district || placeDistrict(id) === m.district) && (!m.balcony || hasBalcony(o.dropoff.id));
+    return !m.near && fresh(m) && (!m.district || placeDistrict(id) === m.district) && (!m.balcony || hasBalcony(o.dropoff.id));
   };
   return leastSeen(MOMENTS.filter(fits), c.rand);
 }

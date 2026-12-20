@@ -125,7 +125,7 @@ const REGULARS: RegularDef[] = [
         cast: { cirak: 'genc_m' },
         more: [
           beat('student', CIRAK, l('Usta, sen herkese aynısını diyorsun.', 'Boss, you say that to everyone.'), 'cirak'),
-          beat('mechanic', RIZA, l('Sus lan, işine bak!', 'Shut it, get back to work!'), 'shopkeeper', 'angry'),
+          beat('mechanic', RIZA, l('Sus lan eşşoğlu eşek, işine bak!', 'Shut it, you donkey, get back to work!'), 'shopkeeper', 'angry'),
         ],
       },
       {
@@ -204,7 +204,7 @@ const REGULARS: RegularDef[] = [
         cast: { esnaf2: 'esnaf' },
         more: [
           beat('abi', NEXT_DOOR, l('Kemal Usta, yine mi o hikâye? Arabayı denize sürdü, herkes biliyor!', 'Master Kemal, that story again? He drove the car into the sea, everyone knows!'), 'esnaf2'),
-          beat('grandpa', KEMAL, l('Denize değil, iskeleye! Fark var.', 'Not the sea, the pier! There is a difference.'), 'shopkeeper', 'angry'),
+          beat('grandpa', KEMAL, l('Denize değil, iskeleye! Fark var, cahil herif.', 'Not the sea, the pier! There is a difference, you ignoramus.'), 'shopkeeper', 'angry'),
         ],
       },
       {
