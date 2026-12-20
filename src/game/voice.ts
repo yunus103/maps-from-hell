@@ -1,7 +1,7 @@
 import type { L10n, Lang, LineId, Mood, SayOptions, SayPriority, SayTextOptions, ShiftModifiers, Speaker, Subtitle, Voice, YoldasMood } from './types';
 import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
-import { LINES, distText, lineText } from './lines';
+import { LINES, distText, lineText, moodTake } from './lines';
 import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck, ttsVolume } from '../audio';
 import { onSettingsChange } from '../settings';
 
@@ -478,7 +478,9 @@ export function createVoice(): Voice & VoiceHold {
     let emoji: string;
     if (req.id) {
       const line = LINES[req.id];
-      text = fill(lineText(req.id)[lang], req.opts.params, lang);
+      // The Merge persona's voice only has the first take of the plain directions.
+      const words = req.opts.persona === 'b' && req.id.startsWith('dir_') ? line.text : lineText(req.id);
+      text = fill(words[lang], req.opts.params, lang);
       mood = line.mood;
       emoji = line.emoji;
     } else {
@@ -594,11 +596,12 @@ export function createVoice(): Voice & VoiceHold {
     return priority === 'nav' ? 'nav' : critical ? 'critical' : (priority ?? 'react');
   }
 
-  function request(id: LineId, opts: SayOptions): Request {
-    const critical = CRITICAL.has(id) || MUST_HEAR.test(id);
+  // Priority and topic follow the line asked for; the words may be its take for the current mood.
+  function request(asked: LineId, opts: SayOptions): Request {
+    const critical = CRITICAL.has(asked) || MUST_HEAR.test(asked);
     return {
-      id, free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
-      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(id), yoldas: true, beat: false,
+      id: moodTake(asked, moodLevel), free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
+      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(asked), yoldas: true, beat: false,
     };
   }
 
@@ -643,7 +646,7 @@ export function createVoice(): Voice & VoiceHold {
 
   // Several crashes in a few seconds: the crash line playing (unless it must be heard) makes way for re_crash_burst.
   function burst() {
-    if (cur && !cur.done && cur.req.id === 're_crash_burst') return;
+    if (cur && !cur.done && cur.req.id?.startsWith('re_crash_burst')) return;
     if (cur && !cur.done && cur.req.topic === 'crash' && cur.req.tier !== 'critical') {
       cut(cur);
       quietSince = -Infinity;

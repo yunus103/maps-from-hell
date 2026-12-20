@@ -1,4 +1,4 @@
-import type { L10n, Lang, LineId, Mood } from './types';
+import type { L10n, Lang, LineId, Mood, YoldasMood } from './types';
 import { YOLDAS_LINES } from './yoldasLines';
 import { pickIndex } from './lineBag';
 import { EXTRA_VARIANTS } from './linesExtra';
@@ -872,6 +872,16 @@ export function lineText(id: LineId): L10n {
 // Every few crashes YOLDAŞ counts them instead.
 const LADDER: LineId[] = ['re_crash_1', 're_crash_2', 're_crash_3', 're_crash_sorry'];
 const LADDER_STEP = 3;
+const LADDER_SET = new Set<LineId>(LADDER);
+
+// Sinirli (2) and Küplere binmiş (3) have their own takes of some frequent lines (id_m2 / id_m3); at those moods the
+// crash ladder makes way for crash_m2 / crash_m3.
+export function moodTake(id: LineId, mood: YoldasMood): LineId {
+  if (mood < 2) return id;
+  if (LADDER_SET.has(id)) return `crash_m${mood}` as LineId;
+  const take = `${id}_m${mood}`;
+  return take in LINES ? (take as LineId) : id;
+}
 const COUNT_AT = [4, 8, 12];
 let crashes = 0;
 
