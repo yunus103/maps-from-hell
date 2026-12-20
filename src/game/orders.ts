@@ -45,7 +45,8 @@ const STARS_4_UNTIL = 1.3; // × expected time
 const STARS_3_UNTIL = 1.7;
 const COND_STARS: [number, number][] = [[85, 5], [60, 4], [35, 3], [10, 2]]; // condition ≥ → stars, else 1
 const COND_TIP_MIN = 0.3; // tip share at condition 0
-const FARE_TRUST_SHARE = 0.25; // × (multiplier − 1) of the fare paid on top: ×4 → +75 %
+const FARE_TRUST_SHARE = 0.15; // × (multiplier − 1) of the fare paid on top: ×4 → +45 %
+const TIP_TRUST_SHARE = 0.5; // × (multiplier − 1) added to the tip: ×4 → tip ×2.5 (a full ×4 tip made ~₺2000 shifts)
 const PASSENGER_STAR_UP = 8; // ₺ tipBonus from passenger reactions: +1 star
 const PASSENGER_STAR_DOWN = -5; // −1 star
 const FRAGILE_MIN_IMPACT = 3; // m/s
@@ -462,13 +463,16 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
   return offers;
 }
 
+// The tip's factor at a trust multiplier.
+export const tipTrustMul = (multiplier: number): number => 1 + (multiplier - 1) * TIP_TRUST_SHARE;
+
 // The fare's share of the trust multiplier.
 export const trustBonusFor = (baseFare: number, multiplier: number): number =>
   Math.round(baseFare * (multiplier - 1) * FARE_TRUST_SHARE);
 
 // What an offer pays at this multiplier on time and undamaged: the board's preview of deliver().
 export function payoutAt(offer: OrderOffer, multiplier: number, mods: ShiftModifiers): { fare: number; tip: number } {
-  return { fare: offer.baseFare + trustBonusFor(offer.baseFare, multiplier), tip: Math.round(offer.tipMax * multiplier * mods.tipMul) };
+  return { fare: offer.baseFare + trustBonusFor(offer.baseFare, multiplier), tip: Math.round(offer.tipMax * tipTrustMul(multiplier) * mods.tipMul) };
 }
 
 export function startOrder(offer: OrderOffer): ActiveOrder {
@@ -540,7 +544,7 @@ export function deliver(order: ActiveOrder, multiplier: number, mods: ShiftModif
     offer: order.offer,
     stars,
     fare: ruined ? 0 : order.offer.baseFare + trustBonus,
-    tip: ruined ? 0 : Math.max(0, Math.round(order.tipNow * condShare * multiplier * mods.tipMul + order.tipBonus)),
+    tip: ruined ? 0 : Math.max(0, Math.round(order.tipNow * condShare * tipTrustMul(multiplier) * mods.tipMul + order.tipBonus)),
     ruined,
     late: e > T,
     condition: Math.round(condition),

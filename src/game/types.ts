@@ -376,7 +376,7 @@ export interface DeliveryResult {
   offer: OrderOffer;
   stars: number; // 1..5: the worse of time and condition (passenger mood moves it ±1)
   fare: number; // baseFare + trustBonus (0 if ruined)
-  tip: number; // tipNow × condition share × multiplier × tipMul + tipBonus
+  tip: number; // tipNow × condition share × tipTrustMul(multiplier) × tipMul + tipBonus
   ruined: boolean;
   late: boolean;
   condition: number; // 0..100 packageHealth at the door (100 for normal/urgent)

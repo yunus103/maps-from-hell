@@ -11,6 +11,7 @@ import { createDestPointer } from './destPointer';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
+import { tipTrustMul } from '../game/orders';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -399,7 +400,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     setClass(legDrop, 'active', o.phase === 'toDropoff');
 
     const r = o.elapsed / Math.max(1, offer.expectedTime);
-    setNum(tipText, Math.round(Math.max(0, o.tipNow * s.multiplier * s.mods.tipMul + o.tipBonus)), money);
+    setNum(tipText, Math.round(Math.max(0, o.tipNow * tipTrustMul(s.multiplier) * s.mods.tipMul + o.tipBonus)), money);
     setFrac(tipFill, offer.tipMax > 0 ? o.tipNow / offer.tipMax : 0);
     setClass(tipBox, 'danger', r > 1.5);
     if (offer.package === 'fragile' || offer.package === 'heavy' || offer.package === 'passenger') {
@@ -630,7 +631,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
 
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const mult = prevMult > 1 ? ` (${multLabel(prevMult)})` : '';
+    const mult = prevMult > 1 ? ` (${tx(S.meta_trust, { m: multLabel(prevMult) })})` : '';
     const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`];
     if (Math.round(r.trustBonus) > 0) lines.push(`${tx(S.res_trust_bonus)} +${money(r.trustBonus)}`);
     if (r.offer.package === 'fragile') {
