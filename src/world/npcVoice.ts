@@ -11,6 +11,7 @@ import { DRIVER_VOICES, driverLines, driverShortLines, KADIN_CLIP, KADIN_SPEAKER
 import type { CityBark, DriverYell, L10n, Lang } from '../game/types';
 import { playSfxAt } from '../sfx';
 import { ARCHETYPES, type BarkTopic } from './pedCast';
+import { clipBytes, fetchVoiceManifest, loadVoicePacks, voicePacksReady } from '../voiceClips';
 
 const LINE_GAIN = 1.7;
 // Distance curve (m): full level within NEAR_M, half at MID_M, silent at FAR_M. A line the player caused (hit,
@@ -102,14 +103,11 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     if (bytes.has(url)) return Promise.resolve(bytes.get(url)!);
     let p = fetching.get(url);
     if (!p) {
-      p = fetch(url)
-        .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .catch(() => null)
-        .then((b) => {
-          bytes.set(url, b);
-          fetching.delete(url);
-          return b;
-        });
+      p = clipBytes(url).then((b) => {
+        bytes.set(url, b);
+        fetching.delete(url);
+        return b;
+      });
       fetching.set(url, p);
     }
     return p;
@@ -142,8 +140,8 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     return p;
   }
 
-  // Every line an NPC or driver can say, compressed, a few at a time; then a warm set decoded (the one-word
-  // shouts and one hit / near line per voice) so the first lines start at once too.
+  // Every line an NPC or driver can say, compressed (a build: one pack; the dev server: a few files at a time);
+  // then a warm set decoded (the one-word shouts and one hit / near line per voice) so the first lines start at once too.
   function preload() {
     const lang = getLang();
     const all: string[] = [];
@@ -159,6 +157,10 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     add(KADIN_SPEAKER, kadinLines(), 2);
     for (const arch of ARCHETYPES) for (const tp of TOPICS) add(NPC_SPEAKER[arch], npcLines(arch, tp), tp === 'hit' || tp === 'near' ? 1 : 0);
     for (const sp of DRIVER_VOICES) for (const tp of ['hit', 'near'] as const) add(sp, driverLines(tp));
+    if (voicePacksReady()) {
+      void loadVoicePacks(['npc']).then(() => warm.forEach((u) => void decode(u)));
+      return;
+    }
     let next = 0;
     const worker = (): Promise<void> => (next < all.length ? fetchBytes(all[next++]).then(worker) : Promise.resolve());
     Promise.all(Array.from({ length: FETCH_PARALLEL }, worker)).then(() => warm.forEach((u) => void decode(u)));
@@ -166,9 +168,9 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
 
   function loadManifest() {
     manifestTried = now;
-    fetch(audioUrl('voice/manifest.json'), { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((m: Manifest) => {
+    fetchVoiceManifest()
+      .then((m) => {
+        if (!m) return;
         const first = !manifest;
         manifest = m;
         if (first) preload();

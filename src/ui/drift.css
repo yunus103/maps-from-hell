@@ -1,7 +1,7 @@
-/* Drift meter: left column under the status chips (they end at inset-t + 11.2em); popups float to its right. */
+/* Drift meter: left column under the status chips (they end at inset-t + 14.2em); popups float to its right. */
 
 .drift {
-  position: absolute; top: calc(var(--inset-t) + 12em); left: var(--inset-l);
+  position: absolute; top: calc(var(--inset-t) + 15.5em); left: var(--inset-l);
   opacity: 0; visibility: hidden; transform: translateX(-0.8em);
   transition: opacity 0.3s, transform 0.3s, visibility 0s 0.3s;
 }
@@ -91,7 +91,7 @@
    the map's right (96 px map + 8 px gap), top-aligned with it; popups still float further right, short of the road
    centre ---- */
 @media (max-height: 500px) {
-  .drift { top: calc(var(--inset-t) + 72px); left: calc(var(--inset-l) + 104px); }
+  .drift { top: calc(var(--inset-t) + 100px); left: calc(var(--inset-l) + 104px); }
   .drift-box { font-size: 0.8em; min-width: 11em; }
   .drift-pops { font-size: 1em; }
 }

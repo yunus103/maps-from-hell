@@ -33,7 +33,11 @@ export function loadTileSet(): Promise<TileSet | null> {
       console.warn(`tiles: manifest version ${manifest.version}, expected ${TILE_FORMAT_VERSION}; using the monolithic city`);
       return null;
     }
-    const [far, ...tiles] = await Promise.all([json<FarLayer>(`${dir()}far.json`), ...manifest.tiles.map((t) => json<Tile>(`${dir()}${t.key}.json`))]);
+    // A build has them packed in one file (tools/map/pack-tiles.mjs); the dev server serves them one by one.
+    const pack = await json<{ far: FarLayer; tiles: Tile[] }>(`${dir()}pack.json`).catch(() => null);
+    const [far, ...tiles] = pack
+      ? [pack.far, ...pack.tiles]
+      : await Promise.all([json<FarLayer>(`${dir()}far.json`), ...manifest.tiles.map((t) => json<Tile>(`${dir()}${t.key}.json`))]);
     if (!far || tiles.some((t) => !t)) {
       console.warn('tiles: incomplete tile set; using the monolithic city');
       return null;

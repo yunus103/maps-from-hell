@@ -376,7 +376,7 @@ export interface DeliveryResult {
   offer: OrderOffer;
   stars: number; // 1..5: the worse of time and condition (passenger mood moves it ±1)
   fare: number; // baseFare + trustBonus (0 if ruined)
-  tip: number; // tipNow × condition share × multiplier × tipMul + tipBonus
+  tip: number; // tipNow × condition share × tipTrustMul(multiplier) × tipMul + tipBonus
   ruined: boolean;
   late: boolean;
   condition: number; // 0..100 packageHealth at the door (100 for normal/urgent)
@@ -611,6 +611,9 @@ export interface ShiftState {
   cutscene: CutsceneRequest | null; // playing: the shift's clocks are frozen until cutsceneDone()
 }
 
+// Why the trust multiplier moved: a YOLDAŞ decision, the Trust Credit card, or a cancelled order.
+export type MultReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'detour' | 'forgiven' | 'cancel';
+
 export type ShiftEvent =
   | { type: 'phase'; phase: GamePhase }
   | { type: 'target'; place: Place | null; kind: TargetKind | null }
@@ -624,7 +627,7 @@ export type ShiftEvent =
   | { type: 'delivered'; result: DeliveryResult }
   | { type: 'cancelled' }
   | { type: 'packageRuined' }
-  | { type: 'multiplier'; value: number; delta: number }
+  | { type: 'multiplier'; value: number; delta: number; reason: MultReason }
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
   | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
@@ -657,7 +660,7 @@ export interface Shift {
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   honk(): void; // horn pressed (driving): korna twist / neighbours
-  cutsceneDone(): void; // view finished or skipped the playing cutscene
+  cutsceneDone(req?: CutsceneRequest): void; // view finished or skipped the playing cutscene (req: which one)
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }
 
@@ -730,6 +733,7 @@ export interface City {
   reset(x: number, z: number): void; // respawn moving agents at least ~40 m from (x, z)
   drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
   honk(x: number, z: number, heading: number): void; // the player's horn: pedestrians react
+  setKeepOut(spots: readonly { x: number; z: number; r: number }[]): void; // no pedestrians drawn here (cutscene stage)
 }
 
 // ---------- Drift scoring (game/drift.ts) ----------

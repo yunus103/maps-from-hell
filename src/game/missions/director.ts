@@ -2,7 +2,8 @@ import type {
   ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
-import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard } from './contract';
+import { ftueScene, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, sceneShown } from './moments';
+import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId } from './contract';
 import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
@@ -11,10 +12,10 @@ import * as stories from './stories';
 import { readText } from '../../storage';
 import { jobLines, jobMods, jobRule, jobWaypoints, lockedCard, vehicleJobOffer, type Waypoint } from './vehicleJobs';
 
-// Twists: about one or two per shift.
+// Twists: about one per (9-minute) shift.
 const TWIST_CHANCE = 0.3;
-const TWIST_MAX = 2;
-const TWIST_FORCE_AFTER = 4; // orders started without a twist before one is forced
+const TWIST_MAX = 1;
+const TWIST_FORCE_AFTER = 3; // orders started without a twist before one is forced
 const NEIGHBOUR_MAX = 150; // m (straight line) from the customer's door to a neighbour's
 const NEIGHBOUR_SLACK = 10; // s added to the budget for walking it next door
 const EKMEK_MAX_EXTRA = 300; // m: the bread stop may lengthen the pickup → door route by this much
@@ -65,7 +66,7 @@ export interface BoardCtx extends ShiftInfo {
   rank: number; // progression rank index
   regularOffered: boolean; // this shift
   specialOffered: boolean;
-  regularDone: boolean;
+  regularsDone: readonly RegularId[]; // delivered or cancelled this shift
   specialDone: boolean;
   offers: readonly OrderOffer[]; // the procedural board so far
 }
@@ -118,7 +119,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   let lastTwist: OrderTwist | undefined;
   let regularOffered = false;
   let specialOffered = false;
-  let regularDone = false;
+  let regularsDone: RegularId[] = [];
   let specialDone = false;
   let plan = newPlan(-1);
 
@@ -129,7 +130,9 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function resetShift() {
     twists = ordersStarted = 0;
     lastTwist = undefined;
-    regularOffered = specialOffered = regularDone = specialDone = false;
+    regularOffered = specialOffered = specialDone = false;
+    regularsDone = [];
+    resetMomentsShift();
     plan = newPlan(-1);
   }
 
@@ -138,7 +141,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (info.daily) return { offers, locked: null };
     const ctx: BoardCtx = {
       ...info, graph: g, from, rand: rnd, mods, shiftIndex: careerShifts(), rank: career().rank.index,
-      regularOffered, specialOffered, regularDone, specialDone, offers,
+      regularOffered, specialOffered, regularsDone, specialDone, offers,
     };
     const put = (i: number, o: OrderOffer) => (i < offers.length ? (offers[i] = o) : offers.push(o));
     // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last.
@@ -251,7 +254,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   // A cancelled story order counts as done for this shift: it does not come back on the next board.
   function onCancelled(offer: OrderOffer) {
-    if (offer.mission?.kind === 'regular') regularDone = true;
+    if (offer.mission?.kind === 'regular') regularsDone.push(offer.mission.regular);
     else if (offer.mission?.kind === 'special') specialDone = true;
   }
 
@@ -286,6 +289,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   // Every frame of the dropoff leg (not FTUE): the bread stop, job waypoints, quiet hits, double comfort loss.
   function tick(order: ActiveOrder, car: CarSample, dt = 0) {
+    momentsElapse(dt);
     const p = planOf(order);
     if (!p || order.phase !== 'toDropoff') return;
     jobTick(order, p, car, dt);
@@ -416,7 +420,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       host.voice.sayText(rideDoor, { speaker: { kind: 'customer', label: offer.customer, pitch: 1, rate: 1.1, voiceRank: female ? 2 : 1 }, critical: true });
     }
     if (kind !== 'regular' && kind !== 'special') return;
-    if (kind === 'regular') regularDone = true;
+    if (offer.mission?.kind === 'regular') regularsDone.push(offer.mission.regular);
     else specialDone = true;
     stories.onStoryDelivered(offer, result);
   }
@@ -431,14 +435,20 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     return out as unknown as ShiftModifiers;
   }
 
-  // Cutscene asks (the shift gates them: never FTUE or Daily Route). Arrival asks once per order.
-  const acceptScene = (offer: OrderOffer): CutsceneDef | null => stories.storyAccept(offer);
-  const pickupScene = (order: ActiveOrder): CutsceneDef | null => stories.storyPickup(order);
+  // Cutscene asks (the shift gates them: never Daily Route; FTUE asks ftueScene). Arrival asks once per order.
+  // A story scene first, else a street / landmark moment; every scene shown counts towards the shift's cap.
+  const shown = (scene: CutsceneDef | null): CutsceneDef | null => {
+    if (scene) sceneShown(ordersStarted);
+    return scene;
+  };
+  const momentCtx = (order: ActiveOrder) => ({ order, orderIndex: ordersStarted, firstCareerShift: careerShifts() === 0, rand });
+  const acceptScene = (offer: OrderOffer): CutsceneDef | null => shown(stories.storyAccept(offer));
+  const pickupScene = (order: ActiveOrder): CutsceneDef | null => shown(stories.storyPickup(order) ?? momentAtPickup(momentCtx(order)));
   function arrivalScene(order: ActiveOrder): CutsceneDef | null {
     const p = planOf(order);
     if (!p || p.arrivalAsked) return null;
     p.arrivalAsked = true;
-    const scene = stories.storyArrival(order);
+    const scene = shown(stories.storyArrival(order) ?? momentAtArrival(momentCtx(order)));
     p.arrivalScene = !!scene;
     return scene;
   }
@@ -452,7 +462,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   return {
     resetShift, board, rollTwist, onAccept, onCancelled, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
     withOrderMods,
-    acceptScene, pickupScene, arrivalScene, cutsceneRequest, hint: stories.nextHint,
+    acceptScene, pickupScene, arrivalScene, ftueScene, cutsceneRequest, hint: stories.nextHint,
   };
 }
 

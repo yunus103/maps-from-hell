@@ -5,6 +5,7 @@ import { LINES, distText, lineText, moodTake } from './lines';
 import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck, ttsVolume } from '../audio';
 import { onSettingsChange, settings } from '../settings';
 import { clipName, maskSwears, type BleepList } from './swears';
+import { clipBytes, fetchVoiceManifest, loadVoicePacks, voicePacksReady } from '../voiceClips';
 
 const RATE = 1.05;
 const PITCH = 1.1;
@@ -20,6 +21,10 @@ const PENDING_MAX_MS = 10000; // a nav line older than this is not replayed on t
 // One speaking slot. Waiting lines are re-judged every frame (their valid() and how long they waited); when the
 // slot frees up the next line is picked by tier: nav > critical > react > chatter.
 const GAP = 0.6; // s of silence between two lines (none between a cut-in and its command)
+// After a cutscene: the first line waits for the camera to come back, and for a while only the resume line, calls and
+// commands get through (YOLDAŞ's small reactions and chatter queued by the scene's end would pile up on it).
+const SETTLE_LEAD = 0.5;
+const SETTLE = 3.5;
 // Talk-time cap: YOLDAŞ's own reactions and any chatter only start while less than TALK_CAP of the last
 // TALK_WINDOW seconds was speech. Nav and critical lines ignore it. TALK_CAP = 1 switches it off.
 const TALK_CAP = 0.3;
@@ -143,6 +148,7 @@ export interface VoiceHold {
   sayBeat(text: L10n, o: SayTextOptions): void;
   prefetchBeat(text: L10n, o: SayTextOptions): void; // warms the clip so the subtitle doesn't blink out between beats
   speaking(): boolean; // a beat is loading or playing (its subtitle may still linger after)
+  beatSeconds(text: L10n, o: SayTextOptions): number | null; // length of the beat's clip; null = no clip
   paused(): boolean; // the pause menu: the cutscene's own clock stops with the voice
 }
 
@@ -184,6 +190,7 @@ export function createVoice(): Voice & VoiceHold {
   let pending: Request[] = []; // waiting for the slot, in say() order
   let clock = 0; // s of unpaused voice time
   let quietSince = -Infinity; // clock the last line ended or was cut
+  let settleUntil = -Infinity; // clock until which a cutscene's end lets only must-hear lines in
   let noGap = false; // a cut-in just played: its command follows at once
   let talk: { a: number; b: number }[] = []; // speech intervals, b = Infinity while playing
   const topicAt = new Map<string, number>(); // clock a line on the topic started
@@ -205,9 +212,7 @@ export function createVoice(): Voice & VoiceHold {
   function fetchBytes(url: string): Promise<ArrayBuffer | null> {
     let b = bytes.get(url);
     if (!b) {
-      b = fetch(url)
-        .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .catch(() => null);
+      b = clipBytes(url);
       bytes.set(url, b);
     }
     return b;
@@ -247,11 +252,17 @@ export function createVoice(): Voice & VoiceHold {
     }
   }
 
-  // After the first gesture: every YOLDAŞ clip of the current language, FTUE and directions first. Parameterised
-  // lines (re_picked_up per dropoff, sponsors…) only exist in the manifest by hash, so the rest comes from there.
+  // After the first gesture. A build has packs: directions/FTUE/tells, then reactions; the rest of YOLDAŞ (updates,
+  // ads, chatter) is fetched per line when said. The dev server (no packs): every YOLDAŞ clip of the current
+  // language, FTUE and directions first. Parameterised lines (re_picked_up per dropoff, sponsors…) only exist in the
+  // manifest by hash, so the rest comes from there.
   function startPreload() {
     if (preloaded || !unlocked || !manifest) return;
     preloaded = true;
+    if (voicePacksReady()) {
+      void loadVoicePacks(['core', 'reactions']);
+      return;
+    }
     const lang = getLang();
     for (const id of Object.keys(LINES) as LineId[]) {
       if (!PRELOAD_FIRST.test(id)) continue;
@@ -268,8 +279,7 @@ export function createVoice(): Voice & VoiceHold {
 
   function loadManifest() {
     manifestAt = performance.now();
-    fetch(audioUrl('voice/manifest.json'), { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchVoiceManifest()
       .then((m: Manifest | null) => {
         if (!m) return;
         manifest = m;
@@ -635,6 +645,7 @@ export function createVoice(): Voice & VoiceHold {
   function submit(req: Request) {
     if (held !== req.beat) return;
     if (paused && req.tier !== 'nav' && !req.critical) return;
+    if (clock < settleUntil && req.yoldas && req.tier !== 'nav' && !req.critical) return;
     if (req.tier === 'nav') pending = pending.filter((q) => q.tier !== 'nav'); // only the latest command counts
     if (req.tier === 'react' && req.topic) {
       const at = topicAt.get(req.topic);
@@ -717,6 +728,10 @@ export function createVoice(): Voice & VoiceHold {
         // A skipped beat stops mid-word; a finished one keeps its subtitle for the usual tail.
         if (cur?.req.beat && !cur.done) cut(cur);
         pending = pending.filter((q) => !q.beat);
+        if (held) {
+          settleUntil = clock + SETTLE;
+          quietSince = Math.max(quietSince, clock + SETTLE_LEAD - GAP);
+        }
       }
       held = on;
     },
@@ -732,6 +747,11 @@ export function createVoice(): Voice & VoiceHold {
       else if (c) fetchBytes(c.url);
     },
     speaking: () => !!cur && cur.req.beat && !cur.done,
+    beatSeconds(text, o) {
+      const req = textRequest(text, o, true);
+      const s = o.speaker;
+      return clipFor(speakerKey(req, !s || s.kind === 'yoldas', s), req.lang, fill(text[req.lang], o.params, req.lang))?.dur ?? null;
+    },
     paused: () => paused,
     update(dt) {
       // A cutscene keeps the music down between its beats too.

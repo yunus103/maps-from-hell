@@ -80,7 +80,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_hype', family: 'perk', rarity: 'common', tags: ['money'], card: '', line: 'prk_hype',
     name: t('Hyped', 'Gaza Gelen'),
-    desc: t('The multiplier climbs 30% faster.', 'Çarpan %30 daha hızlı yükselir.'),
+    desc: t('The trust multiplier climbs 30% faster.', 'Güven çarpanı %30 daha hızlı yükselir.'),
     mods: { multiplierGainMul: 1.3 },
   },
   {
@@ -92,7 +92,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_credit', family: 'perk', rarity: 'rare', tags: ['money', 'lie'], card: '', line: 'prk_credit',
     name: t('Trust Credit', 'Güven Kredisi'),
-    desc: t('Following a lie drops the multiplier one step, not to zero (once per delivery).', 'Yalana uyunca çarpan sıfırlanmaz, bir basamak düşer (teslimat başına 1 kez).'),
+    desc: t('Fall for a lie and the trust multiplier drops one step instead of resetting (once per delivery).', 'Yalanı yersen güven çarpanı sıfırlanmaz, bir basamak düşer (teslimat başına 1 kez).'),
     mods: { lieForgive: 1 },
   },
   {

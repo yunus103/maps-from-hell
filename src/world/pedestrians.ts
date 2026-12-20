@@ -35,11 +35,15 @@ export interface Pedestrians {
   drainBarks(): readonly PedBark[];
   /** The player's horn (car position and heading, 0 = +Z). */
   honk(x: number, z: number, heading: number): void;
+  /** Circles nobody is drawn in (a cutscene's stage); an empty list clears them. */
+  setKeepOut(spots: readonly KeepOut[]): void;
   readonly drawCalls: number;
 }
 
 // `camera` keeps people from popping in or out in view (without it everything not hidden behind buildings counts
 // as seen); `clock01` (the shift clock) drives the rush hours. The agent material is unused (own shader).
+export type KeepOut = { x: number; z: number; r: number };
+
 export function createPedestrians(
   scene: THREE.Scene, graph: WorldGraph, _material?: THREE.Material, camera?: THREE.Camera, clock01: () => number = () => 0.3,
 ): Pedestrians {
@@ -105,10 +109,13 @@ export function createPedestrians(
     return (seed - 1) / 2147483646;
   };
 
+  let keepOut: readonly KeepOut[] = [];
+  const kept = (x: number, z: number) => keepOut.some((k) => (x - k.x) ** 2 + (z - k.z) ** 2 < k.r * k.r);
+
   function draw(b: PedBrain) {
     let n = 0;
     for (const p of b.peds) {
-      if (!p.active) continue;
+      if (!p.active || (keepOut.length && kept(p.x, p.z))) continue;
       let L = looks[p.id];
       if (!L || L.gen !== p.gen) {
         seed = 1 + Math.floor(p.rand * 2147483000);
@@ -185,6 +192,9 @@ export function createPedestrians(
     },
     honk(x, z, heading) {
       brain?.honk(x, z, heading);
+    },
+    setKeepOut(spots) {
+      keepOut = spots;
     },
     drainBarks() {
       const copy = barks.slice();

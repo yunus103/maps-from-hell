@@ -1,6 +1,6 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineId, NavEvent, OrderOffer, Place, RoadGraph,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
   Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
 import {
@@ -9,7 +9,7 @@ import {
 } from './orders';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
-import { resetLineMemory } from './lines';
+import { LINES, resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
@@ -18,9 +18,9 @@ import { cityById, type CityId } from './cities';
 import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
-import type { CutsceneDef } from './missions/contract';
+import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 
-const SHIFT_SECONDS = 780;
+const SHIFT_SECONDS = 540;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
 const START_HOUR = 9;
 const SHIFT_HOURS = 10;
@@ -28,6 +28,8 @@ const EVENING_AT = 0.85; // clock01
 const ZONE_RADIUS = 6; // m
 const ZONE_MAX_SPEED = 4; // m/s
 const MULT_STEP = 0.25;
+// YOLDAŞ's money line when the multiplier reaches a new whole number; the lines session adds it, silent until then.
+const TRUST_UP_LINE = 're_trust_up';
 const COMBO_AT = 3;
 const RATING_START = 5;
 // Rating moves this share toward each order's stars: from 5.0, five straight cancels (or ~7 very late
@@ -66,7 +68,7 @@ const PED_PENALTY_COOLDOWN = 2; // s
 const PED_LINE_CHANCE = 0.5;
 const DRIFT_CASH_PER_1000 = 2; // ₺ per 1000 banked drift points, × mods.driftCashMul
 const REPAIR_EVENT_EVERY = 1; // s: mechanic spending is reported at most once per second
-const CUTSCENE_TIMEOUT = 12; // s: resume on our own if the view never calls cutsceneDone()
+const CUTSCENE_TIMEOUT = 30; // s: resume on our own if the view never calls cutsceneDone() (the view caps a scene at ~22 s)
 
 const FTUE_KEY = 'mfh.ftue.v1';
 const BEST_KEY = 'mfh.best';
@@ -250,15 +252,17 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
 
-  function setMultiplier(value: number) {
+  function setMultiplier(value: number, reason: MultReason) {
     const delta = value - state.multiplier;
-    if (delta === 0) return;
+    if (delta === 0 && reason !== 'lie' && reason !== 'ignored') return; // a broken trust is still named at ×1
     state.multiplier = value;
     bestMultiplier = Math.max(bestMultiplier, value);
-    emit({ type: 'multiplier', value, delta });
+    emit({ type: 'multiplier', value, delta, reason });
     if (value >= COMBO_AT && !comboSaid) {
       comboSaid = true;
       voice.say('re_combo');
+    } else if (delta > 0 && Math.floor(value) > Math.floor(value - delta) && TRUST_UP_LINE in LINES) {
+      voice.say(TRUST_UP_LINE as string as LineId);
     }
   }
 
@@ -292,9 +296,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setPhase('board');
   }
 
-  // A story cutscene (never FTUE or Daily Route): the shift's clocks freeze until cutsceneDone(), then `then` runs.
+  // A cutscene (never Daily Route): the shift's clocks freeze until cutsceneDone(), then `then` runs.
   function playCutscene(ask: () => CutsceneDef | null, offer: OrderOffer, then: () => void): boolean {
-    if (state.daily !== null || state.phase !== 'driving') return false;
+    if (state.daily !== null || (state.phase !== 'driving' && state.phase !== 'ftue')) return false;
     const scene = ask();
     if (!scene) return false;
     state.cutscene = missions.cutsceneRequest(scene, offer);
@@ -304,8 +308,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     return true;
   }
 
-  function cutsceneDone() {
-    if (!state.cutscene) return;
+  // `req`: the scene that ended. A stale one (replaced by a newer scene) must not end the newer one.
+  function cutsceneDone(req?: CutsceneRequest) {
+    if (!state.cutscene || (req && req !== state.cutscene)) return;
     const then = cutsceneResume;
     state.cutscene = null;
     cutsceneResume = null;
@@ -536,8 +541,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (!checkEnd(toUpdateOrBoard)) hold(RESULT_HOLD, toUpdateOrBoard);
   }
 
-  function finishFtue(order: ActiveOrder) {
-    const door = missions.doorMoment(order, complete(order, true), rnd);
+  // `scene`: the arrival cutscene already showed the customer, so no door moment.
+  function finishFtue(order: ActiveOrder, scene = false) {
+    const result = complete(order, true);
+    const door = scene ? null : missions.doorMoment(order, result, rnd);
     if (door) emit({ type: 'door', moment: door });
     voice.say('ftue_hired');
     writeText(FTUE_KEY, '1');
@@ -551,7 +558,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     voice.flush(); // chatter and calls about this order are moot now
     voice.say('re_cancel');
     rate(CANCEL_STARS);
-    state.multiplier = 1;
+    setMultiplier(1, 'cancel');
     clearOrder();
     emit({ type: 'cancelled' });
     expireOneOrder();
@@ -605,14 +612,16 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     }
 
     if (order.phase === 'toPickup') {
-      if (inZone(car, order.offer.pickup) && !playCutscene(() => missions.pickupScene(order), order.offer, () => pickUp(order))) pickUp(order);
+      const scene = () => (ftue ? missions.ftueScene('pickup') : missions.pickupScene(order));
+      if (inZone(car, order.offer.pickup) && !playCutscene(scene, order.offer, () => pickUp(order))) pickUp(order);
     } else if (inZone(car, order.offer.dropoff)) {
       // Twists (basket, horn, bread) may hold the delivery at the door.
       const arrive = (step: number) => {
         if (state.order === order && !missions.holdAtDoor(order, car, step)) finishDelivery(order);
       };
-      if (ftue) finishFtue(order);
-      else if (order.offer.twist === 'chain' && !order.twistDone) {
+      if (ftue) {
+        if (!playCutscene(() => missions.ftueScene('arrival'), order.offer, () => finishFtue(order, true))) finishFtue(order);
+      } else if (order.offer.twist === 'chain' && !order.twistDone) {
         redirect(order, order.offer.pickup, pickOne(TWIST_LINES.chain), 're_chain');
       } else if (!playCutscene(() => missions.arrivalScene(order), order.offer, () => arrive(0))) arrive(dt);
     }
@@ -762,8 +771,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const order = startOrder({ ...offer, twist: missions.rollTwist(offer, rnd) });
     activate(order);
     if (offer.mission) syncMods();
-    missions.onAccept(offer);
-    playCutscene(() => missions.acceptScene(order.offer), order.offer, () => {});
+    // The accept lines (re_regular, a job's phone call) come after an accept scene, not cut by it.
+    const accepted = () => missions.onAccept(offer);
+    if (!playCutscene(() => missions.acceptScene(order.offer), order.offer, accepted)) accepted();
   }
 
   function pickUpdate(index: number) {
@@ -855,23 +865,23 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       switch (e.outcome) {
         case 'followTruth':
           trusted++;
-          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul));
+          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul), 'truth');
           break;
         case 'dodgeLie':
           liesDodged++;
           payBounty(Math.round(state.mods.lieBounty * state.mods.lieBountyMul));
-          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul));
+          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul), 'dodge');
           break;
         case 'followLie':
           liesFollowed++;
           if (forgiveLeft > 0) {
             forgiveLeft--;
-            setMultiplier(Math.max(1, state.multiplier - MULT_STEP));
-          } else setMultiplier(1);
+            setMultiplier(Math.max(1, state.multiplier - MULT_STEP), 'forgiven');
+          } else setMultiplier(1, 'lie');
           break;
         case 'ignoreTruth':
           // Skipping a safe detour only costs one step: it's a time-for-trust trade, not a betrayal.
-          setMultiplier(e.detour ? Math.max(1, state.multiplier - MULT_STEP) : 1);
+          setMultiplier(e.detour ? Math.max(1, state.multiplier - MULT_STEP) : 1, e.detour ? 'detour' : 'ignored');
           break;
         case 'ignoreLie':
           break;

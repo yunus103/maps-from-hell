@@ -49,7 +49,7 @@
 | D37 | Demo vehicle set: sedan, moto, minivan, panel van, taxi, hot hatch, electric SUV, muscle. Taxi replaces pat-pat. Handling is easy and fun on every vehicle, with ESP holding the road. Vehicle-specific jobs give a reason to buy (see §10) | ✅ Decided (Dec 15–16 2026); refines D31 |
 | D38 | Economy stays **generous**: money should flow, never feel strict | ✅ Decided (Dec 16 2026) |
 | D39 | NPCs in moderation: few, placed crowds, never running into the road. "We're not making GTA" (see §5.4) | ✅ Decided (Dec 16 2026) |
-| D40 | **Ship the demo first, measure, and shelve the game if it doesn't land.** Cosmetic flaws are listed, not polished. The demo goes live by pushing `main` (Vercel) | ✅ Decided (Dec 16 2026) |
+| D40 | **Ship the demo first, measure, and shelve the game if it doesn't land.** Cosmetic flaws are listed, not polished. The demo goes live by pushing `main` (Cloudflare since Dec 20, D51) | ✅ Decided (Dec 16 2026) |
 | D41 | After the demo: a Forza-style free-look mouse camera around the car, a final UI pass (garage with live 3D cars, cosmetics previewed on the car before buying), smarter YOLDAŞ nav lines | 🟡 Partly superseded by D42–D43 |
 | D42 | The drift boost has **no force**: a long drift ends in flames and exhaust pops only (the shove felt like a crash). Drift cards pay in drift cash or a longer drift-chain window instead of boost strength. Free-look camera shipped | ✅ Decided (Dec 16 2026) |
 | D43 | **Before the demo:** a voiced intro cinematic, the final UI pass with a live 3D garage (cosmetics previewed before buying), one more İstanbul district, analytics. Then a devlog video; the trailer last | ✅ Decided (Dec 16 2026) |
@@ -60,6 +60,7 @@
 | D48 | **Audio:** the radio plays per-station playlists, with a fourth station, Kurye FM (ElevenLabs tracks); per-district city ambience (gulls, ferry horns, street vendors, harbour, workshops) that follows where the car is. Nothing religious without a separate decision | ✅ Decided and built (Dec 17 2026) |
 | D49 | **Analytics:** PostHog (EU), cookieless with no consent banner, so the first screen is the game. Returning players are measured from the save data (shifts played, days since first play), not from a personal id | ✅ Decided (Dec 17 2026), waiting for the project key |
 | D50 | **Pre-demo order:** district and garage first, then the intro cinematic, then the YOLDAŞ line rewrite (owner rewrites the list: more absurd, funnier, ruder), then release prep and a mobile perf pass. **After the demo:** small absurd random events, story. **Not needed now:** a traffic jam system, fast travel (the map is not big enough). **Dropped:** fishing pier railings, moto courier behaviour | ✅ Decided (Dec 17 2026) |
+| D51 | **Hosting:** the web build is served by Cloudflare Workers Static Assets (free plan: static requests and transfer cost nothing), built from `main` on push. Vercel Hobby is retired: it was hitting its request limits in testing, pauses the site when they are exceeded, and forbids commercial use. The owner buys a domain for it. `npm run build` packs voice clips (3 packs by tier) and tile JSON, and cache rules live in `public/_headers` | ✅ Decided (Dec 20 2026) |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -579,7 +580,7 @@ Built on Turkish car culture:
 | Backend (phase A) | Cloudflare Workers + D1, or Supabase | Leaderboards, Daily Route |
 | Multiplayer (phase B+) | Colyseus or PartyKit / Durable Objects | Room-based sessions |
 | Testing | Keep the prototype's autopilot approach (bot that trusts YOLDAŞ blindly + bot that drives the true shortest path) | Proven, valuable |
-| Hosting | itch.io + web portals; Steam via Tauri/Electron later | |
+| Hosting | Cloudflare Workers Static Assets (D51); itch.io + web portals; Steam via Tauri/Electron later | |
 
 ---
 

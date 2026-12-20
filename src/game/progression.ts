@@ -22,11 +22,11 @@ export type CollectionId = 'malfunction' | 'story' | 'synergy';
 const r = (index: number, tr: string, en: string, points: number): RankDef => ({ index, name: { tr, en }, points });
 export const RANKS: RankDef[] = [
   r(0, 'Stajyer', 'Intern', 0),
-  r(1, 'Çaylak', 'Rookie', 40),
-  r(2, 'Kurye', 'Courier', 120),
-  r(3, 'Kıdemli Kurye', 'Senior Courier', 250),
-  r(4, 'Sokakların Kurdu', 'Street Wolf', 450),
-  r(5, "YOLDAŞ'a Muhtaç Değil", "Doesn't Need YOLDAŞ", 700),
+  r(1, 'Çaylak', 'Rookie', 30),
+  r(2, 'Kurye', 'Courier', 100),
+  r(3, 'Kıdemli Kurye', 'Senior Courier', 220),
+  r(4, 'Sokakların Kurdu', 'Street Wolf', 400),
+  r(5, "YOLDAŞ'a Muhtaç Değil", "Doesn't Need YOLDAŞ", 650),
 ];
 
 const card = (id: UpdateId): Unlock => ({ kind: 'card', id });
