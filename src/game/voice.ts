@@ -3,7 +3,8 @@ import { BASE_MODIFIERS } from './types';
 import { getLang, tx } from './lang';
 import { LINES, distText, lineText, moodTake } from './lines';
 import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck, ttsVolume } from '../audio';
-import { onSettingsChange } from '../settings';
+import { onSettingsChange, settings } from '../settings';
+import { clipName, maskSwears, type BleepList } from './swears';
 
 const RATE = 1.05;
 const PITCH = 1.1;
@@ -63,6 +64,7 @@ export function prefetchLine(id: LineId, params?: Record<string, string | number
 interface Manifest {
   labels: Record<string, string>; // speaker label (en) -> speaker key
   clips: Partial<Record<Lang, Record<string, Record<string, number>>>>;
+  bleep?: BleepList; // clips with a bleeped copy (Küfür filtresi)
 }
 
 // Must stay identical to clipHash() in tools/audio/lib.mjs.
@@ -308,7 +310,8 @@ export function createVoice(): Voice & VoiceHold {
     const hash = clipHash(key, lang, text);
     const dur = manifest?.clips[lang]?.[key]?.[hash];
     if (dur === undefined) return null;
-    return { key, url: audioUrl(`voice/${lang}/${key}/${hash}.mp3`), dur, stop: null, startedAt: 0, offset: 0 };
+    const file = clipName(hash, lang, key, manifest?.bleep, settings.swearFilter);
+    return { key, url: audioUrl(`voice/${lang}/${key}/${file}.mp3`), dur, stop: null, startedAt: 0, offset: 0 };
   }
 
   function missReason(lang: Lang): Fallback {
@@ -494,6 +497,7 @@ export function createVoice(): Voice & VoiceHold {
     stopAudio();
 
     const key = speakerKey(req, yoldas, speaker);
+    const shown = settings.swearFilter ? maskSwears(text) : text; // the clip is looked up by the real words
     const clip = !muted && unlocked ? clipFor(key, lang, text) : null;
     const voice = !muted && unlocked && !clip ? voiceFor(lang, speaker?.voiceRank) : null;
     if (!muted && unlocked && !clip) logFallback(req, key, text, missReason(lang));
@@ -507,7 +511,7 @@ export function createVoice(): Voice & VoiceHold {
     const silent = (read: number) => (req.beat ? read + 0.5 : Math.min(SUB_MAX - SUB_TAIL, read));
     const p: Playing = {
       sub: {
-        text: muted ? emoji : text,
+        text: muted ? emoji : shown,
         mood,
         speaker: yoldas ? undefined : { kind: speaker.kind, label: tx(speaker.label) },
       },
@@ -544,7 +548,7 @@ export function createVoice(): Voice & VoiceHold {
       p.readTime = Math.max(1, text.length / READ_CHARS_PER_S);
       p.estimate = p.age + (p.audible ? spoken : silent(p.readTime));
       if (!v || !synth) return;
-      const u = new SpeechSynthesisUtterance(text);
+      const u = new SpeechSynthesisUtterance(shown);
       u.voice = v;
       u.lang = v.lang;
       u.rate = rate;

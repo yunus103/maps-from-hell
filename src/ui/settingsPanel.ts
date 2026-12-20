@@ -19,6 +19,9 @@ export const SS = {
   esp: { en: 'ESP grip assist', tr: 'ESP yol tutuş desteği' },
   esp_on: { en: 'Less sliding: drifts only with the handbrake, drift points ×0.5.', tr: 'Daha az kayma: drift sadece el freniyle, drift puanı ×0,5.' },
   esp_off: { en: 'Full slide physics: power-over drifts, full drift points.', tr: 'Tam kayma fiziği: gazla drift, tam drift puanı.' },
+  swear: { en: 'Swear filter', tr: 'Küfür filtresi' },
+  swear_on: { en: 'Swearing is bleeped and masked in subtitles.', tr: 'Küfürler bip\'leniyor, altyazıda gizleniyor.' },
+  swear_off: { en: 'Everyone swears freely. Uncensored.', tr: 'Herkes ağzına geleni söylüyor. Sansürsüz.' },
   on: { en: 'ON', tr: 'AÇIK' },
   off: { en: 'OFF', tr: 'KAPALI' },
   prev: { en: 'Previous station', tr: 'Önceki istasyon' },
@@ -87,7 +90,28 @@ function controlSizeGroup(parent: HTMLElement) {
   return () => CONTROL_SIZES.forEach(([size], i) => btns[i].setAttribute('aria-checked', String(settings.controlSize === size)));
 }
 
-// Audio mix, radio station and ESP; every change applies and persists at once.
+// An on/off setting with a line under it saying what the current state does; returns its sync.
+function switchRow(card: HTMLElement, key: 'esp' | 'swearFilter', label: L10n, onSub: L10n, offSub: L10n) {
+  const row = el('div', 'set-row set-esp', card);
+  const text = el('div', 'set-esp-text', row);
+  el('span', 'set-label', text, tx(label));
+  const sub = el('span', 'set-sub', text);
+  const sw = el('button', 'set-switch', row);
+  sw.type = 'button';
+  sw.setAttribute('role', 'switch');
+  const knob = el('span', 'switch-knob', sw);
+  sw.onclick = () => {
+    settings[key] = !settings[key];
+    saveSettings();
+  };
+  return () => {
+    sw.setAttribute('aria-checked', String(settings[key]));
+    knob.textContent = tx(settings[key] ? SS.on : SS.off);
+    sub.textContent = tx(settings[key] ? onSub : offSub);
+  };
+}
+
+// Audio mix, radio station, ESP and the swear filter; every change applies and persists at once.
 export function buildSettingsPanel(parent: HTMLElement) {
   const card = el('div', 'panel set-panel', parent);
   el('h3', 'set-title', card, tx(SS.settings));
@@ -111,23 +135,8 @@ export function buildSettingsPanel(parent: HTMLElement) {
   prev.onclick = () => stepRadio(-1);
   next.onclick = () => stepRadio(1);
 
-  const esp = el('div', 'set-row set-esp', card);
-  const espText = el('div', 'set-esp-text', esp);
-  el('span', 'set-label', espText, tx(SS.esp));
-  const espSub = el('span', 'set-sub', espText);
-  const sw = el('button', 'set-switch', esp);
-  sw.type = 'button';
-  sw.setAttribute('role', 'switch');
-  const knob = el('span', 'switch-knob', sw);
-  const syncEsp = () => {
-    sw.setAttribute('aria-checked', String(settings.esp));
-    knob.textContent = tx(settings.esp ? SS.on : SS.off);
-    espSub.textContent = tx(settings.esp ? SS.esp_on : SS.esp_off);
-  };
-  sw.onclick = () => {
-    settings.esp = !settings.esp;
-    saveSettings();
-  };
+  const syncEsp = switchRow(card, 'esp', SS.esp, SS.esp_on, SS.esp_off);
+  const syncSwear = switchRow(card, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
 
   // Clip and FPS apply at once; a graphics tier is read at page load, so it waits for an explicit reload.
   const perf = el('div', 'set-perf', card);
@@ -156,6 +165,7 @@ export function buildSettingsPanel(parent: HTMLElement) {
     for (const f of syncs) f();
     syncRadio();
     syncEsp();
+    syncSwear();
     syncCtl();
     card.classList.toggle('all-muted', settings.muteAll);
   };
