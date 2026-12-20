@@ -388,10 +388,16 @@ const RETORTS: { text: L10n; mood: Mood; emoji: string }[] = [
   { text: t('Ignore the passenger. I am the navigator.', 'Yolcuyu dinleme. Navigasyon benim.'), mood: 'offended', emoji: '🙄📍' },
   { text: t('Passengers are not GPS certified.', 'Yolcuların GPS sertifikası yok.'), mood: 'annoyed', emoji: '🚫🛰️' },
   { text: t('I have satellites. They have opinions.', 'Bende uydu var. Onlarda fikir.'), mood: 'sarcastic', emoji: '🛰️🤷' },
+  { text: t('Forget the passenger, listen to me.', 'Yolcuyu boş ver, beni dinle.'), mood: 'offended', emoji: '🙄📍' },
+  { text: t("Who's the navigator? Me.", 'Navigasyon kim? Ben.'), mood: 'offended', emoji: '📍😤' },
+  { text: t('What does the one in the back know about roads?', 'Arkadaki ne bilir yolu?'), mood: 'sarcastic', emoji: '🙄🪑' },
 ];
 const SULKS: { text: L10n; mood: Mood; emoji: string }[] = [
   { text: t('Lucky guess.', 'Şans eseri.'), mood: 'passive_aggressive', emoji: '😒' },
   { text: t('Fine. Write it down. It will not happen again.', 'Peki. Not et. Bir daha olmayacak.'), mood: 'offended', emoji: '📝😤' },
+  { text: t("It worked this time. We'll see next time.", 'Bu sefer tuttu. Bir dahakine görürüz.'), mood: 'passive_aggressive', emoji: '😒' },
+  { text: t('Coincidence. Just coincidence.', 'Tesadüf. Tesadüf işte.'), mood: 'offended', emoji: '😤' },
+  { text: t('The passenger was right. That happened too, today.', 'Yolcu haklı çıktı. Bugün de bu oldu.'), mood: 'sad', emoji: '😔' },
 ];
 
 interface Ride {

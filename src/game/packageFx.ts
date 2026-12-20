@@ -26,13 +26,20 @@ const YOLDAS_FRAGILE: Line[] = [
   { text: { en: 'Was that a pothole or your driving? Do not answer.', tr: 'Çukur muydu, senin sürüşün mü? Cevap verme.' }, mood: 'sarcastic', emoji: '🕳️🤔' },
   { text: { en: 'I can hear it breaking. I do not even have ears.', tr: 'Kırıldığını duyuyorum. Kulağım bile yok.' }, mood: 'annoyed', emoji: '👂💔' },
   { text: { en: 'Fragile means fragile. It is written on the box. In two languages.', tr: 'Kırılacak demek kırılacak demek. Kutunun üstünde yazıyor. İki dilde.' }, mood: 'passive_aggressive', emoji: '⚠️📦' },
+  { text: { en: "We said fragile, and it's breaking.", tr: 'Kırılacak dedik, kırılıyor.' }, mood: 'passive_aggressive', emoji: '📦💔' },
+  { text: { en: "There's a noise coming from the package. Not a good noise.", tr: 'Paketin içinden ses geliyor. İyi bir ses değil.' }, mood: 'annoyed', emoji: '📦👂' },
+  { text: { en: "Easy, there's glass inside.", tr: 'Yavaş, içinde cam var.' }, mood: 'panic', emoji: '🥂⚠️' },
 ];
-const YOLDAS_DRIFT: Line = {
-  text: { en: 'Drifting. With a fragile package. Bold.', tr: 'Kırılacak paketle drift. Cesur.' }, mood: 'sarcastic', emoji: '💨📦',
-};
-const YOLDAS_HEAVY: Line = {
-  text: { en: 'Heavy load. Brake earlier. I will not remind you.', tr: 'Ağır yük. Erken fren yap. Bir daha hatırlatmayacağım.' }, mood: 'passive_aggressive', emoji: '🏋️🛑',
-};
+const YOLDAS_DRIFT: Line[] = [
+  { text: { en: 'Drifting. With a fragile package. Bold.', tr: 'Kırılacak paketle drift. Cesur.' }, mood: 'sarcastic', emoji: '💨📦' },
+  { text: { en: "There's a fragile package, no drifting!", tr: 'Kırılacak paket var, drift atma!' }, mood: 'annoyed', emoji: '💨📦' },
+  { text: { en: 'Stop sliding, the package is flying!', tr: 'Kaydırma, paket uçuyor!' }, mood: 'panic', emoji: '💨📦' },
+];
+const YOLDAS_HEAVY: Line[] = [
+  { text: { en: 'Heavy load. Brake earlier. I will not remind you.', tr: 'Ağır yük. Erken fren yap. Bir daha hatırlatmayacağım.' }, mood: 'passive_aggressive', emoji: '🏋️🛑' },
+  { text: { en: 'Heavy load, brake early.', tr: 'Yük ağır, frene erken bas.' }, mood: 'helpful', emoji: '🏋️🛑' },
+  { text: { en: 'The car is loaded, slow down in the bends.', tr: 'Araba yüklü, virajda yavaş.' }, mood: 'helpful', emoji: '🏋️↪️' },
+];
 
 const T = {
   pick_fragile: { en: 'Fragile: {item}', tr: 'Kırılacak: {item}' },
@@ -146,7 +153,7 @@ export function createPackageFx(voice: Voice): PackageFx {
       if (driftToastT <= 0) {
         driftToastT = DRIFT_TOAST_EVERY;
         toast(DRIFT_TOASTS[driftToastIdx++ % DRIFT_TOASTS.length], item, 'bad', T.drift_sub);
-        if (!driftWarned && Math.random() < DRIFT_VOICE_CHANCE) yoldas(YOLDAS_DRIFT);
+        if (!driftWarned && Math.random() < DRIFT_VOICE_CHANCE) yoldas(pickOne(YOLDAS_DRIFT));
         driftWarned = true;
       }
     }
@@ -237,7 +244,7 @@ export function createPackageFx(voice: Voice): PackageFx {
           fx.push({ type: 'toast', text: T.pick_fragile, params, sub: T.pick_fragile_sub, icon, tone: 'info' });
         } else if (order.offer.package === 'heavy') {
           fx.push({ type: 'toast', text: T.pick_heavy, params, sub: T.pick_heavy_sub, icon, tone: 'info' });
-          yoldas(YOLDAS_HEAVY);
+          yoldas(pickOne(YOLDAS_HEAVY));
         } else if (order.offer.package === 'urgent') {
           fx.push({ type: 'toast', text: T.pick_urgent, params, sub: T.pick_urgent_sub, icon, tone: 'info' });
         }

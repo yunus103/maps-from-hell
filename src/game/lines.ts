@@ -1,5 +1,6 @@
 import type { L10n, Lang, LineId, Mood } from './types';
 import { YOLDAS_LINES } from './yoldasLines';
+import { EXTRA_VARIANTS } from './linesExtra';
 
 export interface Line {
   text: L10n; // variant 0
@@ -19,7 +20,6 @@ export const LINES: Record<LineId, Line> = {
   dir_straight: { text: t('Continue straight.', 'Düz devam et.'), mood: 'neutral', emoji: '⬆️' },
   dir_uturn: {
     text: t('Make a U-turn.', 'U dönüşü yap.'),
-    variants: [t('Make a U-turn. Confidently.', 'U dönüşü yap. Kendinden emin bir şekilde.')],
     mood: 'neutral',
     emoji: '↩️',
   },
@@ -28,7 +28,6 @@ export const LINES: Record<LineId, Line> = {
     variants: [
       t('Destination on the left. You did it. We did it. *I* did it.', 'Varış noktası solda. Başardın. Başardık. *Ben* başardım.'),
       t('Arriving on the left. Act natural.', 'Solda varıyoruz. Doğal davran.'),
-      t('On your left. The one with the door.', 'Solunda. Kapısı olan.'),
     ],
     mood: 'helpful',
     emoji: '📍⬅️',
@@ -38,7 +37,6 @@ export const LINES: Record<LineId, Line> = {
     variants: [
       t('Destination on the right. Exactly where I said. Eventually.', 'Varış noktası sağda. Tam dediğim yerde. Sonunda.'),
       t('Arriving on the right. Try not to hit it.', 'Sağda varıyoruz. Çarpmamaya çalış.'),
-      t('On your right. Park like someone is watching.', 'Sağında. Biri izliyormuş gibi park et.'),
     ],
     mood: 'helpful',
     emoji: '📍➡️',
@@ -263,8 +261,6 @@ export const LINES: Record<LineId, Line> = {
     text: t('Recalculating…', 'Yeniden hesaplanıyor…'),
     variants: [
       t('Recalculating. Stay calm. *I* am calm.', 'Yeniden hesaplanıyor. Sakin ol. *Ben* sakinim.'),
-      t('Recalculating. This is fine.', 'Yeniden hesaplanıyor. Her şey yolunda.'),
-      t('New route. Same destination. Different me.', 'Yeni rota. Aynı varış. Farklı ben.'),
     ],
     mood: 'recalculating',
     emoji: '🔄',
@@ -274,7 +270,6 @@ export const LINES: Record<LineId, Line> = {
     variants: [
       t('Recalculating. I am adding this to your file.', 'Yeniden hesaplanıyor. Bunu dosyana ekliyorum.'),
       t('Recalculating. My processor is sweating.', 'Yeniden hesaplanıyor. İşlemcim terledi.'),
-      t('Recalculating. Do you want to drive, or should I?', 'Yeniden hesaplanıyor. Sen mi süreceksin, ben mi?'),
     ],
     mood: 'annoyed',
     emoji: '🔄😮‍💨',
@@ -329,7 +324,6 @@ export const LINES: Record<LineId, Line> = {
       t('Back to back. At this point it is a talent.', 'Üst üste. Bu artık bir yetenek.'),
       t('The body shop just added you to favourites.', 'Kaportacı seni favorilere ekledi.'),
       t('Nice combo. Wrong game.', 'Güzel kombo. Yanlış oyun.'),
-      t('Demolishing the city is not a delivery option.', 'Şehri yıkmak bir teslimat seçeneği değil.'),
     ],
     mood: 'sarcastic',
     emoji: '🧱🧱🧱',
@@ -497,7 +491,6 @@ export const LINES: Record<LineId, Line> = {
   re_late: {
     text: t('The customer has started typing a review.', 'Müşteri yorum yazmaya başladı.'),
     variants: [
-      t('The customer is refreshing the app. Aggressively.', 'Müşteri uygulamayı yeniliyor. Agresif bir şekilde.'),
       t("You're late. I've told the customer it's traffic. It's you.", 'Geciktin. Müşteriye trafik dedim. Sensin.'),
       t('The estimated time has passed. So has my patience.', 'Tahmini süre geçti. Sabrım da.'),
     ],
@@ -509,7 +502,6 @@ export const LINES: Record<LineId, Line> = {
     variants: [
       t('Order cancelled. The customer is now cooking. Look what you did.', 'Sipariş iptal. Müşteri şimdi yemek yapıyor. Bak ne yaptın.'),
       t('Cancelled. They ordered from a competitor. A pigeon.', 'İptal edildi. Rakipten sipariş verdiler. Bir güvercinden.'),
-      t('The order has been cancelled. I am choosing to blame the weather.', 'Sipariş iptal edildi. Havayı suçlamayı tercih ediyorum.'),
     ],
     mood: 'sad',
     emoji: '❌😞',
@@ -524,8 +516,6 @@ export const LINES: Record<LineId, Line> = {
     text: t("You received a tip. Don't spend it all on tires.", 'Bahşiş aldın. Hepsini lastiğe harcama.'),
     variants: [
       t('Delivered. The customer smiled. Briefly.', 'Teslim edildi. Müşteri gülümsedi. Kısa bir süre.'),
-      t('Order complete. Statistically, that went fine.', 'Sipariş tamam. İstatistiksel olarak fena gitmedi.'),
-      t('Delivered. I would rate it "acceptable". I did.', 'Teslim edildi. "Kabul edilebilir" derdim. Dedim de.'),
     ],
     mood: 'helpful',
     emoji: '💸',
@@ -571,7 +561,6 @@ export const LINES: Record<LineId, Line> = {
   re_picked_up: {
     text: t('Order picked up. Deliver it to {name}.', 'Sipariş alındı. {name} bekliyor.'),
     variants: [
-      t('Got it. Next stop: {name}. Gently.', 'Aldın. Sıradaki durak: {name}. Nazikçe.'),
       t('Package aboard. {name} is watching the map.', 'Paket araçta. {name} haritayı izliyor.'),
     ],
     mood: 'helpful',
@@ -858,6 +847,10 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🧩✨',
   },
 };
+for (const [id, extra] of Object.entries(EXTRA_VARIANTS) as [LineId, L10n[]][]) {
+  const l = LINES[id];
+  l.variants = [...(l.variants ?? []), ...extra];
+}
 
 // Spoken numbers only come from these lists, so every line with a {d} or {p} can be pre-voiced
 // (tools/audio/collect.mjs expands them). Precise tell: oddly exact distances, the nearest one to the real distance.
