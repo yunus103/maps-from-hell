@@ -113,7 +113,7 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 .chip-health { grid-column: 1 / -1; }
 /* trust multiplier: full width under clock + cash, a bar segment per quarter step (--steps, set by the HUD) */
 .chip-trust { grid-column: 1 / -1; }
-.chip-trust .chip-val { color: var(--orange-lo); min-width: 2.8em; }
+.chip-trust .chip-val { min-width: 2.8em; } /* ink like the other values: orange-lo on cream is under 4.5:1 at phone size */
 .chip-trust.hot { background: #ffd9a8; }
 .trust-bar { --steps: 12; background: color-mix(in oklab, var(--ink) 22%, var(--cream)); }
 .trust-bar .bar-fill { background: var(--orange); }
@@ -918,7 +918,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
     font-size: 0.95em; bottom: var(--inset-b); max-width: calc(100vw - var(--inset-l) - var(--inset-r) - 1em);
   }
-  .hud-toasts { font-size: 0.75em; max-width: max(16em, 100vw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 202 px: card + phone */
+  /* bottom: two stacked toasts (the short-screen cap) end under the dest pointer (y ≥ 80) */
+  .hud-toasts { font-size: 0.75em; bottom: calc(58% + 0.4em); max-width: max(16em, 100vw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 202 px: card + phone */
   .hud-result { font-size: 0.8em; top: calc(var(--inset-t) + 5.6em); } /* under the order strip */
   .hud-hint { top: calc(var(--inset-t) + 7.6em); font-size: 1em; }
   .hud-slam { font-size: 0.7em; }

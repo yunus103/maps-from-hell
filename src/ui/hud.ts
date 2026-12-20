@@ -831,7 +831,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
           pulse(trustChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 450);
           const whole = Math.floor(e.value) > Math.floor(e.value - e.delta);
           const why = tx(e.reason === 'dodge' ? S.trust_why_dodge : S.trust_why_truth);
-          if (whole) toast(tx(S.toast_trust_whole, { m: multLabel(e.value) }), { sub: why, icon: 'multiplier.svg', kind: 'good' });
+          if (whole) toast(tx(S.toast_trust_whole, { m: multLabel(e.value) }), { icon: 'multiplier.svg', kind: 'good' });
           else toast(step, { sub: why, icon: 'multiplier.svg', kind: 'good', priority: 0 });
         } else {
           pulse(
