@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { CarSample, CityEvent, DriverYell, RoadGraph } from '../game/types';
+import type { CarSample, CityEvent, DriverYell, RoadGraph, ShotView } from '../game/types';
 import { QUALITY, MOBILE } from '../quality';
 import { worldMaterial } from '../palette';
 import { playSfx } from '../sfx';
@@ -45,6 +45,7 @@ export interface Traffic {
   reset(x: number, z: number): void;
   setYields(list: readonly YieldObstacle[]): void; // crossings to yield to, refreshed by the caller (pedestrians)
   samples(): readonly TrafficSample[]; // active cars, refreshed by update()
+  setKeepOut(shot: ShotView | null): void; // a cutscene shot: cars in it (nearer than its far) are not drawn
 }
 
 export function createTraffic(
@@ -119,6 +120,21 @@ export function createTraffic(
       sphere.radius = r;
       return frustum.intersectsSphere(sphere);
     },
+  };
+
+  // Cutscene shot: a car whose box touches the shot's frustum (cut at the cast) is hidden, and stays hidden until the
+  // scene ends, so one crossing the frame vanishes at the frame's edge, off screen, and never pops in mid-shot.
+  const shotCam = new THREE.PerspectiveCamera();
+  const shotFrustum = new THREE.Frustum();
+  let shotOn = false;
+  const shotGen = brain.cars.map(() => -1); // gen hidden by the shot
+  const inShot = (c: TCar) => {
+    if (shotGen[c.id] === c.gen) return true;
+    sphere.center.set(c.x, c.y + 0.8, c.z);
+    sphere.radius = c.halfL + 0.5;
+    if (!shotFrustum.intersectsSphere(sphere)) return false;
+    shotGen[c.id] = c.gen;
+    return true;
   };
 
   function toKinematic(i: number) {
@@ -208,6 +224,11 @@ export function createTraffic(
         body.setNextKinematicRotation(q);
         m.makeRotationFromQuaternion(q).setPosition(c.x, c.y, c.z);
       }
+      if (shotOn && inShot(c)) {
+        mesh.setMatrixAt(c.slot, hidden);
+        for (let k = 0; k < 4; k++) lamps.setMatrixAt(i * 4 + k, hidden);
+        continue;
+      }
       mesh.setMatrixAt(c.slot, m);
 
       // Lamps: [front left, front right, rear left, rear right]; left of a car facing +Z is +X.
@@ -278,5 +299,19 @@ export function createTraffic(
     },
     setYields: brain.setYields,
     samples: () => samples,
+    setKeepOut(shot) {
+      shotOn = !!shot;
+      shotGen.fill(-1);
+      if (!shot) return;
+      shotCam.position.set(shot.p[0], shot.p[1], shot.p[2]);
+      shotCam.fov = shot.fov;
+      shotCam.aspect = shot.aspect;
+      shotCam.near = 0.1;
+      shotCam.far = shot.far;
+      shotCam.updateProjectionMatrix();
+      shotCam.lookAt(shot.look[0], shot.look[1], shot.look[2]);
+      shotCam.updateMatrixWorld();
+      shotFrustum.setFromProjectionMatrix(projView.multiplyMatrices(shotCam.projectionMatrix, shotCam.matrixWorldInverse));
+    },
   };
 }

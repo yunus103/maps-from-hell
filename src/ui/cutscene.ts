@@ -7,7 +7,7 @@ import type { Vec3 } from '../world/tiles/anchorTypes';
 import type { CutsceneBeat, CutsceneRequest } from '../game/missions/contract';
 import { devScenes } from '../game/missions/stories';
 import { devMoments, devMomentsReset } from '../game/missions/moments';
-import type { L10n, Voice } from '../game/types';
+import type { L10n, ShotView, Voice } from '../game/types';
 import type { VoiceHold } from '../game/voice';
 import { tx } from '../game/lang';
 import { asArchetype, speakerFor } from '../fx/doorFigure';
@@ -45,7 +45,10 @@ const actClip = (act: string | undefined): Clip => (act && (CLIPS as readonly st
 const BASKET_DROP = 2.5; // s from the balcony rail to the sidewalk
 const CAR_TOP = 1.5; // m above the car's origin: the middle of the roof and its box
 const CAR_CLEAR = 1.3; // m a sight line keeps from that point
-const BALCONY_MAX = 7; // m above the door (first or second floor): higher balconies get the voice from above, no figure
+const ROOF_HALF = 1.6; // m along the car from that point: the roof's middle line, ends rounded off by CAR_CLEAR
+// m above the door (first floor): higher balconies get the voice from above, no figure (a second-floor figure is a
+// head over the rail, and framing it pushes the street cast under the subtitle)
+const BALCONY_MAX = 5;
 const BALCONY_STAND = 0.5; // m out from the facade: where the figure stands on a balcony module
 const BALCONY_RAIL = 1.1; // m out from the facade: the basket's rope
 const BALCONY_STREET = 2.2; // m out from the basket's rope: where the other figures watch from
@@ -55,19 +58,24 @@ const DOOR_CLEAR = 0.4; // m off the door plane: a figure on the plane is in the
 // along the facade into the door dressing (pots, crates baked into the ground-floor module)
 // Staging against the world (StageProbe): a figure whose mark is inside geometry (a wall, a statue's rock, a bench,
 // the player's car) moves to the nearest free spot within CLEAR_RINGS that stands on ground at about its height.
-const CLEAR_RINGS = [0.35, 0.7, 1.05, 1.4, 1.9, 2.5, 3.2]; // m
+const CLEAR_RINGS = [0.35, 0.7, 1.05, 1.4, 1.9, 2.5, 3.2, 4]; // m
 const CLEAR_DIRS = 12;
 const CLEAR_STEP = 0.5; // m of height the free spot's ground may differ from the mark's
 const CAST_GAP = 0.9; // m between two figures
+const OPEN_RAY = 2.5; // m clear in front of a figure toward the camera
 const CAST_SEP = 0.65; // m sideways, seen from the camera, between two figures (else one hides the other)
 const FAR_STAGE = 30; // m from the car: the stage's colliders are built before testing it
-// Framing: a cast farther than FRAME_FAR from the camera mark is approached to FRAME_NEAR (when the way is clear).
+// Framing: a cast farther than FRAME_FAR from the camera mark is approached (MOVE_IN) when the cast is seen from there.
 const FRAME_FAR = 11; // m
 const FRAME_NEAR = 9; // m
+const MOVE_IN = [FRAME_NEAR, FRAME_NEAR + 2, FRAME_NEAR + 4]; // m from the cast: where a far mark may move in to
 const SWING = [0.45, -0.45, 0.9, -0.9]; // rad around the speaker when the car (or a wall) hides them from the mark
+const CAR_NEAR = 7; // m: a camera nearer the car than this must not have it in the frame (else its roof fills it)
+const CAR_HALF_L = 2.2, CAR_HALF_W = 0.9; // m: corners of the car's footprint (the sedan; the others are about as big)
 const HEAD = 1.5; // m above the feet: where the camera has to see a figure
 const KEEP_OUT_CAST = 1.8; // m around each figure: no street pedestrians in the scene
 const KEEP_OUT_LINE = 1.5; // m around the camera's line to the cast
+const CARS_PAST = 1.5; // m past the farthest figure: traffic in the shot nearer than that is not drawn
 const ROLE_ARCH: Record<string, Archetype> = {
   customer: 'kadin', kapici: 'amca', fishmonger: 'amca', courier: 'genc_m', neighbour: 'teyze', friend: 'genc_m', passenger: 'genc_f',
 };
@@ -85,9 +93,10 @@ export interface StageProbe {
   ground(x: number, y: number, z: number): number | null; // floor height under a point (looks ~1 m up and down)
   clear(a: THREE.Vector3, b: THREE.Vector3): boolean; // nothing solid (the car included) between two points
   keepOut(spots: readonly { x: number; z: number; r: number }[]): void; // street pedestrians stay out of these circles
+  keepCarsOut(shot: ShotView | null): void; // traffic is not drawn in this view up to its far distance
   // The balcony module on the facade through (x, z) facing (ox, oz) nearest that point, higher than minY (its floor
-  // point on the facade), if any.
-  balcony(x: number, z: number, ox: number, oz: number, minY: number): { x: number; y: number; z: number } | null;
+  // point on the facade), if any; (sx, sz) is where on it a figure stands clear of its flower box.
+  balcony(x: number, z: number, ox: number, oz: number, minY: number): { x: number; y: number; z: number; sx: number; sz: number } | null;
 }
 
 export interface CutscenePlayer {
@@ -197,7 +206,13 @@ export function createCutscenePlayer(
   let fixed = 0; // leading actors staged on purpose off the ground (the balcony figure): never moved
 
   function stage(car: THREE.Object3D) {
-    carTop.set(car.position.x, car.position.y + CAR_TOP, car.position.z);
+    // where the car will come to rest: a scene starts as the car rolls into the zone, braking
+    const c = carFrame(car);
+    const stop = Math.min((carSpeed * carSpeed) / (2 * STOP_DECEL), STOP_MAX);
+    carTop.set(c.x + c.fx * stop, c.y + CAR_TOP, c.z + c.fz * stop);
+    carNow.set(c.x, c.y + CAR_TOP, c.z);
+    carFx = c.fx;
+    carFz = c.fz;
     placeCast(car);
     if (!incar) {
       settleCast();
@@ -251,10 +266,10 @@ export function createCutscenePlayer(
         let rx = b.basket[0], rz = b.basket[2];
         basketTop = b.basket[1] + b.height;
         if (real) {
-          rx = real.x + ox * BALCONY_RAIL;
-          rz = real.z + oz * BALCONY_RAIL;
+          rx = real.sx + ox * BALCONY_RAIL;
+          rz = real.sz + oz * BALCONY_RAIL;
           basketTop = real.y + 1;
-          addActor(list[0], real.x + ox * BALCONY_STAND, real.y, real.z + oz * BALCONY_STAND, out);
+          addActor(list[0], real.sx + ox * BALCONY_STAND, real.y, real.sz + oz * BALCONY_STAND, out);
           fixed = 1;
         }
         basketBottom = (probe?.ground(rx, b.basket[1], rz) ?? b.basket[1]) + 0.14;
@@ -301,40 +316,70 @@ export function createCutscenePlayer(
 
   const head = new THREE.Vector3();
   // The roof box has no collider: the probe's rays pass through it, so a sight line is also kept off the car's top.
+  // And the probe's car is where the scene starts: the car still rolls on toward carTop, so the sight line keeps
+  // CAR_CLEAR from the roof's middle line where it may stop, end to end.
   const carTop = new THREE.Vector3();
+  const carNow = new THREE.Vector3(); // where it is as the scene starts (still rolling toward carTop)
+  let carFx = 0, carFz = 1; // its heading
   const seg = new THREE.Line3();
   const near = new THREE.Vector3();
-  const pastCar = (a: THREE.Vector3, b: THREE.Vector3) => seg.set(a, b).closestPointToPoint(carTop, true, near).distanceTo(carTop) > CAR_CLEAR;
+  const roofAt = new THREE.Vector3();
+  const pastCar = (a: THREE.Vector3, b: THREE.Vector3) => {
+    seg.set(a, b);
+    // the rest point is a guess (STOP_DECEL is on the low side): the far half of the way there counts too
+    return [0.5, 0.75, 1].every((w) => [-1, -0.5, 0, 0.5, 1].every((k) => {
+      roofAt.lerpVectors(carNow, carTop, w);
+      roofAt.x += carFx * k * ROOF_HALF;
+      roofAt.z += carFz * k * ROOF_HALF;
+      return seg.closestPointToPoint(roofAt, true, near).distanceTo(roofAt) > CAR_CLEAR;
+    }));
+  };
   const headOf = (p: PedPose) => head.set(p.x, p.y + HEAD, p.z);
+  // head and waist: a car in front that leaves only a head over its roof does not count as seen
+  const seenFrom = (cam: THREE.Vector3, x: number, y: number, z: number) =>
+    probe!.clear(cam, head.set(x, y + HEAD, z)) && pastCar(cam, head) && probe!.clear(cam, head.set(x, y + 0.9, z)) && pastCar(cam, head);
 
-  // Every figure out of the geometry: kept where it stands if that is free, else the nearest free spot (seen from the
-  // camera if possible) on ground within CLEAR_STEP of its mark, never on top of another figure.
+  // Nothing solid for OPEN_RAY in front of a figure's head, toward the camera: not behind a shop front or a wall.
+  // Tested from the figure out (a camera mark may sit inside an invisible collider); the head clears the car's body.
+  const away = new THREE.Vector3();
+  function openToCam(x: number, y: number, z: number): boolean {
+    const dx = shot.p.x - x, dz = shot.p.z - z;
+    const n = Math.hypot(dx, dz) || 1;
+    head.set(x, y + HEAD, z);
+    away.set(x + (dx / n) * OPEN_RAY, y + HEAD, z + (dz / n) * OPEN_RAY);
+    return probe!.clear(head, away);
+  }
+
+  // Every figure out of the geometry: kept where it stands if that is free, else the nearest free spot on ground
+  // within CLEAR_STEP of its mark, never on top of another figure. Preferred: seen whole from the camera; else open
+  // toward it with only the car or the mark's surroundings in the way (frame() then moves the camera); else free.
   function settleCast() {
     if (!probe) return;
     const placed: PedPose[] = actors.slice(0, fixed).map((a) => a.pose);
     for (let i = fixed; i < cast; i++) {
       const p = actors[i].pose;
-      const spot = freeSpot(p.x, p.y, p.z, placed, true) ?? freeSpot(p.x, p.y, p.z, placed, false);
+      const spot = freeSpot(p.x, p.y, p.z, placed, 'whole') ?? freeSpot(p.x, p.y, p.z, placed, 'walls') ?? freeSpot(p.x, p.y, p.z, placed, 'free');
       if (spot) [p.x, p.y, p.z] = spot;
       placed.push(p);
     }
   }
 
   // (px, pz) and q seen one behind the other from the camera
-  function inLine(px: number, pz: number, q: PedPose): boolean {
-    const ux = q.x - shot.p.x, uz = q.z - shot.p.z;
+  function inLine(px: number, pz: number, q: PedPose, cam = shot.p): boolean {
+    const ux = q.x - cam.x, uz = q.z - cam.z;
     const n = Math.hypot(ux, uz) || 1;
-    return Math.abs((px - shot.p.x) * uz - (pz - shot.p.z) * ux) / n < CAST_SEP;
+    return Math.abs((px - cam.x) * uz - (pz - cam.z) * ux) / n < CAST_SEP;
   }
 
-  function freeSpot(x: number, y: number, z: number, placed: PedPose[], seen: boolean): [number, number, number] | null {
+  function freeSpot(x: number, y: number, z: number, placed: PedPose[], seen: 'whole' | 'walls' | 'free'): [number, number, number] | null {
     const ok = (px: number, pz: number): [number, number, number] | null => {
       const g = probe!.ground(px, y, pz);
       if (g == null || Math.abs(g - y) > CLEAR_STEP) return null;
       if (placed.some((q) => Math.hypot(q.x - px, q.z - pz) < CAST_GAP)) return null;
       if (probe!.blocked(px, g, pz)) return null;
-      if (seen && !probe!.clear(shot.p, head.set(px, g + HEAD, pz))) return null;
-      if (seen && placed.some((q) => inLine(px, pz, q))) return null;
+      if (seen === 'whole' && !seenFrom(shot.p, px, g, pz)) return null;
+      if (seen === 'walls' && !openToCam(px, g, pz)) return null;
+      if (seen !== 'free' && placed.some((q) => inLine(px, pz, q))) return null;
       return [px, g, pz];
     };
     const here = ok(x, z);
@@ -349,8 +394,11 @@ export function createCutscenePlayer(
     return null;
   }
 
-  // The shot shows the cast: a far camera mark moves in along its line, and a speaker hidden behind the car or a
-  // wall gets the camera swung round them (same distance and height) to the first clear angle.
+  // The shot shows the cast, with the car no big shape in the foreground. A far camera mark moves in along its line
+  // to the nearest good spot (FRAME_NEAR or a little farther); a speaker hidden behind the car or a wall, or the car
+  // filling the frame, gets the camera swung round the cast (same height, FRAME_NEAR off) to the first good angle.
+  // With none, an angle with the speakers apart, else one clear of the car, else the moved-in spot if it sees
+  // everyone, else the first angle that does.
   function frame() {
     if (!probe || cast === 0) return;
     const speakers = actors.slice(0, cast).filter((a) => a.role !== 'courier');
@@ -358,26 +406,34 @@ export function createCutscenePlayer(
     const c = new THREE.Vector3();
     for (const p of list) c.add(headOf(p));
     c.divideScalar(list.length);
-    const flat = Math.hypot(c.x - shot.p.x, c.z - shot.p.z);
-    if (flat > FRAME_FAR) {
-      const k = 1 - FRAME_NEAR / flat;
-      const np = new THREE.Vector3(shot.p.x + (c.x - shot.p.x) * k, shot.p.y, shot.p.z + (c.z - shot.p.z) * k);
-      if (probe.clear(shot.p, np) && probe.clear(np, c)) shot.p.copy(np);
+    const mark = shot.p.clone();
+    const look = shot.look.clone();
+    const at = new THREE.Vector3(c.x, c.y - 0.2, c.z); // where a swung camera looks
+    const flat = Math.hypot(c.x - mark.x, c.z - mark.z);
+    const seesAll = (cam: THREE.Vector3) => list.every((p) => seenFrom(cam, p.x, p.y, p.z));
+    const apart = (cam: THREE.Vector3) => list.every((p, i) => list.every((q, j) => j <= i || !inLine(p.x, p.z, q, cam)));
+    const good = (cam: THREE.Vector3, to: THREE.Vector3) => offCar(cam, to) && seesAll(cam) && apart(cam);
+    const along = (d: number) => new THREE.Vector3(c.x + ((mark.x - c.x) * d) / flat, mark.y, c.z + ((mark.z - c.z) * d) / flat);
+    // Seeing every figure is the only test of a spot: a ray from inside a wall is blocked at once, and the rays from
+    // the cast's middle or the mark can start inside a door canopy or a tree.
+    const line = flat > FRAME_FAR ? MOVE_IN.filter((d) => d < flat).map(along).filter(seesAll) : [];
+    const pick = line.find((p) => good(p, look)) ?? (flat <= MOVE_IN[MOVE_IN.length - 1] && good(mark, look) ? mark : undefined);
+    if (pick) {
+      shot.p.copy(pick);
+      return inFrame(actors.slice(0, cast).map((a) => a.pose), c);
     }
-    // head and waist: a car in front that leaves only a head over its roof does not count as seen
-    const seen = (cam: THREE.Vector3, p: PedPose) =>
-      probe!.clear(cam, headOf(p)) && pastCar(cam, head) && probe!.clear(cam, head.set(p.x, p.y + 0.9, p.z)) && pastCar(cam, head);
-    const seesAll = (cam: THREE.Vector3) => list.every((p) => seen(cam, p));
-    if (!seesAll(shot.p)) {
-      const dx = shot.p.x - c.x, dz = shot.p.z - c.z;
-      for (const a of SWING) {
-        const np = new THREE.Vector3(c.x + dx * Math.cos(a) - dz * Math.sin(a), shot.p.y, c.z + dx * Math.sin(a) + dz * Math.cos(a));
-        if (!probe.clear(c, np) || !seesAll(np)) continue;
-        shot.p.copy(np);
-        shot.look.set(c.x, c.y - 0.2, c.z);
-        break;
-      }
-    }
+    const base = line[0] ?? mark;
+    const k = flat > FRAME_FAR ? FRAME_NEAR / flat : 1;
+    const dx = (mark.x - c.x) * k, dz = (mark.z - c.z) * k;
+    const swung = [0, ...SWING].map((a) => new THREE.Vector3(c.x + dx * Math.cos(a) - dz * Math.sin(a), mark.y, c.z + dx * Math.sin(a) + dz * Math.cos(a)))
+      .filter(seesAll);
+    // a speaker hidden behind another is worse than the car in the frame
+    const np = swung.find((q) => offCar(q, at) && apart(q)) ?? swung.find(apart) ?? swung.find((q) => offCar(q, at))
+      ?? (seesAll(base) ? undefined : swung[0]);
+    if (np) {
+      shot.p.copy(np);
+      shot.look.copy(at);
+    } else shot.p.copy(base);
     inFrame(actors.slice(0, cast).map((a) => a.pose), c);
   }
 
@@ -385,6 +441,32 @@ export function createCutscenePlayer(
   // turns toward the cast in steps, then the fov opens a little.
   const testCam = new THREE.PerspectiveCamera();
   const ndc = new THREE.Vector3();
+  function aim(cam: THREE.Vector3, look: THREE.Vector3) {
+    testCam.position.copy(cam);
+    testCam.fov = shot.fov;
+    testCam.aspect = camera.aspect;
+    testCam.updateProjectionMatrix();
+    testCam.lookAt(look);
+    testCam.updateMatrixWorld();
+  }
+  // The car is not a big shape in the foreground, anywhere on its way to rest: far enough from the camera, or out of
+  // the frame (a balcony shot looks up past it).
+  // Tested on the roof's corners and middle: right beside the camera the middle can be out of the frame while the
+  // body fills half of it.
+  const onWay = new THREE.Vector3();
+  const CORNERS = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  function offCar(cam: THREE.Vector3, look: THREE.Vector3): boolean {
+    aim(cam, look);
+    return [0, 0.5, 1].every((k) => {
+      onWay.lerpVectors(carNow, carTop, k);
+      if (Math.hypot(cam.x - onWay.x, cam.z - onWay.z) > CAR_NEAR) return true;
+      return CORNERS.every(([l, w]) => {
+        const dl = l * CAR_HALF_L, dw = w * CAR_HALF_W;
+        ndc.set(onWay.x + carFx * dl + carFz * dw, onWay.y, onWay.z + carFz * dl - carFx * dw).project(testCam);
+        return ndc.z > 1 || Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1;
+      });
+    });
+  }
   function inFrame(list: PedPose[], c: THREE.Vector3) {
     const fits = () => {
       testCam.position.copy(shot.p);
@@ -433,7 +515,8 @@ export function createCutscenePlayer(
     }
   }
 
-  // Street pedestrians stay out of the cast's spots and the camera's line to them while the scene plays.
+  // Street pedestrians stay out of the cast's spots and the camera's line to them while the scene plays, and traffic
+  // out of the shot in front of the cast (behind it, it is the street going on).
   function keepPedsOut() {
     if (!probe) return;
     const spots: { x: number; z: number; r: number }[] = [];
@@ -451,6 +534,9 @@ export function createCutscenePlayer(
       spots.push({ x: shot.p.x + (cx - shot.p.x) * k, z: shot.p.z + (cz - shot.p.z) * k, r: KEEP_OUT_LINE });
     }
     probe.keepOut(spots);
+    let far = cast ? 0 : shot.p.distanceTo(shot.look);
+    for (let i = 0; i < cast; i++) far = Math.max(far, shot.p.distanceTo(headOf(actors[i].pose)));
+    probe.keepCarsOut({ p: shot.p.toArray(), look: shot.look.toArray(), fov: shot.fov, aspect: camera.aspect, far: far + CARS_PAST });
   }
 
   function startBeat(i: number) {
@@ -486,6 +572,7 @@ export function createCutscenePlayer(
     cast = 0;
     crowd.draw(poses, 0);
     probe?.keepOut([]);
+    probe?.keepCarsOut(null);
     basket.visible = false;
     bars.classList.remove('on');
     root.classList.remove('cs-on');

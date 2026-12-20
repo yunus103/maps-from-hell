@@ -734,7 +734,11 @@ export interface City {
   drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
   honk(x: number, z: number, heading: number): void; // the player's horn: pedestrians react
   setKeepOut(spots: readonly { x: number; z: number; r: number }[]): void; // no pedestrians drawn here (cutscene stage)
+  setCarKeepOut(shot: ShotView | null): void; // no traffic drawn in this view up to its far distance (cutscene shot)
 }
+
+// A camera view in plain numbers (a cutscene's held shot).
+export type ShotView = { p: readonly number[]; look: readonly number[]; fov: number; aspect: number; far: number };
 
 // ---------- Drift scoring (game/drift.ts) ----------
 

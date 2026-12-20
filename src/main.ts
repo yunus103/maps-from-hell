@@ -373,13 +373,21 @@ const standShape = new RAPIER.Capsule(STAND_HALF, STAND_R);
 const NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 const probeRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 let propSolidList: PropSolid[] = [];
-let balconyList: { x: number; y: number; z: number }[] = [];
+let balconyList: { x: number; y: number; z: number; sx: number; sz: number }[] = [];
 const BALCONY_NEAR = 6; // m along the facade from the door
 const BALCONY_PLANE = 1.5; // m off the facade plane
+// Where a figure stands on each balcony module, along its local X: clear of its flower box (build_kit.py
+// balcony(): geraniums at x −0.68 on _a and +1.12 on _c, a planter at the middle of _b), so the face is not behind it.
+const BALCONY_SIDE: Record<string, number> = { K_balcony_w3_a: 0.55, K_balcony_w3_b: 0.8, K_balcony_w4_c: -0.5 };
 mapPlacements()
   .then((l) => {
     propSolidList = propSolids(l);
-    balconyList = l.instances.filter((i) => /^K_balcony_/.test(l.modules[i.m])).map((i) => ({ x: i.p[0], y: i.p[1], z: i.p[2] }));
+    balconyList = l.instances.filter((i) => /^K_balcony_/.test(l.modules[i.m])).map((i) => {
+      const [qx, qy, qz, qw] = i.r ?? [0, 0, 0, 1];
+      const side = BALCONY_SIDE[l.modules[i.m]] ?? 0;
+      // local +X rotated by the quaternion (as in propSolids)
+      return { x: i.p[0], y: i.p[1], z: i.p[2], sx: i.p[0] + (1 - 2 * (qy * qy + qz * qz)) * side, sz: i.p[2] + 2 * (qx * qz - qw * qy) * side };
+    });
   })
   .catch(() => undefined);
 const inProp = (x: number, y: number, z: number) =>
@@ -389,7 +397,7 @@ const inProp = (x: number, y: number, z: number) =>
     const t = Math.max(-s.hl, Math.min(s.hl, dx * s.ax + dz * s.az));
     return Math.hypot(dx - s.ax * t, dz - s.az * t) < s.r + STAND_R;
   });
-function stageProbe(city: { setKeepOut: StageProbe['keepOut'] }): StageProbe {
+function stageProbe(city: { setKeepOut: StageProbe['keepOut']; setCarKeepOut: StageProbe['keepCarsOut'] }): StageProbe {
   return {
     near: (x, z) => void cityStream.placeNow(x, z),
     blocked: (x, y, z) =>
@@ -409,8 +417,9 @@ function stageProbe(city: { setKeepOut: StageProbe['keepOut'] }): StageProbe {
       return !world.castRay(probeRay, Math.max(len - 0.3, 0), true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
     },
     keepOut: (spots) => city.setKeepOut(spots),
+    keepCarsOut: (shot) => city.setCarKeepOut(shot),
     balcony(x, z, ox, oz, minY) {
-      let best: { x: number; y: number; z: number } | null = null;
+      let best: (typeof balconyList)[number] | null = null;
       let bestScore = Infinity;
       for (const b of balconyList) {
         if (b.y < minY) continue;

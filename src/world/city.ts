@@ -64,5 +64,6 @@ export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: World
     drainBarks: peds.drainBarks,
     honk: peds.honk,
     setKeepOut: peds.setKeepOut,
+    setCarKeepOut: traffic.setKeepOut,
   };
 }
