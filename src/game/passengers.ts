@@ -21,6 +21,7 @@ import type {
   Voice,
 } from './types';
 import { createPassengerFigure } from './passengerFigure';
+import { pickFrom } from './lineBag';
 import type { WorldGraph } from '../world/roadGraph';
 
 // Direction calls
@@ -483,8 +484,8 @@ export function createPassengers(
     return true;
   }
 
-  function yoldas(pool: { text: L10n; mood: Mood; emoji: string }[]) {
-    const l = pickRand(pool);
+  function yoldas(key: string, pool: { text: L10n; mood: Mood; emoji: string }[]) {
+    const l = pickFrom(key, pool, rand);
     voice.sayText(l.text, { mood: l.mood, emoji: l.emoji, priority: 'react' });
   }
 
@@ -569,7 +570,7 @@ export function createPassengers(
     c.spoken = true;
     voice.sayText(c.text, { speaker: ride.def.speaker, priority: 'react', onPlay: () => (c.heard = true), valid: () => call === c });
     talkCd = TALK_GAP;
-    if (rand() < YOLDAS_RETORT) yoldas(RETORTS);
+    if (rand() < YOLDAS_RETORT) yoldas('pas_retort', RETORTS);
   }
 
   function resolve(c: Call, x: EdgeId) {
@@ -580,7 +581,7 @@ export function createPassengers(
       speak('smug', true);
       tip(Math.round(RIGHT_TIP * passengerMul));
       nudge(0.25);
-      if (rand() < YOLDAS_SULK) yoldas(SULKS);
+      if (rand() < YOLDAS_SULK) yoldas('pas_sulk', SULKS);
     } else if (x === c.exit) {
       if (graph.edges[x].fake) blamedFake = x;
       else speak('sorry');

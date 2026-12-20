@@ -10,6 +10,7 @@ import {
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
+import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { bank, spend } from './economy';
@@ -924,7 +925,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.rating = Math.max(0, state.rating - PED_RATING_PENALTY);
     pedsHit++;
     emit({ type: 'penalty', amount: PED_RATING_PENALTY, reason });
-    if (rand() < PED_LINE_CHANCE) voice.sayText(PED_LINES[Math.floor(rand() * PED_LINES.length)], { mood: 'passive_aggressive', emoji: '🚶💥⭐' });
+    if (rand() < PED_LINE_CHANCE) voice.sayText(pickFrom('ped_hit', PED_LINES, rand), { mood: 'passive_aggressive', emoji: '🚶💥⭐' });
     checkEnd();
   }
 

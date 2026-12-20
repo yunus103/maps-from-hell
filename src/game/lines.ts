@@ -1,5 +1,6 @@
 import type { L10n, Lang, LineId, Mood } from './types';
 import { YOLDAS_LINES } from './yoldasLines';
+import { pickIndex } from './lineBag';
 import { EXTRA_VARIANTS } from './linesExtra';
 
 export interface Line {
@@ -859,22 +860,12 @@ export const PRECISE_DIST = [12.7, 18.3, 23.6, 31.4, 37.2, 46.8, 58.1, 73.9, 137
 export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
 export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
-// Variant memory: the last pick per line, so the same line never plays twice in a row.
-const lastPick = new Map<LineId, number>();
-
+// Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played.
 export function lineText(id: LineId): L10n {
   const l = LINES[id];
   if (!l.variants?.length) return l.text;
   const all = [l.text, ...l.variants];
-  const last = lastPick.get(id);
-  let i: number;
-  if (last === undefined) i = Math.floor(Math.random() * all.length);
-  else {
-    i = Math.floor(Math.random() * (all.length - 1));
-    if (i >= last) i++;
-  }
-  lastPick.set(id, i);
-  return all[i];
+  return all[pickIndex(id, all.length)];
 }
 
 // Crash ladder within a shift: three denials, three vendor blames, three driver blames, then quiet apologies.

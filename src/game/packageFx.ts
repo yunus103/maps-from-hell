@@ -2,6 +2,7 @@
 import { playSfx } from '../sfx';
 import { PHONE_ITEM_LINES, PHONE_LINES } from './customers';
 import { getLang, tx } from './lang';
+import { pickFrom } from './lineBag';
 import { itemEmoji } from './orders';
 import type { ActiveOrder, CarSample, HudFx, ItemDef, L10n, Mood, PackageFx, ShiftEvent, ShiftState, Speaker, Voice } from './types';
 
@@ -153,7 +154,7 @@ export function createPackageFx(voice: Voice): PackageFx {
       if (driftToastT <= 0) {
         driftToastT = DRIFT_TOAST_EVERY;
         toast(DRIFT_TOASTS[driftToastIdx++ % DRIFT_TOASTS.length], item, 'bad', T.drift_sub);
-        if (!driftWarned && Math.random() < DRIFT_VOICE_CHANCE) yoldas(pickOne(YOLDAS_DRIFT));
+        if (!driftWarned && Math.random() < DRIFT_VOICE_CHANCE) yoldas(pickFrom('pkg_drift', YOLDAS_DRIFT));
         driftWarned = true;
       }
     }
@@ -171,7 +172,7 @@ export function createPackageFx(voice: Voice): PackageFx {
       const own = alarmIdx === 1 ? PHONE_ITEM_LINES[item.id] : undefined;
       voice.sayText(own ?? pickOne(PHONE_LINES), { speaker: customer(order, true) });
     } else {
-      yoldas(pickOne(YOLDAS_FRAGILE));
+      yoldas(pickFrom('pkg_fragile', YOLDAS_FRAGILE));
     }
   }
 
@@ -244,7 +245,7 @@ export function createPackageFx(voice: Voice): PackageFx {
           fx.push({ type: 'toast', text: T.pick_fragile, params, sub: T.pick_fragile_sub, icon, tone: 'info' });
         } else if (order.offer.package === 'heavy') {
           fx.push({ type: 'toast', text: T.pick_heavy, params, sub: T.pick_heavy_sub, icon, tone: 'info' });
-          yoldas(pickOne(YOLDAS_HEAVY));
+          yoldas(pickFrom('pkg_heavy', YOLDAS_HEAVY));
         } else if (order.offer.package === 'urgent') {
           fx.push({ type: 'toast', text: T.pick_urgent, params, sub: T.pick_urgent_sub, icon, tone: 'info' });
         }

@@ -3,6 +3,7 @@
 // short while (its topic's HOLD), then it is out of date and dropped. NPC lines do not wait for YOLDAŞ: they come
 // from the street and play over her (npcVoice ducks her a little).
 import type { Archetype, BarkTopic } from '../world/pedCast';
+import { pickIndex } from './lineBag';
 import { DRIVER_SHORT_SHARE, driverLines, driverShortLines, driverSpeaker, KADIN_SPEAKER, kadinLines, npcLines, NPC_SPEAKER } from './npcLines';
 import type { CityBark, DriverYell, L10n } from './types';
 
@@ -12,7 +13,6 @@ export const PASS_GAP = 20; // s between two 'pass' lines
 export const NEAR_GAP = 3; // s between two pedestrians' close-pass lines
 export const DRIVER_NEAR_GAP = 8; // s between two drivers' close-call / cut-off shouts
 export const KADIN_GAP = 90; // s between two kadın sürücü shouts: it stays a surprise
-export const RECENT = 6; // per archetype (drivers share one): lines not repeated within this many picks
 const READ_CHARS_PER_S = 15;
 
 // 'kadin' is the shout at the kadın sürücü car; the rest are pedestrian topics (drivers use hit / near).
@@ -69,7 +69,6 @@ export function createNpcBarkPicker(rand: () => number = Math.random): NpcBarkPi
   let lastDriverNear = -Infinity;
   let lastKadin = -Infinity;
   let held: Cand | null = null;
-  const recent = new Map<Who, string[]>();
   const stats: PickerStats = { candidates: 0, picked: 0, dropped: { outranked: 0, stale: 0, spacing: 0, range: 0, noLines: 0 } };
 
   const dist = (c: { x: number; z: number }, x: number, z: number) => Math.hypot(c.x - x, c.z - z);
@@ -87,18 +86,12 @@ export function createNpcBarkPicker(rand: () => number = Math.random): NpcBarkPi
   }
 
   function line(c: Cand, ready?: (speaker: string, text: L10n) => boolean): L10n | null {
-    const lines = pool(c.arch, c.topic, c.arch === 'driver' && rand() < DRIVER_SHORT_SHARE);
+    const short = c.arch === 'driver' && rand() < DRIVER_SHORT_SHARE;
+    const lines = pool(c.arch, c.topic, short);
     if (!lines.length) return null;
-    const mem = recent.get(c.arch) ?? [];
-    let choices: readonly L10n[] = lines.filter((l) => !mem.includes(l.tr));
-    if (!choices.length) choices = lines.length > 1 ? lines.filter((l) => l.tr !== mem[mem.length - 1]) : lines;
-    const warm = ready ? choices.filter((l) => ready(c.speaker, l)) : [];
-    if (warm.length) choices = warm;
-    const l = choices[Math.min(choices.length - 1, Math.floor(rand() * choices.length))];
-    mem.push(l.tr);
-    if (mem.length > RECENT) mem.shift();
-    recent.set(c.arch, mem);
-    return l;
+    // One shuffle bag per pool (lineBag.ts); among the lines still in it, one whose clip is decoded wins.
+    const key = `npc_${c.arch}_${short ? 'short' : c.topic}`;
+    return lines[pickIndex(key, lines.length, rand, ready && ((i) => ready(c.speaker, lines[i])))];
   }
 
   return {
