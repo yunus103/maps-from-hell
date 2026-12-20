@@ -111,11 +111,11 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 .chip-money .chip-val { color: var(--green); }
 .chip-rating { grid-column: 1 / -1; }
 .chip-health { grid-column: 1 / -1; }
-/* trust multiplier: full width under clock + cash, a bar segment per quarter step (--steps, set by the HUD) */
+/* trust multiplier: full width under clock + cash, a bar segment per whole step (×1→×2→×3→×4; --steps, set by the HUD) */
 .chip-trust { grid-column: 1 / -1; }
 .chip-trust .chip-val { min-width: 2.8em; } /* ink like the other values: orange-lo on cream is under 4.5:1 at phone size */
 .chip-trust.hot { background: #ffd9a8; }
-.trust-bar { --steps: 12; background: color-mix(in oklab, var(--ink) 22%, var(--cream)); }
+.trust-bar { --steps: 3; background: color-mix(in oklab, var(--ink) 22%, var(--cream)); }
 .trust-bar .bar-fill { background: var(--orange); }
 .trust-bar::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -606,7 +606,10 @@ html.notch-sim #ui { --safe-l: 59px; --safe-r: 59px; --safe-t: 0px; --safe-b: 21
 .pay-tip { align-items: flex-end; }
 .pay-val { display: inline-flex; align-items: center; gap: 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; }
 .pay-tip .pay-val { color: var(--green); }
-.ticket-pay.boosted .pay-val { color: var(--orange-lo); }
+.ticket-pay.boosted { gap: 0.4em; }
+.ticket-pay .pay-val { white-space: nowrap; }
+/* a bit smaller: two 4-digit values and the ×N badge still fit a 20em card on one line */
+.ticket-pay.boosted .pay-val { color: var(--orange-lo); font-size: 1.45em; }
 .pay-mult {
   align-self: center; padding: 0.15em 0.5em; border-radius: 0.6em;
   background: var(--orange); color: var(--ink); border: 0.12em solid var(--ink); font-weight: 900;
@@ -960,7 +963,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .ticket-img.fb { font-size: 2.4em; }
   .ticket-item { font-size: 1.15em; }
   .ticket-route { padding: 0.3em 0; gap: 0.1em; }
-  .pay-val { font-size: 1.3em; }
+  .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.3em; }
+  .trust-tip-body { font-size: 1.05em; } /* ≈ 10.5 px: still clear of the docked subtitle */
 
   .upd-cards { grid-template-columns: repeat(3, minmax(0, 30vh)); gap: 1.4em; }
   .upd { gap: 0.3em; }

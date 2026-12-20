@@ -132,7 +132,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   tag(moneyChip, S.lbl_cash);
   pic(ICON + 'cash.svg', '💵', 'chip-ico', moneyChip);
   const moneyText = el('span', 'chip-val num', moneyChip);
-  // Trust multiplier: on screen for the whole shift, one bar segment per quarter step up to the cap.
+  // Trust multiplier: on screen for the whole shift, one bar segment per whole step up to the cap (quarter steps fill it).
   const trustChip = el('div', 'chip chip-trust', status);
   tag(trustChip, S.lbl_mult);
   pic(ICON + 'multiplier.svg', '🔥', 'chip-ico', trustChip);
@@ -357,7 +357,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     setFrac(trustFill, (s.multiplier - 1) / (s.mods.multMax - 1));
     if (trustMax !== s.mods.multMax) {
       trustMax = s.mods.multMax;
-      trustBar.style.setProperty('--steps', String(Math.round((trustMax - 1) * 4)));
+      trustBar.style.setProperty('--steps', String(Math.round(trustMax - 1)));
     }
     setClass(trustChip, 'hot', s.multiplier >= 3);
     setText(ratingText, s.rating.toFixed(1));
@@ -849,7 +849,8 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
           // A cancel says it on its own banner; a trust broken at ×1 is still named, so the lesson lands.
           if (e.reason === 'lie' || e.reason === 'ignored') {
             const sub = tx(e.delta < 0 ? S.toast_mult_lost : S.toast_mult_stays);
-            toast(tx(e.reason === 'lie' ? S.trust_lost_lie : S.trust_lost_ignored), { sub, kind: 'bad' });
+            // Must-read: a full stack of tell hints (priority 2) would otherwise swallow the one toast that explains the reset.
+            toast(tx(e.reason === 'lie' ? S.trust_lost_lie : S.trust_lost_ignored), { sub, kind: 'bad', priority: 2 });
           } else if (e.reason === 'detour' || e.reason === 'forgiven') {
             toast(tx(e.reason === 'detour' ? S.trust_lost_detour : S.trust_lost_forgiven), { sub: step, kind: 'bad' });
           }
