@@ -401,6 +401,7 @@ let sinceScene = GAP; // s of driving since the last scene
 let lastStreetOrder = -2;
 let decidedFor = -1; // order index the street roll was made for
 let pending: Moment | null = null; // a door moment rolled at the pickup, waiting for the arrival
+let pendingFor = -1; // order index pending was rolled for: it never plays at another order's door
 let orderHadScene = -1;
 
 export function resetMomentsShift() {
@@ -492,8 +493,9 @@ function streetRoll(c: Ctx): Moment | null {
 
 export function momentAtPickup(c: Ctx): CutsceneDef | null {
   const o = c.order.offer;
-  // The first career order always gets a scene: the first-day row, unless the card is a story with its own.
-  if (c.firstCareerShift && c.orderIndex === 1 && !save.seen.includes(FIRST_DAY.id) && o.package !== 'passenger' && !o.mission) {
+  // The first career shift always gets the first-day scene, on its first order that is not a ride or a story card
+  // (the first order is often a ride, so this is not tied to order 1).
+  if (c.firstCareerShift && !save.seen.includes(FIRST_DAY.id) && o.package !== 'passenger' && !o.mission) {
     decidedFor = c.orderIndex;
     return play(FIRST_DAY, 'first', c.orderIndex);
   }
@@ -501,7 +503,10 @@ export function momentAtPickup(c: Ctx): CutsceneDef | null {
   const lm = landmarkFor(c, 'pickup');
   if (lm) return lm;
   const m = streetRoll(c);
-  if (m?.at === 'arrival') pending = m;
+  if (m?.at === 'arrival') {
+    pending = m;
+    pendingFor = c.orderIndex;
+  }
   return m?.at === 'pickup' ? play(m, 'street', c.orderIndex) : null;
 }
 
@@ -510,7 +515,7 @@ export function momentAtArrival(c: Ctx): CutsceneDef | null {
   if (!plain(o) || orderHadScene === c.orderIndex || !room()) return null;
   const lm = landmarkFor(c, 'arrival');
   if (lm) return lm;
-  const m = pending;
+  const m = pendingFor === c.orderIndex ? pending : null;
   pending = null;
   return m ? play(m, 'street', c.orderIndex) : null;
 }

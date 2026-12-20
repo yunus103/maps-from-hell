@@ -53,6 +53,44 @@
       <div class="bar"><div class="fill"></div></div>
     </div>
     <div id="ui"></div>
+    <script>
+      // Boot failure guard. main.ts loads the map and models with top-level awaits; one failed request (often a
+      // cold edge right after a deploy) used to leave this screen up forever with no message. An uncaught error that
+      // is followed by no bar progress for 5 s reloads once; a second one, or a bar stuck for 90 s, shows a retry
+      // button. sessionStorage, not the storage module: this runs before the bundle and only remembers the last reload.
+      (function () {
+        var boot = document.getElementById('boot');
+        var fill = boot && boot.querySelector('.fill');
+        var tr = (localStorage.getItem('mfh.lang') || navigator.language || '').slice(0, 2) === 'tr';
+        var shown = false;
+        var width = function () { return fill ? fill.style.width : ''; };
+        var booting = function () { return boot && boot.isConnected && !boot.classList.contains('done'); };
+        function fail(auto) {
+          if (!booting() || shown) return;
+          if (auto && Date.now() - Number(sessionStorage.getItem('mfh.bootRetry') || 0) > 120000) {
+            sessionStorage.setItem('mfh.bootRetry', String(Date.now()));
+            location.reload();
+            return;
+          }
+          shown = true;
+          var b = document.createElement('button');
+          b.textContent = tr ? 'Yüklenemedi, yeniden dene' : "Couldn't load, try again";
+          b.style.cssText = 'font: 600 2.2vh system-ui, sans-serif; padding: 1.2vh 2.4vh; border-radius: 99px; border: 0.4vh solid #f4ecd9; background: #d9702e; color: #fff; cursor: pointer;';
+          b.onclick = function () { location.reload(); };
+          boot.appendChild(b);
+        }
+        function stalled(ms, auto) {
+          var w = width();
+          setTimeout(function () { if (width() === w) fail(auto); }, ms);
+        }
+        window.addEventListener('error', function (e) { if (e.error) stalled(5000, true); });
+        window.addEventListener('unhandledrejection', function () { stalled(5000, true); });
+        (function watch() {
+          var w = width();
+          setTimeout(function () { if (!booting()) return; if (width() === w) fail(false); else watch(); }, 90000);
+        })();
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -153,7 +153,10 @@ export function recordShift(stars: number): ShiftProgress { // end of a real shi
   const after = view();
   const rankUps = RANKS.slice(before.rank.index + 1, after.rank.index + 1);
   const unlocked = rankUps.flatMap((k) => UNLOCKS[k.index]).filter((u) => u.kind !== 'placeholder');
-  for (const u of unlocked) if (u.kind === 'cosmetic' && u.gift) grantCosmetic(u.id);
+  // Every rank up to the current one, not just this shift's rank-ups: the Dec 20 threshold cut put some saves a rank
+  // higher without a rank-up, and their gift would otherwise never come. grantCosmetic ignores ones already owned.
+  for (const k of RANKS.slice(0, after.rank.index + 1))
+    for (const u of UNLOCKS[k.index]) if (u.kind === 'cosmetic' && u.gift) grantCosmetic(u.id);
   commit();
   return { pointsGained: stars, before, after, rankUps, unlocked };
 }

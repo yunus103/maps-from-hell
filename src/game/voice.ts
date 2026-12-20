@@ -191,6 +191,9 @@ export function createVoice(): Voice & VoiceHold {
   let clock = 0; // s of unpaused voice time
   let quietSince = -Infinity; // clock the last line ended or was cut
   let settleUntil = -Infinity; // clock until which a cutscene's end lets only must-hear lines in
+  // True from a cutscene's hold(false) to the next update(): the scene's resume callback runs right after hold(false)
+  // and its lines (re_special, re_phone_dead…) are the point of the resume, not the clutter the settle window keeps out.
+  let resumeOpen = false;
   let noGap = false; // a cut-in just played: its command follows at once
   let talk: { a: number; b: number }[] = []; // speech intervals, b = Infinity while playing
   const topicAt = new Map<string, number>(); // clock a line on the topic started
@@ -558,7 +561,7 @@ export function createVoice(): Voice & VoiceHold {
       p.readTime = Math.max(1, text.length / READ_CHARS_PER_S);
       p.estimate = p.age + (p.audible ? spoken : silent(p.readTime));
       if (!v || !synth) return;
-      const u = new SpeechSynthesisUtterance(shown);
+      const u = new SpeechSynthesisUtterance(shown.replace(/\p{L}*•+\p{L}*/gu, '')); // speech drops masked words
       u.voice = v;
       u.lang = v.lang;
       u.rate = rate;
@@ -645,7 +648,7 @@ export function createVoice(): Voice & VoiceHold {
   function submit(req: Request) {
     if (held !== req.beat) return;
     if (paused && req.tier !== 'nav' && !req.critical) return;
-    if (clock < settleUntil && req.yoldas && req.tier !== 'nav' && !req.critical) return;
+    if (clock < settleUntil && !resumeOpen && req.yoldas && req.tier !== 'nav' && !req.critical) return;
     if (req.tier === 'nav') pending = pending.filter((q) => q.tier !== 'nav'); // only the latest command counts
     if (req.tier === 'react' && req.topic) {
       const at = topicAt.get(req.topic);
@@ -730,6 +733,7 @@ export function createVoice(): Voice & VoiceHold {
         pending = pending.filter((q) => !q.beat);
         if (held) {
           settleUntil = clock + SETTLE;
+          resumeOpen = true;
           quietSince = Math.max(quietSince, clock + SETTLE_LEAD - GAP);
         }
       }
@@ -756,6 +760,7 @@ export function createVoice(): Voice & VoiceHold {
     update(dt) {
       // A cutscene keeps the music down between its beats too.
       setMusicDuck(!paused && (held || (!!cur && !cur.done && cur.audible)));
+      resumeOpen = false;
       if (paused) return;
       clock += dt;
       for (const q of pending) q.wait += dt;

@@ -34,7 +34,12 @@ export function loadTileSet(): Promise<TileSet | null> {
       return null;
     }
     // A build has them packed in one file (tools/map/pack-tiles.mjs); the dev server serves them one by one.
-    const pack = await json<{ far: FarLayer; tiles: Tile[] }>(`${dir()}pack.json`).catch(() => null);
+    const packed = await json<{ far: FarLayer; tiles: Tile[] }>(`${dir()}pack.json`).catch(() => null);
+    // manifest.json and pack.json are fetched separately; right after a deploy one can be the old one. A pack that
+    // doesn't hold exactly the manifest's tiles is ignored.
+    const keys = new Set(packed?.tiles.map((t) => t.key));
+    const pack = packed && keys.size === manifest.tiles.length && manifest.tiles.every((t) => keys.has(t.key)) ? packed : null;
+    if (packed && !pack) console.warn('tiles: pack.json does not match manifest.json; loading tiles one by one');
     const [far, ...tiles] = pack
       ? [pack.far, ...pack.tiles]
       : await Promise.all([json<FarLayer>(`${dir()}far.json`), ...manifest.tiles.map((t) => json<Tile>(`${dir()}${t.key}.json`))]);
