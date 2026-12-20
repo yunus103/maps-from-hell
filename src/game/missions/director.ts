@@ -2,7 +2,7 @@ import type {
   ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
-import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard } from './contract';
+import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId } from './contract';
 import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
@@ -65,7 +65,7 @@ export interface BoardCtx extends ShiftInfo {
   rank: number; // progression rank index
   regularOffered: boolean; // this shift
   specialOffered: boolean;
-  regularDone: boolean;
+  regularsDone: readonly RegularId[]; // delivered or cancelled this shift
   specialDone: boolean;
   offers: readonly OrderOffer[]; // the procedural board so far
 }
@@ -118,7 +118,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   let lastTwist: OrderTwist | undefined;
   let regularOffered = false;
   let specialOffered = false;
-  let regularDone = false;
+  let regularsDone: RegularId[] = [];
   let specialDone = false;
   let plan = newPlan(-1);
 
@@ -129,7 +129,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function resetShift() {
     twists = ordersStarted = 0;
     lastTwist = undefined;
-    regularOffered = specialOffered = regularDone = specialDone = false;
+    regularOffered = specialOffered = specialDone = false;
+    regularsDone = [];
     plan = newPlan(-1);
   }
 
@@ -138,7 +139,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (info.daily) return { offers, locked: null };
     const ctx: BoardCtx = {
       ...info, graph: g, from, rand: rnd, mods, shiftIndex: careerShifts(), rank: career().rank.index,
-      regularOffered, specialOffered, regularDone, specialDone, offers,
+      regularOffered, specialOffered, regularsDone, specialDone, offers,
     };
     const put = (i: number, o: OrderOffer) => (i < offers.length ? (offers[i] = o) : offers.push(o));
     // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last.
@@ -251,7 +252,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   // A cancelled story order counts as done for this shift: it does not come back on the next board.
   function onCancelled(offer: OrderOffer) {
-    if (offer.mission?.kind === 'regular') regularDone = true;
+    if (offer.mission?.kind === 'regular') regularsDone.push(offer.mission.regular);
     else if (offer.mission?.kind === 'special') specialDone = true;
   }
 
@@ -416,7 +417,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       host.voice.sayText(rideDoor, { speaker: { kind: 'customer', label: offer.customer, pitch: 1, rate: 1.1, voiceRank: female ? 2 : 1 }, critical: true });
     }
     if (kind !== 'regular' && kind !== 'special') return;
-    if (kind === 'regular') regularDone = true;
+    if (offer.mission?.kind === 'regular') regularsDone.push(offer.mission.regular);
     else specialDone = true;
     stories.onStoryDelivered(offer, result);
   }

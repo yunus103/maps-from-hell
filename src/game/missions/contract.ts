@@ -21,11 +21,11 @@ export type MissionTwist = 'kapici' | 'ekmek' | 'sepet' | 'korna';
 // ---------- Order kinds on the board ----------
 // Every OrderOffer may carry a `mission` tag (types.ts). Absent = plain procedural order.
 export type MissionTag =
-  | { kind: 'regular'; regular: RegularId; visit: number } // visit index 0..2
+  | { kind: 'regular'; regular: RegularId; visit: number } // visit index 0..2, 3 = a comeback visit after the story
   | { kind: 'special'; special: SpecialId }
   | { kind: 'vehicle'; job: string; variant: string }; // vehicleJobs.ts ids
 
-export type RegularId = 'nermin' | 'riza' | 'sinan' | 'kemal' | 'eleni';
+export type RegularId = 'nermin' | 'riza' | 'sinan' | 'kemal' | 'eleni' | 'pinar' | 'kerem';
 export type SpecialId = 'torun' | 'mac_gunu' | 'teklif' | 'pazarlik' | 'olta' | 'vapur' | 'duvak';
 
 // A board card the active vehicle cannot take: shown greyed with the vehicle it needs and the pay it would bring.
@@ -46,6 +46,7 @@ export interface CutsceneBeat {
   label: L10n; // subtitle name
   line: L10n;
   role?: string; // which character mark acts (turns/waves) while this beat plays
+  act?: string; // pedRig clip that character plays during the beat (phone, angry, clap, film…)
 }
 
 export interface CutsceneDef {

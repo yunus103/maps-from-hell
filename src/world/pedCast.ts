@@ -41,6 +41,7 @@ const OBSTACLE_R: [RegExp, number][] = [
 export type PropSolid = { x: number; y: number; z: number; ax: number; az: number; hl: number; r: number };
 const LONG: [RegExp, number, number][] = [
   [/^K_bench/, 0.8, 0.35], [/^K_(stall|rail_)/, 1, 0.55], [/^K_tup_cart|^K_simit_cart/, 0.6, 0.5], [/^K_cat/, 0, 0.2], [/^K_scooter/, 0.7, 0.35],
+  [/^K_pot_(?!hanging)/, 0, 0.35], // door pots: the plant leans out past the pedestrians' 0.22 m
 ];
 export function propSolids(layout: { modules: string[]; instances: { m: number; p: [number, number, number]; r?: [number, number, number, number] }[] }): PropSolid[] {
   const out: PropSolid[] = [];

@@ -60,13 +60,16 @@ function storyLines() {
   const reg = src.indexOf('const REGULARS');
   const spec = src.indexOf('// ---------- Specials');
   const regBlock = src.slice(reg, spec);
-  const starts = [...regBlock.matchAll(/\bid: '\w+', slot: '\w+'[^\n]*?speaker: '(\w+)'/g)];
+  const starts = [...regBlock.matchAll(/\bid: '\w+', (?:slot|anchor): '\w+'[^\n]*?speaker: '(\w+)'/g)];
+  const beats = (code, group) => {
+    for (const m of code.matchAll(new RegExp(String.raw`\bbeat\(\s*'(\w+)',\s*\w+,\s*l\(\s*${LIT}`, 'g'))) out.push({ group, speaker: m[1], text: unquote(m[2]) });
+  };
   starts.forEach((m, i) => {
     const part = regBlock.slice(m.index, starts[i + 1]?.index ?? regBlock.length);
     for (const l of part.matchAll(new RegExp(String.raw`\bline:\s*l\(\s*${LIT}`, 'g'))) out.push({ group: 2, speaker: m[1], text: unquote(l[1]) });
+    beats(part, 2); // the visit's later beats (other cast, YOLDAŞ)
   });
-  const specBlock = src.slice(spec, src.indexOf('const SPECIAL_ORDER'));
-  for (const m of specBlock.matchAll(new RegExp(String.raw`\bbeat\(\s*'(\w+)',\s*\w+,\s*l\(\s*${LIT}`, 'g'))) out.push({ group: 4, speaker: m[1], text: unquote(m[2]) });
+  beats(src.slice(spec, src.indexOf('const SPECIAL_ORDER')), 4);
   return out;
 }
 

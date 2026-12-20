@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import './cutscene.css';
 import { createPedCrowd, pickLook, type PedPose } from '../world/pedRig';
-import type { Archetype } from '../world/pedCast';
+import { CLIPS, type Archetype, type Clip } from '../world/pedCast';
 import { anchorById, anchorsNear } from '../world/tiles/anchors';
 import type { Vec3 } from '../world/tiles/anchorTypes';
 import type { CutsceneBeat, CutsceneRequest } from '../game/missions/contract';
@@ -38,9 +38,12 @@ const PUSH_TIME = 10; // s
 const STOP_DECEL = 6; // m/s²: braking estimate for where the car comes to rest (shot beside the car); low = short of it
 const STOP_MAX = 25; // m
 const MAX_CAST = 4;
+// A beat's gesture: a known pedRig clip, else the plain talk clip (a typo in stories.ts must not break the rig).
+const actClip = (act: string | undefined): Clip => (act && (CLIPS as readonly string[]).includes(act) ? (act as Clip) : 'talk');
 const BASKET_DROP = 2.5; // s from the balcony rail to the sidewalk
 const BALCONY_STAND = 0.5; // m out from the facade: where the figure stands on a balcony module
 const BALCONY_RAIL = 1.1; // m out from the facade: the basket's rope
+const BALCONY_STREET = 2.2; // m out from the basket's rope: where the other figures watch from
 const SIDE_STEP = 1; // m between figures that share a door
 // Staging against the world (StageProbe): a figure whose mark is inside geometry (a wall, a statue's rock, a bench,
 // the player's car) moves to the nearest free spot within CLEAR_RINGS that stands on ground at about its height.
@@ -249,6 +252,13 @@ export function createCutscenePlayer(
         shot.look.set(rx, (basketTop + basketBottom) / 2 + 1, rz);
         shot.fov = a.cam.fov + 6;
         list.shift();
+        // the rest stand in the street under the balcony, looking up at it
+        list.forEach((role, i) => {
+          const fx = rx + ox * BALCONY_STREET + Math.cos(a.heading) * (i + 1) * SIDE_STEP;
+          const fz = rz + oz * BALCONY_STREET - Math.sin(a.heading) * (i + 1) * SIDE_STEP;
+          addActor(role, fx, basketBottom - 0.14, fz, Math.atan2(rx - fx, rz - fz));
+        });
+        return;
       }
       list.forEach((role, i) => {
         if (role === 'kapici' && a.type === 'door' && a.kapici) {
@@ -425,6 +435,7 @@ export function createCutscenePlayer(
     const named = b.role ? actors.slice(0, cast).findIndex((a) => a.role === b.role) : -1;
     // A named role that is not on stage (the balcony figure without a balcony) speaks off screen.
     talker = b.speaker === 'yoldas' ? -1 : named >= 0 ? named : b.role ? -1 : actors.slice(0, cast).findIndex((a) => a.role !== 'courier');
+    for (let k = 0; k < cast; k++) actors[k].pose.clipB = k === talker ? actClip(b.act) : 'talk';
     voice.sayBeat(b.line, { speaker: speakerFor(b.speaker, b.label) });
   }
 
