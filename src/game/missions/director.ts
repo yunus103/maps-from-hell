@@ -2,6 +2,7 @@ import type {
   ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
+import { ftueScene, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, sceneShown } from './moments';
 import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId } from './contract';
 import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
@@ -131,6 +132,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     lastTwist = undefined;
     regularOffered = specialOffered = specialDone = false;
     regularsDone = [];
+    resetMomentsShift();
     plan = newPlan(-1);
   }
 
@@ -287,6 +289,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   // Every frame of the dropoff leg (not FTUE): the bread stop, job waypoints, quiet hits, double comfort loss.
   function tick(order: ActiveOrder, car: CarSample, dt = 0) {
+    momentsElapse(dt);
     const p = planOf(order);
     if (!p || order.phase !== 'toDropoff') return;
     jobTick(order, p, car, dt);
@@ -432,14 +435,20 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     return out as unknown as ShiftModifiers;
   }
 
-  // Cutscene asks (the shift gates them: never FTUE or Daily Route). Arrival asks once per order.
-  const acceptScene = (offer: OrderOffer): CutsceneDef | null => stories.storyAccept(offer);
-  const pickupScene = (order: ActiveOrder): CutsceneDef | null => stories.storyPickup(order);
+  // Cutscene asks (the shift gates them: never Daily Route; FTUE asks ftueScene). Arrival asks once per order.
+  // A story scene first, else a street / landmark moment; every scene shown counts towards the shift's cap.
+  const shown = (scene: CutsceneDef | null): CutsceneDef | null => {
+    if (scene) sceneShown(ordersStarted);
+    return scene;
+  };
+  const momentCtx = (order: ActiveOrder) => ({ order, orderIndex: ordersStarted, firstCareerShift: careerShifts() === 0, rand });
+  const acceptScene = (offer: OrderOffer): CutsceneDef | null => shown(stories.storyAccept(offer));
+  const pickupScene = (order: ActiveOrder): CutsceneDef | null => shown(stories.storyPickup(order) ?? momentAtPickup(momentCtx(order)));
   function arrivalScene(order: ActiveOrder): CutsceneDef | null {
     const p = planOf(order);
     if (!p || p.arrivalAsked) return null;
     p.arrivalAsked = true;
-    const scene = stories.storyArrival(order);
+    const scene = shown(stories.storyArrival(order) ?? momentAtArrival(momentCtx(order)));
     p.arrivalScene = !!scene;
     return scene;
   }
@@ -453,7 +462,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   return {
     resetShift, board, rollTwist, onAccept, onCancelled, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
     withOrderMods,
-    acceptScene, pickupScene, arrivalScene, cutsceneRequest, hint: stories.nextHint,
+    acceptScene, pickupScene, arrivalScene, ftueScene, cutsceneRequest, hint: stories.nextHint,
   };
 }
 

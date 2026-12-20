@@ -45,7 +45,7 @@ export interface CutsceneBeat {
   speaker: string; // voice speaker key (tools/audio/voices.json) or 'yoldas'
   label: L10n; // subtitle name
   line: L10n;
-  role?: string; // which character mark acts (turns/waves) while this beat plays
+  role?: string; // which character mark acts (turns/waves) while this beat plays; 'off' speaks off screen
   act?: string; // pedRig clip that character plays during the beat (phone, angry, clap, film…)
 }
 

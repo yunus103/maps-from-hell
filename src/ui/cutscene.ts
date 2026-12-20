@@ -6,6 +6,7 @@ import { anchorById, anchorsNear } from '../world/tiles/anchors';
 import type { Vec3 } from '../world/tiles/anchorTypes';
 import type { CutsceneBeat, CutsceneRequest } from '../game/missions/contract';
 import { devScenes } from '../game/missions/stories';
+import { devMoments, devMomentsReset } from '../game/missions/moments';
 import type { L10n, Voice } from '../game/types';
 import type { VoiceHold } from '../game/voice';
 import { tx } from '../game/lang';
@@ -41,6 +42,8 @@ const MAX_CAST = 4;
 // A beat's gesture: a known pedRig clip, else the plain talk clip (a typo in stories.ts must not break the rig).
 const actClip = (act: string | undefined): Clip => (act && (CLIPS as readonly string[]).includes(act) ? (act as Clip) : 'talk');
 const BASKET_DROP = 2.5; // s from the balcony rail to the sidewalk
+const CAR_TOP = 1.5; // m above the car's origin: the middle of the roof and its box
+const CAR_CLEAR = 1.3; // m a sight line keeps from that point
 const BALCONY_STAND = 0.5; // m out from the facade: where the figure stands on a balcony module
 const BALCONY_RAIL = 1.1; // m out from the facade: the basket's rope
 const BALCONY_STREET = 2.2; // m out from the basket's rope: where the other figures watch from
@@ -166,7 +169,7 @@ export function createCutscenePlayer(
   // Roles the scene talks about (beats and cast), customer first when nothing names one.
   function roles(): string[] {
     const s = req!.scene;
-    const out = new Set<string>([...Object.keys(s.cast ?? {}), ...s.beats.flatMap((b) => (b.role ? [b.role] : []))]);
+    const out = new Set<string>([...Object.keys(s.cast ?? {}), ...s.beats.flatMap((b) => (b.role && b.role !== 'off' ? [b.role] : []))]);
     return out.size ? [...out] : ['customer'];
   }
 
@@ -188,6 +191,7 @@ export function createCutscenePlayer(
   let fixed = 0; // leading actors staged on purpose off the ground (the balcony figure): never moved
 
   function stage(car: THREE.Object3D) {
+    carTop.set(car.position.x, car.position.y + CAR_TOP, car.position.z);
     placeCast(car);
     if (!incar) {
       settleCast();
@@ -288,6 +292,11 @@ export function createCutscenePlayer(
   }
 
   const head = new THREE.Vector3();
+  // The roof box has no collider: the probe's rays pass through it, so a sight line is also kept off the car's top.
+  const carTop = new THREE.Vector3();
+  const seg = new THREE.Line3();
+  const near = new THREE.Vector3();
+  const pastCar = (a: THREE.Vector3, b: THREE.Vector3) => seg.set(a, b).closestPointToPoint(carTop, true, near).distanceTo(carTop) > CAR_CLEAR;
   const headOf = (p: PedPose) => head.set(p.x, p.y + HEAD, p.z);
 
   // Every figure out of the geometry: kept where it stands if that is free, else the nearest free spot (seen from the
@@ -340,7 +349,8 @@ export function createCutscenePlayer(
       if (probe.clear(shot.p, np) && probe.clear(np, c)) shot.p.copy(np);
     }
     // head and waist: a car in front that leaves only a head over its roof does not count as seen
-    const seen = (cam: THREE.Vector3, p: PedPose) => probe!.clear(cam, headOf(p)) && probe!.clear(cam, head.set(p.x, p.y + 0.9, p.z));
+    const seen = (cam: THREE.Vector3, p: PedPose) =>
+      probe!.clear(cam, headOf(p)) && pastCar(cam, head) && probe!.clear(cam, head.set(p.x, p.y + 0.9, p.z)) && pastCar(cam, head);
     const seesAll = (cam: THREE.Vector3) => list.every((p) => seen(cam, p));
     if (!seesAll(shot.p)) {
       const dx = shot.p.x - c.x, dz = shot.p.z - c.z;
@@ -622,12 +632,13 @@ export function createCutscenePlayer(
   // Door, balcony and shop-front scenes use the nearest fitting anchor (or anchorId), else the shot beside the car.
   if (import.meta.env.DEV) {
     const api = {
-      list: () => Object.keys(devScenes()),
+      list: () => Object.keys({ ...devScenes(), ...devMoments() }),
+      resetMoments: devMomentsReset,
       // Where the playing scene's figures and camera stand (staging checks), and the probe itself.
       cast: () => ({ cam: shot.p.toArray(), look: shot.look.toArray(), cast: actors.slice(0, cast).map((a) => [a.role, a.pose.x, a.pose.y, a.pose.z]) }),
       probe,
       play(id: string, anchorId?: string) {
-        const s = devScenes()[id];
+        const s = { ...devScenes(), ...devMoments() }[id];
         if (!s) return `unknown scene; __cs.list() has them`;
         const type = s.template === 'shopfront' ? 'pickup' : 'door';
         const near = s.template === 'door' || s.template === 'balcony' || s.template === 'shopfront'

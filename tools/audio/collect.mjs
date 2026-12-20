@@ -23,6 +23,7 @@ export const S6_GROUPS = {
   3: 'S6 YOLDAŞ re_* lines',
   4: 'S6 special cutscene beats',
   5: 'S6 vehicle-job phone/door lines',
+  6: 'S6 street / landmark moments, FTUE + first-day scenes',
 };
 const S6_YOLDAS = ['re_kapici', 're_ekmek', 're_sepet', 're_korna', 're_neighbour', 're_regular', 're_special'];
 
@@ -70,6 +71,7 @@ function storyLines() {
     beats(part, 2); // the visit's later beats (other cast, YOLDAŞ)
   });
   beats(src.slice(spec, src.indexOf('const SPECIAL_ORDER')), 4);
+  beats(source('missions/moments.ts'), 6);
   return out;
 }
 
