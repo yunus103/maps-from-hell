@@ -397,8 +397,17 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     return pool[Math.floor(rnd() * pool.length)];
   }
 
+  // The FTUE's first line ends in "continue straight", so it can only stand in for a straight call. Before a turn it
+  // plays on its own as the welcome (the car does drive straight up to the junction) and the turn keeps its call.
+  function firstLineReplaces(said: NavCommand['said']): boolean {
+    firstLinePending = false;
+    if (said === 'straight') return true;
+    voice.say(script!.firstLine!, { priority: 'nav' });
+    return false;
+  }
+
   function setCmd(pub: NavCommand, costs: Map<EdgeId, number>, bestCost: number, line: LineId, opts: SayOptions) {
-    if (firstLinePending && script?.firstLine) {
+    if (firstLinePending && script?.firstLine && firstLineReplaces(pub.said)) {
       line = script.firstLine;
       opts = {};
     }
@@ -995,10 +1004,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       via = s?.via ?? null;
       adAt = null;
       firstLinePending = !!s?.firstLine;
-      if (cmd && !cmd.spoken && s?.firstLine) {
+      if (cmd && !cmd.spoken && s?.firstLine && firstLineReplaces(cmd.pub.said)) {
         cmd.line = s.firstLine;
         cmd.opts = {};
-        firstLinePending = false;
       }
     },
     setSeed(seed) {

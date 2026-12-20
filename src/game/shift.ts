@@ -258,6 +258,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.multiplier = value;
     bestMultiplier = Math.max(bestMultiplier, value);
     emit({ type: 'multiplier', value, delta, reason });
+    if (state.phase === 'ftue') return; // the FTUE hides the trust chip: no lines about a multiplier nobody sees
     if (value >= COMBO_AT && !comboSaid) {
       comboSaid = true;
       voice.say('re_combo');
@@ -485,8 +486,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     emit({ type: 'pickedUp' });
     // Lines about this order are moot once it is delivered or cancelled.
     const valid = () => state.order === order;
-    // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too.
-    voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid });
+    // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too. Not in the FTUE: its scripted lie is
+    // the next junction, a few seconds away, and this line could hold it until the junction had been passed.
+    if (state.phase !== 'ftue') voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid });
     if (state.phase === 'driving' && order.offer.twist === 'phone_dead') {
       voice.say('re_phone_dead', { valid });
       syncMods();

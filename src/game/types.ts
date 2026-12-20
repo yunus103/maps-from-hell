@@ -286,7 +286,7 @@ export interface NavMapInfo {
 }
 
 export interface NavScript {
-  firstLine?: LineId; // replaces the line of the first command after setScript
+  firstLine?: LineId; // replaces the first command's line after setScript when it is straight, else is said before it
   // One-shot scripted lie; the line matching the direction the arrow shows from the actual approach.
   forced?: { node: NodeId; exit: EdgeId; line: { left: LineId; right: LineId } };
   fakeHitLine?: LineId; // replaces re_crash_mine on the next fake-road hit
