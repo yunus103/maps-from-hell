@@ -160,7 +160,8 @@ export async function collect() {
       // Merge Update: mrg_* are said by persona b, which may also say the plain directions (SayOptions.persona).
       const speakers = id.startsWith('mrg_') || line.persona === 'b' ? ['yoldas_b'] : id.startsWith('dir_') ? ['yoldas', 'yoldas_b'] : ['yoldas'];
       for (const speaker of speakers)
-        for (const v of [line.text, ...(line.variants ?? [])])
+        // Persona b only ever says the first take of the plain directions (voice.ts).
+        for (const v of speaker === 'yoldas_b' && id.startsWith('dir_') ? [line.text] : [line.text, ...(line.variants ?? [])])
           for (const text of expand(id, v[LANG], domains)) add(yoldasTier(id), speaker, text, { mood: line.mood, id, hesitant: id.startsWith('hes_'), ...(S6_YOLDAS.includes(id) ? { group: 3, sub: 0 } : {}) });
     }
 
@@ -223,7 +224,7 @@ export async function collect() {
     ...block(source('passengers.ts'), 'RETORTS'),
     ...block(source('passengers.ts'), 'SULKS'),
     ...block(source('shift.ts'), 'CONTINUE_LINE'),
-    ...block(source('shift.ts'), 'PED_LINE'),
+    ...block(source('shift.ts'), 'PED_LINES'),
     ...block(source('mechanic.ts'), 'HINT_LINE'),
   ]) add(5, 'yoldas', t);
   for (const t of block(source('mechanic.ts'), 'LINES')) add(5, 'mechanic', t);

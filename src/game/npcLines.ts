@@ -297,7 +297,7 @@ export function npcLines(arch: Archetype, topic: BarkTopic): readonly L10n[] {
 
 // Traffic drivers shouting from their car. Every line is voiced in each DRIVER_VOICES speaker, so no line may
 // give away who says it (no "ayol").
-export const DRIVER_VOICES = ['mechanic', 'customer_f', 'student'] as const;
+export const DRIVER_VOICES = ['mechanic', 'customer_f', 'student', 'driver_m', 'driver_f'] as const;
 
 const DRIVER: Record<DriverYell['topic'], L10n[]> = {
   hit: [
@@ -408,10 +408,10 @@ export const KADIN_CLIP = 'sfx/kadin_surucu.mp3';
 const KADIN: L10n[] = [t('Woman driver!', 'Kadın sürücü!'), t('Of course, a woman driver!', 'Tabii ya, kadın sürücü!')];
 export const kadinLines = (): readonly L10n[] => KADIN;
 
-// Taxi and dolmuş drivers get the deep İstanbul voice, couriers the young one, other cars any of the three.
+// Taxi and dolmuş drivers get one of the two deep voices, couriers the young one, other cars any of the five.
 export function driverSpeaker(vehicle: DriverYell['vehicle'], seed: number, female = false): string {
-  if (female) return 'customer_f';
-  if (vehicle === 'taxi' || vehicle === 'dolmus') return 'mechanic';
+  if (female) return seed % 2 ? 'driver_f' : 'customer_f';
+  if (vehicle === 'taxi' || vehicle === 'dolmus') return seed % 2 ? 'driver_m' : 'mechanic';
   if (vehicle === 'moto') return 'student';
   return DRIVER_VOICES[seed % DRIVER_VOICES.length];
 }

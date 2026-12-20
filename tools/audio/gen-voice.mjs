@@ -6,7 +6,9 @@
 //   node --env-file=.env tools/audio/gen-voice.mjs --tier 2 --limit 50
 //   options: --tier N (highest tier to generate), --only N (just tier N), --limit N (clips), --headroom 0.2 (share of the monthly
 //            quota left untouched), --s6 (only the S6 mission lines, in group order), --group N (only S6 group N)
-//            quota left untouched), --manifest (only rebuild the manifest), --prune (delete clips no line uses)
+//            quota left untouched), --manifest (only rebuild the manifest), --prune (delete clips no line uses),
+//            --list file.json (write the missing clips with their request text and target file, for generating them
+//            elsewhere, e.g. the ElevenLabs MCP; import the mp3s with import-clips.mjs)
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { S6_GROUPS, TIERS, collect } from './collect.mjs';
@@ -45,7 +47,14 @@ function writeManifest(items, labels) {
     ((clips[it.lang] ??= {})[it.speaker] ??= {})[it.hash] = prev ?? duration(f);
     n++;
   }
-  writeFileSync(MANIFEST, JSON.stringify({ version: 1, labels, clips }) + '\n');
+  // Bleeped copies (tools/audio/bleep.mjs) sit next to their clip as <hash>.b.mp3.
+  const bleep = {};
+  for (const [lang, bySpeaker] of Object.entries(clips))
+    for (const [speaker, hashes] of Object.entries(bySpeaker)) {
+      const b = Object.keys(hashes).filter((h) => existsSync(resolve(VOICE_DIR, lang, speaker, `${h}.b.mp3`)));
+      if (b.length) (bleep[lang] ??= {})[speaker] = b;
+    }
+  writeFileSync(MANIFEST, JSON.stringify({ version: 1, labels, clips, bleep }) + '\n');
   return n;
 }
 
@@ -58,7 +67,7 @@ function orphans(items) {
     for (const s of readdirSync(langDir(l)))
       for (const f of readdirSync(resolve(langDir(l), s))) {
         const p = resolve(langDir(l), s, f);
-        if (!used.has(p)) out.push(p);
+        if (!used.has(p.replace(/\.b\.mp3$/, '.mp3'))) out.push(p); // a bleeped copy lives as long as its clip
       }
   return out;
 }
@@ -82,6 +91,11 @@ for (const g of Object.keys(S6_GROUPS)) {
 }
 
 if (arg('prune')) for (const f of orphans(items)) rmSync(f);
+if (typeof arg('list') === 'string') {
+  const list = missing.map((it) => ({ speaker: it.speaker, voice: CONFIG.speakers[it.speaker].voice, text: it.text, request: requestText(it), file: fileOf(it), hesitant: !!it.hesitant }));
+  writeFileSync(arg('list'), JSON.stringify(list, null, 1));
+  console.log(`listed ${list.length} missing clips, ${list.reduce((s, it) => s + it.request.length, 0)} chars`);
+}
 if (arg('dry') || arg('manifest')) {
   if (arg('manifest')) console.log(`manifest: ${writeManifest(items, labels)} clips`);
   process.exit(0);

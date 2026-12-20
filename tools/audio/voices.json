@@ -15,7 +15,9 @@
     "customer_m": { "voice": "lSX8MEhRyl5ZEeI3jfgm", "name": "Fırat Meriç - Warm, Clear", "role": "male customers", "stability": 0.4, "similarity": 0.75 },
     "nermin": { "voice": "5Sv4oz4UmgctrUXTqWne", "name": "Ayla - Warm & Reassuring Storyteller", "role": "Nermin Teyze (regular)", "stability": 0.4, "similarity": 0.75 },
     "mechanic": { "voice": "mF7tIc9VLrznhGooGjaT", "name": "Seyfullah Kartal - Deep, Istanbul accent", "role": "sanayi mechanic", "stability": 0.5, "similarity": 0.75 },
-    "oltaci": { "voice": "MuOq11XzQTthwLhmGZ2V", "name": "Nihat - The Timeless Narrator (Black Sea accent)", "role": "oltacı amca (S7 NPC barks)", "stability": 0.5, "similarity": 0.75 }
+    "oltaci": { "voice": "MuOq11XzQTthwLhmGZ2V", "name": "Nihat - The Timeless Narrator (Black Sea accent)", "role": "oltacı amca (S7 NPC barks)", "stability": 0.5, "similarity": 0.75 },
+    "driver_m": { "voice": "Vm48nnDeMpumedmK5mLY", "name": "Muhammet Emir Şeker", "role": "traffic drivers: tough deep male (taxis, dolmuş, cars)", "stability": 0.45, "similarity": 0.75 },
+    "driver_f": { "voice": "fM0UmX0B08tG6kSsMe7F", "name": "Sevimino", "role": "traffic drivers: energetic female", "stability": 0.4, "similarity": 0.75 }
   },
   "moodTags": {
     "sarcastic": "[sarcastic]",
