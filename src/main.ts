@@ -60,7 +60,9 @@ import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
 import { bootDone, bootProgress } from './ui/boot';
-import { createCutscenePlayer } from './ui/cutscene';
+import { createCutscenePlayer, type StageProbe } from './ui/cutscene';
+import { propSolids, type PropSolid } from './world/pedCast';
+import { mapPlacements } from './world/tiles/tileData';
 import { createDoorFigure } from './fx/doorFigure';
 import { installS6Debug } from './debug';
 import './ui/safeDebug';
@@ -363,6 +365,67 @@ function shareShift() {
   });
 }
 
+// The cutscene player's view of the physics world: is a figure's spot free, where is the ground, can the camera see.
+// A standing person is a capsule from 0.25 m above the feet (curbs and steps don't count) to 1.75 m.
+const STAND_R = 0.25;
+const STAND_HALF = 0.5;
+const standShape = new RAPIER.Capsule(STAND_HALF, STAND_R);
+const NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
+const probeRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+let propSolidList: PropSolid[] = [];
+let balconyList: { x: number; y: number; z: number }[] = [];
+const BALCONY_NEAR = 6; // m along the facade from the door
+const BALCONY_PLANE = 1.5; // m off the facade plane
+mapPlacements()
+  .then((l) => {
+    propSolidList = propSolids(l);
+    balconyList = l.instances.filter((i) => /^K_balcony_/.test(l.modules[i.m])).map((i) => ({ x: i.p[0], y: i.p[1], z: i.p[2] }));
+  })
+  .catch(() => undefined);
+const inProp = (x: number, y: number, z: number) =>
+  propSolidList.some((s) => {
+    if (Math.abs(s.y - y) > 1.2) return false;
+    const dx = x - s.x, dz = z - s.z;
+    const t = Math.max(-s.hl, Math.min(s.hl, dx * s.ax + dz * s.az));
+    return Math.hypot(dx - s.ax * t, dz - s.az * t) < s.r + STAND_R;
+  });
+function stageProbe(city: { setKeepOut: StageProbe['keepOut'] }): StageProbe {
+  return {
+    near: (x, z) => void cityStream.placeNow(x, z),
+    blocked: (x, y, z) =>
+      inProp(x, y, z) ||
+      !!world.intersectionWithShape({ x, y: y + 0.25 + STAND_R + STAND_HALF, z }, NO_ROT, standShape, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS),
+    ground(x, y, z) {
+      probeRay.origin = { x, y: y + 1, z };
+      probeRay.dir = { x: 0, y: -1, z: 0 };
+      const hit = world.castRay(probeRay, 2, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
+      return hit ? y + 1 - hit.timeOfImpact : null;
+    },
+    clear(a, b) {
+      const len = a.distanceTo(b);
+      if (len < 0.01) return true;
+      probeRay.origin = { x: a.x, y: a.y, z: a.z };
+      probeRay.dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len, z: (b.z - a.z) / len };
+      return !world.castRay(probeRay, Math.max(len - 0.3, 0), true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
+    },
+    keepOut: (spots) => city.setKeepOut(spots),
+    balcony(x, z, ox, oz, minY) {
+      let best: { x: number; y: number; z: number } | null = null;
+      let bestScore = Infinity;
+      for (const b of balconyList) {
+        if (b.y < minY) continue;
+        const dx = b.x - x, dz = b.z - z;
+        const off = dx * ox + dz * oz;
+        const along = Math.hypot(dx - ox * off, dz - oz * off);
+        if (Math.abs(off) > BALCONY_PLANE || along > BALCONY_NEAR) continue;
+        const score = along + (b.y - minY) * 0.3; // a low balcony reads better from the street
+        if (score < bestScore) [best, bestScore] = [b, score];
+      }
+      return best;
+    },
+  };
+}
+
 function createGame(graph: WorldGraph) {
   const uiRoot = document.getElementById('ui')!;
   const voice = createVoice();
@@ -422,7 +485,7 @@ function createGame(graph: WorldGraph) {
   });
   const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
-  const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot);
+  const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot, stageProbe(city));
   const doorFigure = createDoorFigure(scene, voice);
   nav.reset();
   return {

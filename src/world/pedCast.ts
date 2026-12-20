@@ -36,6 +36,28 @@ const OBSTACLE_R: [RegExp, number][] = [
   [/^K_(crate|sacks|elecbox|freezer|fisherman|oil_drum|tyre|engine|planter)/, 0.32], [/^K_(tea_table|chairs)/, 0.35],
   [/^K_tree/, 0.42], [/^K_(simit_cart|tup_cart|rail_|pallet|stall)/, 0.65], [/^K_(bench|scooter)/, 0.7], [/^K_bus_shelter/, 1.3],
 ];
+// Street furniture without a collider as solid footprints (cutscene staging): a segment of half-length `hl` along the
+// module's local X, thickened by `r`. Benches and stalls are long; the rest are OBSTACLE_R discs.
+export type PropSolid = { x: number; y: number; z: number; ax: number; az: number; hl: number; r: number };
+const LONG: [RegExp, number, number][] = [
+  [/^K_bench/, 0.8, 0.35], [/^K_(stall|rail_)/, 1, 0.55], [/^K_tup_cart|^K_simit_cart/, 0.6, 0.5], [/^K_cat/, 0, 0.2], [/^K_scooter/, 0.7, 0.35],
+];
+export function propSolids(layout: { modules: string[]; instances: { m: number; p: [number, number, number]; r?: [number, number, number, number] }[] }): PropSolid[] {
+  const out: PropSolid[] = [];
+  for (const i of layout.instances) {
+    const name = layout.modules[i.m];
+    const long = LONG.find(([re]) => re.test(name));
+    const r = long ? long[2] : OBSTACLE_R.find(([re]) => re.test(name))?.[1];
+    if (r === undefined) continue;
+    const [qx, qy, qz, qw] = i.r ?? [0, 0, 0, 1];
+    // local +X rotated by the quaternion, flattened
+    const ax = 1 - 2 * (qy * qy + qz * qz), az = 2 * (qx * qz - qw * qy);
+    const n = Math.hypot(ax, az) || 1;
+    out.push({ x: i.p[0], y: i.p[1], z: i.p[2], ax: ax / n, az: az / n, hl: long ? long[1] : 0, r });
+  }
+  return out;
+}
+
 // Sorts the layout's kit instances (module name + game-space position) into PedDressing.
 export function dressingFromLayout(layout: { modules: string[]; instances: { m: number; p: [number, number, number] }[] }): PedDressing {
   const d: PedDressing = { obstacles: [], facades: [], simit: [], bus: [], stools: [], tables: [], counters: [], shops: [], market: [] };

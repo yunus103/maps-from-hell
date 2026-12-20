@@ -31,23 +31,26 @@ CROWDS = [
     dict(id="A_crowd_stadium", kind="stadium", density=1.0, area="stadium_apron", n_idle=5),
 ]
 # cutscene: radius, template, the anchor point + heading, CAM (point, height) + LOOK (point, height), MARKs
+# Dec 20 2026 staging pass: cams and marks given as plain (x, y) points and heading vectors were re-staged in the game
+# (figures out of the fountain / stall / road, the water in the pier shot) and copied back here from the tile JSON.
 CUTSCENES = [
     dict(id="A_cut_iskele", template="iskele_arrival", radius=8.0, p=("pier", -6.0, 0.0), heading="pier_out",
-         cam=(("pier", -22.0, 4.5), 1.7), look=(("pier", 0.0, 0.0), 3.0),
-         marks=[("passenger", ("pier", -6.0, 1.4), "pier_in"), ("courier", ("pier", -6.0, -1.4), "pier_out")]),
+         cam=((93.5, -102.0), 1.7), look=((80.0, -106.5), 1.85),
+         marks=[("passenger", (85.8, -105.4), "pier_in"), ("courier", (84.0, -104.6), "pier_out")]),
+    # in front of the fountain, not in it (the eagle's rock and pool have no collider)
     dict(id="A_cut_kartal", template="meydan_meet", radius=8.0, p=("kartal_plaza_near", 0, 0), heading="to_kartal",
-         cam=(("kartal_plaza_near", -7.0, 2.5), 2.2), look=(("kartal", 0, 0), 5.0),
-         marks=[("courier", ("kartal_plaza_near", 0.0, 0.0), "to_kartal"),
-                ("friend", ("kartal_plaza_near", 1.3, 0.6), "from_kartal")]),
+         cam=((51.5, 1.0), 1.75), look=((40.0, 4.2), 2.45),
+         marks=[("courier", (43.4, 4.9), (0.565, -0.825)), ("friend", (43.6, 3.1), (0.598, 0.801))]),
     dict(id="A_cut_balikpazari", template="pazarlik", radius=8.0, p=("O2", "K1", 0.5, "kerb"), heading="street",
-         cam=(("O2", "K1", 0.4, "-kerb"), 1.7), look=(("O2", "K1", 0.5, "walk"), 1.5),
-         marks=[("fishmonger", ("O2", "K1", 0.5, "behind"), "to_road"), ("customer", ("O2", "K1", 0.5, "kerb"), "to_shop")]),
+         cam=((16.8, 105.6), 1.5), look=((11.4, 110.4), 1.0),
+         marks=[("fishmonger", (11.0, 108.4), (0.919, -0.395)), ("customer", ("O2", "K1", 0.5, "kerb"), "to_shop")]),
     dict(id="A_cut_akaretler", template="merdiven", radius=8.0, p=("C4", "SS2", 0.5, 0.0), heading="street",
-         cam=(("C4", "SS2", 0.2, 1.5), 1.6), look=(("C4", "SS2", 0.6, 0.0), 2.0),
-         marks=[("courier", ("C4", "SS2", 0.5, 0.0), "street"), ("neighbour", ("C4", "SS2", 0.66, -0.8), "back")]),
+         cam=((-82.5, 17.5), 1.6), look=((-79.8, 26.5), 1.3),
+         marks=[("courier", (-81.6, 21.0), (0.40, 0.917)), ("neighbour", (-79.2, 26.5), (-0.399, -0.917))]),
+    # the couple's offsets (stories.ts teklif) are measured from the courier mark: keep its heading
     dict(id="A_cut_barbaros_view", template="manzara", radius=8.0, p=("B4", "B5", 0.86, "-walk"), heading="back",
-         cam=(("B4", "B5", 0.95, "-walk"), 3.0), look=((148.0, -40.0), 0.0),
-         marks=[("courier", ("B4", "B5", 0.86, "-walk"), "back")]),
+         cam=((170.0, 241.0), 1.65), look=((174.4, 246.4), 1.25),
+         marks=[("courier", (172.0, 247.5), (-0.1375, -0.9905))]),
 ]
 # signature: name_en / name_tr / radius; point (x, y) or a named one
 SIGNATURES = [

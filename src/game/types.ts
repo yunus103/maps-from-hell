@@ -730,6 +730,7 @@ export interface City {
   reset(x: number, z: number): void; // respawn moving agents at least ~40 m from (x, z)
   drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
   honk(x: number, z: number, heading: number): void; // the player's horn: pedestrians react
+  setKeepOut(spots: readonly { x: number; z: number; r: number }[]): void; // no pedestrians drawn here (cutscene stage)
 }
 
 // ---------- Drift scoring (game/drift.ts) ----------

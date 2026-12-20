@@ -262,8 +262,9 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
     arrival: {
       template: 'spot', anchor: 'A_cut_barbaros_view', maxSeconds: 10,
       extraMarks: [
-        { role: 'sinan', dx: 1.2, dz: 1.5, heading: Math.PI, archetype: 'business' },
-        { role: 'elif', dx: 2.2, dz: 1.5, heading: Math.PI, archetype: 'kadin' },
+        // on the raised pavement across from the courier, not in the road
+        { role: 'sinan', dx: -3.9, dz: 0.7, heading: Math.PI, archetype: 'business' },
+        { role: 'elif', dx: -4.9, dz: 1.5, heading: Math.PI, archetype: 'genc_f' },
       ],
       beats: [
         beat('customer_m', SINAN, l('Geldin mi? Yüzük sende mi? Sende mi?!', "You're here? Have you got the ring? Have you got it?!"), 'sinan'),

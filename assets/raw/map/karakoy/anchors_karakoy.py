@@ -132,13 +132,14 @@ def apply(globs):
     pk = (kc[0] + u[0] * 7.0, kc[1] + u[1] * 7.0)
     pb = (kc[0] + u[0] * 9.5 + n[0] * 1.9, kc[1] + u[1] * 9.5 + n[1] * 1.9)
     pp = (kc[0] + u[0] * 5.0 - n[0] * 1.3, kc[1] + u[1] * 5.0 - n[1] * 1.3)
+    PHOTOG = (-989.3, -628.4)   # Dec 20 2026 staging pass: beside the bride, clear of the car at the kerb stop
     cut("A_cut_kule", "spot", pk, u, kc, 1.6, K.TOWER, 18.0,
-        [("bride", pb, toward(pb, pp)), ("photographer", pp, toward(pp, pb))], fov=55.0)
+        [("bride", pb, toward(pb, pp)), ("photographer", PHOTOG, toward(PHOTOG, pb))], fov=55.0)
     cleared.append(clear_shot(kc, K.TOWER, 12.0, 45.0))      # the strip in front of the tower
     at, u, Lp = pier_frame(K.KARAKOY_PIER)
     back = (-u[0], -u[1])
     cut("A_cut_karakoy_iskele", "spot", at(-6.0, 0.0), u, at(-13.0, -4.0), 2.2, at(Lp + 14.0, 6.0), 4.0,
-        [("captain", at(-2.5, 1.0), back)])
+        [("captain", (-961.4, -895.2), back)])   # Dec 20 2026: in the open, clear of the bench and lamp post
     # ---- signatures
     yk, km = L.SPOTS["yuksek_kaldirim"], L.SPOTS["kamondo"]
     mid = lambda ab: ((ab[0][0] + ab[1][0]) / 2, (ab[0][1] + ab[1][1]) / 2)
