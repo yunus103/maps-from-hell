@@ -21,6 +21,7 @@ import type {
   Voice,
 } from './types';
 import { createPassengerFigure } from './passengerFigure';
+import { pickFrom } from './lineBag';
 import type { WorldGraph } from '../world/roadGraph';
 
 // Direction calls
@@ -388,10 +389,16 @@ const RETORTS: { text: L10n; mood: Mood; emoji: string }[] = [
   { text: t('Ignore the passenger. I am the navigator.', 'Yolcuyu dinleme. Navigasyon benim.'), mood: 'offended', emoji: '🙄📍' },
   { text: t('Passengers are not GPS certified.', 'Yolcuların GPS sertifikası yok.'), mood: 'annoyed', emoji: '🚫🛰️' },
   { text: t('I have satellites. They have opinions.', 'Bende uydu var. Onlarda fikir.'), mood: 'sarcastic', emoji: '🛰️🤷' },
+  { text: t('Forget the passenger, listen to me.', 'Yolcuyu boş ver, beni dinle.'), mood: 'offended', emoji: '🙄📍' },
+  { text: t("Who's the navigator? Me.", 'Navigasyon kim? Ben.'), mood: 'offended', emoji: '📍😤' },
+  { text: t('What does the one in the back know about roads?', 'Arkadaki ne bilir yolu?'), mood: 'sarcastic', emoji: '🙄🪑' },
 ];
 const SULKS: { text: L10n; mood: Mood; emoji: string }[] = [
   { text: t('Lucky guess.', 'Şans eseri.'), mood: 'passive_aggressive', emoji: '😒' },
   { text: t('Fine. Write it down. It will not happen again.', 'Peki. Not et. Bir daha olmayacak.'), mood: 'offended', emoji: '📝😤' },
+  { text: t("It worked this time. We'll see next time.", 'Bu sefer tuttu. Bir dahakine görürüz.'), mood: 'passive_aggressive', emoji: '😒' },
+  { text: t('Coincidence. Just coincidence.', 'Tesadüf. Tesadüf işte.'), mood: 'offended', emoji: '😤' },
+  { text: t('The passenger was right. That happened too, today.', 'Yolcu haklı çıktı. Bugün de bu oldu.'), mood: 'sad', emoji: '😔' },
 ];
 
 interface Ride {
@@ -477,8 +484,8 @@ export function createPassengers(
     return true;
   }
 
-  function yoldas(pool: { text: L10n; mood: Mood; emoji: string }[]) {
-    const l = pickRand(pool);
+  function yoldas(key: string, pool: { text: L10n; mood: Mood; emoji: string }[]) {
+    const l = pickFrom(key, pool, rand);
     voice.sayText(l.text, { mood: l.mood, emoji: l.emoji, priority: 'react' });
   }
 
@@ -563,7 +570,7 @@ export function createPassengers(
     c.spoken = true;
     voice.sayText(c.text, { speaker: ride.def.speaker, priority: 'react', onPlay: () => (c.heard = true), valid: () => call === c });
     talkCd = TALK_GAP;
-    if (rand() < YOLDAS_RETORT) yoldas(RETORTS);
+    if (rand() < YOLDAS_RETORT) yoldas('pas_retort', RETORTS);
   }
 
   function resolve(c: Call, x: EdgeId) {
@@ -574,7 +581,7 @@ export function createPassengers(
       speak('smug', true);
       tip(Math.round(RIGHT_TIP * passengerMul));
       nudge(0.25);
-      if (rand() < YOLDAS_SULK) yoldas(SULKS);
+      if (rand() < YOLDAS_SULK) yoldas('pas_sulk', SULKS);
     } else if (x === c.exit) {
       if (graph.edges[x].fake) blamedFake = x;
       else speak('sorry');

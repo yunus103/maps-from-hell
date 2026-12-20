@@ -57,9 +57,9 @@ export const YOLDAS_LINES = {
   mood_down_0: { text: t('OK, we made up. But I have not forgotten.', 'Tamam, barıştık. Ama unutmadım.'), variants: [t('Keep this up and we will get along fine.', 'Böyle böyle iyi anlaşırız biz.')], mood: 'helpful', emoji: '🙂' },
 
   // ---- ignored while she was right ----
-  ign_0: { text: t('Hm. The other way works too. Longer, though.', 'Hm. Öbür yol da olur. Uzun ama.'), variants: [t('Fine, make your own way.', 'Peki, kendi yolunu çiz.')], mood: 'passive_aggressive', emoji: '🙃' },
+  ign_0: { text: t('Hm. The other way works too. Longer, though.', 'Hm. Öbür yol da olur. Uzun ama.'), mood: 'passive_aggressive', emoji: '🙃' },
   ign_1: { text: t('I say one thing, you do another.', 'Ben ne diyorum, sen ne yapıyorsun?'), variants: [t('Did not listen again. Noted.', 'Dinlemedin yine. Not ettim.')], mood: 'offended', emoji: '😒' },
-  ign_2: { text: t('I said turn! Why are you not turning?', 'Dön dedim! Niye dönmüyosun?'), variants: [t('Should I whisper it in your ear?', 'Kulağına mı söyleyeyim?')], mood: 'annoyed', emoji: '😠' },
+  ign_2: { text: t('I said turn! Why are you not turning?', 'Dön dedim! Niye dönmüyosun?'), variants: [t('Should I say it in your ear, stupid?', 'Kulağına mı söyleyeyim salak?')], mood: 'annoyed', emoji: '😠' },
   ign_3: { text: t('Man, I said turn! I SAID TURN!', 'Lan, dön dedim! Dön dedim!'), variants: [t('Am I talking to myself here?!', 'Ben burada boşuna mı konuşuyorum?!')], mood: 'angry', emoji: '🤬' },
 
   // ---- followed (said only now and then) ----
@@ -167,6 +167,165 @@ export const YOLDAS_LINES = {
   re_neighbour: { text: t('The neighbours did not like you.', 'Komşular seni sevmedi.'), mood: 'passive_aggressive', emoji: '🏠😠' },
   re_regular: { text: t('Them again. I did not set this up, just so you know.', 'Yine o. Bunu ben ayarlamadım, haberin olsun.'), mood: 'sarcastic', emoji: '🔁' },
   re_special: { text: t('This order is a bit different. A bit.', 'Bu sipariş biraz farklı. Biraz.'), mood: 'neutral', emoji: '✨' },
+  // ---- lines v3 (Dec 20 2026): money on a rising trust multiplier; Sinirli (_m2) / Küplere binmiş (_m3) takes on
+  // frequent events, picked by voice.ts when they exist for the current mood ----
+  crash_m2: {
+    text: t('Man, again?!', 'Lan yine mi!'),
+    variants: [
+      t('Are you collecting walls, idiot?!', 'Duvarları mı topluyorsun mal!'),
+      t('Where are your eyes?!', 'Gözün nerede be!'),
+      t('Drive slower, man!', 'Yavaş sür be adam!'),
+      t('The car\'s scrap now, happy?', 'Araba hurda oldu, sevin!'),
+      t('Who gave you a license?!', 'Ehliyetini kim verdi be senin!'),
+      t('Stupid, you crashed again!', 'Salak, yine çarptın!'),
+      t('Are you an idiot, where are you looking?!', 'Aptal mısın, nereye bakıyorsun!'),
+      t('Keep this up and we\'ll live at the repair shop!', 'Böyle gidersen sanayide yatacağız!'),
+      t('Don\'t fuck up the car, slow down!', 'Siktirtme arabayı, yavaş!'),
+    ],
+    mood: 'annoyed',
+    emoji: '🧱😠',
+  },
+  crash_m3: {
+    text: t('Oh fuck!', 'Hassiktir!'),
+    variants: [
+      t('For fuck\'s sake, again?!', 'Amına koyayım, yine mi!'),
+      t('Fuck, the bumper\'s gone!', 'Siktir, tampon gitti!'),
+      t('Enough, man, enough!', 'Yeter lan, yeter!'),
+      t('I\'ll rip up your license and make you eat it!', 'Ehliyetini yırtıp yedireceğim sana!'),
+      t('Fuck off, take the bus!', 'Siktir git, otobüse bin!'),
+      t('Goddamn driver!', 'Siktiğimin şoförü!'),
+      t('You prick, is it your daddy\'s car?!', 'Lan yavşak, araba babanın mı!'),
+      t('God, give me patience!', 'Allah\'ım sen sabır ver!'),
+    ],
+    mood: 'angry',
+    emoji: '🧱🤬',
+  },
+  re_crash_burst_m2: {
+    text: t('A pile-up, bravo, idiot!', 'Zincirleme kaza, bravo mal!'),
+    variants: [
+      t('Enough, man, stop it!', 'Yeter lan, durdur şunu!'),
+    ],
+    mood: 'annoyed',
+    emoji: '🧱🧱😠',
+  },
+  re_crash_burst_m3: {
+    text: t('Oh fuck, again!', 'Hassiktir, yine!'),
+    variants: [
+      t('Man, you caused a pile-up!', 'Lan zincirleme kaza yaptın!'),
+      t('Stop it, for fuck\'s sake!', 'Durdur şunu, amına koyayım!'),
+      t('Fuck, the car\'s done!', 'Siktir, araba bitti!'),
+    ],
+    mood: 'angry',
+    emoji: '🧱🧱🤬',
+  },
+  re_picked_up_m2: {
+    text: t('Got it, now step on it!', 'Aldın, hadi bas!'),
+    variants: [
+      t('Package aboard, don\'t dawdle, idiot!', 'Paket araçta, oyalanma mal!'),
+      t('Got it? Don\'t crash this time, stupid!', 'Aldın mı? Bu sefer çarpma salak!'),
+    ],
+    mood: 'annoyed',
+    emoji: '📦😠',
+  },
+  re_picked_up_m3: {
+    text: t('Got it? Step on it, man!', 'Aldın mı? Bas lan!'),
+    variants: [
+      t('Package aboard, don\'t crash this time, man!', 'Paket araçta, bu sefer çarpma lan!'),
+      t('Take the damn package and fuck off!', 'Al şu paketi de siktir git!'),
+    ],
+    mood: 'angry',
+    emoji: '📦🤬',
+  },
+  re_late_m2: {
+    text: t('We\'re late, man, step on it!', 'Geç kaldık lan, bas!'),
+    variants: [
+      t('The customer\'s calling, I\'m not answering!', 'Müşteri arıyor, açmıyorum be!'),
+      t('We\'re late, idiot, speed up!', 'Geç kaldık mal, hızlan!'),
+      t('They\'re going to write a review, you\'ll see!', 'Yorum yazacak şimdi, görürsün!'),
+      t('Don\'t fuck up the order, step on it!', 'Siktirtme siparişi, bas!'),
+    ],
+    mood: 'annoyed',
+    emoji: '⌛😠',
+  },
+  re_late_m3: {
+    text: t('We\'re late, for fuck\'s sake!', 'Geç kaldık, amına koyayım!'),
+    variants: [
+      t('Man, the customer is going to bury us!', 'Lan müşteri bizi gömecek!'),
+      t('Get this there, man!', 'Yetiştir lan şunu!'),
+      t('Look at the time, prick, the time!', 'Saate bak yavşak, saate!'),
+      t('Goddamn traffic, step on it!', 'Siktiğimin trafiği, bas!'),
+    ],
+    mood: 'angry',
+    emoji: '⌛🤬',
+  },
+  re_cancel_m2: {
+    text: t('They cancelled! Happy now?', 'İptal etti be! Sevindin mi?'),
+    variants: [
+      t('There, cancelled! Well done, idiot!', 'Al işte, iptal! Aferin mal!'),
+      t('The order is gone, man, gone!', 'Sipariş gitti lan, gitti!'),
+    ],
+    mood: 'annoyed',
+    emoji: '❌😠',
+  },
+  re_cancel_m3: {
+    text: t('Cancelled! Fuck, the money\'s gone too!', 'İptal! Siktir, para da gitti!'),
+    variants: [
+      t('Man, they cancelled, cancelled!', 'Lan iptal etti, iptal!'),
+      t('Congrats, you lost the customer too!', 'Tebrikler, müşteriyi de kaçırdın!'),
+      t('For fuck\'s sake, cancelled!', 'Amına koyayım, iptal!'),
+    ],
+    mood: 'angry',
+    emoji: '❌🤬',
+  },
+  re_tip_m2: {
+    text: t('Delivered. Whatever, done.', 'Teslim. Neyse, bitti.'),
+    variants: [
+      t('OK, you delivered. One, at least.', 'Tamam, verdin. Bir tane de olsa.'),
+      t('You delivered. Don\'t look at me, I\'m angry.', 'Teslim ettin. Yüzüme bakma, kızgınım.'),
+      t('Delivered, idiot. I\'m honestly surprised.', 'Teslim, mal. Şaşırdım valla.'),
+    ],
+    mood: 'annoyed',
+    emoji: '💸😤',
+  },
+  re_tip_m3: {
+    text: t('Delivered! Thank God!', 'Teslim! Şükür be!'),
+    variants: [
+      t('Did you hand it over? You did. Fuck it, next!', 'Verdin mi? Verdin. Siktir et, sıradaki!'),
+      t('You delivered, but I\'m still angry, man.', 'Teslim ettin ama hâlâ kızgınım lan.'),
+    ],
+    mood: 'angry',
+    emoji: '💸🤬',
+  },
+  re_trust_up: {
+    text: t('Trust is up, money is up. Keep it going.', 'Güven arttı, para da arttı. Böyle devam.'),
+    variants: [
+      t('See, listening to me puts money in your pocket.', 'Bak, beni dinleyince cebe para giriyor.'),
+      t('The multiplier\'s up. Dinner\'s on me tonight.', 'Çarpan yükseldi. Bu akşam döner benden.'),
+      t('Your earnings are going up. Want to say thanks?', 'Kazancın artıyor. Teşekkür etmek ister misin?'),
+      t('I smell money. Trust me, keep going.', 'Para kokusu geliyor. Bana güven, devam.'),
+      t('The multiplier\'s up. We\'re getting rich, dear.', 'Çarpan yükseldi. Zengin olacağız, canım.'),
+    ],
+    mood: 'helpful',
+    emoji: '📈💸',
+  },
+  shift_end_m2: {
+    text: t('Shift over. Let\'s not talk right now.', 'Mesai bitti. Konuşmayalım şimdi.'),
+    variants: [
+      t('It\'s over. Go, we\'ll talk tomorrow.', 'Bitti be. Git, yarın konuşuruz.'),
+      t('It\'s over, idiot, go to bed.', 'Bitti mal, git yat.'),
+    ],
+    mood: 'annoyed',
+    emoji: '🏁😠',
+  },
+  shift_end_m3: {
+    text: t('Is it over? It\'s over! I\'m free, man!', 'Bitti mi? Bitti! Kurtuldum lan!'),
+    variants: [
+      t('Shift over, now fuck off!', 'Mesai bitti, siktir ol git!'),
+      t('If you do this tomorrow too, I\'m out!', 'Yarın da böyle yaparsan ben yokum!'),
+    ],
+    mood: 'angry',
+    emoji: '🏁🤬',
+  },
 } satisfies Record<string, YLine>;
 
 export type YoldasLineId = keyof typeof YOLDAS_LINES;

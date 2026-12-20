@@ -10,6 +10,7 @@ import {
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
 import { LINES, resetLineMemory } from './lines';
+import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { bank, spend } from './economy';
@@ -99,7 +100,12 @@ function readDaily(): { day: number; summary?: ShiftSummary } | null {
 }
 
 const CONTINUE_LINE = { en: "Want to continue? It's free. For now.", tr: 'Devam etmek ister misin? Ücretsiz. Şimdilik.' };
-const PED_LINE = { en: 'That was a pedestrian. They have ratings too.', tr: 'O bir yayaydı. Onların da puanı var.' };
+const PED_LINES: L10n[] = [
+  { en: 'That was a pedestrian. They have ratings too.', tr: 'O bir yayaydı. Onların da puanı var.' },
+  { en: 'You hit a pedestrian. Nobody saw. I hope.', tr: 'Yayaya çarptın. Kimse görmedi. Umarım.' },
+  { en: "Pedestrian! Didn't you see the crossing?", tr: 'Yaya! Yaya geçidini görmedin mi?' },
+  { en: "That guy's going to complain, you'll see.", tr: 'O adam şikayet edecek, bak görürsün.' },
+];
 
 // First run (or ?ftue): main.ts should call startFtue() instead of toTitle().
 export function needsFtue(): boolean {
@@ -929,7 +935,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.rating = Math.max(0, state.rating - PED_RATING_PENALTY);
     pedsHit++;
     emit({ type: 'penalty', amount: PED_RATING_PENALTY, reason });
-    if (rand() < PED_LINE_CHANCE) voice.sayText(PED_LINE, { mood: 'passive_aggressive', emoji: '🚶💥⭐' });
+    if (rand() < PED_LINE_CHANCE) voice.sayText(pickFrom('ped_hit', PED_LINES, rand), { mood: 'passive_aggressive', emoji: '🚶💥⭐' });
     checkEnd();
   }
 

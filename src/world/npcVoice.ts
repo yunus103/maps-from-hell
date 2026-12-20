@@ -4,6 +4,8 @@
 // independent of YOLDAŞ: they play over her and duck her (and the radio) a little.
 import { audioOut, audioUrl, decodeBuffer, setListener, setNpcDuck, worldPanner } from '../audio';
 import { getLang } from '../game/lang';
+import { settings } from '../settings';
+import { clipName, type BleepList } from '../game/swears';
 import { createNpcBarkPicker, estimateSeconds, type NpcPick, type PickerStats } from '../game/npcBarks';
 import { DRIVER_VOICES, driverLines, driverShortLines, KADIN_CLIP, KADIN_SPEAKER, kadinLines, npcLines, NPC_SPEAKER } from '../game/npcLines';
 import type { CityBark, DriverYell, L10n, Lang } from '../game/types';
@@ -29,6 +31,7 @@ const TOPICS: BarkTopic[] = ['hit', 'near', 'horn', 'pass', 'stopTraffic', 'gath
 
 interface Manifest {
   clips: Partial<Record<Lang, Record<string, Record<string, number>>>>;
+  bleep?: BleepList; // clips with a bleeped copy (Küfür filtresi)
 }
 
 // Must match clipHash() in game/voice.ts and tools/audio/lib.mjs (and spoken() there for the text).
@@ -91,8 +94,9 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   let token = 0; // bumps when a newer line takes over a pending decode
 
   const urlOf = (speaker: string, lang: Lang, text: string) => {
-    const dur = manifest?.clips[lang]?.[speaker]?.[clipHash(speaker, lang, spoken(text))];
-    return dur === undefined ? null : audioUrl(`voice/${lang}/${speaker}/${clipHash(speaker, lang, spoken(text))}.mp3`);
+    const hash = clipHash(speaker, lang, spoken(text));
+    if (manifest?.clips[lang]?.[speaker]?.[hash] === undefined) return null;
+    return audioUrl(`voice/${lang}/${speaker}/${clipName(hash, lang, speaker, manifest.bleep, settings.swearFilter)}.mp3`);
   };
 
   function fetchBytes(url: string): Promise<ArrayBuffer | null> {

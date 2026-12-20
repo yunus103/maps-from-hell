@@ -24,14 +24,19 @@ if (existsSync(resolve(VOICE, 'packs.json'))) {
 const manifest = JSON.parse(readFileSync(resolve(VOICE, 'manifest.json'), 'utf8'));
 const fileOf = (key) => resolve(VOICE, `${key}.mp3`); // key: lang/speaker/hash
 
-// Clips the manifest no longer lists are dead weight in a deploy.
+// Clips the manifest no longer lists are dead weight in a deploy. A bleeped copy (<hash>.b, Küfür filtresi) stays a
+// single file, fetched only while the filter is on.
+const listed = (lang, speaker, name) =>
+  name.endsWith('.b')
+    ? !!manifest.bleep?.[lang]?.[speaker]?.includes(name.slice(0, -2))
+    : manifest.clips[lang]?.[speaker]?.[name] !== undefined;
 let orphans = 0;
 for (const lang of Object.keys(manifest.clips)) {
   const langDir = resolve(VOICE, lang);
   if (!existsSync(langDir)) continue;
   for (const speaker of readdirSync(langDir))
     for (const f of readdirSync(resolve(langDir, speaker)))
-      if (f.endsWith('.mp3') && manifest.clips[lang]?.[speaker]?.[f.slice(0, -4)] === undefined) {
+      if (f.endsWith('.mp3') && !listed(lang, speaker, f.slice(0, -4))) {
         rmSync(resolve(langDir, speaker, f));
         orphans++;
       }
