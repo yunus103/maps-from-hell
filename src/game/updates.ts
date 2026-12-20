@@ -40,7 +40,7 @@ export const UPDATES: UpdateDef[] = [
     id: 'honesty',
     family: 'update', rarity: 'common', tags: ['lie'],
     name: { en: 'Honesty Patch v1.2', tr: 'Dürüstlük Yaması v1.2' },
-    desc: { en: 'Next delivery only: never lies. Brutally rude. Half multiplier gain', tr: 'Sadece sıradaki teslimat: asla yalan yok. Acımasızca kaba. Yarım çarpan' },
+    desc: { en: 'Next delivery only: never lies. Brutally rude. Half trust multiplier gain', tr: 'Sadece sıradaki teslimat: asla yalan yok. Acımasızca kaba. Yarım güven çarpanı' },
     card: card('honesty'),
     line: 'upd_honesty',
     mods: { honest: true, rude: true, multiplierGainMul: 0.5 },

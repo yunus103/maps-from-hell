@@ -4,6 +4,7 @@ import { getLang, tx } from './lang';
 import { LINES, distText, lineText } from './lines';
 import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck, ttsVolume } from '../audio';
 import { onSettingsChange } from '../settings';
+import { clipBytes, fetchVoiceManifest, loadVoicePacks, voicePacksReady } from '../voiceClips';
 
 const RATE = 1.05;
 const PITCH = 1.1;
@@ -209,9 +210,7 @@ export function createVoice(): Voice & VoiceHold {
   function fetchBytes(url: string): Promise<ArrayBuffer | null> {
     let b = bytes.get(url);
     if (!b) {
-      b = fetch(url)
-        .then((r) => (r.ok ? r.arrayBuffer() : null))
-        .catch(() => null);
+      b = clipBytes(url);
       bytes.set(url, b);
     }
     return b;
@@ -251,11 +250,17 @@ export function createVoice(): Voice & VoiceHold {
     }
   }
 
-  // After the first gesture: every YOLDAŞ clip of the current language, FTUE and directions first. Parameterised
-  // lines (re_picked_up per dropoff, sponsors…) only exist in the manifest by hash, so the rest comes from there.
+  // After the first gesture. A build has packs: directions/FTUE/tells, then reactions; the rest of YOLDAŞ (updates,
+  // ads, chatter) is fetched per line when said. The dev server (no packs): every YOLDAŞ clip of the current
+  // language, FTUE and directions first. Parameterised lines (re_picked_up per dropoff, sponsors…) only exist in the
+  // manifest by hash, so the rest comes from there.
   function startPreload() {
     if (preloaded || !unlocked || !manifest) return;
     preloaded = true;
+    if (voicePacksReady()) {
+      void loadVoicePacks(['core', 'reactions']);
+      return;
+    }
     const lang = getLang();
     for (const id of Object.keys(LINES) as LineId[]) {
       if (!PRELOAD_FIRST.test(id)) continue;
@@ -272,8 +277,7 @@ export function createVoice(): Voice & VoiceHold {
 
   function loadManifest() {
     manifestAt = performance.now();
-    fetch(audioUrl('voice/manifest.json'), { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : null))
+    fetchVoiceManifest()
       .then((m: Manifest | null) => {
         if (!m) return;
         manifest = m;
