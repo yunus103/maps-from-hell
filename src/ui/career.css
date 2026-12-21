@@ -11,9 +11,9 @@
 button.city-card { pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
 button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
 /* coming soon: solid and muted (a see-through card let the scene's roof box show through) */
-.city-card.locked { background: #b9b0a0; color: rgba(38, 34, 31, 0.7); border-style: dashed; box-shadow: none; }
+.city-card.locked { background: #b9b0a0; color: rgba(38, 34, 31, 0.85); border-style: dashed; box-shadow: none; }
 .city-name { font-size: 1.5em; font-weight: 900; }
-.city-blurb { font-size: max(11px, 0.95em); opacity: 0.75; }
+.city-blurb { font-size: max(12px, 0.95em); opacity: 0.8; }
 .city-key { position: absolute; top: 0.5em; right: 0.5em; }
 .city-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; }
 .city-btns .btn { min-width: 12em; justify-content: center; }

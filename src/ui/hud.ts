@@ -2,7 +2,7 @@ import './ui.css';
 import type {
   DeliveryResult, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, PackageKind, RoadGraph, ShiftEvent, ShiftState, TellKind,
 } from '../game/types';
-import { onLangChange, tx } from '../game/lang';
+import { getLang, onLangChange, tx } from '../game/lang';
 import { S } from './strings';
 import { playSfx } from '../sfx';
 import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
@@ -47,7 +47,7 @@ const mmss = (sec: number) => {
   const t = Math.max(0, Math.round(sec));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
-const pct = (n: number) => `${n}%`;
+const pct = (n: number) => (getLang() === 'tr' ? `%${n}` : `${n}%`); // Turkish writes the sign first
 // Two decimals at most: the multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
 export const multLabel = (m: number) => `×${Math.round(m * 100) / 100}`;
 const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100) / 100}`;
@@ -623,11 +623,11 @@ export function createHud(root: HTMLElement): Hud & {
     const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`];
     if (Math.round(r.trustBonus) > 0) lines.push(`${tx(S.res_trust_bonus)} +${money(r.trustBonus)}`);
     if (r.offer.package === 'fragile') {
-      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${Math.round(r.condition)}%`);
+      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${pct(Math.round(r.condition))}`);
     } else if (r.offer.package === 'heavy') {
-      lines.push(`${tx(S.res_condition)} ${Math.round(r.condition)}%`);
+      lines.push(`${tx(S.res_condition)} ${pct(Math.round(r.condition))}`);
     } else if (r.offer.package === 'passenger') {
-      lines.push(`${tx(S.res_comfort)} ${Math.round(r.condition)}%`);
+      lines.push(`${tx(S.res_comfort)} ${pct(Math.round(r.condition))}`);
     }
     if (r.late && r.lateBy > 0) lines.push(tx(S.res_late_by, { t: mmss(r.lateBy) }));
     if (Math.round(prevTipBonus) !== 0) lines.push(`${tx(S.res_tip_bonus)} ${signedMoney(prevTipBonus)}`);

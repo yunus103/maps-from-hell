@@ -29,7 +29,7 @@
   font-weight: 700;
   /* Height-led, but a narrow screen also caps it (a phone's 1.5% height would hit the floor and blow the UI up 2×).
      1.5% ≈ 16px at 1080p, ≈ 22px at 1440p; phones land on the 10px floor. */
-  /* 11 px floor (Apple's minimum text size): phones always sit on it; desktop 1366×768 gets 11.5 px */
+  /* 11 px floor (Apple's minimum text size): phones always sit on it; a mouse screen floors at 12 px (below) */
   font-size: clamp(11px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px);
 
   /* Safe areas (notch, home bar, status bar) from viewport.ts, and the insets that keep UI off the edges. An inset is
@@ -53,6 +53,8 @@
   -webkit-user-select: none;
 }
 :root { --app-x: 0px; --app-y: 0px; --app-w: 100vw; --app-h: 100vh; --app-h: 100dvh; } /* until viewport.ts has measured */
+/* a mouse screen floors at 12 px (a 1366×768 laptop would get 11.5 px) */
+@media (pointer: fine) { #ui { font-size: clamp(12px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px); } }
 /* upright: width-led (1.1% left an upright tablet on the 10 px floor; 820 wide → 16.4 px now); phones still land on it.
    A class from viewport.ts, not a container query: a container can't query itself. */
 html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--app-w) * 0.02), 24px); }
@@ -792,10 +794,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .cont-head-text { min-width: 0; }
 .cont-kicker { font-size: max(11px, 0.78em); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
 .cont-title { margin: 0.1em 0 0; font-size: 2em; font-weight: 900; line-height: 1.05; color: var(--red); }
-.cont-body { margin: 0; font-size: 1.05em; line-height: 1.35; }
+.cont-body { margin: 0; font-size: max(12px, 1.05em); line-height: 1.35; }
 .cont-perks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.45em; }
 .perk {
-  display: flex; align-items: center; gap: 0.55em;
+  display: flex; align-items: center; gap: 0.55em; font-size: max(12px, 1em);
   padding: 0.4em 0.7em 0.4em 0.45em; border-radius: 0.7em; border: 0.14em solid var(--ink);
 }
 .perk-good { background: #cfe3c9; }
@@ -957,7 +959,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
     font-size: max(12px, 0.95em); bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
   }
   /* bottom: two stacked toasts (the short-screen cap) end under the dest pointer (y ≥ 80) */
-  .hud-toasts { font-size: max(11px, 0.75em); bottom: calc(58% + 0.4em); max-width: max(16em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 202 px: card + phone */
+  .hud-toasts { font-size: max(11px, 0.75em); bottom: calc(58% + 0.4em); max-width: max(20em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 20em: a short toast stays on one line, still clear of the phone card */
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
   .hud-hint { top: calc(var(--inset-t) + 7.6em); font-size: 1em; }
   .hud-slam { font-size: max(11px, 0.7em); }
@@ -1084,6 +1086,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .target-ico { display: none; }
   /* the receipt centres in the room left of the phone card, so it never covers the next turn */
   .hud-result {
+    --result-top: calc(var(--inset-t) + 5.4em); /* under the trust row too, and the stamp clear of the strip */
     left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
     max-width: min(34em, 100cqw - var(--inset-l) - var(--inset-r) - 17em);
   }
@@ -1182,7 +1185,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
 .btn-daily { border-color: var(--gold); }
-.daily-hint { margin: -0.3em 0 0; color: var(--cream); opacity: 0.75; font-size: max(11px, 0.85em); }
+.daily-hint { margin: -0.3em 0 0; color: var(--cream); opacity: 0.85; font-size: max(12px, 0.85em); }
 
 /* title key art: the painted street fills the screen; a left-side ink wash keeps the logo and buttons readable.
    The art already has YOLDAŞ as the sun, so the mascot stays hidden; the hired contract still shows. */
@@ -1231,6 +1234,8 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
 
   .scr-head { padding-right: 0; }
   .end-btns { width: min(28em, 100%); }
+  /* a line during the shift end docks at the top (under the corner buttons): the bottom belongs to the buttons */
+  .hud[data-phase="shiftEnd"] .hud-sub { top: calc(var(--inset-t) + 44px + 0.6em); bottom: auto; }
   /* the slip is taller than the screen: its buttons stay docked at the bottom while it scrolls */
   .scr-end .end-btns {
     position: sticky; bottom: 0; z-index: 1; padding: 0.6em; border-radius: 1em;

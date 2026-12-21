@@ -53,10 +53,9 @@ html.is-touch .scr-pause .pause-btns .btn.pause-wide { justify-content: center; 
 html.is-touch .set-keylist { display: none; }
 @container app (max-height: 500px) {
   .dlg-settings .dlg-shell { width: min(48em, 100%); }
-  /* graphics: the tier on its own row, clip recording and the FPS cap side by side; option notes dropped */
+  /* graphics: the tier on its own row, clip recording and the FPS cap side by side (the body scrolls if it must) */
   .set-graphics .set-perf { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.5em 0.9em; }
   .set-graphics .go-group:first-child { grid-column: 1 / -1; }
-  .set-graphics .go-note { display: none; }
 }
 
 .set-row { display: flex; align-items: center; gap: 0.7em; }
