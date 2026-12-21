@@ -3,7 +3,7 @@ import type { CarSample, CityEvent } from '../game/types';
 import { QUALITY } from '../quality';
 import { playSfxAt } from '../sfx';
 import { createPedBrain, type CrossingClaim, type CrowdZone, type PedBark, type PedBrain, type PedCar, type PedView, type ShopDoor } from './pedBrain';
-import { dressingFromLayout, type PedDressing } from './pedCast';
+import { dressingFromLayout, KID_SCALE, type PedDressing } from './pedCast';
 import { createCartMesh, createPedCrowd, pendingPedMeshes, pickLook, type PedPose } from './pedRig';
 import { LEGACY, type WorldGraph } from './roadGraph';
 import { mapPlacements } from './tiles/tileData';
@@ -22,6 +22,7 @@ const SEATED_MUL = 0.15; // terrace regulars on top (desktop 6, mobile low 2): s
 const VIEW_FAR = 260;
 const SFX_CUTOFF = 40; // m: the world panner is silent past ~36 m, don't build nodes for these
 const MAX_BARKS = 32; // queued for drainBarks()
+const HEAD_TOP = 1.85; // m over the feet: a speech bubble's tail points here
 
 export interface Pedestrians {
   update(dt: number, car: CarSample, live: boolean, out: CityEvent[]): void;
@@ -37,6 +38,10 @@ export interface Pedestrians {
   honk(x: number, z: number, heading: number): void;
   /** Circles nobody is drawn in (a cutscene's stage); an empty list clears them. */
   setKeepOut(spots: readonly KeepOut[]): void;
+  /** Just above pedestrian `id`'s head, for a speech bubble; false when that person is gone. */
+  headAt(id: number, out: { x: number; y: number; z: number }): boolean;
+  /** The grown-up nearest (x, z) within maxD m, or null. */
+  nearestAdult(x: number, z: number, maxD: number): number | null;
   readonly drawCalls: number;
 }
 
@@ -195,6 +200,25 @@ export function createPedestrians(
     },
     setKeepOut(spots) {
       keepOut = spots;
+    },
+    headAt(id, out) {
+      const p = brain?.peds[id];
+      if (!p?.active) return false;
+      out.x = p.x;
+      out.y = p.y + (p.kid ? HEAD_TOP * KID_SCALE : HEAD_TOP);
+      out.z = p.z;
+      return true;
+    },
+    nearestAdult(x, z, maxD) {
+      let best: number | null = null;
+      let bestD = maxD;
+      const all = brain?.peds ?? [];
+      for (let i = 0; i < all.length; i++) {
+        const p = all[i];
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (p.active && !p.kid && d < bestD) [best, bestD] = [i, d];
+      }
+      return best;
     },
     drainBarks() {
       const copy = barks.slice();

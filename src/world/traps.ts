@@ -2,31 +2,58 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { BlockerKind, RoadEdge, RoadGraph, Traps } from '../game/types';
 import { MeshBuilder } from '../meshBuilder';
+import { lightHooks, PRESETS } from '../lighting';
 import { worldMaterial } from '../palette';
 import { buildPiece, type SetPiece } from './blockers';
+import { MAP_DIR, MAP_ID } from './mapSelect';
 import { FTUE_SEED, setback as mouth, type WorldGraph } from './roadGraph';
+import spotsJson from './muralSpots.json?raw';
 
-// The painted street (Wile E. Coyote): a wall across the street carrying a real view of a mahalle street running
-// down to the Bosphorus, rendered from the Blender city so it is exact from a car camera 14 m before the wall
-// (tools/map/render_mural.py -> public/map/mural.webp). Its painted curbs are stretched onto the real ones, and its
-// sky is cut out, so the wall's top edge is the painted rooflines against the game's own sky.
-// MURAL must match the render: painted road and sidewalk widths, wall height.
-const MURAL = { road: 8, sidewalk: 2.5, h: 12, d: 0.3 };
+// The painted street (Wile E. Coyote): a wall across the street carrying the real view of that same street beyond
+// it. Murals stand only at authored spots (muralSpots.json, kept out of city.json because the map export rewrites
+// that), each with its own render from the Beşiktaş blend (tools/map/render_mural.py ->
+// public/map/<map>/murals/<id>.webp): exact from the chase camera of a car approaching in its lane 14 m before the
+// wall, one render per direction side by side. The render spans building line to building line, so the painted curbs
+// land on the real ones, and its sky is cut out: the wall's top edge is the painted rooflines against the game's sky.
+// The render is the street lit by the game's daytime sun and sky, with the game's haze beyond the wall, so the paint
+// is unlit here: lighting it again made it half as bright as the real street, darker still on a face turned from the
+// sun. It only follows the time of day (tint). GAIN undoes the render's storage 2 stops down (EXPOSURE there) and the
+// game's brighter street (×3.5): measured by day, the painted street's mean colour is within 5 % of the real one's.
+// MURAL.h must match H in the render script.
+const MURAL = { h: 12, d: 0.3 };
+const GAIN = 14;
 const PIER = { w: 0.45, h: 4.6 };
-let muralMat: THREE.MeshStandardMaterial | null = null;
+const SPOT_SNAP = 3; // m: a spot sits on the street whose centreline passes this close
 
-function muralMaterial() {
-  if (muralMat) return muralMat;
-  const tex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}map/mural.webp`);
+type Spot = { id: string; x: number; z: number };
+const SPOTS: Spot[] = (JSON.parse(spotsJson) as Record<string, Spot[]>)[MAP_ID] ?? [];
+
+// Light on an upward white surface (sun + sky fill, per channel): the render's daylight is 1.
+const sky = new THREE.Color();
+const lightOn = (p: typeof PRESETS.day, sunY: number, out: THREE.Color) =>
+  out.set(p.sunColor).multiplyScalar(p.sunIntensity * Math.max(sunY, 0)).add(sky.set(p.hemiSky).multiplyScalar(p.hemiIntensity));
+const DAYLIGHT = lightOn(PRESETS.day, Math.sin((PRESETS.day.sunElevation * Math.PI) / 180), new THREE.Color());
+const tint = new THREE.Color(GAIN, GAIN, GAIN);
+const muralMats = new Map<string, THREE.MeshBasicMaterial>();
+lightHooks.push((p, sunDir) => {
+  lightOn(p, sunDir.y, tint);
+  tint.setRGB((GAIN * tint.r) / DAYLIGHT.r, (GAIN * tint.g) / DAYLIGHT.g, (GAIN * tint.b) / DAYLIGHT.b);
+  for (const m of muralMats.values()) m.color.copy(tint);
+});
+
+function muralMaterial(id: string) {
+  let mat = muralMats.get(id);
+  if (mat) return mat;
+  const tex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${MAP_DIR}murals/${id}.webp`);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  // Lit by the scene like the real street around it (the render is untonemapped, Standard view transform, so the
-  // game's tone mapping is the only one applied).
-  muralMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, alphaTest: 0.5 });
-  return muralMat;
+  // Untonemapped render (Standard view transform): the game's tone mapping is the only one applied.
+  mat = new THREE.MeshBasicMaterial({ map: tex, color: tint, alphaTest: 0.5 });
+  muralMats.set(id, mat);
+  return mat;
 }
 
-function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, e: RoadEdge, t: number): SetPiece {
+function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, e: RoadEdge, t: number, id: string): SetPiece {
   const half = e.width / 2 + graph.map.sidewalk;
   const at = graph.sample(e.id, t);
   const yaw = Math.atan2(at.dirX, at.dirZ); // local z along the street, x across
@@ -43,26 +70,19 @@ function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, 
   const mesh = new THREE.Mesh(mb.build(), worldMaterial);
   mesh.castShadow = mesh.receiveShadow = true;
 
-  // Both faces: columns at the real building lines and curbs take the painted ones' u.
-  const ph = MURAL.road / 2 + MURAL.sidewalk;
-  const xs = [-half, -e.width / 2, e.width / 2, half];
-  const us = [0, (ph - MURAL.road / 2) / (2 * ph), (ph + MURAL.road / 2) / (2 * ph), 1];
+  // One quad per face, each showing its own half of the image: the left half is what a car driving along +z (a->b)
+  // sees, the right half the other way. The viewer's right is -x on the -z face and +x on the +z face.
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
   for (const s of [-1, 1]) {
     const z = s * d;
     const base = pos.length / 3;
-    xs.forEach((x, k) => {
-      const u = s > 0 ? us[k] : 1 - us[k]; // the viewer's right is +x on the +z face, -x on the other
-      pos.push(x, 0, z, x, h, z);
-      uv.push(u, 0, u, 1);
-    });
-    for (let k = 0; k < 3; k++) {
-      const [a, b, c, dd] = [base + 2 * k, base + 2 * k + 2, base + 2 * k + 3, base + 2 * k + 1];
-      if (s > 0) idx.push(a, b, c, a, c, dd);
-      else idx.push(a, c, b, a, dd, c);
-    }
+    const [u0, u1] = s < 0 ? [0.5, 0] : [0.5, 1]; // u at x = -half and at x = +half
+    pos.push(-half, 0, z, half, 0, z, half, h, z, -half, h, z);
+    uv.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    if (s > 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -70,8 +90,8 @@ function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, 
   g.setIndex(idx);
   g.applyMatrix4(frame);
   g.computeVertexNormals();
-  const paint = new THREE.Mesh(g, muralMaterial());
-  paint.castShadow = paint.receiveShadow = true;
+  const paint = new THREE.Mesh(g, muralMaterial(id));
+  paint.castShadow = true;
   mesh.add(paint); // the wall mesh sits at the origin (world-space builder): the child hides and shows with it
 
   const collider = world.createCollider(
@@ -120,16 +140,12 @@ function layoutOk(graph: RoadGraph, fake: Set<number>): boolean {
   return seen.size === graph.nodes.length;
 }
 
-// Optional placement hints the map may add to a candidate.
-type Candidate = WorldGraph['map']['traps'][number] & { tMin?: number; tMax?: number; straight?: boolean };
+// Optional placement hints the map may add to a candidate; `mural` = the authored spot's id (t is the spot's).
+type Candidate = WorldGraph['map']['traps'][number] & { tMin?: number; tMax?: number; mural?: string };
 
 // Edges shorter than this get their blocker in the middle and only kinds that stay hidden until close.
 const SHORT = 55;
 const LATE: BlockerKind[] = ['wedding', 'van'];
-// The painted street only works on a straight, flat run long enough to see it head on.
-const MURAL_MIN = 60;
-const MURAL_TURN = 0.14; // rad, max segment heading off the chord
-const MURAL_RISE = 1; // m, max height range along the edge
 const RUN_TURN = 0.26; // rad: a straight run-up ends where the heading turns more than this
 const FAR_RUN = 20; // m the blocker keeps from the far junction mouth
 
@@ -149,15 +165,6 @@ function straightRun(e: RoadEdge, fromA: boolean): number {
   return run;
 }
 
-function muralFits(c: Candidate, e: RoadEdge): boolean {
-  if (e.length < MURAL_MIN) return false;
-  const ys = e.pts.map((p) => p[1]);
-  if (Math.max(...ys) - Math.min(...ys) > MURAL_RISE) return false;
-  if (c.straight !== undefined) return c.straight;
-  const chord = heading(e.pts[0], e.pts[e.pts.length - 1]);
-  return e.pts.every((p, i) => i === 0 || angle(heading(e.pts[i - 1], p), chord) <= MURAL_TURN);
-}
-
 // Blocker spot: far enough past the junction mouth (where the curb starts) for the car to get up to speed, measured
 // from the end with the longer straight run-up, where the lie is most likely told from; short edges get the middle.
 export function blockerT(graph: WorldGraph, c: Candidate, e: RoadEdge): number {
@@ -174,21 +181,62 @@ export function blockerT(graph: WorldGraph, c: Candidate, e: RoadEdge): number {
 }
 
 // The kind a random layout shows for variant v: plain walls look placed, so they become double-parked vans (or a
-// wedding when the other variant is already the van); murals need a long straight; short edges take late reveals.
+// wedding when the other variant is already the van); a mural only stands at its authored spot, so the map's own
+// mural kinds dig a pit; short edges take late reveals.
 function poolKind(c: Candidate, e: RoadEdge, v: number): BlockerKind {
+  if (c.mural) return 'mural';
   const k = c.kinds[v];
   if (e.length < SHORT) return LATE.includes(k) ? k : v === 0 ? 'van' : 'wedding';
   if (k === 'wall') return c.kinds.includes('van') ? 'wedding' : 'van';
-  if (k === 'mural' && !muralFits(c, e)) return 'pit';
+  if (k === 'mural') return 'pit';
   return k;
+}
+
+// Nearest centreline point of edge e to (x, z): arc fraction and distance.
+function nearestOn(e: RoadEdge, x: number, z: number) {
+  let best = { t: 0, d: Infinity };
+  for (let i = 1; i < e.pts.length; i++) {
+    const p = e.pts[i - 1];
+    const q = e.pts[i];
+    const dx = q[0] - p[0];
+    const dz = q[2] - p[2];
+    const l2 = dx * dx + dz * dz;
+    const u = l2 > 0 ? clamp(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0, 1) : 0;
+    const d = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
+    if (d < best.d) best = { t: (e.cum[i - 1] + u * (e.cum[i] - e.cum[i - 1])) / e.length, d };
+  }
+  return best;
+}
+
+// The map's candidates with the authored mural spots merged in: a spot takes over its street's candidate (or adds
+// one) and always shows its mural there. Written back to the map so parked cars, carts and bus stops keep clear.
+function withMurals(graph: WorldGraph): Candidate[] {
+  const list = [...(graph.map.traps as Candidate[])];
+  for (const sp of SPOTS) {
+    let hit: { e: RoadEdge; t: number; d: number } | null = null;
+    for (const e of graph.edges) {
+      const n = nearestOn(e, sp.x, sp.z);
+      if (n.d <= SPOT_SNAP && (!hit || n.d < hit.d)) hit = { e, ...n };
+    }
+    const i = hit ? list.findIndex((c) => c.edge === hit.e.id) : -1;
+    if (!hit || list[i]?.ftue) {
+      console.warn(`[traps] mural spot ${sp.id}: ${hit ? 'on an FTUE street' : 'no street there (map changed?)'}`);
+      continue;
+    }
+    const c: Candidate = { edge: hit.e.id, t: hit.t, kinds: ['mural', 'mural'], mural: sp.id };
+    if (i >= 0) list[i] = c;
+    else list.push(c);
+  }
+  graph.map.traps = list;
+  return list;
 }
 
 // Set pieces are built the first time a layout uses them, at that layout's spot, and kept for later layouts.
 // reroll only flips visibility, colliders and edge fields once a piece exists.
 export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph): Traps {
-  const traps = (graph.map.traps as Candidate[]).map((c) => {
+  const traps = withMurals(graph).map((c) => {
     const edge = graph.edges[c.edge];
-    return { c, edge, t: blockerT(graph, c, edge), built: new Map<BlockerKind, { t: number; piece: SetPiece }>() };
+    return { c, edge, t: c.mural ? c.t : blockerT(graph, c, edge), built: new Map<BlockerKind, { t: number; piece: SetPiece }>() };
   });
 
   function dispose(p: SetPiece) {
@@ -204,7 +252,7 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
     const have = built.get(kind);
     if (have && have.t === t) return have.piece;
     if (have) dispose(have.piece);
-    const p = kind === 'mural' ? buildMural(scene, world, graph, edge, t) : buildPiece(scene, world, graph, edge, t, kind);
+    const p = kind === 'mural' && traps[i].c.mural ? buildMural(scene, world, graph, edge, t, traps[i].c.mural) : buildPiece(scene, world, graph, edge, t, kind);
     built.set(kind, { t, piece: p });
     return p;
   }
@@ -226,6 +274,30 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
       else fake.delete(traps[i].edge.id);
     }
     return chosen;
+  }
+
+  // Dev console: __mural.list() names the spots; __mural.force(id, 'ab' | 'ba') puts that spot's wall up now (the rest
+  // of the layout stays) and returns the car pose, in its lane, from which the chase camera sees that face 14 m out.
+  if (import.meta.env.DEV) {
+    const api = {
+      list: () => traps.filter((tr) => tr.c.mural).map((tr) => ({ id: tr.c.mural, edge: tr.edge.id, t: +tr.t.toFixed(3), street: graph.map.edges[tr.edge.id]?.name })),
+      force(id: string, face: 'ab' | 'ba' = 'ab', carBack = 8.1) {
+        const i = traps.findIndex((tr) => tr.c.mural === id);
+        if (i < 0) return null;
+        const { edge, t } = traps[i];
+        const p = piece(i, 'mural', t);
+        p.mesh.visible = true;
+        p.collider.setEnabled(true);
+        const at = graph.sample(edge.id, t);
+        Object.assign(edge, { fake: true, blocker: 'mural', blockerT: t, blockerX: at.x, blockerZ: at.z });
+        graph.refresh();
+        const s = face === 'ab' ? 1 : -1; // travel along +dir (a->b) or against it
+        const lat = edge.oneWay ? 0 : edge.width / 4; // the right-hand lane, as the render
+        const [dx, dz] = [at.dirX * s, at.dirZ * s];
+        return { x: at.x - dx * carBack - dz * lat, z: at.z - dz * carBack + dx * lat, heading: Math.atan2(dx, dz) };
+      },
+    };
+    (window as unknown as { __mural: typeof api }).__mural = api;
   }
 
   return {

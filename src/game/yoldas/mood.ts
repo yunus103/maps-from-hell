@@ -3,14 +3,14 @@ import type { YoldasMood } from '../types';
 // YOLDAŞ mood (GDD §2.7): a hidden heat 0..100 read as four levels.
 export type MoodCause = 'ignoreTruth' | 'dodgeLie' | 'recalc' | 'cancelled' | 'followTruth' | 'followLie' | 'onTime';
 
-const GAIN: Partial<Record<MoodCause, number>> = { ignoreTruth: 12, dodgeLie: 6, recalc: 3, cancelled: 10 };
+const GAIN: Partial<Record<MoodCause, number>> = { ignoreTruth: 10, dodgeLie: 5, recalc: 3, cancelled: 10 };
 const LOSS: Partial<Record<MoodCause, number>> = { followTruth: 2, followLie: 2, onTime: 6 };
-const IGNORE_REPEAT = 15; // ignoreTruth from the 2nd time in one delivery
-const DELIVERY_CAP = 55; // most heat one delivery can add: two deliberately defiant deliveries reach Küplere binmiş
+const IGNORE_REPEAT = 13; // ignoreTruth from the 2nd time in one delivery
+const DELIVERY_CAP = 45; // most heat one delivery can add: two or three deliberately defiant deliveries reach Küplere binmiş
 const RECALC_GAP = 10; // s between counted recalcs
 // Following calms her, but at most this much per delivery: long legs must not out-weigh the capped anger.
 const FOLLOW_LOSS_CAP = 14;
-const COOL_PER_S = 1 / 30; // while driving on the route she called
+const COOL_PER_S = 1 / 25; // while driving on the route she called
 const CARRY: Record<YoldasMood, number> = { 0: 5, 1: 15, 2: 30, 3: 40 }; // start heat by last shift's final level
 const HAPPY_STREAK = 3;
 
