@@ -47,7 +47,7 @@ html.is-touch .scr-pause .pause-btns .btn.pause-wide { justify-content: center; 
 /* key guide: key caps, then what they do; two columns where they fit */
 .set-keylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); gap: 0.5em 1.4em; margin: 0; }
 .set-key { display: flex; align-items: center; gap: 0.7em; }
-.set-key dt { display: flex; flex-wrap: wrap; gap: 0.25em; flex: none; width: 8.6em; }
+.set-key dt { display: flex; gap: 0.25em; flex: none; min-width: 8.6em; white-space: nowrap; }
 .set-key dd { margin: 0; font-weight: 800; }
 .set-key .kbd { font-size: max(12px, 0.8em); min-width: 2em; height: 2em; }
 html.is-touch .set-keylist { display: none; }
@@ -79,6 +79,7 @@ html.is-touch .set-keylist { display: none; }
   border-radius: 50%; background: var(--cream); border: 0.16em solid var(--ink); box-shadow: 0 0.15em 0 var(--ink);
 }
 .set-slider::-moz-range-thumb { width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--cream); border: 0.16em solid var(--ink); }
+html.is-touch .set-slider { height: 44px; } /* the thumb's target, not the groove */
 .set-slider:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; border-radius: 99px; }
 .set-row.muted .set-slider, .all-muted .set-slider { filter: saturate(0) brightness(0.8); }
 
@@ -135,6 +136,8 @@ html.is-touch .set-switch { height: 44px; }
   transition: max-width 0.35s ease-out, margin 0.35s ease-out;
 }
 .hud-radio.named .radio-name, .hud-radio:hover .radio-name { max-width: 12em; margin-left: 0.5em; }
+/* unfolded it can lie over the order strip's end on a phone for those seconds: opaque, so it reads as a pop-up */
+.hud-radio.named { background: rgba(38, 34, 31, 0.94); box-shadow: var(--drop); }
 .radio-ico { width: 1.5em; height: 1.5em; margin-right: 0.3em; }
 .radio-eq { display: flex; align-items: flex-end; gap: 0.14em; height: 1em; }
 .radio-eq i { width: 0.22em; height: 100%; background: currentColor; border-radius: 0.1em; transform-origin: bottom; animation: radio-eq 0.9s ease-in-out infinite; }

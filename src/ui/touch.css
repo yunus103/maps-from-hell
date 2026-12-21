@@ -81,6 +81,7 @@ html.is-touch .touch.show { display: block; }
   border-radius: 50%; background: rgba(38, 34, 31, 0.8);
 }
 .tbtn-horn svg { width: 64%; height: 64%; stroke-width: 2.4; }
+@container app (max-height: 360px) { .tbtn-horn { bottom: calc(var(--tb) * 1.44); } } /* clear of the phone card */
 .tbtn-horn.on { background: var(--gold); color: var(--ink); }
 
 /* ---- top-right corner: mute + fullscreen (+ clip while driving) on desktop; touch driving shows clip, reset, pause ---- */

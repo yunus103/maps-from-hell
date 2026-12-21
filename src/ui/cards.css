@@ -1,7 +1,7 @@
 /* Card pick extras, card guide and synergy toast. Same sticker look as ui.css (vars come from #ui). */
 
 /* ---- pick screen ---- */
-.upd-fam { font-size: max(11px, 0.65em); font-weight: 900; letter-spacing: 0.12em; opacity: 0.75; }
+.upd-fam { max-width: 100%; font-size: max(11px, 0.65em); font-weight: 900; letter-spacing: 0.06em; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .upd-perk .upd-fam { color: #7fd6a0; opacity: 1; }
 .upd-fb.upd-perk-card { --acc: var(--green); }
 .upd-fb.upd-back { --acc: #3c3a38; }

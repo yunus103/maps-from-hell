@@ -28,5 +28,7 @@
 /* Small screens clamp a driving subtitle to two lines between the thumb pads; a scene's lines are read in full. */
 .cs-on .sub-text { display: inline; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
 .cs-on .hud[data-phase] .hud-sub { max-width: min(62em, 100cqw - var(--inset-l) - var(--inset-r) - 2em); }
+/* nothing to reset or record mid-scene; pause stays */
+#ui.cs-on .corner :is(.cbtn-reset, .cbtn-clip, .hud-radio) { visibility: hidden; }
 /* the caption sits on the picture, just above the bottom bar (id: beats the touch / phone placements) */
 #ui.cs-on .hud[data-phase] .hud-sub { bottom: calc(11cqh + 0.6em); }

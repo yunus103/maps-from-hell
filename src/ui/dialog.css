@@ -10,6 +10,16 @@ html.is-touch .cg-tab, html.is-touch .cg-close { min-height: 44px; }
 /* tabs get their own row under the title and Close, equal widths; a phone held sideways has room for one row */
 .dlg .cg-tabs { order: 3; flex: 1 1 100%; }
 .dlg .cg-tab { flex: 1; justify-content: center; }
+/* settings: one height for every tab, so the tab row doesn't jump under the finger when the content changes */
+.dlg-settings .dlg-shell { height: min(100%, 38em); }
+/* the pause menu stays under its dialogs, not around them */
+.scr-pause:has(.dlg) .pause-panel { visibility: hidden; }
+/* the card guide held upright: full height, its tabs on their own row */
+@container app (orientation: portrait) {
+  .cg:not(.dlg) > .cg-shell { height: 100%; }
+  .cg .cg-tabs { order: 3; flex: 1 1 100%; }
+  .cg .cg-tab { flex: 1; justify-content: center; }
+}
 @container app (max-height: 500px) {
   .dlg .cg-tabs { order: 0; flex: 1 1 auto; }
 }
@@ -30,7 +40,7 @@ html.is-touch .cg-tab, html.is-touch .cg-close { min-height: 44px; }
 .fb-text:focus-visible, .fb-contact:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.1em; }
 .fb-count { align-self: flex-end; font-size: max(12px, 0.8em); opacity: 0.7; }
 .fb-note { font-size: max(12px, 0.8em); opacity: 0.75; }
-.fb-status { margin: 0; font-weight: 800; }
+.fb-status { margin: 0; font-size: max(12px, 1em); font-weight: 800; }
 .fb-status:empty { display: none; }
 .fb-status.bad { color: #ffb29b; }
 .fb-send { align-self: flex-end; min-width: 10em; justify-content: center; }

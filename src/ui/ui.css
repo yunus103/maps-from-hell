@@ -332,7 +332,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .hud-speed {
   position: absolute; right: calc(var(--inset-r) + 0.4em); bottom: var(--inset-b);
   display: flex; align-items: baseline; gap: 0.3em;
-  color: var(--cream); text-shadow: 0 0.12em 0 var(--ink), 0 0 0.6em rgba(0, 0, 0, 0.5);
+  color: var(--cream); text-shadow: 0 0.12em 0 var(--ink), 0 0 0.15em var(--ink), 0 0 0.6em rgba(0, 0, 0, 0.7); /* readable on pale pavement */
 }
 .speed-val { font-size: 3.4em; font-weight: 900; line-height: 1; min-width: 1.9em; text-align: right; }
 .speed-unit { font-size: 1em; font-weight: 900; opacity: 0.85; }
@@ -467,8 +467,11 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   border: 0.15em solid var(--cream); border-radius: 0.6em;
 }
 .lang-btn[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
+/* the L shortcut: a faint hint, not a third language button */
+.lang .kbd-ghost { min-width: 0; padding: 0 0.2em; border: none; opacity: 0.6; }
 
 .controls { margin: 0; color: var(--cream); opacity: 0.75; font-size: max(11px, 0.95em); text-align: center; }
+.scr-home .controls { text-align: left; } /* under the left-aligned menu column */
 
 .scr-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1em; width: min(70em, 100%);
@@ -613,8 +616,9 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .ticket-cust-label { flex: none; font-size: max(11px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.55; font-weight: 900; }
 .ticket-cust-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ticket-note {
-  padding: 0.35em 0.6em; border-radius: 0.6em; background: rgba(38, 34, 31, 0.07);
-  font-size: max(11px, 0.9em); font-style: italic; font-weight: 700; line-height: 1.25; text-align: center; opacity: 0.85;
+  padding: 0 0.6em; border-block: 0.35em solid transparent; /* not padding: a clamped line would show in it */
+  border-radius: 0.6em; background: rgba(38, 34, 31, 0.07);
+  font-size: max(12px, 0.9em); font-style: italic; font-weight: 700; line-height: 1.25; text-align: center; opacity: 0.85;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .ticket-route { display: flex; flex-direction: column; gap: 0.25em; padding: 0.5em 0; border-top: 0.14em dashed rgba(38, 34, 31, 0.35); border-bottom: 0.14em dashed rgba(38, 34, 31, 0.35); }
@@ -685,7 +689,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .upd-fb-title {
   position: relative; z-index: 1; margin: 7% -2% 0; width: 104%; padding: 0.35em 0.4em;
   background: var(--paper); border-block: var(--line); color: var(--ink);
-  font-weight: 900; font-size: 8.5cqw; line-height: 1.2; text-transform: uppercase; text-align: center; /* room for İ, Ğ marks */
+  font-weight: 900; font-size: max(11px, 8.5cqw); line-height: 1.2; text-transform: uppercase; text-align: center; /* room for İ, Ğ marks */
   box-shadow: 0 0.18em 0 var(--ink);
 }
 .upd-fb-art { flex: 1; display: grid; place-items: center; width: 100%; }
@@ -693,7 +697,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .upd-fb-ico.fb { width: auto; font-size: 22cqw; }
 .upd-fb-brand {
   margin-bottom: 6%; padding: 0.2em 0.8em; border-radius: 99px;
-  background: var(--ink); color: var(--cream); font-weight: 900; font-size: 5cqw; letter-spacing: 0.12em;
+  background: var(--ink); color: var(--cream); font-weight: 900; font-size: max(11px, 5cqw); letter-spacing: 0.12em;
 }
 .upd-label {
   position: absolute; left: 6%; right: 6%; top: 3.5%; height: 24%;
@@ -707,7 +711,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 @container (max-width: 120px) { .upd-fb-title, .upd-fb-brand { visibility: hidden; } }
 .upd-info { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
 .upd-name { font-size: 1.3em; font-weight: 900; }
-.upd-desc { font-size: 1em; opacity: 0.85; line-height: 1.3; }
+.upd-desc { font-size: max(12px, 1em); opacity: 0.85; line-height: 1.3; }
 .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 4.8em); } /* keep cards and chips clear of the docked subtitles */
 .upd-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4em; color: var(--cream); }
 .upd-active-label { opacity: 0.7; margin-right: 0.2em; }
@@ -940,7 +944,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .phone-dist.small { font-size: max(11px, 0.95em); min-height: 1.8em; }
   .phone-target { margin-bottom: 0; padding: 0.25em 0.4em; }
   .turn-side { font-size: 11px; }
-  .target-label, .stat-label, .sub-who, .slip-kicker, .slip-sub, .slip-row, .slip-row.muted, .slip-foot { font-size: 11px; }
+  .target-label, .stat-label, .sub-who, .slip-kicker, .slip-row, .slip-row.muted, .slip-foot { font-size: 11px; }
+  .slip-sub { font-size: 12px; }
   .speed-val { font-size: 2.4em; }
   .hud-sub { font-size: max(12px, 1em); max-width: min(60cqw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--inset-b) + 0.6em); }
   .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -962,13 +967,18 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
   .scr-board .scr-sub { display: none; }
+  /* the trust tip as one paragraph across the width: two lines instead of four */
+  .trust-tip { max-width: 100%; padding: 0.35em 0.8em; gap: 0.6em; }
+  .trust-tip-ico { width: 1.6em; height: 1.6em; }
+  .trust-tip-body { display: block; }
+  .trust-tip-body strong { margin-right: 0.5em; }
   .scr-head { gap: 0.4em 0.6em; padding-right: 7em; } /* clear of the corner buttons */
   /* touch: the corner is 2 × 44 px + gap; board / update head chips end left of it */
   html.is-touch .scr-head { padding-right: calc(88px + 1.6em); }
   .head-ico { width: 2.6em; height: 2.6em; border-radius: 0.7em; }
   .head-gif { width: 3.2em; height: 3.2em; }
   .scr-title { font-size: 1.6em; }
-  .scr-sub { font-size: max(11px, 0.9em); }
+  .scr-sub { font-size: max(12px, 0.9em); }
   .head-meta span { padding: 0.2em 0.5em; }
 
   .screen.scr-home { padding: calc(var(--inset-t) + 0.4em) max(var(--inset-r) + 0.6em, 4cqw) calc(var(--inset-b) + 0.4em) max(var(--inset-l) + 0.6em, 4cqw); }
@@ -1072,6 +1082,11 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .phone-target { grid-area: target; padding: 0.15em 0.35em; gap: 0.3em; }
   /* the label's colour already says pickup or drop-off: the icon's room goes to the name */
   .target-ico { display: none; }
+  /* the receipt centres in the room left of the phone card, so it never covers the next turn */
+  .hud-result {
+    left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
+    max-width: min(34em, 100cqw - var(--inset-l) - var(--inset-r) - 17em);
+  }
 }
 
 /* ============================ JUICE PASS ============================ */
@@ -1197,7 +1212,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 6em); }
 
   .screen.scr-home {
-    flex-direction: column; justify-content: flex-start; gap: 1.6em;
+    flex-direction: column; justify-content: flex-start; gap: 1.2em;
     background:
       linear-gradient(0deg, rgba(38, 34, 31, 0.92) 0%, rgba(38, 34, 31, 0.65) 55%, rgba(38, 34, 31, 0.3) 100%),
       var(--key-art, none) 35% center / cover no-repeat,
@@ -1210,16 +1225,21 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .title-btns .btn { width: 100%; min-width: 0; }
   .title-row { justify-content: center; }
   .best-chips { flex-wrap: wrap; justify-content: center; }
-  .rank-line, .daily-hint { text-align: center; }
+  .rank-line, .daily-hint, .scr-home .controls { text-align: center; }
   .title-side.side-hired { display: flex; flex: none; max-width: 100%; margin-bottom: auto; }
   .side-hired .contract { width: min(22em, 100%); font-size: 1em; }
 
   .scr-head { padding-right: 0; }
   .end-btns { width: min(28em, 100%); }
-  .end-btns .btn { flex: 1 1 12em; }
+  /* the slip is taller than the screen: its buttons stay docked at the bottom while it scrolls */
+  .scr-end .end-btns {
+    position: sticky; bottom: 0; z-index: 1; padding: 0.6em; border-radius: 1em;
+    background: rgba(38, 34, 31, 0.9); box-shadow: 0 -0.4em 1.2em rgba(38, 34, 31, 0.6);
+  }
 }
 /* upright tablets: a wider title column, so the menu doesn't float as a phone strip in the middle */
 @container app (orientation: portrait) and (min-width: 700px) {
+  .ticket-pay .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.35em; } /* three narrow tickets: fare and tip apart */
   .title-col { width: min(36em, 100%); }
   .title-logo { width: min(32em, 100%); }
 }
