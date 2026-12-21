@@ -40,6 +40,8 @@ export interface Pedestrians {
   setKeepOut(spots: readonly KeepOut[]): void;
   /** Just above pedestrian `id`'s head, for a speech bubble; false when that person is gone. */
   headAt(id: number, out: { x: number; y: number; z: number }): boolean;
+  /** The grown-up nearest (x, z) within maxD m, or null. */
+  nearestAdult(x: number, z: number, maxD: number): number | null;
   readonly drawCalls: number;
 }
 
@@ -206,6 +208,17 @@ export function createPedestrians(
       out.y = p.y + (p.kid ? HEAD_TOP * KID_SCALE : HEAD_TOP);
       out.z = p.z;
       return true;
+    },
+    nearestAdult(x, z, maxD) {
+      let best: number | null = null;
+      let bestD = maxD;
+      const all = brain?.peds ?? [];
+      for (let i = 0; i < all.length; i++) {
+        const p = all[i];
+        const d = Math.hypot(p.x - x, p.z - z);
+        if (p.active && !p.kid && d < bestD) [best, bestD] = [i, d];
+      }
+      return best;
     },
     drainBarks() {
       const copy = barks.slice();

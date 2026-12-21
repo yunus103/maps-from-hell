@@ -21,7 +21,7 @@ const MIN_DEPTH = 0.5; // m in front of the camera
 
 type Bubble = { node: HTMLDivElement; text: HTMLSpanElement; who: SpeakerRef | null; age: number; life: number; seen: boolean; last: THREE.Vector3; bx: number };
 
-export function createSpeechBubbles(parent: HTMLElement, camera: THREE.Camera, city: Pick<City, 'speakerAt'>) {
+export function createSpeechBubbles(parent: HTMLElement, camera: THREE.Camera, city: Pick<City, 'speakerAt' | 'bystander'>) {
   const layer = document.createElement('div');
   layer.className = 'npc-bubbles';
   parent.prepend(layer); // under every other UI layer
@@ -50,9 +50,12 @@ export function createSpeechBubbles(parent: HTMLElement, camera: THREE.Camera, c
   let shown = true;
 
   function say(l: NpcLine) {
+    // A crowd shout goes over one person for the whole line; nobody close by: no bubble (the line is still heard).
+    const who = l.who.kind === 'near' ? city.bystander(l.who.x, l.who.z) : l.who;
+    if (!who) return;
     // A free node, else the one closest to its end.
     const b = pool.find((p) => !p.who) ?? pool.reduce((a, c) => (c.life - c.age < a.life - a.age ? c : a));
-    b.who = l.who;
+    b.who = who;
     b.text.textContent = l.text;
     b.age = 0;
     b.life = l.seconds + LINGER;

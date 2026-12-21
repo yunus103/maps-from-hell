@@ -747,6 +747,7 @@ export interface City {
   setKeepOut(spots: readonly { x: number; z: number; r: number }[]): void; // no pedestrians drawn here (cutscene stage)
   setCarKeepOut(shot: ShotView | null): void; // no traffic drawn in this view up to its far distance (cutscene shot)
   speakerAt(who: SpeakerRef, out: { x: number; y: number; z: number }): boolean; // where an NPC line's speaker is now (above the head, the driver's window); false = gone
+  bystander(x: number, z: number): SpeakerRef | null; // the grown-up pedestrian nearest a spot, if one is close: who a 'near' line is pinned on
 }
 
 // A camera view in plain numbers (a cutscene's held shot).
@@ -828,5 +829,6 @@ export interface PackageFx {
 // hit: the player rammed the car; near: a close pass, or a cut-off that made it brake hard.
 // seed: picks the driver's voice (stable while the car lives). female: the kadın sürücü car.
 export type DriverYell = { topic: 'hit' | 'near'; vehicle: 'car' | 'taxi' | 'dolmus' | 'moto'; seed: number; x: number; z: number; female?: boolean };
-// Who says an NPC line, for its speech bubble: a pedestrian (CityBark.ped) or a traffic car's driver (DriverYell.seed).
-export type SpeakerRef = { kind: 'ped'; id: number } | { kind: 'car'; seed: number };
+// Who says an NPC line, for its speech bubble: a pedestrian (CityBark.ped), a traffic car's driver (DriverYell.seed),
+// or someone in the crowd near a spot (the kadın sürücü shout is at that car, not by its driver).
+export type SpeakerRef = { kind: 'ped'; id: number } | { kind: 'car'; seed: number } | { kind: 'near'; x: number; z: number };

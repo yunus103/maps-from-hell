@@ -121,7 +121,8 @@ export function createNpcBarkPicker(rand: () => number = Math.random): NpcBarkPi
       for (const y of drivers) {
         const who: SpeakerRef = { kind: 'car', seed: y.seed };
         if (y.female && now - lastKadin >= KADIN_GAP) {
-          offer({ topic: 'kadin', arch: 'kadin', speaker: KADIN_SPEAKER, x: y.x, z: y.z, since: now, until: now + HOLD.kadin, who });
+          // Shouted at her by someone about, not by her.
+          offer({ topic: 'kadin', arch: 'kadin', speaker: KADIN_SPEAKER, x: y.x, z: y.z, since: now, until: now + HOLD.kadin, who: { kind: 'near', x: y.x, z: y.z } });
           continue;
         }
         offer({ topic: y.topic, arch: 'driver', speaker: driverSpeaker(y.vehicle, y.seed, y.female), x: y.x, z: y.z, since: now, until: now + HOLD[y.topic], who });
