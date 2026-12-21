@@ -36,7 +36,7 @@ html.is-touch .pm .pm-kbd { display: none; }
 }
 .pm-name, .pm-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-name { margin: 0; font-size: 1.15em; font-weight: 900; line-height: 1.15; color: var(--orange-hi); }
-.pm-count { font-size: max(0.8em, 10px); opacity: 0.85; }
+.pm-count { font-size: max(11px, 0.8em); opacity: 0.85; }
 
 .pm-zoom {
   /* top set by pauseMap.ts: centred, but never under the global corner buttons */
@@ -64,7 +64,7 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 .pm-legbtn { display: none; }
 .pm-bottom.compact .pm-legbtn { display: inline-flex; pointer-events: auto; gap: 0.45em; padding: 0.4em 0.8em 0.45em 0.6em; }
 .pm-legq {
-  display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; font-size: 0.9em; line-height: 1;
+  display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; font-size: max(11px, 0.9em); line-height: 1;
   color: var(--cream); background: var(--ink); border-radius: 50%;
 }
 .pm-bottom.compact .pm-legend {
@@ -79,7 +79,7 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 .pm-legend .leg-drop { color: #5fb985; }
 .pm-legend .leg-fake { color: #e5645a; }
 .pm-legend .leg-unknown {
-  display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; font-size: 0.85em;
+  display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; font-size: max(11px, 0.85em);
   color: var(--paper); background: #8d8781; border: 0.12em solid var(--ink); border-radius: 50%;
 }
 .pm-legend .leg-place { font-weight: 400; }

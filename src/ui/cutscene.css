@@ -9,9 +9,12 @@
 .cs-bars::before { top: 0; transform-origin: top; }
 .cs-bars::after { bottom: 0; transform-origin: bottom; }
 .cs-bars.on::before, .cs-bars.on::after { transform: none; }
+/* a hint, centred in the bottom bar (the whole layer takes the tap) */
 .cs-skip {
   position: absolute; z-index: 1; right: var(--inset-r); bottom: 5.5cqh; transform: translateY(50%);
-  font-family: var(--font); font-weight: 800; color: rgba(255, 255, 255, 0.7); opacity: 0; transition: opacity 0.3s;
+  padding: 0.3em 0.9em; border: 0.12em solid rgba(255, 255, 255, 0.45); border-radius: 99px;
+  font-family: var(--font); font-size: max(12px, 1.05em); font-weight: 800; color: rgba(255, 255, 255, 0.9);
+  opacity: 0; transition: opacity 0.3s;
 }
 .cs-bars.on .cs-skip { opacity: 1; transition-delay: 0.6s; } /* shows once a tap can skip (cutscene.ts SKIP_GRACE) */
 /* Dip to black for shots far from the chase camera; opacity driven by cutscene.ts. */
@@ -25,3 +28,5 @@
 /* Small screens clamp a driving subtitle to two lines between the thumb pads; a scene's lines are read in full. */
 .cs-on .sub-text { display: inline; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
 .cs-on .hud[data-phase] .hud-sub { max-width: min(62em, 100cqw - var(--inset-l) - var(--inset-r) - 2em); }
+/* the caption sits on the picture, just above the bottom bar (id: beats the touch / phone placements) */
+#ui.cs-on .hud[data-phase] .hud-sub { bottom: calc(11cqh + 0.6em); }

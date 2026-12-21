@@ -213,6 +213,14 @@ export function createGarage(root: HTMLElement) {
     const hint = el('div', 'gar-hint', hole);
     const panel = el('section', 'gar-panel', ui);
     const strip = el('div', 'gar-strip', ui);
+    // Fades the edge that has more cards behind it, so a clipped card reads as "scroll", not as a layout bug.
+    const edges = () => {
+      const more = strip.scrollWidth - strip.clientWidth;
+      strip.classList.toggle('more-l', strip.scrollLeft > 4);
+      strip.classList.toggle('more-r', strip.scrollLeft < more - 4);
+    };
+    strip.addEventListener('scroll', edges, { passive: true });
+    new ResizeObserver(edges).observe(strip);
     dom = { back, titles, wallet, rail, hole, prev, next, badge, hint, panel, strip, inset, insetCap };
     return stage;
   }
@@ -262,6 +270,7 @@ export function createGarage(root: HTMLElement) {
       el('span', `gar-card-state num ${cls}`, card, state);
     });
     strip.scrollLeft = left;
+    strip.dispatchEvent(new Event('scroll')); // new cards: refresh the edge fades
     if (!scrollToSel) return;
     scrollToSel = false;
     const card = strip.children[at] as HTMLElement | undefined;

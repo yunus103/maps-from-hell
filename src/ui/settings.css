@@ -97,9 +97,9 @@ html.is-touch .set-keylist { display: none; }
 
 /* station dial: a little LCD between two arrow keys */
 .set-dial { flex: 1; min-width: max-content; display: flex; align-items: center; gap: 0.35em; }
-.dial-btn { width: 2em; height: 2em; padding: 0; font-size: 0.9em; }
+.dial-btn { width: 2em; height: 2em; padding: 0; font-size: max(11px, 0.9em); }
 .dial-name {
-  flex: 1; min-width: max-content; padding: 0.35em 0.5em; text-align: center; white-space: nowrap; font-size: max(10px, 0.9em);
+  flex: 1; min-width: max-content; padding: 0.35em 0.5em; text-align: center; white-space: nowrap; font-size: max(11px, 0.9em);
   color: var(--gold); background: var(--ink); border-radius: 0.45em; text-shadow: 0 0 0.5em rgba(240, 180, 60, 0.55);
 }
 
@@ -107,11 +107,11 @@ html.is-touch .set-keylist { display: none; }
 .set-esp + .set-esp { padding-top: 0.75em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
 .set-esp-text { flex: 1; display: flex; flex-direction: column; gap: 0.2em; }
 .set-esp .set-label { width: auto; }
-.set-sub { font-size: max(9px, 0.8em); font-weight: 700; opacity: 0.75; line-height: 1.25; }
+.set-sub { font-size: max(12px, 0.8em); font-weight: 700; opacity: 0.8; line-height: 1.25; }
 .set-switch { position: relative; width: 5.4em; height: 2.2em; padding: 0; border-radius: 99px; }
 .switch-knob {
   position: absolute; top: 0.15em; left: 0.15em; display: grid; place-items: center;
-  min-width: 3.2em; height: calc(100% - 0.3em); padding: 0 0.4em; font-size: max(9px, 0.8em); border-radius: 99px;
+  min-width: 3.2em; height: calc(100% - 0.3em); padding: 0 0.4em; font-size: max(11px, 0.8em); border-radius: 99px;
   color: var(--ink); background: var(--cream); transition: left 0.15s, background 0.15s;
 }
 .set-switch[aria-checked="true"] { background: var(--green); border-color: var(--green); }
@@ -163,9 +163,9 @@ html.is-touch .hud-radio { min-width: 44px; height: max(44px, 2.6em); border-wid
   white-space: normal; overflow: hidden; overflow-wrap: break-word; line-height: 1.1;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
-#ui .target-name.long { font-size: 0.85em; }
+#ui .target-name.long { font-size: max(11px, 0.85em); }
 /* phone landscape: the phone is 9 px, the target stays readable */
-@container app (max-height: 500px) { #ui .target-name, #ui .target-name.long { font-size: 10px; } }
+@container app (max-height: 500px) { #ui .target-name, #ui .target-name.long { font-size: 11px; } }
 
 /* ---- performance options (graphics tier, clip recording, FPS limit): settings card + first-launch screen ---- */
 .go-group { display: flex; flex-direction: column; gap: 0.35em; align-self: stretch; }
@@ -179,15 +179,15 @@ html.is-touch .hud-radio { min-width: 44px; height: max(44px, 2.6em); border-wid
 .go-opt[aria-checked="true"] { color: var(--ink); background: var(--gold); border-color: var(--gold); }
 .go-opt:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.15em; }
 .go-opt-name { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
-.go-tag { font-size: max(9px, 0.6em); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; }
-.go-opt-desc { font-size: max(9px, 0.8em); font-weight: 700; line-height: 1.25; opacity: 0.85; text-align: center; }
+.go-tag { font-size: max(11px, 0.6em); font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.8; }
+.go-opt-desc { font-size: max(11px, 0.8em); font-weight: 700; line-height: 1.25; opacity: 0.85; text-align: center; }
 .go-compact .go-opt { justify-content: center; padding: 0.3em 0.4em; }
 .go-note { min-height: 2.5em; }
 .set-perf { display: flex; flex-direction: column; gap: 0.7em; }
 .set-reload { display: flex; align-items: center; gap: 0.7em; }
 .set-reload[hidden] { display: none; }
 .set-reload .set-sub { flex: 1; }
-.set-apply { min-width: 0; padding: 0.4em 0.9em; font-size: 0.85em; }
+.set-apply { min-width: 0; padding: 0.4em 0.9em; font-size: max(11px, 0.85em); }
 html.is-touch .go-opt { min-height: 44px; }
 /* control size: touch only (touch.ts reads it) */
 html:not(.is-touch) .set-ctl { display: none; }
@@ -206,12 +206,12 @@ html:not(.is-touch) .set-ctl { display: none; }
 .setup-lang { align-self: flex-end; }
 .setup-go { align-self: center; min-width: 12em; }
 @container app (max-width: 720px) or (max-height: 500px) {
-  .setup-screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); font-size: 0.85em; }
+  .setup-screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); font-size: max(11px, 0.85em); }
   .setup-panel { padding: 0.9em 1.2em; gap: 0.5em; }
   .setup-panel .scr-title { font-size: 1.5em; }
   .setup-panel .scr-sub { display: none; }
   .go-opt { padding: 0.35em 0.3em; }
-  .go-opt-desc { font-size: max(9px, 0.68em); }
+  .go-opt-desc { font-size: max(11px, 0.68em); }
 }
 .panel.setup-panel { display: flex; flex-direction: column; align-items: stretch; container-type: inline-size; }
 .setup-go { justify-content: center; }
@@ -220,5 +220,5 @@ html:not(.is-touch) .set-ctl { display: none; }
   .setup-panel .go-opts { flex-direction: column; }
   .setup-panel .go-opt { flex-direction: row; align-items: center; gap: 0.8em; text-align: left; }
   .setup-panel .go-opt-name { flex: none; width: 6.5em; align-items: flex-start; }
-  .setup-panel .go-opt-desc { text-align: left; font-size: 0.85em; }
+  .setup-panel .go-opt-desc { text-align: left; font-size: max(11px, 0.85em); }
 }

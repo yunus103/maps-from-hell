@@ -10,14 +10,16 @@
 }
 button.city-card { pointer-events: auto; cursor: pointer; transition: transform 0.12s; }
 button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
-.city-card.locked { opacity: 0.5; filter: grayscale(1); box-shadow: none; }
+/* coming soon: solid and muted (a see-through card let the scene's roof box show through) */
+.city-card.locked { background: #b9b0a0; color: rgba(38, 34, 31, 0.7); border-style: dashed; box-shadow: none; }
 .city-name { font-size: 1.5em; font-weight: 900; }
-.city-blurb { font-size: 0.95em; opacity: 0.75; }
+.city-blurb { font-size: max(11px, 0.95em); opacity: 0.75; }
 .city-key { position: absolute; top: 0.5em; right: 0.5em; }
 .city-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; }
+.city-btns .btn { min-width: 12em; justify-content: center; }
 
 .board-tag {
-  display: inline-block; margin: 0.4em 0 0; padding: 0.15em 0.7em; font-size: max(9px, 0.85em); font-weight: 800;
+  display: inline-block; margin: 0.4em 0 0; padding: 0.15em 0.7em; font-size: max(11px, 0.85em); font-weight: 800;
   color: var(--ink); background: var(--gold); border: 0.13em solid var(--ink); border-radius: 99px;
 }
 .rank-line { margin: 0; font-weight: 800; color: var(--cream); }
@@ -29,13 +31,13 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .rank-promo { padding: 0.4em 0.6em; text-align: center; font-weight: 900; color: var(--ink); background: var(--gold); border: 0.14em solid var(--ink); border-radius: 0.5em; }
 .rank-bar { height: 0.7em; background: rgba(38, 34, 31, 0.18); border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
 .rank-fill { height: 100%; background: var(--green); }
-.rank-left { font-size: 0.9em; opacity: 0.8; }
+.rank-left { font-size: max(11px, 0.9em); opacity: 0.8; }
 .rank-unlocks { display: flex; flex-wrap: wrap; gap: 0.25em 0.4em; margin: 0; padding: 0; list-style: none; }
-.rank-chip { padding: 0.05em 0.55em; font-size: 0.78em; font-weight: 700; background: rgba(38, 34, 31, 0.1); border-radius: 99px; }
-.rank-promo { font-size: 0.92em; padding: 0.25em 0.5em; }
+.rank-chip { padding: 0.05em 0.55em; font-size: max(11px, 0.78em); font-weight: 700; background: rgba(38, 34, 31, 0.1); border-radius: 99px; }
+.rank-promo { font-size: max(11px, 0.92em); padding: 0.25em 0.5em; }
 @container app (max-height: 800px) {
   .rank-panel { gap: 0.25em; padding-top: 0.45em; }
-  .rank-left, .rank-coll { font-size: 0.8em; }
+  .rank-left, .rank-coll { font-size: max(11px, 0.8em); }
   .scr-end .slip-rows { padding: 0.4em 0; gap: 0.1em; }
   .screen.scr-end { padding-top: 1.5cqh; padding-bottom: 1em; gap: 0.8em; }
   .screen.scr-end .slip { padding-top: 1.1em; padding-bottom: 1em; }
@@ -44,7 +46,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .scr-end .slip-title { font-size: 1.7em; }
   .scr-end .slip-row.total { margin-top: 0.1em; padding-top: 0.25em; }
 }
-.rank-coll { font-size: 0.85em; opacity: 0.65; }
+.rank-coll { font-size: max(11px, 0.85em); opacity: 0.65; }
 
 /* upright phones: the city cards stack full width */
 @container app (orientation: portrait) and (max-width: 640px) {
@@ -56,13 +58,13 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .city-name { font-size: 1.2em; }
   .rank-panel { grid-column: 1 / -1; gap: 0.25em; }
   .rank-left, .rank-coll { font-size: 11px; }
-  .rank-chip { font-size: 10px; }
+  .rank-chip { font-size: 11px; }
   .rank-promo { font-size: 11px; padding: 0.15em 0.4em; }
   .rank-panel { gap: 0.15em; padding-top: 0.3em; }
   .scr-end .slip { padding-top: 0.6em; padding-bottom: 0.6em; }
   .scr-end .slip-rows { row-gap: 0.05em; padding: 0.3em 0; }
   .scr-end .slip-head { padding-bottom: 0.3em; }
-  .scr-end .slip-foot { font-size: 9px; line-height: 1.1; margin: 0; }
+  .scr-end .slip-foot { font-size: 11px; line-height: 1.1; margin: 0; }
   .scr-end .slip { padding-bottom: 0.4em; }
   .rank-panel { padding-top: 0.2em; }
 }

@@ -26,7 +26,7 @@
 .mood-meter[data-level="1"] .mood-segs i:nth-child(-n+2),
 .mood-meter[data-level="2"] .mood-segs i:nth-child(-n+3),
 .mood-meter[data-level="3"] .mood-segs i { background: var(--mood-col); }
-.mood-label { min-width: 0; font-size: max(9px, 0.8em); font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
+.mood-label { min-width: 0; font-size: max(11px, 0.8em); font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
 
 .phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
 
@@ -48,5 +48,5 @@ html.is-touch .minimap { top: calc(var(--inset-t) + max(44px, 2.6em) + 0.8em); }
 /* Safari with its bars (≈ 340 px): smaller map; the phone is a flat card and its mood meter spans it */
 @container app (max-height: 360px) {
   .minimap, html.is-touch .minimap { width: 84px; height: 84px; }
-  .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; }
 }
+@container app (max-height: 440px) { .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; } }

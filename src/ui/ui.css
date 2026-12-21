@@ -29,7 +29,8 @@
   font-weight: 700;
   /* Height-led, but a narrow screen also caps it (a phone's 1.5% height would hit the floor and blow the UI up 2×).
      1.5% ≈ 16px at 1080p, ≈ 22px at 1440p; phones land on the 10px floor. */
-  font-size: clamp(10px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px);
+  /* 11 px floor (Apple's minimum text size): phones always sit on it; desktop 1366×768 gets 11.5 px */
+  font-size: clamp(11px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px);
 
   /* Safe areas (notch, home bar, status bar) from viewport.ts, and the insets that keep UI off the edges. An inset is
      the larger of the safe area and the gutter, never their sum: a notched phone would otherwise lose the gutter twice. */
@@ -54,7 +55,7 @@
 :root { --app-x: 0px; --app-y: 0px; --app-w: 100vw; --app-h: 100vh; --app-h: 100dvh; } /* until viewport.ts has measured */
 /* upright: width-led (1.1% left an upright tablet on the 10 px floor; 820 wide → 16.4 px now); phones still land on it.
    A class from viewport.ts, not a container query: a container can't query itself. */
-html.vp-portrait #ui { font-size: clamp(10px, min(var(--app-h) * 0.015, var(--app-w) * 0.02), 24px); }
+html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--app-w) * 0.02), 24px); }
 #ui *, #ui *::before, #ui *::after { box-sizing: border-box; }
 #ui .num { font-variant-numeric: tabular-nums; }
 :where(#ui) img { display: block; }
@@ -225,7 +226,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .phone-bar {
   display: flex; align-items: center; gap: 0.35em;
-  margin: 0.45em 0 0.4em; font-size: 0.85em;
+  margin: 0.45em 0 0.4em; font-size: max(11px, 0.85em);
 }
 .phone-appicon { width: 1.6em; height: 1.6em; border-radius: 0.4em; border: 0.12em solid var(--ink); }
 .phone-brand { font-weight: 900; letter-spacing: 0.06em; color: var(--orange-lo); }
@@ -252,7 +253,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .phone-turn.arrive .turn-img { width: 5em; height: 5em; transform: translateY(-0.5em); }
 .turn-side {
   position: absolute; bottom: 0.45em; left: 0; right: 0; text-align: center;
-  font-size: 0.95em; font-weight: 900; color: var(--cream); text-shadow: 0 0.1em 0 var(--ink);
+  font-size: max(11px, 0.95em); font-weight: 900; color: var(--cream); text-shadow: 0 0.1em 0 var(--ink);
 }
 .phone-dist {
   margin: 0.3em 0 0.1em; text-align: center;
@@ -269,7 +270,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .target-ico { width: 1.8em; height: 1.8em; flex: none; }
 .target-ico.missing { display: none; }
 .target-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-.target-label { font-size: max(9px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; color: var(--green); font-weight: 900; }
+.target-label { font-size: max(11px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; color: var(--green); font-weight: 900; }
 .phone-target.is-pickup .target-label { color: var(--orange-lo); }
 .target-name { font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-face {
@@ -317,7 +318,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .sub-who {
   flex: none; padding: 0.1em 0.45em; border-radius: 0.4em;
-  background: var(--orange); color: var(--ink); font-weight: 900; font-size: 0.72em; letter-spacing: 0.06em;
+  background: var(--orange); color: var(--ink); font-weight: 900; font-size: max(11px, 0.72em); letter-spacing: 0.06em;
   transform: translateY(-0.15em);
 }
 /* other speakers get their own tag colour so a second voice never reads as YOLDAŞ */
@@ -366,7 +367,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .toast-ico.fb { width: auto; height: auto; font-size: 1.9em; }
 .toast-body { min-width: 0; }
 .toast-main { font-size: 1.7em; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
-.toast-sub { font-size: max(9px, 1.1em); color: var(--orange-lo); letter-spacing: 0.08em; }
+.toast-sub { font-size: max(11px, 1.1em); color: var(--orange-lo); letter-spacing: 0.08em; }
 @keyframes toast {
   0% { opacity: 0; transform: translateY(0.8em) scale(0.85); }
   12% { opacity: 1; transform: translateY(0) scale(1.05); }
@@ -451,7 +452,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .btn-big { font-size: 1.45em; }
 .kbd {
   display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 0.4em;
-  font: 900 0.7em var(--font); color: var(--cream);
+  font: 900 max(11px, 0.7em) var(--font); color: var(--cream);
   background: var(--ink); border-radius: 0.4em; box-shadow: 0 0.15em 0 rgba(0, 0, 0, 0.4);
 }
 .btn-primary .kbd { background: var(--ink); }
@@ -467,7 +468,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .lang-btn[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
 
-.controls { margin: 0; color: var(--cream); opacity: 0.75; font-size: 0.95em; text-align: center; }
+.controls { margin: 0; color: var(--cream); opacity: 0.75; font-size: max(11px, 0.95em); text-align: center; }
 
 .scr-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1em; width: min(70em, 100%);
@@ -511,7 +512,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   padding: 0.3em 0.8em 0.3em 0.4em; background: var(--cream);
   border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
 }
-.best-label { font-size: max(9px, 0.85em); opacity: 0.7; }
+.best-label { font-size: max(11px, 0.85em); opacity: 0.7; }
 .best-val { font-size: 1.25em; font-weight: 900; color: var(--green); }
 .best-drift .best-val { color: var(--orange-lo); }
 .best-chips { display: flex; gap: 0.6em; }
@@ -540,7 +541,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .contract-ico { width: 3.2em; height: 3.2em; border-radius: 0.8em; border: var(--line); }
 .contract-title { margin: 0.5em 0 0.3em; font-size: 2em; font-weight: 900; color: var(--orange-lo); }
-.contract-body { margin: 0; font-family: var(--mono); font-weight: 700; font-size: 0.95em; line-height: 1.45; }
+.contract-body { margin: 0; font-family: var(--mono); font-weight: 700; font-size: max(11px, 0.95em); line-height: 1.45; }
 
 .stamp {
   position: absolute; right: 0.8em; bottom: 0.8em;
@@ -582,7 +583,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .badge {
   display: inline-flex; align-items: center; gap: 0.25em;
   padding: 0.15em 0.55em; border-radius: 99px; border: 0.13em solid var(--ink);
-  font-size: max(9px, 0.8em); font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em;
+  font-size: max(11px, 0.8em); font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em;
 }
 .badge-ico { width: 1.4em; height: 1.4em; }
 .badge-long { background: var(--gold); }
@@ -609,11 +610,11 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .ticket-img.fb { width: auto; height: auto; font-size: 4.5em; }
 .ticket-item { font-size: 1.5em; font-weight: 900; text-align: center; line-height: 1.1; }
 .ticket-cust { display: flex; justify-content: center; align-items: baseline; gap: 0.4em; margin-top: -0.35em; min-width: 0; }
-.ticket-cust-label { flex: none; font-size: max(9px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.55; font-weight: 900; }
+.ticket-cust-label { flex: none; font-size: max(11px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.55; font-weight: 900; }
 .ticket-cust-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ticket-note {
   padding: 0.35em 0.6em; border-radius: 0.6em; background: rgba(38, 34, 31, 0.07);
-  font-size: 0.9em; font-style: italic; font-weight: 700; line-height: 1.25; text-align: center; opacity: 0.85;
+  font-size: max(11px, 0.9em); font-style: italic; font-weight: 700; line-height: 1.25; text-align: center; opacity: 0.85;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .ticket-route { display: flex; flex-direction: column; gap: 0.25em; padding: 0.5em 0; border-top: 0.14em dashed rgba(38, 34, 31, 0.35); border-bottom: 0.14em dashed rgba(38, 34, 31, 0.35); }
@@ -626,7 +627,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .stat, .pay-cell { display: flex; flex-direction: column; min-width: 0; }
 /* fare | max tip: a dashed divider keeps the two labels from reading as one phrase on a narrow ticket */
 .pay-tip { padding-left: 0.7em; border-left: 0.14em dashed rgba(38, 34, 31, 0.35); text-align: right; }
-.stat-label { font-size: max(9px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; font-weight: 900; }
+.stat-label { font-size: max(11px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; font-weight: 900; }
 .stat-val { font-size: 1.15em; font-weight: 900; }
 .pay-tip { align-items: flex-end; }
 .pay-val { display: inline-flex; align-items: center; gap: 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; }
@@ -646,8 +647,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .trust-tip-ico { width: 2.2em; height: 2.2em; flex: none; }
 .trust-tip-ico.fb { width: auto; height: auto; font-size: 1.8em; }
-.trust-tip-body { display: flex; flex-direction: column; gap: 0.15em; font-size: 0.95em; line-height: 1.3; }
-.trust-tip-body strong { color: var(--orange-lo); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85em; }
+.trust-tip-body { display: flex; flex-direction: column; gap: 0.15em; font-size: max(12px, 0.95em); line-height: 1.3; }
+.trust-tip-body strong { color: var(--orange-lo); text-transform: uppercase; letter-spacing: 0.06em; font-size: max(11px, 0.85em); }
 .pay-ico { width: 1em; height: 1em; }
 
 /* ---- YOLDAŞ update: card flip ---- */
@@ -684,7 +685,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .upd-fb-title {
   position: relative; z-index: 1; margin: 7% -2% 0; width: 104%; padding: 0.35em 0.4em;
   background: var(--paper); border-block: var(--line); color: var(--ink);
-  font-weight: 900; font-size: 8.5cqw; line-height: 1.05; text-transform: uppercase; text-align: center;
+  font-weight: 900; font-size: 8.5cqw; line-height: 1.2; text-transform: uppercase; text-align: center; /* room for İ, Ğ marks */
   box-shadow: 0 0.18em 0 var(--ink);
 }
 .upd-fb-art { flex: 1; display: grid; place-items: center; width: 100%; }
@@ -698,16 +699,19 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   position: absolute; left: 6%; right: 6%; top: 3.5%; height: 24%;
   display: grid; place-items: center; padding: 0 0.4em;
   background: var(--paper); color: var(--ink); border: var(--line); border-radius: 0.6em;
-  font-weight: 900; font-size: 9cqw; line-height: 1.05; text-align: center; text-transform: uppercase;
+  font-weight: 900; font-size: 9cqw; line-height: 1.2; text-align: center; text-transform: uppercase;
 }
 .upd-front { container-type: inline-size; } /* label text scales with the card */
+/* a card drawn this small (upright phones list them beside their names) can't print a readable banner: the name
+   and family are right next to it */
+@container (max-width: 120px) { .upd-fb-title, .upd-fb-brand { visibility: hidden; } }
 .upd-info { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
 .upd-name { font-size: 1.3em; font-weight: 900; }
 .upd-desc { font-size: 1em; opacity: 0.85; line-height: 1.3; }
 .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 4.8em); } /* keep cards and chips clear of the docked subtitles */
 .upd-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4em; color: var(--cream); }
 .upd-active-label { opacity: 0.7; margin-right: 0.2em; }
-.upd-chip { padding: 0.15em 0.6em; border-radius: 99px; background: var(--asphalt); border: 0.13em solid var(--cream); font-size: 0.9em; }
+.upd-chip { padding: 0.15em 0.6em; border-radius: 99px; background: var(--asphalt); border: 0.13em solid var(--cream); font-size: max(11px, 0.9em); }
 .upd-chip-none { background: none; border-style: dashed; opacity: 0.7; }
 
 /* ---- pause ---- */
@@ -742,12 +746,12 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 @keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-1.5em); } to { clip-path: inset(0 0 0 0); } }
 .slip-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.25em; padding-bottom: 0.8em; border-bottom: 0.14em dashed var(--ink); }
 .slip-ico { width: 3.6em; height: 3.6em; }
-.slip-kicker { font-size: max(9px, 0.78em); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
+.slip-kicker { font-size: max(11px, 0.78em); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
 .slip-title { margin: 0; font-family: var(--font); font-size: 2em; font-weight: 900; line-height: 1.05; }
 .end-fired .slip-title, .end-towed .slip-title { color: var(--red); }
-.slip-sub { margin: 0; font-size: 0.9em; line-height: 1.35; opacity: 0.8; }
+.slip-sub { margin: 0; font-size: max(12px, 0.9em); line-height: 1.35; opacity: 0.8; }
 .slip-rows { display: flex; flex-direction: column; gap: 0.3em; padding: 0.8em 0; }
-.slip-row { display: flex; align-items: baseline; gap: 0.4em; font-size: 0.98em; }
+.slip-row { display: flex; align-items: baseline; gap: 0.4em; font-size: max(11px, 0.98em); }
 .slip-label { white-space: nowrap; }
 .slip-dots { flex: 1; border-bottom: 0.14em dotted rgba(38, 34, 31, 0.45); transform: translateY(-0.25em); }
 .slip-val { font-weight: 800; white-space: nowrap; }
@@ -755,10 +759,12 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .slip-row.total { margin-top: 0.3em; padding-top: 0.45em; border-top: 0.2em double var(--ink); font-size: 1.45em; font-weight: 900; }
 .slip-row.total .slip-dots { border-bottom: none; }
 .slip-row.record .slip-label, .slip-row.record .slip-val { color: var(--green); font-weight: 900; }
-.slip-row.muted { opacity: 0.7; font-size: 0.9em; }
+.slip-row.muted { opacity: 0.7; font-size: max(11px, 0.9em); }
 .slip-cut { height: 0; border-top: 0.14em dashed var(--ink); margin: 0.4em 0; opacity: 0.5; }
-.slip-foot { margin: 0; font-size: max(9px, 0.75em); text-align: center; opacity: 0.6; }
-.end-btns { display: flex; gap: 0.8em; flex-wrap: wrap; justify-content: center; }
+.slip-foot { margin: 0; font-size: max(11px, 0.75em); text-align: center; opacity: 0.6; }
+/* two equal columns, so the rows line up whatever the labels */
+.end-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; width: min(38em, 100%); }
+.end-btns .btn { min-width: 0; width: 100%; justify-content: center; white-space: nowrap; }
 
 /* continued shift: never a record, so a rubber stamp in the header corner says so (clear of every row) */
 .stamp-unranked {
@@ -780,7 +786,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .cont-ico { width: 3.6em; height: 3.6em; flex: none; }
 .cont-ico.fb { width: auto; height: auto; font-size: 2.6em; }
 .cont-head-text { min-width: 0; }
-.cont-kicker { font-size: max(9px, 0.78em); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
+.cont-kicker { font-size: max(11px, 0.78em); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
 .cont-title { margin: 0.1em 0 0; font-size: 2em; font-weight: 900; line-height: 1.05; color: var(--red); }
 .cont-body { margin: 0; font-size: 1.05em; line-height: 1.35; }
 .cont-perks { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.45em; }
@@ -796,13 +802,13 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .cont-btns .btn { width: 100%; min-width: 0; }
 .btn-cont { gap: 0.6em; padding-left: 0.9em; }
 .btn-cont .btn-label { flex: 1; display: flex; flex-direction: column; text-align: left; line-height: 1.1; }
-.btn-sub { font-size: max(9px, 0.55em); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.btn-sub { font-size: max(11px, 0.55em); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
 .btn-ico { width: 1.5em; height: 1.5em; flex: none; }
 .btn-ico.fb { font-size: 1.1em; }
 .ad-chip {
   align-self: center; display: inline-flex; align-items: center; gap: 0.4em;
   padding: 0.2em 0.75em 0.2em 0.35em; border: 0.13em dashed rgba(38, 34, 31, 0.45); border-radius: 99px;
-  font-size: max(9px, 0.82em); opacity: 0.6;
+  font-size: max(11px, 0.82em); opacity: 0.6;
 }
 .ad-chip-ico { width: 1.5em; height: 1.5em; filter: grayscale(1); }
 .ad-chip-ico.fb { font-size: 1.1em; }
@@ -867,10 +873,11 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .fs-btn svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .fs-btn:focus-visible, .install-ok:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.25em; }
-html:not(.is-touch) .fs-btn:not(.fs-install), .fs-install { display: none; }
+/* the corner's fullscreen button already does this on every screen: the title row keeps only Install */
+.fs-btn:not(.fs-install), .fs-install { display: none; }
 html.can-install .fs-install { display: inline-flex; background: var(--orange); color: var(--ink); border-color: var(--ink); padding-left: 0.8em; }
 html.is-touch .fs-btn { min-height: 44px; }
-html:not(.is-touch):not(.can-install) .fs-row { display: none; }
+html:not(.can-install) .fs-row { display: none; }
 
 /* iPhone add-to-home-screen steps: above the gate and rotate overlay, inside the safe areas */
 .install-back {
@@ -885,13 +892,13 @@ html:not(.is-touch):not(.can-install) .fs-row { display: none; }
 }
 .install-title { margin: 0; font-size: 1.35em; font-weight: 900; }
 .install-step { margin: 0; font-weight: 800; line-height: 1.3; }
-.install-note { margin: 0; font-size: max(9px, 0.85em); opacity: 0.75; line-height: 1.3; }
+.install-note { margin: 0; font-size: max(11px, 0.85em); opacity: 0.75; line-height: 1.3; }
 .install-ok {
   align-self: flex-end; min-height: 44px; min-width: 6em; padding: 0 1.2em; margin-top: 0.3em;
   font: inherit; font-weight: 900; color: var(--ink); cursor: pointer;
   background: var(--orange); border: var(--line); border-radius: 99px; touch-action: manipulation;
 }
-@container app (max-height: 500px) { .install-panel { font-size: 0.9em; gap: 0.45em; padding: 0.8em 1em 0.9em; } }
+@container app (max-height: 500px) { .install-panel { font-size: max(11px, 0.9em); gap: 0.45em; padding: 0.8em 1em 0.9em; } }
 
 /* touch: keyboard hints are noise, buttons get finger-sized */
 html.is-touch #ui .kbd, html.is-touch #ui .controls, html.is-touch .hud-hint { display: none; }
@@ -919,10 +926,10 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .chip-val { font-size: max(12px, 1.2em); }
   .st-cell { padding: 0.1em 0.5em 0.1em 0.35em; gap: 0.25em; }
   .trust-bar { width: 5em; }
-  .hud-order { --status-w: 24em; font-size: 0.9em; }
+  .hud-order { --status-w: 24em; font-size: max(11px, 0.9em); }
   .order-route { display: none; } /* the phone already names the current target */
   /* top: below the corner buttons (44 px + gap) */
-  .hud-phone, .hud-phone.show { top: calc(var(--inset-t) + 52px); right: var(--inset-r); width: 10.5em; transform: rotate(1.5deg); font-size: 0.9em; }
+  .hud-phone, .hud-phone.show { top: calc(var(--inset-t) + 52px); right: var(--inset-r); width: 10.5em; transform: rotate(1.5deg); font-size: max(11px, 0.9em); }
   .phone-clamp, .hud-phone::after, .phone-face, .phone-bar { display: none; }
   .phone-screen { border-width: 0.4em; border-radius: 1.3em; padding: 0.75em 0.5em 0.5em; }
   .phone-turn { height: 4.4em; }
@@ -930,25 +937,25 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .phone-turn.arrive .turn-img { width: 3em; height: 3em; }
   .turn-fb { font-size: 3em; }
   .phone-dist { font-size: 1.6em; }
-  .phone-dist.small { font-size: max(9px, 0.95em); min-height: 1.8em; }
+  .phone-dist.small { font-size: max(11px, 0.95em); min-height: 1.8em; }
   .phone-target { margin-bottom: 0; padding: 0.25em 0.4em; }
-  .turn-side { font-size: 10px; }
+  .turn-side { font-size: 11px; }
   .target-label, .stat-label, .sub-who, .slip-kicker, .slip-sub, .slip-row, .slip-row.muted, .slip-foot { font-size: 11px; }
   .speed-val { font-size: 2.4em; }
-  .hud-sub { font-size: 1em; max-width: min(60cqw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--inset-b) + 0.6em); }
+  .hud-sub { font-size: max(12px, 1em); max-width: min(60cqw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--inset-b) + 0.6em); }
   .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   /* touch: above the centred speed readout (24 px), inside the band between the clusters */
   html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="free"]) .hud-sub {
-    font-size: 1em; bottom: calc(var(--inset-b) + 3em); max-width: min(34em, 100cqw - 2 * var(--thumb-band));
+    font-size: max(12px, 1em); bottom: calc(var(--inset-b) + 3em); max-width: min(34em, 100cqw - 2 * var(--thumb-band));
   }
   .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
-    font-size: 0.95em; bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
+    font-size: max(12px, 0.95em); bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
   }
   /* bottom: two stacked toasts (the short-screen cap) end under the dest pointer (y ≥ 80) */
-  .hud-toasts { font-size: 0.75em; bottom: calc(58% + 0.4em); max-width: max(16em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 202 px: card + phone */
+  .hud-toasts { font-size: max(11px, 0.75em); bottom: calc(58% + 0.4em); max-width: max(16em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 202 px: card + phone */
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
   .hud-hint { top: calc(var(--inset-t) + 7.6em); font-size: 1em; }
-  .hud-slam { font-size: 0.7em; }
+  .hud-slam { font-size: max(11px, 0.7em); }
 
   .screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); gap: 0.7em; }
   /* board / update: room for a two-line docked subtitle */
@@ -961,7 +968,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .head-ico { width: 2.6em; height: 2.6em; border-radius: 0.7em; }
   .head-gif { width: 3.2em; height: 3.2em; }
   .scr-title { font-size: 1.6em; }
-  .scr-sub { font-size: 0.9em; }
+  .scr-sub { font-size: max(11px, 0.9em); }
   .head-meta span { padding: 0.2em 0.5em; }
 
   .screen.scr-home { padding: calc(var(--inset-t) + 0.4em) max(var(--inset-r) + 0.6em, 4cqw) calc(var(--inset-b) + 0.4em) max(var(--inset-l) + 0.6em, 4cqw); }
@@ -970,7 +977,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .title-side { display: flex; }
   .mascot-img { width: 9em; height: 9em; }
   .bubble { font-size: 1.05em; }
-  .contract { width: 16em; padding: 1em 1.1em 1.4em; font-size: 0.85em; }
+  .contract { width: 16em; padding: 1em 1.1em 1.4em; font-size: max(11px, 0.85em); }
   .logo-img { width: auto; height: 100%; }
   .title-btns { flex-direction: row; flex-wrap: wrap; }
   .title-btns .btn { min-width: 12em; }
@@ -987,12 +994,14 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .ticket-item { font-size: 1.15em; }
   .ticket-route { padding: 0.3em 0; gap: 0.1em; }
   .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.3em; }
-  .trust-tip-body { font-size: 1.05em; } /* ≈ 10.5 px: still clear of the docked subtitle */
+  .trust-tip-body { font-size: max(12px, 1.05em); }
 
-  .upd-cards { grid-template-columns: repeat(3, minmax(0, 30cqh)); gap: 1.4em; }
+  /* the text column is wider than the art, so a description takes two or three lines, not five */
+  .upd-cards { grid-template-columns: repeat(3, minmax(0, 13em)); gap: 1.4em; }
+  .upd-flip { width: min(100%, 26cqh); align-self: center; }
   .upd { gap: 0.3em; }
   .upd-name { font-size: 1.05em; }
-  .upd-desc { font-size: 0.85em; line-height: 1.2; }
+  .upd-desc { font-size: max(12px, 0.85em); line-height: 1.2; }
 
   .panel {
     display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 2em; row-gap: 0.6em; align-items: center;
@@ -1004,7 +1013,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .panel .lang, .panel .controls { grid-column: 2; }
 
   .screen.scr-end { flex-direction: row; justify-content: center; align-items: center; }
-  .slip { width: min(40em, 100%, 100cqw - 18em); padding: 1em 1.2em; font-size: 0.85em; flex: 0 1 auto; }
+  .slip { width: min(40em, 100%, 100cqw - 18em); padding: 1em 1.2em; font-size: max(11px, 0.85em); flex: 0 1 auto; }
   .slip-head { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 0.6em; padding-bottom: 0.5em; }
   .slip-ico { width: 2em; height: 2em; }
   .slip-title { font-size: 1.5em; }
@@ -1013,9 +1022,10 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .slip-cut { display: none; }
   .slip-row.total { margin-top: 0; padding-top: 0.2em; font-size: 1.2em; }
   .stamp-red { font-size: 2em; }
-  .end-btns { flex-direction: column; flex-wrap: nowrap; }
+  /* a column beside the slip, starting under the corner's sound and fullscreen buttons */
+  .end-btns { grid-template-columns: minmax(0, 1fr); width: auto; align-self: flex-start; margin-top: calc(max(44px, 2.6em) + 0.3em); }
   .end-btns .btn { min-width: 11em; }
-  .stamp-unranked { font-size: 0.95em; top: 52%; right: 6%; } /* the empty foot of the right column */
+  .stamp-unranked { font-size: max(11px, 0.95em); top: 52%; right: 6%; } /* the empty foot of the right column */
 
   .ticket-cust { font-size: 11px; margin-top: -0.1em; }
   .ticket-note { display: none; } /* no room on a phone; customer name stays */
@@ -1030,8 +1040,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .cont-ico { width: 2.6em; height: 2.6em; }
   .cont-title { font-size: 1.55em; }
   .cont-kicker { font-size: 11px; }
-  .cont-body { font-size: 0.95em; }
-  .perk { padding: 0.25em 0.6em 0.25em 0.4em; font-size: 0.9em; }
+  .cont-body { font-size: max(12px, 0.95em); }
+  .perk { padding: 0.25em 0.6em 0.25em 0.4em; font-size: max(11px, 0.9em); }
   .perk-ico { width: 1.4em; height: 1.4em; }
   .cont-btns { flex: 0 1 15em; min-width: 12em; margin: 0; }
 }
@@ -1041,8 +1051,12 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .scr-board .ticket-art { display: none; }
 }
 
-/* ---- short landscape (browser chrome showing, iPhone Safari ≈ 340 px): the phone turns into a flat card ---- */
-@container app (max-height: 360px) {
+/* an SE in landscape: the order strip drops its item art to clear the radio button */
+@container app (max-height: 500px) and (max-width: 720px) { .hud-order .order-item { display: none; } }
+
+/* ---- short landscape (phones: Safari with bars ≈ 340 px, an SE in fullscreen 375 px, an iPhone 393 px): the phone
+   turns into a flat card. The tall one reached down into the horn button and broke long names mid-word. ---- */
+@container app (max-height: 440px) {
   .phone-screen {
     display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "turn dist" "turn target";
     column-gap: 0.45em; align-items: center;
@@ -1054,7 +1068,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .phone-turn.arrive .turn-img { width: 2.4em; height: 2.4em; transform: translateY(-0.55em); }
   .turn-side { bottom: 0.2em; font-size: 11px; }
   .phone-dist { grid-area: dist; margin: 0; font-size: 1.4em; }
-  .phone-dist.small { font-size: max(9px, 0.9em); min-height: 0; }
+  .phone-dist.small { font-size: max(11px, 0.9em); min-height: 0; }
   .phone-target { grid-area: target; padding: 0.15em 0.35em; gap: 0.3em; }
   /* the label's colour already says pickup or drop-off: the icon's room goes to the name */
   .target-ico { display: none; }
@@ -1093,7 +1107,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 .hud-slam.slam-bad { color: var(--red); }
 .slam-text { font-size: 3.4em; font-weight: 900; line-height: 1; letter-spacing: 0.06em; white-space: nowrap; }
 .hud-slam { max-width: calc(100cqw - 2em); }
-.slam-sub { font-size: max(9px, 1.2em); font-weight: 900; color: var(--ink); }
+.slam-sub { font-size: max(11px, 1.2em); font-weight: 900; color: var(--ink); }
 .slam-ico { width: 3em; height: 3em; }
 .slam-ico.fb { width: auto; height: auto; font-size: 2.4em; }
 
@@ -1107,7 +1121,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 /* the hired contract is the FTUE payoff: it stays on narrower screens where the mascot goes */
 @container app (max-width: 1100px) {
   .title-side.side-hired { display: flex; flex: 0 1 auto; }
-  .side-hired .contract { width: min(18em, 34cqw); font-size: 0.9em; }
+  .side-hired .contract { width: min(18em, 34cqw); font-size: max(11px, 0.9em); }
 }
 /* phone landscape (393–412 px tall): logo, buttons and the contract must share one short screen */
 @container app (max-height: 500px) {
@@ -1116,7 +1130,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .title-logo { height: 30cqh; }
   .title-btns .btn { min-width: 0; }
   .scr-home .controls { display: none; }
-  .side-hired .contract { width: 13em; font-size: 0.75em; padding: 0.8em 0.9em 1.2em; }
+  .side-hired .contract { width: 13em; font-size: max(11px, 0.75em); padding: 0.8em 0.9em 1.2em; }
 }
 @container app (max-height: 500px) {
   .result-stamp { font-size: 1.1em; right: -0.6em; }
@@ -1153,7 +1167,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
 .btn-daily { border-color: var(--gold); }
-.daily-hint { margin: -0.3em 0 0; color: var(--cream); opacity: 0.75; font-size: max(9px, 0.85em); }
+.daily-hint { margin: -0.3em 0 0; color: var(--cream); opacity: 0.75; font-size: max(11px, 0.85em); }
 
 /* title key art: the painted street fills the screen; a left-side ink wash keeps the logo and buttons readable.
    The art already has YOLDAŞ as the sun, so the mascot stays hidden; the hired contract still shows. */
@@ -1161,9 +1175,11 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   background:
     linear-gradient(90deg, rgba(38, 34, 31, 0.82) 0%, rgba(38, 34, 31, 0.5) 38%, rgba(38, 34, 31, 0) 62%),
     linear-gradient(0deg, rgba(38, 34, 31, 0.55), transparent 35%),
-    var(--key-art, none) center / cover no-repeat,
+    var(--key-art, none) 85% 0% / cover no-repeat,
     var(--ink);
 }
+/* the art's YOLDAŞ sun sits top-right: a wide phone crops the bottom instead of its face, a 4:3 tablet crops the
+   street on the left instead of the sun, so the corner buttons stay above it */
 .title-side:not(.side-hired) { display: none; }
 @container app (max-aspect-ratio: 4/3) { .screen.scr-home { background-position: 0 0, 0 0, 35% center, 0 0; } }
 
@@ -1188,7 +1204,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
       var(--ink);
   }
   .title-col { align-items: center; width: min(28em, 100%); max-width: none; margin: auto 0; }
-  .title-logo { width: min(26em, 100%); height: auto; }
+  .title-logo { width: min(26em, 100%, 22cqh * 16 / 9); height: auto; } /* short upright screens: the menu first */
   .logo-img { width: 100%; height: auto; }
   .title-btns { width: 100%; }
   .title-btns .btn { width: 100%; min-width: 0; }
@@ -1209,25 +1225,40 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
 }
 /* upright phones: tickets and cards turn into full-width rows */
 @container app (orientation: portrait) and (max-width: 640px) {
-  .scr-title { font-size: 2.1em; }
+  .scr-title { font-size: 1.85em; }
   .head-ico { width: 3.2em; height: 3.2em; }
   .head-gif { width: 4em; height: 4em; }
   .panel { padding: 1.4em 1.3em; }
 
-  .tickets { grid-template-columns: minmax(0, 1fr); width: min(30em, 100%); gap: 1.1em; }
-  .ticket { display: grid; grid-template-columns: 4.8em minmax(0, 1fr); column-gap: 0.8em; row-gap: 0.3em; align-items: center; padding: 1.2em 1em 0.9em; }
+  /* compact rows, so three tickets fit an upright phone: art | name, customer · stops | pay with the labels inline ·
+     route and time on one line; the quote goes */
+  .tickets { grid-template-columns: minmax(0, 1fr); width: min(30em, 100%); gap: 0.8em; }
+  .ticket {
+    display: grid; grid-template-columns: 3.4em minmax(0, 1fr) auto; column-gap: 0.7em; row-gap: 0.2em; align-items: center;
+    grid-template-areas: "badges badges badges" "art item item" "art cust cust" "route route pay" "stats stats stats";
+    padding: 1em 0.9em 0.7em;
+  }
   .ticket:nth-child(1) { transform: rotate(-0.6deg); }
   .ticket:nth-child(3) { transform: rotate(0.6deg); }
-  .ticket > * { grid-column: 2; }
-  .ticket > .ticket-key { grid-column: auto; }
-  .ticket > .ticket-art { grid-column: 1; grid-row: 1 / span 4; align-self: start; height: auto; }
-  .ticket > .ticket-route, .ticket > .ticket-stats, .ticket > .ticket-pay { grid-column: 1 / -1; }
-  .ticket-img { width: 4.8em; height: 4.8em; }
-  .ticket-img.fb { font-size: 3.2em; }
+  .ticket > .badges { grid-area: badges; }
+  .ticket > .badges:empty { display: none; }
+  .ticket > .ticket-art { grid-area: art; height: auto; }
+  .ticket > .ticket-item { grid-area: item; }
+  .ticket > .ticket-cust { grid-area: cust; }
+  .ticket > .ticket-route { grid-area: route; padding: 0.3em 0 0; border-bottom: none; gap: 0.1em; }
+  .ticket > .ticket-stats { grid-area: stats; justify-content: flex-end; gap: 1.2em; }
+  .ticket > .ticket-pay { grid-area: pay; flex-direction: column; align-items: flex-end; align-self: end; gap: 0.1em; }
+  .ticket > .ticket-note { display: none; }
+  .ticket-stats .stat { flex-direction: row; align-items: baseline; gap: 0.35em; }
+  .ticket-stats .stat-val { font-size: 1em; }
+  .ticket-pay .pay-cell { flex-direction: row; align-items: baseline; gap: 0.35em; }
+  .ticket-pay .pay-tip { padding-left: 0; border-left: none; }
+  .ticket-pay .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.35em; }
+  .ticket-img { width: 3.4em; height: 3.4em; }
+  .ticket-img.fb { font-size: 2.6em; }
   .badges { justify-content: flex-start; min-height: 0; }
-  .ticket-item { text-align: left; font-size: 1.3em; }
+  .ticket-item { text-align: left; font-size: 1.2em; }
   .ticket-cust { justify-content: flex-start; margin-top: 0; }
-  .ticket-note { text-align: left; }
   .ticket-locked { flex-wrap: wrap; }
 
   .upd-cards { grid-template-columns: minmax(0, 1fr); width: min(30em, 100%); gap: 1.1em; }
