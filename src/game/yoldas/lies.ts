@@ -32,7 +32,7 @@ export function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): 
 }
 
 export function plannedLies(level: number, lieChanceMul: number, rnd: () => number): number {
-  const base = Math.min(0.45, 0.25 + 0.05 * level);
+  const base = Math.min(0.6, 0.35 + 0.07 * level); // level = deliveries done this shift; lying is the game, keep it frequent
   if (lieChanceMul >= 2) return 1 + (rnd() < base ? 1 : 0) + (rnd() < base ? 1 : 0);
   return 1 + (rnd() < base * lieChanceMul ? 1 : 0);
 }
