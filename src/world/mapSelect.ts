@@ -1,6 +1,6 @@
 // Which map folder the game loads. Beşiktaş (public/map/besiktas/) is the default; `?map=old` loads the original city
-// in public/map/. Shared files (kit.glb, mural.webp) stay in public/map/.
-// Every per-map file (city.json, city.glb, city_col.glb, city_layout.json, tiles/, skyline*.glb) lives in MAP_DIR.
+// in public/map/. Shared files (kit.glb) stay in public/map/.
+// Every per-map file (city.json, city.glb, city_col.glb, city_layout.json, tiles/, skyline*.glb, murals/) lives in MAP_DIR.
 const DEFAULT_MAP: string = 'besiktas';
 const MAPS: Record<string, string> = { old: 'map/', besiktas: 'map/besiktas/' };
 

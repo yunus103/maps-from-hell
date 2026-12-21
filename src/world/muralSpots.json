@@ -1,0 +1,8 @@
+{
+  "besiktas": [
+    { "id": "suleyman_seba", "x": -120.0, "z": -58.5, "street": "Süleyman Seba Caddesi" },
+    { "id": "mecit_ali", "x": -3.5, "z": -224.0, "street": "Mecit Ali Sokağı" },
+    { "id": "serencebey", "x": 231.9, "z": -185.9, "street": "Serencebey Yokuşu" },
+    { "id": "macka_meydani", "x": -225.6, "z": -127.3, "street": "Maçka Meydanı Sokağı" }
+  ]
+}

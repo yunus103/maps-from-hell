@@ -34,6 +34,11 @@ const TAIL_K = 0.6; // tail lights at night, not braking
 const REVERSE_K = 1.6;
 const PER_GLOW = 0.35;
 const FEMALE_PINK = 0xe86aa6; // the kadın sürücü car (trafficBrain persona 'female')
+// Speech bubble anchor over the driver (left-hand drive): m above the car's base by kind, m left of the centre line
+// as a share of the half width, m forward of the centre.
+const DRIVER_TOP = { car: 1.75, dolmus: 2.6, moto: 1.9 };
+const DRIVER_SIDE = 0.45;
+const DRIVER_FWD = 0.2;
 const COLORS = [0xf2f2f2, 0xb8bcc2, 0x4a4e55, 0x26282c, 0xb3302b, 0x2f5d9a, 0xf2c12e, 0xf2c12e, 0x2f5a44, 0xd8c7a0];
 
 // What pedestrians see of a traffic car (gap acceptance, dodging).
@@ -46,6 +51,7 @@ export interface Traffic {
   setYields(list: readonly YieldObstacle[]): void; // crossings to yield to, refreshed by the caller (pedestrians)
   samples(): readonly TrafficSample[]; // active cars, refreshed by update()
   setKeepOut(shot: ShotView | null): void; // a cutscene shot: cars in it (nearer than its far) are not drawn
+  driverAt(seed: number, out: { x: number; y: number; z: number }): boolean; // over the driver's window (DriverYell.seed)
 }
 
 export function createTraffic(
@@ -299,6 +305,17 @@ export function createTraffic(
     },
     setYields: brain.setYields,
     samples: () => samples,
+    driverAt(seed, out) {
+      const c = brain.cars.find((k) => k.active && k.id * 31 + k.gen === seed);
+      if (!c) return false;
+      const fx = Math.sin(c.heading);
+      const fz = Math.cos(c.heading);
+      const side = c.kind === 'moto' ? 0 : c.halfW * DRIVER_SIDE; // left of travel is (fz, -fx)
+      out.x = c.x + fz * side + fx * DRIVER_FWD;
+      out.y = c.y + DRIVER_TOP[c.kind];
+      out.z = c.z - fx * side + fz * DRIVER_FWD;
+      return true;
+    },
     setKeepOut(shot) {
       shotOn = !!shot;
       shotGen.fill(-1);
