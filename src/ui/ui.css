@@ -807,9 +807,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .ad-chip-ico { width: 1.5em; height: 1.5em; filter: grayscale(1); }
 .ad-chip-ico.fb { font-size: 1.1em; }
 
-.tells { width: 100%; font-size: 0.9em; }
-.tells-title { font-weight: 900; color: var(--orange-hi); margin-bottom: 0.3em; }
-.tells-list { margin: 0; padding-left: 1.2em; line-height: 1.45; opacity: 0.9; }
 
 /* ---- small viewports (1280×720 and narrower) ---- */
 @container app (max-width: 1100px) {
@@ -1004,7 +1001,6 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .panel > * { grid-column: 1; }
   .panel .panel-ico { display: none; }
   .panel .scr-title { font-size: 1.9em; }
-  .panel .tells { grid-column: 2; grid-row: 1 / span 2; }
   .panel .lang, .panel .controls { grid-column: 2; }
 
   .screen.scr-end { flex-direction: row; justify-content: center; align-items: center; }

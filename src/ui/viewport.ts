@@ -6,7 +6,8 @@
 // landscape with its bars; Safari 26 also floats its toolbar over fixed content, and its dvh doesn't exclude it.
 // So the box is a fixed inset-0 probe, the visible part comes from visualViewport, and the insets are env() read off
 // the same probe. The result goes to <html>: px vars --app-x/-y/-w/-h (the visible box, which #ui takes as its own
-// size), --vp-safe-t/r/b/l, and the classes vp-portrait / vp-landscape / vp-standalone / vp-fullscreen / vp-kb.
+// size), --vp-safe-t/r/b/l, --vp-kb/-kb-top (keyboard cover below / scroll above, for forms), and the classes
+// vp-portrait / vp-landscape / vp-standalone / vp-fullscreen / vp-kb.
 // #ui is the `app` size container every stylesheet queries (@container app (…)) and its cqw/cqh are the visible
 // box, so CSS and TS read the same numbers. Measured on resize, rotation, fullscreen and visualViewport changes
 // (plus a couple of late re-checks while iOS settles), never per frame.
@@ -24,6 +25,7 @@ export interface Viewport {
   standalone: boolean; // launched from the home screen
   fullscreen: boolean; // element fullscreen (Android, iPad, desktop)
   keyboard: number; // px of the box an on-screen keyboard covers (0 when none)
+  keyboardTop: number; // with a keyboard up: px of the box scrolled off above the visible part
 }
 
 const KEYBOARD_SHARE = 0.3; // a bottom cover larger than this share of the box is a keyboard, not a toolbar
@@ -52,7 +54,7 @@ type FsDoc = Document & { webkitFullscreenElement?: Element | null };
 
 export const viewport: Viewport = {
   x: 0, y: 0, w: innerWidth, h: innerHeight, safe: { t: 0, r: 0, b: 0, l: 0 },
-  portrait: false, standalone: false, fullscreen: false, keyboard: 0,
+  portrait: false, standalone: false, fullscreen: false, keyboard: 0, keyboardTop: 0,
 };
 
 function measure(): Viewport {
@@ -65,13 +67,16 @@ function measure(): Viewport {
   let y = 0;
   let h = box.height;
   let keyboard = 0;
+  let keyboardTop = 0;
   const vv = window.visualViewport;
   // Pinch-zoomed (desktop trackpads): the visual viewport is a magnifier, not a smaller screen.
   if (vv && Math.abs(vv.scale - 1) < 0.01) {
     const top = Math.min(Math.max(vv.offsetTop, 0), box.height);
     const bottom = Math.min(Math.max(box.height - vv.offsetTop - vv.height, 0), box.height);
-    if (bottom > box.height * KEYBOARD_SHARE) keyboard = Math.round(bottom);
-    else if (top + bottom >= 2) {
+    if (bottom > box.height * KEYBOARD_SHARE) {
+      keyboard = Math.round(bottom);
+      keyboardTop = Math.round(top);
+    } else if (top + bottom >= 2) {
       // A floating toolbar (Safari 26) or a bar the page slid under: keep the UI in the part that shows.
       y = top;
       h = box.height - top - bottom;
@@ -86,6 +91,7 @@ function measure(): Viewport {
     standalone: standaloneQuery.matches || iosNav.standalone === true,
     fullscreen: !!(document.fullscreenElement || (document as FsDoc).webkitFullscreenElement),
     keyboard,
+    keyboardTop,
   };
 }
 
@@ -109,6 +115,7 @@ function apply() {
   s.setProperty('--vp-safe-b', `${v.safe.b}px`);
   s.setProperty('--vp-safe-l', `${v.safe.l}px`);
   s.setProperty('--vp-kb', `${v.keyboard}px`);
+  s.setProperty('--vp-kb-top', `${v.keyboardTop}px`);
   html.classList.toggle('vp-portrait', v.portrait);
   html.classList.toggle('vp-landscape', !v.portrait);
   html.classList.toggle('vp-standalone', v.standalone);

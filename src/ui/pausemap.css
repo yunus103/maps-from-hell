@@ -1,34 +1,5 @@
 /* ============== pause map ============== */
 
-/* ---- preview beside the pause panel (desktop / tablet) ---- */
-.map-panel { width: min(26em, 100%); gap: 0.6em; padding: 1.2em 1.4em; }
-.map-title { margin: 0; font-size: 1.3em; font-weight: 900; color: var(--orange-hi); }
-.map-preview {
-  position: relative; display: block; width: 100%; padding: 0; overflow: hidden;
-  pointer-events: auto; cursor: zoom-in; font: inherit;
-  background: #d6c8a7; border: 0.14em solid var(--ink); border-radius: 0.7em; box-shadow: var(--drop);
-  transition: transform 0.08s, box-shadow 0.08s;
-}
-.map-preview:hover { transform: translateY(-0.1em); box-shadow: 0 0.35em 0 var(--ink); }
-.map-preview:active { transform: translateY(0.2em); box-shadow: 0 0.05em 0 var(--ink); }
-.map-preview:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.25em; }
-.map-canvas { display: block; width: 100%; aspect-ratio: 1; }
-.map-hint {
-  position: absolute; right: 0.6em; bottom: 0.6em; display: inline-flex; align-items: center; gap: 0.45em;
-  padding: 0.3em 0.35em 0.3em 0.8em; font-size: 0.9em; font-weight: 900; color: var(--ink);
-  background: var(--cream); border: 0.14em solid var(--ink); border-radius: 99px; box-shadow: 0 0.15em 0 var(--ink);
-}
-html.is-touch .map-hint { padding-right: 0.8em; }
-html.is-touch .map-hint .kbd { display: none; }
-.btn.map-open { display: none; }
-
-@container app (max-height: 500px) {
-  /* phone landscape: no room beside the pause panel and settings, so a button in the pause panel opens the map */
-  /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
-  .scr-pause .pause-row > .panel.map-panel { display: none; }
-  .btn.map-open { display: inline-flex; }
-}
-
 /* ---- full-screen map ---- */
 .pm {
   /* the sound / fullscreen corner buttons sit above the whole screens layer: the top bar stays clear of them */

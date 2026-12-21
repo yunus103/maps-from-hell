@@ -7,6 +7,7 @@ import { el } from './hud';
 import { S } from './strings';
 import { applyDraft, buildGraphicsOptions, currentDraft, GO } from './graphicsOptions';
 import { TIER } from '../quality';
+import { dialogTabs, openDialog } from './dialog';
 
 // Copy for the settings card, the HUD radio and the mute button.
 export const SS = {
@@ -26,7 +27,40 @@ export const SS = {
   off: { en: 'OFF', tr: 'KAPALI' },
   prev: { en: 'Previous station', tr: 'Önceki istasyon' },
   next: { en: 'Next station', tr: 'Sonraki istasyon' },
+  tab_sound: { en: 'Sound', tr: 'Ses' },
+  tab_graphics: { en: 'Graphics', tr: 'Grafik' },
+  tab_gameplay: { en: 'Gameplay', tr: 'Oynanış' },
+  tab_controls: { en: 'Controls', tr: 'Kontroller' },
+  how_title: { en: 'How to play', tr: 'Nasıl oynanır' },
+  how_goal: {
+    en: 'Pick an order, follow YOLDAŞ to the pickup, then to the customer. Fast and in one piece pays best. If your rating falls under 3.0 you are suspended.',
+    tr: "Bir sipariş seç, YOLDAŞ'ın tarifiyle önce alışa sonra müşteriye git. Hızlı ve sağlam teslimat daha çok kazandırır. Puanın 3.0'ın altına düşerse askıya alınırsın.",
+  },
+  key_space: { en: 'Space', tr: 'Boşluk' },
+  key_gas: { en: 'Gas', tr: 'Gaz' },
+  key_brake: { en: 'Brake / reverse', tr: 'Fren / geri' },
+  key_steer: { en: 'Steer', tr: 'Direksiyon' },
+  key_handbrake: { en: 'Handbrake', tr: 'El freni' },
+  key_horn: { en: 'Horn', tr: 'Korna' },
+  key_reset: { en: 'Reset the car', tr: 'Aracı sıfırla' },
+  key_radio: { en: 'Radio station', tr: 'Radyo istasyonu' },
+  key_pause: { en: 'Pause', tr: 'Duraklat' },
+  key_lang: { en: 'Language (menus)', tr: 'Dil (menülerde)' },
 } satisfies Record<string, L10n>;
+
+// The key guide (controls tab): keys split on spaces, one <kbd> each.
+const KEYS: [string | L10n, L10n][] = [
+  ['W ↑', SS.key_gas],
+  ['S ↓', SS.key_brake],
+  ['A D ← →', SS.key_steer],
+  [SS.key_space, SS.key_handbrake],
+  ['H', SS.key_horn],
+  ['R', SS.key_reset],
+  ['B N', SS.key_radio],
+  ['M', SS.mute],
+  ['Esc P', SS.key_pause],
+  ['L', SS.key_lang],
+];
 
 export const SPEAKER = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path class="spk-wave" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /><path class="spk-x" d="m16 9.5 5 5m0-5-5 5" /></svg>';
 
@@ -111,17 +145,18 @@ function switchRow(card: HTMLElement, key: 'esp' | 'swearFilter', label: L10n, o
   };
 }
 
-// Audio mix, radio station, ESP and the swear filter; every change applies and persists at once.
-export function buildSettingsPanel(parent: HTMLElement) {
-  const card = el('div', 'panel set-panel', parent);
-  el('h3', 'set-title', card, tx(SS.settings));
-  // A clicked toggle keeps focus, and the pause screen's Enter (resume) would also press it again.
-  card.addEventListener('click', (e) => {
-    if (e.target instanceof Element && e.target.closest('button')) (document.activeElement as HTMLElement | null)?.blur();
-  });
-  const syncs = [volumeRow(card, 'music', SS.music), volumeRow(card, 'sfx', SS.sfx), volumeRow(card, 'voice', SS.voice)];
+type Tab = 'sound' | 'graphics' | 'gameplay' | 'controls';
+const TABS: { id: Tab; label: L10n }[] = [
+  { id: 'sound', label: SS.tab_sound },
+  { id: 'graphics', label: SS.tab_graphics },
+  { id: 'gameplay', label: SS.tab_gameplay },
+  { id: 'controls', label: SS.tab_controls },
+];
+let lastTab: Tab = 'sound'; // reopening lands where the player left off
 
-  const radio = el('div', 'set-row set-radio', card);
+function soundTab(box: HTMLElement) {
+  const syncs = [volumeRow(box, 'music', SS.music), volumeRow(box, 'sfx', SS.sfx), volumeRow(box, 'voice', SS.voice)];
+  const radio = el('div', 'set-row set-radio', box);
   el('span', 'set-label', radio, tx(SS.radio));
   const dial = el('div', 'set-dial', radio);
   const prev = el('button', 'dial-btn', dial, '◀');
@@ -131,44 +166,85 @@ export function buildSettingsPanel(parent: HTMLElement) {
   const next = el('button', 'dial-btn', dial, '▶');
   next.type = 'button';
   next.setAttribute('aria-label', tx(SS.next));
-  const syncRadio = () => (name.textContent = RADIO_NAMES[settings.station % RADIO_NAMES.length]);
   prev.onclick = () => stepRadio(-1);
   next.onclick = () => stepRadio(1);
+  return () => {
+    for (const f of syncs) f();
+    name.textContent = RADIO_NAMES[settings.station % RADIO_NAMES.length];
+    box.classList.toggle('all-muted', settings.muteAll);
+  };
+}
 
-  const syncEsp = switchRow(card, 'esp', SS.esp, SS.esp_on, SS.esp_off);
-  const syncSwear = switchRow(card, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
-
-  // Clip and FPS apply at once; a graphics tier is read at page load, so it waits for an explicit reload.
-  const perf = el('div', 'set-perf', card);
+// Clip and FPS apply at once; a graphics tier is read at page load, so it waits for an explicit reload.
+function graphicsTab(box: HTMLElement) {
   const draft = currentDraft();
-  const syncReload = () => (reloadRow.hidden = draft.graphics === TIER);
-  buildGraphicsOptions(perf, draft, true, () => {
+  const opts = el('div', 'set-perf', box);
+  buildGraphicsOptions(opts, draft, true, () => {
     const { graphics } = settings;
     applyDraft(draft);
     settings.graphics = graphics; // the tier is only committed by "Apply and reload"
     saveSettings();
     syncReload();
   });
-  const syncCtl = controlSizeGroup(perf);
-  const reloadRow = el('div', 'set-reload', perf);
+  const reloadRow = el('div', 'set-reload', box);
   el('span', 'set-sub', reloadRow, tx(GO.reload_note));
   const apply = el('button', 'btn btn-primary set-apply', reloadRow);
   apply.type = 'button';
   el('span', 'btn-label', apply, tx(GO.apply));
+  const syncReload = () => (reloadRow.hidden = draft.graphics === TIER);
   syncReload();
   apply.onclick = () => {
     applyDraft(draft);
     saveSettings();
     location.reload();
   };
-  refresh = () => {
-    for (const f of syncs) f();
-    syncRadio();
+  return () => {};
+}
+
+// ESP and the swear filter, then how the game works: the goal, the trust multiplier and how to spot a lie.
+function gameplayTab(box: HTMLElement) {
+  const syncEsp = switchRow(box, 'esp', SS.esp, SS.esp_on, SS.esp_off);
+  const syncSwear = switchRow(box, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
+  const how = el('section', 'set-how', box);
+  el('h3', 'set-sec', how, tx(SS.how_title));
+  el('p', 'set-how-p', how, tx(SS.how_goal));
+  el('h4', 'set-how-h', how, tx(S.lbl_mult));
+  el('p', 'set-how-p', how, tx(S.trust_tip_body));
+  el('h4', 'set-how-h', how, tx(S.tells_title));
+  const list = el('ul', 'set-how-list', how);
+  for (const t of [S.tell_hesitate, S.tell_suggest, S.tell_precise, S.tell_glitch]) el('li', '', list, tx(t));
+  return () => {
     syncEsp();
     syncSwear();
-    syncCtl();
-    card.classList.toggle('all-muted', settings.muteAll);
   };
-  refresh();
-  el('p', 'set-keys', card, 'M: ' + tx(SS.mute) + ' · B/N: ' + tx(SS.radio));
+}
+
+// Keyboard: the key guide. Touch: the control size (and no key guide; CSS picks by html.is-touch).
+function controlsTab(box: HTMLElement) {
+  const syncCtl = controlSizeGroup(box);
+  const keys = el('dl', 'set-keylist', box);
+  for (const [k, label] of KEYS) {
+    const row = el('div', 'set-key', keys);
+    const dt = el('dt', '', row);
+    for (const part of (typeof k === 'string' ? k : tx(k)).split(' ')) el('kbd', 'kbd', dt, part);
+    el('dd', '', row, tx(label));
+  }
+  return syncCtl;
+}
+
+const BUILDERS: Record<Tab, (box: HTMLElement) => () => void> = {
+  sound: soundTab, graphics: graphicsTab, gameplay: gameplayTab, controls: controlsTab,
+};
+
+// Settings in four tabs; every change applies and persists at once (graphics tier: on reload).
+export function openSettings(host: HTMLElement, opener?: HTMLElement | null) {
+  let tabs: ReturnType<typeof dialogTabs<Tab>> | null = null;
+  const d = openDialog(host, { cls: 'dlg-settings', title: SS.settings, opener, onKey: (e) => tabs?.key(e) ?? false });
+  tabs = dialogTabs(d, TABS, (id) => {
+    lastTab = id;
+    const box = el('div', `set-tab set-${id}`, d.body);
+    refresh = BUILDERS[id](box);
+    refresh();
+  });
+  tabs.select(lastTab);
 }
