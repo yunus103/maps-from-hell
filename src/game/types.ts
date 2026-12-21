@@ -178,7 +178,7 @@ export type LineId =
   | 'fk_teagarden_mine' | 'fk_teagarden_own' | 'fk_market_mine' | 'fk_market_own' | 'fk_pit_mine' | 'fk_pit_own'
   | 'fk_parking_mine' | 'fk_parking_own'
   | 'ftue_1' | 'ftue_2_left' | 'ftue_2_right' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
-  | 'shift_start' | 'shift_board' | 'shift_update' | 'shift_evening' | 'shift_end'
+  | 'shift_start' | 'shift_board' | 'shift_update' | 'shift_evening' | 'shift_evening_low' | 'shift_end'
   | 'ad_kebab' | 'ad_premium'
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
   | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic' // speedrun/passenger/traffic: cut, unused
@@ -204,7 +204,18 @@ export interface SayOptions {
   valid?: () => boolean; // still worth saying? Re-checked while it waits and while it plays; false drops it
   topic?: string; // reactions on one topic: the latest waiting one wins, a burst folds into the one playing
   then?: LineId; // said right after this line ends on its own (not when cut), with no gap: a merged nav call
+  ctx?: LineCtx; // the job the line is about: leaves out variants that don't fit it (see lines.ts fits())
 }
+
+// ride: a passenger ride, so no package or food wording. handover: arriving at a package dropoff.
+export interface LineCtx {
+  ride: boolean;
+  handover?: boolean;
+}
+
+// A line variant; `only` keeps it to the jobs it fits: parcel = not on a passenger ride, handover = only when
+// arriving at a package dropoff ("hand it over").
+export type Variant = L10n & { only?: 'parcel' | 'handover' };
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
 
@@ -308,7 +319,7 @@ export type NavEvent =
   | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
 export interface Navigator {
-  setTarget(place: Place | null, kind: TargetKind | null): void; // issues a fresh command
+  setTarget(place: Place | null, kind: TargetKind | null, ride: boolean): void; // issues a fresh command
   setModifiers(m: ShiftModifiers): void;
   setDifficulty(level: number): void; // level = deliveries completed this shift
   setScript(s: NavScript | null): void;
@@ -616,7 +627,7 @@ export type MultReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'detour' | 'for
 
 export type ShiftEvent =
   | { type: 'phase'; phase: GamePhase }
-  | { type: 'target'; place: Place | null; kind: TargetKind | null }
+  | { type: 'target'; place: Place | null; kind: TargetKind | null; ride: boolean }
   | { type: 'navScript'; script: NavScript | null }
   | { type: 'mods'; mods: ShiftModifiers }
   | { type: 'difficulty'; level: number }

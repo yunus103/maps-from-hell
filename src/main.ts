@@ -806,7 +806,7 @@ function updateGame(dt: number, impact: number) {
     for (const fx of pkgFx.onShiftEvent(e, shift.state)) hud.event(fx);
     switch (e.type) {
       case 'target':
-        nav.setTarget(e.place, e.kind);
+        nav.setTarget(e.place, e.kind, e.ride);
         markers.set(e.place, e.kind);
         if (e.kind === 'dropoff' && e.place) lastDropoff = e.place;
         break;

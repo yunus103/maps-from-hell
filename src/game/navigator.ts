@@ -156,6 +156,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let firstLinePending = false;
   let target: Place | null = null;
   let targetKind: TargetKind | null = null;
+  let targetRide = false; // a passenger ride: arrivals skip the package handover lines
   const discovered = new Set<EdgeId>();
   let fakeSig = ''; // fake edge ids of the layout `discovered` belongs to
   let via: Place | null = null; // Sponsored Route waypoint still ahead
@@ -545,7 +546,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       const left = ((place.side === 1) === towardB) !== mods.swapLeftRight;
       pub.said = 'arrive';
       pub.arriveSide = left ? 'left' : 'right';
-      return setCmd(pub, new Map(), 0, arriveLine(pub.arriveSide), {});
+      return setCmd(pub, new Map(), 0, arriveLine(pub.arriveSide), { ctx: { ride: targetRide, handover: !targetRide && targetKind === 'dropoff' } });
     }
 
     // On a fake street heading for the blocker: the far node is unreachable, the only way on is back.
@@ -848,7 +849,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     const c = cmd;
     const valid = () => cmd === c || cmd?.preSaid === c;
     const then = precise ? null : mergeAhead(c);
-    voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid, then: then ?? undefined });
+    voice.say(cmd.line, { priority: 'nav', params, hesitant: cmd.opts.hesitant, persona: cmd.opts.persona, valid, then: then ?? undefined, ctx: cmd.opts.ctx });
     if (cmd.memLine) voice.say(cmd.memLine, { priority: 'react', valid });
     if (cmd.pub.detour) voice.say('detour_why', { priority: 'react', valid, ttl: DETOUR_WHY_TTL });
     quiet = QUIET_AFTER_LINE;
@@ -954,9 +955,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   }
 
   return {
-    setTarget(place, kind) {
+    setTarget(place, kind, ride) {
       target = place;
       targetKind = kind;
+      targetRide = ride;
       cmd = null;
       roll = null;
       ahead = null;

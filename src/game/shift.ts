@@ -1,6 +1,6 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineCtx, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
   Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
 import {
@@ -25,6 +25,7 @@ export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is 
 const START_HOUR = 9;
 const SHIFT_HOURS = 10;
 const EVENING_AT = 0.85; // clock01
+const EVENING_LOW_RATING = 4; // below this the evening line is the "so is your rating" one (start 5, fired under 3)
 const ZONE_RADIUS = 6; // m
 const ZONE_MAX_SPEED = 4; // m/s
 const MULT_STEP = 0.25;
@@ -114,6 +115,8 @@ export function needsFtue(): boolean {
 }
 
 const readNum = (key: string): number => Number(readText(key)) || 0;
+// A passenger ride hears no package or food wording (lines.ts fits()).
+const rideCtx = (o: ActiveOrder): LineCtx => ({ ride: o.offer.package === 'passenger' });
 
 function clockText(t01: number): string {
   const min = Math.floor(START_HOUR * 60 + t01 * SHIFT_HOURS * 60);
@@ -204,7 +207,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function setTarget(place: Place | null, kind: TargetKind | null) {
-    emit({ type: 'target', place, kind });
+    emit({ type: 'target', place, kind, ride: !!place && !!state.order && rideCtx(state.order).ride });
   }
 
   function placeCar(spawn: Spawn) {
@@ -488,7 +491,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const valid = () => state.order === order;
     // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too. Not in the FTUE: its scripted lie is
     // the next junction, a few seconds away, and this line could hold it until the junction had been passed.
-    if (state.phase !== 'ftue') voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid });
+    if (state.phase !== 'ftue') voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid, ctx: rideCtx(order) });
     if (state.phase === 'driving' && order.offer.twist === 'phone_dead') {
       voice.say('re_phone_dead', { valid });
       syncMods();
@@ -534,6 +537,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     rate(result.stars, result.ruined && order.insured ? INSURED_RATING_SHARE : 1);
     voice.say(
       result.ruined ? 're_cake_ruined' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star' : 're_tip',
+      { ctx: rideCtx(order) },
     );
     starsSum += result.stars;
     state.deliveries++;
@@ -558,7 +562,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (state.order) missions.onCancelled(state.order.offer);
     cancelled++;
     voice.flush(); // chatter and calls about this order are moot now
-    voice.say('re_cancel');
+    voice.say('re_cancel', state.order ? { ctx: rideCtx(state.order) } : {});
     rate(CANCEL_STARS);
     setMultiplier(1, 'cancel');
     clearOrder();
@@ -585,7 +589,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       insureT -= dt;
       if (insureT > 0 && order.packageHealth < before) {
         const loss = Math.min(before - order.packageHealth, insureLeft);
-        if (before - order.packageHealth > loss && !order.insured) voice.say('re_insured', { valid: () => state.order === order });
+        if (before - order.packageHealth > loss && !order.insured) voice.say('re_insured', { valid: () => state.order === order, ctx: rideCtx(order) });
         order.insured = true;
         insureLeft -= loss;
         order.packageHealth = Math.max(1, before - loss);
@@ -606,7 +610,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (!ftue) {
       if (!lateSaid && isLate(order)) {
         lateSaid = true;
-        if (!state.mods.phoneDead) voice.say('re_late', { valid: () => state.order === order });
+        if (!state.mods.phoneDead) voice.say('re_late', { valid: () => state.order === order, ctx: rideCtx(order) });
       }
       if (shouldCancel(order) || missions.deadlinePassed(order)) return cancelOrder();
       if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY) exTwist(order);
@@ -847,7 +851,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.clockText = clockText(state.clock01);
     if (!eveningSaid && state.clock01 >= EVENING_AT) {
       eveningSaid = true;
-      voice.say('shift_evening');
+      voice.say(state.rating < EVENING_LOW_RATING ? 'shift_evening_low' : 'shift_evening');
     }
     updateOrder(dt, car, false);
     if (state.phase === 'driving' && !checkEnd()) tickHold(dt);
