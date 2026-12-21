@@ -22,7 +22,7 @@ html.is-touch .map-hint { padding-right: 0.8em; }
 html.is-touch .map-hint .kbd { display: none; }
 .btn.map-open { display: none; }
 
-@media (max-height: 500px) {
+@container app (max-height: 500px) {
   /* phone landscape: no room beside the pause panel and settings, so a button in the pause panel opens the map */
   /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
   .scr-pause .pause-row > .panel.map-panel { display: none; }
@@ -98,7 +98,7 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 }
 .pm-bottom.compact .pm-legend {
   display: none; position: absolute; left: 0; bottom: calc(100% + 0.4em);
-  width: max-content; max-width: min(26em, calc(100vw - 4em));
+  width: max-content; max-width: min(26em, calc(100cqw - 4em));
 }
 .pm-bottom.compact.leg-open .pm-legend { display: flex; }
 .pm-leg { display: inline-flex; align-items: center; white-space: nowrap; }
@@ -131,7 +131,7 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 .pm-card-line { margin: 0.2em 0 0; font-size: max(0.9em, 11px); font-weight: 700; line-height: 1.25; }
 
 /* short screens (phone landscape): tighter chrome so the map keeps its height */
-@media (max-height: 500px) {
+@container app (max-height: 500px) {
   .pm-top { top: 0.5em; left: 0.5em; }
   .pm-zoom { right: 0.5em; gap: 0.4em; }
   .pm-bottom { left: 0.5em; right: 0.5em; bottom: 0.5em; }

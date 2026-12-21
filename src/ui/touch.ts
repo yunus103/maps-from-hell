@@ -7,6 +7,7 @@ import { el } from './hud';
 import { enterFullscreen, fullscreenSupported } from './fullscreen';
 import { SPEAKER, SS } from './settingsPanel';
 import { onSettingsChange, saveSettings, settings, type ControlSize } from '../settings';
+import { onViewportChange } from './viewport';
 
 // Hand-drawn control icons: cream strokes with round caps, like the corner icons.
 const CHEV_LEFT = '<svg viewBox="0 0 24 24"><path d="M14.5 5 7.5 12l7 7" /></svg>';
@@ -156,9 +157,7 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   label(right, S.touch_steer_right);
   let zone: { cx: number; dead: number } | null = null;
   const forgetZone = () => (zone = null);
-  addEventListener('resize', forgetZone);
-  addEventListener('orientationchange', forgetZone);
-  window.visualViewport?.addEventListener('resize', forgetZone);
+  onViewportChange(forgetZone);
 
   const presses = new Map<number, number>(); // pointer → side
   let steerL = false;

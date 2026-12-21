@@ -90,12 +90,12 @@
 /* ---- phone landscape (root 10 px): the minimap owns the left column under the status block, so the meter sits on
    the map's right (96 px map + 8 px gap), top-aligned with it; popups still float further right, short of the road
    centre ---- */
-@media (max-height: 500px) {
+@container app (max-height: 500px) {
   .drift { top: calc(var(--inset-t) + 100px); left: calc(var(--inset-l) + 104px); }
   .drift-box { font-size: 0.8em; min-width: 11em; }
   .drift-pops { font-size: 1em; }
 }
-@media (max-height: 360px) {
+@container app (max-height: 360px) {
   .drift { left: calc(var(--inset-l) + 92px); } /* 84 px map */
   .drift-box { font-size: 0.75em; }
   .drift-pops { font-size: 0.9em; }

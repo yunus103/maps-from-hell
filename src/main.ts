@@ -527,6 +527,7 @@ addEventListener('blur', () => honk(false));
 const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
 const flipPrompt = createFlipPrompt(document.getElementById('ui')!);
 createFullscreenButton(touchUi.corner);
+if (game) touchUi.corner.prepend(game.hud.radio); // the HUD radio joins the corner's small buttons
 // Rolling clip buffer: records while driving (or paused mid-drive), never on menus.
 // ?noclip turns it off (perf A/B reference).
 const clipWanted = !params.has('noclip');

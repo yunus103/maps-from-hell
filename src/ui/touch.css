@@ -4,14 +4,14 @@
   --tb-scale: 1; /* "Control size" setting: 0.85 / 1 / 1.15, written by touch.ts */
   /* Base control size: 19 % of the usable height (the width on a tall screen), safe areas taken off.
      iPhone 852×393 with the notch ≈ 71 px, Android 915×412 ≈ 78 px, tablets cap at 100 px. */
-  --tb: calc(var(--tb-scale) * clamp(52px, min(19vw, (100dvh - var(--safe-t) - var(--safe-b)) * 0.19), 100px));
-  /* Both thumb clusters are this wide. --thumb-band is what each side keeps for its cluster: the speed and the
-     driving subtitles live in the band between them. */
-  --cluster-w: calc(var(--tb) * 2.3);
-  --thumb-band: calc(max(var(--inset-l), var(--inset-r)) + var(--cluster-w) + 10px);
-}
-@supports not (height: 1dvh) {
-  #ui { --tb: calc(var(--tb-scale) * clamp(52px, min(19vw, (100vh - var(--safe-t) - var(--safe-b)) * 0.19), 100px)); }
+  --tb: calc(var(--tb-scale) * clamp(52px, min(var(--app-w) * 0.19, (var(--app-h) - var(--safe-t) - var(--safe-b)) * 0.19), 100px));
+  /* Both thumb clusters are this wide, sit this far in from the side and up from the bottom edge: off the corner,
+     where a thumb rests in a two-hand grip, and clear of the home-indicator swipe. --thumb-band is what each side
+     keeps for its cluster: the speed and the driving subtitles live in the band between them. */
+  --cluster-w: calc(var(--tb) * 2.45);
+  --cluster-side: calc(var(--tb) * 0.12);
+  --cluster-lift: calc(var(--tb) * 0.1);
+  --thumb-band: calc(max(var(--inset-l), var(--inset-r)) + var(--cluster-side) + var(--cluster-w) + 10px);
 }
 
 .touch { position: absolute; inset: 0; display: none; }
@@ -36,10 +36,10 @@ html.is-touch .touch.show { display: block; }
   fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
 }
 
-/* ---- left thumb: one pill split down the middle (touch.ts reads the side from x) ---- */
+/* ---- left thumb: one pill split down the middle (touch.ts reads the side from x, so the thumb rocks without lifting) ---- */
 .touch-steer {
-  position: absolute; left: var(--inset-l); bottom: var(--inset-b);
-  display: flex; gap: 4px; width: var(--cluster-w); height: var(--tb);
+  position: absolute; left: calc(var(--inset-l) + var(--cluster-side)); bottom: calc(var(--inset-b) + var(--cluster-lift));
+  display: flex; gap: calc(var(--tb) * 0.08); width: var(--cluster-w); height: calc(var(--tb) * 1.1);
   pointer-events: auto; touch-action: none;
 }
 .steer-half { flex: 1; background: rgba(38, 34, 31, 0.8); }
@@ -49,33 +49,34 @@ html.is-touch .touch.show { display: block; }
 .steer-half.on { background: var(--orange); }
 
 /* ---- right thumb: pedals in an arc around the resting thumb (units of --tb, from the cluster's bottom-right).
-   gas 0.92×1.38 on the edge · brake 1.24×0.74 inside it · handbrake ⌀0.84 up the arc · horn ⌀0.56 over the gas ---- */
+   gas 1.0×1.4 under the resting thumb on the outside · brake 1.25×0.85 beside it, the same reach · handbrake ⌀0.85
+   straight up from the brake (a roll of the thumb) · horn ⌀0.56 over the gas ---- */
 .touch-pedals {
-  position: absolute; right: var(--inset-r); bottom: var(--inset-b);
-  width: var(--cluster-w); height: calc(var(--tb) * 2.06);
+  position: absolute; right: calc(var(--inset-r) + var(--cluster-side)); bottom: calc(var(--inset-b) + var(--cluster-lift));
+  width: var(--cluster-w); height: calc(var(--tb) * 2.08);
 }
 .touch-pedals .tbtn { position: absolute; }
 .tbtn-gas {
-  right: 0; bottom: 0; width: calc(var(--tb) * 0.92); height: calc(var(--tb) * 1.38);
+  right: 0; bottom: 0; width: calc(var(--tb) * 1); height: calc(var(--tb) * 1.4);
   border-radius: calc(var(--tb) * 0.24) calc(var(--tb) * 0.24) calc(var(--tb) * 0.12) calc(var(--tb) * 0.12);
   background: rgba(47, 125, 79, 0.85);
 }
 .tbtn-gas svg { width: 62%; height: 70%; }
 .tbtn-gas.on { background: #3c9a62; }
 .tbtn-brake {
-  right: calc(var(--tb) * 1.06); bottom: 0; width: calc(var(--tb) * 1.24); height: calc(var(--tb) * 0.74);
+  right: calc(var(--tb) * 1.12); bottom: 0; width: calc(var(--tb) * 1.25); height: calc(var(--tb) * 0.85);
   border-radius: calc(var(--tb) * 0.14);
   background: rgba(184, 58, 48, 0.85);
 }
 .tbtn-brake svg { width: 66%; height: 66%; }
 .tbtn-brake.on { background: #d24a3d; }
 .tbtn-hand {
-  right: calc(var(--tb) * 1.2); bottom: calc(var(--tb) * 0.88); width: calc(var(--tb) * 0.84); height: calc(var(--tb) * 0.84);
+  right: calc(var(--tb) * 1.32); bottom: calc(var(--tb) * 0.97); width: calc(var(--tb) * 0.85); height: calc(var(--tb) * 0.85);
   border-radius: 50%; background: rgba(169, 83, 29, 0.85);
 }
 .tbtn-hand.on { background: var(--orange); }
 .tbtn-horn { /* never under a 44 px finger target */
-  right: calc(var(--tb) * 0.18); bottom: calc(var(--tb) * 1.5);
+  right: calc(var(--tb) * 0.22); bottom: calc(var(--tb) * 1.52);
   width: max(44px, calc(var(--tb) * 0.56)); height: max(44px, calc(var(--tb) * 0.56));
   border-radius: 50%; background: rgba(38, 34, 31, 0.8);
 }
@@ -96,6 +97,7 @@ html.is-touch .touch.show { display: block; }
 .cbtn:hover { background: rgba(38, 34, 31, 0.8); }
 .cbtn svg { width: 60%; height: 60%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .ctl-touch { display: none; }
+.corner .hud-radio:not(.show) { display: none; } /* the HUD radio (driving only) */
 html.is-touch .corner.drive .ctl-touch { display: grid; }
 html.is-touch .cbtn { width: max(44px, 2.6em); height: max(44px, 2.6em); border-width: 2px; }
 /* driving on touch: mute and fullscreen move off the road (the pause screen shows them); pause sits apart at the edge */
@@ -115,7 +117,7 @@ html.is-touch .corner.drive .cbtn-pause { order: 3; margin-left: 0.5em; }
   padding: calc(var(--inset-t) + 1em) calc(var(--inset-r) + 1em) calc(var(--inset-b) + 1em) calc(var(--inset-l) + 1em);
   pointer-events: auto; text-align: center; color: var(--cream); background: var(--ink);
 }
-@media (orientation: portrait) {
+@container app (orientation: portrait) {
   html.is-touch.is-driving .rotate, html.is-touch.rotate-hold .rotate { display: flex; }
 }
 .rotate-ico { font-size: 5em; line-height: 1; color: var(--orange); animation: rotate-hint 1.6s ease-in-out infinite; }

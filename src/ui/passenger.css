@@ -92,7 +92,7 @@
 /* ---- phone landscape (root 10 px): the phone is 94.5 px wide at right inset-r, top inset-t + 52 px. The card sits
    8 px to its left (right = inset-r + 102.5 px, written in each element's own em), top-aligned, below the order
    strip (ends 57 px down) and above the pedal cluster. ---- */
-@media (max-height: 500px) {
+@container app (max-height: 500px) {
   .pcard { width: 10em; padding: 0.4em 0.45em 0.45em; font-size: 0.9em; right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
   .pcard-face-box { width: 2.6em; height: 2.6em; }
   .pcard-face.fb { font-size: 1.6em; }
@@ -105,7 +105,7 @@
   .pcard-wait { font-size: 0.9em; right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
 }
 /* short landscape: the phone becomes a 126 px flat card */
-@media (max-height: 360px) {
+@container app (max-height: 360px) {
   .pcard { right: calc(var(--inset-r) + 14.9em); }
   .pcard-wait { right: calc(var(--inset-r) + 14.9em); }
 }

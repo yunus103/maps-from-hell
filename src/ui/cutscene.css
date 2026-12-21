@@ -3,14 +3,14 @@
 .cs-bars { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
 .cs-bars.on { pointer-events: auto; }
 .cs-bars::before, .cs-bars::after {
-  content: ""; position: absolute; left: 0; right: 0; height: 11vh; background: #000;
+  content: ""; position: absolute; left: 0; right: 0; height: 11cqh; background: #000;
   transform: scaleY(0); transition: transform 0.35s ease-out;
 }
 .cs-bars::before { top: 0; transform-origin: top; }
 .cs-bars::after { bottom: 0; transform-origin: bottom; }
 .cs-bars.on::before, .cs-bars.on::after { transform: none; }
 .cs-skip {
-  position: absolute; z-index: 1; right: var(--inset-r); bottom: 5.5vh; transform: translateY(50%);
+  position: absolute; z-index: 1; right: var(--inset-r); bottom: 5.5cqh; transform: translateY(50%);
   font-family: var(--font); font-weight: 800; color: rgba(255, 255, 255, 0.7); opacity: 0; transition: opacity 0.3s;
 }
 .cs-bars.on .cs-skip { opacity: 1; transition-delay: 0.6s; } /* shows once a tap can skip (cutscene.ts SKIP_GRACE) */
@@ -24,4 +24,4 @@
 }
 /* Small screens clamp a driving subtitle to two lines between the thumb pads; a scene's lines are read in full. */
 .cs-on .sub-text { display: inline; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
-.cs-on .hud[data-phase] .hud-sub { max-width: min(62em, 100vw - var(--inset-l) - var(--inset-r) - 2em); }
+.cs-on .hud[data-phase] .hud-sub { max-width: min(62em, 100cqw - var(--inset-l) - var(--inset-r) - 2em); }

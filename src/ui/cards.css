@@ -26,7 +26,7 @@
 .cg {
   position: absolute; inset: 0; z-index: 8; pointer-events: auto;
   display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center;
-  padding: calc(var(--inset-t) + 1vh) calc(var(--inset-r) + 1vw) calc(var(--inset-b) + 1vh) calc(var(--inset-l) + 1vw);
+  padding: calc(var(--inset-t) + 1cqh) calc(var(--inset-r) + 1cqw) calc(var(--inset-b) + 1cqh) calc(var(--inset-l) + 1cqw);
   background: radial-gradient(ellipse at 50% 40%, rgba(38, 34, 31, 0.55), rgba(38, 34, 31, 0.92) 75%);
   color: var(--cream);
 }
@@ -82,7 +82,7 @@
 .syn-toast {
   position: absolute; z-index: 7; left: 50%; top: calc(var(--inset-t) + 9em); transform: translate(-50%, -1em);
   display: flex; flex-direction: column; align-items: center; gap: 0.1em; text-align: center;
-  width: max-content; max-width: min(32em, 100vw - var(--inset-l) - var(--inset-r) - 2em); padding: 0.7em 1.4em; pointer-events: none;
+  width: max-content; max-width: min(32em, 100cqw - var(--inset-l) - var(--inset-r) - 2em); padding: 0.7em 1.4em; pointer-events: none;
   background: var(--ink); color: var(--cream); border: 0.19em solid var(--gold); border-radius: 1em; box-shadow: var(--drop);
   opacity: 0; transition: opacity 0.25s, transform 0.25s;
 }
@@ -91,21 +91,21 @@
 .syn-toast-name { font-size: 1.4em; font-weight: 900; }
 .syn-toast-desc { font-size: max(9px, 0.95em); opacity: 0.9; }
 
-@media (max-width: 700px), (max-height: 520px) {
+@container app (max-width: 700px) or (max-height: 520px) {
   .cg-shell { padding: 0.8em; gap: 0.6em; }
   .cg-grid, .cg-list { grid-template-columns: 1fr; }
   .cg-title { font-size: 1.2em; }
   .cg-tab { padding: 0.3em 0.75em; }
 }
 /* phone landscape (root 10 px): two columns fit, and the head stays one row */
-@media (max-height: 500px) and (min-width: 640px) {
+@container app (max-height: 500px) and (min-width: 640px) {
   .cg-grid, .cg-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-height: 500px) {
+@container app (max-height: 500px) {
   .syn-toast { top: calc(var(--inset-t) + 8.6em); font-size: 0.85em; } /* dest pointer ends 84 px down */
 }
 
-@media (max-height: 600px) {
+@container app (max-height: 600px) {
   .upd-info .tag-row, .upd-fam { display: none; }
   .upd-syn, .upd-repl { font-size: max(9px, 0.75em); }
 }
