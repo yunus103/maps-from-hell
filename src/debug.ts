@@ -928,6 +928,7 @@ export function installS6Debug(
   const api = {
     autodrive: auto.set,
     autoLog: auto.log,
+    teleport, // __s6.teleport(x, z): stage the car where a cutscene shot would have it in the way
     stories: devStories,
     cutscene(template: CutsceneTemplate = 'spot', anchorId?: string) {
       const id = anchorId ?? (template === 'balcony' || template === 'door' ? nearestDoor(template === 'balcony')?.id : undefined);

@@ -44,13 +44,17 @@ CUTSCENES = [
     dict(id="A_cut_balikpazari", template="pazarlik", radius=8.0, p=("O2", "K1", 0.5, "kerb"), heading="street",
          cam=((16.8, 105.6), 1.5), look=((11.4, 110.4), 1.0),
          marks=[("fishmonger", (11.0, 108.4), (0.919, -0.395)), ("customer", ("O2", "K1", 0.5, "kerb"), "to_shop")]),
+    # Dec 21 2026: the map has no stepped street, so the neighbour stands by an Akaretler house's door steps (P_30's
+    # door) and the courier off to the side, not filling the frame from behind
     dict(id="A_cut_akaretler", template="merdiven", radius=8.0, p=("C4", "SS2", 0.5, 0.0), heading="street",
-         cam=((-82.5, 17.5), 1.6), look=((-79.8, 26.5), 1.3),
-         marks=[("courier", (-81.6, 21.0), (0.40, 0.917)), ("neighbour", (-79.2, 26.5), (-0.399, -0.917))]),
-    # the couple's offsets (stories.ts teklif) are measured from the courier mark: keep its heading
-    dict(id="A_cut_barbaros_view", template="manzara", radius=8.0, p=("B4", "B5", 0.86, "-walk"), heading="back",
-         cam=((170.0, 241.0), 1.65), look=((174.4, 246.4), 1.25),
-         marks=[("courier", (172.0, 247.5), (-0.1375, -0.9905))]),
+         cam=((-58.6, 44.2), 1.5), look=((-63.4, 39.2), 0.85),
+         marks=[("courier", (-64.1, 40.9), (0.296, -0.955)), ("neighbour", (-64.4, 39.3), (0.239, 0.971))]),
+    # Dec 21 2026: down on the shore promenade by the monument (the old spot up Barbaros, a closed-in side street,
+    # had no Bosphorus in view); p is on the coast road where the car stops. The couple's offsets (stories.ts teklif,
+    # moments.ts barbaros_selfie) are measured from the courier mark: keep its heading
+    dict(id="A_cut_barbaros_view", template="manzara", radius=8.0, p=(160.0, 52.0), heading=(-0.682, -0.732),
+         cam=((169.3, 7.9), 1.6), look=((166.6, -1.3), 0.9),
+         marks=[("courier", (164.5, 2.5), (-0.682, -0.732))]),
 ]
 # signature: name_en / name_tr / radius; point (x, y) or a named one
 SIGNATURES = [
