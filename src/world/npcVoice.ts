@@ -5,10 +5,10 @@
 import { audioOut, audioUrl, decodeBuffer, setListener, setNpcDuck, worldPanner } from '../audio';
 import { getLang } from '../game/lang';
 import { settings } from '../settings';
-import { clipName, type BleepList } from '../game/swears';
+import { clipName, maskSwears, type BleepList } from '../game/swears';
 import { createNpcBarkPicker, estimateSeconds, type NpcPick, type PickerStats } from '../game/npcBarks';
 import { DRIVER_VOICES, driverLines, driverShortLines, KADIN_CLIP, KADIN_SPEAKER, kadinLines, npcLines, NPC_SPEAKER } from '../game/npcLines';
-import type { CityBark, DriverYell, L10n, Lang } from '../game/types';
+import type { CityBark, DriverYell, L10n, Lang, SpeakerRef } from '../game/types';
 import { playSfxAt } from '../sfx';
 import { ARCHETYPES, type BarkTopic } from './pedCast';
 import { clipBytes, fetchVoiceManifest, loadVoicePacks, voicePacksReady } from '../voiceClips';
@@ -55,6 +55,19 @@ const spoken = (text: string) => text.replaceAll('*', '').replace(/(?<!\.)\.\.(?
 const driverYells: DriverYell[] = [];
 export function queueDriverYell(y: DriverYell) {
   if (driverYells.length < MAX_YELLS) driverYells.push(y);
+}
+
+// A line as it starts, for its speech bubble (ui/speechBubbles.ts): who says it, the text as shown (Küfür filtresi
+// masks it like a subtitle), and how long it plays (an unvoiced line: how long it takes to read).
+export type NpcLine = { who: SpeakerRef; text: string; seconds: number };
+const lineListeners: ((l: NpcLine) => void)[] = [];
+export function onNpcLine(cb: (l: NpcLine) => void) {
+  lineListeners.push(cb);
+}
+function emitLine(p: NpcPick, seconds: number) {
+  const raw = p.text[getLang()].replaceAll('*', '');
+  const text = settings.swearFilter ? maskSwears(raw) : raw;
+  for (const cb of lineListeners) cb({ who: p.who, text, seconds });
 }
 
 export type PlayDrop = 'noAudio' | 'noClip' | 'late';
@@ -203,6 +216,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     pan.rolloffFactor = 0; // distance is ours (distGain); the panner only places it left / right
     src.connect(pan);
     src.start();
+    emitLine(p, buf.duration);
     active = { gain, x: p.x, z: p.z, caused, end: now + buf.duration };
     busyUntil = active.end;
     setNpcDuck(true);
@@ -215,6 +229,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
 
   function noClip(p: NpcPick) {
     stats.dropped.noClip++;
+    emitLine(p, estimateSeconds(p.text[getLang()]));
     busyUntil = now + Math.min(NO_CLIP_SLOT, estimateSeconds(p.text[getLang()]));
     if (opts.fallbackSfx && p.arch !== 'driver' && p.arch !== 'kadin') playSfxAt('ped_hey', p.x, p.z, p.topic === 'hit' ? 1.3 : 1);
     if (dev) console.debug(`[npc] ${p.arch}/${p.topic} (no clip): ${p.text.tr}`);

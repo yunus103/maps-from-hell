@@ -62,6 +62,7 @@ export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: World
       birds.reset();
     },
     drainBarks: peds.drainBarks,
+    speakerAt: (who, out) => (who.kind === 'ped' ? peds.headAt(who.id, out) : traffic.driverAt(who.seed, out)),
     honk: peds.honk,
     setKeepOut: peds.setKeepOut,
     setCarKeepOut: traffic.setKeepOut,

@@ -1,0 +1,62 @@
+/* NPC speech bubbles (speechBubbles.ts): comic balloons over the speaker, sticker look like the rest of the UI.
+   The node sits on the speaker's projected point (its tail tip) and is moved by transform only. */
+
+.npc-bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.npc-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transform-origin: 0 0;
+  will-change: transform, opacity;
+}
+
+.nb-body {
+  position: absolute;
+  bottom: 0.6em; /* the tail's visible height: its tip lands on the anchor */
+  left: 0;
+  /* --bx (0..100, set per frame): where along the balloon the tail sits, so it stays on screen near the edges */
+  transform: translateX(calc(var(--bx, 50) * -1%));
+  width: max-content;
+  max-width: min(15em, 62vw);
+  padding: 0.38em 0.75em 0.42em;
+  background: #fffaf0;
+  color: var(--ink);
+  border: 0.16em solid var(--ink);
+  border-radius: 1.1em;
+  box-shadow: 0 0.2em 0 var(--ink);
+  font: 900 max(1.3em, 14px) / 1.15 var(--font);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The tail: an ink triangle with a paper one on top, overlapping the border so the balloon reads as one shape. */
+.nb-body::before,
+.nb-body::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--bx, 50) * 1%);
+  border-style: solid;
+  border-color: transparent;
+}
+.nb-body::before {
+  top: 100%;
+  margin-left: -0.15em; /* the tip (at the left border's width) on the anchor */
+  border-width: 0.75em 0.55em 0 0.15em;
+  border-top-color: var(--ink);
+}
+.nb-body::after {
+  top: calc(100% - 0.24em);
+  margin-left: -0.1em;
+  border-width: 0.6em 0.36em 0 0.08em;
+  border-top-color: #fffaf0;
+}

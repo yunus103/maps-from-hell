@@ -66,6 +66,7 @@ import { mapPlacements } from './world/tiles/tileData';
 import { createDoorFigure } from './fx/doorFigure';
 import { installS6Debug } from './debug';
 import './ui/safeDebug';
+import { createSpeechBubbles } from './ui/speechBubbles';
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -504,6 +505,7 @@ function createGame(graph: WorldGraph) {
   };
 }
 const game = graph ? createGame(graph) : null;
+const speechBubbles = game ? createSpeechBubbles(document.getElementById('ui')!, camera, game.city) : null; // NPC lines over the speaker
 bootProgress(0.75);
 // Horn (H / touch button): sounds from press to release; flavour only, gated to driving.
 function honk(down: boolean) {
@@ -1083,6 +1085,7 @@ renderer.setAnimationLoop((time) => {
   if (!freeCam) cutscene?.update(dt, car.model.group);
 
   lighting.follow(car.model.group.position, camera);
+  speechBubbles?.update(dt, simulate && !cutscene?.active());
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.

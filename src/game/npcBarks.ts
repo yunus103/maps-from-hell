@@ -5,7 +5,7 @@
 import type { Archetype, BarkTopic } from '../world/pedCast';
 import { pickIndex } from './lineBag';
 import { DRIVER_SHORT_SHARE, driverLines, driverShortLines, driverSpeaker, KADIN_SPEAKER, kadinLines, npcLines, NPC_SPEAKER } from './npcLines';
-import type { CityBark, DriverYell, L10n } from './types';
+import type { CityBark, DriverYell, L10n, SpeakerRef } from './types';
 
 export const HEAR_RANGE = 45; // m from the car
 export const GAP = 0.6; // s of silence between two NPC lines
@@ -31,6 +31,7 @@ export interface NpcPick {
   x: number;
   z: number;
   since: number; // when the bark / shout came in (the latency clock starts here)
+  who: SpeakerRef; // the person, for the speech bubble
 }
 
 export type DropReason = 'outranked' | 'stale' | 'spacing' | 'range' | 'noLines';
@@ -43,7 +44,7 @@ export interface PickerStats {
 // How long an unvoiced line "occupies" the speaking slot.
 export const estimateSeconds = (text: string) => Math.max(1, text.length / READ_CHARS_PER_S + 0.3);
 
-type Cand = { topic: NpcTopic; arch: Who; speaker: string; x: number; z: number; since: number; until: number };
+type Cand = { topic: NpcTopic; arch: Who; speaker: string; x: number; z: number; since: number; until: number; who: SpeakerRef };
 
 function pool(arch: Who, topic: NpcTopic, short: boolean): readonly L10n[] {
   if (arch === 'kadin') return kadinLines();
@@ -115,14 +116,15 @@ export function createNpcBarkPicker(rand: () => number = Math.random): NpcBarkPi
       for (const b of barks) {
         if (!b.topic || b.kid) continue;
         const arch = b.arch as Archetype;
-        offer({ topic: b.topic, arch, speaker: NPC_SPEAKER[arch], x: b.x, z: b.z, since: now, until: now + HOLD[b.topic] });
+        offer({ topic: b.topic, arch, speaker: NPC_SPEAKER[arch], x: b.x, z: b.z, since: now, until: now + HOLD[b.topic], who: { kind: 'ped', id: b.ped } });
       }
       for (const y of drivers) {
+        const who: SpeakerRef = { kind: 'car', seed: y.seed };
         if (y.female && now - lastKadin >= KADIN_GAP) {
-          offer({ topic: 'kadin', arch: 'kadin', speaker: KADIN_SPEAKER, x: y.x, z: y.z, since: now, until: now + HOLD.kadin });
+          offer({ topic: 'kadin', arch: 'kadin', speaker: KADIN_SPEAKER, x: y.x, z: y.z, since: now, until: now + HOLD.kadin, who });
           continue;
         }
-        offer({ topic: y.topic, arch: 'driver', speaker: driverSpeaker(y.vehicle, y.seed, y.female), x: y.x, z: y.z, since: now, until: now + HOLD[y.topic] });
+        offer({ topic: y.topic, arch: 'driver', speaker: driverSpeaker(y.vehicle, y.seed, y.female), x: y.x, z: y.z, since: now, until: now + HOLD[y.topic], who });
       }
       const c: Cand | null = best;
       if (!c) return null;
@@ -144,7 +146,7 @@ export function createNpcBarkPicker(rand: () => number = Math.random): NpcBarkPi
         else lastNear = now;
       }
       stats.picked++;
-      return { text, speaker: c.speaker, arch: c.arch, topic: c.topic, x: c.x, z: c.z, since: c.since };
+      return { text, speaker: c.speaker, arch: c.arch, topic: c.topic, x: c.x, z: c.z, since: c.since, who: c.who };
     },
   };
 }
