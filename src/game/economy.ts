@@ -2,6 +2,7 @@
 // rules live in vehicles.ts and cosmetics.ts.
 
 import { readJSON, writeJSON } from '../storage';
+import { vehicleBought } from './telemetry';
 
 const KEY = 'mfh.garage.v1';
 
@@ -63,6 +64,7 @@ export function buyVehicle(id: string, price: number): boolean {
   save.vehicles.push(id);
   save.vehicle = id;
   commit();
+  vehicleBought(id, price);
   return true;
 }
 

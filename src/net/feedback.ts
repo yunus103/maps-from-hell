@@ -1,4 +1,5 @@
 import { getLang } from '../game/lang';
+import { track } from '../game/telemetry';
 import { BUILD } from './build';
 import { deviceClass } from './device';
 
@@ -18,6 +19,7 @@ export async function sendFeedback(input: { text: string; contact?: string }): P
         page: location.pathname,
       }),
     });
+    if (res.ok) track('feedback_sent', { with_contact: !!input.contact?.trim() });
     return res.ok;
   } catch {
     return false;
