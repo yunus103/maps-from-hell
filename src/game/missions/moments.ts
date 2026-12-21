@@ -312,10 +312,10 @@ const MOMENTS: Moment[] = [
     id: 'barbaros_selfie', at: 'arrival', near: 'A_cut_barbaros_view',
     scene: {
       template: 'spot', anchor: 'A_cut_barbaros_view',
-      // as the teklif couple: on the raised pavement across from the courier
+      // as the teklif couple: between the courier and the rail, side by side as the camera sees them
       extraMarks: [
         { role: 'kiz', dx: -3.9, dz: 0.7, heading: -2.2, archetype: 'genc_f' },
-        { role: 'erkek', dx: -4.9, dz: 1.5, heading: 0.9, archetype: 'genc_m' },
+        { role: 'erkek', dx: -5, dz: 0, heading: 0.9, archetype: 'genc_m' },
       ],
       beats: [
         beat('customer_f', KIZ, l('Biraz sağa gel, Boğaz çıkmıyor!', "Move right a bit, the Bosphorus isn't in it!"), 'kiz', 'film'),

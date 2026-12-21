@@ -395,9 +395,9 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
     arrival: {
       template: 'spot', anchor: 'A_cut_barbaros_view', maxSeconds: 10,
       extraMarks: [
-        // on the raised pavement across from the courier, not in the road
+        // between the courier and the rail, side by side as the camera sees them
         { role: 'sinan', dx: -3.9, dz: 0.7, heading: Math.PI, archetype: 'business' },
-        { role: 'elif', dx: -4.9, dz: 1.5, heading: Math.PI, archetype: 'genc_f' },
+        { role: 'elif', dx: -5, dz: 0, heading: Math.PI, archetype: 'genc_f' },
       ],
       beats: [
         beat('customer_m', SINAN, l('Geldin mi? Yüzük sende mi? Sende mi?!', "You're here? Have you got the ring? Have you got it?!"), 'sinan'),

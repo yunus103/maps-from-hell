@@ -18,11 +18,18 @@ const LOOPED: Record<Clip, boolean> = {
 const RIG_OF: Record<Archetype, 'm' | 'f'> = {
   teyze: 'f', genc_f: 'f', kadin: 'f', amca: 'm', business: 'm', genc_m: 'm', simitci: 'm', esnaf: 'm', taraftar: 'm', oltaci: 'm',
 };
+// kadin's own mesh (short hair under a cap) reads as a man at cutscene distance: she wears genc_f's body, with her
+// own older palette below
+const GEO_OF: Partial<Record<Archetype, Archetype>> = { kadin: 'genc_f' };
 const HEIGHT = { m: 1.76, f: 1.64 };
 const FPS = 30;
 const SLOTS = ['top', 'top2', 'bottom', 'accent', 'skin', 'hair'] as const; // slot 1..6 in the vertex attribute
 const INST_TEXELS = 8; // anim A, anim B, 6 colours
 const LOD_DIST = 40; // m from the camera: decimated mesh (~30 % of the triangles), no shadow
+// The angler's rod (its own dark part in the oltaci mesh) rises from the hand past the cap's brim in every pose: it is
+// leaned forward this far around its butt at load, so it points out ahead of him.
+const ROD_MAT = 'c_3a3430';
+const ROD_TILT = 0.6; // rad
 
 // ---------- looks: vivid palette (coral / mustard / turquoise / cream) with Istanbul street types ----------
 const SKIN = [0xf1c9a5, 0xe6b48c, 0xd29a6e, 0xb27a50, 0x8f5d3d];
@@ -56,11 +63,11 @@ const LOOKS: Record<Archetype, Record<(typeof SLOTS)[number], number[]>> = {
     top2: [0xf1ece2], bottom: [0x3e5a80, 0x26262b, 0xc8b89a, 0x6f7a3e, 0x4a6a90],
     accent: [0x2b3f63, 0xe0694f, 0xd9a63a, 0x26262b, 0x2f9e9a, 0xd98a93], skin: SKIN, hair: [...HAIR_DARK, 0x6b4a2e, 0x9a5a2a],
   },
+  // slots as genc_f's (GEO_OF): coat-like tops, skirt and trouser tones of a woman in her forties
   kadin: {
-    top: [0xb8875a, 0x2b3f63, 0x8c2f3a, 0xefe3c8, 0x6f7a3e, 0x26262b, 0xe0694f],
-    top2: [0xf1ece2, 0xefe3c8, 0x8fbfd6, 0xd98a93],
-    bottom: [0x3e5a80, 0x26262b, 0x3a3a40, 0xc8b89a],
-    accent: [0x6b4a33, 0x26262b, 0xd9a63a, 0xe0694f, 0x8c2f3a], skin: SKIN, hair: [...HAIR_DARK, 0x6b4a2e, 0x9a5a2a],
+    top: [0x8c2f3a, 0x7a4b8c, 0xb8875a, 0x2f9e9a, 0xd98a93, 0x9a5a6a, 0xe0694f],
+    top2: [0xf1ece2], bottom: [0x26262b, 0x3a3a40, 0x4a3f3a, 0x6b5a4a],
+    accent: [0x6b4a33, 0x26262b, 0xd9a63a, 0x8c2f3a, 0x2b3f63], skin: SKIN.slice(0, 4), hair: [...HAIR_DARK, 0x6b4a2e, 0x9a5a2a],
   },
   simitci: {
     top: [0xf1ece2, 0xefe3c8, 0xd8d0c0, 0xe8d8b8], top2: [0xf1ece2], bottom: [0x3a3a40, 0x5a5a55, 0xb8a57a],
@@ -246,10 +253,19 @@ function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, h
       const N = g.attributes.normal;
       const J = g.attributes.skinIndex;
       const W = g.attributes.skinWeight;
+      // bind pose: the arm lies along x with the rod running from the hand toward the body; turning it about y moves
+      // its tip forward (+z), which stays forward when the arm hangs down
+      const rod = arch.startsWith('oltaci') && matName === ROD_MAT;
+      let bx = Infinity, bz = 0;
+      if (rod) for (let i = 0; i < P.count; i++) if (P.getX(i) < bx) [bx, bz] = [P.getX(i), P.getZ(i)];
+      const c = Math.cos(ROD_TILT), sn = Math.sin(ROD_TILT);
+      const turn = (x: number, z: number, ox: number, oz: number) => [ox + (x - ox) * c - (z - oz) * sn, oz + (x - ox) * sn + (z - oz) * c];
       for (let i = 0; i < P.count; i++) {
         const k = vo + i;
-        position.set([P.getX(i), P.getY(i), P.getZ(i)], k * 3);
-        normal.set([N.getX(i), N.getY(i), N.getZ(i)], k * 3);
+        const [px, pz] = rod ? turn(P.getX(i), P.getZ(i), bx, bz) : [P.getX(i), P.getZ(i)];
+        const [nx, nz] = rod ? turn(N.getX(i), N.getZ(i), 0, 0) : [N.getX(i), N.getZ(i)];
+        position.set([px, P.getY(i), pz], k * 3);
+        normal.set([nx, N.getY(i), nz], k * 3);
         color.set(s ? [1, 1, 1] : [tmpColor.r, tmpColor.g, tmpColor.b], k * 3);
         slot[k] = s;
         // two strongest influences (the build limits to two already)
@@ -367,7 +383,8 @@ export function createPedCrowd(scene: THREE.Scene, capacity: number, shadows = Q
     rigs = r;
     const batch = (lod: boolean): Batch | null => {
       const geos = ARCHETYPES.flatMap((a) => {
-        const g = r[RIG_OF[a]].geos.get(lod ? `${a}_lod` : a);
+        const m = GEO_OF[a] ?? a;
+        const g = r[RIG_OF[a]].geos.get(lod ? `${m}_lod` : m);
         return g ? [[a, g] as const] : [];
       });
       if (!geos.length) return null;
