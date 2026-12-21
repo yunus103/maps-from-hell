@@ -342,6 +342,11 @@ def drop_faces(ob, test):
     return n
 
 
+def face_test(rules):
+    """drop_faces test for face_clear rules [(poly, walls only)]."""
+    return lambda c, n: any(inside(c[:2], poly) and (not vert or abs(n.z) < 0.3) for poly, vert in rules)
+
+
 def shipped(name):
     """The CITY mesh as the shipped tiles hold it: polish_blocks rebuilt some of the dressed scene's meshes."""
     if name == 'city_courtyards':
@@ -557,12 +562,15 @@ def main(groups, source, dest):
             test = lambda c: c in cover or in_any(c[:2], col_clear)
         elif o.name.startswith('COL_bld') and bld_clear:
             test = lambda c: in_any(c[:2], bld_clear)
-        if test is None:
+        rules = [(poly, vert) for name, poly, vert in face_clear if name == o.name]
+        if test is None and not rules:
             continue
         want = cut_counts(o)
         have = base_counts.get(o.name, {})
         assert want == have, f'{o.name}: dressed scene differs from the baseline tiles {want} vs {have}'
-        n = drop_components(o, test)
+        n = drop_components(o, test) if test else 0
+        if rules:
+            n += drop_faces(o, face_test(rules))
         if n:
             edited.append(o)
             after = cut_counts(o)
@@ -652,15 +660,16 @@ def main(groups, source, dest):
             if t['hasGlb']:
                 for name, n in tri_counts(read_glb(tiles / f'{t["key"]}.glb')[0]).items():
                     have.setdefault(name, {})[t['key']] = n
-        for name in sorted({e[0] for e in face_clear}):
+        for name in sorted({e[0] for e in face_clear if not e[0].startswith('COL_')}):
             ob = shipped(name)
             want = cut_counts(ob)
-            assert want == have.get(name, {}), f'{name}: rebuilt mesh differs from the baseline tiles'
-            rules = [(poly, vert) for o, poly, vert in face_clear if o == name]
-            n = drop_faces(ob, lambda c, nrm: any(inside(c[:2], poly) and (not vert or abs(nrm.z) < 0.3)
-                                                  for poly, vert in rules))
+            n = drop_faces(ob, face_test([(poly, vert) for o, poly, vert in face_clear if o == name]))
             after = cut_counts(ob)
             face_changed[name] = {k for k in set(want) | set(after) if want.get(k) != after.get(k)}
+            # only the rewritten tiles must match: a later pass may have rebuilt the mesh in other tiles
+            bad = {k: (want.get(k), have.get(name, {}).get(k)) for k in face_changed[name]
+                   if want.get(k) != have.get(name, {}).get(k)}
+            assert not bad, f'{name}: rebuilt mesh differs from the baseline tiles {bad}'
             face_objs.append(ob)
             print(f'faces: {name} -{n} faces in tiles {sorted(face_changed[name])}')
 
