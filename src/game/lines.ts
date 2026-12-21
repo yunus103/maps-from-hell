@@ -867,7 +867,7 @@ export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
 export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
 const fits = (v: Variant, ctx: LineCtx | undefined) =>
-  v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : true;
+  v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride : true;
 
 // Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
 // fit the job are left out; such a narrower pool keeps a bag of its own.

@@ -7,6 +7,7 @@ const t = (en: string, tr: string): L10n => ({ en, tr });
 // Package or food wording: never on a passenger ride. Handing the package over: only at a package dropoff.
 export const parcel = (l: L10n): Variant => ({ ...l, only: 'parcel' });
 const handover = (l: L10n): Variant => ({ ...l, only: 'handover' });
+const ride = (l: L10n): Variant => ({ ...l, only: 'ride' });
 
 export const EXTRA_VARIANTS: Partial<Record<LineId, Variant[]>> = {
   dir_left: [
@@ -515,6 +516,11 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, Variant[]>> = {
     parcel(t('We\'ve got the package. Drive slowly, dear.', 'Paket bizde. Yavaş sür, canım.')),
     t('Done, you\'ve got it. Off we go.', 'Tamamdır, aldın. Yola çıkıyoruz.'),
     parcel(t('Package loaded. I\'d go anywhere with you.', 'Paket yüklendi. Seninle her yere.')),
+    ride(t('Passenger on board. Make them buckle up, handsome.', 'Yolcu bindi. Kemerini taktır, yakışıklı.')),
+    ride(t('Customer\'s in the car. Drive properly, don\'t embarrass us.', 'Müşteri arabada. Düzgün sür de rezil olmayalım.')),
+    ride(t('They\'re in. Smile, a tip shows on your face.', 'Bindi. Gülümse, bahşiş yüzünden okunur.')),
+    ride(t('Passenger\'s with us. Turn the AC on, show some class.', 'Yolcu bizde. Klimayı aç, kalite görsün.')),
+    ride(t('Customer in the back. No swearing', 'Arkada müşteri var. Küfür yok')),
   ],
   re_late: [
     parcel(t('The customer called again. I didn\'t answer.', 'Müşteri yine aradı. Açmadım.')),

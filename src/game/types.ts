@@ -214,8 +214,8 @@ export interface LineCtx {
 }
 
 // A line variant; `only` keeps it to the jobs it fits: parcel = not on a passenger ride, handover = only when
-// arriving at a package dropoff ("hand it over").
-export type Variant = L10n & { only?: 'parcel' | 'handover' };
+// arriving at a package dropoff ("hand it over"), ride = only on a passenger ride.
+export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' };
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
 
