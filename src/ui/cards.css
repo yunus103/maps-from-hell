@@ -76,7 +76,15 @@
 .cg-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em; }
 .cg-slot { padding: 0.05em 0.6em; background: var(--cream); border: 0.12em solid var(--ink); border-radius: 99px; font-size: max(9px, 0.85em); font-weight: 800; }
 .cg-plus { font-weight: 900; }
-.cg-quote { font-size: 0.9em; font-style: italic; }
+.cg-quote { font-size: max(12px, 0.9em); font-style: italic; }
+/* one line under the tabs: what this tab is for */
+.cg-about { margin: 0 0 0.7em; font-size: max(12px, 0.95em); font-weight: 700; opacity: 0.85; }
+/* builds: each card's effect, then the synergies the three complete */
+.cg-effects { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 0.25em; font-size: max(12px, 0.9em); line-height: 1.3; }
+.cg-effects b { margin-right: 0.35em; }
+.cg-build-sec { margin-top: 0.2em; font-size: max(12px, 0.85em); font-weight: 900; color: var(--orange-lo); }
+/* the guide keeps one height across tabs, so switching tabs doesn't move it */
+.cg:not(.dlg) > .cg-shell { height: min(100%, 52em); }
 
 /* ---- synergy toast: top-centre under the order strip and dest pointer (they end at inset-t + 8.7em) ---- */
 .syn-toast {
