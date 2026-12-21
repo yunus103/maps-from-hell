@@ -118,7 +118,11 @@ def lm_quad(g, pts, slot, px_rect, shade=1.0, two_sided=False):
     cols = [g._col(p, shade) for p in pts]
     g._push(pts, uvs, cols, SLOT_M_LM, False)
     if two_sided:
-        g._push(pts[::-1], uvs[::-1], cols[::-1], SLOT_M_LM, False)
+        # 3 mm behind: an exact reversed copy gets welded onto the front by to_mesh's remove_doubles and dropped
+        p0, p1, p3 = (Vector(p) for p in (pts[0], pts[1], pts[3]))
+        n = (p1 - p0).cross(p3 - p0).normalized() * 0.003
+        back = [tuple(Vector(p) - n) for p in pts[::-1]]
+        g._push(back, uvs[::-1], cols[::-1], SLOT_M_LM, False)
 
 
 def text_faces(g, text, o, right, up, height, sw, depth=0.0, size_w=None, font=FONT_BOLD, shade=1.0):
