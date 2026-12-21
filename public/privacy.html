@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#26221f" />
+    <meta name="robots" content="noindex" />
+    <title>Gizlilik / Privacy · Maps From Hell</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <style>
+      :root { color-scheme: dark; }
+      body {
+        margin: 0; background: #26221f; color: #f4ecd9;
+        font: 17px/1.6 "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 680px; margin: 0 auto;
+        padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 48px max(20px, env(safe-area-inset-left));
+      }
+      header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+      header img { width: 150px; height: auto; }
+      nav a { margin-left: 14px; }
+      a { color: #f0a46a; text-underline-offset: 3px; }
+      h1 { font-size: 1.7em; line-height: 1.2; margin: 24px 0 4px; }
+      h2 { font-size: 1.15em; margin: 28px 0 6px; color: #f0a46a; }
+      p, ul { margin: 8px 0; }
+      ul { padding-left: 1.2em; }
+      li { margin: 4px 0; }
+      .muted { color: #b9ae98; font-size: 0.9em; }
+      .todo { background: #d9702e; color: #26221f; padding: 0 4px; border-radius: 4px; font-weight: 700; }
+      hr { border: 0; border-top: 1px solid #504d4b; margin: 48px 0 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="./"><img src="ui/brand/logo_en.png" alt="Maps From Hell" /></a>
+        <nav><a href="#tr">Türkçe</a><a href="#en">English</a></nav>
+      </header>
+
+      <section id="tr" lang="tr">
+        <h1>Gizlilik</h1>
+        <p class="muted">Son güncelleme: 21 Aralık 2026</p>
+        <p>
+          Kısaca: reklam yok, çerez yok, verin satılmıyor. Oyunun nasıl oynandığını anlamak için seni tanımayan sayılar
+          topluyoruz; bize yazarsan yazdığını saklıyoruz. Ayrıntılar aşağıda.
+        </p>
+
+        <h2>Kim sorumlu?</h2>
+        <p>
+          Maps From Hell'i <span class="todo">[SAHİBİN ADI SOYADI]</span> geliştiriyor ve yayınlıyor; KVKK ve GDPR açısından
+          veri sorumlusu odur. İletişim: <span class="todo">[İLETİŞİM E-POSTASI]</span>
+        </p>
+
+        <h2>Cihazında kalanlar</h2>
+        <p>
+          Oyun kaydın (kasa, araçlar, kozmetikler, rütbe, rekorlar) ve ayarların (ses, dil, grafik, küfür filtresi)
+          tarayıcının yerel deposunda (localStorage) durur; bize gönderilmez. Aynı yerde ilk oynadığın gün ve kaç kez
+          oynadığını, kaç mesai bitirdiğini sayan küçük sayaçlar da var; bunlar aşağıdaki analitik olaylarla birlikte
+          gönderilir. Hepsini silmek için tarayıcında bu sitenin verilerini temizlemen yeter. Çerez kullanmıyoruz.
+        </p>
+
+        <h2>Analitik (PostHog)</h2>
+        <p>
+          Oyunu iyileştirmek için PostHog'un Avrupa Birliği'ndeki sunucularına kısa olay kayıtları gönderiyoruz:
+          oyun açıldı ya da açılamadı, ilk açılış, mesai başladı ve bitti (kazanç, teslimat sayısı, yakalanan ve
+          inanılan yalanlar), araç satın alındı, bazı ayarlar değişti (küfür filtresi, grafik kalitesi), geri bildirim
+          gönderildi. Her olayın yanında şunlar gider: ilk oynayıştan bu yana geçen gün, kaçıncı oturum, bitirilen mesai
+          sayısı, dil, cihaz türü (telefon, tablet, bilgisayar), grafik ayarı ve oyun sürümü.
+        </p>
+        <ul>
+          <li>Seni tanıyan bir kimlik yok: her sayfa açılışında rastgele bir oturum numarası üretilir, hiçbir yere kaydedilmez. Kullanıcı profili oluşturulmaz.</li>
+          <li>IP adresin PostHog'da saklanmaz (projede “IP verisini atma” ayarı açık). Konum, isim, e-posta gibi bilgiler gönderilmez.</li>
+          <li>Tarayıcında “Do Not Track” ya da “Global Privacy Control” açıksa hiçbir analitik olay gönderilmez.</li>
+          <li>Bu veriler yalnızca toplu istatistik için kullanılır; reklam ya da takip için kullanılmaz, kimseye satılmaz.</li>
+        </ul>
+
+        <h2>Geri bildirim</h2>
+        <p>
+          Oyundaki formdan yazarsan şunlar Cloudflare D1 veritabanına kaydedilir: yazdığın metin, istersen bıraktığın
+          iletişim bilgisi (e-posta, Instagram kullanıcı adı gibi), oyun sürümü, dil, cihaz türü ve sayfa. IP adresin
+          kaydedilmez. Bunları yalnızca oyunu düzeltmek ve istersen sana dönmek için kullanırız; en fazla
+          <span class="todo">[2 yıl]</span> saklarız. Silinmesini istersen bize yazman yeterli.
+        </p>
+
+        <h2>Barındırma (Cloudflare)</h2>
+        <p>
+          Oyun Cloudflare üzerinden sunuluyor. Cloudflare, sayfayı sana ulaştırmak ve saldırılara karşı korumak için IP
+          adresi gibi teknik bilgileri kısa süreliğine işler; bu konuda
+          <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare'in gizlilik politikası</a>
+          geçerlidir. Biz sunucu kayıtlarını ayrıca tutmuyoruz. Cloudflare ve PostHog yurt dışında olduğu için bu
+          veriler Türkiye dışındaki sunucularda işlenir.
+        </p>
+
+        <h2>Hakların</h2>
+        <p>
+          KVKK'nın 11. maddesi ve GDPR kapsamında verilerinin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltme,
+          silme ve itiraz etme hakkın var. Analitik veriler seni tanımadığı için tek tek sana bağlanamaz; geri
+          bildirimin için yazdığın metni ya da bıraktığın iletişim bilgisini söylemen bulmamıza yeter. Başvurun için
+          <span class="todo">[İLETİŞİM E-POSTASI]</span> adresine yaz. Sonuçtan memnun kalmazsan Kişisel Verileri Koruma
+          Kurulu'na ya da kendi ülkendeki veri koruma kurumuna şikâyet edebilirsin.
+        </p>
+
+        <h2>Değişiklikler</h2>
+        <p>Bu sayfa değişirse üstteki tarih güncellenir.</p>
+      </section>
+
+      <hr />
+
+      <section id="en" lang="en">
+        <h1>Privacy</h1>
+        <p class="muted">Last updated: 21 December 2026</p>
+        <p>
+          In short: no ads, no cookies, your data is not sold. We collect numbers that don't identify you to learn how
+          the game is played, and we keep what you write if you send us feedback. Details below.
+        </p>
+
+        <h2>Who is responsible?</h2>
+        <p>
+          Maps From Hell is made and published by <span class="todo">[OWNER'S FULL NAME]</span>, the data controller under
+          KVKK and the GDPR. Contact: <span class="todo">[CONTACT E-MAIL]</span>
+        </p>
+
+        <h2>What stays on your device</h2>
+        <p>
+          Your save (wallet, vehicles, cosmetics, rank, records) and settings (audio, language, graphics, swear filter)
+          live in your browser's local storage (localStorage) and are not sent to us. Next to them are small counters for
+          the day you first played, how many times you played and how many shifts you finished; those are sent with the
+          analytics events below. Clear this site's data in your browser to delete all of it. We use no cookies.
+        </p>
+
+        <h2>Analytics (PostHog)</h2>
+        <p>
+          To improve the game we send short event records to PostHog's servers in the European Union: the game loaded
+          or failed to load, first launch, a shift started and ended (earnings, deliveries, lies caught and believed), a
+          vehicle was bought, some settings changed (swear filter, graphics quality), feedback was sent. Each event
+          carries: days since you first played, session number, shifts finished, language, device type (phone, tablet,
+          computer), graphics setting and game version.
+        </p>
+        <ul>
+          <li>No identifier that knows you: each page load makes a random session number that is never stored. No user profiles are created.</li>
+          <li>Your IP address is not stored by PostHog (the project discards IP data). No location, name or e-mail is sent.</li>
+          <li>If your browser has “Do Not Track” or “Global Privacy Control” on, no analytics events are sent at all.</li>
+          <li>This data is used only for aggregate statistics, never for ads or tracking, and is never sold.</li>
+        </ul>
+
+        <h2>Feedback</h2>
+        <p>
+          If you write to us through the in-game form, we store in a Cloudflare D1 database: your text, the contact you
+          choose to leave (an e-mail or Instagram handle, for example), game version, language, device type and page.
+          Your IP address is not stored. We use it only to fix the game and, if you want, to reply, and keep it for at
+          most <span class="todo">[2 years]</span>. Write to us to have it deleted.
+        </p>
+
+        <h2>Hosting (Cloudflare)</h2>
+        <p>
+          The game is served through Cloudflare. To deliver the page and protect it from attacks, Cloudflare briefly
+          processes technical data such as your IP address, under
+          <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's privacy policy</a>. We keep no
+          server logs of our own. Cloudflare and PostHog process this data on servers outside Türkiye.
+        </p>
+
+        <h2>Your rights</h2>
+        <p>
+          Under Article 11 of KVKK and the GDPR you may ask whether your data is processed, get access to it, and have it
+          corrected or deleted, or object. Analytics data does not identify you, so it can't be tied back to you; for
+          feedback, telling us the text you wrote or the contact you left is enough for us to find it. Write to
+          <span class="todo">[CONTACT E-MAIL]</span>. If you are not satisfied, you can complain to the Turkish Personal
+          Data Protection Authority or the data protection authority in your country.
+        </p>
+
+        <h2>Changes</h2>
+        <p>If this page changes, the date at the top is updated.</p>
+      </section>
+    </main>
+  </body>
+</html>
