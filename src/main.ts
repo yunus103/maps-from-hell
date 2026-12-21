@@ -66,6 +66,11 @@ import { mapPlacements } from './world/tiles/tileData';
 import { createDoorFigure } from './fx/doorFigure';
 import { installS6Debug } from './debug';
 import './ui/safeDebug';
+import { initAnalytics } from './net/analytics';
+import { sessionStarted } from './game/telemetry';
+import { careerShifts } from './game/progression';
+
+initAnalytics(); // before the first await, so a boot that fails is counted too
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -1094,6 +1099,7 @@ renderer.setAnimationLoop((time) => {
   if (!booted) {
     booted = true;
     bootDone();
+    sessionStarted(performance.now(), careerShifts());
   }
   const phase = game?.shift.state.phase;
   clip.setEnabled(clipWanted && (simulate || phase === 'paused'));

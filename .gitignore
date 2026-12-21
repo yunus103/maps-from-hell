@@ -2,3 +2,4 @@ node_modules/
 dist/
 # Local secrets written by `elevenlabs onboard`
 /.env
+.wrangler/
