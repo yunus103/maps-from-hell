@@ -806,7 +806,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
         deliveredBanner(e.result);
         break;
       case 'pickedUp':
-        toast(tx(S.toast_picked), { icon: 'pickup.svg', kind: 'good', cause: 'order' });
+        toast(tx(e.ride ? S.toast_boarded : S.toast_picked), { icon: 'pickup.svg', kind: 'good', cause: 'order' });
         break;
       case 'cancelled':
         orderOver();

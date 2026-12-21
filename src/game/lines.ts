@@ -1,11 +1,11 @@
-import type { L10n, Lang, LineId, Mood, YoldasMood } from './types';
+import type { L10n, Lang, LineCtx, LineId, Mood, Variant, YoldasMood } from './types';
 import { YOLDAS_LINES } from './yoldasLines';
 import { pickIndex } from './lineBag';
-import { EXTRA_VARIANTS } from './linesExtra';
+import { EXTRA_VARIANTS, parcel } from './linesExtra';
 
 export interface Line {
   text: L10n; // variant 0
-  variants?: L10n[]; // more ways to say the same thing; lineText() picks one
+  variants?: Variant[]; // more ways to say the same thing; lineText() picks one
   mood: Mood;
   emoji: string; // Silent Mode subtitle
 }
@@ -492,7 +492,7 @@ export const LINES: Record<LineId, Line> = {
   re_late: {
     text: t('The customer has started typing a review.', 'Müşteri yorum yazmaya başladı.'),
     variants: [
-      t("You're late. I've told the customer it's traffic. It's you.", 'Geciktin. Müşteriye trafik dedim. Sensin.'),
+      parcel(t("You're late. I've told the customer it's traffic. It's you.", 'Geciktin. Müşteriye trafik dedim. Sensin.')),
       t('The estimated time has passed. So has my patience.', 'Tahmini süre geçti. Sabrım da.'),
     ],
     mood: 'passive_aggressive',
@@ -501,8 +501,8 @@ export const LINES: Record<LineId, Line> = {
   re_cancel: {
     text: t('The customer cancelled. They said, quote, "never again."', 'Müşteri iptal etti. "Bir daha asla" dedi.'),
     variants: [
-      t('Order cancelled. The customer is now cooking. Look what you did.', 'Sipariş iptal. Müşteri şimdi yemek yapıyor. Bak ne yaptın.'),
-      t('Cancelled. They ordered from a competitor. A pigeon.', 'İptal edildi. Rakipten sipariş verdiler. Bir güvercinden.'),
+      parcel(t('Order cancelled. The customer is now cooking. Look what you did.', 'Sipariş iptal. Müşteri şimdi yemek yapıyor. Bak ne yaptın.')),
+      parcel(t('Cancelled. They ordered from a competitor. A pigeon.', 'İptal edildi. Rakipten sipariş verdiler. Bir güvercinden.')),
     ],
     mood: 'sad',
     emoji: '❌😞',
@@ -516,7 +516,7 @@ export const LINES: Record<LineId, Line> = {
   re_tip: {
     text: t("You received a tip. Don't spend it all on tires.", 'Bahşiş aldın. Hepsini lastiğe harcama.'),
     variants: [
-      t('Delivered. The customer smiled. Briefly.', 'Teslim edildi. Müşteri gülümsedi. Kısa bir süre.'),
+      parcel(t('Delivered. The customer smiled. Briefly.', 'Teslim edildi. Müşteri gülümsedi. Kısa bir süre.')),
     ],
     mood: 'helpful',
     emoji: '💸',
@@ -532,13 +532,13 @@ export const LINES: Record<LineId, Line> = {
   },
   re_two_star: {
     text: t('Two stars. They want to talk to my manager. I am my manager.', 'İki yıldız. Yöneticimle görüşmek istiyorlar. Yöneticim benim.'),
-    variants: [t('Two stars. One for the food, one out of pity.', 'İki yıldız. Biri yemeğe, biri acıdıklarından.')],
+    variants: [parcel(t('Two stars. One for the food, one out of pity.', 'İki yıldız. Biri yemeğe, biri acıdıklarından.'))],
     mood: 'offended',
     emoji: '⭐⭐😠',
   },
   re_one_star: {
     text: t('One star. They wrote, "the driver was fine, the app was evil."', 'Bir yıldız. "Kurye iyiydi, uygulama kötüydü" yazmışlar.'),
-    variants: [t('One star. The review is just a photo of the box.', 'Bir yıldız. Yorum sadece kutunun fotoğrafı.')],
+    variants: [parcel(t('One star. The review is just a photo of the box.', 'Bir yıldız. Yorum sadece kutunun fotoğrafı.'))],
     mood: 'offended',
     emoji: '⭐😠',
   },
@@ -562,7 +562,7 @@ export const LINES: Record<LineId, Line> = {
   re_picked_up: {
     text: t('Order picked up. Deliver it to {name}.', 'Sipariş alındı. {name} bekliyor.'),
     variants: [
-      t('Package aboard. {name} is watching the map.', 'Paket araçta. {name} haritayı izliyor.'),
+      parcel(t('Package aboard. {name} is watching the map.', 'Paket araçta. {name} haritayı izliyor.')),
     ],
     mood: 'helpful',
     emoji: '📦✅',
@@ -664,6 +664,12 @@ export const LINES: Record<LineId, Line> = {
     emoji: '⬇️⚙️',
   },
   shift_evening: {
+    text: t('It\'s getting dark. Lights on.', 'Akşam oluyor. Farları yak.'),
+    mood: 'helpful',
+    emoji: '🌇',
+  },
+  // Said instead of shift_evening when the rating is low.
+  shift_evening_low: {
     text: t('The sun is setting. So is your rating.', 'Güneş batıyor. Puanın da.'),
     mood: 'sarcastic',
     emoji: '🌇📉',
@@ -848,7 +854,7 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🧩✨',
   },
 };
-for (const [id, extra] of Object.entries(EXTRA_VARIANTS) as [LineId, L10n[]][]) {
+for (const [id, extra] of Object.entries(EXTRA_VARIANTS) as [LineId, Variant[]][]) {
   const l = LINES[id];
   l.variants = [...(l.variants ?? []), ...extra];
 }
@@ -860,12 +866,18 @@ export const PRECISE_DIST = [12.7, 18.3, 23.6, 31.4, 37.2, 46.8, 58.1, 73.9, 137
 export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
 export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
-// Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played.
-export function lineText(id: LineId): L10n {
+const fits = (v: Variant, ctx: LineCtx | undefined) =>
+  v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride : true;
+
+// Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
+// fit the job are left out; such a narrower pool keeps a bag of its own.
+export function lineText(id: LineId, ctx?: LineCtx): L10n {
   const l = LINES[id];
   if (!l.variants?.length) return l.text;
-  const all = [l.text, ...l.variants];
-  return all[pickIndex(id, all.length)];
+  const full: Variant[] = [l.text, ...l.variants];
+  const all = full.filter((v) => fits(v, ctx));
+  const key = all.length === full.length ? id : `${id}|${ctx?.ride ? 'ride' : ctx?.handover ? 'handover' : 'parcel'}`;
+  return all[pickIndex(key, all.length)];
 }
 
 // Crash ladder within a shift: three denials, three vendor blames, three driver blames, then quiet apologies.

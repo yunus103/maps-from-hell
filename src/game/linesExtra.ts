@@ -1,11 +1,15 @@
-import type { L10n, LineId } from './types';
+import type { L10n, LineId, Variant } from './types';
 
 // Lines v3 (owner-approved Dec 20 2026): more ways to say existing lines. lines.ts appends these to each line's variants.
 // Mood ladder: Sakin is a little flirty, Sinirli swears now and then, Küplere binmiş swears for real (bleeped when the
 // Küfür filtresi setting is on, see swears.ts).
 const t = (en: string, tr: string): L10n => ({ en, tr });
+// Package or food wording: never on a passenger ride. Handing the package over: only at a package dropoff.
+export const parcel = (l: L10n): Variant => ({ ...l, only: 'parcel' });
+const handover = (l: L10n): Variant => ({ ...l, only: 'handover' });
+const ride = (l: L10n): Variant => ({ ...l, only: 'ride' });
 
-export const EXTRA_VARIANTS: Partial<Record<LineId, L10n[]>> = {
+export const EXTRA_VARIANTS: Partial<Record<LineId, Variant[]>> = {
   dir_left: [
     t('Left.', 'Sola.'),
     t('Keep left.', 'Soldan devam.'),
@@ -186,15 +190,15 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, L10n[]>> = {
   dir_arrive_left: [
     t('We\'re here, on the left. Well done.', 'Geldik, solda. Aferin sana.'),
     t('We\'re here, dear, on the left.', 'Geldik canım, solda.'),
-    t('On the left, my one and only. Go hand it over.', 'Solda, bitanem. Hadi ver paketi.'),
-    t('There, on the left, handsome. The customer\'s going to swoon.', 'İşte solda, yakışıklı. Müşteri seni görünce bayılacak.'),
+    handover(t('On the left, my one and only. Go hand it over.', 'Solda, bitanem. Hadi ver paketi.')),
+    handover(t('There, on the left, handsome. The customer\'s going to swoon.', 'İşte solda, yakışıklı. Müşteri seni görünce bayılacak.')),
     t('On the left. I\'d go anywhere with you.', 'Solda. Seninle her yere gelirim.'),
   ],
   dir_arrive_right: [
     t('We\'re here, on the right. Well done.', 'Geldik, sağda. Aferin sana.'),
     t('We\'re here, dear, on the right.', 'Geldik canım, sağda.'),
-    t('On the right, my one and only. Go hand it over.', 'Sağda, bitanem. Hadi ver paketi.'),
-    t('There, on the right, handsome. The customer\'s going to swoon.', 'İşte sağda, yakışıklı. Müşteri seni görünce bayılacak.'),
+    handover(t('On the right, my one and only. Go hand it over.', 'Sağda, bitanem. Hadi ver paketi.')),
+    handover(t('There, on the right, handsome. The customer\'s going to swoon.', 'İşte sağda, yakışıklı. Müşteri seni görünce bayılacak.')),
     t('On the right. I\'d go anywhere with you.', 'Sağda. Seninle her yere gelirim.'),
   ],
   md_arrive_left_1: [
@@ -220,14 +224,14 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, L10n[]>> = {
     t('On the right, idiot, you\'re about to miss it!', 'Sağda lan mal, geçtin geçeceksin!'),
   ],
   md_arrive_left_3: [
-    t('We\'re here, prick, on the left! Get out and hand it over!', 'Geldik yavşak, solda! İn de ver şunu!'),
+    handover(t('We\'re here, prick, on the left! Get out and hand it over!', 'Geldik yavşak, solda! İn de ver şunu!')),
     t('On the left, for fuck\'s sake, we\'re here, stop!', 'Solda, amına koyayım, geldik dur!'),
-    t('We\'re here, man, get the fuck out!', 'Geldik lan, siktir in arabadan!'),
+    parcel(t('We\'re here, man, get the fuck out!', 'Geldik lan, siktir in arabadan!')),
   ],
   md_arrive_right_3: [
-    t('We\'re here, prick, on the right! Get out and hand it over!', 'Geldik yavşak, sağda! İn de ver şunu!'),
+    handover(t('We\'re here, prick, on the right! Get out and hand it over!', 'Geldik yavşak, sağda! İn de ver şunu!')),
     t('On the right, for fuck\'s sake, we\'re here, stop!', 'Sağda, amına koyayım, geldik dur!'),
-    t('We\'re here, man, get the fuck out!', 'Geldik lan, siktir in arabadan!'),
+    parcel(t('We\'re here, man, get the fuck out!', 'Geldik lan, siktir in arabadan!')),
   ],
   ins_left: [
     t('I\'m only telling you this. Left.', 'Bunu sadece sana söylüyorum. Sola.'),
@@ -507,33 +511,38 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, L10n[]>> = {
     t('Dead end. Reverse, come on.', 'Çıkmaz. Geri vites, hadi.'),
   ],
   re_picked_up: [
-    t('Package aboard. Let\'s go, handsome.', 'Paket araçta. Hadi yola, yakışıklı.'),
-    t('Got it. Now the delivery.', 'Aldık. Şimdi teslimata.'),
-    t('We\'ve got the package. Drive slowly, dear.', 'Paket bizde. Yavaş sür, canım.'),
+    parcel(t('Package aboard. Let\'s go, handsome.', 'Paket araçta. Hadi yola, yakışıklı.')),
+    parcel(t('Got it. Now the delivery.', 'Aldık. Şimdi teslimata.')),
+    parcel(t('We\'ve got the package. Drive slowly, dear.', 'Paket bizde. Yavaş sür, canım.')),
     t('Done, you\'ve got it. Off we go.', 'Tamamdır, aldın. Yola çıkıyoruz.'),
-    t('Package loaded. I\'d go anywhere with you.', 'Paket yüklendi. Seninle her yere.'),
+    parcel(t('Package loaded. I\'d go anywhere with you.', 'Paket yüklendi. Seninle her yere.')),
+    ride(t('Passenger on board. Make them buckle up, handsome.', 'Yolcu bindi. Kemerini taktır, yakışıklı.')),
+    ride(t('Customer\'s in the car. Drive properly, don\'t embarrass us.', 'Müşteri arabada. Düzgün sür de rezil olmayalım.')),
+    ride(t('They\'re in. Smile, a tip shows on your face.', 'Bindi. Gülümse, bahşiş yüzünden okunur.')),
+    ride(t('Passenger\'s with us. Turn the AC on, show some class.', 'Yolcu bizde. Klimayı aç, kalite görsün.')),
+    ride(t('Customer in the back. No swearing', 'Arkada müşteri var. Küfür yok')),
   ],
   re_late: [
-    t('The customer called again. I didn\'t answer.', 'Müşteri yine aradı. Açmadım.'),
+    parcel(t('The customer called again. I didn\'t answer.', 'Müşteri yine aradı. Açmadım.')),
     t('We\'re late. I\'ve already read the review.', 'Geç kaldık. Yorumu şimdiden okudum.'),
     t('Time is ticking, just so you know.', 'Saat ilerliyor, bilgin olsun.'),
-    t('The customer is at the window. Waiting for us.', 'Müşteri pencereden bakıyor. Bizi bekliyor.'),
+    parcel(t('The customer is at the window. Waiting for us.', 'Müşteri pencereden bakıyor. Bizi bekliyor.')),
   ],
   re_cancel: [
-    t('Cancelled. I heard they gave the food to the neighbour.', 'İptal. Yemeği komşuya vermişler, duydum.'),
+    parcel(t('Cancelled. I heard they gave the food to the neighbour.', 'İptal. Yemeği komşuya vermişler, duydum.')),
     t('Order cancelled. The money too.', 'Sipariş iptal. Para da gitti.'),
     t('The customer gave up. I\'m about to give up too.', 'Müşteri vazgeçti. Ben de vazgeçmek üzereyim.'),
   ],
   re_tip: [
-    t('Delivered. Nice work.', 'Teslim edildi. Eline sağlık.'),
-    t('Done. Another package down.', 'Tamamdır. Bir paket daha bitti.'),
+    parcel(t('Delivered. Nice work.', 'Teslim edildi. Eline sağlık.')),
+    parcel(t('Done. Another package down.', 'Tamamdır. Bir paket daha bitti.')),
     t('The customer\'s happy. So am I.', 'Müşteri memnun. Ben de.'),
-    t('Delivered. A tip too, pocket it.', 'Teslim. Bahşiş de geldi, cebe at.'),
-    t('Delivered. You\'re on fire today.', 'Teslim. Bugün çok iyisin.'),
+    parcel(t('Delivered. A tip too, pocket it.', 'Teslim. Bahşiş de geldi, cebe at.')),
+    parcel(t('Delivered. You\'re on fire today.', 'Teslim. Bugün çok iyisin.')),
     t('Done, handsome, on to the next.', 'Tamamdır yakışıklı, sıradakine.'),
     t('The customer loved you. I get it.', 'Müşteri sana bayıldı. Anlarım.'),
-    t('Well done, my one and only, delivered.', 'Aferin bitanem, teslim.'),
-    t('You delivered it, and I felt proud.', 'Teslim ettin, ben de gururlandım.'),
+    parcel(t('Well done, my one and only, delivered.', 'Aferin bitanem, teslim.')),
+    parcel(t('You delivered it, and I felt proud.', 'Teslim ettin, ben de gururlandım.')),
   ],
   re_five_star: [
     t('Five stars! Suits us.', 'Beş yıldız! Yakıştı bize.'),
@@ -609,7 +618,6 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, L10n[]>> = {
     t('List is ready. Which one?', 'Liste hazır. Hangisi?'),
   ],
   shift_evening: [
-    t('It\'s getting dark. Lights on.', 'Akşam oluyor. Farları yak.'),
     t('It\'s getting dark. Be careful, I\'m watching you.', 'Hava kararıyor. Dikkat et, gözüm üstünde.'),
     t('Evening traffic has started. Patience.', 'Akşam trafiği başladı. Sabır.'),
   ],
