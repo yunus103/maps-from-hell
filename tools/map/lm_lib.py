@@ -75,8 +75,8 @@ def materials():
             x0, y0, _, _ = slot_rect(s)
             px[ATLAS - y0 - SLOT:ATLAS - y0, x0:x0 + SLOT] = a
             bpy.data.images.remove(src)
+    im.colorspace_settings.name = "sRGB"  # before the pixels: setting it regenerates a generated image (black)
     im.pixels[:] = px.ravel()
-    im.colorspace_settings.name = "sRGB"
     im.pack()  # a generated image is not saved with the .blend otherwise: renders that append the build need it
     m = bpy.data.materials.new("M_lm")
     m.use_nodes = True

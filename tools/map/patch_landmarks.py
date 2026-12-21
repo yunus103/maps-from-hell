@@ -19,7 +19,11 @@ time. Per group (assets/raw/map/landmarks/<group>/<group>.blend + patch.json, se
             shipped files stops the run.
   layout    kit buildings with their centre inside bld_clear lose every placement (tile json, city_layout.json) and
             their far stand-in; loose placements inside bld_clear go too. A building holding a pickup/door anchor's
-            door is never removed (the run stops).
+            door is never removed (the run stops). dress_clear [{poly, kinds}] drops loose placements whose module
+            name starts with one of kinds (e.g. a kit railing standing in a rebuilt balustrade).
+  faces     face_clear [{object, poly, vertical}] drops faces of a shipped CITY mesh with their centre inside poly
+            (only near-vertical ones with vertical: true); only the tiles whose pieces change are rewritten. Meshes
+            a later pass rebuilt (SHIPPED) are rebuilt the same way first; the baseline triangle check guards both.
   far       city_ground (base.glb, city.glb) loses its far-piece faces above the ground inside far_clear; LM_FAR
             objects are merged into it.
   anchors   patch.anchors (signature anchors for new places) are added to the tile of their position.
@@ -325,15 +329,26 @@ def drop_components(ob, test):
 
 
 def drop_faces(ob, test):
+    """Deletes the faces of ob for which test(world centre, world normal) holds. Returns faces removed."""
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     mw = ob.matrix_world
-    dead = [f for f in bm.faces if test(tuple(mw @ f.calc_center_median()))]
+    nm = mw.to_3x3()
+    dead = [f for f in bm.faces if test(tuple(mw @ f.calc_center_median()), (nm @ f.normal).normalized())]
     n = len(dead)
     bmesh.ops.delete(bm, geom=dead, context='FACES')
     bm.to_mesh(ob.data)
     bm.free()
     return n
+
+
+def shipped(name):
+    """The CITY mesh as the shipped tiles hold it: polish_blocks rebuilt some of the dressed scene's meshes."""
+    if name == 'city_courtyards':
+        sys.path.insert(0, str(ROOT / 'assets/raw/map/kit'))
+        from courtyard_gardens import courtyard_gardens
+        return courtyard_gardens()
+    return bpy.data.objects[name]
 
 
 def cut_counts(ob):
@@ -427,6 +442,7 @@ def main(groups, source, dest):
     scratch = bpy.data.collections.new('_scratch')
     sc.collection.children.link(scratch)
     vis, col, far, replace, col_clear, bld_clear, far_clear, new_anchors = [], [], [], set(), [], [], [], []
+    dress_clear, face_clear = [], []
     cover = Coverage()
     for g in groups:
         objs, patch = load_group(g)
@@ -442,6 +458,9 @@ def main(groups, source, dest):
         bld_clear += [list(map(tuple, p)) for p in patch.get('bld_clear', [])]
         far_clear += [list(map(tuple, p)) for p in patch.get('far_clear', [])]
         new_anchors += patch.get('anchors', [])
+        dress_clear += [(list(map(tuple, e['poly'])), tuple(e['kinds'])) for e in patch.get('dress_clear', [])]
+        face_clear += [(e['object'], list(map(tuple, e['poly'])), e.get('vertical', False))
+                       for e in patch.get('face_clear', [])]
         print(f'group {g}: {len(objs.get("LM_VIS", []))} vis, {len(objs.get("LM_COL", []))} col, '
               f'{len(objs.get("LM_FAR", []))} far, replaces {patch.get("replace", [])}')
     canon_materials(vis + far)
@@ -472,8 +491,16 @@ def main(groups, source, dest):
             if a['type'] in ('pickup', 'door') and 'door' in a:
                 doors.append((a['id'], (a['door'][0], -a['door'][2])))
     gone_b = {b for b, rec in enumerate(far_json['buildings']) if in_any((rec['c'][0], -rec['c'][1]), bld_clear)}
+
+    def loose_gone(pl, modules):
+        if 'b' in pl:
+            return False
+        pt = (pl['p'][0], -pl['p'][2])
+        return in_any(pt, bld_clear) or any(modules[pl['m']].startswith(kinds) and inside(pt, poly)
+                                            for poly, kinds in dress_clear)
+
     removed = 0
-    if bld_clear:
+    if bld_clear or dress_clear:
         boxes = {}
         for t in manifest['tiles']:
             for pl in tj(t['key'])['placements']:
@@ -486,8 +513,7 @@ def main(groups, source, dest):
                 assert not (x0 - 1 <= x <= x1 + 1 and y0 - 1 <= y <= y1 + 1), f'building {b} holds the door of {aid}'
         for t in manifest['tiles']:
             d = tj(t['key'])
-            keep = [pl for pl in d['placements'] if pl.get('b') not in gone_b and
-                    not ('b' not in pl and in_any((pl['p'][0], -pl['p'][2]), bld_clear))]
+            keep = [pl for pl in d['placements'] if pl.get('b') not in gone_b and not loose_gone(pl, manifest['modules'])]
             removed += len(d['placements']) - len(keep)
             if len(keep) != len(d['placements']):
                 d['placements'] = keep
@@ -497,8 +523,8 @@ def main(groups, source, dest):
         far_json['fillers'] = [f for f in far_json['fillers'] if not in_any((f['p'][0], -f['p'][2]), bld_clear)]
         lay_path = dest / 'city_layout.json'
         lay = json.loads(lay_path.read_text())
-        keep_idx = [i for i, inst in enumerate(lay['instances']) if inst.get('b') not in gone_b and
-                    not ('b' not in inst and in_any((inst['p'][0], -inst['p'][2]), bld_clear))]
+        keep_idx = [i for i, inst in enumerate(lay['instances'])
+                    if inst.get('b') not in gone_b and not loose_gone(inst, lay['modules'])]
         imap = {o: k for k, o in enumerate(keep_idx)}
         lay['instances'] = [lay['instances'][i] for i in keep_idx]
         for b, rec in enumerate(lay.get('buildings', [])):
@@ -589,7 +615,7 @@ def main(groups, source, dest):
         ground.data.calc_loop_triangles()
         have = tri_counts(base_doc).get('city_ground')
         assert len(ground.data.loop_triangles) == have, f'city_ground differs from base.glb ({have} tris)'
-        n = drop_faces(ground, lambda c: c[2] > 0.5 and in_any(c[:2], far_clear))
+        n = drop_faces(ground, lambda c, _: c[2] > 0.5 and in_any(c[:2], far_clear))
         print(f'far: city_ground -{n} faces, +{len(far)} far pieces')
         for f in far:
             c = f.copy()
@@ -618,14 +644,39 @@ def main(groups, source, dest):
         write_glb(dest / 'city.glb', cdoc, cviews)
         scratch.objects.unlink(ground)
 
+    # ---- shipped CITY meshes losing faces (face_clear), checked against the baseline tiles first
+    face_objs, face_changed = [], {}
+    if face_clear:
+        have = {}
+        for t in manifest['tiles']:
+            if t['hasGlb']:
+                for name, n in tri_counts(read_glb(tiles / f'{t["key"]}.glb')[0]).items():
+                    have.setdefault(name, {})[t['key']] = n
+        for name in sorted({e[0] for e in face_clear}):
+            ob = shipped(name)
+            want = cut_counts(ob)
+            assert want == have.get(name, {}), f'{name}: rebuilt mesh differs from the baseline tiles'
+            rules = [(poly, vert) for o, poly, vert in face_clear if o == name]
+            n = drop_faces(ob, lambda c, nrm: any(inside(c[:2], poly) and (not vert or abs(nrm.z) < 0.3)
+                                                  for poly, vert in rules))
+            after = cut_counts(ob)
+            face_changed[name] = {k for k in set(want) | set(after) if want.get(k) != after.get(k)}
+            face_objs.append(ob)
+            print(f'faces: {name} -{n} faces in tiles {sorted(face_changed[name])}')
+
     # ---- visual geometry
-    if vis or replace:
+    if vis or replace or face_objs:
         hidden = isolate(scratch)
-        cut_map, made = pieces(vis, scratch, 'vis') if vis else ({}, [])
+        cut_map, made = pieces(vis + face_objs, scratch, 'vis') if vis or face_objs else ({}, [])
+        # an edited shipped mesh keeps its untouched tiles byte-identical
+        for key in list(cut_map):
+            cut_map[key] = {r: n for r, n in cut_map[key].items() if n not in face_changed or key in face_changed[n]}
+            if not cut_map[key]:
+                del cut_map[key]
         if made:
             export(Path(TMP) / 'vis_parts.glb', made, True, 16)
             src, src_views = read_glb(Path(TMP) / 'vis_parts.glb')
-            city = whole_copies(vis, scratch)
+            city = whole_copies(vis + face_objs, scratch)
             export(Path(TMP) / 'vis_city.glb', [bpy.data.objects[r] for r in city], True, 16)
             csrc, csrc_views = read_glb(Path(TMP) / 'vis_city.glb')
         for lc in hidden:
@@ -633,16 +684,17 @@ def main(groups, source, dest):
         drop = replace | new_vis
         for t in list(manifest['tiles']):
             key = t['key']
+            drop_k = drop | {n for n, ks in face_changed.items() if key in ks}
             if not t['hasGlb'] and key not in cut_map:
                 continue
             path = tiles / f'{key}.glb'
             if t['hasGlb']:
                 doc, views = read_glb(path)
-                if not (drop & set(node_names(doc))) and key not in cut_map:
+                if not (drop_k & set(node_names(doc))) and key not in cut_map:
                     continue
             else:
                 doc, views = empty_doc(src), []
-            prune(doc, views, drop)
+            prune(doc, views, drop_k)
             if key in cut_map:
                 add_nodes(doc, views, src, src_views, cut_map[key])
             write_glb(path, doc, views)
@@ -654,7 +706,7 @@ def main(groups, source, dest):
         for key in cut_map:
             assert key in by_key, f'new geometry in tile {key} outside the manifest'
         doc, views = read_glb(dest / 'city.glb')
-        prune(doc, views, drop)
+        prune(doc, views, drop | set(face_changed))
         if made:
             add_nodes(doc, views, csrc, csrc_views, city)
         write_glb(dest / 'city.glb', doc, views)
