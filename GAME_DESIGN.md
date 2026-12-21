@@ -61,6 +61,7 @@
 | D49 | **Analytics:** PostHog (EU), cookieless with no consent banner, so the first screen is the game. Returning players are measured from the save data (shifts played, days since first play), not from a personal id | ✅ Decided (Dec 17 2026), waiting for the project key |
 | D50 | **Pre-demo order:** district and garage first, then the intro cinematic, then the YOLDAŞ line rewrite (owner rewrites the list: more absurd, funnier, ruder), then release prep and a mobile perf pass. **After the demo:** small absurd random events, story. **Not needed now:** a traffic jam system, fast travel (the map is not big enough). **Dropped:** fishing pier railings, moto courier behaviour | ✅ Decided (Dec 17 2026) |
 | D51 | **Hosting:** the web build is served by Cloudflare Workers Static Assets (free plan: static requests and transfer cost nothing), built from `main` on push. Vercel Hobby is retired: it was hitting its request limits in testing, pauses the site when they are exceeded, and forbids commercial use. The owner buys a domain for it. `npm run build` packs voice clips (3 packs by tier) and tile JSON, and cache rules live in `public/_headers` | ✅ Decided (Dec 20 2026) |
+| D52 | **Shift pace after the Dec 20 playtest:** a shift is **10 minutes** (13 → 9 on Dec 20 felt too short, 10 on Dec 21) with ~5 deliveries. Orders are a little longer, never forced: short cards drop off 500–950 m away and pickups come from the nearer half of the shops, so a delivery has more junctions for lies (lie chance per delivery back up to 35 % → 60 % over the shift). Vehicle prices +15 %; the first vehicle stays ~2 shifts away. YOLDAŞ can reach Küplere binmiş in two deliberately defiant deliveries (heat cap per delivery 55, slower cooling) | ✅ Decided (Dec 21 2026) |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -219,6 +220,8 @@ Drift must be fun even for a player who ignores every order. "Toy first."
 ## 4. Session Structure: Mesai (Shift)
 
 A shift is a roguelite run of **5–10 minutes**, sized for a browser session.
+
+> **Dec 21 2026:** 10-minute shifts with ~5 slightly longer deliveries (D52).
 
 > **Dec 11 2026:** leaning toward longer, fuller shifts, roughly **12–15 minutes with 5–6 deliveries**, so each delivery has room for 1–2 lies and a twist. Tuned by playing. A shift is based in the start city the player picks; an intercity order can move it to another city, and it ends wherever it ends.
 

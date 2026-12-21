@@ -20,7 +20,7 @@ import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 
-const SHIFT_SECONDS = 540;
+const SHIFT_SECONDS = 600;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
 const START_HOUR = 9;
 const SHIFT_HOURS = 10;

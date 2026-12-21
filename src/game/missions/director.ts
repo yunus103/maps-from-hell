@@ -12,7 +12,7 @@ import * as stories from './stories';
 import { readText } from '../../storage';
 import { jobLines, jobMods, jobRule, jobWaypoints, lockedCard, vehicleJobOffer, type Waypoint } from './vehicleJobs';
 
-// Twists: about one per (9-minute) shift.
+// Twists: about one per (10-minute) shift.
 const TWIST_CHANCE = 0.3;
 const TWIST_MAX = 1;
 const TWIST_FORCE_AFTER = 3; // orders started without a twist before one is forced
