@@ -1,9 +1,23 @@
-// Cloudflare Workers Static Assets: the Vite build (npm run build) served as-is, no Worker script.
-// Cache rules live in public/_headers (copied to dist/_headers).
+// Cloudflare Workers Static Assets: the Vite build (npm run build) served as-is. The Worker script (worker/index.ts)
+// runs only for /api/*; every other request is a plain static asset. Cache rules live in public/_headers.
 {
   "name": "maps-from-hell",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-19",
   "assets": {
-    "directory": "./dist"
-  }
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Feedback storage. Schema: worker/migrations (apply with `npx wrangler d1 migrations apply maps-from-hell-feedback --remote`).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maps-from-hell-feedback",
+      "database_id": "512e7d46-f4da-4a7e-9bf4-ae39b1b41bcb",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  // Feedback: at most 5 posts a minute per sender (in-memory counter at the Cloudflare location, nothing stored).
+  "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }]
 }

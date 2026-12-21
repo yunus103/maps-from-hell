@@ -13,12 +13,13 @@ import { LINES, resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
-import { bank, spend } from './economy';
+import { activeVehicleId, bank, spend } from './economy';
 import { cityById, type CityId } from './cities';
 import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
+import { shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
@@ -434,6 +435,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       writeJSON(DAILY_KEY, { day: state.daily, summary });
     }
     state.summary = summary;
+    shiftEnded({
+      reason, daily: state.daily !== null, unranked: state.unranked, earnings: total, deliveries: state.deliveries,
+      liesCaught: liesDodged, liesFollowed, rating: state.rating,
+    });
     state.pendingEnd = null;
     resumeAfterContinue = null;
     clearOrder();
@@ -554,6 +559,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (door) emit({ type: 'door', moment: door });
     voice.say('ftue_hired');
     writeText(FTUE_KEY, '1');
+    tutorialDone();
     if (ftuePaid) bank(FTUE_PAY);
     hold(FTUE_RESULT_HOLD, toTitle);
   }
@@ -744,6 +750,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     layoutInFlight = true;
     placeCar(graph.spawn);
     voice.say('shift_start'); // also announces the board, so it plays while the board is open
+    shiftStarted(
+      { daily: daily !== null, city: state.city, vehicle: activeVehicleId() },
+      () => ({ deliveries: state.deliveries, earnings: Math.round(state.money) }),
+    );
     // The board is built in update() once main has applied the new layout.
     state.offers = [];
     boardPending = true;
@@ -760,6 +770,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function toTitle() {
+    shiftLeft(); // no-op unless a shift is still running (quit from the pause menu)
     clearOrder();
     clearHold();
     state.pausedFrom = null;
