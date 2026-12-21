@@ -53,8 +53,17 @@
   -webkit-user-select: none;
 }
 :root { --app-x: 0px; --app-y: 0px; --app-w: 100vw; --app-h: 100vh; --app-h: 100dvh; } /* until viewport.ts has measured */
-/* a mouse screen floors at 12 px (a 1366×768 laptop would get 11.5 px) */
-@media (pointer: fine) { #ui { font-size: clamp(12px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px); } }
+/* a mouse screen or a tablet on its side floors at 12 px (a 1366×768 laptop got 11.5 px, an iPad in Safari 11.3) */
+@media (pointer: fine), (min-width: 1000px) and (min-height: 700px) {
+  #ui { font-size: clamp(12px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px); }
+  /* and the sentences sized below 1em keep 12 px (phones keep the 11 px floor: their slip needs the room) */
+  #ui .slip-row:not(.total, .muted) { font-size: max(12px, 0.98em); }
+  #ui .slip-row.muted, #ui .upd-chip, #ui .dial-name, #ui .rank-left { font-size: max(12px, 0.9em); }
+  #ui .board-tag, #ui .rank-coll { font-size: max(12px, 0.85em); }
+  #ui .slip-foot { font-size: max(12px, 0.75em); }
+  #ui .gar-sub { font-size: max(12px, 0.92em); }
+  #ui .target-name.long { font-size: max(12px, 0.85em); }
+}
 /* upright: width-led (1.1% left an upright tablet on the 10 px floor; 820 wide → 16.4 px now); phones still land on it.
    A class from viewport.ts, not a container query: a container can't query itself. */
 html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--app-w) * 0.02), 24px); }
@@ -472,7 +481,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 /* the L shortcut: a faint hint, not a third language button */
 .lang .kbd-ghost { min-width: 0; padding: 0 0.2em; border: none; opacity: 0.6; }
 
-.controls { margin: 0; color: var(--cream); opacity: 0.75; font-size: max(11px, 0.95em); text-align: center; }
+.controls { margin: 0; color: var(--cream); opacity: 0.75; font-size: max(12px, 0.95em); text-align: center; }
 .scr-home .controls { text-align: left; } /* under the left-aligned menu column */
 
 .scr-head {
@@ -710,7 +719,15 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .upd-front { container-type: inline-size; } /* label text scales with the card */
 /* a card drawn this small (upright phones list them beside their names) can't print a readable banner: the name
    and family are right next to it */
-@container (max-width: 120px) { .upd-fb-title, .upd-fb-brand { visibility: hidden; } }
+@container (max-width: 120px) {
+  .upd-fb-title, .upd-fb-brand { display: none; }
+  /* without the banner the icon centres in the panel: the sunburst and its disc follow it */
+  .upd-fb-panel {
+    background:
+      radial-gradient(circle at 50% 50%, var(--paper) 0 24%, transparent 24.5%),
+      repeating-conic-gradient(from 0deg at 50% 50%, var(--acc) 0 9deg, color-mix(in srgb, var(--acc) 72%, var(--paper)) 9deg 18deg);
+  }
+}
 .upd-info { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
 .upd-name { font-size: 1.3em; font-weight: 900; }
 .upd-desc { font-size: max(12px, 1em); opacity: 0.85; line-height: 1.3; }
@@ -1245,6 +1262,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
 /* upright tablets: a wider title column, so the menu doesn't float as a phone strip in the middle */
 @container app (orientation: portrait) and (min-width: 700px) {
   .ticket-pay .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.35em; } /* three narrow tickets: fare and tip apart */
+  .stop-name { white-space: normal; } /* room to wrap a long place name instead of cutting it */
   .title-col { width: min(36em, 100%); }
   .title-logo { width: min(32em, 100%); }
 }

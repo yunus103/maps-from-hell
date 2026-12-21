@@ -20,7 +20,7 @@ html.is-touch .cg-tab, html.is-touch .cg-close { min-height: 44px; }
 .scr-pause:has(.dlg) .pause-panel { visibility: hidden; }
 /* the card guide held upright: full height, its tabs on their own row */
 @container app (orientation: portrait) {
-  .cg:not(.dlg) > .cg-shell { height: 100%; }
+  .cg:not(.dlg) > .cg-shell:not(.dlg-shell) { height: 100%; } /* :not() outranks cards.css's 52em cap */
   .cg .cg-tabs { order: 3; flex: 1 1 100%; }
   .cg .cg-tab { flex: 1; justify-content: center; }
 }
