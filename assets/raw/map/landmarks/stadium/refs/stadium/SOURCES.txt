@@ -1,0 +1,26 @@
+Tüpraş Stadyumu (Beşiktaş JK) references. Wikimedia Commons file pages; licence as stated on the page (checked Dec 2026).
+Used as modelling references only (shapes, colours, signage layout); no photo pixels go into the game.
+
+01_long_side_sign_street.jpg          https://commons.wikimedia.org/wiki/File:Vodafone_Park-.jpg                                   CC BY-SA 4.0
+02_main_entrance_tower_stair_street.jpg  https://commons.wikimedia.org/wiki/File:Istanbul_Aug_2023_16_57_01_978000.jpeg          CC BY-SA 4.0
+03_besiktas_jk_letters_tower.jpg      https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_JK_Stadyum_IMG_0646.jpg            CC BY-SA 4.0
+04_entrance_tower_letters_booth.jpg   https://commons.wikimedia.org/wiki/File:Vodafone_Park%2C_Istanbul_%28from_outside%29.jpg      CC0 (public domain)
+05_aerial_roof_colonnade.jpg          https://commons.wikimedia.org/wiki/File:Vodafone_Park.jpg                                     CC BY-SA 4.0
+06_aerial_roof_top.png                https://commons.wikimedia.org/wiki/File:BJK_%C4%B0n%C3%B6n%C3%BC_Spor_Kompleksi_Vodafone_Park_%E2%80%93_D%C4%B1%C5%9F_manzara.png   CC BY 3.0
+07_colonnade_close_night.jpg          https://commons.wikimedia.org/wiki/File:Istanbul%2C_Turkey_%28November_2023%29_-_761.jpg     CC BY-SA 4.0
+08_gazhane_street_side.jpg            https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Gazhane_Street_in_May_2025.jpg       CC BY-SA 4.0
+09_interior_stands_lettering.jpg      https://commons.wikimedia.org/wiki/File:T%C3%BCpra%C5%9F_Stadyumu_20231011_3.jpg             CC BY 2.0
+10_club_store_interior.jpg            https://commons.wikimedia.org/wiki/File:Vodafone_Park_Merkez_Ma%C4%9Faza2.jpg                 CC BY-SA 4.0
+11_aerial_dusk.jpg                    https://commons.wikimedia.org/wiki/File:20220606-L1000240.jpg                                 CC BY-SA 4.0
+12_flags_long_side.jpg                https://commons.wikimedia.org/wiki/File:Vodafone_Arena.jpg                                    CC BY-SA 4.0
+13_entrance_night.jpg                 https://commons.wikimedia.org/wiki/File:Vodafone_Park_gece.jpg                                CC BY-SA 4.0
+
+Logos (source of the atlas crest and the Tüpraş drop mark):
+logo_bjk_crest_original.png           https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_logo.png                           Public domain (simple geometry); club trademark
+logo_bjk_crest_3stars.svg             https://commons.wikimedia.org/wiki/File:BesiktasJK-Logo.svg                                   Public domain (simple geometry); club trademark
+logo_tupras_stadyumu.png              https://commons.wikimedia.org/wiki/File:BJK_T%C3%BCpra%C5%9F_Stadyumu_logo.png                Public domain (simple geometry); trademark
+  -> atlas/crest.png is redrawn from logo_bjk_crest_original.png; the red drop in atlas/slot1.png is cut from
+     logo_tupras_stadyumu.png. Both are trademarks: their use in the game is the owner's call (the logo files are
+     free of copyright, not of trademark rights).
+
+Owner photos (not copied here): assets/raw/map/besiktas/refs/stadium_owner/2.png, 3.png, 4.webp, 5.webp

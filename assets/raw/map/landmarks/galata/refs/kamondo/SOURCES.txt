@@ -1,0 +1,26 @@
+Kamondo Merdivenleri reference photos (Wikimedia Commons). Thumbnails at <= 1600 px wide, used as modelling reference only.
+
+01_camondo_stairs_front.jpg
+  https://commons.wikimedia.org/wiki/File:Camondo_Stairs.jpg
+  licence: CC BY-SA 4.0; author: Yair Haklai
+02_kamondo_front_2013.jpg
+  https://commons.wikimedia.org/wiki/File:%C4%B0stanbul_-_Kamondo_Merdivenleri_-_Mart_2013.JPG
+  licence: CC BY-SA 3.0; author: VikiPicture
+03_kamondo_historic.jpg
+  https://commons.wikimedia.org/wiki/File:Istanbul-_(Kamondo)_Treppe_in_Galata_-_LABW_-_Staatsarchiv_Freiburg_W_134_Nr._012564.jpg
+  licence: CC BY 4.0; author: Willy Pragher
+04_camondo_stairs_oblique.jpg
+  https://commons.wikimedia.org/wiki/File:Camondo-stairs-in-Istanbul.jpg
+  licence: CC BY-SA 3.0; author: Edal Anton Lefterov
+05_kamondo_2014.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_-_2014.10.24_(1).JPG
+  licence: CC BY-SA 4.0; author: Derzsi Elekes Andor
+06_kamondo_2026.jpg
+  https://commons.wikimedia.org/wiki/File:Kamondo_Merdivenleri_2026-05-07_14.56.43_1793019095.JPG
+  licence: CC BY-SA 4.0; author: Canercangul
+07_kamondo_2023.jpg
+  https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(November_2023)_-_602.jpg
+  licence: CC BY-SA 4.0; author: Another Believer
+08_kamondo_merdiveni2.jpg
+  https://commons.wikimedia.org/wiki/File:KamondoMerdiveni2.jpg
+  licence: Public domain; author: User:Danbury

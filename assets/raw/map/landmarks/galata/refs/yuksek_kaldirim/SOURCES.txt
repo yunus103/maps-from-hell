@@ -1,0 +1,20 @@
+Yüksek Kaldırım reference photos (Wikimedia Commons). Thumbnails at <= 1600 px wide, used as modelling reference only.
+
+01_yuksek_kaldirim_up.jpg
+  https://commons.wikimedia.org/wiki/File:Y%C3%BCksek_Kald%C4%B1r%C4%B1m_Caddesi.jpg
+  licence: CC BY-SA 4.0; author: Yair Haklai
+02_music_shop_front.jpg
+  https://commons.wikimedia.org/wiki/File:Istanbul_photos_by_J.Lubbock_2015_595.jpg
+  licence: CC BY-SA 4.0; author: Jwslubbock
+03_high_street_then_now.jpg
+  https://commons.wikimedia.org/wiki/File:Y%C3%BCksek_Kald%C4%B1r%C4%B1m,_High_Street,_Karak%C3%B6y,_%C4%B0stanbul_(14057301717).jpg
+  licence: No restrictions; author: SALTOnline
+04_sebah_joaillier_1890s.jpg
+  https://commons.wikimedia.org/wiki/File:Y%C3%BCksek_Kald%C4%B1r%C4%B1m,_by_S%C3%A9bah_%26_Joaillier,_c._1889-1900,_from_the_Digital_Commonwealth_-_commonwealth_f7625z57m.jpg
+  licence: Public domain; author: Sébah &amp; Joaillier
+05_escalier_1913.jpg
+  https://commons.wikimedia.org/wiki/File:L%27escalier_de_Yuksek_Caldirim_-_Barth_Hermann_-_1913.jpg
+  licence: Public domain; author: Hermann Barth
+06_street_synagogue.jpg
+  https://commons.wikimedia.org/wiki/File:Y%C3%BCksekkald%C4%B1r%C4%B1m_Ashkenazi_Synagogue.jpg
+  licence: CC BY-SA 4.0; author: Selinunlu

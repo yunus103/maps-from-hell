@@ -1,0 +1,12 @@
+# Barbaros Hayreddin Paşa Anıtı (1944, Zühtü Müridoğlu / Ali Hadi Bara; ship-prow pedestal, 3 bronze figures, stone 'sail' stele) + the türbe (Mimar Sinan, 1541).
+# file	source page	licence	author	note
+01_monument_full.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_Monument_in_Istanbul,_Be%C5%9Fikta%C5%9F.jpg	CC BY-SA 4.0	Jelican9	figures + flag against the stele, side
+02_square_nov2024.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_Square_in_November_2024.jpg	CC BY-SA 4.0	Kurmanbek	the square, steps, flag, night
+03_monument_portrait.jpg	https://commons.wikimedia.org/wiki/File:BarbarosHayreddinMonumentBe%C5%9Fikta%C5%9F.JPG	CC BY-SA 4.0	CeeGee	KEY: prow pedestal, stele, steps, flagpole
+04_wlm2025_a.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_An%C4%B1t%C4%B1_2025-10-12_09-25-55.jpg	CC BY-SA 4.0	Özgür Arda BAYRAM	relief panel (Preveza)
+05_wlm2025_b.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_An%C4%B1t%C4%B1_2025-10-12_09-26-19.jpg	CC BY-SA 4.0	Özgür Arda BAYRAM	relief panel (audience with the sultan)
+06_monument_2022_a.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_Monument_20220506_093336.jpg	CC BY-SA 4.0	Jelican9	from the square, flags both sides
+07_monument_2022_b.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_Monument_20220506_093730.jpg	CC BY-SA 4.0	Jelican9	figures close
+08_monument_pd.jpg	https://commons.wikimedia.org/wiki/File:Barboros_Hayrettin_Pa%C5%9Fa.JPG	Public domain	Kullanıcı:Selçuk Bağrışen	KEY: front, the three figures, prow, steps
+09_turbe_2014.jpg	https://commons.wikimedia.org/wiki/File:Barbarossa%27s_tomb_in_2014_8729.jpg	CC BY-SA 4.0	Dosseman	türbe porch
+10_turbe_5155.jpg	https://commons.wikimedia.org/wiki/File:%C4%B0stanbul_5155.jpg	CC BY-SA 3.0	User:Darwinek	türbe: octagon, lead dome, railing

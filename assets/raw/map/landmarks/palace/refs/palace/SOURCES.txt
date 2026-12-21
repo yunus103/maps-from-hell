@@ -1,0 +1,16 @@
+file	source page	licence	author
+01_sea_facade_front.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_2007.jpg	CC BY-SA 3.0	SBarnes
+02_sea_facade_bosphorus.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace.JPG	CC BY-SA 3.0	DavidConFran
+03_sea_facade_2025.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_-_Istanbul,_Turkey_-_October_11,_2025_01.jpg	CC BY-SA 4.0	Giorgio Galeotti
+04_sea_and_gate.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_and_Sultans_gate_april_19_2014.jpg	CC BY-SA 3.0	
+
+
+  This Photo was taken by Wolfgang Moroder.  
+
+Feel free to use my photos, but please mention me as the author and se
+05_overview_besiktas.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_Mars_2013.jpg	CC BY-SA 3.0	ArildV
+06_land_facade_swan_pool.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_in_2025.jpg	CC BY-SA 4.0	mike
+07_land_facade_courtyard.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_viewed_from_Courtyard,_Istanbul,_2024.jpg	CC0	Julian Lupyan
+08_selamlik_garden.jpg	https://commons.wikimedia.org/wiki/File:Selaml%C4%B1k,_Dolmabah%C3%A7e_Palace,_Istanbul,_Turkey_001.jpg	CC BY-SA 3.0	Moonik
+09_remote_view.jpg	https://commons.wikimedia.org/wiki/File:Istanbul_asv2020-02_img50_Dolmabah%C3%A7e_Palace.jpg	FAL	A.Savin
+10_quay_view.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_-_panoramio_(1).jpg	CC BY-SA 3.0	Laima Gūtmane (simka…

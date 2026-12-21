@@ -1,0 +1,14 @@
+# Beşiktaş İskelesi (Şehir Hatları terminal, 1913-ish, First National Architecture: stone, deep timber eaves, çini, lantern turret).
+# file	source page	licence	author	note
+01_terminal_building_street.jpg	https://commons.wikimedia.org/wiki/File:-i---i-_(34845209836).jpg	CC BY-SA 2.0	Thomas Woodtli from Zürich, Switzerland	KEY: side elevation, tower with çini + lattice, octagonal lantern
+02_pier_sep2021_2.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_Pier_in_September_2021_(2).jpg	CC BY-SA 4.0	Jelican9	KEY: land front, pavilions + portal
+03_pier_sep2021_3.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_Pier_in_September_2021_(3).jpg	CC BY-SA 4.0	Jelican9	portal court
+04_pier_sep2021_5.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_Pier_in_September_2021_(5).jpg	CC BY-SA 4.0	Jelican9	KEY: sign 'BEŞİKTAŞ İSKELESİ' + lattice arch
+05_pier_late_afternoon.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_pier_late_afternoon.jpg	CC BY-SA 4.0	vlyalcin	from the sea, arcade, lit hall
+06_pier_2022.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_Pier_20220506_100243.jpg	CC BY-SA 4.0	Jelican9	KEY: portal front, calligraphy band, doors
+07_iskele_wlm2026.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_%C4%B0skelesi_2026-08-18_12.41.08_1790841573.jpg	CC BY-SA 4.0	Alicembasli	KEY: sea side, quay railing, lantern
+08_kadikoy_iskelesi_panoramio.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_(Kad%C4%B1k%C3%B6y)%C4%B0skelesi-_%C3%96CAL_-_panoramio.jpg	CC BY 3.0	Hüseyin Öcal	side elevation + forecourt
+09_vapur_silhouette_bw.jpg	https://commons.wikimedia.org/wiki/File:20131208_Istanbul_016.jpg	CC BY-SA 3.0	Mark Ahsmann	vapur stern, decks, flag
+10_uskudar_ferry_aerial.jpg	https://commons.wikimedia.org/wiki/File:Uskudar_Ferry_on_Besiktas_Dock_from_Shangri-La_Istanbul_Bosphorus.jpg	CC BY-SA 4.0	Adil Amiraslanov	white ferry at the dock
+11_iskele_img0613.jpg	https://commons.wikimedia.org/wiki/File:Be%C5%9Fikta%C5%9F_%C4%B0skelesi_%C4%B0stanbul_IMG_0613.jpg	CC BY-SA 4.0	Ygmr01	portal court head-on
+12_ferry_landing_snow.jpg	https://commons.wikimedia.org/wiki/File:Besiktas_ferry_landing.JPG	CC BY 2.5	Orhan Bilgin (Zargan)	building from the quay, flag

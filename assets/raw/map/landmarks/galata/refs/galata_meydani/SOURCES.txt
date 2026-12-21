@@ -1,0 +1,23 @@
+Galata Kulesi Meydanı and the café / shop streets at its foot reference photos (Wikimedia Commons). Thumbnails at <= 1600 px wide, used as modelling reference only.
+
+01_square.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower,_Istanbul_2022.jpg
+  licence: CC BY-SA 4.0; author: Dudva
+02_cafe_street_foot.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower,_turkey,_Istanbul.jpg
+  licence: CC BY-SA 4.0; author: Pickmuc
+03_shops_at_foot.jpg
+  https://commons.wikimedia.org/wiki/File:Istanbul_Feb_2020_11_45_54_068000.jpeg
+  licence: CC BY-SA 4.0; author: Robot8A
+04_street_awnings.jpg
+  https://commons.wikimedia.org/wiki/File:Istanbul_Galata_Tower_(54526176121).jpg
+  licence: CC BY 2.0; author: Jorge Franganillo
+05_souvenir_street.jpg
+  https://commons.wikimedia.org/wiki/File:Istanbul_Galata_Tower_(54526518895).jpg
+  licence: CC BY 2.0; author: Jorge Franganillo
+06_kulesi_yolu.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Kulesi_yolu.jpg
+  licence: CC BY-SA 4.0; author: 𐰇𐱅𐰚𐰤
+07_base_from_street.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_-_View_from_across_the_Street.jpg
+  licence: CC BY-SA 4.0; author: Goktugatesag

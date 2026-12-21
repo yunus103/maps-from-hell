@@ -1,0 +1,10 @@
+file	source page	licence	author
+01_front_2015.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Treasury_Gate_in_2015_5921.jpg	CC BY-SA 4.0	Dosseman
+02_crest_2015.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Treasury_Gate_in_2015_5925.jpg	CC BY-SA 4.0	Dosseman
+04_front_wide.jpg	https://commons.wikimedia.org/wiki/File:Treasury_Gate_of_Dolmabah%C3%A7e_Palace.jpg	CC0	Julian Lupyan
+05_panorama.jpg	https://commons.wikimedia.org/wiki/File:Entrance_to_Dolmabah%C3%A7e_Palace,_Architectural_Panorama.jpg	CC0	Julian Lupyan
+07_front_2014.jpg	https://commons.wikimedia.org/wiki/File:Treasury_Gate_(Dolmabah%C3%A7e_Palace)_Istanbul_2014.jpg	CC BY 3.0 pl	Radosław Botev
+09_inside_clock.jpg	https://commons.wikimedia.org/wiki/File:20260208_Dolmabah%C3%A7e_Palace.jpg	CC BY 4.0	Sergey A.
+10_street_2020.jpg	https://commons.wikimedia.org/wiki/File:Sultan%27s_Gate,_Feb_2020.jpg	CC BY-SA 4.0	Robot8A	(Commons title says Sultan's Gate; this photo shows the Hazine Kapısı)
+11_crest_inscription.jpg	https://commons.wikimedia.org/wiki/File:Tughra_in_the_gate_of_Dolmabah%C3%A7e_Palace.jpg	CC BY-SA 3.0	José Luiz	(Commons description says the main gate; this photo shows the Hazine Kapısı crest and inscription)
+inscription_photo_rectified.png	https://commons.wikimedia.org/wiki/File:Tughra_in_the_gate_of_Dolmabah%C3%A7e_Palace.jpg	CC BY-SA 3.0	José Luiz	(gate inscription panel, perspective-rectified crop of 11; inscription_clean.png = same with contrast lift, used in atlas slot 7)

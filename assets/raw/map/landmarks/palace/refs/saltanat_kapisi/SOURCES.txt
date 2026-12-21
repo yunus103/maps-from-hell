@@ -1,0 +1,14 @@
+file	source page	licence	author
+01_front_full_complex.jpg	https://commons.wikimedia.org/wiki/File:Sultan%27s_Gate_of_Dolmabah%C3%A7e_Palace.jpg	CC BY-SA 4.0	Maurice Flesier
+02_front_close_guards.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7eHazineKap%C4%B1s%C4%B1.jpg	Public domain	Morphosis at Turkish Wikipedia
+03_front_wide.jpg	https://commons.wikimedia.org/wiki/File:Imperial_Gate_of_Dolmabah%C3%A7e_Palace,_Istanbul.jpg	CC0	Julian Lupyan
+04_street_oblique_guards.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e%27nin_giri%C5%9Fi_ve_askerler.JPG	CC BY-SA 3.0	?
+05_front_shifted.jpg	https://commons.wikimedia.org/wiki/File:Dolmabahce_Tor_ShiftN.jpg	CC BY 2.5	derivative work: Sir James (talk)
+Dolmabahce_Tor.jpg: Nérostrateur
+06_front_2015.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Sultan%27s_Gate_in_2015_5927.jpg	CC BY-SA 4.0	Dosseman
+07_detail_2015.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Sultan%27s_Gate_in_2015_5928.jpg	CC BY-SA 4.0	Dosseman
+09_inside_2022.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Saray%C4%B1_Merasim_Kap%C4%B1s%C4%B1_19.05.2022.jpg	CC BY-SA 4.0	Ugurarici
+tugra_abdulmecid.png	https://commons.wikimedia.org/wiki/File:Tughra_of_Abd%C3%BClmecid_I.svg	Public domain	Jelican9	(original render, used as-is for the atlas tuğra)
+11_front_2023.jpg	https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Hazine_Gate_in_November_2023_01.jpg	CC BY-SA 4.0	Kurmanbek	(Commons title says the other gate; this photo shows Saltanat Kapısı)
+12_front_2020_red_forecourt.jpg	https://commons.wikimedia.org/wiki/File:Treasury_Gate,_Feb_2020.jpg	CC BY-SA 4.0	Robot8A	(Commons title says the other gate; this photo shows Saltanat Kapısı)
+13_oblique_wings_pavilions.jpg	https://commons.wikimedia.org/wiki/File:Dolmabahce_Palace,_Gate_of_the_Treasury.jpg	CC BY-SA 4.0	Cemallamec	(Commons title says the other gate; this photo shows Saltanat Kapısı)
