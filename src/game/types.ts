@@ -634,7 +634,7 @@ export type ShiftEvent =
   | { type: 'placeCar'; spawn: Spawn }
   | { type: 'layout'; seed: number; daily?: boolean } // before a shift/FTUE/free drive starts: main calls traps.reroll(seed) and nav.setSeed(daily ? seed : null)
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
-  | { type: 'pickedUp' }
+  | { type: 'pickedUp'; ride: boolean }
   | { type: 'delivered'; result: DeliveryResult }
   | { type: 'cancelled' }
   | { type: 'packageRuined' }

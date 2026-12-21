@@ -81,6 +81,7 @@ export const S = {
   yoldas_prefix: { en: 'YOLDAŞ', tr: 'YOLDAŞ' },
 
   toast_picked: { en: 'Package picked up', tr: 'Paket alındı' },
+  toast_boarded: { en: 'Passenger on board', tr: 'Yolcu bindi' },
   toast_cancelled: { en: 'Customer cancelled', tr: 'Müşteri iptal etti' },
   toast_ruined: { en: 'Package ruined', tr: 'Paket mahvoldu' },
   toast_mult_lost: { en: 'Trust multiplier dropped to ×1', tr: "Güven çarpanı ×1'e düştü" },

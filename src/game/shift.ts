@@ -486,7 +486,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function pickUp(order: ActiveOrder) {
     order.phase = 'toDropoff';
     legClock = 0;
-    emit({ type: 'pickedUp' });
+    emit({ type: 'pickedUp', ride: rideCtx(order).ride });
     // Lines about this order are moot once it is delivered or cancelled.
     const valid = () => state.order === order;
     // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too. Not in the FTUE: its scripted lie is
