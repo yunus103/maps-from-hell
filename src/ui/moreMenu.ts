@@ -1,0 +1,48 @@
+import './moreMenu.css';
+import type { L10n } from '../game/types';
+import { tx } from '../game/lang';
+import { openCardGuide } from './cardGuide';
+import { openDialog } from './dialog';
+import { createTitleFullscreenButtons } from './fullscreen';
+import { el } from './hud';
+import { openSettings, SS } from './settingsPanel';
+import { S } from './strings';
+
+// The title's second level: everything a player doesn't need before each shift.
+export function openMoreMenu(o: {
+  host: HTMLElement; // the title screen
+  root: HTMLElement; // #ui, where the card guide lives
+  opener: HTMLElement;
+  replayIntro(): void;
+  toggleLang(): void;
+  langToggle(parent: HTMLElement): void;
+  records(parent: HTMLElement): void;
+}) {
+  const d = openDialog(o.host, {
+    cls: 'dlg-more', title: S.more, opener: o.opener,
+    onKey: (e) => {
+      if (e.key.toLowerCase() !== 'l') return false;
+      o.toggleLang();
+      return true;
+    },
+  });
+  const btns = el('div', 'more-btns', d.body);
+  // The menu closes first: two open dialogs would fight over the keys.
+  const item = (label: L10n, open: () => void) => {
+    const b = el('button', 'btn btn-secondary', btns);
+    b.type = 'button';
+    el('span', 'btn-label', b, tx(label));
+    b.onclick = () => {
+      d.close();
+      open();
+    };
+  };
+  item(S.guide_btn, () => openCardGuide(o.root));
+  item(S.replay_intro, o.replayIntro);
+  item(SS.settings, () => openSettings(o.host, o.opener));
+  const row = el('div', 'more-row', d.body);
+  o.langToggle(row);
+  createTitleFullscreenButtons(row);
+  o.records(d.body);
+  return d;
+}
