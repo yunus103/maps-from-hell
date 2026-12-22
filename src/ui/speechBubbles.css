@@ -42,6 +42,7 @@
   font: 900 max(1.3em, 14px) / 1.15 var(--font);
   text-align: center;
   overflow-wrap: anywhere;
+  text-wrap: balance; /* two even lines, not a lone word under a full one */
 }
 
 /* The tail: an ink triangle with a paper one on top, overlapping the border so the balloon reads as one shape. */
