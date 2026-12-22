@@ -369,13 +369,13 @@ class City:
             s.glb(k).drop(lambda name: name.startswith(MARK))
 
     def place(s, name, p, yaw=0., scale=None, q=None, **more):
-        """A loose kit placement (no building) in the tile of its position; `touch` marks it as this pass's own."""
+        """A kit placement in the tile of its position, or of its building when `b` names one; `touch` marks it as ours."""
         r = [0., math.sin(yaw / 2), 0., math.cos(yaw / 2)] if q is None else q
         rec = {'m': s.module(name), 'p': [round(float(v), 3) for v in p], 'r': [round(float(v), 5) + 0. for v in r]}
         if scale:
             rec['s'] = [round(float(v), 3) for v in scale]
         rec.update(more, touch=1)
-        k = s.key(rec['p'][0], rec['p'][2])
+        k = s.far['buildings'][rec['b']]['tile'] if 'b' in rec else s.key(rec['p'][0], rec['p'][2])
         assert k in s.tiles, (name, p, 'outside the tiled map')
         s.tiles[k]['placements'].append(rec)
         s.layout['instances'].append(dict(rec))
