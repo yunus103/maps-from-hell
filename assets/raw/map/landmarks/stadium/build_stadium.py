@@ -564,6 +564,7 @@ BAY_KIND = {}    # pier index i -> bay kind for the bay between pier i and i+1
 
 
 def build_podium(g, gp, col):
+    run = 0.0                                                  # wall length so far: the stone courses run on from bay to bay
     for i in range(NP):
         f, f1 = PF[i], PF[(i + 1) % NP]
         fm = (f + (f1 - f) % 1.0 / 2) % 1.0
@@ -583,8 +584,11 @@ def build_podium(g, gp, col):
             continue
         quad_n(g, [A(0.0, ZPOD), B(0.0, ZPOD), B(LEDGE, ZPOD), A(LEDGE, ZPOD)], "stone_light", (0, 0, 1), 0.9)
         if min(ga, gb) < ZPOD - 0.05:
-            zr = (min(ga, gb) - 0.4, ZPOD + 0.1)
-            quad_n(g, [A(LEDGE, ga - 0.4), B(LEDGE, gb - 0.4), B(LEDGE, ZPOD - 0.22), A(LEDGE, ZPOD - 0.22)], "stone", nm, 0.95, zr)
+            p0, p1 = Vector(A(LEDGE, 0)), Vector(B(LEDGE, 0))
+            ln = (p1 - p0).length
+            ashlar_poly(g, lambda u, z: tuple(p0.lerp(p1, (u - run) / ln) + Vector((0, 0, z))),
+                        [(run, ga - 0.3), (run + ln, gb - 0.3), (run + ln, ZPOD - 0.22), (run, ZPOD - 0.22)], ZPOD - 0.22, nm, 0.95)
+            run += ln
             quad_n(g, [A(LEDGE + 0.15, ZPOD - 0.22), B(LEDGE + 0.15, ZPOD - 0.22), B(LEDGE + 0.15, ZPOD + 0.06), A(LEDGE + 0.15, ZPOD + 0.06)], "stone_light", nm, 1.0)
             quad_n(g, [A(LEDGE, ZPOD - 0.22), B(LEDGE, ZPOD - 0.22), B(LEDGE + 0.15, ZPOD - 0.22), A(LEDGE + 0.15, ZPOD - 0.22)], "stone", (0, 0, -1), 0.7)
             quad_n(g, [A(LEDGE + 0.15, ZPOD + 0.06), B(LEDGE + 0.15, ZPOD + 0.06), B(LEDGE - 0.1, ZPOD + 0.06), A(LEDGE - 0.1, ZPOD + 0.06)], "stone_light", (0, 0, 1), 1.0)
@@ -625,13 +629,6 @@ def build_gate_stair(g, i, f, f1, gbase):
 
 
 # ---------------------------------------------------------------- the south-east (Dolmabahçe) entrance
-def ground_poly_wall(g, pts_l, ztop, sw, nrm_l, shade=1.0, zr=None):
-    """Vertical wall along local points (each to the ground - 0.4) up to ztop."""
-    for (a, b) in zip(pts_l, pts_l[1:]):
-        ga, gb = gzl(*a) - 0.4, gzl(*b) - 0.4
-        quad_n(g, [W3(*a, ga), W3(*b, gb), W3(*b, ztop), W3(*a, ztop)], sw, Wd(*nrm_l), shade, zr)
-
-
 def build_entrance(g, col):
     """Terrace with parapet, grand stair, Maraton tower, club store under the terrace, free-standing letters."""
     lt = TERR_LX
@@ -647,24 +644,31 @@ def build_entrance(g, col):
     store = (-22.4, -8.2)
     cafe = (16.8, 24.0)
     segs = [(-TERR_LY, store[0]), (store[1], -stair_w), (stair_w, TOWER[2]), (TOWER[3], cafe[0]), (cafe[1], TERR_LY)]
+    zc = zpar - 0.18                                           # underside of the coping
+    front = lambda u, z: W3(lt, u - TERR_LY, z)
     for a, b in segs:
-        ground_poly_wall(g, [(lt, a), (lt, b)], zpar, "stone", (1, 0), 0.95)
-        quad_n(g, [W3(lt + 0.1, a, zpar), W3(lt + 0.1, b, zpar), W3(lt - 0.45, b, zpar), W3(lt - 0.45, a, zpar)], "stone_light", (0, 0, 1), 1.0)
+        ashlar_poly(g, front, [(a + TERR_LY, gzl(lt, a) - 0.4), (b + TERR_LY, gzl(lt, b) - 0.4), (b + TERR_LY, zc), (a + TERR_LY, zc)], zc, Wd(1, 0), 0.97)
+        coping(g, (lt, a - (0.1 if a == -TERR_LY else 0.0)), (lt, b + (0.1 if b == TERR_LY else 0.0)), (1, 0), zpar,
+               a == -TERR_LY, b == TERR_LY)
     for a, b in ((store[0], store[1]), (cafe[0], cafe[1])):
         # lintel above the shop opening
         ga = min(gzl(lt, a), gzl(lt, b))
         zt = ga + 2.75
-        quad_n(g, [W3(lt, a, zt), W3(lt, b, zt), W3(lt, b, zpar), W3(lt, a, zpar)], "stone", Wd(1, 0), 0.95)
-        quad_n(g, [W3(lt + 0.1, a, zpar), W3(lt + 0.1, b, zpar), W3(lt - 0.45, b, zpar), W3(lt - 0.45, a, zpar)], "stone_light", (0, 0, 1), 1.0)
+        ashlar_poly(g, front, [(a + TERR_LY, zt), (b + TERR_LY, zt), (b + TERR_LY, zc), (a + TERR_LY, zc)], zc, Wd(1, 0), 0.97)
+        coping(g, (lt, a), (lt, b), (1, 0), zpar)
     # sides of the terrace
     for sgn in (-1, 1):
         ly = sgn * TERR_LY
         x0 = xf(ly)
-        ground_poly_wall(g, [(x0, ly), (lt, ly)] if sgn > 0 else [(lt, ly), (x0, ly)], zpar, "stone", (0, sgn), 0.9)
-        quad_n(g, [W3(x0, ly, zpar), W3(lt, ly, zpar), W3(lt, ly - sgn * 0.45, zpar), W3(x0, ly - sgn * 0.45, zpar)], "stone_light", (0, 0, 1), 1.0)
+        ashlar_poly(g, lambda u, z: W3(lt - u, ly, z), [(0.0, gzl(lt, ly) - 0.4), (lt - x0, gzl(x0, ly) - 0.4), (lt - x0, zc), (0.0, zc)], zc, Wd(0, sgn), 0.93)
+        coping(g, (x0, ly), (lt - 0.45, ly), (0, sgn), zpar)
     # parapet inner faces (seen from the terrace)
-    for a, b in segs:
+    for a, b in segs + [store, cafe]:
         quad_n(g, [W3(lt - 0.45, a, ZPOD), W3(lt - 0.45, b, ZPOD), W3(lt - 0.45, b, zpar), W3(lt - 0.45, a, zpar)], "stone_light", Wd(-1, 0), 0.85)
+    for sgn in (-1, 1):
+        yi = sgn * (TERR_LY - 0.45)
+        x0 = xf(sgn * TERR_LY)
+        quad_n(g, [W3(x0, yi, ZPOD), W3(lt - 0.45, yi, ZPOD), W3(lt - 0.45, yi, zpar), W3(x0, yi, zpar)], "stone_light", Wd(0, -sgn), 0.85)
     # grand stair: from the plaza at the front line up to the terrace, cheek walls with planters
     gb = gzl(lt + 0.5, 0.0)
     rise = ZPOD - gb
@@ -685,14 +689,13 @@ def build_entrance(g, col):
         # cheek wall: stone slab stepping down with the stair, 0.5 m above the treads
         pts = [(lt + 0.4, y), (top_lx, y)]
         for (a, b) in zip(pts, pts[1:]):
-            quad_n(g, [W3(a[0], y, gb - 0.3), W3(b[0], y, gb - 0.3), W3(b[0], y, ZPOD + 1.0), W3(a[0], y, gb + 0.9)],
-                   "stone", Wd(0, -sgn), 0.88)
-            quad_n(g, [W3(a[0], y + sgn * 0.5, gb - 0.3), W3(b[0], y + sgn * 0.5, gb - 0.3), W3(b[0], y + sgn * 0.5, ZPOD + 1.0), W3(a[0], y + sgn * 0.5, gb + 0.9)],
-                   "stone", Wd(0, sgn), 0.92)
+            ls = a[0] - b[0]
+            ashlar_poly(g, lambda u, z: W3(a[0] - u, y, z), [(0.0, gb - 0.3), (ls, ZPOD - 0.4), (ls, ZPOD + 1.0), (0.0, gb + 0.9)], ZPOD + 1.0, Wd(0, -sgn), 0.9)
+            ashlar_poly(g, lambda u, z: W3(a[0] - u, y + sgn * 0.5, z), [(0.0, gb - 0.3), (0.4, gb - 0.3), (ls, ZPOD - 0.1), (ls, ZPOD + 1.0), (0.0, gb + 0.9)],
+                        ZPOD + 1.0, Wd(0, sgn), 0.93)
             quad_n(g, [W3(a[0], y, gb + 0.9), W3(b[0], y, ZPOD + 1.0), W3(b[0], y + sgn * 0.5, ZPOD + 1.0), W3(a[0], y + sgn * 0.5, gb + 0.9)],
                    "stone_light", (0, 0, 1), 1.0)
-        quad_n(g, [W3(lt + 0.4, y, gb - 0.3), W3(lt + 0.4, y + sgn * 0.5, gb - 0.3), W3(lt + 0.4, y + sgn * 0.5, gb + 0.9), W3(lt + 0.4, y, gb + 0.9)],
-               "stone", Wd(1, 0), 0.95)
+        ashlar_poly(g, lambda u, z: W3(lt + 0.4, y + sgn * u, z), [(0.0, gb - 0.3), (0.5, gb - 0.3), (0.5, gb + 0.9), (0.0, gb + 0.9)], gb + 0.9, Wd(1, 0), 0.97)
     # collision: stair as a ramp along the nosings, terrace blocks either side, the tower
     col.hull([W3(lt + 0.4, -stair_w, gb - 0.5), W3(lt + 0.4, stair_w, gb - 0.5), W3(lt + 0.4, -stair_w, gb + 0.02),
               W3(lt + 0.4, stair_w, gb + 0.02), W3(top_lx, -stair_w, ZPOD), W3(top_lx, stair_w, ZPOD),
@@ -775,6 +778,9 @@ def build_entrance(g, col):
         y0, y1 = a + (b - a) * k / 2, a + (b - a) * (k + 1) / 2
         lmq(g, [W3(lt - 0.4, y0, ga), W3(lt - 0.4, y1, ga), W3(lt - 0.4, y1, ga + 2.5), W3(lt - 0.4, y0, ga + 2.5)],
             lm_uvs(3, RECT["ticket"]), Wd(1, 0), 1.0)
+        if k == 1:                                             # the second trio of windows has its own numbers
+            z0, z1 = ga + 2.5 * (1 - 20 / 112), ga + 2.5
+            lmq(g, [W3(lt - 0.38, y0, z0), W3(lt - 0.38, y1, z0), W3(lt - 0.38, y1, z1), W3(lt - 0.38, y0, z1)], lm_uvs(1, RECT["gise_456"]), Wd(1, 0), 1.0)
         lbox(g, lt - 0.34, y0, 1, 0, 0.05, 0.05, ga, ga + 2.5, "black")
     quad_n(g, [W3(lt - 0.4, a, ga + 2.5), W3(lt - 0.4, b, ga + 2.5), W3(lt - 0.4, b, ga + 2.75), W3(lt - 0.4, a, ga + 2.75)], "black", Wd(1, 0), 0.9)
     quad_n(g, [W3(lt - 0.4, a, ga + 2.75), W3(lt - 0.4, b, ga + 2.75), W3(lt, b, ga + 2.75), W3(lt, a, ga + 2.75)], "stone", (0, 0, -1), 0.6)
@@ -869,6 +875,9 @@ def planter(g, col, lx, ly, ux, uy, length, width=1.2, trees=0, z=None):
                ((-length / 2, -width / 2), (length / 2, -width / 2), (length / 2, width / 2), (-length / 2, width / 2))], z - 0.5, z + 0.75)
 
 
+BOOTHS = ((TERR_LX + 3.0, -31.0), (TERR_LX + 1.0, -35.5), (-23.0, -49.6))    # the BİLET kiosks
+
+
 def booth(g, col, lx, ly, ux, uy, word="BİLET"):
     x, y = W(lx, ly)
     z = gzl(lx, ly)
@@ -884,7 +893,7 @@ def booth(g, col, lx, ly, ux, uy, word="BİLET"):
     k = 0.8
     lmq(g, [(fx - n[0] * k + u[0] * 0.01, fy - n[1] * k + u[1] * 0.01, z + 1.05), (fx + n[0] * k + u[0] * 0.01, fy + n[1] * k + u[1] * 0.01, z + 1.05),
             (fx + n[0] * k + u[0] * 0.01, fy + n[1] * k + u[1] * 0.01, z + 2.15), (fx - n[0] * k + u[0] * 0.01, fy - n[1] * k + u[1] * 0.01, z + 2.15)],
-        lm_uvs(3, RECT["ticket"]), (u[0], u[1], 0), 1.0)
+        lm_uvs(3, (RECT["ticket"][0], RECT["ticket"][1] + 21, RECT["ticket"][2], RECT["ticket"][3] - 21)), (u[0], u[1], 0), 1.0)
     obox(g, (x + u[0] * 1.15, y + u[1] * 1.15), u, 0.15, 1.1, z + 0.95, z + 1.0, "steel", 1.0, skip=())
     for sg in (1, -1):
         c = (x + u[0] * 1.27 * sg, y + u[1] * 1.27 * sg)
@@ -997,10 +1006,17 @@ def fan(g, x, y, z, face, pose=None, shirt=None):
 
 
 def fan_group(g, lx, ly, n, face_l, spread=1.6, zfix=None):
+    placed = []
     for k in range(n):
         a = RNG.uniform(0, 2 * math.pi)
         rr = spread * math.sqrt(RNG.random())
         px, py = lx + math.cos(a) * rr, ly + math.sin(a) * rr
+        for _ in range(6):                                     # nobody stands inside a neighbour
+            for qx, qy in placed:
+                dd = math.dist((px, py), (qx, qy))
+                if dd < 0.62:
+                    px, py = qx + (px - qx) * 0.64 / max(dd, 1e-3), qy + (py - qy) * 0.64 / max(dd, 1e-3)
+        placed.append((px, py))
         z = zfix if zfix is not None else gzl(px, py) + 0.06
         fl = Vector((face_l[0], face_l[1])).normalized()
         jit = RNG.uniform(-0.6, 0.6)
@@ -1392,6 +1408,34 @@ def ashlar_wall(g, a, b, z0, z1, nrm_l, shade=1.0, cell=2.4):
             lmq(g, [W3(*pa, v0), W3(*pb, v0), W3(*pb, v1), W3(*pa, v1)], uvs, Wd(*nrm_l), shade)
 
 
+def ashlar_poly(g, frame, poly, ztop, nrm, shade=1.0, cell=2.4):
+    """The same blocks on any convex outline in (u, z); frame(u, z) gives the world point. Courses hang from ztop."""
+    x, y, w, h = inset(RECT["ashlar"])
+    us, zs = [q[0] for q in poly], [q[1] for q in poly]
+    for i in range(int(math.floor(min(us) / cell + 1e-6)), int(math.ceil(max(us) / cell - 1e-6))):
+        for j in range(int(math.floor((ztop - max(zs)) / cell + 1e-6)), int(math.ceil((ztop - min(zs)) / cell - 1e-6))):
+            u0, z1 = i * cell, ztop - j * cell
+            part = poly
+            for a, n in (((u0, 0), (1, 0)), ((u0 + cell, 0), (-1, 0)), ((0, z1), (0, -1)), ((0, z1 - cell), (0, 1))):
+                part = clip_half(part, a, n) if part else part
+            part = [q for k, q in enumerate(part) if math.dist(q, part[k - 1]) > 1e-4]
+            if len(part) < 3 or abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(part, part[1:] + part[:1]))) < 0.01:
+                continue
+            lmq(g, [frame(*q) for q in part], [lm_lib.lm_uv(3, x + w * (q[0] - u0) / cell, y + h * (z1 - q[1]) / cell) for q in part], nrm, shade)
+
+
+def coping(g, a, b, nrm_l, ztop, end_a=False, end_b=False, inner=0.45, over=0.1, h=0.18):
+    """Light stone coping on a wall between local points a, b: top, front lip, underside, optional end faces."""
+    P = lambda q, o, z: W3(q[0] + nrm_l[0] * o, q[1] + nrm_l[1] * o, z)
+    quad_n(g, [P(a, over, ztop), P(b, over, ztop), P(b, -inner, ztop), P(a, -inner, ztop)], "stone_light", (0, 0, 1), 1.0)
+    quad_n(g, [P(a, over, ztop - h), P(b, over, ztop - h), P(b, over, ztop), P(a, over, ztop)], "stone_light", Wd(*nrm_l), 1.0)
+    quad_n(g, [P(a, over, ztop - h), P(b, over, ztop - h), P(b, 0, ztop - h), P(a, 0, ztop - h)], "stone", (0, 0, -1), 0.7)
+    for on, q, o in ((end_a, a, b), (end_b, b, a)):
+        if on:
+            d = ((q[0] - o[0]), (q[1] - o[1]))
+            quad_n(g, [P(q, over, ztop - h), P(q, -inner, ztop - h), P(q, -inner, ztop), P(q, over, ztop)], "stone_light", Wd(*d), 0.95)
+
+
 def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=False, rim=None):
     """Channel letters like lm_lib.text_faces, but one flat palette colour per character (colours[i]) and optional
     back faces for free-standing letters. o = bottom centre of the lettering. rim = (width in font units, the scale a
@@ -1594,8 +1638,10 @@ def build_perimeter(g):
             for j in range(nb + 1):
                 sx = c0 + 0.4 + (c1 - c0 - 0.8) * j / max(1, nb)
                 p = P(sx, 0.3)
+                if any(math.dist(p, q) < 2.3 for q in BOOTHS):
+                    continue
                 z = gzl(*p)
-                obox(g, W(*p), Wd(*dh)[:2], 0.1, 0.1, z - 0.2, z + 0.8, "black", 1.0)
+                obox(g, W(*p), Wd(*dh)[:2], 0.1, 0.1, z, z + 0.8, "black", 1.0)
                 obox(g, W(*p), Wd(*dh)[:2], 0.12, 0.12, z + 0.62, z + 0.7, "white", 1.0)
 
 
@@ -1677,51 +1723,111 @@ def build_paving(g):
     return n_cells
 
 
-def vehicle(g, c_l, dir_l, length, width, height, body, cabin=None, bus=False):
-    """Static low-poly car or coach parked on the plaza (no collision: the plaza is closed to traffic)."""
-    z = gzl(*c_l)
-    u = Wd(*dir_l)[:2]
-    ln = math.hypot(*u)
-    u = (u[0] / ln, u[1] / ln)
-    nrm = (-u[1], u[0])
-    x, y = W(*c_l)
-    zb = z + 0.32
-    obox(g, (x, y), u, length / 2, width / 2, zb, z + (height if bus else 0.95), body, 1.0, skip=("bottom",))
-    if bus:
-        for sgn in (-1, 1):
-            o = sgn * (width / 2 + 0.01)
-            p0 = (x + nrm[0] * o - u[0] * (length / 2 - 1.2), y + nrm[1] * o - u[1] * (length / 2 - 1.2))
-            p1 = (x + nrm[0] * o + u[0] * (length / 2 - 0.4), y + nrm[1] * o + u[1] * (length / 2 - 0.4))
-            quad_n(g, [(*p0, z + 1.75), (*p1, z + 1.75), (*p1, z + 2.75), (*p0, z + 2.75)], "metal", (nrm[0] * sgn, nrm[1] * sgn, 0), 0.9)
-            # club livery: BEŞİKTAŞ along the side under the windows, read from outside (front of the bus = +u)
-            r = Vector((-u[0] * sgn, -u[1] * sgn, 0.0))
-            cc = Vector((x + nrm[0] * (o + 0.01 * sgn), y + nrm[1] * (o + 0.01 * sgn), z + 1.15))
-            X, Y, Wr, Hr = RECT["roof_word"]
-            hw, hh = 3.6, 0.36
-            lmq(g, [tuple(cc - r * hw - Vector((0, 0, hh))), tuple(cc + r * hw - Vector((0, 0, hh))), tuple(cc + r * hw + Vector((0, 0, hh))),
-                    tuple(cc - r * hw + Vector((0, 0, hh)))], lm_uvs(1, RECT["roof_word"]), (nrm[0] * sgn, nrm[1] * sgn, 0), 1.0)
-            crest(g, cc + r * (hw + 0.9) + Vector((0, 0, 0.1)), tuple(r), (0, 0, 1), 0.85, (nrm[0] * sgn, nrm[1] * sgn, 0))
-        f0 = (x + u[0] * (length / 2 + 0.01), y + u[1] * (length / 2 + 0.01))
-        quad_n(g, [(f0[0] - nrm[0] * 1.1, f0[1] - nrm[1] * 1.1, z + 1.3), (f0[0] + nrm[0] * 1.1, f0[1] + nrm[1] * 1.1, z + 1.3),
-                   (f0[0] + nrm[0] * 1.1, f0[1] + nrm[1] * 1.1, z + 2.75), (f0[0] - nrm[0] * 1.1, f0[1] - nrm[1] * 1.1, z + 2.75)], "metal", (u[0], u[1], 0), 0.9)
-    else:
-        obox(g, (x - u[0] * 0.2, y - u[1] * 0.2), u, 1.15, width / 2 - 0.08, z + 0.95, z + 1.42, cabin or "metal", 0.9, skip=("bottom",))
-    for a in (-1, 1):
-        for b in ((-1, 1) if not bus else (-1, 0.55, 1)):
-            wx = x + u[0] * b * (length / 2 - 0.85) + nrm[0] * a * (width / 2 - 0.05)
-            wy = y + u[1] * b * (length / 2 - 0.85) + nrm[1] * a * (width / 2 - 0.05)
-            obox(g, (wx, wy), u, 0.34 if not bus else 0.5, 0.11, z, z + (0.62 if not bus else 0.95), "black", 1.0, skip=("bottom", "top"))
-    g.shadow((x, y, z), (u[0] * length / 2 * 1.1, u[1] * length / 2 * 1.1, 0), (nrm[0] * width / 2 * 1.2, nrm[1] * width / 2 * 1.2, 0), 0.015, 0.85)
+def wheel(g, P, s0, side, half, r, depth):
+    """Round wheel on the flank of a parked car: tyre and rim on the outside, the tread that shows under the body."""
+    ring = lambda o, rr, n: [P(s0 + rr * math.cos(2 * math.pi * (k + 0.5) / n), side * o, r + rr * math.sin(2 * math.pi * (k + 0.5) / n)) for k in range(n)]
+    out = tuple(Vector(P(0, side, 0)) - Vector(P(0, 0, 0)))
+    g.face(ring(half + 0.02, r, 10), "black", out, None, 1.0)
+    g.face(ring(half + 0.04, r * 0.58, 6), "steel", out, None, 1.0)
+    a, b = ring(half + 0.02, r, 10), ring(half - depth, r, 10)
+    for k in range(5, 9):
+        m = (Vector(a[k]) + Vector(a[k + 1])) / 2 - Vector(P(s0, side * (half + 0.02), r))
+        g.face([a[k], a[k + 1], b[k + 1], b[k]], "black", tuple(m), None, 0.8)
+
+
+def car_frame(c_l, dir_l, length):
+    """P(s, o, h) of a parked vehicle: s to the front, o to its left, h above the paving, tilted with the ground."""
+    d = Vector(dir_l).normalized()
+    n = Vector((-d.y, d.x))
+    at = lambda s, o: gzl(c_l[0] + d.x * s + n.x * o, c_l[1] + d.y * s + n.y * o) + 0.06
+    z, ks, ko = at(0, 0), (at(length / 2, 0) - at(-length / 2, 0)) / length, (at(0, 1) - at(0, -1)) / 2
+    return lambda s, o, h: W3(c_l[0] + d.x * s + n.x * o, c_l[1] + d.y * s + n.y * o, z + ks * s + ko * o + h)
+
+
+def panel(g, P, q, sw, nrm, shade=1.0):
+    """Quad from (s, o, h) corners, facing the direction nrm = (s, o, h)."""
+    o = Vector(P(0, 0, 0))
+    v = (Vector(P(1, 0, 0)) - o) * nrm[0] + (Vector(P(0, 1, 0)) - o) * nrm[1] + Vector((0, 0, nrm[2]))
+    g.face([P(*c) for c in q], sw, tuple(v), None, shade)
+
+
+def parked_car(g, c_l, dir_l, body, hatch):
+    """Static car on the plaza, about 140 tris (no collision: the plaza is closed to traffic)."""
+    L, W2 = 2.1, 0.86
+    P = car_frame(c_l, dir_l, 2 * L)
+    # lower body: side outline swept over the width
+    side = [(L, 0.27), (L, 0.68), (L - 0.14, 0.82), (0.86, 0.98), (-1.4, 0.98), (-L + 0.1, 0.94), (-L, 0.82), (-L, 0.27)]
+    for sg in (-1, 1):
+        g.face([P(a, sg * W2, h) for a, h in side], body, tuple(Vector(P(0, sg, 0)) - Vector(P(0, 0, 0))), None, 0.95)
+    for (a0, h0), (a1, h1) in zip(side, side[1:]):
+        panel(g, P, [(a0, -W2, h0), (a0, W2, h0), (a1, W2, h1), (a1, -W2, h1)], body, (h1 - h0, 0, a0 - a1))
+    panel(g, P, [(-L, -W2, 0.27), (L, -W2, 0.27), (L, W2, 0.27), (-L, W2, 0.27)], "black", (0, 0, -1))    # closes the cast shadow
+    # cabin: tapered, with inset glass on all four sides
+    bf, bb, rf, rb, hr = 0.95, (-1.95 if hatch else -1.5), 0.2, (-1.62 if hatch else -0.92), 1.46
+    wb, wr, hb = W2 - 0.05, W2 - 0.2, 0.96
+    B, T = lambda a, sg: (a, sg * wb, hb), lambda a, sg: (a, sg * wr, hr)
+    panel(g, P, [T(rb, -1), T(rf, -1), T(rf, 1), T(rb, 1)], body, (0, 0, 1))
+    walls = (((B(bf, -1), B(bf, 1), T(rf, 1), T(rf, -1)), (0.55, 0, 0.8), ((0.08, 0.92),)),
+             ((B(bb, 1), B(bb, -1), T(rb, -1), T(rb, 1)), (-0.8, 0, 0.55), ((0.1, 0.9),)),
+             ((B(bb, -1), B(bf, -1), T(rf, -1), T(rb, -1)), (0, -0.95, 0.3), ((0.1, 0.47), (0.52, 0.86))),
+             ((B(bf, 1), B(bb, 1), T(rb, 1), T(rf, 1)), (0, 0.95, 0.3), ((0.14, 0.48), (0.53, 0.9))))
+    for q, n, panes in walls:
+        panel(g, P, q, body, n, 0.95)
+        c = [Vector(k) for k in q]
+        for u0, u1 in panes:
+            pt = lambda u, v: tuple(c[0].lerp(c[1], u).lerp(c[3].lerp(c[2], u), v) + Vector(n) * 0.025)
+            panel(g, P, [pt(u0, 0.16), pt(u1, 0.16), pt(u1, 0.88), pt(u0, 0.88)], "glass", n, 0.8)
+    for sg, lamp_sw in ((1, "cream"), (-1, "red")):
+        x = sg * (L + 0.02)
+        for o0, o1 in ((-0.8, -0.46), (0.46, 0.8)):
+            panel(g, P, [(x, o0, 0.55), (x, o1, 0.55), (x, o1, 0.69), (x, o0, 0.69)], lamp_sw, (sg, 0, 0))
+        panel(g, P, [(x, -W2, 0.27), (x, W2, 0.27), (x, W2, 0.42), (x, -W2, 0.42)], "black", (sg, 0, 0))
+        panel(g, P, [(x, -0.26, 0.45), (x, 0.26, 0.45), (x, 0.26, 0.56), (x, -0.26, 0.56)], "white", (sg, 0, 0))
+        for a in (-1.3, 1.3):
+            wheel(g, P, a, sg, W2, 0.31, 0.2)
+    o = Vector(P(0, 0, 0))
+    g.shadow(P(0, 0, 0), tuple((Vector(P(1, 0, 0)) - o) * L * 1.08), tuple((Vector(P(0, 1, 0)) - o) * W2 * 1.2), 0.015, 0.85)
+
+
+def coach(g, c_l, dir_l):
+    """The team coach: white, club name and crest along the sides (no collision: the plaza is closed to traffic)."""
+    L, W2, H = 6.0, 1.27, 3.25
+    P = car_frame(c_l, dir_l, 2 * L)
+    o = Vector(P(0, 0, 0))
+    fwd, left = Vector(P(1, 0, 0)) - o, Vector(P(0, 1, 0)) - o
+    for q, n in (([(L, -W2), (L, W2)], (1, 0, 0)), ([(-L, W2), (-L, -W2)], (-1, 0, 0)), ([(-L, -W2), (L, -W2)], (0, -1, 0)), ([(L, W2), (-L, W2)], (0, 1, 0))):
+        panel(g, P, [(*q[0], 0.32), (*q[1], 0.32), (*q[1], H), (*q[0], H)], "white", n)
+    panel(g, P, [(-L, -W2, H), (L, -W2, H), (L, W2, H), (-L, W2, H)], "white", (0, 0, 1))
+    panel(g, P, [(-L, -W2, 0.32), (L, -W2, 0.32), (L, W2, 0.32), (-L, W2, 0.32)], "black", (0, 0, -1))    # closes the cast shadow
+    for sg in (-1, 1):
+        y = sg * (W2 + 0.02)
+        for a0, a1 in ((-5.6, -3.65), (-3.55, -1.6), (-1.5, 0.45), (0.55, 2.5), (2.6, 4.55)):
+            panel(g, P, [(a0, y, 1.75), (a1, y, 1.75), (a1, y, 2.75), (a0, y, 2.75)], "glass", (0, sg, 0), 0.8)
+        panel(g, P, [(4.7, y, 0.5), (5.6, y, 0.5), (5.6, y, 2.75), (4.7, y, 2.75)], "glass", (0, sg, 0), 0.7)       # door
+        r_ = tuple(-fwd * sg)
+        n = tuple(left * sg)
+        cc = Vector(P(-0.6, y + sg * 0.01, 1.3))
+        ax, up = Vector(r_).normalized() * 3.3, Vector((0, 0, 0.34))
+        lmq(g, [tuple(cc - ax - up), tuple(cc + ax - up), tuple(cc + ax + up), tuple(cc - ax + up)], lm_uvs(1, RECT["roof_word"]), n, 1.0)
+        crest(g, cc + Vector(r_).normalized() * 3.9 * (1 if sg < 0 else -1) + Vector((0, 0, 0.04)), r_, (0, 0, 1), 0.8, n)
+        for a in (-4.2, -3.1, 3.9):
+            wheel(g, P, a, sg, W2, 0.48, 0.3)
+        x = sg * (L + 0.02)
+        panel(g, P, [(x, -1.12, 1.3 if sg > 0 else 1.9), (x, 1.12, 1.3 if sg > 0 else 1.9), (x, 1.12, 2.8), (x, -1.12, 2.8)], "glass", (sg, 0, 0), 0.8)
+        for o0, o1 in ((-1.15, -0.8), (0.8, 1.15)):
+            panel(g, P, [(x, o0, 0.7), (x, o1, 0.7), (x, o1, 0.95), (x, o0, 0.95)], "cream" if sg > 0 else "red", (sg, 0, 0))
+        panel(g, P, [(x, -W2, 0.32), (x, W2, 0.32), (x, W2, 0.55), (x, -W2, 0.55)], "black", (sg, 0, 0))
+    g.shadow(P(0, 0, 0), tuple(fwd * L * 1.05), tuple(left * W2 * 1.2), 0.015, 0.85)
 
 
 def build_parking(g):
     """North-west end: the team coach and a row of parked cars on the free part of the plaza, trees along the edge."""
     e = Vector(BLOCK_L[2]) - Vector(BLOCK_L[1])
     e.normalize()
-    vehicle(g, (-83.2, 34.0), (e.x, e.y), 12.0, 2.55, 3.25, "white", bus=True)
+    coach(g, (-83.2, 34.0), (e.x, e.y))
     cols = ["white", "red", "black", "sky", "white", "metal_light"]
     for k, ly in enumerate((17.0, 19.8, 22.6, 28.2, 31.0, 36.6)):
-        vehicle(g, (-74.5, ly), (1.0, 0.0), 4.3, 1.8, 1.45, cols[k])
+        parked_car(g, (-74.5, ly), (-1.0 if k in (1, 4) else 1.0, 0.0), cols[k], k % 2 == 1)
     for ly in (15.6, 18.4, 21.2, 24.0, 26.8, 29.6, 32.4, 35.2, 38.0):
         p0, p1 = W(-77.0, ly), W(-72.0, ly)
         n = Wd(0.0, 1.0)
@@ -1819,8 +1925,8 @@ def dress_plazas(g, col, gates, top_lx):
     for ly in (-26.0, 34.0):
         x, y = W(lt + 6.0, ly)
         lamp(g, col, x, y, gzl(lt + 6.0, ly), Wd(-1, 0)[:2])
-    booth(g, col, lt + 3.0, -31.0, 1, 0.25)
-    booth(g, col, lt + 1.0, -35.5, 1, 0.45)
+    booth(g, col, *BOOTHS[0], 1, 0.25)
+    booth(g, col, *BOOTHS[1], 1, 0.45)
     # terrace dressing: planters on the parapet line, supporters on the terrace and at the stair
     for ly in (-18.0, -11.0, 20.5):
         planter(g, col, lt - 1.2, ly, 0, 1, 4.0, 1.0, z=ZPOD)
@@ -1901,7 +2007,7 @@ def dress_plazas(g, col, gates, top_lx):
             flag(g, col, x, y, gzl(*q), "bjk" if (k // 2) % 2 == 0 else "tr", phase=k * 0.7)
         else:
             lamp(g, col, x, y, gzl(*q), Wd(*[-v for v in F.at(fr)[4:6]])[:2])
-    booth(g, col, -23.0, -49.6, 1.0, 0.35)          # its windows look at the way to KAPI 4
+    booth(g, col, *BOOTHS[2], 1.0, 0.35)          # its windows look at the way to KAPI 4
     # north-west end: trees, flags, lamps on the high ground
     for k, ly in enumerate((-30, -18, 18, 30)):
         fr = frac_near(-50.0, ly)

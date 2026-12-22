@@ -24,6 +24,7 @@ RECTS = {
     "tr_flag": (4, 112, 240, 160),
     "drop": (252, 112, 128, 128),
     "stripes": (388, 112, 120, 120),
+    "gise_456": (256, 248, 160, 20),
     "seat_bjk": (4, 284, 504, 64),
     "seat_tupras": (4, 356, 504, 64),
     "seats_light": (4, 428, 248, 80),
@@ -134,6 +135,12 @@ def slot1():
     x, y, w, h = RECTS["stripes"]
     for i in range(5):
         d.rectangle([x + i * w // 5, y, x + (i + 1) * w // 5 - 1, y + h - 1], fill=(BLACK if i % 2 == 0 else WHITE) + (255,))
+    # numbers of the second trio of ticket windows, laid over the label row of slot 3's "ticket"
+    x, y, w, h = RECTS["gise_456"]
+    d.rectangle([x - 2, y - 2, x + w + 1, y + h + 1], fill=(38, 39, 44, 255))
+    for k in range(3):
+        wx0 = x + 8 + k * (w - 16) / 3
+        text_box(d, (int(wx0), y + 3, int((w - 16) / 3 - 8), 16), f"GİŞE {k + 4}", FONTS + "arialbd.ttf", (214, 214, 208, 255), pad=1)
     # stands lettering (ref 09): BEŞİKTAŞ JK black on white seats (lower tier), Tüpraş Stadyumu white on black (upper)
     x, y, w, h = RECTS["seat_bjk"]
     d.rectangle([x, y, x + w - 1, y + h - 1], fill=(236, 236, 232, 255))
