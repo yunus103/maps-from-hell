@@ -45,7 +45,7 @@ for (;;) {
 
 const profile = mkdtempSync(join(tmpdir(), 'lmshots-'));
 const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
-  '--headless=new', '--remote-debugging-port=9333', `--user-data-dir=${profile}`, `--window-size=${W},${H}`, '--no-first-run',
+  '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${W},${H}`, '--no-first-run',
   '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--force-device-scale-factor=1', 'about:blank',
 ], { stdio: 'ignore' });
 let ws;
@@ -54,7 +54,10 @@ try {
   let target;
   for (let i = 0; i < 160 && !target; i++) {
     await sleep(250);
-    target = await fetch('http://127.0.0.1:9333/json').then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null);
+    const portFile = join(profile, 'DevToolsActivePort'); // Chrome picks a free port and writes it here
+    if (!existsSync(portFile)) continue;
+    const devPort = readFileSync(portFile, 'utf8').split('\n')[0].trim();
+    target = await fetch(`http://127.0.0.1:${devPort}/json`).then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null);
   }
   if (!target) throw new Error('headless Chrome did not start');
   ws = new WebSocket(target.webSocketDebuggerUrl);
