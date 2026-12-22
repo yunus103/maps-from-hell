@@ -1,4 +1,4 @@
-"""Touch pass 1: one surface per spot. The pavement strips meeting at a corner overlap at the same height with different
+"""Touch pass: one surface per spot. The pavement strips meeting at a corner overlap at the same height with different
 paving UVs (a star of flickering wedges), and the stepped streets carry a hidden twin 2 mm under every tread.
 
 Per tile, over all opaque meshes: an upward face that others cover completely from at most COVER above goes; where two
@@ -8,6 +8,8 @@ from collections import Counter, defaultdict
 from multiprocessing import Pool
 
 import numpy as np
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 from touch_lib import Mesh
 
@@ -16,6 +18,7 @@ COVER = .0085
 UNDER = .003  # the loser keeps this much under the winner's edge: no pinholes along the cut
 WIDTH = .01  # m: narrower overlaps don't show (and are what UNDER leaves)
 CELL = 3.
+PAVING = np.array([[.0011, .6259], [.2489, .7491]])  # the pavement's texture tile on kit_palette
 ROUNDS = 5  # trimming can uncover a new pair; most tiles are done after two
 
 
@@ -139,7 +142,7 @@ def load(glb):
 def fix(refs, stats):
     """One round over the meshes, looking only at pairs with a triangle that is new; returns the indices edited."""
     soups, owner, local, new = [], [], [], []
-    for o, (_, s, _, _, fresh) in enumerate(refs):
+    for o, (_, s, _, _, fresh, *_) in enumerate(refs):
         n = np.cross(s[:, 1, :3] - s[:, 0, :3], s[:, 2, :3] - s[:, 0, :3])
         size = np.linalg.norm(n, axis=1)
         at = np.nonzero((size > 4e-4) & (n[:, 1] > .7 * size))[0]
@@ -204,9 +207,106 @@ def fix(refs, stats):
     return set(edits)
 
 
+def frames(s):
+    """Per triangle the affine map (x, z, 1) -> (u, v), and the paving's direction (0..pi) from it."""
+    A = np.concatenate([s[:, :, [0, 2]], np.ones((len(s), 3, 1))], 2)
+    M = np.linalg.solve(A, s[:, :, 6:8])  # (t, 3, 2)
+    return M, np.arctan2(M[:, 1, 0], M[:, 0, 0]) % np.pi
+
+
+def repave(refs, stats):
+    """The pavement turns each corner in a fan of narrow wedges, every one paved in its own direction: a star. Lay each
+    fan in the direction of the nearest straight piece instead, cut along that paving's 2 m texture squares."""
+    for ref in refs:
+        if ref[3] != 'city_sidewalk':
+            continue
+        s = ref[1]
+        n = np.cross(s[:, 1, :3] - s[:, 0, :3], s[:, 2, :3] - s[:, 0, :3])
+        size, uv = np.linalg.norm(n, axis=1), s[:, :, 6:8]
+        lo, hi = uv.min(1), uv.max(1)
+        paved = np.nonzero((n[:, 1] > .7 * size) & (size > 2e-3) & (lo > PAVING[0] - .002).all(1) & (hi < PAVING[1] + .002).all(1)
+                           & (np.abs(np.cross(uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0])) > 1e-7))[0]
+        if not len(paved):
+            continue
+        t = s[paved].astype(float)
+        M, way = frames(t)
+        mid, big = t[:, :, :3].mean(1), size[paved] / 2
+        near = cKDTree(mid)
+        turn = lambda a, b: np.abs((a - b + np.pi / 2) % np.pi - np.pi / 2)
+        straight = np.nonzero(big > .5)[0]
+        if not len(straight):
+            continue
+        small = big < 1  # and not laid like a straight piece close by, as all are after a first run
+        for i, others in enumerate(cKDTree(mid[straight]).query_ball_point(mid, 6)):
+            if small[i] and others and turn(way[i], way[straight[others]]).min() < .03:
+                small[i] = False
+        fan = np.zeros(len(t), bool)
+        for i, j in near.query_pairs(1.2):
+            if turn(way[i], way[j]) > .1:
+                fan[i] |= small[i]
+                fan[j] |= small[j]
+        straight = straight[~fan[straight]]
+        if not fan.any() or not len(straight):
+            continue
+        f = np.nonzero(fan)[0]
+        links = near.sparse_distance_matrix(near, 1.6).tocsr()[f][:, f]
+        _, corner = connected_components(links, directed=False)
+        keep, new = np.ones(len(s), bool), []
+        for c in range(corner.max() + 1):
+            own = f[corner == c]
+            lead = straight[np.argmin(np.linalg.norm(mid[straight] - np.average(mid[own], axis=0, weights=big[own]), axis=1))]
+            if np.linalg.norm(mid[lead] - mid[own], axis=1).min() > 4:
+                continue
+            for i in own:
+                keep[paved[i]] = False
+                poly = t[i].copy()
+                poly[:, 6:8] = np.c_[poly[:, [0, 2]], np.ones(3)] @ M[lead]
+                new += squares(poly)
+            stats['corners re-paved'] += 1
+        ref[1] = np.concatenate([s[keep], np.array(new, s.dtype).reshape(-1, 3, 12)])
+        ref[4] = np.ones(len(ref[1]), bool)
+        stats['re-paving triangles'] += len(ref[1]) - len(s)
+        ref.append('paved')
+
+
+def squares(poly):
+    """Triangles of a polygon whose UVs run on past the paving tile: cut at the tile's borders and wrapped into it."""
+    parts, step = [poly], PAVING[1] - PAVING[0]
+    for axis in (0, 1):
+        out = []
+        for p in parts:
+            at = (p[:, 6 + axis] - PAVING[0][axis]) / step[axis]
+            for k in range(int(np.floor(at.min() + 1e-4)), int(np.ceil(at.max() - 1e-4))):
+                q = clip(clip(p, at - k), None, k + 1, axis)
+                if q is not None and len(q) > 2 and area(q) > 1e-5:
+                    q = q.copy()
+                    q[:, 6 + axis] -= k * step[axis]
+                    out.append(q)
+        parts = out
+    return [np.stack([p[0], p[k], p[k + 1]]) for p in parts for k in range(1, len(p) - 1)]
+
+
+def clip(poly, d, upto=None, axis=0):
+    """The part of a polygon where d >= 0 (or where its UV on the axis stays under tile border `upto`)."""
+    if poly is None or len(poly) < 3:
+        return None
+    if d is None:
+        d = upto - (poly[:, 6 + axis] - PAVING[0][axis]) / (PAVING[1] - PAVING[0])[axis]
+    out = []
+    for i in range(len(poly)):
+        j = (i + 1) % len(poly)
+        if d[i] >= 0:
+            out.append(poly[i])
+        if (d[i] >= 0) != (d[j] >= 0):
+            out.append(poly[i] + (poly[j] - poly[i]) * (d[i] / (d[i] - d[j])))
+    return np.array(out) if len(out) > 2 else None
+
+
 def job(args):
     key, glb = args
-    stats, refs, edited = Counter(), load(glb), set()
+    stats, refs = Counter(), load(glb)
+    repave(refs, stats)
+    edited = {o for o, r in enumerate(refs) if r[-1] is not r[4]}
     for _ in range(ROUNDS):
         now = fix(refs, stats)
         edited |= now
