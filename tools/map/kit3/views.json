@@ -1,0 +1,149 @@
+[
+{
+"name": "carsi_kazan",
+"chase": true,
+"car": [
+70.8,
+-103.6,
+3.07
+]
+},
+{
+"name": "carsi_dongel",
+"chase": true,
+"car": [
+311.6,
+-226.8,
+-1.62
+]
+},
+{
+"name": "sairnedim",
+"chase": true,
+"car": [
+-147.7,
+-198.7,
+-2.91
+]
+},
+{
+"name": "babaefendi",
+"chase": true,
+"car": [
+-171.6,
+5.8,
+2.27
+]
+},
+{
+"name": "bayildim",
+"chase": true,
+"car": [
+-339.5,
+-83.9,
+-2.87
+]
+},
+{
+"name": "gazhane",
+"chase": true,
+"car": [
+-401.1,
+183.6,
+-2.09
+]
+},
+{
+"name": "mebusan",
+"chase": true,
+"car": [
+-450.5,
+429.6,
+-0.57
+]
+},
+{
+"name": "mumhane",
+"chase": true,
+"car": [
+-773.4,
+675.2,
+2.29
+]
+},
+{
+"name": "maliye",
+"chase": true,
+"car": [
+-917.3,
+773.2,
+0.71
+]
+},
+{
+"name": "bogazkesen",
+"chase": true,
+"car": [
+-810.6,
+490.2,
+-2.82
+]
+},
+{
+"name": "kulemeydan",
+"chase": true,
+"car": [
+-1038.5,
+645.5,
+-1.79
+]
+},
+{
+"name": "tersane",
+"chase": true,
+"car": [
+-1046.0,
+840.0,
+-1.85
+]
+},
+{
+"name": "pilot",
+"chase": true,
+"car": [
+-1185.3,
+650.6,
+-0.85
+]
+},
+{
+"name": "sairnedim_sunset",
+"chase": true,
+"car": [
+-147.7,
+-198.7,
+-2.91
+],
+"light": "sunset"
+},
+{
+"name": "carsi_night",
+"chase": true,
+"car": [
+70.8,
+-103.6,
+3.07
+],
+"light": "night"
+},
+{
+"name": "mumhane_night",
+"chase": true,
+"car": [
+-773.4,
+675.2,
+2.29
+],
+"light": "night"
+}
+]

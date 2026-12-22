@@ -1,0 +1,82 @@
+[
+ {
+  "view": "carsi_kazan",
+  "calls": 77,
+  "triangles": 2593743
+ },
+ {
+  "view": "carsi_dongel",
+  "calls": 70,
+  "triangles": 1485936
+ },
+ {
+  "view": "sairnedim",
+  "calls": 69,
+  "triangles": 1547921
+ },
+ {
+  "view": "babaefendi",
+  "calls": 74,
+  "triangles": 3003607
+ },
+ {
+  "view": "bayildim",
+  "calls": 68,
+  "triangles": 2165334
+ },
+ {
+  "view": "gazhane",
+  "calls": 75,
+  "triangles": 2129795
+ },
+ {
+  "view": "mebusan",
+  "calls": 76,
+  "triangles": 1268713
+ },
+ {
+  "view": "mumhane",
+  "calls": 108,
+  "triangles": 1834708
+ },
+ {
+  "view": "maliye",
+  "calls": 69,
+  "triangles": 952213
+ },
+ {
+  "view": "bogazkesen",
+  "calls": 68,
+  "triangles": 2070748
+ },
+ {
+  "view": "kulemeydan",
+  "calls": 67,
+  "triangles": 2192840
+ },
+ {
+  "view": "tersane",
+  "calls": 70,
+  "triangles": 1927823
+ },
+ {
+  "view": "pilot",
+  "calls": 65,
+  "triangles": 1124803
+ },
+ {
+  "view": "sairnedim_sunset",
+  "calls": 75,
+  "triangles": 1548763
+ },
+ {
+  "view": "carsi_night",
+  "calls": 82,
+  "triangles": 2593609
+ },
+ {
+  "view": "mumhane_night",
+  "calls": 113,
+  "triangles": 1498529
+ }
+]

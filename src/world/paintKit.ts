@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import { lightHooks } from '../lighting';
+import { QUALITY } from '../quality';
+
+// The painted kit (public/map/kit3.glb, tools/map/kit3): the city's houses in the style bible's look. Three atlas
+// materials plus the shops' own atlas; cityMap.ts batches them like the other kit classes.
+//
+// Vertex alpha holds one of two things: below THIN_MAX a thin part's width (cityMap.ts thinParts), from PAINT_MIN up the
+// share of the building's wall paint, which the batch colour carries: colour = vertex + share * (paint - 1).
+// An instance without paint has a white batch colour, which leaves the vertex colour as it is.
+export type PaintCls = 'p' | 'pleaf' | 'pglass' | 'pshop';
+export const PAINT_MATERIALS: Record<string, PaintCls> = { P_a: 'p', P_leaf: 'pleaf', P_glass: 'pglass', P_shop: 'pshop' };
+
+const PAINT_MIN = 0.55;
+const THIN_MAX = 0.45;
+const GLASS_GLOW = 0.95; // × lighting glow (night = 3)
+// Painted light: golden sun, and a luminous violet shade (the corners are already dark from the light bake).
+const SUN: Record<PaintCls, string> = { p: '1.24, 1.1, .86', pleaf: '1.12, 1.07, .84', pglass: '1., 1., 1.', pshop: '1., 1., 1.' };
+export const SHADE = '1.56, 1.46, 1.56';
+// Shaded walls keep their colour instead of greying under the blue sky light.
+export const VIVID = '\nreflectedLight.indirectDiffuse = max(mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .59, .11))), reflectedLight.indirectDiffuse, 1.22), 0.0);';
+
+export async function paintMaterials(base: string): Promise<Record<PaintCls, THREE.MeshStandardMaterial>> {
+  const tex = async (file: string) => {
+    const t = await new THREE.TextureLoader().loadAsync(base + file);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.flipY = false;
+    t.anisotropy = QUALITY.anisotropy;
+    return t;
+  };
+  const [atlas, glow, shop, shopGlow] = await Promise.all(['map/pilot/atlas.webp', 'map/pilot/atlas_glow.webp', 'map/kit3_shop.webp', 'map/kit3_shop_glow.webp'].map(tex));
+  const night = { emissive: 0xffd6a0, emissiveIntensity: 0 };
+  const mats: Record<PaintCls, THREE.MeshStandardMaterial> = {
+    // Houses are open at the back: both sides cast, or the sun shines through them.
+    p: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.9, shadowSide: THREE.DoubleSide }),
+    pleaf: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.85, alphaTest: 0.5, side: THREE.DoubleSide }),
+    pglass: new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.55, emissiveMap: glow, ...night }),
+    pshop: new THREE.MeshStandardMaterial({ map: shop, vertexColors: true, roughness: 0.6, emissiveMap: shopGlow, ...night }),
+  };
+  for (const [key, m] of Object.entries(mats)) {
+    m.customProgramCacheKey = () => `paint-${key}`; // the patch below differs only in captured values
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+        #ifdef USE_COLOR_ALPHA // an empty batch has no colours yet
+        vColor.rgb = max(color.rgb + max(color.a - ${PAINT_MIN}, 0.0) / ${(1 - PAINT_MIN).toFixed(2)} * (getBatchingColor(getIndirectIndex(gl_DrawID)).rgb - 1.0), 0.0);
+        #endif`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vec3(${SUN[key as PaintCls]});\nreflectedLight.indirectDiffuse *= vec3(${SHADE});${key === 'p' ? VIVID : ''}`)
+        // Leaf cards carry the normal of their crown: the same light on both sides.
+        .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+    };
+  }
+  lightHooks.push((p) => (mats.pglass.emissiveIntensity = mats.pshop.emissiveIntensity = GLASS_GLOW * p.glow));
+  return mats;
+}
+
+// GLSL: a thin part's width share (1 = ordinary surface) from the vertex alpha.
+export const PAINT_THIN = `(color.a < 0.5 ? color.a / ${THIN_MAX.toFixed(2)} : 1.0)`;

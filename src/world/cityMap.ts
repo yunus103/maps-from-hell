@@ -20,6 +20,7 @@ import { buildStreetSigns } from './streetSigns';
 import { createLampPools } from './lampPools';
 import { createBackdrop } from './backdrop';
 import { CityBatch } from './tiles/batchPool';
+import { PAINT_MATERIALS, PAINT_THIN, paintMaterials, type PaintCls } from './paintKit';
 import { landmarkMaterial, loadLandmarkAtlas } from './landmarkAtlas';
 import { createStreamer, type Rings, type StreamHost, type Streamer } from './tiles/streamer';
 import { farCells, loadTileSet, tileFileUrl, tileUrl, type FarCell, type TileSet } from './tiles/tileData';
@@ -96,6 +97,9 @@ const CATEGORY: [string, Cat][] = [
   ['K_lamp_wall', Cat.Prop],
   ['K_lamp', Cat.Detail],
   ...['K_facade', 'K_ground', 'K_corner', 'K_roof', 'K_shop', 'K_cumba', 'K_lod', 'K_shed', 'K_corr'].map((p): [string, Cat] => [p, Cat.Building]),
+  ['P_prop', Cat.Prop],
+  ['P_deco', Cat.Detail],
+  ['P_', Cat.Building],
   ...['K_dress', 'K_balcony', 'K_sign', 'K_blade', 'K_awning', 'K_water', 'K_tree', 'K_steps', 'K_ac', 'K_grille', 'K_ssign', 'K_sicon',
     'K_graffiti', 'K_poster', 'K_wire', 'K_laundry', 'K_bunting', 'K_stall', 'K_canopy', 'K_container', 'K_kamyonet', 'K_boat', 'K_car', 'K_ticket'].map((p): [string, Cat] => [p, Cat.Detail]),
   ...['K_cat', 'K_crate', 'K_simit', 'K_tea', 'K_stool', 'K_trash', 'K_bucket', 'K_bollard',
@@ -106,10 +110,10 @@ const CATEGORY: [string, Cat][] = [
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
-type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow' | 'lm';
+type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow' | 'lm' | PaintCls;
 
 type Mats = Record<Exclude<Cls, 'plaster'>, THREE.Material> & { plaster?: THREE.Material };
-function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial): Mats {
+function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial, paint: Record<PaintCls, THREE.MeshStandardMaterial>): Mats {
   const src: Record<string, THREE.MeshStandardMaterial> = {};
   kit.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -157,6 +161,7 @@ function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial): Mats {
     shadow: new THREE.MeshBasicMaterial({ map: palette, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     // signature landmarks' logos and signage (landmarkAtlas.ts): cut-outs, so logos can sit on plain quads
     lm,
+    ...paint,
   };
   if (src.M_Luleci) {
     const plaster = src.M_Luleci;
@@ -166,6 +171,7 @@ function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial): Mats {
   }
   if (FADE) for (const [cls, m] of Object.entries(mats)) fadeShader(m, cls);
   if (FADE) for (const m of [mats.kit, mats.plaster]) if (m) thinParts(m);
+  if (FADE) thinParts(mats.p, PAINT_THIN);
   return mats;
 }
 
@@ -212,7 +218,7 @@ const THIN_KEEP = 1.2; // px
 const THIN_DROP = 0.6;
 const thinPx = { value: 1 }; // drawing buffer height / 2, set per frame
 
-function thinParts(m: THREE.Material) {
+function thinParts(m: THREE.Material, share = 'color.a') {
   const prev = m.onBeforeCompile.bind(m);
   m.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
@@ -220,10 +226,13 @@ function thinParts(m: THREE.Material) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nuniform float thinPx;')
       .replace('#include <project_vertex>', `#include <project_vertex>
-        if (color.a < 0.999) {
-          float thinWide = color.a * ${THIN_FULL.toFixed(2)} * projectionMatrix[1][1] * thinPx / max(-mvPosition.z, 1e-3);
+        #ifdef USE_COLOR_ALPHA
+        float thinShare = ${share};
+        if (thinShare < 0.999) {
+          float thinWide = thinShare * ${THIN_FULL.toFixed(2)} * projectionMatrix[1][1] * thinPx / max(-mvPosition.z, 1e-3);
           vCityFade *= clamp((thinWide - ${THIN_DROP.toFixed(2)}) / ${(THIN_KEEP - THIN_DROP).toFixed(2)}, 0.0, 1.0);
-        }`);
+        }
+        #endif`);
   };
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}|thin`;
@@ -377,6 +386,10 @@ function* meshParts(mesh: THREE.Mesh, inv: THREE.Matrix4, cutout: Cutout, parts:
     parts.push({ cls: 'plaster', geo });
     return;
   }
+  if (name in PAINT_MATERIALS) {
+    parts.push({ cls: PAINT_MATERIALS[name], geo });
+    return;
+  }
   if (name === 'M_lm') {
     parts.push({ cls: 'lm', geo });
     return;
@@ -409,7 +422,7 @@ type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */;
 type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number>; casters: THREE.Box3 };
 type Role = 'part' | 'standIn' | 'skip';
 type Capacity = { vertices: number; indices: number };
-type KitInfo = { names: string[]; module(name: string, building?: number, lot?: Placement): Part[]; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[]; capacity: Partial<Record<Cls, Capacity>> };
+type KitInfo = { names: string[]; module(name: string, building?: number, lot?: Placement): Part[]; far(name: string): Part[] | null; cutout: Cutout; hasLod: boolean[]; hasMid: boolean[]; capacity: Partial<Record<Cls, Capacity>> };
 
 // One copy per module in the batch, however many streets use it. The cast
 // kit batch also streams unique meshes. Leaves and non-casters fit separately.
@@ -417,7 +430,7 @@ function indexKit(root: THREE.Object3D, nodes: Map<string, THREE.Object3D>, capa
   root.traverse((node) => {
     if (node.name && !nodes.has(node.name)) nodes.set(node.name, node);
     if (!(node instanceof THREE.Mesh)) return;
-    const cls = node.material.name === 'M_Luleci' ? 'plaster' : node.material.name === 'M_kit' ? 'kit' : null;
+    const cls = node.material.name === 'M_Luleci' ? 'plaster' : node.material.name === 'M_kit' ? 'kit' : node.material.name === 'P_a' ? 'p' : null;
     if (!cls) return;
     const size = capacity[cls] ??= { vertices: 0, indices: 0 };
     size.vertices += node.geometry.attributes.position.count;
@@ -429,10 +442,12 @@ function indexKit(root: THREE.Object3D, nodes: Map<string, THREE.Object3D>, capa
 // Street props and details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they
 // already carry baked contact blobs, and in the shadow pass they were a large share of the triangles for shadows
 // nobody reads.
-const GROUPS: [Cls, boolean][] = [['kit', true], ['kit', false], ['leaf', true], ['kit2', true], ['kit2', false], ['signs', false], ['shadow', false], ['lm', true]];
+const GROUPS: [Cls, boolean][] = [['kit', true], ['kit', false], ['leaf', true], ['kit2', true], ['kit2', false], ['signs', false], ['shadow', false], ['lm', true],
+  ['p', true], ['p', false], ['pleaf', true], ['pglass', false], ['pshop', false]];
 const SLICE = 64; // placement inserts between budget checks
 const BESPOKE_TRIS = 100; // bespoke geometry work costs about one insert per this many triangles
 const IDENTITY = new THREE.Matrix4();
+const PAINT_SET: Partial<Record<Cls, true>> = { p: true, pleaf: true, pglass: true, pshop: true };
 // Same local placement in both the reusable cafe and the baked pilot.
 const CART_OFFSET = new THREE.Matrix4().makeTranslation(5.42, .02, 1.02);
 const cell = (v: number) => Math.floor(v / CHUNK);
@@ -446,10 +461,11 @@ function tierOf(kit: KitInfo, name: string, inst: Placement, b: number, standIn:
   // A building without a mid stand-in (odd floor count) keeps full detail through the mid tier.
   if (standIn) return kit.hasMid[b] ? TIER.far : TIER.mid | TIER.far;
   if (!kit.hasMid[b]) return TIER.near | TIER.mid;
+  if (name.startsWith('P_')) return TIER.near | TIER.mid; // those with a far version are split in place()
   if (isMidSkin(name)) return TIER.mid;
   return inst.k || MID_KEEP.some((pre) => name.startsWith(pre)) ? TIER.near | TIER.mid : TIER.near;
 }
-const isMidSkin = (name: string) => name.startsWith('K_lodm') || name.startsWith('K_lodu');
+const isMidSkin = (name: string) => name.startsWith('K_lodm') || name.startsWith('K_lodu') || name.startsWith('P_up');
 
 // Buildings with a mid stand-in (any K_lodm / K_lodu placement).
 function midOf(list: Iterable<Placement>, names: string[], hasLod: boolean[]) {
@@ -508,7 +524,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     return b;
   });
   const batchOf = (cls: Cls, cat: Cat) => {
-    const split = cls === 'kit' || cls === 'kit2';
+    const split = cls === 'kit' || cls === 'kit2' || cls === 'p';
     return batches[groups.findIndex(([c, cast]) => c === cls && (!split || cast === (cat === Cat.Building)))];
   };
 
@@ -581,8 +597,8 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     return c;
   }
 
-  function insert(tile: RTile, batch: CityBatch, geoId: number, geo: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: number | undefined, cat: Cat, b: number, tier: number, standIn: boolean) {
-    const id = batch.add(geoId, matrix, tint === undefined ? null : color.setScalar(1 + (tint * 2 - 1) * TINT));
+  function insert(tile: RTile, batch: CityBatch, geoId: number, geo: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: number | undefined, cat: Cat, b: number, tier: number, standIn: boolean, paint?: number) {
+    const id = batch.add(geoId, matrix, paint !== undefined ? color.setHex(paint) : tint === undefined ? null : color.setScalar(1 + (tint * 2 - 1) * TINT));
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     sphere.copy(geo.boundingSphere!).applyMatrix4(matrix);
     const c = chunkAt(sphere.center.x, sphere.center.z);
@@ -638,11 +654,15 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       // Parts of a building with a stand-in (balconies, cumbas, signs, wires...) live and swap with the building.
       const cat = b >= 0 ? Cat.Building : category(name);
       const tier = tierOf(kit, name, inst, b, r === 'standIn');
-      for (const part of parts) {
+      const far = b >= 0 && r !== 'standIn' ? kit.far(name) : null;
+      const put = (part: Part, t: number) => {
         const batch = batchOf(part.cls, cat);
-        insert(tile, batch, batch.kit(part.geo), part.geo, matrix, inst.tint, cat, b, tier, r === 'standIn');
-      }
-      n += parts.length;
+        const painted = part.cls in PAINT_SET;
+        insert(tile, batch, batch.kit(part.geo), part.geo, matrix, painted ? undefined : inst.tint, cat, b, t, r === 'standIn', painted ? inst.c : undefined);
+      };
+      for (const part of parts) put(part, far ? TIER.near : tier);
+      if (far) for (const part of far) put(part, TIER.mid);
+      n += parts.length + (far?.length ?? 0);
       if (n >= SLICE) {
         yield n;
         n = 0;
@@ -1114,8 +1134,10 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   // The pilot is opt-in. Ordinary runs incur no extra download or batch.
   const view = new URLSearchParams(location.search).get('luleci');
   const pilot = MAP_DIR === 'map/besiktas/' && (view === '' || view === 'after');
-  const [kitGlb, mono, street, lmMat] = await Promise.all([
+  const [kitGlb, paintGlb, paintMats, mono, street, lmMat] = await Promise.all([
     loader.loadAsync(`${base}map/kit.glb`),
+    loader.loadAsync(`${base}map/kit3.glb`),
+    paintMaterials(base),
     set
       ? null
       : Promise.all([
@@ -1134,12 +1156,13 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   if (!set) draco.dispose(); // streamed tiles keep decoding
 
   const graph = createRoadGraph(map);
-  const mats = materials(kitGlb.scene, lmMat);
+  const mats = materials(kitGlb.scene, lmMat, paintMats);
   const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
   const modules = new Map<string, Part[]>();
   const nodes = new Map<string, THREE.Object3D>();
   const capacity: KitInfo['capacity'] = {};
   indexKit(kitGlb.scene, nodes, capacity);
+  indexKit(paintGlb.scene, nodes, capacity);
   if (street) {
     indexKit(street.scene, nodes, capacity);
     street.scene.traverse((o) => {
@@ -1207,6 +1230,9 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     return parts;
   };
 
+  // The version of a painted module drawn in the mid tier.
+  const farOf = (name: string) => (name.startsWith('P_') && nodes.has(`${name}~`) ? module(`${name}~`) : null);
+
   const lamps: THREE.Vector3[] = [];
   const lampGround: number[] = [];
   const addLamps = (names: string[], list: Iterable<Placement>) => {
@@ -1227,7 +1253,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const placements = function* () {
       for (const t of set.tiles.values()) yield* t.placements;
     };
-    const kit: KitInfo = { names, module, cutout, capacity, hasLod, hasMid: midOf(placements(), names, hasLod) };
+    const kit: KitInfo = { names, module, far: farOf, cutout, capacity, hasLod, hasMid: midOf(placements(), names, hasLod) };
     const render = createRender(scene, mats, far.buildings.map((b) => newBuilding(b.c)), kit, true);
     const baseTile = render.tile();
     if (manifest.base) drain(render.bespoke(baseTile, (await loader.loadAsync(tileFileUrl(manifest.base))).scene));
@@ -1357,7 +1383,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const lb = layout.buildings ?? [];
     const hasLod = lb.map((b) => b.lod >= 0);
     const standIns = new Set(lb.map((b) => b.lod));
-    const kit: KitInfo = { names: layout.modules, module, cutout, capacity, hasLod, hasMid: midOf(layout.instances, layout.modules, hasLod) };
+    const kit: KitInfo = { names: layout.modules, module, far: farOf, cutout, capacity, hasLod, hasMid: midOf(layout.instances, layout.modules, hasLod) };
     const render = createRender(scene, mats, lb.map((b) => newBuilding(b.c)), kit, false);
     const all = render.tile();
     drain(render.place(all, layout.instances, (_inst, index) => (standIns.has(index) ? 'standIn' : 'part')));

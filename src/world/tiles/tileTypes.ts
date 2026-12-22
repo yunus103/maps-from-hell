@@ -47,6 +47,7 @@ export interface Placement {
   r: [number, number, number, number];
   s?: [number, number, number];
   tint?: number;
+  c?: number; // wall paint of a P_ module, sRGB hex (paintKit.ts)
   d?: string; // district
   b?: number; // global building id (index into FarLayer.buildings)
   k?: 1; // stays in the mid LOD tier
