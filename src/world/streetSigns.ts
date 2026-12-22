@@ -309,6 +309,7 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
   });
 
   // --- authored signs ---
+  const gantries = (map.signs ?? []).filter((s) => s.mount === 'gantry');
   for (const s of map.signs ?? []) {
     const n = new THREE.Vector3(Math.sin(s.heading), 0, Math.cos(s.heading));
     const right = new THREE.Vector3().crossVectors(up, n);
@@ -329,16 +330,23 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
     const at = (d: number) => [s.x + right.x * d, s.z + right.z * d] as const;
     if (s.mount === 'gantry') {
       // Steel frame across the carriageway: two columns and a beam over the panel.
+      // Two frames side by side share one beam over the whole street, with no columns in the middle of it.
       const half = (s.span ?? 12) / 2;
+      const other = gantries.find((o) => o !== s && Math.hypot(o.x - s.x, o.z - s.z) < half + (o.span ?? 12) / 2 + 2);
+      const gap = other ? (other.x - s.x) * right.x + (other.z - s.z) * right.z : 0; // to the other's centre
+      const beam = Math.max(top, other ? s.y + bottom + DIRECTION.gantryLineH * other.lines.length : 0) + 0.38;
       for (const d of [-half, half]) {
+        if (d * gap > 0) continue;
         const [px, pz] = at(d);
-        post(px, pz, s.y, top + 0.45, 0.14);
+        post(px, pz, s.y, beam + 0.07, 0.14);
       }
-      m4.makeBasis(right, up, n).setPosition(s.x, top + 0.38, s.z);
-      mb.box(m4, half * 2 + 0.3, 0.22, 0.3, 'metal');
+      const [from, to] = other ? (gap > 0 ? [-half, gap / 2] : [gap / 2, half]) : [-half, half];
+      const [bx, bz] = at((from + to) / 2);
+      m4.makeBasis(right, up, n).setPosition(bx, beam, bz);
+      mb.box(m4, to - from + 0.3, 0.22, 0.3, 'metal');
       for (const d of [-0.5, 0.5].map((k) => k * face.w * 0.8)) {
         const [px, pz] = at(d);
-        mb.boxWorld(px - 0.04, px + 0.04, top, top + 0.3, pz - 0.04, pz + 0.04, 'metal');
+        mb.boxWorld(px - 0.04, px + 0.04, top, beam, pz - 0.04, pz + 0.04, 'metal');
       }
     } else if (s.kind === 'landmark') {
       post(s.x - n.x * (BACK + 0.06), s.z - n.z * (BACK + 0.06), s.y, top + 0.1, 0.05);

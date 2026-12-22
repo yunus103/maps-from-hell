@@ -579,11 +579,14 @@ class Placer:
             while h.depth > .3 and not cuts(h.depth) <= stay:
                 h.depth = round(max(.3, h.depth - .05), 4)
             s.stats['houses shortened, out of another front'] += 1
-            for i, f in enumerate(h.sides):          # their flank facades with them
-                if f.w > h.depth * DEPTH:
-                    w, (x, out) = h.depth * DEPTH, m.local(f.o)
-                    o = f.o if out > -.5 else m.at(x, -w)
-                    h.sides[i] = Front([o[0], f.p[1], o[1]], f.r, w, f.f, f.b, f.d, f.kind)
+            sides, h.sides = h.sides, []             # their flank facades with them
+            for f in sides:
+                (x, a), (_, b) = m.local(f.o), m.local(f.at(f.w))
+                k = -h.depth * DEPTH
+                a, b = np.clip((a, b), k, 0) if abs(a - b) > .5 else (a, b)
+                if abs(a - b) > 1.2:
+                    o = m.at(x, a)
+                    h.sides.append(Front([o[0], f.p[1], o[1]], f.r, abs(a - b), f.f, f.b, f.d, f.kind))
 
     def drop_covered(s):
         """Houses nobody can see the fronts of, because others stand on the same ground, go; so do those before a mission's
@@ -656,6 +659,8 @@ class Placer:
         names = {'city_sidewalk', 'city_road', 'city_courtyards', 'city_land'}
         seen = s.under.t[np.cross(s.under.t[:, 1] - s.under.t[:, 0], s.under.t[:, 2] - s.under.t[:, 0])[:, 1] > 0]
         above = street_rules.Under(seen)
+        road = street_rules.Under(np.concatenate([street_rules.level(m.P[m.I].astype(float), .8) for key in s.city.visual() for g in [s.city.glb(key)]
+                                                  for n, node in g.nodes() if n == 'city_road' for p in g.prims(node) for m in [g.read(p)]]))
         for key in s.city.visual():
             g = s.city.glb(key)
             for n, node in g.nodes():
@@ -666,7 +671,8 @@ class Placer:
                     size = np.linalg.norm(up, axis=1)
                     bare = lambda x, y, z: (top := above.at(x, z, y, .15)) is None or top < y - .02
                     spots = lambda t: [np.array([a, b, 1 - a - b]) @ t for a in np.arange(.02, 1, .08) for b in np.arange(.02, 1 - a, .08)]
-                    bad = [i for i in np.nonzero((up[:, 1] < -.7 * size) & (size > 1e-3))[0] if np.mean([bare(*c) for c in spots(q[i])]) > .15]
+                    bad = [i for i in np.nonzero((up[:, 1] < -.7 * size) & (size > 1e-3))[0] if np.mean([bare(*c) for c in spots(q[i])]) > .15
+                           and (n == 'city_road' or np.mean([road.at(c[0], c[2], c[1], .4) is not None for c in spots(q[i])]) < .3)]
                     if bad:
                         turned = street_rules.Under([])
                         soup[bad] = soup[bad][:, ::-1]
@@ -677,6 +683,97 @@ class Placer:
                         put_mesh(g, p, soup)
                         s.stats['ground triangles that faced down, turned'] += len(bad)
         s.city.resync(names)
+        s.under = surfaces(s.city)
+
+    def trim_paving(s):
+        """Paving laid over the kerb stones at the corners is cut back to them; what is left out on the street goes."""
+        def split(p, a, b, side):
+            """The part of a convex polygon (rows of vertex attributes) on one side of the line a-b, seen from above."""
+            d = side * ((b[0] - a[0]) * (p[:, 2] - a[2]) - (b[2] - a[2]) * (p[:, 0] - a[0])) / math.dist(a[[0, 2]], b[[0, 2]])
+            out = []
+            for i in range(len(p)):
+                j = (i + 1) % len(p)
+                if d[i] >= 0:
+                    out.append(p[i])
+                if d[i] * d[j] < 0:
+                    out.append(p[i] + (p[j] - p[i]) * d[i] / (d[i] - d[j]))
+            return np.array(out) if len(out) > 2 else None
+
+        def area(p):
+            return 0 if p is None else abs(sum(p[i - 1, 0] * p[i, 2] - p[i, 0] * p[i - 1, 2] for i in range(len(p)))) / 2
+
+        def flat_up(q):
+            n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+            return n[:, 1] > .7 * np.linalg.norm(n, axis=1)
+
+        is_paving = lambda soup: (soup[:, :, 6].mean(1) < .25) & (abs(soup[:, :, 7].mean(1) - .6875) < .0625)
+        road, kerb, paving = [], [], []
+        for key in s.city.visual():
+            g = s.city.glb(key)
+            for n, node in g.nodes():
+                for p in g.prims(node) if n in ('city_road', 'city_sidewalk') else ():
+                    soup = g.read(p).soup().astype(float)
+                    up, brick = flat_up(soup[:, :, :3]), is_paving(soup)
+                    if n == 'city_road':
+                        road.append(soup[up, :, :3])
+                    else:
+                        kerb.append(soup[up & ~brick, :, :3])
+                        paving.append(soup[up & brick, :, :3])
+        road, kerb, paving = (street_rules.Under(np.concatenate(q)) for q in (road, kerb, paving))
+        street = lambda x, y, z: road.at(x, z, y, .35) is not None and kerb.at(x, z, y, .1) is None
+
+        def outer(t):
+            """Is this a kerb stone at a street, not one buried in a pavement?"""
+            c = t.mean(0)
+            return any(street(x, c[1], z) and paving.at(x, z, c[1], .1) is None
+                       for a in np.arange(0, 2 * math.pi, .5) for x, z in [(c[0] + .6 * math.cos(a), c[2] + .6 * math.sin(a))])
+        edge, laid = {}, street_rules.Under([])
+
+        for key in s.city.visual():
+            g = s.city.glb(key)
+            for n, node in g.nodes():
+                for p in g.prims(node) if n == 'city_sidewalk' else ():
+                    soup = g.read(p).soup()
+                    keep, new = np.ones(len(soup), bool), []
+                    for i in np.nonzero(flat_up(soup[:, :, :3].astype(float)) & is_paving(soup))[0]:
+                        t = soup[i].astype(float)
+                        lo, hi = t.min(0), t.max(0)
+                        near = {j for x in range(math.floor(lo[0] / 4), math.floor(hi[0] / 4) + 1) for z in range(math.floor(lo[2] / 4), math.floor(hi[2] / 4) + 1)
+                                for j in kerb.grid.get((x, z), ())}
+                        parts, cut = [t], False
+                        for j in near:
+                            k = kerb.t[j]
+                            if (k.max(0)[[0, 2]] < lo[[0, 2]]).any() or (k.min(0)[[0, 2]] > hi[[0, 2]]).any() or abs(k[:, 1].mean() - t[:, 1].mean()) > .12:
+                                continue
+                            next_parts = []
+                            for part in parts:
+                                inside, rest = part, []
+                                for a, b in ((k[0], k[1]), (k[1], k[2]), (k[2], k[0])):
+                                    if inside is not None:
+                                        rest.append(split(inside, a, b, 1))      # up-facing triangles run clockwise from above
+                                        inside = split(inside, a, b, -1)
+                                if area(inside) > .01 and edge.setdefault(j, outer(k)):
+                                    next_parts += [q for q in rest if area(q) > 1e-4]
+                                    cut = True
+                                else:
+                                    next_parts.append(part)
+                            parts = next_parts
+                        if cut:
+                            keep[i] = False
+                            # the paving lies in layers there: the cut one goes to a height none of the others has
+                            spots = [np.array([a, b, 1 - a - b]) @ t[:, :3] for a in np.arange(.05, 1, .1) for b in np.arange(.05, 1 - a, .1)]
+                            rest = [(y, np.concatenate([np.delete(q, np.abs(q - y).argmin()) if len(q) else q, laid(x, z)])) for x, y, z in spots for q in [paving(x, z)]]
+                            down = next((d for d in np.arange(0, .13, .018) if all((np.abs(q - y + d) > .015).all() for y, q in rest)), 0)
+                            for q in parts:
+                                q[:, 1] -= down
+                            laid = street_rules.Under([*laid.t, t[:, :3] - [0, down, 0]])
+                            for q in parts:
+                                if not (area(q) < .4 and street(*q[:, :3].mean(0))):
+                                    new += [[q[0], q[m], q[m + 1]] for m in range(1, len(q) - 1)]
+                    if not keep.all():
+                        put_mesh(g, p, np.concatenate([soup[keep], np.array(new, soup.dtype).reshape(-1, 3, soup.shape[2])]))
+                        s.stats['paving triangles over a kerb, cut back'] += int((~keep).sum())
+        s.city.resync({'city_sidewalk'})
         s.under = surfaces(s.city)
 
     def old_masonry(s):
@@ -1196,6 +1293,10 @@ class Placer:
             small = re.match('K_(pot|cat|crate|stool|tea_table|chairs|aframe|bucket|trash|scooter|planter|bollard|tup_cart|bench)', n)
             new = [q for q in KIT.swap.get(n, ()) if q in KIT.box]
             pose = new and new[int(rnd('prop', *r['p']) * len(new))]
+            if n.startswith('K_wire_span') and not s.held(r):
+                s.gone.append(r)
+                s.stats['wires with a loose end or over a road sign, dropped'] += 1
+                continue
             if n.startswith('K_tree') and s.in_front(r):
                 s.gone.append(r)
                 s.stats['trees in a cumba or awning, dropped'] += 1
@@ -1220,6 +1321,16 @@ class Placer:
                 s.new.append(dict(rec, m=s.city.module(pose)))
             elif n in KIT.swap:
                 s.stats[f'no P_ module for {n}'] += 1
+
+    def held(s, wire):
+        """Does the wire reach a house at both ends, clear of the signs over the road?"""
+        end = box_of(s.city.name(wire))[1] * wire.get('s', UNIT)[0]
+        f = Front(wire['p'], wire['r'], end, 0)
+        for g in s.city.city['signs']:                # the sign over the road stays readable
+            x, out = f.local((g['x'], g['z']))
+            if g['mount'] == 'gantry' and abs(out) < 14 and -6 < x < end + 6:
+                return False
+        return all(any(True for _ in s.walls.hits(f.quad(x - .7, x + .7, -.7, .7), f.y - .5, f.y + .5)) for x in (0, end))
 
     def in_front(s, tree):
         x, y, z = tree['p']
@@ -1256,6 +1367,7 @@ class Placer:
     # ---- everything
     def run(s):
         s.turn_over()
+        s.trim_paving()
         s.old_masonry()
         before = {h: h.depth for h in s.houses}
         s.shorten()

@@ -11,17 +11,15 @@ import spotsJson from './muralSpots.json?raw';
 
 // The painted street (Wile E. Coyote): a wall across the street carrying the real view of that same street beyond
 // it. Murals stand only at authored spots (muralSpots.json, kept out of city.json because the map export rewrites
-// that), each with its own render from the Beşiktaş blend (tools/map/render_mural.py ->
-// public/map/<map>/murals/<id>.webp): exact from the chase camera of a car approaching in its lane 14 m before the
-// wall, one render per direction side by side. The render spans building line to building line, so the painted curbs
-// land on the real ones, and its sky is cut out: the wall's top edge is the painted rooflines against the game's sky.
-// The render is the street lit by the game's daytime sun and sky, with the game's haze beyond the wall, so the paint
-// is unlit here: lighting it again made it half as bright as the real street, darker still on a face turned from the
-// sun. It only follows the time of day (tint). GAIN undoes the render's storage 2 stops down (EXPOSURE there) and the
-// game's brighter street (×3.5): measured by day, the painted street's mean colour is within 5 % of the real one's.
+// that), each with its own render by the game itself (tools/map/render_mural.py ->
+// public/map/<map>/murals/<id>.webp; run it again when the map changes): exact from the chase camera of a car
+// approaching in its lane 14 m before the wall, one render per direction side by side. The render spans building line
+// to building line, so the painted curbs land on the real ones, and its sky is cut out: the wall's top edge is the
+// painted rooflines against the game's sky. It holds the light of the street by day with the haze beyond the wall, so
+// the paint is unlit here and only follows the time of day (tint). GAIN: the light that the image's white stands for.
 // MURAL.h must match H in the render script.
 const MURAL = { h: 12, d: 0.3 };
-const GAIN = 14;
+const GAIN = 1.3;
 const PIER = { w: 0.45, h: 4.6 };
 const SPOT_SNAP = 3; // m: a spot sits on the street whose centreline passes this close
 
@@ -47,7 +45,7 @@ function muralMaterial(id: string) {
   const tex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${MAP_DIR}murals/${id}.webp`);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  // Untonemapped render (Standard view transform): the game's tone mapping is the only one applied.
+  // The render has no tone mapping: the game's is the only one applied.
   mat = new THREE.MeshBasicMaterial({ map: tex, color: tint, alphaTest: 0.5 });
   muralMats.set(id, mat);
   return mat;
