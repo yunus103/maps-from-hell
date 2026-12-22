@@ -163,6 +163,7 @@ function materials(kit: THREE.Object3D, lm: THREE.Texture): Mats {
     mats.plaster = plaster;
   }
   if (FADE) for (const [cls, m] of Object.entries(mats)) fadeShader(m, cls);
+  if (FADE) for (const m of [mats.kit, mats.plaster]) if (m) thinParts(m);
   return mats;
 }
 
@@ -182,7 +183,7 @@ function fadeShader(m: THREE.Material, cls: string) {
         '#include <color_vertex>',
         THREE.ShaderChunk.color_vertex.replace(
           'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
-          'vec4 cityBatch = getBatchingColor( getIndirectIndex( gl_DrawID ) );\n\tvColor.rgb *= cityBatch.rgb;\n\tvCityFade = cityBatch.a;',
+          'vec4 cityBatch = getBatchingColor( getIndirectIndex( gl_DrawID ) );\n\tvColor.rgb *= cityBatch.rgb;\n\tvCityFade = cityBatch.a;\n\tvColor.a = 1.0;',
         ),
       );
     shader.fragmentShader = shader.fragmentShader
@@ -198,6 +199,32 @@ function fadeShader(m: THREE.Material, cls: string) {
   };
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}|city-fade-${cls}`;
+}
+
+// Grille bars, glazing bars, railings and pipes on buildings carry their width in the vertex alpha
+// (tools/map/touch_thin.py; 1 = ordinary surface). Two MSAA samples can't hold a part about a pixel wide: it breaks into
+// dashes that sparkle with every camera move. So it dissolves between THIN_KEEP and THIN_DROP pixels (measured against
+// widening it to a pixel instead: that sparkles as much as before). Poles and wires are not marked.
+const THIN_FULL = 0.5; // m at alpha 1, as FULL in touch_thin.py
+const THIN_KEEP = 1.8; // px
+const THIN_DROP = 1;
+const thinPx = { value: 1 }; // drawing buffer height / 2, set per frame
+
+function thinParts(m: THREE.Material) {
+  const prev = m.onBeforeCompile.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.uniforms.thinPx = thinPx;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nuniform float thinPx;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (color.a < 0.999) {
+          float thinWide = color.a * ${THIN_FULL.toFixed(2)} * projectionMatrix[1][1] * thinPx / max(-mvPosition.z, 1e-3);
+          vCityFade *= clamp((thinWide - ${THIN_DROP.toFixed(2)}) / ${(THIN_KEEP - THIN_DROP).toFixed(2)}, 0.0, 1.0);
+        }`);
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${key()}|thin`;
 }
 
 type Cutout = (u: number, v: number) => boolean;
@@ -1287,6 +1314,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const cam = { x: 0, z: 0, vx: 0, vz: 0, t: 0 };
     let frame: CSSNumberish | null = null;
     scene.onBeforeRender = (renderer, _s, camera) => {
+      thinPx.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / 2;
       const now = document.timeline.currentTime;
       const t = performance.now();
       if (now !== frame || t - cam.t > 8) {
@@ -1323,6 +1351,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     drain(render.bespoke(all, city.scene));
     render.show(all);
     scene.onBeforeRender = (renderer, _s, camera) => {
+      thinPx.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / 2;
       render.cull(camera);
       render.flush(renderer);
     };
