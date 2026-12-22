@@ -47,7 +47,7 @@ VS = [0.0, 0.012, 0.035, 0.065, 0.10, 0.145, 0.20, 0.27, 0.36, 0.6, 0.87, 0.94, 
 def hull_pt(v, j, side, inset=0.0):
     z = LV[j][0]
     t = 1.0 if z is None else (z + 1.9) / (Z0 + 1.9)
-    s0, s1 = stem(t), LEN - 6.0 * (1 - t) ** 1.5
+    s0, s1 = stem(t), LEN - 6.0 * (1 - t) ** 1.5 - 4 * inset      # the far stand-in's transom stays inside the near one
     s = s0 + v * (s1 - s0)
     return S(s, side * max(0.0, half(s, t) - inset), sheer(s) if z is None else z)
 
@@ -67,6 +67,63 @@ def hull(g, inset=0.0, vs=VS):
     for j in lv[:-1]:      # transom
         q = [hull_pt(1.0, j, -1, inset), hull_pt(1.0, j, 1, inset), hull_pt(1.0, j + 1, 1, inset), hull_pt(1.0, j + 1, -1, inset)]
         g.face(q, LV[j][1], tuple(U), (-1.9, Z0 + 2), 0.9)
+
+
+def section(j, f, side, vs=VS):
+    """Points of the drawn hull skin along the ship, a fraction f of the way from level j to j + 1."""
+    return [Vector(hull_pt(v, j, side)).lerp(Vector(hull_pt(v, j + 1, side)), f) for v in vs]
+
+
+def proud_line(pts, d, side):
+    """The same line lifted d off the skin (offset in plan, mitred by averaging the neighbours)."""
+    out = []
+    for i, p in enumerate(pts):
+        t = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+        n = Vector((t.y, -t.x, 0.0)).normalized()
+        out.append(p + n * (d if n.dot(Vector(P(0, side)) - Vector(P(0, 0))) > 0 else -d))
+    return out
+
+
+def skin(s, z, side, d=0.0):
+    """Point on the drawn hull at length s and height z, d off the skin, with the outward normal in plan."""
+    j = max(k for k in range(len(LV) - 1) if LV[k][0] <= z)
+    z1 = LV[j + 1][0] if LV[j + 1][0] is not None else Z0
+    pts = section(j, min(1.0, (z - LV[j][0]) / (z1 - LV[j][0])), side)
+    o = Vector(P(U0, OC))
+    at = [(p - o).dot(U) for p in pts]
+    i = max(k for k in range(len(at) - 1) if at[k] <= s)
+    p = pts[i].lerp(pts[i + 1], (s - at[i]) / (at[i + 1] - at[i]))
+    t = pts[i + 1] - pts[i]
+    n = Vector((t.y, -t.x, 0.0)).normalized()
+    if n.dot(Vector(P(0, side)) - Vector(P(0, 0))) < 0:
+        n = -n
+    return Vector((p.x, p.y, z)) + n * d, n
+
+
+def band(g, side, j, f0, f1, d, sw, solid=False):
+    """Painted line (or, solid, a rubbing strake) that follows the skin from the stem to the transom."""
+    lo, hi = proud_line(section(j, f0, side), d, side), proud_line(section(j, f1, side), d, side)
+    lo[0], hi[0] = [Vector(p) - U * d for p in (section(j, f0, side)[0], section(j, f1, side)[0])]      # the two sides meet on the stem
+    li, hi_in = section(j, f0, side), section(j, f1, side)
+    for i in range(len(lo) - 1):
+        n = Vector(P(0, side)) - Vector(P(0, 0)) - U * (0.6 if i < 5 else 0.0)
+        g.face([lo[i], lo[i + 1], hi[i + 1], hi[i]], sw, tuple(n))
+        if solid:
+            g.face([hi[i], hi[i + 1], hi_in[i + 1], hi_in[i]], sw, (0, 0, 1))
+            g.face([lo[i], lo[i + 1], li[i + 1], li[i]], sw, (0, 0, -1), None, 0.6)
+
+
+def stern_line(g, j, f0, f1, d, sw):
+    """The same line across the transom."""
+    g.face([section(j, f, side, [1.0])[0] + U * d for f, side in ((f0, -1), (f0, 1), (f1, 1), (f1, -1))], sw, tuple(U))
+
+
+def transom(z):
+    """Length s of the stern plate at height z."""
+    j = max(k for k in range(len(LV) - 1) if LV[k][0] <= z)
+    z1 = LV[j + 1][0] if LV[j + 1][0] is not None else Z0
+    a, b = [(Vector(hull_pt(1.0, k, 1)) - Vector(P(U0, OC))).dot(U) for k in (j, j + 1)]
+    return a + (b - a) * min(1.0, (z - LV[j][0]) / (z1 - LV[j][0]))
 
 
 def side_quad(g, side, s0, s1, z0, z1, b, sw, shade=1.0, zr=None, inward=False):
@@ -121,7 +178,7 @@ def balconies(g, side, i, s0, s1, pitch=3.45):
         w = 0.09
         o = Vector(P(0, side)) - Vector(P(0, 0))
         side_quad(g, side, s - w, s + w, z + 0.3, z + DH, EDGE - 0.12, "s_white", 1.0)
-        for e in (-1, 1):
+        for e in (-1, 1) if side < 0 else ():         # the water side is only ever seen from far off
             g.face([S(s + e * w, side * WALL, z + 0.3), S(s + e * w, side * (EDGE - 0.12), z + 0.3), S(s + e * w, side * (EDGE - 0.12), z + DH),
                     S(s + e * w, side * WALL, z + DH)], "s_white", tuple(U * e), None, 0.86)
     side_quad(g, side, s0, s1, z + 0.36, z + 1.42, EDGE, "s_rail", 1.0)
@@ -160,7 +217,7 @@ def lifeboat(g, side, s):
                 g.face(q, sw, (m[0] - c[0], m[1] - c[1], m[2] - c[2]), None, 1.0)
         g.face(rings[0], sw, tuple(-U), None, 0.9)
         g.face(rings[-1], sw, tuple(U), None, 0.9)
-    for e in (-3.0, 3.0):      # davits
+    for e in (-3.0, 3.0) if side < 0 else ():      # davits
         g.beam(S(s + e, side * EDGE, z + 2.45), S(s + e, side * 11.7, z + 2.45), 0.2, 0.24, "s_white")
         g.beam(S(s + e, side * 11.52, z + 2.4), S(s + e, side * 11.52, z + 1.9), 0.07, 0.07, "dark")
 
@@ -222,7 +279,10 @@ def ship(g):
             g.face([S(s0, side * b0, sheer(s0)), S(s1, side * b1, sheer(s1)), S(s1, side * o1, sheer(s1)), S(s0, side * o0, sheer(s0))], "s_white", (0, 0, 1))
     for (s0, b0), (s1, b1) in zip(ring, ring[1:]):
         g.face([S(s0, -b0, zf), S(s1, -b1, zf), S(s1, b1, zf), S(s0, b0, zf)] if b0 > 0 else [S(s0, 0, zf), S(s1, -b1, zf), S(s1, b1, zf)], "s_deck", (0, 0, 1))
-    deck_quad(g, vv[-1] * LEN, LEN, -HB + 0.2, HB - 0.2, Z0 + 0.06, "s_deck")
+    aft_v = VS[8:]
+    dl, dr = [[Vector(hull_pt(v, 5, side)) for v in aft_v] for side in (-1, 1)]       # the main deck shares its edge with the hull
+    for i in range(len(aft_v) - 1):
+        g.face([dl[i], dl[i + 1], dr[i + 1], dr[i]], "s_deck", (0, 0, 1))
     sbox(g, 9, 13, -1.6, 1.6, zf, zf + 1.2, "s_white")
     for b in (-2.6, 2.6):
         p = S(16, b, zf)
@@ -232,9 +292,11 @@ def ship(g):
         for z, sw in ((6.0, "glassN"), (2.7, "glassN")):
             for k in range(26):
                 s = 48 + k * 3.45
+                if side < 0 and z < 3 and abs(s - 75.0) < 2.0:       # the gangway door
+                    continue
                 side_quad(g, side, s - 0.42, s + 0.42, z, z + 0.72, HB + 0.05, "glassL" if (k + int(z)) % 4 == 0 else sw)
-        side_quad(g, side, 46, 137, 4.42, 4.72, HB + 0.045, "mred", 1.0)       # the red ribbon over the navy
-        g.fbox(FS_, 40, 150, 9.16, 9.46, *sorted((side * HB, side * (HB + 0.14))), "s_navy", ("front",) if side < 0 else ("back",))      # rubbing strake
+        band(g, side, 3, 0.01, 0.125, 0.05, "mred")                 # the red ribbon over the navy
+        band(g, side, 4, 0.9, 1.0, 0.12, "s_navy", True)            # rubbing strake under the deck edge
         r = side                    # the name again amidships, large
         g.tint, old = (0.011, 0.049, 0.147), g.tint
         lm_lib.lm_quad(g, [S(100 + r * a, side * (HB + 0.05), z) for a, z in ((-6.6, 7.08), (6.6, 7.08), (6.6, 8.98), (-6.6, 8.98))], SLOT, RECT["ship"])
@@ -248,6 +310,30 @@ def ship(g):
         g.tint, old = (0.011, 0.049, 0.147), g.tint
         lm_lib.lm_quad(g, [S(s - 0.1, side * (half(s, t) + 0.34), z) for s, t, z in q], SLOT, RECT["ship"])
         g.tint = old
+    stern_line(g, 3, 0.01, 0.125, 0.05, "mred")
+    stern_line(g, 4, 0.9, 1.0, 0.05, "s_navy")
+    old, g.tint = g.tint, (0.011, 0.049, 0.147)                     # name and home port across the transom
+    for key, w, zc in (("ship", 10.4, 7.95), ("istanbul", 4.6, 6.2)):
+        h = w * RECT[key][3] / RECT[key][2]
+        lm_lib.lm_quad(g, [S(transom(z) + 0.06, b, z) for b, z in ((w / 2, zc - h / 2), (-w / 2, zc - h / 2), (-w / 2, zc + h / 2), (w / 2, zc + h / 2))], SLOT, RECT[key])
+    g.tint = old
+    for b in (-6.0, -4.0, 4.0, 6.0):                                # mooring ports in the navy
+        g.face([S(transom(z) + 0.05, x, z) for x, z in ((b + 0.6, 2.75), (b - 0.6, 2.75), (b - 0.6, 3.65), (b + 0.6, 3.65))], "dark", tuple(U), None, 0.6)
+    # railing round the open aft deck
+    ring = [Vector(hull_pt(v, 5, -1)).lerp(Vector(S(LEN - 1, 0, Z0)), 0.03) for v in (0.955, 1.0)]
+    ring += [Vector(hull_pt(v, 5, 1)).lerp(Vector(S(LEN - 1, 0, Z0)), 0.03) for v in (1.0, 0.955)]
+    up = Vector((0, 0, 1))
+    for a, b in zip(ring, ring[1:]):
+        t = (b - a).normalized()
+        n = Vector((-t.y, t.x, 0))
+        n = n if n.dot(a + b - Vector(S(140, 0, 0)) * 2) > 0 else -n
+        for e in (1, -1):
+            g.face([a + n * (0.02 * e), b + n * (0.02 * e), b + n * (0.02 * e) + up * 1.05, a + n * (0.02 * e) + up * 1.05], "s_rail", tuple(n * e), None, 0.9 + 0.1 * e)
+        g.beam(tuple(a + up * 1.08), tuple(b + up * 1.08), 0.09, 0.09, "s_white")
+        m = max(1, round((b - a).length / 2.4))
+        for k in range(m + 1):
+            q = a.lerp(b, k / m) + n * 0.05
+            g.face([q - t * 0.04, q + t * 0.04, q + t * 0.04 + up * 1.05, q - t * 0.04 + up * 1.05], "s_white", tuple(n))
     # superstructure
     for i in range(ND):
         z = Z0 + DH * i
@@ -284,12 +370,20 @@ def ship(g):
                     deck_quad(g, e - 8, e, *sorted((side * (EDGE - 0.9), side * EDGE)), z + DH - 0.32, "s_white", 0.6, -1)
         cross_quad(g, e, -EDGE, EDGE, z, z + DH, "s_white", 1)
         cross_quad(g, e + 0.05, -EDGE + 1.0, EDGE - 1.0, z + 0.45, z + 2.3, "glassL", 1)
+        for k in range(1, 8):       # mullions of the terrace doors
+            b = -EDGE + 1.0 + (EDGE - 1.0) / 4 * k
+            cross_quad(g, e + 0.08, b - 0.07, b + 0.07, z + 0.45, z + 2.3, "s_white", 1)
         if i:                      # stern terrace of the deck below, with its glass rail
             e0 = aft(i - 1)
             deck_quad(g, e, e0, -EDGE, EDGE, z, "s_deck")
             cross_quad(g, e0 - 0.05, -EDGE, EDGE, z, z + 1.05, "s_rail", 1)
             cross_quad(g, e0 - 0.1, -EDGE, EDGE, z, z + 1.05, "s_rail", -1, 0.8)
+            for k in range(8):      # white posts and cap
+                b = (EDGE - 0.1) * (k / 3.5 - 1)
+                cross_quad(g, e0 - 0.02, b - 0.05, b + 0.05, z, z + 1.05, "s_white", 1)
+            sbox(g, e0 - 0.14, e0 + 0.02, -EDGE, EDGE, z + 1.05, z + 1.14, "s_white")
             for side in (-1, 1):
+                sbox(g, e, e0 - 0.14, *sorted((side * (EDGE - 0.12), side * (EDGE + 0.02))), z + 1.05, z + 1.14, "s_white", skip=("left", "right"))
                 side_quad(g, side, e, e0, z, z + 1.05, EDGE - 0.02, "s_rail")
                 side_quad(g, side, e, e0, z, z + 1.05, EDGE - 0.07, "s_rail", 0.8, inward=True)
     for side in (-1, 1):           # bridge wings
@@ -315,8 +409,8 @@ def ship(g):
     cross_quad(g, 41.95, -7.2, 7.2, ZTOP + 0.9, ZTOP + 2.1, "glassN", -1)
     sbox(g, 72, 92, -5.0, 5.0, ZTOP, ZTOP + 0.5, "s_white", 1.0, "s_white")
     deck_quad(g, 73.2, 90.8, -3.8, 3.8, ZTOP + 0.55, "sea")
-    for k in range(10):            # umbrellas by the pool
-        p = S(72 + k * 2.2, -7.2 if k % 2 else 7.2, ZTOP)
+    for k in range(5):             # umbrellas by the pool
+        p = S(73 + k * 4.2, -7.2 if k % 2 else 7.2, ZTOP)
         g.cyl(p[0], p[1], ZTOP, ZTOP + 2.2, 0.05, 4, "s_white", caps=False)
         ring = [(p[0] + 1.1 * math.cos(q * math.pi / 3), p[1] + 1.1 * math.sin(q * math.pi / 3), ZTOP + 2.0) for q in range(6)]
         for q in range(6):
