@@ -1081,7 +1081,25 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 }
 
 /* an SE in landscape: the order strip drops its item art to clear the radio button */
-@container app (max-height: 500px) and (max-width: 720px) { .hud-order .order-item { display: none; } }
+@container app (max-height: 500px) and (max-width: 720px) {
+  .hud-order .order-item { display: none; }
+  /* With a package cell the strip ran under the radio. The band is measured to the corner as it is (radio, reset,
+     pause; clip recording is off by default on phones) and to the status column with a 4-digit wallet, and the strip
+     packs tighter: the tip's figure already counts down, so its bar goes; the package bar is the only condition
+     readout and only narrows. */
+  .hud-order { --status-w: 23em; gap: 0.4em; padding-right: 0.45em; }
+  html.is-touch .hud-order { --corner-w: calc(3 * max(44px, 2.6em) + 2em); }
+  html.is-touch #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
+  .hud-order .order-tip .bar { display: none; }
+  .hud-order .order-pkg .bar { min-width: 2.6em; }
+  .hud-order :is(.order-cell, .dest-pointer) { padding-inline: 0.25em 0.4em; }
+  /* with the clip button too there is no room: the strip drops to its own row under the corner buttons, centred
+     between the trust row and the phone */
+  #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud:not([data-phase="ftue"]) .hud-order:has(.order-pkg.show) {
+    top: calc(var(--inset-t) + 44px + 0.6em);
+    left: var(--inset-l); right: var(--inset-r);
+  }
+}
 
 /* ---- short landscape (phones: Safari with bars ≈ 340 px, an SE in fullscreen 375 px, an iPhone 393 px): the phone
    turns into a flat card. The tall one reached down into the horn button and broke long names mid-word. ---- */

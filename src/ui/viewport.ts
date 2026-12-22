@@ -6,7 +6,7 @@
 // landscape with its bars; Safari 26 also floats its toolbar over fixed content, and its dvh doesn't exclude it.
 // So the box is a fixed inset-0 probe, the visible part comes from visualViewport, and the insets are env() read off
 // the same probe. The result goes to <html>: px vars --app-x/-y/-w/-h (the visible box, which #ui takes as its own
-// size), --vp-safe-t/r/b/l, --vp-kb/-kb-top (keyboard cover below / scroll above, for forms), and the classes
+// size), --vp-box-h (the whole fixed box, which the 3D canvas fills), --vp-safe-t/r/b/l, --vp-kb/-kb-top (keyboard cover below / scroll above, for forms), and the classes
 // vp-portrait / vp-landscape / vp-standalone / vp-fullscreen / vp-kb.
 // #ui is the `app` size container every stylesheet queries (@container app (…)) and its cqw/cqh are the visible
 // box, so CSS and TS read the same numbers. Measured on resize, rotation, fullscreen and visualViewport changes
@@ -20,6 +20,7 @@ export interface Viewport {
   y: number;
   w: number;
   h: number;
+  boxH: number; // the whole fixed box the 3D canvas fills (x and w are the same; y/h are the part that shows)
   safe: { t: number; r: number; b: number; l: number }; // inside that box
   portrait: boolean;
   standalone: boolean; // launched from the home screen
@@ -53,7 +54,7 @@ const standaloneQuery = matchMedia('(display-mode: fullscreen), (display-mode: s
 type FsDoc = Document & { webkitFullscreenElement?: Element | null };
 
 export const viewport: Viewport = {
-  x: 0, y: 0, w: innerWidth, h: innerHeight, safe: { t: 0, r: 0, b: 0, l: 0 },
+  x: 0, y: 0, w: innerWidth, h: innerHeight, boxH: innerHeight, safe: { t: 0, r: 0, b: 0, l: 0 },
   portrait: false, standalone: false, fullscreen: false, keyboard: 0, keyboardTop: 0,
 };
 
@@ -85,7 +86,7 @@ function measure(): Viewport {
   // Insets count from the edges of the visible box, so a bar that already covers the home indicator eats that inset.
   const coverB = box.height - y - h;
   return {
-    x: 0, y: Math.round(y), w: Math.round(box.width), h: Math.round(h),
+    x: 0, y: Math.round(y), w: Math.round(box.width), h: Math.round(h), boxH: Math.round(box.height),
     safe: { t: Math.max(0, safe[0] - y), r: safe[1], b: Math.max(0, safe[2] - coverB), l: safe[3] },
     portrait,
     standalone: standaloneQuery.matches || iosNav.standalone === true,
@@ -110,6 +111,7 @@ function apply() {
   s.setProperty('--app-y', `${v.y}px`);
   s.setProperty('--app-w', `${v.w}px`);
   s.setProperty('--app-h', `${v.h}px`);
+  s.setProperty('--vp-box-h', `${v.boxH}px`);
   s.setProperty('--vp-safe-t', `${v.safe.t}px`);
   s.setProperty('--vp-safe-r', `${v.safe.r}px`);
   s.setProperty('--vp-safe-b', `${v.safe.b}px`);

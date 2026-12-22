@@ -3,7 +3,12 @@
 
 .npc-bubbles {
   position: absolute;
-  inset: 0;
+  /* The 3D canvas's box, not #ui's visible one (viewport.ts): when a browser bar covers part of the page (Safari 26's
+     floating toolbar) #ui shrinks to the part that shows, but the camera still projects onto the whole canvas. */
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--app-y, 0px));
+  height: var(--vp-box-h, 100%);
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
