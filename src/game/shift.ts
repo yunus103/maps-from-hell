@@ -70,7 +70,7 @@ const PED_PENALTY_COOLDOWN = 2; // s
 const PED_LINE_CHANCE = 0.5;
 const DRIFT_CASH_PER_1000 = 2; // ₺ per 1000 banked drift points, × mods.driftCashMul
 const REPAIR_EVENT_EVERY = 1; // s: mechanic spending is reported at most once per second
-const CUTSCENE_TIMEOUT = 30; // s: resume on our own if the view never calls cutsceneDone() (the view caps a scene at ~22 s)
+const CUTSCENE_TIMEOUT = 30; // s: resume on our own if the view never calls cutsceneDone() (the view caps a scene at ~26 s)
 
 const FTUE_KEY = 'mfh.ftue.v1';
 const BEST_KEY = 'mfh.best';
@@ -119,7 +119,7 @@ const readNum = (key: string): number => Number(readText(key)) || 0;
 // A passenger ride hears no package or food wording (lines.ts fits()).
 const rideCtx = (o: ActiveOrder): LineCtx => ({ ride: o.offer.package === 'passenger' });
 
-function clockText(t01: number): string {
+export function clockText(t01: number): string {
   const min = Math.floor(START_HOUR * 60 + t01 * SHIFT_HOURS * 60);
   return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 }

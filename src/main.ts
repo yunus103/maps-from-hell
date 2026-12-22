@@ -45,6 +45,9 @@ import { createLoad } from './game/load';
 import { showRewardedAd } from './game/ads';
 import { createDriftMeter } from './ui/driftMeter';
 import { createPassengerCard } from './ui/passengerCard';
+import { createIntroGate } from './ui/introGate';
+import type { Intro } from './ui/intro';
+import { introSeen, markIntroSeen } from './game/intro/seen';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
 import { breakSfx, createJuice } from './fx/juice';
 import { AGENT_GROUPS, batchedDepth, trafficModelsReady } from './world/agentMesh';
@@ -104,6 +107,8 @@ const BOOST_KICK = 0.05; // m
 const CRUNCH_LIGHT = 7; // m/s
 const CRUNCH_HEAVY = 14; // m/s
 const CRUNCH_GAP = 0.25; // s, so a scrape along a wall doesn't machine-gun crunches
+const INTRO_MIDDLE = 42; // the junction in the middle of the streets the intro drives
+const INTRO_FADE_MS = 250;
 const PAYOUT_JINGLE_DELAY = 1500; // ms after the shift-end sting, once the slip has printed
 // The camera's clearance cast normally ignores traffic and parked cars; when backing up it includes them.
 const CAMERA_AGENT_GROUPS = (CAMERA_QUERY_GROUPS | (AGENT_GROUPS >>> 16)) >>> 0;
@@ -492,6 +497,7 @@ function createGame(graph: WorldGraph) {
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
     openGarage: (tab) => garage.open(tab),
     pickCity: (id) => shift.pickCity(id),
+    replayIntro: () => void playIntro(false),
     startDaily: () => {
       voice.stop();
       nav.reset();
@@ -510,6 +516,84 @@ function createGame(graph: WorldGraph) {
   };
 }
 const game = graph ? createGame(graph) : null;
+
+// The intro (ui/intro.ts) runs before the first shift exists: the shift stays on the title while the intro feeds the
+// HUD and the screens itself. trial: a new player's run, ending where the FTUE starts; else back to the title.
+const introGate = game ? createIntroGate(document.getElementById('ui')!) : null;
+let intro: Intro | null = null;
+async function playIntro(trial: boolean) {
+  const { shift, voice, load, garage } = game!;
+  const cover = introGate!;
+  cover.keys(() => undefined);
+  cover.cover(true);
+  let back: CarSample | null = null;
+  const done = (played = false) => {
+    intro = null;
+    markIntroSeen();
+    // Watched to the end by a new player: the last shot already stands where the tutorial starts, so no cut.
+    if (!played || !trial) cover.cover(true);
+    if (trial) shift.startFtue();
+    else {
+      if (back) placeCar(back.x, back.z, back.heading);
+      stopMusic();
+      shift.toTitle();
+    }
+    cover.keys(null);
+    setTimeout(() => cover.cover(false), INTRO_FADE_MS);
+  };
+  try {
+    // ?intro=<beat> starts partway in (dev).
+    const from = params.get('intro') ?? '';
+    const mid = graph!.nodes[INTRO_MIDDLE];
+    level.traps?.reroll(0); // the streets the intro drives into are the FTUE layout's fakes
+    const [{ createIntro, warmIntro }] = await Promise.all([import('./ui/intro'), cityStream.placeAt(mid.x, mid.z), carModelReady]);
+    back = sampleCar(0);
+    await warmIntro(document.getElementById('ui')!, garage);
+    await cover.gesture();
+    setAudioPaused(false);
+    void playMusic('title');
+    intro = createIntro({
+      ...game!, root: document.getElementById('ui')!, camera, car, graph: graph!, chase, place: placeCar,
+      timeOfDay(clock01) {
+        clockLit = true;
+        lighting.setTimeOfDay(clock01);
+      },
+      setPackage: (on) => load.setLoad(on ? 'heavy' : null),
+      setPassenger: (on) => setPassengerSeated(car.model, on ? PASSENGERS.teyze.color : null),
+      fakeHit: fakeHitFx,
+      clearFx: () => juice.clear(),
+      poof: () => juice.failed(),
+    }, { trial, from, done });
+    cover.keys((code) => {
+      if (code === 'Escape' || code === 'Enter' || code === 'Space') intro?.skip();
+    });
+    intro.setPaused(document.hidden);
+    cover.cover(false);
+  } catch (err) {
+    // Never between a player and the game: a chunk that fails to load skips the intro this once.
+    console.warn('intro failed', err);
+    voice.stop();
+    done();
+  }
+}
+// The car stands at a new spot with nothing left over from the old one.
+function placeCar(x: number, z: number, heading: number) {
+  cityStream.placeNow(x, z);
+  car.place(x, z, heading);
+  car.syncVisual(1); // menus don't step the physics
+  juice.clear();
+  game!.city.reset(x, z);
+  accumulator = 0;
+}
+// The road's answer to a fake street: a frozen beat, a push-in, debris.
+function fakeHitFx() {
+  hitStop = FAKE_HIT_STOP;
+  chase.punch(FAKE_HIT_PUNCH);
+  chase.kick(FAKE_HIT_KICK);
+  juice.fakeHit();
+  playSfx('crunch_heavy');
+  crunchCooldown = CRUNCH_GAP;
+}
 const speechBubbles = game ? createSpeechBubbles(document.getElementById('ui')!, camera, game.city) : null; // NPC lines over the speaker
 bootProgress(0.75);
 // Horn (H / touch button): sounds from press to release; flavour only, gated to driving.
@@ -550,7 +634,8 @@ if (game) {
       const spawn = { x: -978, z: 676, heading: Math.atan2(8.172, -5.435) };
       await cityStream.placeAt(spawn.x, spawn.z);
       game.shift.startFree(spawn);
-    } else if (needsFtue()) game.shift.startFtue();
+    } else if (params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue'))) await playIntro(needsFtue());
+    else if (needsFtue()) game.shift.startFtue();
     else game.shift.toTitle();
   };
   // First launch: the graphics setup overlay comes first, so the FTUE doesn't run (and talk) behind it.
@@ -584,6 +669,7 @@ addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
+  if (!touchUi.isPortrait()) intro?.setPaused(document.hidden);
 });
 
 if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls, ambience } });
@@ -767,13 +853,8 @@ function updateGame(dt: number, impact: number) {
     shift.applyDamage(lost);
     if (fakeHit) {
       crashLineCooldown = CRASH_LINE_COOLDOWN;
-      hitStop = FAKE_HIT_STOP;
-      chase.punch(FAKE_HIT_PUNCH);
-      chase.kick(FAKE_HIT_KICK);
-      juice.fakeHit();
+      fakeHitFx();
       clipUi.offer();
-      playSfx('crunch_heavy');
-      crunchCooldown = CRUNCH_GAP;
     }
     else if (lost > 0 && shift.state.phase === 'driving') {
       hud.hit(lost);
@@ -839,17 +920,11 @@ function updateGame(dt: number, impact: number) {
         nav.setDifficulty(e.level);
         break;
       case 'placeCar':
-        cityStream.placeNow(e.spawn.x, e.spawn.z);
-        car.place(e.spawn.x, e.spawn.z, e.spawn.heading);
-        // Menus don't step the physics, so without this the board would show the car where the last shift left it.
-        car.syncVisual(1);
-        juice.clear();
+        placeCar(e.spawn.x, e.spawn.z, e.spawn.heading);
         damage.reset();
         load.setLoad(null);
         drift.reset();
         passengers.reset();
-        city.reset(e.spawn.x, e.spawn.z);
-        accumulator = 0;
         break;
       case 'respawn':
         resetToRoad();
@@ -998,8 +1073,13 @@ renderer.setAnimationLoop((time) => {
     if (DRIVE_PHASES.includes(game.shift.state.phase)) holdForRotate();
     game.shift.setPaused(true);
   }
+  if (intro && !document.hidden) {
+    const upright = touchUi.isPortrait();
+    if (upright) holdForRotate();
+    intro.setPaused(upright);
+  }
   // Menus and pause freeze the car: no physics steps, no reset.
-  const simulate = !game || DRIVE_PHASES.includes(game.shift.state.phase);
+  const simulate = !game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase));
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
   // display still lands on ~30 (or ~60) fps, not every 6th frame. The 1 ms slack keeps a 60 Hz display at 60.
   const frameMs = !booted ? 0 : !simulate ? MENU_FRAME_MS : settings.fpsCap ? 1000 / settings.fpsCap : 0;
@@ -1017,17 +1097,18 @@ renderer.setAnimationLoop((time) => {
   const input = readInput(dt);
   // A cutscene holds the wheel: pedals off, brakes until the car stands.
   if (cutscene?.active()) Object.assign(input, { steer: 0, throttle: 0, brake: car.stats.vLong > 1 ? 1 : 0, handbrake: false });
-  touchUi.setVisible(simulate);
+  if (intro) Object.assign(input, intro.input());
+  touchUi.setVisible(simulate && !intro);
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
-  if (simulate && (input.reset || car.needsReset())) resetToRoad();
-  const flipped = simulate && car.isFlipped();
+  if (simulate && !intro && (input.reset || car.needsReset())) resetToRoad();
+  const flipped = simulate && !intro && car.isFlipped();
   flipPrompt(flipped);
   touchUi.setResetHint(flipped);
   // Safety net: fell through a gap in the city mesh (quay edges, slopes) — back onto the nearest road.
   const carAt = car.body.translation();
   if (simulate && carAt.y < FALL_RESPAWN_Y) resetToRoad();
   discoveryClock += dt;
-  if (simulate && discoveryClock >= DISCOVERY_EVERY) {
+  if (simulate && !intro && discoveryClock >= DISCOVERY_EVERY) {
     discoveryClock = 0;
     game?.discovery.update(carAt.x, carAt.z);
   }
@@ -1082,16 +1163,17 @@ renderer.setAnimationLoop((time) => {
     const p = car.body.translation();
     ambience.update(dt, p.x, p.z, car.stats.speed, simulate);
   }
-  updateGame(dt, impact);
+  if (intro) intro.update(dt, impact);
+  else updateGame(dt, impact);
 
   lighting.setBraking(simulate && input.brake > 0 && car.stats.vLong > 1);
   juice.update(frozen ? 0 : dt, game?.drift.view().chain ?? 1, input.handbrake, simulate);
   if (freeCam) controls.update();
-  else if (!cutscene?.ownsCamera()) chase.update(dt, car.model.group, car.stats, impact, car.body.linvel());
+  else if (!intro?.camera(dt) && !cutscene?.ownsCamera()) chase.update(dt, car.model.group, car.stats, impact, car.body.linvel());
   if (!freeCam) cutscene?.update(dt, car.model.group);
 
   lighting.follow(car.model.group.position, camera);
-  speechBubbles?.update(dt, simulate && !cutscene?.active());
+  speechBubbles?.update(dt, simulate && !intro && !cutscene?.active());
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.
@@ -1106,7 +1188,7 @@ renderer.setAnimationLoop((time) => {
     sessionStarted(performance.now(), careerShifts());
   }
   const phase = game?.shift.state.phase;
-  clip.setEnabled(clipWanted && (simulate || phase === 'paused'));
+  clip.setEnabled(clipWanted && !intro && (simulate || phase === 'paused'));
   const sub = game?.voice.current() ?? null;
   if (sub !== clipSubFor) {
     clipSubFor = sub;

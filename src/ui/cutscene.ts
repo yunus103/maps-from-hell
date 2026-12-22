@@ -27,7 +27,7 @@ const BEAT_GAP = 0.35; // s between one beat's last word and the next beat
 const END_HOLD = 0.7; // s on the shot after the last beat, its subtitle still up
 const MIN_SECONDS = 6; // safety cap floor (scene.maxSeconds raises it)
 // Safety cap ceiling, below shift.ts CUTSCENE_TIMEOUT (30 s), which resumes the shift on its own.
-const MAX_SECONDS = 22;
+const MAX_SECONDS = 26;
 const READ_RATE = 14; // chars/s: estimate of a beat without a voice clip (subtitle or speech synthesis)
 const BEAT_PAD = 1.2; // s per beat: clip load and the voice's own gaps
 const MIN_BEAT_SHARE = 0.5; // of the read-rate estimate: a beat lasts at least this long

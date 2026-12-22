@@ -403,5 +403,7 @@ export function createGarage(root: HTMLElement) {
       wrap.classList.add('show');
     },
     isOpen: () => open,
+    close,
+    show: (id: VehicleId) => pick(VEHICLE_ORDER.indexOf(id)), // turns the dealer to a vehicle (the intro)
   };
 }

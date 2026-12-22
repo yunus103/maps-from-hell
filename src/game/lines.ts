@@ -599,7 +599,7 @@ export const LINES: Record<LineId, Line> = {
   },
 
   ftue_1: {
-    text: t('Hello! Your first delivery: the kebab shop. Continue straight.', 'Merhaba! İlk teslimatın: kebapçı. Düz devam et.'),
+    text: t('First stop: the kebab shop. Go straight.', 'İlk durak kebapçı. Düz devam et.'),
     mood: 'helpful',
     emoji: '👋🥙⬆️',
   },
@@ -619,10 +619,7 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🔄🙂',
   },
   ftue_hint_tells: {
-    text: t(
-      'Tip: when I hesitate or my screen glitches, I might be lying. Might. Sometimes I just hesitate.',
-      'İpucu: tereddüt ediyorsam ya da ekranım bozuluyorsa yalan söylüyor olabilirim. Olabilirim. Bazen sadece tereddüt ederim.',
-    ),
+    text: t('I said “uhh”, did you hear it? That’s how you can tell.', '“Şey” dedim, duydun mu? İşte öyle anlarsın.'),
     mood: 'deceptive',
     emoji: '🤔🤥',
   },

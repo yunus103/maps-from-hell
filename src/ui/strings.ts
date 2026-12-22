@@ -255,6 +255,7 @@ export const S = {
   tag_car: { en: 'Car', tr: 'Araç' },
   tag_money: { en: 'Money', tr: 'Para' },
   tag_nav: { en: 'Navigation', tr: 'Navigasyon' },
+  replay_intro: { en: 'How it works', tr: 'Oyun nasıl işliyor?' },
   guide_btn: { en: 'Card Guide', tr: 'Kart Rehberi' },
   guide_title: { en: 'Card Guide', tr: 'Kart Rehberi' },
   guide_close: { en: 'Close', tr: 'Kapat' },

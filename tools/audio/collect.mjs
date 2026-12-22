@@ -215,6 +215,9 @@ export async function collect() {
       for (const l of npc.driverLines(topic)) for (const sp of npc.DRIVER_VOICES) add(7, sp, l[LANG]);
     for (const l of npc.driverShortLines()) for (const sp of npc.DRIVER_VOICES) add(7, sp, l[LANG]);
     for (const l of npc.kadinLines()) add(7, npc.KADIN_SPEAKER, l[LANG]);
+    // Tier 5: outside the packs, so the intro's clips are fetched only when it plays.
+    const { INTRO } = await server.ssrLoadModule('/src/game/intro/script.ts');
+    for (const b of INTRO) add(5, 'yoldas', b.line[LANG], { mood: b.mood });
   } finally {
     await server.close();
   }

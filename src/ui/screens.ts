@@ -107,6 +107,7 @@ export type ScreenExtras = {
   openGarage(tab: GarageTab): void;
   pauseMap?: { mount(buttons: HTMLElement): void }; // absent without a road graph
   pickCity(id: CityId): void;
+  replayIntro(): void;
 };
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
@@ -177,6 +178,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
     guideButton(btns);
+    button(btns, S.replay_intro, '', extras.replayIntro, 'btn-secondary');
     dailyButton(btns);
     const row = el('div', 'title-row', col);
     langToggle(row);
@@ -531,7 +533,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     // Repairs can outrun the takings: show the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
-    if (sum.wallet !== undefined) row(tx(GS.row_wallet), money(sum.wallet));
+    if (sum.wallet !== undefined) row(tx(GS.row_wallet), money(sum.wallet), 'wallet');
     row(tx(S.row_rating), `★ ${rating.toFixed(1)}`, rating < 3 ? 'neg' : '');
     // Unranked shifts never set records: the stored best is shown as is.
     const record = !sum.unranked && sum.total > 0 && sum.total >= sum.best;

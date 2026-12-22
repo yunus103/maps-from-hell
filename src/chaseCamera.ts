@@ -146,6 +146,19 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
   let lastFov = cameraParams.baseFov;
   let hasLast = false;
 
+  // Forget the easing: the next update puts the camera straight behind the car (a cut, or a bad pose).
+  function snap() {
+    yaw = null;
+    fovNow = null;
+    pull = 1;
+    driftLook = 0;
+    impactShake = 0;
+    punch = 0;
+    lookYaw = 0;
+    lookPitch = 0;
+    ahead.set(0, 0, 0);
+  }
+
   function update(rawDt: number, target: THREE.Object3D, stats: CarStats, impact: number, vel: { x: number; z: number }) {
     // Negative or NaN dt overflowed the exp easing into NaN, and a NaN camera stays black for good.
     const dt = rawDt > 0 ? Math.min(rawDt, MAX_DT) : 0;
@@ -226,15 +239,7 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     camera.updateMatrixWorld();
     if (!poseValid()) {
       // Something upstream (car state, dt) went NaN: hold the last good pose and restart the easing from it.
-      yaw = null;
-      fovNow = null;
-      pull = 1;
-      driftLook = 0;
-      impactShake = 0;
-      punch = 0;
-      lookYaw = 0;
-      lookPitch = 0;
-      ahead.set(0, 0, 0);
+      snap();
       if (hasLast) {
         camera.position.copy(lastPos);
         camera.quaternion.copy(lastQuat);
@@ -260,6 +265,7 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
 
   return {
     update,
+    snap,
     // Extra shake in metres, on top of the impact-driven one.
     kick(metres: number) {
       impactShake = Math.min(Math.max(impactShake, metres), IMPACT_SHAKE_MAX);
