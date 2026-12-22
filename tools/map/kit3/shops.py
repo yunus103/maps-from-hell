@@ -490,7 +490,7 @@ def show_kunduraci(g, a, b, z, y, dy):
     for i, x in enumerate(along(a, b, .38)):
         shoe(g, x, y + dy * .24, z, pick(cols, i), 1.05, .5)
         shoe(g, x + .03, y + dy * .74, t, pick(cols, i + 2), 1.05, .5)
-        shoe(g, x + .16, y + dy * .76, t, pick(cols, i + 2), 1.05, .5) if i % 2 else None
+        shoe(g, x + .16, y + dy * .76, t, pick(cols, i + 2), 1.05, .5) if i % 2 and x + .4 < b else None
 
 
 def show_hirdavat(g, a, b, z, y, dy):
@@ -513,7 +513,7 @@ def show_saatci(g, a, b, z, y, dy):
         clock(g, x, y + dy * .3, z + .19 + .05 * (i % 2), .16, i)
         bx(g, x, y + dy * .3 + .03, z, .2, .1, .06 + .05 * (i % 2), 0x74452C)
         clock(g, x + .1, y + .07, 1.98 + .1 * (i % 2), .14, i + 2)
-        rod(g, (x + .1, y + .09, 2.12 + .1 * (i % 2)), (x + .1, y + .09, 2.62), .013, 'mustard')
+        rod(g, (x + .1, y + .09, 2.12 + .1 * (i % 2)), (x + .1, y + .09, 2.56), .013, 'mustard')
 
 
 def show_antikaci(g, a, b, z, y, dy):
@@ -947,6 +947,77 @@ def st_dondurma(g, x0, x1, col):
 def st_plakci(g, x0, x1, col): trays(g, x0, min(x1, x0 + 1.8), 'plakci', 2, 'wood_warm', .44, .28, .28, .34)
 
 
+# ---- instruments, design: arcade windows only --------------------------------------------------------------------------------
+def guitar(g, x, y, z, col, s=1.0):
+    """Stands with its face to the street, 1 m tall."""
+    if g.detail:
+        for r, h, d in ((.17, .17, 0), (.13, .38, .016)):
+            g.tube([(x, y + d, z + h * s), (x, y + .08 - d, z + h * s)], r * s, 9, 'plain', col, caps=True)
+        P.disc(g, (x, y - .016, z + .33 * s), (0, -1, 0), .045 * s, 7, 'iron')
+        bx(g, x, y - .016, z + .33 * s, .05 * s, .03, .55 * s, 0x45302C, skip='b')
+        bx(g, x, y - .016, z + .88 * s, .09 * s, .035, .13 * s, 0x45302C, skip='b')
+
+
+def saz(g, x, y, z, col, l=1.1):
+    turn(g, x, y, z, [(0, 0), (.11, .05), (.145, .17), (.10, .33), (.02, .44)], col, 7)
+    if g.detail:
+        bx(g, x, y - .02, z + .4, .035, .035, l - .4, 0x74452C, skip='b')
+        for i in range(3):
+            bx(g, x, y, z + l - .05 - .06 * i, .1, .025, .025, 'cream', skip='b')
+
+
+def drum(g, x, y, z, r, col, d=.2):
+    """Lies on its shell, skin to the street."""
+    if g.detail:
+        g.tube([(x, y, z + r), (x, y + d, z + r)], r, 12, 'plain', col)
+        for q, k in ((r + .015, 'mustard'), (r - .025, 'cream')):
+            P.disc(g, (x, y - (.01 if k == 'mustard' else .03), z + r), (0, -1, 0), q, 12, k)
+
+
+def cymbal(g, x, y, z, h, r=.2):
+    rod(g, (x, y, z), (x, y, z + h), .014)
+    turn(g, x, y, z + h, [(r, 0), (.05, .03), (0, .06)], 'mustard', 10)
+
+
+def show_gitar(g, a, b, z, y, dy):
+    for i, x in enumerate(along(a + .05, b - .05, .46)):
+        guitar(g, x, y + dy * (.55 - .3 * (i % 2)), z, pick((0xD9862E, 0x9C2A2A, 0xE0B870, 0x31506F, 0x2A2A33, 0xB5602E), i), 1.0 + .12 * (i % 3))
+
+
+def show_saz(g, a, b, z, y, dy):
+    for i, x in enumerate(along(a + .05, b - .05, .42)):
+        saz(g, x, y + dy * (.6 - .3 * (i % 2)), z, pick((0xB5602E, 0xD99A3E, 0x8E4A22, 0xE0B870), i), 1.25 - .18 * (i % 3))
+
+
+def show_davul(g, a, b, z, y, dy):
+    for i, x in enumerate(along(a + .15, b - .15, .62)):
+        if i % 2:
+            cymbal(g, x, y + dy * .6, z, .85, .22)
+            turn(g, x, y + dy * .3, z, [(.12, 0), (.15, .26)], pick((0x23706F, 0xD9862E), i // 2), 9)
+            P.disc(g, (x, y + dy * .3, z + .26), UP, .15, 9, 'cream')
+        else:
+            drum(g, x, y + dy * .35, z, .27, pick((0xC9372F, 0x31506F, 0x9C2A2A), i // 2))
+            turn(g, x, y + dy * .5, z + .56, [(.12, 0), (.12, .16)], pick((0xF3C94E, 0xC9372F, 0x4FAFA2), i // 2), 9)
+            P.disc(g, (x, y + dy * .5, z + .72), UP, .12, 9, 'cream')
+
+
+def show_tasarim(g, a, b, z, y, dy):
+    cols = (0xE0693E, 0x3F8F8F, 0xF0BE48, 0x33476E)
+    for i, x in enumerate(along(a + .1, b - .1, .62)):
+        h, q, c = (.34, .62, .46)[i % 3], y + dy * .5, pick(cols, i)
+        bx(g, x, q, z, .30, .26, h, 'cream', ch=.01)
+        if i % 4 == 0:
+            vase(g, x, q, z + h, c, .46)
+        elif i % 4 == 1:
+            ball(g, x, q, z + h + .15, .15, c, 9, 6)
+        elif i % 4 == 2:                                     # table lamp
+            turn(g, x, q, z + h, [(.09, 0), (.02, .03), (.02, .24)], 'mustard', 7)
+            turn(g, x, q, z + h + .22, [(.17, 0), (.08, .2), (0, .2)], c, 9)
+        else:                                                # blocks balancing on each other
+            for j, (w, e) in enumerate(((.20, 0), (.12, .03), (.16, -.02))):
+                bx(g, x + e, q, z + h + .14 * j, w, .12, .14, pick(cols, i + j), ch=.008)
+
+
 # ---- the trades -----------------------------------------------------------------------------------------------------------
 # wood: joinery; awn: two stripes, or None; side: swatch of the room's side walls; blade: pilot cell or shop_art.BLADES;
 # open: a counter instead of a window
@@ -979,11 +1050,14 @@ T = dict(
     dondurma=dict(wood=0x6FC4B4, awn=(0xF2A0AE, 0xF6EEDD), side=8, blade='cone', open=1),
     plakci=dict(wood=0x6B4A90, awn=(0xEE9A3C, 0x6B4A90), side=10, blade='vinyl'),
 )
+ARCADE = dict(
+    tasarim=dict(wood=0x8E8A86, side=0), gitar=dict(wood=0x7A5030, side=19, room='muzik'), saz=dict(wood=0x7A5030, side=19, room='muzik'), davul=dict(wood=0x7A5030, side=19, room='muzik'))
 B = dict(     # the other look of the common trades
     bakkal=dict(wood=0xB84A34, awn=(0xC9502F, 0xF3E2C0)), manav=dict(wood=0x2F6A4A, awn=(0x2F7A52, 0xF3C94E)), firin=dict(wood=0xE6D8BC, awn=(0xB5482E, 0xF3E2C0)),
     lokanta=dict(wood=0x2F6A5E, awn=(0x2F7F76, 0xF3E2C0)), berber=dict(wood=0xA83A34, awn=(0xC9372F, 0xF6EEDD)), kitapci=dict(wood=0x9A5A34, awn=None),
     baharat=dict(wood=0x8E3A2E, awn=(0xB5482E, 0xF3C94E)), kunduraci=dict(wood=0x2F4F5E, awn=None), terzi=dict(wood=0x4F6F8A, awn=(0x5F86A4, 0xF6EEDD)))
-SHOW = {t: globals()[f'show_{t}'] for t in T}
+LOOK = T | ARCADE
+SHOW = {t: globals()[f'show_{t}'] for t in LOOK}
 STREET = {t: globals()[f'st_{t}'] for t in T if t != 'cay'} | {'cay': terrace(0xC9372F)}
 
 
@@ -1023,11 +1097,14 @@ def pictures(spans, za, zb):
     return out
 
 
+def painted(trade): return f"in_{LOOK[trade].get('room', trade)}"
+
+
 def room(g, x0, x1, za, zb, yf, yb, trade, spans):
     """Painted interior on the back wall; plain side walls and ceiling."""
-    s = f"sw{T[trade]['side']}"
+    s = f"sw{LOOK[trade]['side']}"
     for p, q, u in pictures([(x0 if a == spans[0][0] else a, x1 if b == spans[-1][1] else b) for a, b in spans], za, zb):
-        pic(g, rect(p, q, za, zb, yb), f'in_{trade}', u)
+        pic(g, rect(p, q, za, zb, yb), painted(trade), u)
     for x, n in ((x0, 1), (x1, -1)):
         g.face([(x, yf, za), (x, yb, za), (x, yb, zb), (x, yf, zb)], s, nrm=(n, 0, 0), mat='shop', k=[1, .8, .7, .9])
     g.face([(x0, yf, zb), (x1, yf, zb), (x1, yb, zb), (x0, yb, zb)], s, nrm=(0, 0, -1), mat='shop', k=.7)
@@ -1067,7 +1144,7 @@ def front(g, x0, x1, trade, wood, awn, door, y0=0.0):
         for i in range(n):
             panel(g, a + (b - a) * i / n, a + (b - a) * (i + 1) / n, FLOOR, zr - .05, ys, wood, .08, .03)
         if o:                                                 # sloping counter top with the goods on it
-            box(g, a, b, ys - .10, ys + .02, zr - .06, zr + .03, trim, .014, skip='b', cell=JOIN)
+            box(g, a - .016, b + .016, ys - .10, ys + .02, zr - .06, zr + .03, trim, .014, skip='b', cell=JOIN)
             t = max(1, round((b - a) / 1.0))
             for i in range(t):
                 q, r = a + (b - a) * i / t, a + (b - a) * (i + 1) / t
@@ -1173,12 +1250,12 @@ def window(trade, w):
             g.face(rect(0, w, 0, h, 0), JOIN, c)
             n = max(1, round(w / 2.1))
             for i in range(n):
-                pic(g, rect(w * i / n + .06, w * (i + 1) / n - .06, .12, h - .06, -.035), f'in_{trade}', (1, 0) if i % 2 else (0, 1), k=.78)
+                pic(g, rect(w * i / n + .06, w * (i + 1) / n - .06, .12, h - .06, -.035), painted(trade), (1, 0) if i % 2 else (0, 1), k=.78)
             return
         n = max(1, round(w / 1.6))
         i0, j0 = len(g.v), len(g.t)
         room(g, .03, w - .03, .1, h - .04, .03, .48, trade, [(.03, w - .03)])
-        g.face([(.03, .03, .16), (w - .03, .03, .16), (w - .03, .48, .16), (.03, .48, .16)], 'plain', mix(T[trade]['wood'], 'wood_warm', .5), nrm=UP)
+        g.face([(.03, .03, .16), (w - .03, .03, .16), (w - .03, .48, .16), (.03, .48, .16)], 'plain', mix(LOOK[trade]['wood'], 'wood_warm', .5), nrm=UP)
         SHOW[trade](g, .1, w - .1, .162, .06, .38)
         lit(g, i0, j0)
         for i in range(n):
@@ -1189,6 +1266,8 @@ def window(trade, w):
 for _t in T:
     for _w in (2, 3, 4):
         window(_t, _w)
+for _n in 'tasarim_3 tasarim_5 kitapci_5 kahve_5 dondurma_5 balikci_5 plakci_5 antikaci_5 gitar_5 davul_5 saz_5 gitar_2'.split():      # touch_windows.py
+    window(*(int(v) if v.isdigit() else v for v in _n.split('_')))
 
 
 # ---- name boards --------------------------------------------------------------------------------------------------------------

@@ -25,6 +25,7 @@ from textures import ATLAS, CREAMF, CREAMY, DGREEN, GOLD, INK, MUSTARD, NAVY, OX
 OUT = Path(__file__).resolve().parents[3] / 'public/map'
 TRADES = ('bakkal manav firin pastane kasap balikci lokanta doner kahve cay berber kuafor terzi kitapci eczane baharat cicekci '
           'kunduraci hirdavat saatci antikaci oyuncakci elektronik hali giyim dondurma plakci').split()
+ROOMS = [*TRADES, 'tasarim', 'muzik']                        # the last two only have arcade windows
 SWATCH = (0xF6EEDD, 0xE8D3A8, 0xF3C94E, 0xEE9A3C, 0xE4652F, 0xC9372F, 0x8E2732, 0xE98C98, 0xF2B9B4, 0xB98AC6, 0x6B559E, 0x31406F,
           0x4676B4, 0x86BDD8, 0x4FAFA2, 0x23706F, 0x3E8B4F, 0x86B650, 0xC4D477, 0xD39B62, 0xA9683B, 0x74452C, 0x45302C, 0x9BA3AB)
 
@@ -1022,6 +1023,67 @@ def in_plakci(c, W, H):
     lamp(c, W * .53, H * .30, (.96, .66, .26), .6)
 
 
+def in_tasarim(c, W, H):
+    """Design shop: a pale gallery wall, large plain pictures, a chair, things on plinths."""
+    room(c, (.80, .82, .76), (.66, .52, .40), (1, .95, .80), (.5, .36))
+    ink, sun, sea, clay = (.20, .28, .44), (.96, .74, .28), (.28, .58, .58), (.88, .42, .30)
+
+    def moon(x, y): c.form(oval(x, y - 14, 34, 34), sun, 5, .3, .3); c.form(rect(x - 62, y + 16, x + 62, y + 58), sea, 0); c.form(rect(x - 62, y + 38, x + 62, y + 58), ink, 0)
+
+    def shapes(x, y): c.form(oval(x - 12, y + 18, 30, 40), clay, 4, .3, .3); c.form(oval(x + 16, y - 26, 26, 26), ink, 4, .3, .3); c.form(rect(x - 34, y - 60, x - 20, y + 4), sun, 0)
+    picture(c, W * .06, H * .13, 150, 142, (.30, .26, .28), (.96, .90, .78), moon)
+    picture(c, W * .43, H * .10, 108, 160, (.88, .72, .48), (.90, .88, .82), shapes)
+    c.form(rect(W * .70, H * .20, W, H * .235, 2), (.72, .52, .34), 4, .3, .3)
+    c.form(rect(W * .70, H * .42, W, H * .455, 2), (.72, .52, .34), 4, .3, .3)
+    for x, y, k in ((.72, .20, .8), (.86, .20, 1.0), (.75, .42, 1.0), (.89, .42, .8)):
+        vase(c, W * x, H * y, k, (clay, sea, sun, ink))
+    c.line(spline([(W * .15, H * .92), (W * .10, H * .62), (W * .22, H * .47), (W * .36, H * .55)]), 5, (.82, .62, .30), curve=False)       # arc lamp
+    c.form(oval(W * .36, H * .575, 32, 20), sun, 7, .5, .4)
+    c.form(oval(W * .15, H * .925, 28, 7), (.30, .26, .28), 0)
+    X, Y = W * .47, H * .92                                  # shell chair
+    for q in (-26, 28):
+        c.line([(X, Y - 60), (X + q, Y)], 6, (.72, .50, .30), curve=False)
+    c.form(spline([(X - 46, Y - 132), (X - 14, Y - 128), (X + 2, Y - 84), (X + 52, Y - 78), (X + 46, Y - 54), (X - 22, Y - 52), (X - 50, Y - 92)]), clay, 12, .5, .4)
+    for x, h, col in ((.70, 92, sea), (.86, 128, clay)):
+        c.form(rect(W * x - 30, H * .93 - h, W * x + 30, H * .93, 2), (.95, .93, .87), 6, .3, .3)
+        c.form(oval(W * x, H * .93 - h - 24, 25, 25), col, 9, .5, .4)
+
+
+def guitar(c, x, y, s, col, neck=(.36, .20, .15)):
+    """Hangs by its head from (x, y)."""
+    c.form(rect(x - 5 * s, y, x + 5 * s, y + 92 * s, 1), neck, 3, .4, .4)
+    c.form(rect(x - 9 * s, y - 14 * s, x + 9 * s, y + 6 * s, 3), neck, 3, .4, .4)
+    c.form(spline([(x, y + 80 * s), (x + 24 * s, y + 88 * s), (x + 20 * s, y + 114 * s), (x + 34 * s, y + 142 * s), (x + 20 * s, y + 168 * s), (x - 20 * s, y + 168 * s), (x - 34 * s, y + 142 * s), (x - 20 * s, y + 114 * s), (x - 24 * s, y + 88 * s)]), col, 9, .5, .4)
+    c.form(oval(x, y + 116 * s, 9 * s, 9 * s), (.22, .13, .12), 0)
+    c.form(rect(x - 12 * s, y + 144 * s, x + 12 * s, y + 149 * s, 1), neck, 0)
+
+
+def in_muzik(c, W, H):
+    """Instrument shop: strings on the wall, a piano, a drum kit."""
+    room(c, (.72, .52, .34), (.46, .28, .20), (1, .84, .54))
+    c.form(rect(0, H * .045, W, H * .07), (.48, .29, .20), 4, .4, .4)
+    for i, x in enumerate((.09, .25, .41, .57, .73, .90)):
+        guitar(c, W * x, H * (.09 + .02 * (i % 2)), .98, ((.88, .54, .24), (.68, .22, .18), (.93, .74, .42), (.24, .38, .50), (.60, .32, .18), (.90, .62, .30))[i])
+    X, Y = W * .24, H * .92                                  # drum kit
+    for q, h in ((-86, 126), (92, 138)):
+        c.line([(X + q, Y), (X + q, Y - h)], 4, (.62, .62, .64), curve=False)
+        c.form(oval(X + q, Y - h, 40, 9), (.95, .76, .32), 4, .5, .3)
+    for q in (-30, 32):
+        c.form(rect(X + q - 27, Y - 122, X + q + 27, Y - 84, 5), (.76, .20, .18), 7, .5, .4)
+        c.form(oval(X + q, Y - 122, 27, 8), (.96, .92, .82), 3, .3, .2)
+    c.form(oval(X, Y - 46, 50, 48), (.76, .20, .18), 7, .5, .4)
+    c.form(oval(X, Y - 46, 40, 38), (.96, .92, .82), 5, .3, .3)
+    a, b = W * .54, W * .97                                  # upright piano
+    c.form(rect(a, H * .585, b, H * .92, 4), (.34, .19, .16), 9, .5, .4)
+    c.form(rect(a - 8, H * .725, b + 8, H * .775, 3), (.44, .25, .19), 5, .5, .4)
+    c.form(rect(a + 4, H * .715, b - 4, H * .737), (.97, .94, .86), 0)
+    for i in range(17):
+        if i % 7 not in (2, 6):
+            c.form(rect(a + 12 + i * 12, H * .715, a + 18 + i * 12, H * .728), (.16, .12, .14), 0)
+    c.form(rect(a + 70, H * .62, b - 70, H * .70, 2), (.97, .93, .82), 4, .3, .3)
+    lamp(c, W * .50, H * .34, (.90, .52, .24), .6)
+
+
 # ---- rows of goods ---------------------------------------------------------------------------------------------------------------------
 def heaps(c, W, H, cols, tray=(.80, .66, .44)):
     n = len(cols)
@@ -1332,9 +1394,12 @@ def layout():
     def cell(name, x, y, w, h, m): out[name] = x / 128, y / 128, w / 128, h / 128, m
     for i, t in enumerate(TRADES):
         cell(f'in_{t}', i % 8 * 256, i // 8 * 256, 256, 256, 2.1)
-        cell(f'dp_{t}', 768 + i // 4 * 128, 768 + i % 4 * 64, 128, 64, 1.0)
+        col = i // 4 if i < 20 else 9
+        cell(f'dp_{t}', *((768 + col * 128, 768 + i % 4 * 64) if i < 24 else (1152 + (i - 24) * 128, 1982)), 128, 64, 1.0)
+    for i, t in enumerate(ROOMS[len(TRADES):]):
+        cell(f'in_{t}', 1408 + i * 256, 768, 256, 256, 2.1)
     for i in range(len(SWATCH)):
-        cell(f'sw{i}', 1664 + i % 8 * 48, 768 + i // 8 * 48, 48, 48, .5)
+        cell(f'sw{i}', i * 48, 1982, 48, 48, .5)
     for i, k in enumerate(BLADES):
         cell(f'bl_{k}', i * 128, 1024, 128, 96, .9)
     rows = []
@@ -1343,7 +1408,7 @@ def layout():
         r = next((r for r in rows if r[0] + w <= ATLAS), None)
         if r is None:
             rows.append(r := [0, 1120 + len(rows) * BOARD_H])
-            assert r[1] + BOARD_H <= ATLAS, f'no room for {k}'
+            assert r[1] + BOARD_H <= 1982, f'no room for {k}'
         cell(f'fa_{k}', r[0], r[1], w, BOARD_H, w / BOARD_H * .55)
         r[0] += w
     return out
