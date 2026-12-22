@@ -18,11 +18,11 @@ FS = "C:/Windows/Fonts/georgiab.ttf"
 S = 4   # supersampling
 
 RECTS = {   # x, y, w, h inside the slot (y from the top); every rect keeps >= 4 px clear of its neighbours
-    "inscr": (4, 4, 200, 108), "frieze": (4, 118, 200, 26), "rail": (212, 4, 192, 80), "stele": (412, 4, 96, 140),
-    "kam_rail": (212, 90, 192, 54),
+    "inscr": (4, 4, 200, 108), "frieze": (4, 118, 200, 26), "rail": (212, 4, 128, 80), "stele": (412, 4, 96, 140),
+    "kam_rail": (212, 90, 128, 54), "blade0": (346, 4, 29, 140), "blade1": (379, 4, 29, 140),
     "sign0": (4, 150, 248, 38), "sign1": (260, 150, 248, 38), "sign2": (4, 194, 248, 38), "sign3": (260, 194, 248, 38),
     "sign4": (4, 238, 248, 38), "sign5": (260, 238, 248, 38), "sign6": (4, 282, 248, 38), "sign7": (260, 282, 248, 38),
-    "sign8": (4, 326, 248, 38), "sign9": (260, 326, 248, 38), "sign10": (4, 370, 248, 38), "sign11": (260, 370, 248, 38),
+    "sign8": (4, 326, 248, 38), "sign9": (260, 326, 248, 38), "kule_brown": (4, 370, 120, 38), "bufe": (130, 370, 122, 38), "sign11": (260, 370, 248, 38),
     "disp0": (4, 414, 164, 94), "disp1": (174, 414, 164, 94), "disp2": (344, 414, 164, 94),
 }
 SIGNS = [   # text, board colour, letter colour, frame colour, sub line
@@ -36,7 +36,7 @@ SIGNS = [   # text, board colour, letter colour, frame colour, sub line
     ("HEDİYELİK EŞYA", (120, 30, 80), (255, 226, 140), (250, 200, 90), "nazar · lamba · kilim"),
     ("Yüksek Kaldırım Cd.", (22, 60, 130), (255, 255, 255), (255, 255, 255), "Beyoğlu"),
     ("Kamondo Merdivenleri", (22, 60, 130), (255, 255, 255), (255, 255, 255), "Beyoğlu"),
-    ("Galata Kulesi", (250, 250, 250), (30, 30, 30), (40, 40, 40), None),
+    None,   # its rect carries the brown tower sign and the kiosk board
     ("AKUSTİK", (90, 60, 40), (250, 220, 150), (40, 25, 15), "keman · piyano · nota"),
 ]
 
@@ -155,8 +155,8 @@ def frieze():
 
 def rail():
     """Wrought-iron gallery railing between two piers: wooden handrail on top, lyre / S scrolls, alpha elsewhere."""
-    W, H = 192 * S, 80 * S
-    im = big(192, 80)
+    W, H = 128 * S, 80 * S
+    im = big(128, 80)
     d = ImageDraw.Draw(im)
     iron = (28, 26, 30, 255)
     lw = 3 * S
@@ -164,7 +164,7 @@ def rail():
     d.rectangle([0, 7 * S, W, 10 * S], fill=iron)
     d.rectangle([0, H - 6 * S, W, H], fill=iron)                       # bottom bar
     d.rectangle([0, H * 0.56, W, H * 0.56 + 2 * S], fill=iron)         # middle bar
-    n = 6
+    n = 4
     for k in range(n):
         x0, x1 = W * k / n, W * (k + 1) / n
         cx = (x0 + x1) / 2
@@ -182,17 +182,17 @@ def rail():
 
 def kam_rail():
     """Plain balcony railing (Kamondo top terrace, viewing terrace): bars, two rails, a scroll every third bar."""
-    W, H = 192 * S, 54 * S
-    im = big(192, 54)
+    W, H = 128 * S, 54 * S
+    im = big(128, 54)
     d = ImageDraw.Draw(im)
     iron = (32, 32, 36, 255)
     d.rectangle([0, 0, W, 5 * S], fill=iron)
     d.rectangle([0, H - 5 * S, W, H], fill=iron)
-    for k in range(25):
-        x = W * k / 24
+    for k in range(17):
+        x = W * k / 16
         d.line([(x, 0), (x, H)], fill=iron, width=2 * S)
-        if k % 3 == 1 and k < 24:
-            d.arc([x, H * 0.3, x + W / 24 * 2, H * 0.7], 180, 360, fill=iron, width=2 * S)
+        if k % 3 == 1 and k < 16:
+            d.arc([x, H * 0.3, x + W / 16 * 2, H * 0.7], 180, 360, fill=iron, width=2 * S)
     return im
 
 
@@ -226,13 +226,6 @@ def sign(i):
     rad = 3 * S if street else 6 * S
     d.rounded_rectangle([0, 0, W - 1, H - 1], radius=rad, fill=bg + (255,))
     d.rounded_rectangle([2 * S, 2 * S, W - 2 * S - 1, H - 2 * S - 1], radius=rad, outline=fr + (255,), width=2 * S)
-    if i == 10:   # direction sign: arrow on the right
-        f, bb = fit_text(d, text, FB, W * 0.68, H * 0.55)
-        d.text((W * 0.06 - bb[0], (H - (bb[3] - bb[1])) / 2 - bb[1]), text, font=f, fill=fg + (255,))
-        ax = W * 0.8
-        d.polygon([(ax, H * 0.3), (ax + W * 0.1, H * 0.3), (ax + W * 0.1, H * 0.18), (ax + W * 0.17, H * 0.5),
-                   (ax + W * 0.1, H * 0.82), (ax + W * 0.1, H * 0.7), (ax, H * 0.7)], fill=fg + (255,))
-        return im
     if sub:
         f, bb = fit_text(d, text, FB, W * 0.88, H * 0.5)
         d.text(((W - (bb[2] - bb[0])) / 2 - bb[0], H * 0.1 - bb[1]), text, font=f, fill=fg + (255,))
@@ -241,6 +234,52 @@ def sign(i):
     else:
         f, bb = fit_text(d, text, FB, W * 0.88, H * 0.62)
         d.text(((W - (bb[2] - bb[0])) / 2 - bb[0], (H - (bb[3] - bb[1])) / 2 - bb[1]), text, font=f, fill=fg + (255,))
+    return im
+
+
+def kule_brown():
+    """Brown tourist sign: up arrow + GALATA KULESİ on two lines (the sign on the post in the Kamondo photos)."""
+    W, H = 120 * S, 38 * S
+    im = big(120, 38)
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([0, 0, W - 1, H - 1], radius=3 * S, fill=(112, 56, 30, 255))
+    d.rounded_rectangle([1.5 * S, 1.5 * S, W - 1.5 * S, H - 1.5 * S], radius=3 * S, outline=(255, 255, 255, 255), width=int(1.4 * S))
+    ax, wh = W * 0.12, (255, 255, 255, 255)
+    d.polygon([(ax, H * 0.16), (ax + W * 0.075, H * 0.48), (ax + W * 0.028, H * 0.48), (ax + W * 0.028, H * 0.84),
+               (ax - W * 0.028, H * 0.84), (ax - W * 0.028, H * 0.48), (ax - W * 0.075, H * 0.48)], fill=wh)
+    for text, y in (("Galata", 0.1), ("Kulesi", 0.5)):
+        f, bb = fit_text(d, text, FB, W * 0.66, H * 0.36)
+        d.text((W * 0.3 - bb[0], H * y - bb[1] + H * 0.02), text, font=f, fill=wh)
+    return im
+
+
+def bufe():
+    W, H = 122 * S, 38 * S
+    im = big(122, 38)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W, H], fill=(196, 34, 34, 255))
+    d.rectangle([0, H * 0.86, W, H], fill=(255, 255, 255, 255))
+    f, bb = fit_text(d, "KULE BÜFE", FB, W * 0.86, H * 0.42)
+    d.text(((W - (bb[2] - bb[0])) / 2 - bb[0], H * 0.1 - bb[1]), "KULE BÜFE", font=f, fill=(255, 255, 255, 255))
+    f, bb = fit_text(d, "simit · çay · su", FB, W * 0.8, H * 0.2)
+    d.text(((W - (bb[2] - bb[0])) / 2 - bb[0], H * 0.6 - bb[1]), "simit · çay · su", font=f, fill=(255, 226, 140, 255))
+    return im
+
+
+def blade(text, bg, fg, fr):
+    """Tall board read from top to bottom, one letter per line (hangs across the stairs of Yüksek Kaldırım)."""
+    W, H = 29 * S, 140 * S
+    im = big(29, 140)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W, H], fill=bg + (255,))
+    d.rectangle([1.5 * S, 1.5 * S, W - 1.5 * S, H - 1.5 * S], outline=fr + (255,), width=int(1.5 * S))
+    n = len(text)
+    ch = H * 0.92 / n
+    for k, c in enumerate(text):
+        f = font(FB, ch * 0.8)
+        bb = d.textbbox((0, 0), "Ü", font=f)
+        w = d.textlength(c, font=f)
+        d.text(((W - w) / 2, H * 0.04 + ch * k + ch * 0.06 - bb[1]), c, font=f, fill=fg + (255,))
     return im
 
 
@@ -304,7 +343,12 @@ def main():
     put(slot, "kam_rail", kam_rail())
     put(slot, "stele", stele())
     for i in range(len(SIGNS)):
-        put(slot, f"sign{i}", sign(i))
+        if SIGNS[i]:
+            put(slot, f"sign{i}", sign(i))
+    put(slot, "kule_brown", kule_brown())
+    put(slot, "bufe", bufe())
+    put(slot, "blade0", blade("MÜZİK", (150, 28, 30), (255, 226, 150), (255, 226, 150)))
+    put(slot, "blade1", blade("GİTAR", (24, 60, 110), (255, 255, 255), (240, 190, 70)))
     for k in range(3):
         put(slot, f"disp{k}", display(k))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)

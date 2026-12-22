@@ -1,20 +1,14 @@
-# Kamondo Merdivenleri and Yüksek Kaldırım for build_galata.py.
-# Kamondo: the Art Nouveau double stair squeezed between two houses on Bankalar Caddesi (refs kamondo/*): two lower
-# flights split by a teardrop bastion, outer parapets that swing in to a narrow waist landing and out again, two upper
-# flights round a second teardrop pier with a plaque, a top landing; solid stucco parapets with rounded copings, iron
-# railings on the side terraces, lamps on the newels, bollards across the foot. It faces the street square-on through
-# the gap between houses 1846 and 1847 (the street runs at 48 degrees to the old stair line, which reads badly).
-# Yüksek Kaldırım: a stepped street of 12 flights and landings from Kemeraltı up to Lüleci Hendek, lined with narrow
-# 2-3 storey shop houses stepping up the hill (music-instrument shops with readable signs, displays and awnings),
-# kept clear of the kit houses and the courtyard dressing (gl_dress), bollards at both ends.
+# Yüksek Kaldırım for build_galata.py (Kamondo Merdivenleri: gl_kamondo.py): the steep street from Kemeraltı up to
+# Lüleci Hendek after refs/yuksek_kaldirim/01: long flat steps on the west side, a cobbled ramp beside them, ball-top
+# bollards on the kerb between, tall narrow houses with instrument shops shoulder to shoulder on both sides. The first
+# houses turn a second shop front to Kemeraltı.
 import math
 
 import gl_atlas as GA
 import gl_dress
-from gl_geo import B, box3, closed_prism, h01, mul, norm2, open_prism, point_in_poly, sphere
-
-PALETTE = [("coral", (1, 1, 1)), ("mustard", (1, 1, 1)), ("turquoise", (1, 1, 1)), ("mint", (1, 1, 1)),
-           ("pink", (1, 1, 1)), ("cream", (1, 1, 1)), ("lilac", (1, 1, 1)), ("sky", (1, 1, 1))]
+from gl_geo import B, closed_prism, h01, mul, norm2, open_prism, point_in_poly, sphere
+from gl_houses import BODY, FH, RUBBLE, SHUTTERS, House, bay, blade, body, flat_roof, flat_window, hip_roof, kit_on, shopfront, tower_cap, window_grid
+from gl_kit import Face, masonry, plaster, tiled, wall, window
 
 
 class Frame:
@@ -55,17 +49,6 @@ def lbox(b, F, s0, s1, v0, v1, z0, z1, sw, zr, col, bottom=False, shade_side=0.8
         open_prism(b, ring0, ring1, sw, zr, col, top=True, bottom=False, shade_side=shade_side)
 
 
-def bollard(b, x, y, z):
-    b.g.cyl(x, y, z, z + 0.78, 0.1, 8, "black", r1=0.085, smooth_=False)
-    b.g.cyl(x, y, z + 0.78, z + 0.86, 0.12, 8, "black", r1=0.05, smooth_=False)
-
-
-def lamp(b, x, y, z, h=3.4):
-    b.g.cyl(x, y, z, z + h, 0.06, 6, "black", smooth_=False)
-    b.g.cyl(x, y, z + h, z + h + 0.12, 0.16, 6, "black", r1=0.1, smooth_=False)
-    sphere(b, (x, y, z + h + 0.34), 0.22, 6, 4, "glassLit3", None, (1.0, 1.0, 1.0))
-
-
 def lerp(a, b, t):
     return a + (b - a) * t
 
@@ -82,253 +65,6 @@ def smooth_curve(pts, v):
     return pts[-1][1]
 
 
-# ================================================================ Kamondo
-KAM_O = (-1085.0, -746.2)                     # centre of the gap between houses 1846 / 1847 on the building line
-KAM_U = (0.4735, 0.8808)                      # square to Bankalar Caddesi, uphill
-KAM_SPOT = (-1080.3, -737.4)
-KZ0 = 3.0
-V_L0, N_L, R_L, T_L = 1.2, 16, 0.17, 0.39      # lower flights
-V_W1 = V_L0 + N_L * T_L                        # 7.6: waist landing
-V_U0, N_U, R_U, T_U = 10.0, 15, 0.19, 0.3733   # upper flights
-Z_W = KZ0 + N_L * R_L
-Z_T = Z_W + N_U * R_U
-V_T0 = V_U0 + N_U * T_U                        # 15.6: top landing
-V_END = 19.0
-S_SIDE = 9.0                                    # the houses' side walls
-W_CURVE = [(V_L0, 5.6), (2.6, 4.5), (4.8, 4.1), (7.4, 2.95), (8.8, 2.45), (10.4, 2.9), (13.0, 3.55), (V_T0, 3.55)]   # the foot flares out
-STUCCO = (0.9, 0.9, 0.88)       # the refs: everything in pale grey stone
-
-
-def kz(v):
-    """Walking surface height along the axis."""
-    if v < V_L0:
-        return KZ0
-    if v < V_W1:
-        return KZ0 + R_L * min(N_L, math.floor((v - V_L0) / T_L) + 1)
-    if v < V_U0:
-        return Z_W
-    if v < V_T0:
-        return Z_W + R_U * min(N_U, math.floor((v - V_U0) / T_U) + 1)
-    return Z_T
-
-
-def kz_smooth(v):
-    if v < V_L0:
-        return KZ0
-    if v < V_W1:
-        return KZ0 + (v - V_L0) / (V_W1 - V_L0) * (Z_W - KZ0)
-    if v < V_U0:
-        return Z_W
-    if v < V_T0:
-        return Z_W + (v - V_U0) / (V_T0 - V_U0) * (Z_T - Z_W)
-    return Z_T
-
-
-def teardrop(cv, r, tip_v, n=10):
-    """Teardrop outline (s, v): round head centred at (0, cv), point at (0, tip_v)."""
-    d = abs(tip_v - cv)
-    sgn = 1 if tip_v > cv else -1
-    a_t = math.acos(min(1.0, r / d))           # tangent angle
-    pts = []
-    base = math.atan2(sgn, 0)                  # direction towards the tip
-    for i in range(n + 1):
-        a = base + a_t + (2 * math.pi - 2 * a_t) * i / n
-        pts.append((r * math.cos(a), cv + r * math.sin(a)))
-    pts.append((0.0, tip_v))
-    return pts
-
-
-def half_width_of(poly, v):
-    """Half width of a symmetric outline (s, v) at v (0 outside)."""
-    best = 0.0
-    for (s0, v0), (s1, v1) in zip(poly, poly[1:] + poly[:1]):
-        if (v0 - v) * (v1 - v) <= 0 and abs(v1 - v0) > 1e-9:
-            t = (v - v0) / (v1 - v0)
-            best = max(best, abs(s0 + (s1 - s0) * t))
-    return best
-
-
-def solid_teardrop(b, F, poly, ztop_fn, zr, col, cap_sw="stone_light", top_sw="plant", crown=0.25):
-    n = len(poly)
-    cs = sum(p[0] for p in poly) / n
-    cv = sum(p[1] for p in poly) / n
-    for i in range(n):
-        a, c = poly[i], poly[(i + 1) % n]
-        za, zc = ztop_fn(a[1]), ztop_fn(c[1])
-        nrm = (a[0] + c[0] - 2 * cs, a[1] + c[1] - 2 * cv, 0.0)
-        quad(b, F, [(a[0], a[1], KZ0 - 0.3), (c[0], c[1], KZ0 - 0.3), (c[0], c[1], zc), (a[0], a[1], za)], "stone_light", nrm, zr, col)
-        # coping lip
-        quad(b, F, [(a[0], a[1], za), (c[0], c[1], zc), (cs + (c[0] - cs) * 0.88, cv + (c[1] - cv) * 0.88, zc + 0.08),
-                    (cs + (a[0] - cs) * 0.88, cv + (a[1] - cv) * 0.88, za + 0.08)], cap_sw, (nrm[0], nrm[1], 1.2), zr,
-             (1.0, 0.98, 0.94))
-        # planted top
-        quad(b, F, [(cs + (a[0] - cs) * 0.88, cv + (a[1] - cv) * 0.88, za + 0.08),
-                    (cs + (c[0] - cs) * 0.88, cv + (c[1] - cv) * 0.88, zc + 0.08), (cs, cv, ztop_fn(cv) + 0.08 + crown)],
-             top_sw, (0, 0, 1), zr, (1.0, 1.0, 1.0))
-
-
-def build_kamondo(C):
-    b = B()
-    F = Frame(KAM_O, KAM_U)
-    zr = (KZ0 - 0.5, Z_T + 1.5)
-    isl = [(1.25 * math.cos(2 * math.pi * k / 12), 2.7 + 1.25 * math.sin(2 * math.pi * k / 12)) for k in range(12)]
-    divider = [(-0.16, 3.85), (0.16, 3.85), (0.16, V_W1), (-0.16, V_W1)]   # low wall from the bastion up to the landing
-    pier = teardrop(13.7, 0.95, 10.35)      # upper pier, point downhill
-    w = lambda v: smooth_curve(W_CURVE, v)
-
-    # forecourt
-    quad(b, F, [(-S_SIDE, -0.6, KZ0 + 0.03), (S_SIDE, -0.6, KZ0 + 0.03), (S_SIDE, V_L0, KZ0 + 0.03), (-S_SIDE, V_L0, KZ0 + 0.03)],
-         "stone_light", (0, 0, 1), zr, (0.92, 0.9, 0.86))
-
-    # steps: tread + riser per step and lane (lanes split by the island / pier)
-    def lanes(v0, v1):
-        W = min(w(v0), w(v1)) + 0.02
-        h = 0.0
-        for poly in (isl, pier, divider):
-            for vv in (v0, (v0 + v1) / 2, v1):
-                h = max(h, half_width_of(poly, vv))
-        if h <= 0.01:
-            return [(-W, W)]
-        return [(-W, -h), (h, W)]
-
-    def flight(v_start, n, rise, tread, z_start):
-        for k in range(n):
-            v0, v1 = v_start + tread * k, v_start + tread * (k + 1)
-            z0, z1 = z_start + rise * k, z_start + rise * (k + 1)
-            c = (1.0, 0.98, 0.94) if k % 2 else (0.96, 0.94, 0.9)
-            for s0, s1 in lanes(v0, v1):
-                quad(b, F, [(s0, v0, z0), (s1, v0, z0), (s1, v0, z1), (s0, v0, z1)], "stone_light", (0, -1, 0), zr,
-                     mul(c, 0.6))
-                quad(b, F, [(s0, v0, z1), (s1, v0, z1), (s1, v1, z1), (s0, v1, z1)], "stone_light", (0, 0, 1), zr, c)
-
-    flight(V_L0, N_L, R_L, T_L, KZ0)
-    flight(V_U0, N_U, R_U, T_U, Z_W)
-    # landings
-    for v0, v1, z in ((V_W1, V_U0, Z_W),):
-        steps_v = [v0 + (v1 - v0) * i / 4 for i in range(5)]
-        for a, c in zip(steps_v, steps_v[1:]):
-            wa, wc = w(a), w(c)
-            quad(b, F, [(-wa, a, z), (wa, a, z), (wc, c, z), (-wc, c, z)], "stone_light", (0, 0, 1), zr, (0.97, 0.95, 0.9))
-    # top landing, full width to the side terraces
-    wt = W_CURVE[-1][1] + 0.32
-    quad(b, F, [(-wt, V_T0, Z_T), (wt, V_T0, Z_T), (wt, V_END, Z_T), (-wt, V_END, Z_T)], "stone_light",
-         (0, 0, 1), zr, (0.97, 0.95, 0.9))
-
-    # island and pier
-    solid_teardrop(b, F, isl, lambda v: KZ0 + 0.95, zr, STUCCO, crown=0.35)
-    sphere(b, F.p(0.0, 2.7, KZ0 + 1.45), 0.75, 8, 5, "plant", zr, (1.0, 1.0, 1.0))
-    dv = [3.85 + (V_W1 - 3.85) * i / 6 for i in range(7)]
-    for a, c in zip(dv, dv[1:]):
-        ta, tc = kz_smooth(a) + 0.9, kz_smooth(c) + 0.9
-        for sx, nn in ((-0.16, (-1, 0, 0)), (0.16, (1, 0, 0))):
-            quad(b, F, [(sx, a, KZ0 - 0.2), (sx, c, KZ0 - 0.2), (sx, c, tc), (sx, a, ta)], "stone_light", nn, zr, STUCCO)
-        quad(b, F, [(-0.16, a, ta), (0.16, a, ta), (0.16, c, tc), (-0.16, c, tc)], "stone_light", (0, 0, 1), zr, (1.04, 1.02, 0.98))
-    quad(b, F, [(-0.16, V_W1, KZ0), (0.16, V_W1, KZ0), (0.16, V_W1, Z_W + 0.9), (-0.16, V_W1, Z_W + 0.9)], "stone_light", (0, 1, 0), zr, STUCCO)
-    solid_teardrop(b, F, pier, lambda v: Z_T + 0.95, zr, STUCCO, top_sw="stone_light", crown=0.0)
-    # plaque on the pier's point, facing down the stairs
-    pv = 10.75
-    hz = kz_smooth(pv)
-    ps = half_width_of(pier, pv + 0.25)
-    b.face([F.p(-0.3, pv - 0.02, hz + 0.25), F.p(0.3, pv - 0.02, hz + 0.25), F.p(0.3, pv - 0.02, hz + 0.72),
-            F.p(-0.3, pv - 0.02, hz + 0.72)], "white", F.dirw(0, -1), zr, (0.95, 0.95, 0.92))
-    # lantern on the pier head
-    lx, ly = F.xy(0.0, 13.7)
-    lamp(b, lx, ly, Z_T + 0.95, h=1.2)
-
-    # outer parapets: inner face, rounded coping, end newels with lamps
-    vs = [V_L0 + (V_T0 - V_L0) * i / 24 for i in range(25)]
-    for side in (-1, 1):
-        for a, c in zip(vs, vs[1:]):
-            sa, sc = side * w(a), side * w(c)
-            ta, tc = kz_smooth(a) + 0.95, kz_smooth(c) + 0.95
-            sa2, sc2 = side * (w(a) + 0.32), side * (w(c) + 0.32)
-            quad(b, F, [(sa, a, KZ0 - 0.2), (sc, c, KZ0 - 0.2), (sc, c, tc), (sa, a, ta)], "stone_light", (-side, 0, 0), zr, STUCCO)
-            quad(b, F, [(sa2, a, KZ0 - 0.2), (sc2, c, KZ0 - 0.2), (sc2, c, tc), (sa2, a, ta)], "stone_light", (side, 0, 0), zr,
-                 mul(STUCCO, 0.92))
-            # coping: inner bevel, top, outer bevel
-            quad(b, F, [(sa, a, ta), (sc, c, tc), (sc + side * 0.06, c, tc + 0.09), (sa + side * 0.06, a, ta + 0.09)],
-                 "stone_light", (-side, 0, 1), zr, (1.0, 0.98, 0.94))
-            quad(b, F, [(sa + side * 0.06, a, ta + 0.09), (sc + side * 0.06, c, tc + 0.09), (sc2 - side * 0.06, c, tc + 0.09),
-                        (sa2 - side * 0.06, a, ta + 0.09)], "stone_light", (0, 0, 1), zr, (1.04, 1.02, 0.98))
-            quad(b, F, [(sa2 - side * 0.06, a, ta + 0.09), (sc2 - side * 0.06, c, tc + 0.09), (sc2, c, tc), (sa2, a, ta)],
-                 "stone_light", (side, 0, 1), zr, (0.96, 0.94, 0.9))
-        # newel at the foot of the parapet
-        s0 = side * (w(V_L0) + 0.16)
-        lbox(b, F, s0 - 0.36, s0 + 0.36, V_L0 - 0.75, V_L0 + 0.1, KZ0 - 0.2, KZ0 + 1.25, "stone_light", zr, STUCCO)
-        lbox(b, F, s0 - 0.42, s0 + 0.42, V_L0 - 0.81, V_L0 + 0.16, KZ0 + 1.25, KZ0 + 1.37, "stone_light", zr, (1.04, 1.02, 0.98))
-        nx, ny = F.xy(s0, V_L0 - 0.33)
-        lamp(b, nx, ny, KZ0 + 1.37, h=1.5)
-
-    # side terraces between the parapets and the houses: rusticated stucco walls, railing and pots on top
-    for side in (-1, 1):
-        for v0, v1, ztop, col in ((-0.0, 8.6, Z_W + 0.2, (0.82, 0.81, 0.8)), (8.6, V_END, Z_T, (0.88, 0.87, 0.85))):
-            vv = [v0 + (v1 - v0) * i / 6 for i in range(7)]
-            inner = [(side * (w(min(max(v, V_L0), V_T0)) + 0.32), v) for v in vv]
-            outer_s = side * S_SIDE
-            # top
-            for (sa, a), (sc, c) in zip(inner, inner[1:]):
-                quad(b, F, [(sa, a, ztop), (sc, c, ztop), (outer_s, c, ztop), (outer_s, a, ztop)], "stone_light", (0, 0, 1), zr,
-                     (0.9, 0.88, 0.84))
-            # inner wall above the parapet top (faces the stairs)
-            for (sa, a), (sc, c) in zip(inner, inner[1:]):
-                ta, tc = kz_smooth(a) + 1.04, kz_smooth(c) + 1.04
-                if ztop > min(ta, tc) + 0.05:
-                    quad(b, F, [(sa, a, min(ta, ztop)), (sc, c, min(tc, ztop)), (sc, c, ztop), (sa, a, ztop)], "stone_light",
-                         (-side, 0, 0), zr, mul(col, 0.95))
-            # front wall (towards the street) with rustication bands
-            sa = inner[0][0]
-            nb = 4
-            for k in range(nb):
-                z0 = KZ0 - 0.2 + (ztop - KZ0 + 0.2) * k / nb
-                z1 = KZ0 - 0.2 + (ztop - KZ0 + 0.2) * (k + 1) / nb
-                quad(b, F, [(sa, v0, z0), (outer_s, v0, z0), (outer_s, v0, z1), (sa, v0, z1)], "stone_light", (0, -1, 0), zr,
-                     mul(col, 0.92 if k % 2 else 1.0))
-            # back wall of the upper terrace (towards the hillside)
-            if v1 >= V_END - 0.01:
-                quad(b, F, [(sa if False else inner[-1][0], v1, KZ0 - 0.3), (outer_s, v1, KZ0 - 0.3), (outer_s, v1, ztop),
-                            (inner[-1][0], v1, ztop)], "stone_light", (0, 1, 0), zr, mul(col, 0.9))
-            # railing along the front edge (atlas iron rail) + pots
-            r0, r1 = (sa, v0 + 0.15), (outer_s - side * 0.1, v0 + 0.15)
-            p0, p1 = F.p(r0[0], r0[1], ztop), F.p(r1[0], r1[1], ztop)
-            if side < 0:
-                p0, p1 = p1, p0
-            b.quad_lm([p1, p0, (p0[0], p0[1], ztop + 0.95), (p1[0], p1[1], ztop + 0.95)], GA.uv("kam_rail"), two_sided=True)
-            for k in range(3):
-                ps = sa + (outer_s - sa) * (k + 0.5) / 3
-                px, py = F.xy(ps, v0 + 1.0)
-                b.g.cyl(px, py, ztop, ztop + 0.45, 0.3, 8, "pot", r1=0.36, smooth_=False)
-                sphere(b, (px, py, ztop + 0.7), 0.42, 6, 4, "plant", None, (1.0, 1.0, 1.0))
-            C.prism([F.xy(sa, v0 + 0.02), F.xy(outer_s, v0 + 0.02), F.xy(outer_s, v1 - 0.02), F.xy(inner[-1][0], v1 - 0.02)]
-                    if side > 0 else
-                    [F.xy(outer_s, v0 + 0.02), F.xy(sa, v0 + 0.02), F.xy(inner[-1][0], v1 - 0.02), F.xy(outer_s, v1 - 0.02)],
-                    KZ0 - 0.5, ztop)
-    # top lamps
-    for side in (-1, 1):
-        tx, ty = F.xy(side * 3.9, V_T0 + 0.6)
-        lamp(b, tx, ty, Z_T, h=3.2)
-
-    # bollards across the foot, collision bar behind them
-    for k in range(11):
-        s = -5.5 + 1.1 * k
-        x, y = F.xy(s, 0.2)
-        bollard(b, x, y, KZ0)
-    C.prism([F.xy(-6.1, 0.05), F.xy(6.1, 0.05), F.xy(6.1, 0.35), F.xy(-6.1, 0.35)], KZ0 - 0.3, KZ0 + 1.0)
-
-    # street plate on the west terrace front, direction sign on a post at the east newel
-    sx0, sx1 = -8.6, -5.4
-    pz = KZ0 + 1.6
-    hs = (sx1 - sx0) * 38 / 248
-    b.quad_lm([F.p(sx0, -0.02, pz), F.p(sx1, -0.02, pz), F.p(sx1, -0.02, pz + hs), F.p(sx0, -0.02, pz + hs)],
-              GA.sign_uv("kamondo_plate"))
-    px, py = F.xy(6.2, -0.3)
-    b.g.cyl(px, py, KZ0, KZ0 + 2.6, 0.05, 6, "metal", smooth_=False)
-    dw = 1.5
-    hs = dw * 38 / 248
-    q0, q1 = F.p(6.2 - dw / 2, -0.36, KZ0 + 2.1), F.p(6.2 + dw / 2, -0.36, KZ0 + 2.1)
-    b.quad_lm([q0, q1, (q1[0], q1[1], q1[2] + hs), (q0[0], q0[1], q0[2] + hs)], GA.sign_uv("kule_arrow"), two_sided=True)
-    return [("lmx_kamondo", b.g)]
-
-
 # ================================================================ Yüksek Kaldırım
 YUK_O = (-992.0, -782.0)
 YUK_U = (-0.27472, 0.96152)
@@ -337,29 +73,18 @@ YZ0, YZ1 = 1.25, 20.0
 Y_A0 = 7.6                  # first step (the forecourt before it meets Kemeraltı's oblique sidewalk)
 Y_A1 = 72.8                 # top landing starts (then runs due north to Lüleci Hendek)
 Y_TOP_N = -703.7            # Lüleci Hendek's south sidewalk back at x -1012
-NCYC, NSTEP, TREAD = 12, 9, 0.33
-HW = 3.0                    # half width of the steps; kerb / shop fronts at 3.25
-HOUSES = []                 # (side, a0, a1, depth) of the shop houses built (gl_hill keeps clear of them)
-SHOPS = ["galata_muzik", "saz_evi", "gitar", "davul", "ney", "plak", "akustik", "hediyelik", "kahve"]
-
-
-def ycycle():
-    L = (Y_A1 - Y_A0) / NCYC
-    rise = (YZ1 - YZ0) / (NCYC * NSTEP)
-    return L, rise, L - NSTEP * TREAD
+NSTEP = 108
+NLOT = 12                   # house lots per side
+HW = 3.25                   # half width between the house fronts
+KERB = (-0.35, -0.05)       # stone kerb between the steps (west) and the ramp (east)
+HOUSES = []                 # footprints of the shop houses built (gl_hill keeps clear of them)
+SHOPS = ["galata_muzik", "davul", "gitar", "saz_evi", "plak", "ney", "akustik", "galata_muzik", "hediyelik", "gitar", "saz_evi", "kahve"]
+KIT_BLADES = ["K_blade_terzi", "K_blade_cay_ocagi", "K_blade_kirtasiye", "K_blade_kuafor", "K_blade_lokanta"]
 
 
 def ywalk(a):
-    """Smoothed walking height along the axis (for walls and hill samples)."""
-    L, rise, land = ycycle()
-    if a <= Y_A0:
-        return YZ0
-    if a >= Y_A1:
-        return YZ1
-    c = int((a - Y_A0) // L)
-    f = (a - Y_A0) - c * L
-    z = YZ0 + c * NSTEP * rise
-    return z + min(NSTEP * TREAD, f) / TREAD * rise
+    """Walking height along the axis."""
+    return YZ0 + (YZ1 - YZ0) * min(1.0, max(0.0, (a - Y_A0) / (Y_A1 - Y_A0)))
 
 
 def kemeralti_back(la):
@@ -367,225 +92,268 @@ def kemeralti_back(la):
     return 5.33 + 0.845 * (la - 1.0)
 
 
-def obstacles():
-    """World-space keep-out shapes for the shop houses: kit houses, huts (+0.4 m), trees (crown), tanks."""
+def blocked(F, s0, s1, a0, a1):
     polys = [pts for _, pts in gl_dress.BUILDINGS.values()]
-    circles = []
-    for kind, x, y, z, rz, sx, sy in gl_dress.PROPS:
-        if kind == "hut":
-            u, v = (math.cos(rz), math.sin(rz)), (-math.sin(rz), math.cos(rz))
-            L, D = 4.0 * sx, 10.0 * sy
-            polys.append([(x - u[0] * 0.4 - v[0] * 0.6, y - u[1] * 0.4 - v[1] * 0.6),
-                          (x + u[0] * (L + 0.4) - v[0] * 0.6, y + u[1] * (L + 0.4) - v[1] * 0.6),
-                          (x + u[0] * (L + 0.4) + v[0] * (D + 0.4), y + u[1] * (L + 0.4) + v[1] * (D + 0.4)),
-                          (x - u[0] * 0.4 + v[0] * (D + 0.4), y - u[1] * 0.4 + v[1] * (D + 0.4))])
-        elif kind == "tree":
-            circles.append((x, y, 1.9 * sx + 0.2))
-        else:
-            circles.append((x, y, 1.0))
-    return polys, circles
-
-
-def blocked(F, s0, s1, a0, a1, obs):
-    polys, circles = obs
     for i in range(int(abs(s1 - s0) / 0.5) + 2):
         for j in range(int((a1 - a0) / 0.5) + 2):
             ss = s0 + (s1 - s0) * min(1.0, i * 0.5 / max(1e-6, abs(s1 - s0)))
             aa = a0 + (a1 - a0) * min(1.0, j * 0.5 / (a1 - a0))
-            if aa < kemeralti_back(ss) + 0.5:
-                return True
             x, y = F.xy(ss, aa)
-            if y > Y_TOP_N - 0.5:
-                return True
-            if any(point_in_poly((x, y), p) for p in polys):
-                return True
-            if any(math.hypot(x - cx, y - cy) < r for cx, cy, r in circles):
+            if aa < kemeralti_back(ss) + 0.5 or y > Y_TOP_N - 0.5 or any(point_in_poly((x, y), p) for p in polys):
                 return True
     return False
 
 
-def shop_house(b, F, side, a0, a1, depth, zbase, zfloor, ups, k, zr):
-    """House on one side of the stair: rubble plinth up to the shop floor, shop storey with display, sign and awning,
-    `ups` upper floors with windows, cornice. side -1 = west (s < 0), +1 = east."""
-    sw, _ = PALETTE[k % len(PALETTE)]
-    sf = side * 3.25
-    sb = side * (3.25 + depth)
-    H = zfloor + 3.4 + 3.0 * ups
-    s_lo, s_hi = min(sf, sb), max(sf, sb)
-    # plinth (rubble) and body
-    lbox(b, F, s_lo, s_hi, a0, a1, zbase, zfloor, "stone", zr, (0.85, 0.82, 0.78))
-    lbox(b, F, s_lo, s_hi, a0, a1, zfloor, H, sw, zr, (1.0, 1.0, 1.0))
-    # cornice
-    lbox(b, F, s_lo - 0.15 if side < 0 else s_lo - 0.15, s_hi + 0.15, a0 - 0.1, a1 + 0.1, H, H + 0.25, "trim", zr,
-         (1.0, 1.0, 1.0))
-    fs = sf - side * 0.02            # front plane, a hair in front of the wall (towards the stair)
-    nrm = (-side, 0, 0)
-    # shop: display window + door over the landing part of the segment, sign across the whole front
-    L = a1 - a0
-    da0, da1 = a0 + 0.35, a1 - 0.35
-    disp = "disp2" if SHOPS[k % len(SHOPS)] in ("hediyelik", "kahve") else ("disp0" if k % 2 else "disp1")
-    w0, w1 = a0 + L * 0.42, a1 - 0.35
-    pts = [F.p(fs, w0, zfloor + 0.45), F.p(fs, w1, zfloor + 0.45), F.p(fs, w1, zfloor + 2.55), F.p(fs, w0, zfloor + 2.55)]
-    if side > 0:
-        pts = [pts[1], pts[0], pts[3], pts[2]]
-    b.quad_lm(pts, GA.uv(disp))
-    # door (dark wood) next to the window
-    dz = zfloor
-    quad(b, F, [(fs, a0 + L * 0.42 - 1.05, dz), (fs, a0 + L * 0.42 - 0.15, dz), (fs, a0 + L * 0.42 - 0.15, dz + 2.3),
-                (fs, a0 + L * 0.42 - 1.05, dz + 2.3)], "wood_dark", nrm, zr, (1.0, 1.0, 1.0))
-    # sign board
-    sw_ = da1 - da0
-    hs = min(0.75, sw_ * 38 / 248)
-    sp = [F.p(fs - side * 0.04, da0, zfloor + 2.75), F.p(fs - side * 0.04, da1, zfloor + 2.75),
-          F.p(fs - side * 0.04, da1, zfloor + 2.75 + hs), F.p(fs - side * 0.04, da0, zfloor + 2.75 + hs)]
-    if side > 0:
-        sp = [sp[1], sp[0], sp[3], sp[2]]
-    b.quad_lm(sp, GA.sign_uv(SHOPS[k % len(SHOPS)]))
-    # awning over the window
-    cols = [[(0.95, 0.2, 0.18), (1, 1, 1)], [(0.2, 0.45, 0.8), (1, 1, 1)], [(0.25, 0.6, 0.4), (1, 0.95, 0.85)]][k % 3]
+def lots(F):
+    """The house lots: dicts with side, a0, a1, depth (0 = no room), shop floor, storeys, wall top."""
+    out = []
+    L = (Y_A1 - Y_A0) / NLOT
+    for side in (-1, 1):
+        for c in range(NLOT):
+            a0, a1 = Y_A0 + c * L, Y_A0 + (c + 1) * L
+            depth = next((d for d in (8.0, 7.0, 6.0, 5.0, 4.2, 3.4, 2.6)
+                          if not blocked(F, side * (HW + 0.05), side * (HW + d), a0 + 0.05, a1 - 0.05)), 0.0)
+            k = (c * 5 + (0 if side < 0 else 7)) % 12
+            zf = ywalk(a1 - 0.85) + 0.05
+            ups = 2 + int(h01(c, side, 33) * 2.4) + (1 if c < 3 else 0)
+            if depth:
+                cap = tower_cap([F.xy(side * HW, a0), F.xy(side * HW, a1), F.xy(side * (HW + depth), a0), F.xy(side * (HW + depth), a1)])
+                while ups > 1 and zf + 3.05 + ups * FH + 0.9 > cap:
+                    ups -= 1
+            flat = (c + (side > 0)) % 3 == 1
+            out.append(dict(side=side, c=c, a0=a0, a1=a1, depth=depth, k=k, zf=zf, ups=ups, flat=flat,
+                            zt=zf + 3.05 + ups * FH + 0.3 if depth else 0.0))
+    return out
+
+
+def shop_house(b, F, h, below, above, first):
+    """One lot: rubble plinth following the slope, timber shop front, plastered upper floors with recessed windows or a
+    bay, windows on the gables above the neighbours. first = its downhill gable stands free on Kemeraltı."""
+    side, a0, a1, depth, k, zf, zt, ups, flat = (h[x] for x in ("side", "a0", "a1", "depth", "k", "zf", "zt", "ups", "flat"))
+    w = a1 - a0
+    u = F.u if side < 0 else (-F.u[0], -F.u[1])
+    H = House(F.xy(side * HW, a0 if side < 0 else a1), u, w, depth)
+    HOUSES.append(H)
+    up_l = (lambda l0, l1: (l0, l1)) if side < 0 else (lambda l0, l1: (w - l1, w - l0))    # l counted uphill -> along the front
+    zlo = ywalk(a0)
+    low = H.left if side < 0 else H.right
+    high = H.right if side < 0 else H.left
+    zb = min(zlo - 2.5, 1.0) if first else zlo - 2.5
+    body(b, H, zb, zf - 0.02, zt, k, flat, skip=("front",) + ((("left",) if side < 0 else ("right",)) if first else ()))
+    fr = H.front
+    masonry(b, fr, *RUBBLE, off=(0.0, zf))(0, w, zlo - 0.1, zf)
+    ztop = shopfront(b, fr, 0.0, w, zf, up_l(w - 1.4, w - 0.42), SHOPS[(h["c"] + (0 if side < 0 else 5)) % len(SHOPS)],
+                     "disp2" if SHOPS[(h["c"] + (0 if side < 0 else 5)) % len(SHOPS)] in ("hediyelik", "kahve") else f"disp{h['c'] % 2}", k)
+    # upper floors
+    sw, col = BODY[k]
+    has_bay = (h["c"] + (side > 0)) % 3 == 0 and ups >= 2
+    shut = SHUTTERS[k % len(SHUTTERS)]
+    holes = []
+    for f in range(ups):
+        z = ztop + FH * f + 0.85
+        for i in range(2):
+            if has_bay and f < ups - 1:
+                continue
+            c = w * (0.27 + 0.46 * i)
+            if a0 > 34.0:                    # far up the street: seen small and from below
+                flat_window(b, fr, c, z, 1.0, 1.55, shut)
+            else:
+                holes.append((c - 0.52, c + 0.52, z, z + 1.6))
+    wall(b, fr, 0, w, ztop, zt + (0.55 if flat else 0.0), holes, plaster(b, fr, sw, None, col))
+    for i, (l0, l1, z0, z1) in enumerate(holes):
+        window(b, fr, l0, l1, z0, z1, hood=z0 < ztop + 2, shutters=shut, surround=0.1)
+    if has_bay:
+        bay(b, fr, w / 2, 2.9, ztop + 0.35, ztop + 0.2 + FH * (ups - 1), ups - 1)
+    F_ = fr
+    F_.box(b, -0.02, w + 0.02, ztop + 0.12, ztop + 0.24, 0.0, 0.1, "trim", None, (1, 1, 1))
+    rows = [ztop + FH * f + 0.95 for f in range(ups)]
+    window_grid(b, H.back, w, rows[-2:], k)
+    window_grid(b, high, depth, [z for z in rows if z > above + 0.3], k, pitch=3.0)
+    if first:
+        gable_front(b, low, depth, side, zb, zf, zt + (0.55 if flat else 0.0), k, rows)
+    else:
+        window_grid(b, low, depth, [z for z in rows if z > below + 0.3], k, pitch=3.0)
+    if flat:
+        flat_roof(b, H, zt, k)
+    else:
+        hip_roof(b, H, zt, k)
+    # signs standing out over the street: the trade on ours, the kit's painted blades between them
+    l, _ = up_l(w - 0.3, w)
+    if h["c"] % 2 == 0:
+        blade(b, fr, l + (0.0 if side < 0 else 0.3), ztop + 0.45, f"blade{(h['c'] // 2 + (side > 0)) % 2}")
+    else:
+        kit_on(b, fr, KIT_BLADES[(h["c"] // 2 + (2 if side > 0 else 0)) % len(KIT_BLADES)], l + (0.0 if side < 0 else 0.3), ztop + 0.4, 0.05)
+    if h["c"] in (1, 4):
+        kit_on(b, fr, "K_lamp_wall", up_l(0.35, 0.35)[0], ztop + 0.1)
+
+
+def gable_front(b, G, depth, side, zb, zf, ztop, k, rows):
+    """The end wall on Kemeraltı: a shop at street level, recessed windows above it."""
+    sw, col = BODY[k]
+    z0 = YZ0 + 0.05
+    wsh = min(depth - 0.3, 5.0)
+    l0, l1 = (depth - wsh, depth) if side < 0 else (0.0, wsh)
+    zs = shopfront(b, G, l0, l1, z0, (l0 + 0.4, l0 + 1.4) if side < 0 else (l1 - 1.4, l1 - 0.4), "saz_evi" if side < 0 else "galata_muzik",
+                   "disp0" if side < 0 else "disp1", 0 if side < 0 else 2)
+    if depth - wsh > 0.05:
+        a, c = (0.0, l0) if side < 0 else (l1, depth)
+        plaster(b, G, sw, None, col)(a, c, zb, zs)
+    n = max(1, round(depth / 2.6))
+    holes = []
+    for z in [r for r in rows if r > zs + 0.4] if rows[0] - zs > 0.4 else rows[1:]:
+        for i in range(n):
+            c = depth * (i + 0.5) / n
+            holes.append((c - 0.52, c + 0.52, z, z + 1.6))
+    wall(b, G, 0, depth, zs, ztop, holes, plaster(b, G, sw, None, col))
+    for h in holes:
+        window(b, G, *h, shutters=SHUTTERS[3], surround=0.1)
+    blade(b, G, l0 + 0.3 if side > 0 else l1 - 0.3, zs + 0.35, "blade1" if side < 0 else "blade0")
+
+
+def ball_bollard(b, x, y, z):
+    b.g.cyl(x, y, z, z + 0.74, 0.1, 5, "black", caps=False, r1=0.07, smooth_=True)
+    sphere(b, (x, y, z + 0.84), 0.13, 5, 3, "black", None, (1.0, 1.0, 1.0))
+
+
+def terrace_wall(b, F, side, a0, a1):
+    """Rubble wall with a coping and ivy where no house stands on the street."""
+    s0, s1 = side * HW, side * (HW + 0.35)
+    P0, P1 = F.xy(s0, a0), F.xy(s1, a0)
+    foot = min(1.0, ywalk(a0) - 0.8)
+    for o, nn in ((P0, -side), (P1, side)):
+        G = Face(o, F.u, (F.n[0] * nn, F.n[1] * nn))
+        tiled(b, lambda l, z, G=G: G.p(l, 0, z), [(0, foot), (a1 - a0, foot), (a1 - a0, ywalk(a1) + 0.8), (0, ywalk(a0) + 0.8)], RUBBLE[0], RUBBLE[1],
+              G.n3, RUBBLE[2])
+    lo, hi = sorted((side * (HW - 0.06), side * (HW + 0.41)))
+    r0 = [F.p(lo, a0, ywalk(a0) + 0.8), F.p(hi, a0, ywalk(a0) + 0.8), F.p(hi, a0, ywalk(a0) + 0.94), F.p(lo, a0, ywalk(a0) + 0.94)]
+    r1 = [F.p(lo, a1, ywalk(a1) + 0.8), F.p(hi, a1, ywalk(a1) + 0.8), F.p(hi, a1, ywalk(a1) + 0.94), F.p(lo, a1, ywalk(a1) + 0.94)]
+    closed_prism(b, r0, r1, "stone_light", None, (0.98, 0.95, 0.9))
+    e = Face(P0, (F.n[0] * side, F.n[1] * side), (-F.u[0], -F.u[1]))       # downhill end
+    masonry(b, e, *RUBBLE)(0, 0.35, foot, ywalk(a0) + 0.8)
+    G0, G1 = Face(P0, F.u if side < 0 else (-F.u[0], -F.u[1]), (-F.n[0] * side, -F.n[1] * side)), \
+        Face(P1, F.u if side > 0 else (-F.u[0], -F.u[1]), (F.n[0] * side, F.n[1] * side))
+    for i in range(int((a1 - a0) / 1.6)):
+        a = 0.8 + 1.6 * i
+        for G, sg in ((G0, 1 if side < 0 else -1), (G1, 1 if side > 0 else -1)):
+            kit_on(b, G, "K_ivy", a * sg, ywalk(a0 + a) + 0.75, 0.06, 1.0 + 0.3 * h01(i, side, 9))
+
+
+def street(b, F):
+    """Steps, kerb and ramp from Kemeraltı's forecourt to the top landing."""
+    tr, rise = (Y_A1 - Y_A0) / NSTEP, (YZ1 - YZ0) / NSTEP
+    zr = (0.0, 24.0)
+    for k in range(NSTEP):
+        v0, v1, z0, z1 = Y_A0 + k * tr, Y_A0 + (k + 1) * tr, YZ0 + k * rise, YZ0 + (k + 1) * rise
+        c = 0.9 + 0.12 * h01(k, 3)
+        s0, s1 = -HW, KERB[0]
+        quad(b, F, [(s0, v0, z0), (s1, v0, z0), (s1, v0, z1), (s0, v0, z1)], "concrete", (0, -1, 0), zr, (0.56, 0.52, 0.5))
+        quad(b, F, [(s0, v0, z1), (s1, v0, z1), (s1, v0 + 0.09, z1), (s0, v0 + 0.09, z1)], "stone_light", (0, 0, 1), zr, (1.04, 1.0, 0.95))
+        quad(b, F, [(s0, v0 + 0.09, z1), (s1, v0 + 0.09, z1), (s1, v1, z1), (s0, v1, z1)], "concrete", (0, 0, 1), zr, (c * 0.94, c * 0.88, c * 0.82))
+    top = lambda s, v, up: F.p(s, v, ywalk(v) + up)
     n = 6
     for i in range(n):
-        q0, q1 = w0 + (w1 - w0) * i / n, w0 + (w1 - w0) * (i + 1) / n
-        p = [(fs, q0, zfloor + 2.7), (fs, q1, zfloor + 2.7), (fs - side * 0.9, q1, zfloor + 2.3), (fs - side * 0.9, q0, zfloor + 2.3)]
-        quad(b, F, p, "awn_white", (-side, 0, 1.0), None, cols[i % 2])
-        quad(b, F, p[::-1], "awn_white", (side, 0, -1.0), None, mul(cols[i % 2], 0.7))
-        v = [(fs - side * 0.9, q0, zfloor + 2.3), (fs - side * 0.9, q1, zfloor + 2.3), (fs - side * 0.9, q1, zfloor + 2.05),
-             (fs - side * 0.9, q0, zfloor + 2.05)]
-        quad(b, F, v, "awn_white", (-side, 0, 0), None, cols[i % 2])
-    # upper floor windows (front, and back towards the hillside)
-    for f in range(ups):
-        z0 = zfloor + 3.4 + 3.0 * f + 0.8
-        for t in (0.28, 0.72):
-            c = a0 + L * t
-            for plane, nn, glass in ((fs, nrm, "glassLit" if (k + f) % 3 == 0 else "glass"), (sb + side * 0.02, (side, 0, 0), "glass")):
-                quad(b, F, [(plane, c - 0.55, z0 - 0.08), (plane, c + 0.55, z0 - 0.08), (plane, c + 0.55, z0 + 1.68),
-                            (plane, c - 0.55, z0 + 1.68)], "trim", nn, zr, (1.0, 1.0, 1.0))
-                quad(b, F, [(plane - side * 0.01 * (1 if plane == fs else -1), c - 0.45, z0),
-                            (plane - side * 0.01 * (1 if plane == fs else -1), c + 0.45, z0),
-                            (plane - side * 0.01 * (1 if plane == fs else -1), c + 0.45, z0 + 1.6),
-                            (plane - side * 0.01 * (1 if plane == fs else -1), c - 0.45, z0 + 1.6)], glass, nn, zr, (1, 1, 1))
-    # wall lamp on alternate houses
-    if k % 2 == 0:
-        lx, ly = F.xy(fs - side * 0.45, a0 + 0.4)
-        sphere(b, (lx, ly, zfloor + 3.15), 0.18, 6, 4, "glassLit3", None, (1, 1, 1))
-        lbox(b, F, min(fs, fs - side * 0.45), max(fs, fs - side * 0.45), a0 + 0.37, a0 + 0.43, zfloor + 3.3,
-             zfloor + 3.36, "black", zr, (1, 1, 1))
+        v0, v1 = Y_A0 + (Y_A1 - Y_A0) * i / n, Y_A0 + (Y_A1 - Y_A0) * (i + 1) / n
+        c = (1.0, 0.96, 0.9)
+        b.face([top(KERB[0], v0, 0.21), top(KERB[1], v0, 0.21), top(KERB[1], v1, 0.21), top(KERB[0], v1, 0.21)], "stone_light", (0, 0, 1), zr, c)
+        for s, sg in ((KERB[0], -1), (KERB[1], 1)):
+            nn = F.dirw(sg, 0)
+            b.face([top(s, v0, -0.1), top(s, v1, -0.1), top(s, v1, 0.21), top(s, v0, 0.21)], "stone_light", nn, zr, mul(c, 0.75))
+    quad(b, F, [(KERB[0], Y_A0, YZ0), (KERB[1], Y_A0, YZ0), (KERB[1], Y_A0, YZ0 + 0.21), (KERB[0], Y_A0, YZ0 + 0.21)], "stone_light", (0, -1, 0),
+         zr, (0.8, 0.77, 0.72))
+    tiled(b, lambda s, v: top(s, v, 0.03), [(KERB[1], Y_A0 - 0.1), (HW, Y_A0 - 0.1), (HW, Y_A1), (KERB[1], Y_A1)], "cobble", 4.0, (0, 0, 1),
+          (0.8, 0.77, 0.75), off=(KERB[1], Y_A0))
+    for a in [Y_A0 + 1.2 + 3.0 * i for i in range(9)] + [Y_A0 + 31.2 + 6.0 * i for i in range(6)]:
+        x, y = F.xy((KERB[0] + KERB[1]) / 2, a)
+        ball_bollard(b, x, y, ywalk(a) + 0.2)
 
 
 def build_yuksek(C):
     b = B()
     F = Frame(YUK_O, YUK_U)
     zr = (0.0, 24.0)
-    L, rise, land = ycycle()
-    obs = obstacles()
-    # forecourt from Kemeraltı's sidewalk to the first step
-    fa = [kemeralti_back(-HW - 0.25), kemeralti_back(HW + 0.25)]
-    quad(b, F, [(-HW - 0.25, fa[0], YZ0 + 0.02), (HW + 0.25, fa[1], YZ0 + 0.02), (HW + 0.25, Y_A0, YZ0 + 0.02),
-                (-HW - 0.25, Y_A0, YZ0 + 0.02)], "stone_light", (0, 0, 1), zr, (0.9, 0.87, 0.82))
-    # flights and landings
-    for c in range(NCYC):
-        a = Y_A0 + c * L
-        z = YZ0 + c * NSTEP * rise
-        for k in range(NSTEP):
-            v0, v1 = a + k * TREAD, a + (k + 1) * TREAD
-            z0, z1 = z + k * rise, z + (k + 1) * rise
-            col = (0.84, 0.82, 0.8) if (k + c) % 2 else (0.78, 0.76, 0.74)
-            quad(b, F, [(-HW, v0, z0), (HW, v0, z0), (HW, v0, z1), (-HW, v0, z1)], "stone", (0, -1, 0), zr, mul(col, 0.85))
-            quad(b, F, [(-HW, v0, z1), (HW, v0, z1), (HW, v1, z1), (-HW, v1, z1)], "stone", (0, 0, 1), zr, col)
-        zl = z + NSTEP * rise
-        la0 = a + NSTEP * TREAD
-        quad(b, F, [(-HW, la0, zl), (HW, la0, zl), (HW, a + L, zl), (-HW, a + L, zl)], "stone", (0, 0, 1), zr, (0.86, 0.84, 0.8))
+    # forecourt: the corner between Kemeraltı's sidewalk, the first houses and the first step
+    kb = kemeralti_back
+    P = lambda s, v: F.p(s, v, YZ0 + 0.03)
+    for poly in ([(-HW, kb(-HW)), (HW, kb(HW)), (HW, Y_A0), (-HW, Y_A0)], [(-8.6, kb(-8.6)), (-HW, kb(-HW)), (-HW, Y_A0), (-8.6, Y_A0)],
+                 [(HW, kb(HW)), (9.4, kb(9.4)), (9.4, Y_A0 + 5.6), (HW, Y_A0 + 5.6)]):
+        tiled(b, P, poly, "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
+    street(b, F)
     # top landing: from the end of the last flight due north to Lüleci Hendek's sidewalk
     tx, ty = F.xy(0.0, Y_A1)
-    top = [(tx - HW - 0.25, ty), (tx + HW + 0.25, ty), (tx + HW + 0.25, Y_TOP_N), (tx - HW - 0.25, Y_TOP_N)]
-    # the last landing's end edge (slanted) to the top slab
-    e0, e1 = F.xy(-HW - 0.25, Y_A1), F.xy(HW + 0.25, Y_A1)
-    b.face([(e0[0], e0[1], YZ1), (e1[0], e1[1], YZ1), (top[1][0], top[1][1], YZ1), (top[0][0], top[0][1], YZ1)], "stone",
-           (0, 0, 1), zr, (0.86, 0.84, 0.8))
-    b.face([(p[0], p[1], YZ1) for p in top], "stone", (0, 0, 1), zr, (0.86, 0.84, 0.8))
-    for p, q in ((top[0], top[3]), (top[2], top[1])):        # side walls of the top slab down to the courtyard
-        nrm = (-1, 0, 0) if p is top[0] else (1, 0, 0)
-        b.face([(p[0], p[1], 2.3), (q[0], q[1], 2.3), (q[0], q[1], YZ1), (p[0], p[1], YZ1)], "stone", nrm, zr, (0.8, 0.77, 0.72))
-    for p, q, nrm in ((e0, top[0], (-1, 0, 0)), (top[1], e1, (1, 0, 0))):
-        b.face([(p[0], p[1], 2.3), (q[0], q[1], 2.3), (q[0], q[1], YZ1), (p[0], p[1], YZ1)], "stone", nrm, zr, (0.8, 0.77, 0.72))
+    top = [(tx - HW, ty), (tx + HW, ty), (tx + HW, Y_TOP_N), (tx - HW, Y_TOP_N)]
+    e0, e1 = F.xy(-HW, Y_A1), F.xy(HW, Y_A1)
+    T = lambda x, y: (x, y, YZ1)
+    tiled(b, T, [e0, e1, top[1], top[0]], "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
+    tiled(b, T, top, "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
+    for p, q, nn in ((top[0], top[3], (-1, 0)), (top[2], top[1], (1, 0)), (e0, top[0], (-1, 0)), (top[1], e1, (1, 0))):
+        G = Face(p, norm2((q[0] - p[0], q[1] - p[1])), nn)
+        masonry(b, G, *RUBBLE)(0, math.dist(p, q), 2.3, YZ1)
 
-    # shop houses / kerb walls per side and segment
-    houses = 0
+    L = lots(F)
+    done = 0
     for side in (-1, 1):
-        for c in range(NCYC):
-            a0, a1 = Y_A0 + c * L, Y_A0 + (c + 1) * L
-            zbase = YZ0 + c * NSTEP * rise - 0.6
-            zfloor = YZ0 + (c + 1) * NSTEP * rise
-            depth = 0.0
-            for d in (7.0, 6.0, 5.0, 4.2, 3.4, 2.6):
-                if not blocked(F, side * 3.3, side * (3.25 + d), a0 + 0.05, a1 - 0.05, obs):
-                    depth = d
-                    break
-            k = c * 2 + (0 if side < 0 else 1) + 3
-            if depth > 0:
-                ups = 2 + int(h01(c, side, 33) * 1.999)
-                shop_house(b, F, side, a0, a1, depth, min(zbase, 2.3), zfloor, ups, k, zr)
-                houses += 1
-                HOUSES.append((side, a0, a1, depth))
-                if c == 0:   # the first houses meet Kemeraltı's sidewalk: collision for their street ends
-                    C.prism([F.xy(side * 3.25, a0), F.xy(side * (3.25 + depth), a0), F.xy(side * (3.25 + depth), a0 + 1.0),
-                             F.xy(side * 3.25, a0 + 1.0)] if side > 0 else
-                            [F.xy(side * (3.25 + depth), a0), F.xy(side * 3.25, a0), F.xy(side * 3.25, a0 + 1.0),
-                             F.xy(side * (3.25 + depth), a0 + 1.0)], YZ0 - 0.5, zfloor + 3.0)
-            else:
-                # kerb wall with a planted coping where a tree or a hut stands close
-                sa, sb = side * HW, side * (HW + 0.3)
-                s_lo, s_hi = min(sa, sb), max(sa, sb)
-                za0 = YZ0 + c * NSTEP * rise
-                pts_v = [a0, a0 + NSTEP * TREAD, a1]
-                pts_z = [za0 + 0.6, zfloor + 0.6, zfloor + 0.6]
-                for (va, za), (vc, zc) in zip(zip(pts_v, pts_z), zip(pts_v[1:], pts_z[1:])):
-                    for s_, nn in ((sa, (-side, 0, 0)), (sb, (side, 0, 0))):
-                        zb_ = min(2.3, za0 - 0.8)
-                        quad(b, F, [(s_, va, zb_), (s_, vc, zb_), (s_, vc, zc), (s_, va, za)], "stone", nn, zr, (0.86, 0.82, 0.76))
-                    quad(b, F, [(s_lo, va, za), (s_hi, va, za), (s_hi, vc, zc), (s_lo, vc, zc)], "stone_light", (0, 0, 1), zr,
-                         (0.95, 0.92, 0.88))
-    print("YUKSEK houses", houses)
+        row = [h for h in L if h["side"] == side]
+        for i, h in enumerate(row):
+            if not h["depth"]:
+                terrace_wall(b, F, side, h["a0"], h["a1"])
+                continue
+            below = row[i - 1]["zt"] if i and row[i - 1]["depth"] else 0.0
+            above = row[i + 1]["zt"] if i + 1 < len(row) and row[i + 1]["depth"] else 0.0
+            first = not any(r["depth"] for r in row[:i])
+            shop_house(b, F, h, below, above, first)
+            if first:       # the end house meets Kemeraltı's sidewalk: collision for its street end
+                s0, s1 = sorted((side * HW, side * (HW + h["depth"])))
+                C.prism([F.xy(s0, h["a0"]), F.xy(s1, h["a0"]), F.xy(s1, h["a0"] + 1.0), F.xy(s0, h["a0"] + 1.0)], YZ0 - 0.5, YZ0 + 4.0)
+            done += 1
+    print("YUKSEK houses", done, "of", len(L), [(h["side"], h["c"]) for h in L if not h["depth"]])
+
+    # street lamps on cables between the houses (ref 01)
+    for a, z in ((17.0, 8.6), (33.0, 13.4), (49.0, 18.0)):
+        p, q = F.p(-HW, a, z), F.p(HW, a + 0.4, z + 0.3)
+        m = F.p(0.2, a + 0.2, z - 0.35)
+        for s, t in ((p, m), (m, q)):
+            up = lambda r, d: (r[0], r[1], r[2] + d)
+            for nn in ((F.u[0], F.u[1], 0.0), (-F.u[0], -F.u[1], 0.0)):
+                b.face([up(s, 0), up(t, 0), up(t, 0.035), up(s, 0.035)], "wire", nn, None, (1, 1, 1))
+        b.g.cyl(m[0], m[1], m[2] - 0.28, m[2], 0.42, 8, "metal", r1=0.08, smooth_=False)
+        b.g.cyl(m[0], m[1], m[2] - 0.36, m[2] - 0.28, 0.2, 8, "glassLit3", smooth_=False)
 
     # bollards: along Kemeraltı's sidewalk back and across the top at Lüleci Hendek; collision bars behind them
-    for k in range(6):
-        s = -HW + 0.25 + (2 * HW - 0.5) * k / 5
-        x, y = F.xy(s, kemeralti_back(s) + 0.45)
-        bollard(b, x, y, YZ0)
-    C.prism([F.xy(-HW - 0.3, kemeralti_back(-HW - 0.3) + 0.3), F.xy(HW + 0.3, kemeralti_back(HW + 0.3) + 0.3),
-             F.xy(HW + 0.3, kemeralti_back(HW + 0.3) + 0.6), F.xy(-HW - 0.3, kemeralti_back(-HW - 0.3) + 0.6)], YZ0 - 0.4, YZ0 + 1.0)
-    for k in range(6):
-        x = tx - HW + (2 * HW) * k / 5
-        bollard(b, x, Y_TOP_N - 0.45, YZ1)
+    for k in range(5):
+        s = -HW + 0.35 + (2 * HW - 0.7) * k / 4
+        ball_bollard(b, *F.xy(s, kb(s) + 0.45), YZ0)
+    C.prism([F.xy(-HW - 0.3, kb(-HW - 0.3) + 0.3), F.xy(HW + 0.3, kb(HW + 0.3) + 0.3),
+             F.xy(HW + 0.3, kb(HW + 0.3) + 0.6), F.xy(-HW - 0.3, kb(-HW - 0.3) + 0.6)], YZ0 - 0.4, YZ0 + 1.0)
+    for k in range(5):
+        ball_bollard(b, tx - HW + 0.35 + (2 * HW - 0.7) * k / 4, Y_TOP_N - 0.45, YZ1)
     C.prism([(tx - HW - 0.4, Y_TOP_N - 0.6), (tx + HW + 0.4, Y_TOP_N - 0.6), (tx + HW + 0.4, Y_TOP_N - 0.3),
              (tx - HW - 0.4, Y_TOP_N - 0.3)], YZ1 - 0.4, YZ1 + 1.0)
     # street plates at both ends (on posts)
-    for (s, a, z, flip) in ((-HW - 0.15, kemeralti_back(-HW) + 1.2, YZ0, False), (HW + 0.15, Y_A1 + 2.0, YZ1, True)):
+    for flip in (False, True):
         if flip:
-            x, y = tx + HW + 0.15, Y_TOP_N - 1.2
+            x, y, z = tx + HW - 0.2, Y_TOP_N - 1.2, YZ1
         else:
-            x, y = F.xy(s, a)
+            (x, y), z = F.xy(-HW + 0.1, kb(-HW) + 0.55), YZ0
         b.g.cyl(x, y, z, z + 2.7, 0.05, 6, "metal", smooth_=False)
         dw = 1.6
         hs = dw * 38 / 248
         if flip:   # faces north (towards Lüleci Hendek)
             q0, q1 = (x + dw / 2, y + 0.06, z + 2.2), (x - dw / 2, y + 0.06, z + 2.2)
         else:      # faces down the axis towards Kemeraltı
-            p0, p1 = F.xy(s - dw / 2, a - 0.06), F.xy(s + dw / 2, a - 0.06)
-            q0, q1 = (p0[0], p0[1], z + 2.2), (p1[0], p1[1], z + 2.2)
+            o = F.dirw(dw / 2, 0)
+            d = F.dirw(0, -0.06)
+            q0, q1 = (x - o[0] + d[0], y - o[1] + d[1], z + 2.2), (x + o[0] + d[0], y + o[1] + d[1], z + 2.2)
         b.quad_lm([q0, q1, (q1[0], q1[1], q1[2] + hs), (q0[0], q0[1], q0[2] + hs)], GA.sign_uv("yuksek_plate"), two_sided=True)
     return [("lmx_yuksek_kaldirim", b.g)]
 
 
 def court_wall_clear():
     """city_courtyards closes every street edge of the block with a 2 m garden wall (stone + hedge, one-sided, facing
-    the street). Across the two stair feet and Yüksek Kaldırım's top it stands in the way: these polygons mark the
-    wall faces that have to go (patch face_clear, vertical only)."""
-    Fk = Frame(KAM_O, KAM_U)
+    the street). Across the street's foot and top it stands in the way: these polygons mark the wall faces that have to
+    go (patch face_clear, vertical only)."""
     Fy = Frame(YUK_O, YUK_U)
     tx, ty = Fy.xy(0.0, Y_A1)
     r = lambda pts: [[round(x, 2), round(y, 2)] for x, y in pts]
-    return [r([Fk.xy(-9.3, -1.6), Fk.xy(9.3, -1.6), Fk.xy(9.3, 1.6), Fk.xy(-9.3, 1.6)]),
-            r([Fy.xy(-3.6, kemeralti_back(-3.6) - 1.5), Fy.xy(3.6, kemeralti_back(3.6) - 1.5),
-               Fy.xy(3.6, kemeralti_back(3.6) + 1.5), Fy.xy(-3.6, kemeralti_back(-3.6) + 1.5)]),
+    kb = kemeralti_back
+    return [r([Fy.xy(-5.0, kb(-5.0) - 1.5), Fy.xy(9.4, kb(9.4) - 1.5), Fy.xy(9.4, kb(9.4) + 1.5), Fy.xy(-5.0, kb(-5.0) + 1.5)]),
             r([(tx - 3.6, Y_TOP_N - 3.0), (tx + 3.6, Y_TOP_N - 3.0), (tx + 3.6, Y_TOP_N + 0.6), (tx - 3.6, Y_TOP_N + 0.6)])]

@@ -38,6 +38,8 @@ VIEWS = {
     "ref_square_street": ("ref", "galata_meydani/01_square.jpg",
                           "on foot up Büyük Hendek Cd. (cafés, awnings), the tower closing the street",
                           (-1097.8, -626.2, 18.9), (-1043.0, -667.0, 45.0), 60),
+    "game_kamondo": ("work", None, "same camera as the in-game shot kamondo", (-1088.0, -760.0, 5.0), (-1080.0, -735.0, 9.0), 64),
+    "work_kam_top": ("work", None, "Kamondo from above", (-1094.0, -765.0, 22.0), (-1079.5, -737.0, 5.0), 55),
     "work_terrace": ("work", None, "the south viewing terrace from the ring sidewalk", None, None, 66),
     "work_yfoot": ("work", None, "Yüksek Kaldırım foot from above", (-983.0, -802.0, 16.0), (-998.0, -768.0, 4.0), 55),
     "work_terrace_top": ("work", None, "terrace from above", (-1030.0, -680.0, 34.0), (-1048.0, -702.0, 19.0), 55),
@@ -88,6 +90,17 @@ def setup():
         bm.to_mesh(o.data)
         bm.free()
         print("COURT WALL faces removed", len(dead))
+    # ... and of its dress_clear (loose placements only)
+    with open(os.path.join(HERE, "patch.json"), encoding="utf-8") as f:
+        dress = json.load(f).get("dress_clear", [])
+    n = 0
+    for o in bpy.data.collections["DRESSING"].objects:
+        src = o.data.name if o.data else (o.instance_collection.name if o.instance_collection else o.name)
+        if o.get("b") is None and any(any(src.startswith(k) or o.name.startswith(k) for k in e["kinds"]) and
+                                      point_in_poly((o.matrix_world.translation.x, o.matrix_world.translation.y), e["poly"]) for e in dress):
+            o.hide_render = True
+            n += 1
+    print("DRESS cleared", n)
     img = atlas_preview()
     for m in bpy.data.materials:
         if m.name.startswith("M_lm") and m.node_tree:

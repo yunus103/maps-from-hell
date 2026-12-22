@@ -113,11 +113,15 @@ try {
     const near = String(s.car) === last; // same place as the shot before: nothing left to stream
     last = String(s.car);
     const h = Array.isArray(s.heading) ? Math.atan2(s.heading[0] - s.car[0], s.heading[1] - s.car[1]) : s.heading;
+    if (!near) { // the tiles around a far spot stream in first: a car placed on nothing falls to the sea bed
+      await js(`__setFree(false); window.__s6.teleport(${s.car[0]}, ${s.car[1]})`);
+      await sleep(1500);
+    }
     const at = await js(`(() => { const m = window.__mfh, c = ${JSON.stringify(s.car)};
       __setFree(false); window.__s6.teleport(c[0], c[1]);
       ${h == null ? '' : `m.car.place(c[0], c[1], ${h}); m.car.syncVisual(1);`}
       const p = m.car.model.group.position; return [p.x, p.y, p.z]; })()`);
-    await sleep(s.wait ?? (near ? 900 : 2200));
+    await sleep(s.wait ?? (near ? 900 : 1500));
     if (s.cutscene) {
       await js(`window.__s6.cutscene('spot', ${JSON.stringify(s.cutscene)})`);
       await sleep(s.wait ?? 3500);

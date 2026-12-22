@@ -1,12 +1,15 @@
-# Galata Kulesi Meydanı for build_galata.py: the square's paving rings, the bronze info board and two floodlight
-# masts (ref 04), and the viewing terrace that replaces four kit houses on the ring's south side (bld_clear): a deck
+# Galata Kulesi Meydanı for build_galata.py: the square's paving rings, plane trees on the north and east side, the red
+# büfe, the visitors' queue barrier, café tables on the ring's outer sidewalk, the vine garland over Büyük Hendek
+# (refs 01, 02, 07), the bronze info board and two floodlight masts, and the viewing terrace that replaces four kit houses on the ring's south side (bld_clear): a deck
 # level with the square behind a planted parapet the car cannot cross, a café kiosk and a souvenir kiosk with readable
 # signs, café tables under parasols, a balustrade over Karaköy and the high rubble retaining wall under it (refs 01 /
 # 03: the tower stands above a tall stone wall when seen from below).
 import math
 
 import gl_atlas as GA
-from gl_geo import B, box3, closed_prism, h01, mul, norm2, open_prism
+from gl_geo import B, box3, closed_prism, h01, mul, norm2, open_prism, sphere
+from gl_houses import AWN, awning as street_awning, lm_quad
+from gl_kit import Face, leaf, stamp
 
 CX, CY = -1043.0, -667.0
 ZS = 21.15                  # the square and the ring's sidewalks
@@ -90,7 +93,7 @@ def info_board(b, C):
 
 def floodlights(b, C):
     zr = (ZS, ZS + 7.0)
-    for az in (330.0, 30.0):
+    for az in (330.0, 46.0):
         x, y, _ = P(az, 10.2)
         b.g.cyl(x, y, ZS, ZS + 0.35, 0.22, 8, "concrete", smooth_=False)
         b.g.cyl(x, y, ZS + 0.35, ZS + 6.6, 0.09, 8, "metal", r1=0.06)
@@ -102,6 +105,132 @@ def floodlights(b, C):
                 (hx + d[0] * 0.3 + d[1] * 0.17, hy + d[1] * 0.3 - d[0] * 0.17, ZS + 6.44),
                 (hx + d[0] * 0.3 - d[1] * 0.17, hy + d[1] * 0.3 + d[0] * 0.17, ZS + 6.44)], "glassLit", (0, 0, -1), zr, (1, 1, 1))
         C.box((x, y), (1.0, 0.0), 0.24, 0.24, ZS - 0.2, ZS + 4.0)
+
+
+# The crowd stands south of the tower (azimuth 110-250) and Büyük Hendek looks in from 308: trees keep to the north and
+# east side, everything else to the west.
+TREES = ((3.0, 11.7, 1.5), (27.0, 11.9, 1.62), (61.0, 11.8, 1.55), (89.0, 11.8, 1.45))
+
+
+def plane_trees(b, C):
+    zr = (ZS - 0.5, ZS + 1.0)
+    for i, (az, r, sc) in enumerate(TREES):
+        x, y, _ = P(az, r)
+        ring = lambda rr, z: [(x + rr * math.cos(math.pi * k / 4 + 0.39), y + rr * math.sin(math.pi * k / 4 + 0.39), z) for k in range(8)]
+        open_prism(b, ring(1.15, ZS), ring(1.15, ZS + 0.4), "stone_light", zr, (0.92, 0.88, 0.82), top=True)
+        b.face(ring(0.92, ZS + 0.42), "wood_dark", (0, 0, 1), zr, (0.8, 0.75, 0.7))
+        stamp(b, "K_tree", (x, y, ZS + 0.42), 1.3 * i, (sc, sc, sc * 1.05), (0.98, 1.0, 0.92), skip=(2,))
+        C.box((x, y), (1.0, 0.0), 1.0, 1.0, ZS - 0.2, ZS + 2.5)
+
+
+def bufe(b, C):
+    """The red kiosk: counter window with a striped awning towards the ring road, its name on the fascia all round."""
+    az, r = 292.0, 11.7
+    x, y, _ = P(az, r)
+    a = math.radians(az - 38.0)                     # turned a little to the south: seen from the ring and the hero street
+    n = (math.sin(a), math.cos(a))
+    u = (-n[1], n[0])
+    w, d, h = 2.7, 2.0, 2.5
+    o = (x - u[0] * w / 2 + n[0] * d / 2, y - u[1] * w / 2 + n[1] * d / 2)
+    red, zr = (0.95, 0.85, 0.85), (ZS - 1, ZS + 4)
+    c1 = (o[0] + u[0] * w, o[1] + u[1] * w)
+    c2 = (c1[0] - n[0] * d, c1[1] - n[1] * d)
+    c3 = (o[0] - n[0] * d, o[1] - n[1] * d)
+    faces = ((Face(o, u, n), w), (Face(c1, (-n[0], -n[1]), u), d), (Face(c2, (-u[0], -u[1]), (-n[0], -n[1])), w),
+             (Face(c3, n, (-u[0], -u[1])), d))
+    z1 = ZS + h
+    for i, (F, L) in enumerate(faces):
+        F.quad(b, 0, L, ZS, z1, 0.0, "red", zr, red)
+        F.box(b, -0.03, L + 0.03, ZS, ZS + 0.18, 0.0, 0.04, "metal", zr, (1, 1, 1), ends=False)
+        F.box(b, -0.2, L + 0.2, z1, z1 + 0.62, 0.0, 0.2, "red", zr, red, top=False, ends=False)
+        hs = 0.5
+        ws = min(L, hs * 122 / 38)
+        lm_quad(b, F, L / 2 - ws / 2, L / 2 + ws / 2, z1 + 0.06, z1 + 0.06 + hs, 0.23, GA.uv("bufe"))
+        if i in (0, 1):
+            F.quad(b, 0.22, L - 0.22, ZS + 0.98, z1 - 0.28, 0.02, "trim", zr, (1, 1, 1))
+            lm_quad(b, F, 0.3, L - 0.3, ZS + 1.05, z1 - 0.35, 0.05, GA.uv("disp2"))
+            F.box(b, 0.15, L - 0.15, ZS + 0.88, ZS + 0.97, 0.0, 0.34, "trim", zr, (1, 1, 1))
+            street_awning(b, F, 0.1, L - 0.1, z1 - 0.06, 0.95, AWN[0], 0.42)
+    F = faces[0][0]
+    b.face([F.p(-0.2, 0.2, z1 + 0.62), F.p(w + 0.2, 0.2, z1 + 0.62), F.p(w + 0.2, -d - 0.2, z1 + 0.62), F.p(-0.2, -d - 0.2, z1 + 0.62)], "metal_light",
+           (0, 0, 1), zr, (1, 1, 1))
+    C.box((x, y), u, w / 2, d / 2, ZS - 0.2, ZS + h)
+
+
+def queue(b, C):
+    """The visitors' line west of the door: brass posts with a red rope along the plinth, outside the crowd sector."""
+    r, pts = 9.75, []
+    for i in range(6):
+        x, y, _ = P(252.0 + 8.4 * i, r)
+        pts.append((x, y))
+        b.g.cyl(x, y, ZS + 0.03, ZS + 0.09, 0.19, 8, "metal", smooth_=False)
+        b.g.cyl(x, y, ZS + 0.09, ZS + 0.98, 0.035, 6, "yellow", caps=False, smooth_=True)
+        sphere(b, (x, y, ZS + 1.02), 0.075, 5, 3, "yellow", None, (0.9, 0.8, 0.6))
+    for p, q in zip(pts, pts[1:]):
+        zs = (0.92, 0.72, 0.66, 0.72, 0.92)
+        for i in range(4):
+            a, c = lerp2(p, q, i / 4), lerp2(p, q, (i + 1) / 4)
+            za, zc = ZS + zs[i], ZS + zs[i + 1]
+            nn = (c[1] - a[1], a[0] - c[0], 0.0)
+            for sg in (1, -1):
+                b.face([(a[0], a[1], za - 0.05), (c[0], c[1], zc - 0.05), (c[0], c[1], zc + 0.05), (a[0], a[1], za + 0.05)], "red",
+                       tuple(sg * v for v in nn), None, (0.85, 0.6, 0.6))
+
+
+def cafes(b, C):
+    """Tables under parasols on the ring's outer sidewalk, either side of Büyük Hendek's mouth."""
+    for i, (az, kind) in enumerate(((260.5, "red"), (267.5, "green"), (274.5, "red"), (320.5, "green"), (328.0, "red"), (335.0, "green"))):
+        x, y, _ = P(az, 28.55)
+        stamp(b, f"K_parasol_{kind}", (x, y, ZS), 0.4 * i, 0.9, skip=(2,))
+        b.g.cyl(x, y, ZS + 0.7, ZS + 0.75, 0.42, 8, "white", smooth_=False)
+        for t in (-1, 1):
+            qx, qy, _ = P(az + 1.75 * t, 28.55 + 0.12 * t)
+            u = norm2((x - qx, y - qy))
+            v = (-u[1], u[0])
+            zr = (ZS, ZS + 1.2)
+            box3(b, (qx, qy), u, 0.2, 0.2, ZS + 0.4, ZS + 0.46, "wood_light", zr, (1, 1, 1))
+            box3(b, (qx - u[0] * 0.19, qy - u[1] * 0.19), v, 0.2, 0.025, ZS + 0.46, ZS + 0.92, "wood_light", zr, (0.95, 0.9, 0.85))
+            for lu, lv in ((-0.16, -0.16), (0.16, 0.16), (-0.16, 0.16), (0.16, -0.16)):
+                c = (qx + u[0] * lu + v[0] * lv, qy + u[1] * lu + v[1] * lv)
+                b.face([(c[0] - v[0] * 0.02, c[1] - v[1] * 0.02, ZS), (c[0] + v[0] * 0.02, c[1] + v[1] * 0.02, ZS),
+                        (c[0] + v[0] * 0.02, c[1] + v[1] * 0.02, ZS + 0.4), (c[0] - v[0] * 0.02, c[1] - v[1] * 0.02, ZS + 0.4)], "wood_mid",
+                       (u[0] * lu, u[1] * lu, 0.0), zr, (1, 1, 1))
+        C.box((x, y), (1.0, 0.0), 0.35, 0.35, ZS - 0.2, ZS + 1.2)
+
+
+HERO = (-1102.86, -620.85)         # Büyük Hendek's middle, 76 m before the tower
+
+
+def garland(b):
+    """The vine that grows across Büyük Hendek on a cable between the last houses (refs 01, 07)."""
+    d = norm2((CX - HERO[0], CY - HERO[1]))
+    n = (d[1], -d[0])
+    at = lambda a, s_, z: (HERO[0] + d[0] * a + n[0] * s_, HERO[1] + d[1] * a + n[1] * s_, z)
+    for a, s0, s1, z0, sag, cnt in ((40.6, -3.0, 11.4, 29.2, 1.5, 20), (41.6, -3.0, 11.4, 28.3, 1.0, 15)):
+        z = lambda t: z0 - sag * 4 * t * (1 - t)
+        for i in range(8):
+            t0, t1 = i / 8, (i + 1) / 8
+            p, q = at(a, s0 + (s1 - s0) * t0, z(t0)), at(a, s0 + (s1 - s0) * t1, z(t1))
+            for sg in (1, -1):
+                b.face([p, q, (q[0], q[1], q[2] + 0.07), (p[0], p[1], p[2] + 0.07)], "wood_dark", (d[0] * sg, d[1] * sg, 0.0), None, (0.8, 0.8, 0.8))
+        for i in range(cnt):
+            t = (i + 0.5) / cnt
+            end = abs(2 * t - 1)                    # fuller at the walls, where the plants climb up
+            w = 1.25 + 0.5 * h01(i, cnt, 1)
+            h = (1.3 + 1.1 * h01(i, cnt, 2)) * (1.0 + 0.9 * max(0.0, end - 0.6) / 0.4)
+            s_, zt = s0 + (s1 - s0) * t, z(t) + 0.45
+            yaw = 0.5 * (h01(i, cnt, 3) - 0.5)
+            off = 0.5 * (h01(i, cnt, 4) - 0.5)
+            pt = lambda e, zz: at(a + off + e * w / 2 * math.sin(yaw), s_ + e * w / 2 * math.cos(yaw), zz)
+            leaf(b, [pt(-1, zt - h), pt(1, zt - h), pt(1, zt), pt(-1, zt)], "ivy" if i % 3 else "bush", 0.92 + 0.2 * h01(i, cnt, 5))
+    for s_ in (-2.75, 10.9):                        # the climbers on the walls
+        for k in range(4):
+            zt = 30.4 - 1.9 * k
+            leaf(b, [at(40.2 + 0.5 * (k % 2), s_ - 0.9, zt - 2.3), at(41.4, s_ + 0.9, zt - 2.3), at(41.4, s_ + 0.9, zt), at(40.2 + 0.5 * (k % 2), s_ - 0.9, zt)], "ivy", 0.95)
+
+
+# crates of vegetables and flower buckets that the street dressing scattered on the square's kerb
+CLUTTER = dict(poly=poly_circle(CX, CY, 18.2), kinds=["K_crate", "K_bucket_flowers"])
 
 
 # ---------------------------------------------------------------- the south terrace
@@ -460,6 +589,11 @@ def build(C):
     paving(sq)
     info_board(sq, C)
     floodlights(sq, C)
+    plane_trees(sq, C)
+    bufe(sq, C)
+    queue(sq, C)
+    cafes(sq, C)
+    garland(sq)
     te = B()
     terrace(te, C)
     return [("lmx_galata_meydani", sq.g), ("lmx_galata_meydani_teras", te.g)]
