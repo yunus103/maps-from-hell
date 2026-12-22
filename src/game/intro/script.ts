@@ -23,7 +23,7 @@ export const INTRO: IntroBeat[] = [
       'Ben YOLDAŞ, navigasyonun. Sen de kuryesin: paket de taşırsın, yolcu da.',
       "I'm YOLDAŞ, your navigation app. You're the courier: you carry packages and passengers.",
     ),
-    captions: [t('YOLDAŞ yolu söyler · Sen sürersin', 'YOLDAŞ calls the way · You drive')],
+    captions: [t('YOLDAŞ yolu söyler · Sen sürersin', 'YOLDAŞ navigates · You drive')],
   },
   {
     id: 'board',
@@ -32,7 +32,7 @@ export const INTRO: IntroBeat[] = [
       'Mesai on dakika. Siparişi seç, götür. Geç kalırsan bahşiş erir, çok geç kalırsan sipariş iptal.',
       "A shift is ten minutes. Pick an order, deliver it. Run late and the tip melts; run very late and the order's cancelled.",
     ),
-    captions: [t('Mesai 10 dakika', '10-minute shift'), t('Geç → bahşiş erir · Çok geç → iptal', 'Late → tip melts · Very late → cancelled')],
+    captions: [t('Mesai 10 dakika: 09:00 → 19:00', '10-minute shift: 09:00 → 19:00'), t('Geç → bahşiş erir · Çok geç → iptal', 'Late → tip melts · Very late → cancelled')],
   },
   {
     id: 'fired',
@@ -41,7 +41,7 @@ export const INTRO: IntroBeat[] = [
       'Puanın üçün altına inerse ya da arabayı hurdaya çevirirsen mesai biter.',
       'If your rating drops below three, or you wreck the car, the shift is over.',
     ),
-    captions: [t('★ 3’ün altı → kovuldun', 'Below ★ 3 → fired'), t('Araba hurda → mesai biter', 'Car wrecked → shift over')],
+    captions: [t('★ 3’ün altı → hesap askıda', 'Below ★ 3 → suspended'), t('Araba hurda → mesai biter', 'Car wrecked → shift over')],
   },
   {
     id: 'trust',

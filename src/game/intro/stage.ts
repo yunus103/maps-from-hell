@@ -16,16 +16,18 @@ export const BEAT_SECONDS: Record<IntroBeatId, number> = {
 // ---------- streets ----------
 
 // Ordinary back streets of the start district as node lists (city.json), none of them on a landmark or a square.
-// The fake streets are the FTUE layout's (seed 0): 42–55 ends in road bollards, 22–36 is the one the car drives past.
+// The fake streets are the FTUE layout's (seed 0): 42–55 ends in road bollards, 22–36 and 46–48 are the other two it hits.
 export const ROUTES = {
   hello: [61, 59, 60],
   board: [43, 56, 57],
   fired: [57, 44, 43],
   trust: [50, 49, 48, 47, 42, 43],
+  wreck: [37, 36, 22],
   lie: [57, 56, 55, 42],
-  dodge: [46, 36, 37],
+  dodge: [57, 56, 55, 48],
   tells: [39, 44, 43, 42],
   mood: [56, 43, 41, 38],
+  spite: [50, 49, 48, 46],
 } satisfies Record<string, NodeId[]>;
 
 const STEP = 1; // m between path points
@@ -199,12 +201,15 @@ export function introNav(): NavView {
   return { icon: 'none', distance: null, distanceText: null, glitch: false, target: 'dropoff', mood: 0, dest: null, car: { x: 0, z: 0, heading: 0 } };
 }
 
-const SLIP = { fares: 640, tips: 210, discoveries: 2, discoveryBonus: 40, repairBill: 90 };
+const SLIPS = {
+  time: { fares: 640, tips: 210, discoveries: 2, discoveryBonus: 40, repairBill: 90, deliveries: 8, bestMultiplier: 2.5, trusted: 21, liesDodged: 5, liesFollowed: 2 },
+  towed: { fares: 130, tips: 50, discoveries: 0, discoveryBonus: 0, repairBill: 90, deliveries: 2, bestMultiplier: 1.5, trusted: 6, liesDodged: 1, liesFollowed: 1 },
+};
 export function introSummary(reason: 'time' | 'towed'): ShiftSummary {
-  const total = SLIP.fares + SLIP.tips + SLIP.discoveryBonus - SLIP.repairBill;
+  const slip = SLIPS[reason];
+  const total = slip.fares + slip.tips + slip.discoveryBonus - slip.repairBill;
   return {
-    ...SLIP, reason, deliveries: 8, cancelled: 1, adIncome: 0, total, wallet: total, best: total + 260,
-    bestMultiplier: 2.5, trusted: 21, liesDodged: 5, liesFollowed: 2, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
+    ...slip, reason, cancelled: 1, adIncome: 0, total, wallet: total, best: 1060, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
     pedsHit: 0, unranked: false, bestDrift: 0, unfinished: null, rating: 4.4,
   };
 }
