@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from touch_lib import ROOT, City, Glb  # noqa: E402
 
-PASSES = ['coplanar', 'stairs', 'signs', 'thin']  # thin last: it marks what the others made
+PASSES = ['coplanar', 'stairs', 'signs', 'walls', 'thin']  # thin last: it marks what the others made
 KIT_BASE = '5b9560f:public/map/kit.glb'
 
 
@@ -45,9 +45,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--source', type=Path, default=ROOT / 'public/map/besiktas')
     ap.add_argument('--dest', type=Path)
-    ap.add_argument('--only')
+    ap.add_argument('--only', help='some passes, for trying one out: the result lacks what the others add, so --dest is needed')
     ap.add_argument('--kit', action='store_true')
     o = ap.parse_args()
+    if o.only and not (o.dest or o.kit):
+        ap.error('--only needs --dest')
     names = o.only.split(',') if o.only else PASSES
     modules = [importlib.import_module('touch_' + name) for name in names]
     if o.kit:
