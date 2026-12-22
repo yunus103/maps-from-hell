@@ -596,7 +596,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   }
   const visible = (e: Entry) => {
     if (!e.chunk.shown[e.cat] || !e.tile.live) return false;
-    // Loose things with a far version (trees, lamps): it takes over where the props end.
+    // Loose things with a far version: it takes over where the props end, trees and lamps up to the fog.
     if (e.b < 0) return e.tier !== TIER.mid || !e.chunk.shown[Cat.Prop];
     const B = buildings[e.b];
     if (e.standIn && !B.tile?.live) return true;
@@ -675,7 +675,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
         insert(tile, batch, batch.kit(part.geo), part.geo, matrix, painted ? undefined : inst.tint, cat, b, t, r === 'standIn', painted ? inst.c : undefined);
       };
       for (const part of parts) put(part, far ? TIER.near : tier, far && b < 0 ? Cat.Prop : cat);
-      if (far) for (const part of far) put(part, TIER.mid, Cat.Building);
+      if (far) for (const part of far) put(part, TIER.mid, b >= 0 || /^P_(prop_(tree|lamp)|win)/.test(name) ? Cat.Building : Cat.Detail);
       n += parts.length + (far?.length ?? 0);
       if (n >= SLICE) {
         yield n;
@@ -789,7 +789,8 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       c.shown[cat] = want;
       // Changes in (padded) view fade; turning out of it is unseen, so instant.
       for (const e of c.members[cat]) apply(e, look);
-      if (cat === Cat.Prop) for (const e of c.members[Cat.Building]) if (e.b < 0 && e.tier === TIER.mid) apply(e, look);
+      if (cat !== Cat.Prop) continue;
+      for (const list of [c.members[Cat.Building], c.members[Cat.Detail]]) for (const e of list) if (e.b < 0 && e.tier === TIER.mid) apply(e, look);
     }
     if (any) shown.add(c);
     else shown.delete(c);

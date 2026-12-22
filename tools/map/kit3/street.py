@@ -2,12 +2,14 @@
 props. Each stands in for the K_ modules listed in REPLACES, with the same origin and inside the same footprint, so the
 placer only swaps names. Wall pieces: y 0 = wall plane, street = -y. None of them uses the wall paint."""
 from contextlib import contextmanager
+from functools import lru_cache
 import math
 
 import numpy as np
+from PIL import Image
 
 from core import G, add, mix, norm
-from lib import module
+from lib import HERE, module
 import props
 from props import TAU, at, blob, card, disc, torus
 
@@ -135,26 +137,328 @@ def overlap(a, b, n):
     return True
 
 
+# ---- far versions ------------------------------------------------------------------------------------------------------
+# What is fixed to a building or stands at its door switches with it past 60 m: a handful of triangles with the near
+# piece's bounds, each painted the mean colour of what the near piece shows in that place.
+@lru_cache(None)
+def atlas():
+    a = np.array(Image.open(HERE.parents[2] / 'public/map/pilot/atlas.webp').convert('RGBA'), np.float32) / 255
+    a[..., :3] = np.where(a[..., :3] <= .04045, a[..., :3] / 12.92, ((a[..., :3] + .055) / 1.055) ** 2.4)
+    return a
+
+
+BARY = np.array([(i + 1 / 3, j + 1 / 3, 4 - i - j - 2 / 3) for i in range(4) for j in range(4 - i)]) / 4
+
+
+def painted(g, faces):
+    """Per triangle: its colour with the texture, and the share of it that the leaf cut-out leaves."""
+    a = atlas()
+    size = a.shape[0]
+    uv = BARY @ np.array(g.uv)[faces]
+    t = a[np.clip(((1 - uv[..., 1]) * size).astype(int), 0, size - 1), np.clip((uv[..., 0] * size).astype(int), 0, size - 1)]
+    col = BARY @ np.array(g.c)[faces]
+    leaf = np.array([m == 'leaf' for m in g.m])[:, None]
+    w = np.where(leaf, t[..., 3] > .5, True).astype(float)
+    return (col * t[..., :3] * w[..., None]).sum(1) / np.maximum(w.sum(1), 1)[:, None], w.mean(1)
+
+
+class Far:
+    def __init__(self, g, near):
+        self.g = g
+        faces = np.array(near.t)
+        v = np.array(near.v)[faces]
+        n = np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0])
+        col, cover = painted(near, faces)
+        leaf = np.array([m == 'leaf' for m in near.m])
+        seen = np.where(leaf, np.abs(n[:, 1]), np.maximum(-n[:, 1], 0)) + .35 * np.maximum(n[:, 2], 0)
+        self.at, self.col, self.w = v.mean(1), col, seen * cover + 1e-9
+
+    def face(self, pts, cell='plain', uv=None, nrm=None, mat=None):
+        lo, hi = np.min(pts, 0) - .04, np.max(pts, 0) + .04
+        inside = ((self.at >= lo) & (self.at <= hi))[:, [0, 2]].all(1)
+        w = self.w * inside if inside.any() else self.w
+        mean = (self.col * w[:, None]).sum(0) / w.sum()
+        g, i = self.g, len(self.g.c)
+        g.face(pts, cell, (1, 1, 1), uv=uv, nrm=nrm, mat=mat)
+        new = [t for t in g.t if t[0] >= i]
+        tex = painted(g, np.array(g.t))[0][-len(new):].mean(0)
+        col = tuple(float(c) for c in np.minimum(mean / np.maximum(tex, .02), 1.6))
+        g.c[i:] = [col] * (len(g.c) - i)
+
+    def box(self, x0, x1, y0, y1, z0, z1, skip='d', front=None, top=None, uv=None):
+        F = dict(f=([(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)], (0, -1, 0)),
+                 b=([(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)], (0, 1, 0)),
+                 l=([(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)], (-1, 0, 0)),
+                 r=([(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)], (1, 0, 0)),
+                 t=([(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], (0, 0, 1)),
+                 d=([(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)], (0, 0, -1)))
+        for key, (pts, n) in F.items():
+            if key in skip:
+                continue
+            cell = front if key == 'f' and front else top if key == 't' and top else 'plain'
+            self.face(pts, cell, uv if cell != 'plain' else None, n)
+
+    def quad(self, pts):
+        """One face seen from both sides."""
+        self.face(pts, nrm=None, mat='leaf')
+
+    def wall(self, x0, x1, y, z0, z1):
+        self.quad([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)])
+
+    def side(self, x, y0, y1, z0, z1):
+        self.quad([(x, y0, z0), (x, y1, z0), (x, y1, z1), (x, y0, z1)])
+
+    def leaves(self, x, y, z, w, h, cross=False):
+        """A leaf card (or two crossed) of width w and height h standing on (x, y, z)."""
+        uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
+        self.face([(x - w / 2, y, z), (x + w / 2, y, z), (x + w / 2, y, z + h), (x - w / 2, y, z + h)], 'leaf0', uv, (0, -1, .01))
+        if cross:
+            self.face([(x, y - w / 2, z), (x, y + w / 2, z), (x, y + w / 2, z + h), (x, y - w / 2, z + h)], 'leaf0', uv, (1, 0, .01))
+
+
+def _far_ac(hose):
+    def low(f):
+        f.box(-.42, .42, -.4, -.09, 0, .7, skip='bd', front='ac', uv=[(.03, .07), (.97, .07), (.97, .93), (.03, .93)])
+        x0, x1 = sorted((hose * .42, hose * .62))
+        f.wall(x0, x1, -.04, -.55, .3)
+    return low
+
+
+def _far_laundry(clothes, rope, y, brackets=True):
+    """clothes: (x0, x1, top, bottom); rope: its points (x, z)."""
+    def low(f):
+        for x0, x1, top, bottom in clothes:
+            f.wall(x0, x1, y, bottom, top)
+        for (x0, z0), (x1, z1) in zip(rope, rope[1:]):
+            f.quad([(x0, y + .06, z0 - .017), (x1, y + .06, z1 - .017), (x1, y + .06, z1 + .017), (x0, y + .06, z0 + .017)])
+        for x in (0, 3) if brackets else ():
+            f.quad([(x - .02, -.68, .02), (x + .02, -.68, .02), (x + .02, 0, .02), (x - .02, 0, .02)])
+    return low
+
+
+def _far_dish(f):
+    ring = [(.1 + .5 * math.cos(TAU * i / 6), -.42 - .18 * math.cos(TAU * i / 6), .25 + .5 * math.sin(TAU * i / 6)) for i in range(6)]
+    f.quad(ring)
+    f.quad([(-.05, 0, 0), (.05, 0, 0), (.05, -.45, .2), (-.05, -.45, .2)])
+    f.quad([(.1, -.45, -.2), (.16, -.45, -.2), (.4, -1.0, .7), (.34, -1.0, .7)])
+
+
+def _far_antenna(f):
+    g = f.g
+    g.tube([(0, 0, 0), (0, 0, 2.14)], .035, 3, 'plain', tuple(float(c) for c in f.col.mean(0)))
+    f.quad([(-.5, -.3, 2.01), (.43, .3, 2.01), (.43, .3, 2.07), (-.5, -.3, 2.07)])
+
+
+def _far_pipe(f):
+    f.g.tube([(0, -.1, .05), (0, -.1, 10.2)], .06, 3, 'plain', 0x8F949E)
+    f.wall(-.125, .125, -.1, 9.9, 10.2)
+    f.side(0, -.317, -.012, .05, .12)
+
+
+def _far_flowerbox(f):
+    f.box(-.47, .47, -.22, 0, -.04, .21, skip='bd')
+    for x in (-.24, .24):
+        f.leaves(x, -.23, .13, .48, .3)
+
+
+def _far_ivy(trails):
+    def low(f):
+        f.box(-.4, .4, -.22, 0, 0, .2, skip='bd')
+        f.leaves(0, -.24, .02, .95, .42)
+        for x, length in trails:
+            f.leaves(x, -.2, .17 - length, .34, length)
+    return low
+
+
+def _far_meter(f):
+    f.box(-.22, .22, -.18, 0, 0, .56, skip='bd')
+    f.wall(.1, .16, -.06, -.6, 0)
+
+
+def _far_lampwall(f):
+    y = -.45
+    f.box(-.1, .1, y - .1, y + .1, -.3, -.05, skip='td', front='glass3', uv=[(.45, .36), (.55, .36), (.55, .53), (.45, .53)])
+    f.box(-.14, .14, y - .14, y + .14, -.05, .06, skip='d')
+    f.side(0, -.45, 0, .06, .13)
+    f.wall(-.07, .07, -.02, -.3, .1)
+
+
+def _far_pot(r, h, top, w, cross=True):
+    def low(f):
+        f.box(-r, r, -r, r, 0, h)
+        f.leaves(0, 0, h - .05, w, top - h + .05, cross)
+    return low
+
+
+def _far_tree_pot(r, h, top, w):
+    def low(f):
+        f.box(-r, r, -r, r, 0, h)
+        f.wall(-.05, .05, 0, h, top - w * .8)
+        f.leaves(0, 0, top - w * 1.02, w * 1.1, w * 1.02, True)
+    return low
+
+
+def _far_hanging(f):
+    f.side(0, -.47, 0, -.03, .03)
+    f.box(-.17, .17, -.6, -.26, -.56, -.36, skip='')
+    f.leaves(0, -.43, -.42, .4, .3, True)
+    f.leaves(0, -.6, -.98, .46, .66)
+
+
+def _far_planter(f):
+    f.box(-.85, .85, -.3, .3, 0, .48)
+    for x in (-.42, .42):
+        f.leaves(x, -.2, .38, .94, .53)
+    f.leaves(0, .12, .38, 1.5, .5)
+
+
+def _far_bucket(f):
+    f.box(-.17, .17, -.17, .17, 0, .36)
+    f.leaves(0, 0, .28, .44, .5, True)
+
+
+def _far_crate(fill, top):
+    def low(f):
+        u0, u1 = (.35, .65) if fill == 'orange' else (.015, .48)
+        cell = 'produce0' if fill == 'orange' else 'produce1'
+        f.box(-.35, .35, -.24, .24, 0, top, top=cell, uv=[(u0, .02), (u1, .02), (u1, .98), (u0, .98)])
+    return low
+
+
+def _far_bottles(f):
+    f.box(-.26, .26, -.2, .2, 0, .63, skip='d')
+    f.box(.36, .88, -.2, .2, 0, .3, skip='d')
+    for x, z in ((0, .63), (.62, .3)):
+        f.wall(x - .2, x + .2, 0, z, z + .2)
+
+
+def _far_stand(f):
+    f.box(-.93, .93, -.35, .39, 0, .45)
+    for tier, fill in enumerate((.35, .69)):
+        for side, u0 in ((-1, fill), (1, .015)):
+            x0, x1 = sorted((0, side * .93))
+            y, z = -.3 + .34 * tier, .5 + .2 * tier
+            f.face([(x0, y, z), (x1, y, z), (x1, y + .34, z + .18), (x0, y + .34, z + .18)], 'produce0',
+                   [(u0, .02), (u0 + .29, .02), (u0 + .29, .98), (u0, .98)], (0, -.5, 1))
+
+
+def _far_board(f):
+    for s in (-1, 1):
+        f.quad([(-.24, s * .2, 0), (.24, s * .2, 0), (.24, s * .02, .57), (-.24, s * .02, .57)])
+
+
+def _far_table(f, x=0, r=.3, h=.54):
+    f.box(x - r, x + r, -r, r, h - .05, h, skip='bd')
+    for y in (-r + .05, r - .05):
+        f.wall(x - .045, x + .045, y, 0, h - .05)
+
+
+def _far_chairs(f):
+    f.box(-.27, .27, -.27, .27, .47, .5, skip='bdlrf')
+    f.wall(-.27, .27, -.25, .44, .5)
+    f.wall(-.045, .045, 0, 0, .47)
+    for x in (-.62, .6):
+        f.box(x - .18, x + .18, -.17, .17, .28, .39, skip='bdlr')
+        f.wall(x - .13, x + .13, 0, 0, .28)
+    f.wall(-.03, .03, 0, .5, .65)
+
+
+def _far_stool(f):
+    f.box(-.19, .19, -.19, .19, .3, .39, skip='d')
+    f.wall(-.08, .08, 0, 0, .3)
+
+
+def _far_bench(f):
+    f.box(-.96, .96, -.27, .19, .39, .49)
+    f.wall(-.96, .96, .25, .55, .86)
+    for x in (-.82, .82):
+        f.side(x, -.28, .28, 0, .42)
+
+
+def _far_scooter(courier):
+    def low(f):
+        for x in (-.62, .62):
+            f.quad([(x - .23, 0, .23), (x, 0, 0), (x + .23, 0, .23), (x, 0, .46)])
+            f.g.c[-4:] = [tuple(c * .6 for c in col) for col in f.g.c[-4:]]   # tyres
+        f.box(-.97, -.14, -.19, .19, .34, .74, skip='dlr')
+        f.wall(-.2, .5, -.14, .22, .3)
+        f.quad([(.3, 0, .25), (.55, 0, .25), (.66, 0, 1.05), (.48, 0, 1.05)])
+        f.side(.45, -.28, .3, 1.05, 1.16)
+        if courier:
+            f.box(-1.05, -.64, -.23, .23, .8, 1.19, skip='dlr')
+    return low
+
+
+LOW = {
+    'P_deco_ac_a': _far_ac(1), 'P_deco_ac_b': _far_ac(-1),
+    'P_deco_laundry_a': _far_laundry([(.2, .75, -.07, -.72), (.95, 1.5, -.08, -.84), (1.72, 2.2, -.06, -.85), (2.45, 2.7, -.04, -.35)],
+                                     [(0, 0), (1.5, -.08), (3, 0)], -.63),
+    'P_deco_laundry_b': _far_laundry([(.2, .7, -.07, -.65), (.95, 1.45, -.08, -.84), (1.75, 2.18, -.07, -.52), (2.45, 2.78, -.03, -.42)],
+                                     [(0, 0), (1.5, -.08), (3, 0)], -.63),
+    'P_deco_laundry_c': _far_laundry([(.7, 1.2, -.18, -.75), (1.85, 3.0, -.42, -1.52), (3.7, 4.14, -.58, -1.45), (4.9, 5.4, -.62, -1.36),
+                                      (6.1, 6.6, -.57, -1.55), (7.3, 7.8, -.42, -1.1), (8.5, 8.95, -.2, -.66)],
+                                     [(0, 0), (2.5, -.46), (5, -.62), (7.5, -.46), (10, 0)], 0, False),
+    'P_deco_dish': _far_dish, 'P_deco_antenna': _far_antenna, 'P_deco_pipe_h10': _far_pipe,
+    **{f'P_deco_flowerbox_{n}': _far_flowerbox for n in 'abc'},
+    'P_deco_ivy_a': _far_ivy([(-.3, 1.4), (-.02, 1.96), (.25, 1.1)]), 'P_deco_ivy_b': _far_ivy([(-.24, .95), (.06, 1.35), (.27, 1.82)]),
+    'P_deco_meter': _far_meter, 'P_deco_lampwall': _far_lampwall,
+    'P_prop_pot_a': _far_pot(.18, .3, .62, .46), 'P_prop_pot_b': _far_pot(.22, .46, .85, .66), 'P_prop_pot_c': _far_pot(.15, .34, .62, .3),
+    'P_prop_pot_d': _far_pot(.21, .52, 1.24, .34), 'P_prop_pot_e': _far_tree_pot(.27, .42, 1.99, .86),
+    'P_prop_pot_f': _far_tree_pot(.37, .54, 2.07, 1.04), 'P_prop_pot_g': _far_hanging,
+    'P_prop_planter_a': _far_planter, 'P_prop_planter_b': _far_planter, 'P_prop_bucket': _far_bucket,
+    'P_prop_crate_a': _far_crate('orange', .25), 'P_prop_crate_b': _far_crate('bread', .28), 'P_prop_crate_c': _far_bottles,
+    'P_prop_crate_d': _far_stand, 'P_prop_board': _far_board, 'P_prop_teatable': _far_table, 'P_prop_chairs': _far_chairs,
+    'P_prop_stool': _far_stool, 'P_prop_bench': _far_bench,
+    'P_prop_scooter_a': _far_scooter(True), 'P_prop_scooter_b': _far_scooter(False),
+}
+
+
+# A far face takes its colour from all the near faces in its place, hidden ones too: what that gets wrong from the
+# street is corrected here (near / far, rendered from the front).
+TINT = {
+    'ac_a': (.89, .86, .87), 'ac_b': (.88, .85, .85), 'antenna': (1.05, 1.07, 1.08), 'flowerbox_a': (1.52, .76, 1.02),
+    'flowerbox_b': (1.38, .98, 1.75), 'flowerbox_c': (1.58, 1.08, 1.19), 'ivy_a': (.82, 1.14, 1), 'ivy_b': (.96, 1.15, 1.06),
+    'lampwall': (2.02, 1.98, 1.66), 'pot_a': (1.24, .95, 1.01), 'pot_b': (1.25, .93, 1.13), 'pot_c': (1.56, 1.35, 1.54),
+    'pot_d': (.99, 1.1, 1.22), 'pot_e': (1.09, .96, 1), 'pot_g': (.99, 1.08, 1.19), 'planter_a': (1.32, .93, 1.09),
+    'planter_b': (1.33, 1.05, 1.11), 'bucket': (1.12, 1.03, 1.21), 'crate_a': (.83, .83, .91), 'crate_b': (.89, .82, .76),
+    'crate_c': (1.24, 1.29, 1.55), 'board': (.79, 1.01, 1.19), 'teatable': (.71, .53, .61), 'chairs': (.89, .76, .64),
+    'stool': (.89, .84, .88),
+}
+
+
 def prop(name, old=(), box=None, far=False, **o):
     """box: the old module's (x0, x1, y0, y1, z1) in this frame; the piece is squeezed to fit it (+5 cm)."""
     def add_(draw):
         REPLACES[name] = list(old)
 
         def f(g, wall):
+            low = LOW.get(name)
             s = (1, 1, 1)
-            if box:
+            if box or low and not g.detail:
                 probe = G(name, None, 1)
                 with sturdy(probe, 1):
                     draw(probe)
                 lo, hi = [[fn(v[i] for v in probe.v) for i in range(3)] for fn in (min, max)]
-                lim = ((box[0] - .05, box[1] + .05), (box[2] - .05, box[3] + .05), (-9, box[4] + .05))
-                s = tuple(min(1, a / l if l < a else 1, b / h if h > b else 1) for (a, b), l, h in zip(lim, lo, hi))
+                if box:
+                    lim = ((box[0] - .05, box[1] + .05), (box[2] - .05, box[3] + .05), (-9, box[4] + .05))
+                    s = tuple(min(1, a / l if l < a else 1, b / h if h > b else 1) for (a, b), l, h in zip(lim, lo, hi))
+            if low and not g.detail:   # then stretched onto the near piece's bounds, exactly
+                low(Far(g, probe))
+                tint = TINT.get(name[7:], (1, 1, 1))   # past 'P_deco_' / 'P_prop_'
+                g.c = [tuple(c * t for c, t in zip(col, tint)) for col in g.c]
+                v = np.array(g.v)
+                a, b = v.min(0), v.max(0)
+                lo, hi = np.multiply(lo, s), np.multiply(hi, s)
+                v = lo + (v - a) * (hi - lo) / np.maximum(b - a, 1e-6)
+                g.v = [tuple(float(c) for c in q) for q in v]
+                return
+            if box:
                 g.f = Scaled(s)
             with sturdy(g, min(s)):
                 draw(g)
             if g.detail:
                 separate(g)
-        module(name, 'prop', far, **o)(f)
+        module(name, 'prop', far or name in LOW, **o)(f)
         return draw
     return add_
 
