@@ -1,0 +1,65 @@
+Reference photos (Wikimedia Commons, 1600 px thumbnails). File page, licence, author.
+
+01_front_from_road.jpg | front (hünkâr wing + both minarets + dome) from Meclis-i Mebusan Cd, driver's view
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_-_exterior.jpg
+  licence: CC BY 3.0 pl | author: Radosław Botev
+
+02_front_road_far.jpg | approach along the road, the mosque beyond the junction
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_exterior_from_road.jpg
+  licence: CC BY-SA 4.0 | author: Mustafa-trit20
+
+03_front_oblique.jpg | front wing oblique from the road, railings, minarets
+  https://commons.wikimedia.org/wiki/File:Dolmabahce_mosque_DSCF7944.jpg
+  licence: CC BY-SA 4.0 | author: R Prazeres
+
+04_front_oblique_2.jpg | wing + hall corner from the road side
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_exterior_in_2019_7190.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+05_side_from_harbour.jpg | south-west side across the small-boat harbour: hall, wing, minarets, quay
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_2013-03-20b.jpg
+  licence: CC BY-SA 4.0 | author: Rabe!
+
+06_sea_side.jpg | from the Bosphorus: sea facade with the fan window, both minarets behind
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque,_2014_september.jpg
+  licence: CC BY 4.0 | author: Armenian World
+
+07_sea_side_2.jpg | from the Bosphorus, minarets lined up
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Camii_2022-06-15_15.41.30_1792014924.jpg
+  licence: CC BY-SA 4.0 | author: Antonina Vyshnevska
+
+08_minaret_balcony.jpg | minaret close up: Corinthian-capital şerefe, conical cap
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_exterior_in_2019_7193.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+09_corner_turret.jpg | corner turret of the domed hall: baroque pinnacle
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_exterior_in_2019_7196.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+10_dome_fan_window.jpg | dome, drum and the big fan (sunburst) window arch
+  https://commons.wikimedia.org/wiki/File:Rear_view_of_Dolmabah%C3%A7e_Mosque.JPG
+  licence: CC BY-SA 3.0 | author: José Luiz
+
+11_wing_door.jpg | hünkâr wing entrance: steps, door, arched windows
+  https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(November_2023)_-_851.jpg
+  licence: CC BY-SA 4.0 | author: Another Believer
+
+12_inscription_plaque.jpg | plaque BEZMİ ALEM VALİDE SULTAN CAMİİ Dolmabahçe 1851 + door number 36
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_exterior_in_2015_8698.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+13_octagonal_kiosk.jpg | small octagonal kiosk beside the mosque
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_exterior_in_2014_8694.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+14_road_side_ne.jpg | from the north-east along the road, both minarets
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_Istanbul_(52147009559).jpg
+  licence: CC BY 2.0 | author: Ninara
+
+15_railing_side.jpg | railing fence on stone piers, the hall side
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Mosque_2.jpg
+  licence: CC BY-SA 4.0 | author: Interfase
+
+16_sea_corner.jpg | sea corner from the boat harbour: hall side, quay, kiosk
+  https://commons.wikimedia.org/wiki/File:Bezmialem_Valide_Sultan_Camii,_%C3%96mer_Avni_Mh.,_Meclis-i_Mebusan_Cd_No-38,_Beyo%C4%9Flu,_Istanbul,_Turkey_-_panoramio.jpg
+  licence: CC BY 3.0 | author: Николай Максимович

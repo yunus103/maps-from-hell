@@ -1,0 +1,16 @@
+References for msgsu (Wikimedia Commons unless noted). file | source page | licence | author | what it shows
+01_sea_facade.jpg | https://commons.wikimedia.org/wiki/File%3AIstanbul_Bosphorus_Mimar_Sinan_Fine_Arts_University_IMG_7561_1800.jpg | CC BY-SA 3.0 | Alexxx1979 | main sea facade (Cemile Sultan palace), full rhythm
+02_sea_facade_close.jpg | https://commons.wikimedia.org/wiki/File%3A20131206_Istanbul_032.jpg | CC BY-SA 3.0 | Mark Ahsmann | sea facade close: pediment hoods, arched triplet, glass entrance on the quay
+03_shore_oblique.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_Fine_Arts_University_in_2026.jpg | CC BY 4.0 | Joseolgon | oblique along the shore, quay and surroundings
+04_night_flags.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_Fine_Arts_University.jpg | CC BY-SA 4.0 | Adem | from Galataport: flags hung on the facade, quay cafe
+05_night_flags_2.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_Fine_Arts_University_2.jpg | CC BY-SA 4.0 | Adem | same, wider
+06_entrance_portico_sign.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_G%C3%BCzel_Sanatlar_%C3%9Cniversitesi_-_G%C3%BCzel_Sanatlar_Giri%C5%9Fi.jpg | CC BY-SA 4.0 | Ozsoygur | land-side entrance portico with logo + name lettering
+07_gate_marble_lettering.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_Fine_Arts_University_-_Entrance.jpg | CC BY-SA 4.0 | Yahia.Mokhtar | street entrance: marble wall with carved name + logo, black railing
+08_street_bus_stop.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_University_bus_stop.jpg | CC BY-SA 4.0 | Kurmanbek | Meclis-i Mebusan Cd: IETT stop 'Mimar Sinan Universitesi', plane trees (driver's view)
+09_courtyard_entrance.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_University_of_Fine_Arts_Istanbul.jpg | CC BY-SA 3.0 | Tatiana Matlina | land-side facade and entrance canopy in the garden
+10_courtyard_garden.jpg | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_University_of_Fine_Arts._Istanbul.jpg | CC BY-SA 3.0 | Tatiana Matlina | garden on the land side: sculptures, benches, trees
+11_historic_twin_palaces.jpg | https://commons.wikimedia.org/wiki/File%3ATwin_Palaces_-_Mimar_Sinan_Fine_Arts_University%2C_%C4%B0stanbul_%2813080310124%29.jpg | No restrictions | SALTOnline from Istanbul, Turkey | historic postcard: the long palace mass on the water
+12_far_from_bosphorus.jpg | https://commons.wikimedia.org/wiki/File%3AIstanbul_Bosphorus_Mimar_Sinan_Fine_Arts_University_IMG_7909_1920.jpg | CC BY-SA 4.0 | Alexxx1979 | surroundings: Findikli shore, Cihangir hill behind
+logo_msgsu_glyph_original.png | https://commons.wikimedia.org/wiki/File%3AMimar_Sinan_G%C3%BCzel_Sanatlar_%C3%9Cniversitesi.png | GFDL | Logoman | university logo glyph (black, transparent)
+logo_msgsu_full_original.png | https://tr.wikipedia.org/wiki/Dosya:Mimar_Sinan_G%C3%BCzel_Sanatlar_%C3%9Cniversitesi_logo.png | tr.wikipedia local logo file (trademark of MSGSU; owner accepted the trademark risk) | MSGSU | full logo, glyph + name, official navy
+logo_msgsu_glyph_navy.png | derived from logo_msgsu_glyph_original.png, recoloured to the official navy of the full logo | as the original | - | cleaned logo for atlas slot 9

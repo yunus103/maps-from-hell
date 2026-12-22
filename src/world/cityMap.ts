@@ -20,6 +20,7 @@ import { buildStreetSigns } from './streetSigns';
 import { createLampPools } from './lampPools';
 import { createBackdrop } from './backdrop';
 import { CityBatch } from './tiles/batchPool';
+import { loadLandmarkAtlas } from './landmarkAtlas';
 import { createStreamer, type Rings, type StreamHost, type Streamer } from './tiles/streamer';
 import { farCells, loadTileSet, tileFileUrl, tileUrl, type FarCell, type TileSet } from './tiles/tileData';
 import type { Placement, Tile, TileKey } from './tiles/tileTypes';
@@ -65,6 +66,7 @@ const BUILDING_PAST_FOG = 30;
 const TINT = 0.08; // ± per-building brightness jitter from the layout's tint seed
 const TILE_TRIS = 2000; // bespoke meshes bigger than this are cut into CHUNK tiles so they cull per cell
 const SIGN_GLOW = 0.35; // the sign atlas is its own glow map
+const LM_GLOW = 0.3; // landmark lettering and logos at night (× lighting glow)
 // kit2_emit paints its signs at ~40 % of their colour (kit_palette_emit's windows are near full): doubled so the
 // sanayi signs glow like the rest of the evening street.
 const KIT2_GLOW = 2;
@@ -102,10 +104,10 @@ const CATEGORY: [string, Cat][] = [
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
-type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow';
+type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow' | 'lm';
 
 type Mats = Record<Exclude<Cls, 'plaster'>, THREE.Material> & { plaster?: THREE.Material };
-function materials(kit: THREE.Object3D): Mats {
+function materials(kit: THREE.Object3D, lm: THREE.Texture): Mats {
   const src: Record<string, THREE.MeshStandardMaterial> = {};
   kit.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -151,6 +153,8 @@ function materials(kit: THREE.Object3D): Mats {
     kit2,
     signs: new THREE.MeshStandardMaterial({ map: signs, emissiveMap: signs, emissive: 0xffffff, emissiveIntensity: SIGN_GLOW, vertexColors: true, roughness: 0.7 }),
     shadow: new THREE.MeshBasicMaterial({ map: palette, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    // signature landmarks' logos and signage (landmarkAtlas.ts): cut-outs, so logos can sit on plain quads
+    lm: new THREE.MeshStandardMaterial({ map: lm, emissiveMap: lm, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.75, alphaTest: 0.5 }),
   };
   if (src.M_Luleci) {
     const plaster = src.M_Luleci;
@@ -344,6 +348,10 @@ function* meshParts(mesh: THREE.Mesh, inv: THREE.Matrix4, cutout: Cutout, parts:
     parts.push({ cls: 'plaster', geo });
     return;
   }
+  if (name === 'M_lm') {
+    parts.push({ cls: 'lm', geo });
+    return;
+  }
   if (name === 'M_signs' || name === 'M_shadow' || name === 'M_kit2') {
     parts.push({ cls: name === 'M_signs' ? 'signs' : name === 'M_shadow' ? 'shadow' : 'kit2', geo });
     return;
@@ -392,7 +400,7 @@ function indexKit(root: THREE.Object3D, nodes: Map<string, THREE.Object3D>, capa
 // Street props and details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they
 // already carry baked contact blobs, and in the shadow pass they were a large share of the triangles for shadows
 // nobody reads.
-const GROUPS: [Cls, boolean][] = [['kit', true], ['kit', false], ['leaf', true], ['kit2', true], ['kit2', false], ['signs', false], ['shadow', false]];
+const GROUPS: [Cls, boolean][] = [['kit', true], ['kit', false], ['leaf', true], ['kit2', true], ['kit2', false], ['signs', false], ['shadow', false], ['lm', true]];
 const SLICE = 64; // placement inserts between budget checks
 const BESPOKE_TRIS = 100; // bespoke geometry work costs about one insert per this many triangles
 const IDENTITY = new THREE.Matrix4();
@@ -1077,7 +1085,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   // The pilot is opt-in. Ordinary runs incur no extra download or batch.
   const view = new URLSearchParams(location.search).get('luleci');
   const pilot = MAP_DIR === 'map/besiktas/' && (view === '' || view === 'after');
-  const [kitGlb, mono, street] = await Promise.all([
+  const [kitGlb, mono, street, lmAtlas] = await Promise.all([
     loader.loadAsync(`${base}map/kit.glb`),
     set
       ? null
@@ -1087,12 +1095,13 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
           fetch(`${base}${MAP_DIR}city_layout.json`).then((r) => r.json() as Promise<Layout>),
         ]),
     pilot ? loader.loadAsync(`${base}map/luleci.glb`) : null,
+    loadLandmarkAtlas(base, QUALITY.anisotropy),
     createBackdrop(scene, map),
   ]);
   if (!set) draco.dispose(); // streamed tiles keep decoding
 
   const graph = createRoadGraph(map);
-  const mats = materials(kitGlb.scene);
+  const mats = materials(kitGlb.scene, lmAtlas);
   const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
   const modules = new Map<string, Part[]>();
   const nodes = new Map<string, THREE.Object3D>();
@@ -1327,6 +1336,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     (mats.leaf as THREE.MeshStandardMaterial).emissiveIntensity = lp.glow;
     (mats.kit2 as THREE.MeshStandardMaterial).emissiveIntensity = lp.glow * KIT2_GLOW;
     (mats.signs as THREE.MeshStandardMaterial).emissiveIntensity = SIGN_GLOW * (1 + lp.glow);
+    (mats.lm as THREE.MeshStandardMaterial).emissiveIntensity = LM_GLOW * lp.glow;
   });
 
   // Known limit at European-side scale: one catch floor ±2 km around the origin.

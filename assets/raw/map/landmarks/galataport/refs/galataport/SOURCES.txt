@@ -1,0 +1,26 @@
+Galataport İstanbul references (downloaded Dec 21 2026, Commons thumbnails 960 px).
+01_galataport_from_sea_2026.jpg   İstanbul Modern + the long rose-brown pavilions with roof gardens, quay fenders
+      https://commons.wikimedia.org/wiki/File:Galataport_2026.jpg  CC BY 4.0, Joseolgon
+02_promenade_from_istanbul_modern_2024.jpg  promenade: pavilion fronts, planters with trees, dark lamp posts, yellow line
+      https://commons.wikimedia.org/wiki/File:Galataport_from_Istanbul_Museum_of_Modern_Art_in_2024_5623.jpg  CC BY-SA 4.0, Dosseman
+03_pedestrian_street_2024.jpg     pedestrian street between pavilions, directory pylon, planters
+      https://commons.wikimedia.org/wiki/File:Galataport_from_Istanbul_Museum_of_Modern_Art_in_2024_5627.jpg  CC BY-SA 4.0, Dosseman
+04_promenade_facades_2023.jpg     pavilion facade detail (awnings, rose spandrel band, recessed floor, piers), quay edge
+      https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(November_2023)_-_811.jpg  CC BY-SA 4.0, Another Believer
+05_overview_from_cihangir.jpg     aerial-ish overview: roofs, roof gardens, cruise ship, Nusretiye
+      https://commons.wikimedia.org/wiki/File:Overview_of_Galataport_from_Cihangir_showing_Istanbul_Painting_and_Sculpture_Museum_on_left_and_Nusretiye_Mosque_on_right_with_Asian_shore_and_Princes%27_Islands_in_the_background.jpg  CC BY-SA 4.0, Ealinggirl1954
+06_paket_postanesi.jpg            restored Paket Postanesi (white historic building with curved gables)
+      https://commons.wikimedia.org/wiki/File:Restored_Paket_Postanesi_(Parcel_post_office)_is_now_a_symbol_of_Galataport.jpg  CC BY-SA 4.0, Ealinggirl1954
+07_istanbul_modern_front_2026.jpg İstanbul Modern (Renzo Piano) land front: fluted silver box, stairs, roof plate, lettering
+      https://commons.wikimedia.org/wiki/File:20260213_Istanbul_04_(47990).jpg  CC BY 4.0, Sergey A.
+08_istanbul_modern_from_sea_2024.jpg  İstanbul Modern from the Bosphorus, quay fenders
+      https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_-_53686767702.jpg  CC BY 2.0, flowcomm
+09_istanbul_modern_red_cube_2023.jpg  red "İSTANBUL MODERN" cube sign, white sculpture
+      https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(November_2023)_-_611.jpg  CC BY-SA 4.0, Another Believer
+10_beymen_roof_gardens.jpg        pavilion with roof gardens from the water
+      https://commons.wikimedia.org/wiki/File:Beymen_department_store_Galataport_1.jpg  CC BY-SA 4.0, Keizers
+11_cruise_ship_berth.jpg          cruise berth
+      https://commons.wikimedia.org/wiki/File:Galataport_with_Silver_Moon_cruise_ship_6699.jpg  CC BY-SA 4.0, Dosseman
+logos/galataport_logo_navy_orig.png   official logo, https://fs.galataport.com/cdn/uploads/000000775_galataport-yeni-dmr.png (galataport.com/tr/logolar; trademark)
+logos/galataport_logo_white_orig.png  official white logo, https://fs.galataport.com/cdn/uploads/000006149_galataport-stanbul-logo-2.png
+Cleaned versions used in the atlas: ../../atlas/src/ (made by make_atlas_galataport.py).

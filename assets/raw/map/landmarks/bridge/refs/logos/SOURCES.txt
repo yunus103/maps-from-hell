@@ -1,0 +1,4 @@
+Logos used in atlas slot 5 (make_atlas.py), 330 px PNG renders of the Wikimedia Commons SVGs:
+metro_istanbul_icon.png   https://commons.wikimedia.org/wiki/File:Metro_%C4%B0stanbul_icon.svg   Public domain (Metro İstanbul)
+istanbul_buyuksehir_belediyesi.png   https://commons.wikimedia.org/wiki/File:%C4%B0stanbul_B%C3%BCy%C3%BCk%C5%9Fehir_Belediyesi.svg   Public domain
+The Şehir Hatları logo was not found on Commons: the white ŞH squares and the vapur funnel keep a ferry-mark stand-in.

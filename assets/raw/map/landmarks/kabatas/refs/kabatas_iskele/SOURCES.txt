@@ -1,0 +1,19 @@
+Kabataş İskelesi / Kabataş Transfer Merkezi references (downloaded Dec 21 2026, Commons thumbnails).
+01_pier_aug2026_01.jpg   plaza, green-roof hill, stairs, central passage with bunting, simit cart, "şehir hatları" block letters
+                         https://commons.wikimedia.org/wiki/File:Kabata%C5%9F_Pier_in_August_2026_01.jpg  CC BY-SA 4.0, Kurmanbek
+02_pier_aug2026_02.jpg   fluted white cantilevered volume, "KABATAŞ TRANSFER MERKEZİ 2025" blue letters, İBB + Şehir Hatları logos
+                         https://commons.wikimedia.org/wiki/File:Kabata%C5%9F_Pier_in_August_2026_02.jpg  CC BY-SA 4.0, Kurmanbek
+03_pier_aug2026_03.jpg   green roof slopes, square dark lamp posts with spot heads, stairs, café umbrellas
+                         https://commons.wikimedia.org/wiki/File:Kabata%C5%9F_Pier_in_August_2026_03.jpg  CC BY-SA 4.0, Kurmanbek
+04_pier_aug2026_04.jpg   plaza and passage through the building to the piers, white fin parapets, flags
+                         https://commons.wikimedia.org/wiki/File:Kabata%C5%9F_Pier_in_August_2026_04.jpg  CC BY-SA 4.0, Kurmanbek
+05_kabatas_2013.jpg      promenade, quay and ferry piers with vapurs (pre-rebuild)
+                         https://commons.wikimedia.org/wiki/File:Kabata%C5%9F_Mars_2013.jpg  CC BY-SA 3.0, Arild Vågen
+06_vapur_beykoz_2023.jpg Şehir Hatları vapur livery (white, dark boot-top, orange line, funnel logo, orange life rings)
+                         https://commons.wikimedia.org/wiki/File:2023_04_14_Sehir_Hatlari_Beykoz_Vapuru.jpg  CC BY-SA 4.0, HalitBaris
+07_vapur_besiktas_I_2019.jpg  vapur side view (decks, funnel bands, yellow masts)
+                         https://commons.wikimedia.org/wiki/File:Besiktas_I,_Istanbul_(P1100209).jpg  CC BY-SA 4.0, Matti Blume
+logos/sehir_hatlari_logo_orig.png   official Şehir Hatları logo, https://sehirhatlari.istanbul/Media/img/sehir_logo.png (trademark, owner accepted)
+logos/ibb_emblem_orig.png           İBB emblem, https://en.wikipedia.org/wiki/File:Istanbul_Metropolitan_Municipality_emblem.png (fair use logo)
+logos/ibb_logo_small_orig.png       İBB logo, https://sehirhatlari.istanbul/Media/img/ibb-logo.png
+Cleaned versions used in the atlas: ../../atlas/src/ (made by make_atlas_kabatas.py).

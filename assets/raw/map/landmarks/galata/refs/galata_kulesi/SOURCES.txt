@@ -1,0 +1,38 @@
+Galata Tower reference photos (Wikimedia Commons). Thumbnails at <= 1600 px wide, used as modelling reference only.
+
+01_day_top_detail.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_-_Beyo%C4%9Flu,_%C4%B0stanbul,_Turkey_-_October_10,_2025_02.jpg
+  licence: CC BY-SA 4.0; author: Giorgio Galeotti
+02_day_full_direct.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_-_Direct_View.jpg
+  licence: CC BY-SA 4.0; author: Goktugatesag
+03_day_front_restored.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_after_the_2020_restoration.jpg
+  licence: CC BY-SA 4.0; author: Fatih Yasin Köroğlu
+04_day_low_body.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_-_Beyo%C4%9Flu,_%C4%B0stanbul,_Turkey_-_October_10,_2025_01.jpg
+  licence: CC BY-SA 4.0; author: Giorgio Galeotti
+05_night_top_lit.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Kulesi_Gece.jpg
+  licence: Public domain; author: Original uploader was Tema at tr.wikipedia
+06_dusk_skyline_silhouette.jpg
+  https://commons.wikimedia.org/wiki/File:Karak%C3%B6y_ve_Galata_Kulesi_G%C3%BCnbat%C4%B1m%C4%B1_Sil%C3%BCeti.jpg
+  licence: CC0; author: Hamdigumus
+07_far_skyline_rooftops.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_2022.jpg
+  licence: CC BY-SA 4.0; author: Ahmetbilgin208
+08_far_from_golden_horn.jpg
+  https://commons.wikimedia.org/wiki/File:Ferry_Kaptan_Ilyas_Mert_in_front_of_the_Galata_Bridge_and_tower,_March_2024_01.jpg
+  licence: CC BY-SA 4.0; author: Calistemon
+09_entrance_inscription.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower_Entrance.jpg
+  licence: CC BY-SA 4.0; author: Elmacenderesi
+10_gallery_balcony_railing.jpg
+  https://commons.wikimedia.org/wiki/File:20131205_Istanbul_311.jpg
+  licence: CC BY-SA 3.0; author: Mark Ahsmann
+11_entry_door.jpg
+  https://commons.wikimedia.org/wiki/File:Entry_of_the_Galata_Tower.jpg
+  licence: CC BY-SA 4.0; author: Sami Mlouhi
+12_entrance_inscription_close.jpg
+  https://commons.wikimedia.org/wiki/File:Galata_Tower-entrance_inscription.jpg
+  licence: CC BY-SA 3.0; author: Mark Ahsmann

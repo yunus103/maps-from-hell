@@ -1,0 +1,53 @@
+Reference photos (Wikimedia Commons, 1600 px thumbnails). File page, licence, author.
+
+01_full_street.jpg | whole tower from the paved approach, the mosque behind: street view
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Clock_Tower_2014.jpg
+  licence: CC BY 3.0 pl | author: Radosław Botev
+
+02_full_minarets.jpg | whole tower, the mosque minarets behind
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Clock_Tower.JPG
+  licence: CC BY-SA 3.0 | author: José Luiz
+
+03_full_platform.jpg | whole tower on its marble platform with steps and corner pieces
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Saat_Kulesi_-_19.05.2022.jpg
+  licence: CC BY-SA 4.0 | author: Ugurarici
+
+04_full_cc0.jpg | whole tower, frontal
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Clock_Tower,_Istanbul.jpg
+  licence: CC0 | author: Julian Lupyan
+
+06_clock_face.jpg | clock face storey close up
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Clock_Tower_in_2015_5918.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+07_crowning.jpg | crowning cupola, weather vane, clock
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Clock_Tower_in_2015_5920.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+08_middle_storeys.jpg | first and second storeys: windows, corner volutes
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Palace_Clock_Tower_in_2015_5917.jpg
+  licence: CC BY-SA 4.0 | author: Dosseman
+
+09_corner_volutes.jpg | corner volutes with round medallions over the ground floor
+  https://commons.wikimedia.org/wiki/File:Detail_-_Dolmabah%C3%A7e_Clock_Tower.JPG
+  licence: CC BY-SA 3.0 | author: José Luiz
+
+10_base_door.jpg | ground floor: door, paired columns, barometer dial in the arch
+  https://commons.wikimedia.org/wiki/File:Istanbul,_Turkey_(November_2023)_-_849.jpg
+  licence: CC BY-SA 4.0 | author: Another Believer
+
+11_from_bosphorus.jpg | the sea side, from the Bosphorus
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Clock_Tower_from_the_Bosphorus.jpg
+  licence: CC BY-SA 4.0 | author: mike
+
+12_palace_path.jpg | surroundings: the paved path, palace gate, railings
+  https://commons.wikimedia.org/wiki/File:Dolmabahce_ClockTower.JPG
+  licence: CC BY-SA 3.0 | author: Mimar77
+
+13_upper_lantern.jpg | upper part + corner lantern on the platform
+  https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Clock_Tower_-_20250824.jpg
+  licence: CC BY-SA 4.0 | author: mike
+
+tughra_abdulhamid_ii_500.png | tughra of Abdülhamid II (vector, 500 px render): used in gold on the tower's sea and land faces (atlas slot 6)
+  https://commons.wikimedia.org/wiki/File:Tughra_of_Abd%C3%BClhamid_II.svg
+  licence: public domain | author: calligrapher Sami Efendi, vectorised by Fred the Oyster
