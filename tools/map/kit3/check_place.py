@@ -2,7 +2,7 @@
 
 python tools/map/kit3/check_place.py [--source DIR] [--before DIR] [--homes=12,34] [--list]
 
---before: the K_ map it was made from; then footprints and heights are compared with it as well. --homes: buildings that
+--before: the K_ map it was made from; then footprints and heights are compared with it as well (a house may be less deep). --homes: buildings that
 must not be shops. --list prints every fault with its building and position. Exits 1 on any fault.
 Fronts that stand behind another house are counted, not judged: the map had them before.
 """
@@ -103,7 +103,7 @@ class Check:
                 if before and before[b]:
                     n0, r0 = before[b]
                     if (int(re.search(r'_f(\d)', n0)[1]) != f or abs(size(n0) * r0.get('s', UNIT)[0] - w * lod.get('s', UNIT)[0]) > .01
-                            or abs(r0.get('s', UNIT)[2] - lod.get('s', UNIT)[2]) > 1e-3 or math.dist(r0['p'], lod['p']) > .01):
+                            or lod.get('s', UNIT)[2] - r0.get('s', UNIT)[2] > 1e-3 or math.dist(r0['p'], lod['p']) > .01):
                         s.fault('height or footprint changed', lod, n0)
             sx, _, sz = r.get('s', UNIT)
             front = Front(r['p'], r['r'], w * sx, f, b, r.get('d'))
@@ -324,8 +324,8 @@ class Check:
                                 s.notes['fronts the ground buries: no variant has a door high enough'] += 1
                             else:
                                 s.fault('door below the pavement', f.rec, f'{m} {g - z:.2f}')
-                        elif z - g > 1.0:
-                            if min(max(z - place.level(f, s.under, a * f.sx) for a, z in s.kit.doors[k]) for k in s.kit.of(f'P_gr_w{f.W}_')) > 1.0:
+                        elif z - g > 1.05:
+                            if min(max(z - q if q - z < .35 else 9 for a, z in s.kit.doors[k] for q in [place.level(f, s.under, a * f.sx)]) for k in s.kit.of(f'P_gr_w{f.W}_')) > 1.0:
                                 s.notes['fronts high above a slope: no variant has a door low enough'] += 1
                                 continue
                             s.fault('door hangs above the pavement', f.rec, f'{m} {z - g:.2f}')

@@ -1325,8 +1325,8 @@ for _t in T:
 _OF = dict(
     bakkal='bakkal market sarkuteri tursucu zeytinci peynirci koy_urunleri uc_kardesler gazozcu bufe', manav='manav', firin='firin borekci simitci pideci lahmacun gozlemeci',
     pastane='pastane baklavaci kunefeci muhallebici tatlici', kasap='kasap', balikci='balikci', lokanta='lokanta balik_lokantasi corbaci esnaf_lokantasi iskembeci kofteci manti_evi meyhane midyeci pilavci ocakbasi',
-    doner='donerci kebap kokorecci cig_kofteci', kahve='kuru_kahveci sen_kahve bozaci salepci', cay='cay_ocagi cinaralti kiraathane', berber='berber erkek_kuaforu', kuafor='kuafor', terzi='terzi tuhafiye yorganci manifatura',
-    kitapci='kitapci sahaf kirtasiye', eczane='eczane', baharat='baharat aktar kuruyemis', cicekci='cicekci fidanlik lale_cicek', kunduraci='kunduraci ayakkabici cantaci', hirdavat='hirdavat anahtarci nalbur',
+    doner='donerci kebap kokorecci cig_kofteci', kahve='kuru_kahveci sen_kahve bozaci salepci', cay='cay_ocagi cinaralti kiraathane', berber='berber erkek_kuaforu', kuafor='kuafor', terzi='terzi tuhafiye manifatura',
+    kitapci='kitapci sahaf kirtasiye', eczane='eczane', baharat='baharat aktar kuruyemis', cicekci='cicekci fidanlik lale_cicek', kunduraci='kunduraci ayakkabici', hirdavat='hirdavat anahtarci nalbur',
     saatci='saatci', antikaci='antikaci bakirci zuccaciye hediyelik', oyuncakci='oyuncakci', elektronik='elektronik', hali='hali', giyim='kuru_temizleme', dondurma='dondurma', plakci='plakci')
 TRADE_OF = {n: t for t, ns in _OF.items() for n in ns.split()}
 TRADE_OF = {n: TRADE_OF.get(n) for n in shop_art.NAMES}        # None: emlak, gozlukcu, kuyumcu, ...

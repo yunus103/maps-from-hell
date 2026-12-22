@@ -69,6 +69,7 @@ export async function groundMaterial(base: string): Promise<THREE.MeshStandardMa
 // The kit palette's ground cells (glTF UVs, v down).
 const inPaver = (u: number, v: number) => u < 0.25 && v > 0.625 && v < 0.75;
 const inCobble = (u: number, v: number) => (u > 0.5 && v > 0.75) || (u > 0.75 && v > 0.625 && v < 0.75);
+const inYardFloor = (u: number, v: number) => (u < 0.0625 && v > 0.75 && v < 0.8125) || (u > 0.1875 && u < 0.3125 && v > 0.875 && v < 0.9375);
 const PAVER_INSET = 1.5 / 256; // the atlas UVs stop this short of the cell's border
 const cellShare = (at: number, from: number, size: number) => ((at - from) / size - PAVER_INSET) / (1 - 2 * PAVER_INSET);
 
@@ -169,6 +170,7 @@ export function createGroundSplit(map: MapData): GroundSplit {
     const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv, col = g.attributes.color;
     const idx = g.index!.array;
     const walk = mesh.startsWith('city_sidewalk');
+    const yard = mesh.startsWith('city_courtyards');
     const paver = walk || mesh.startsWith('lm_road_works') ? LAYER.brick : LAYER.slab;
     const rest: number[] = [];
     const src: number[] = [], out: number[] = [], uvs: number[] = [], layer: number[] = [], gutter: number[] = [];
@@ -196,6 +198,9 @@ export function createGroundSplit(map: MapData): GroundSplit {
       const v = (uv.getY(tri[0]) + uv.getY(tri[1]) + uv.getY(tri[2])) / 3;
       if (inPaver(u, v)) {
         for (const i of tri) put(i, -1, paver, () => [cellShare(uv.getX(i), 0, 0.25), cellShare(uv.getY(i), 0.625, 0.125), 0]);
+      } else if (yard && inYardFloor(u, v) && nor.getY(tri[0]) > 0.9) {
+        // bare yard floors: the pavement runs on over them, up to the houses
+        for (const i of tri) put(i, -1, LAYER.brick, () => [pos.getX(i) / 2, pos.getZ(i) / 2, 0]);
       } else if (inCobble(u, v) && nor.getY(tri[0]) > 0.5) {
         if (!near) {
           g.computeBoundingBox();

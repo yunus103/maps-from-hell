@@ -4,7 +4,8 @@ python tools/map/kit3/place.py [--source DIR] [--dest DIR] [--homes=12,34]     (
 
 Reads a map whose houses still are K_ modules (a map that was already moved is refused: run it from a K_ copy again) and
 writes the tiles, city_layout.json, far.json and the manifest. The result depends on the input alone. Heights, footprints,
-collision, road graph and the delivery places' fronts stay as they are. --homes: buildings that must not be shops.
+road graph and the delivery places' fronts stay as they are; houses that stood inside each other go or get less deep, and
+their collision with them. --homes: buildings that must not be shops.
 check_place.py measures the result.
 
 Frame of a front: x along it from its left end as the street sees it, `out` towards the street, z up from the datum.
@@ -12,6 +13,7 @@ Frame of a front: x along it from its left end as the street sees it, `out` towa
 import argparse
 import hashlib
 import inspect
+import itertools
 import json
 import math
 import pickle
@@ -22,6 +24,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen
@@ -32,6 +35,7 @@ sys.path.insert(0, str(lib.HERE.parent))
 import street_rules
 from core import srgb
 from touch_lib import ROOT, City, Glb
+from touch_roads import pieces, put as put_mesh
 
 CELL = .05
 UNIT = [1, 1, 1]
@@ -556,6 +560,225 @@ class Placer:
                 elif p['kind'] == 'shop':
                     s.stats['places without a kit front'] += 1
 
+    def shorten(s):
+        """Houses whose back corner comes out through another house's front get shorter, down to 3 m."""
+        fronts, s.solid = Boxes(), Boxes()       # solid: where they stood before, the collision still does
+        for h in s.houses:
+            for f in h.fronts:
+                fronts.add(f.quad(.05, f.w - .05, -.3, 1.2), f.y, h.top, h, f)
+        for h in s.houses:
+            m, y = h.main, (h.main.y, h.top + .8)
+            cuts = lambda d: {id(t[4]) for t in fronts.hits(m.quad(0, m.w, 0, -d * DEPTH), *y) if t[3] is not h}
+            stay = cuts(.3)          # there the house stands before the other one with its own front
+            if cuts(h.depth) <= stay:
+                continue
+            if 180 in {round(math.degrees(f.a - m.a) / 90) * 90 % 360 for f in h.fronts + h.sides} or len(h.fronts) > 1 or h.corner:
+                s.stats['houses cut into another front, bound by their own second one'] += 1
+                continue
+            s.solid.add(m.quad(0, m.w, 0, -h.depth * DEPTH), *y)
+            while h.depth > .3 and not cuts(h.depth) <= stay:
+                h.depth = round(max(.3, h.depth - .05), 4)
+            s.stats['houses shortened, out of another front'] += 1
+            for i, f in enumerate(h.sides):          # their flank facades with them
+                if f.w > h.depth * DEPTH:
+                    w, (x, out) = h.depth * DEPTH, m.local(f.o)
+                    o = f.o if out > -.5 else m.at(x, -w)
+                    h.sides[i] = Front([o[0], f.p[1], o[1]], f.r, w, f.f, f.b, f.d, f.kind)
+
+    def drop_covered(s):
+        """Houses nobody can see the fronts of, because others stand on the same ground, go; so do those before a mission's
+        shop. The main fronts still partly covered are marked: no shops there."""
+        solid = Boxes()
+        for h in s.houses:
+            solid.add(h.main.quad(0, h.main.w, 0, -h.depth * DEPTH), h.main.y, h.top, h)
+        gone = set()
+
+        def cover(f):
+            xs = np.arange(.25, f.w, .5)
+            hits = [{t[3].b for t in solid.hits(f.quad(x - .05, x + .05, .05, .6), f.y + 1, f.y + 3, .02)} - gone - {f.b} for x in xs]
+            return sum(map(bool, hits)) / len(xs), set().union(*hits)
+        for h in s.houses:
+            if h.place:
+                gone |= {b for b in cover(h.main)[1] if not s.by_b[b].place}
+        for h in sorted(s.houses, key=lambda h: h.main.w * h.depth):
+            if h.b not in gone and not h.place and all(cover(f)[0] > .6 for f in h.fronts):
+                gone.add(h.b)
+        for h in sorted(s.houses, key=lambda h: h.main.w * h.depth):         # more than half inside one that a second front binds
+            if h.b not in gone and not h.place:
+                spots = [(x, out) for x in np.arange(.25, h.main.w, .5) for out in np.arange(.25, h.depth * DEPTH, .5)]
+                over = Counter(o for x, out in spots for o in {t[3] for t in solid.hits(h.main.quad(x - .05, x + .05, -out - .05, -out + .05), h.main.y + 1, h.main.y + 3)} if o is not h and o.b not in gone and len(o.fronts + o.sides) > 1)
+                if over and max(over.values()) > len(spots) / 2:
+                    gone.add(h.b)
+        for h in s.houses:
+            if h.b in gone:
+                s.gone += [r for _, r in h.parts]
+                s.city.lods[h.b] = None
+        s.houses = [h for h in s.houses if h.b not in gone]
+        s.by_b = {h.b: h for h in s.houses}
+        s.homes |= {h.b for h in s.houses if cover(h.main)[0] > .1}
+        s.stats['houses inside other houses, gone'] = len(gone)
+
+    def flanks(s):
+        """Bare flanks and backs that a street sees get a plain facade over the part no other house covers."""
+        NARROW, solid = 1.8, Boxes()
+        for h in [*s.houses, *s.rows, *s.huts]:
+            solid.add(h.main.quad(0, h.main.w, 0, -h.depth * DEPTH), h.main.y, h.top, h)
+        for h in s.houses:
+            m, D = h.main, h.depth * DEPTH
+            have = {round(math.degrees(f.a - m.a) / 90) * 90 % 360 for f in h.fronts + h.sides}
+            if h.corner or not m.f:
+                continue
+            for turn, w, o in ((90, D, (m.w, 0)), (180, m.w, (m.w, -D)), (270, D, (0, -D))):
+                if turn in have or w < NARROW:
+                    continue
+                a = m.a + math.radians(turn)
+                f = Front([(q := m.at(*o))[0], m.y, q[1]], [0., round(math.sin(a / 2), 5), 0., round(math.cos(a / 2), 5)], w, m.f, h.b, h.d, 'side')
+                free = lambda x, out, y: not any(t[3] is not h for t in solid.hits(f.quad(x - .1, x + .1, .02, out), y, y + 1, .01))
+                xs = np.arange(.1, w, .2)
+                runs, run = [], []
+                for x in [*xs, None]:
+                    if x is not None and free(x, .5, m.y + 1):
+                        run.append(x)
+                    elif run:
+                        runs.append(run)
+                        run = []
+                for run in runs:
+                    x0, x1 = max(0, run[0] - .1), min(w, run[-1] + .1)
+                    mid = (x0 + x1) / 2
+                    if x1 - x0 < NARROW or not free(mid, 1.5, m.y + 1) or s.roads.gap(*f.at(mid), m.y) > 30:
+                        continue
+                    q = f.at(x0)
+                    h.sides.append(Front([q[0], m.y, q[1]], f.r, x1 - x0, m.f, h.b, h.d, 'side'))
+                    s.stats['bare flanks given windows'] += 1
+
+    def turn_over(s):
+        """Ground triangles that face down with nothing above them are holes to whoever stands there: they get turned."""
+        names = {'city_sidewalk', 'city_road', 'city_courtyards', 'city_land'}
+        seen = s.under.t[np.cross(s.under.t[:, 1] - s.under.t[:, 0], s.under.t[:, 2] - s.under.t[:, 0])[:, 1] > 0]
+        above = street_rules.Under(seen)
+        for key in s.city.visual():
+            g = s.city.glb(key)
+            for n, node in g.nodes():
+                for p in g.prims(node) if n in names else ():
+                    soup = g.read(p).soup()
+                    q = soup[:, :, :3].astype(float)
+                    up = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+                    size = np.linalg.norm(up, axis=1)
+                    bare = lambda x, y, z: (top := above.at(x, z, y, .15)) is None or top < y - .02
+                    spots = lambda t: [np.array([a, b, 1 - a - b]) @ t for a in np.arange(.02, 1, .08) for b in np.arange(.02, 1 - a, .08)]
+                    bad = [i for i in np.nonzero((up[:, 1] < -.7 * size) & (size > 1e-3))[0] if np.mean([bare(*c) for c in spots(q[i])]) > .15]
+                    if bad:
+                        turned = street_rules.Under([])
+                        soup[bad] = soup[bad][:, ::-1]
+                        for i in sorted(bad, key=lambda i: -size[i]):          # what overlaps lies in steps, one under the other
+                            soup[i, :, 1] -= .035 * (1 + max(len(turned(c[0], c[2])) for c in spots(q[i])))
+                            turned = street_rules.Under([*turned.t, q[i]])
+                        soup[bad, :, 3:6] = -(up[bad] / size[bad, None])[:, None]
+                        put_mesh(g, p, soup)
+                        s.stats['ground triangles that faced down, turned'] += len(bad)
+        s.city.resync(names)
+        s.under = surfaces(s.city)
+
+    def old_masonry(s):
+        """The doorsteps and planters modelled into the yards' ground along the streets belong to the old doors: they go.
+        Loose planters of the kit take the places of the planters."""
+        small = lambda q: np.ptp(q[:, :, [0, 2]], axis=(0, 1)).max() < 4.5 and np.ptp(q[:, :, 1]) < 3
+        yaw = lambda q: max(((math.dist(a[[0, 2]], b[[0, 2]]), math.atan2(a[2] - b[2], b[0] - a[0])) for t in q for a, b in zip(t, t[[1, 2, 0]]) if abs(a[1] - b[1]) < .02), default=(0, 0))[1]
+
+        def clear(key, name, test):
+            g = s.city.glb(key)
+            for n, node in list(g.nodes()):
+                for p in list(g.prims(node)) if n == name else ():
+                    soup = g.read(p).soup()
+                    own = pieces(soup)
+                    out = [k for k in range(own.max() + 1) if small(soup[own == k]) and test(soup[own == k])]
+                    if out:
+                        rest = soup[~np.isin(own, out)]
+                        put_mesh(g, p, rest)
+
+        close = Boxes()
+        for h in s.houses:
+            for f in h.fronts:
+                close.add(f.quad(0, f.w, 0, street_rules.FRONT), f.y - 2, f.y + 2)
+
+        def dressing(rows):
+            q = rows[:, :, :3]
+            lo, hi = q.min((0, 1)), q.max((0, 1))
+            x, z = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
+            u, v = rows[:, :, 6].mean(1) * 16, rows[:, :, 7].mean(1) * 32
+            stone, leaf = (u // 1 == 3) & (v // 1 >= 28) & (v < 30), np.isin(v // 1, (26, 27, 30, 31))
+            if s.roads.gap(x, z, lo[1]) > 6 or not (stone | leaf).all():
+                return False
+            if stone.any() and hi[1] - lo[1] > .04 or not stone.any():
+                if stone.any() and not stone.all():
+                    a = yaw(q[stone])
+                    y = s.under.at(x, z, hi[1], 4)
+                    r = {'p': [x, y, z], 'r': [0., math.sin(a / 2), 0., math.cos(a / 2)]}
+                    if y is not None and not any(True for _ in close.hits(prop_quad(r, box_of('K_planter')), y, y + 1)):
+                        s.loose.append(('K_planter', {'m': s.city.module('K_planter'), 'p': [round(x, 3), round(float(y), 3), round(z, 3)], 'r': [0., round(math.sin(a / 2), 5), 0., round(math.cos(a / 2), 5)]}))
+                        s.stats['planters in place of the old masonry'] += 1
+                s.stats['pieces of old doorsteps and planters, gone'] += 1
+                return True
+            return False
+        for key in s.city.visual():
+            clear(key, 'city_courtyards', dressing)
+        s.city.resync({'city_courtyards'})
+
+    def collision(s, before):
+        """The boxes of houses that went or got shorter, `before` = {house: its old depth}, follow them."""
+        quads = {h: h.main.quad(0, h.main.w, 0, -d * DEPTH) for h, d in before.items()}
+        tree = cKDTree(np.concatenate(list(quads.values())))
+        near = tree.query_ball_tree(tree, .05)
+        corner = {h: {min(near[4 * i + k]) for k in range(4)} for i, h in enumerate(quads)}
+        kept = {h.b for h in s.houses}
+        same = {h for h, d in before.items() if h.b in kept and h.depth == d}
+        walls = {frozenset(e) for h in same for e in itertools.combinations(corner[h], 2)}
+        todo = defaultdict(list)
+        for h in quads.keys() - same:
+            for c in corner[h]:
+                todo[c].append(h)
+        left = set(quads.keys() - same)
+        for key in ['../city_col'] + [f'{k}_col' for k, t in s.city.info.items() if t['hasCol']]:
+            g, seen = s.city.glb(key), {}
+            for n, node in list(g.nodes()):
+                for p in list(g.prims(node)) if n.startswith('COL_bld_') else ():
+                    soup = g.read(p).soup()
+                    d, at = tree.query(soup[:, :, [0, 2]].reshape(-1, 2))
+                    at = np.array([min(near[i]) if e < .06 else -1 for e, i in zip(d, at)]).reshape(-1, 3)
+                    out, new = np.zeros(len(soup), bool), []
+                    owns = defaultdict(list)
+                    for i, t in enumerate(at):
+                        ids = set(t.tolist())
+                        if -1 in ids or len(ids) == 2 and frozenset(ids) in walls:
+                            continue
+                        for h in todo.get(t[0], ()):
+                            if ids <= corner[h]:
+                                out[i] = True
+                                owns[h].append(i)
+                    for h, own in owns.items():
+                        left.discard(h)
+                        y = soup[own][:, :, 1]
+                        a, b = seen.get(h, (y.min(), y.max()))
+                        if h.b in kept and h not in seen:
+                            q = h.main.quad(0, h.main.w, 0, -h.depth * DEPTH)
+                            v = np.array([(x, yy, z) for yy in (a, b) for x, z in q])
+                            new += [v[list(t)] for k in range(4) for l in [(k + 1) % 4] for t in ((k, l, l + 4), (k, l + 4, k + 4))]
+                            new += [v[list(t)] for t in ((0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6))]
+                        seen[h] = a, b
+                    if not out.any():
+                        continue
+                    rows = np.zeros((len(new), 3, soup.shape[2]))
+                    if new:
+                        rows[:, :, :3] = new
+                    rest = np.concatenate([soup[~out], rows])
+                    put_mesh(g, p, rest)
+                    if len(rest):          # collision carries positions only
+                        p['attributes'] = {'POSITION': p['attributes']['POSITION']}
+                        draco = p['extensions'][next(iter(p['extensions']))]
+                        draco['attributes'] = {'POSITION': draco['attributes']['POSITION']}
+        s.stats['houses whose collision follows them'] = len(quads) - len(same) - len(left)
+        s.stats['houses changed without a collision box'] = len(left)
+
     # ---- records
     def put(s, name, front, x=0., out=0., z=0., scale=None, c=None, r=None, b='front', d=None):
         q = front.at(x, out)
@@ -706,7 +929,7 @@ class Placer:
         cost = 0
         for x, z in KIT.doors[name]:
             g = level(front, s.under, x * sx)
-            cost += 200 * max(0, g - z - .04) + 20 * max(0, z - g - .30)
+            cost += 600 * max(0, g - z - .04) + 20 * max(0, z - g - .30) + 600 * max(0, z - g - .95)
         return cost
 
     def choose_grounds(s, fronts):
@@ -1032,6 +1255,13 @@ class Placer:
 
     # ---- everything
     def run(s):
+        s.turn_over()
+        s.old_masonry()
+        before = {h: h.depth for h in s.houses}
+        s.shorten()
+        s.drop_covered()
+        s.collision(before)
+        s.flanks()
         s.obstacles()
         s.choose_shops()
         s.shops()
@@ -1048,6 +1278,8 @@ class Placer:
         s.background()
         s.gone += [r for n, r in ((s.city.name(r), r) for r in s.city.layout['instances']) if 'b' not in r and re.match('K_(facade|ground|roof)', n)]
         s.street()
+        spot = lambda r: [(r['p'][0] + a, r['p'][2] + b) for a, b in ((-.2, -.2), (.2, -.2), (.2, .2), (-.2, .2))]
+        s.new = [r for r in s.new if not s.city.name(r).startswith('P_prop') or not any(s.solid.hits(spot(r), r['p'][1], r['p'][1] + .5))]
         for u in s.units:
             s.stats[f'shops {u.d}'] += 1
         s.stats['shops'] = len(s.units)

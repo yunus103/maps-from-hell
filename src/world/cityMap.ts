@@ -127,6 +127,7 @@ function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial, paint: R
   const kitMat = new THREE.MeshStandardMaterial({
     map: palette, emissiveMap: src.M_kit.emissiveMap, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.88,
   });
+  ownAsphalt(kitMat, palette);
   // Leaf cards only: alphaTest's discard would cost every other kit surface its early depth test.
   const leaf = kitMat.clone();
   leaf.alphaTest = 0.5;
@@ -242,6 +243,40 @@ function thinParts(m: THREE.Material, share = 'color.a') {
   };
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}|thin`;
+}
+
+// The asphalt cell repeats every few metres along a road; from afar its mips and anisotropic taps reached the light
+// cells next to it, bright hairlines across the road. It repeats as a texture of its own instead.
+const ASPHALT = { u: 0, v: 0.25, w: 0.5, h: 0.25 }; // of the kit palette
+
+function ownAsphalt(m: THREE.MeshStandardMaterial, palette: THREE.Texture) {
+  const img = palette.image as ImageBitmap;
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width * ASPHALT.w;
+  canvas.height = img.height * ASPHALT.h;
+  canvas.getContext('2d')!.drawImage(img, -img.width * ASPHALT.u, -img.height * ASPHALT.v);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = palette.colorSpace;
+  tex.flipY = false;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = QUALITY.anisotropy;
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.asphaltMap = { value: tex };
+    // told by a corner of the triangle: at its edges antialiasing takes UVs from a little outside of it
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nflat varying vec2 vCorner;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvCorner = vMapUv;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D asphaltMap;\nflat varying vec2 vCorner;')
+      .replace('#include <map_fragment>', `vec4 sampledDiffuseColor = texture2D(map, vMapUv);
+        const vec2 CELL = vec2(${ASPHALT.u.toFixed(3)}, ${ASPHALT.v.toFixed(3)}), CELL_SIZE = vec2(${ASPHALT.w.toFixed(3)}, ${ASPHALT.h.toFixed(3)});
+        vec2 cell = (vMapUv - CELL) / CELL_SIZE, cellX = dFdx(cell), cellY = dFdy(cell);
+        bool asphalt = vCorner == clamp(vCorner, CELL, CELL + CELL_SIZE);
+        if (asphalt) sampledDiffuseColor = textureGrad(asphaltMap, cell, cellX, cellY);
+        diffuseColor *= sampledDiffuseColor;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (asphalt) totalEmissiveRadiance = vec3(0.0);');
+  };
+  m.customProgramCacheKey = () => 'city-kit';
 }
 
 type Cutout = (u: number, v: number) => boolean;
