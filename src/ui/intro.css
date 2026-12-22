@@ -118,6 +118,7 @@
   #ui.intro-on .screen.scr-end { align-items: flex-start; padding-top: calc(var(--inset-t) + 0.4em); }
   #ui.intro-on .screen.scr-end > :first-child { margin-top: 0; }
   #ui.intro-on :is(.slip-sub, .slip-kicker, .slip-foot, .rank-left, .rank-unlocks, .rank-coll) { display: none; }
+  #ui.intro-on .slip { translate: -1.2em 0; } /* off the corner buttons */
   #ui.intro-on .slip-head { padding-bottom: 0.2em; }
   #ui.intro-on .gar-panel { align-self: start; }
   .intro-rung.now { transform: scale(1.06); }

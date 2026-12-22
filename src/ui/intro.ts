@@ -35,7 +35,7 @@ const SETTLE = 0.4; // s after a cut: a car dropped in at speed smokes its tires
 const SKIP_GRACE = 0.6; // s: the press that started the intro must not skip it
 const PAD_SKIP = [0, 1, 9]; // A, B, Start
 const RING_PAD = 6; // px around the highlighted element
-const ROW_PAD = 2; // the same around one row of the slip: its neighbours stay readable
+const ROW_PAD = 0; // px above and below one row of the slip: its neighbours stay readable
 const FAKE_HIT = 4; // m/s of impact that counts as reaching the fake street's end
 const SHOWROOM: VehicleId[] = ['minivan', 'taxi', 'moto'];
 const WARM_MS = 4000; // the cover never waits longer for the showroom's vehicles
@@ -141,7 +141,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     const o = root.getBoundingClientRect();
     const pad = ringSel!.includes('slip-row') ? ROW_PAD : RING_PAD;
     Object.assign(ringBox.style, {
-      left: `${r.left - o.left - pad}px`, top: `${r.top - o.top - pad}px`, width: `${r.width + 2 * pad}px`, height: `${r.height + 2 * pad}px`,
+      left: `${r.left - o.left - RING_PAD}px`, top: `${r.top - o.top - pad}px`, width: `${r.width + 2 * RING_PAD}px`, height: `${r.height + 2 * pad}px`,
     });
   }
   function caption(text: L10n | null) {
