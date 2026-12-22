@@ -218,7 +218,7 @@ def repave(refs, stats):
     """The pavement turns each corner in a fan of narrow wedges, every one paved in its own direction: a star. Lay each
     fan in the direction of the nearest straight piece instead, cut along that paving's 2 m texture squares."""
     for ref in refs:
-        if ref[3] != 'city_sidewalk':
+        if ref[3] != 'city_sidewalk' or ref[0].get('extras', {}).get('touch') == 'paved':  # done by an earlier run
             continue
         s = ref[1]
         n = np.cross(s[:, 1, :3] - s[:, 0, :3], s[:, 2, :3] - s[:, 0, :3])
@@ -236,7 +236,7 @@ def repave(refs, stats):
         straight = np.nonzero(big > .5)[0]
         if not len(straight):
             continue
-        small = big < 1  # and not laid like a straight piece close by, as all are after a first run
+        small = big < 1  # and not laid like a straight piece close by
         for i, others in enumerate(cKDTree(mid[straight]).query_ball_point(mid, 6)):
             if small[i] and others and turn(way[i], way[straight[others]]).min() < .03:
                 small[i] = False
@@ -266,6 +266,7 @@ def repave(refs, stats):
         ref[1] = np.concatenate([s[keep], np.array(new, s.dtype).reshape(-1, 3, 12)])
         ref[4] = np.ones(len(ref[1]), bool)
         stats['re-paving triangles'] += len(ref[1]) - len(s)
+        ref[0]['extras'] = {'touch': 'paved'}
         ref.append('paved')
 
 

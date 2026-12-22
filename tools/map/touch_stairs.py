@@ -163,5 +163,7 @@ def run(city, stats):
                 rest[np.abs(up[~top]) < .3, :, 8:11] *= DARK
                 stats['triangles'] += len(new) - top.sum()
                 g.write_prim(prim, Mesh.of_soup(np.concatenate([rest, np.array(new)]), g.material(prim)))
+    if not done:
+        return  # an earlier run did all of it, the yards too
     city.resync({NAME})
     yards(city, cKDTree(tree.data[:, [0, 2]]), stats)

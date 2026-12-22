@@ -186,10 +186,10 @@ class Glb:
                 'extensions': {DRACO: {'bufferView': len(s.views) - 1, 'attributes': ids}}}
 
     def write_prim(s, prim, m, bits=18):
-        """Replaces the primitive's geometry; its material stays. 18 bits: vertices already on the 16-bit grid of the
+        """Replaces the primitive's geometry; its material and marks stay. 18 bits: vertices already on the 16-bit grid of the
         shipped piece land within a fraction of a millimetre, so seams to the neighbouring tiles hold."""
         new = s.encode(m, bits)
-        new['material'] = prim['material']
+        new.update({k: prim[k] for k in ('material', 'extras') if k in prim})
         prim.clear()
         prim.update(new)
 
