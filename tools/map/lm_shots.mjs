@@ -5,7 +5,7 @@
 // (Blender (x, y, z) = game (x, z, -y)). Without cam the game's own chase camera frames the car: heading is radians
 // (0 = +Z) or [x, z] of a point the car faces. With cam the free camera is put there; the car stands at `car` (tiles
 // stream around it). --map serves /map/besiktas/* from another folder (a try-out patch), --atlas the same for
-// lm_atlas.webp. One run at a time: a second one waits for the first.
+// lm_atlas.webp. Two runs at a time, a third one waits.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,14 +33,14 @@ const TYPES = { json: 'application/json', glb: 'model/gltf-binary', webp: 'image
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const mutex = createServer();
-for (;;) {
+for (let slot = 0; ; slot = 1 - slot) {
   const ok = await new Promise((r) => {
     mutex.once('error', () => r(false));
-    mutex.listen(9555, '127.0.0.1', () => r(true));
+    mutex.listen(9555 + slot, '127.0.0.1', () => r(true));
   });
   if (ok) break;
   mutex.removeAllListeners();
-  await sleep(2000);
+  await sleep(1000);
 }
 
 const profile = mkdtempSync(join(tmpdir(), 'lmshots-'));
@@ -120,10 +120,15 @@ try {
       await js(`__setFree(false); window.__s6.teleport(${s.car[0]}, ${s.car[1]})`);
       await sleep(1500);
     }
-    const at = await js(`(() => { const m = window.__mfh, c = ${JSON.stringify(s.car)};
+    const place = () => js(`(() => { const m = window.__mfh, c = ${JSON.stringify(s.car)};
       __setFree(false); window.__s6.teleport(c[0], c[1]);
       ${h == null ? '' : `m.car.place(c[0], c[1], ${h}); m.car.syncVisual(1);`}
       const p = m.car.model.group.position; return [p.x, p.y, p.z]; })()`);
+    let at = await place();
+    for (let i = 0; i < 20 && at[1] < -3; i++) { // no ground under it yet
+      await sleep(1000);
+      at = await place();
+    }
     await sleep(s.wait ?? (near ? 900 : 1500));
     if (s.cutscene) {
       await js(`window.__s6.cutscene('spot', ${JSON.stringify(s.cutscene)})`);
