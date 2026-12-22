@@ -197,6 +197,7 @@ class Check:
         for i, f in enumerate(s.fronts):
             f.hidden = s.hidden(f)
             s.notes['fronts behind another house'] += f.hidden > .6
+            s.notes['fronts that another house cuts into'] += 0 < f.hidden <= .6
             parts = [(m, x, sx) for m, x, sx in f.ground] + ([(f.up, 0, f.sx)] if f.up else [])
             for m, x, sx in parts:
                 for q in f.stands_out(s.kit, m, x, sx):

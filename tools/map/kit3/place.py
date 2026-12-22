@@ -61,7 +61,6 @@ class Shape:
     def __init__(s, parts):
         v = np.concatenate([p['v'] for p in parts])
         s.lo, s.hi = v.min(0), v.max(0)
-        s.tris = sum(len(p['t']) for p in parts)
         s.x0, s.z0 = math.floor(s.lo[0] / CELL) * CELL, math.floor(s.lo[2] / CELL) * CELL
         n = round((s.hi[0] - s.x0) / CELL + .5), round((s.hi[2] - s.z0) / CELL + .5)
         s.out, paint, glass = np.full(n, -9.), np.zeros(n), np.zeros(n, bool)
@@ -126,12 +125,15 @@ class Kit:
         s.tris = {n + ('' if d else '~'): sum(len(q['t']) for q in p) for n, d, p in items}
         s.box = {n: (np.min([q['v'].min(0) for q in p], 0), np.max([q['v'].max(0) for q in p], 0)) for n, p in near.items()}
         key = hashlib.md5(b''.join(q['v'].tobytes() + q['w'].tobytes() for p in near.values() for q in p) + inspect.getsource(Shape).encode()).hexdigest()
-        cache = Path(tempfile.gettempdir()) / f'mfh_place_{key}.pickle'
+        cache = Path(tempfile.gettempdir()) / f'mfh_shapes_{key}.pickle'
         if cache.exists():
-            s.shape = pickle.loads(cache.read_bytes())
+            s.shape = {}
+            for n, d in pickle.loads(cache.read_bytes()).items():       # plain dicts: place and check_place both read them
+                s.shape[n] = Shape.__new__(Shape)
+                s.shape[n].__dict__.update(d)
         else:
             s.shape = {n: Shape(p) for n, p in near.items() if n.startswith(('P_up', 'P_gr', 'P_sh', 'P_side'))}
-            cache.write_bytes(pickle.dumps(s.shape))
+            cache.write_bytes(pickle.dumps({n: h.__dict__ for n, h in s.shape.items()}))
         s.variants = {}
         s.roofs = {n: p for n, p in near.items() if n.startswith('P_roof')}
 
@@ -482,12 +484,17 @@ CROWN = {'K_tree': (1.15, 2.3, 4.7), 'K_tree_park': (1.7, 3.0, 6.6), 'K_tree_pla
 FIXED = ('K_lamp_street', 'K_tree', 'K_bus', 'K_elecbox', 'K_bench', 'K_stall', 'K_kamyonet', 'K_container', 'K_festoon', 'K_shed', 'K_corr', 'touch_',
          'K_parasol', 'K_sign_iskele', 'K_simit_cart', 'K_tup_cart', 'K_tea_counter', 'K_quay_rail', 'K_planter')
 OWN_GOODS = re.compile(r'K_(crate|stool|tea_|aframe|chairs|bucket|freezer|sacks|rail_|parasol|simit|pallet)')
+SEATS, SEATED = re.compile(r'K_(stool|tea_table|chairs)'), ('cay', 'kahve', 'lokanta', 'doner', 'pastane')     # loose ones stay near these
+STRAY = re.compile(r'K_(crate|aframe|bucket|freezer|sacks|stool|tea_table|chairs)')
 GONE = re.compile(r'K_(dress|cumba|balcony|awning|grille|sicon|sign_[f2bi]_|sign_(?!iskele)|blade|fascia|lodu|lodm|steps_3|water_tank|poster)')
+
+
+OLD_KIT = json.loads((ROOT / 'assets/raw/map/kit/kit_manifest.json').read_text(encoding='utf8'))['modules']
 
 
 def box_of(name):
     """Footprint and height of a K_ prop: (x0, x1, out0, out1, z1)."""
-    m = street_rules.KIT.get(name)
+    m = OLD_KIT.get(name)
     b = m['bbox'] if m else [-.5, -.5, 0, .5, .5, 2]
     return b[0], b[3], -b[4], -b[1], b[5]
 
@@ -661,7 +668,7 @@ class Placer:
                 if len(mine) < 2 or not units[-1].fits:
                     units, h.shop = [u for u in units if u.house is not h], False
                     s.stats[f'{h.d}: no trade left, now homes'] += 1
-        turn, s.units = defaultdict(int), units
+        turn = defaultdict(int)
         for u in sorted(units, key=lambda u: (u.edge, *u.at)):
             f = u.front
             if not u.module:
@@ -669,9 +676,14 @@ class Placer:
                 k = turn[u.trade] % len(mods)
                 u.module = min(mods[k:] + mods[:k], key=lambda m: round(s.clashes(f, f.stands_out(KIT, m, u.x, f.sx)), 2))
                 turn[u.trade] += 1
+                if s.clashes(f, f.stands_out(KIT, u.module, u.x, f.sx)) > .3:      # its goods and those of a shop round an inner corner
+                    u.house.shop = False
+                    s.stats['shops without room, now homes'] += 1
+                    continue
             f.units.append(u)
             for q in f.stands_out(KIT, u.module, u.x, f.sx):
                 s.things.add(*q, 'front', f)
+        s.units = [u for u in units if u.house.shop]
         for h in s.houses:
             if h.shop:
                 h.main.ground = [(u.module, u.x, h.main.sx) for u in sorted(h.main.units, key=lambda u: u.x)]
@@ -682,7 +694,7 @@ class Placer:
         cost = 0
         for x, z in KIT.doors[name]:
             g = level(front, s.under, x * sx)
-            cost += 60 * max(0, g - z - .04) + 20 * max(0, z - g - .30)
+            cost += 200 * max(0, g - z - .04) + 20 * max(0, z - g - .30)
         return cost
 
     def choose_grounds(s, fronts):
@@ -696,7 +708,7 @@ class Placer:
                 c = s.door_cost(f, m, f.sx) + 1.2 * rnd('ground', *f.p, m) + 1.5 * left.count(m)
                 c += .5 * (m[-1] in 'df' and f.W > 4 or m == 'P_gr_w4_c')       # garages: now and then
                 c -= .5 * (m[-1] == 'e' and f.d in ('sahil', 'meydan'))
-                c += 50 * s.clashes(f, f.stands_out(KIT, m))
+                c += 25 * s.clashes(f, f.stands_out(KIT, m))
                 p = s.by_b[f.b].place if f.kind == 'main' and f.b in s.by_b else None
                 if p:                                                          # its name plate hangs over the door
                     door = p[1]['front']['door']
@@ -727,11 +739,12 @@ class Placer:
         flush = lambda f: any(not KIT.shape[m].boxes for m in KIT.of(f'P_up_w{f.W}_f{f.f}_'))
         for f in sorted(fronts, key=lambda f: (flush(f), f.kind != 'main', f.p[0] + f.p[2])):       # those with a flat variant can give way
             cost, place = {}, s.by_b[f.b].place if f.kind == 'main' else None
-            near = [q.up for q in s.beside(f)[:2] if q.up]
+            next_door = [q for q in s.beside(f)[:2] if q.up]
+            near = [q.up for q in next_door]
             far = [q.up for q in s.beside(f)[2:] if q.up]
             for m in KIT.of(f'P_up_w{f.W}_f{f.f}_'):
                 c = -math.log(max(1e-9, rnd('upper', *f.p, m))) / STYLE[f.d or 'mahalle'][KIT.styles[m]]
-                c += 100 * s.clashes(f, f.stands_out(KIT, m)) + 40 * near.count(m) + 1.5 * far.count(m)
+                c += 100 * s.clashes(f, f.stands_out(KIT, m)) + 40 * near.count(m) + 1.5 * far.count(m) + sum(s.crowd(f, m, q) for q in next_door)
                 if place and place[1]['kind'] == 'shop':
                     a, b, _ = SIGN['board']
                     half = min(f.w - .9, 4) / 2
@@ -744,6 +757,17 @@ class Placer:
                 s.stats['fronts without a variant that stays clear'] += 1
             for q in f.stands_out(KIT, f.up):
                 s.things.add(*q, 'front', f)
+
+    @staticmethod
+    def crowd(f, m, q):
+        """Two houses in a row that both start with a cumba look alike, more so when the cumbas nearly touch."""
+        mine, theirs = ([b for b in KIT.shape[k].boxes if b[2] < 4.5] for k in (m, q.up))
+        cost = .8 * (KIT.styles[m] == KIT.styles[q.up] == 'timber' and bool(mine) and bool(theirs))
+        for a in mine:
+            for b in theirs:
+                x0, x1 = sorted(f.local(q.at(x * q.sx))[0] for x in b[:2])
+                cost += 1.2 * (max(a[0] * f.sx - x1, x0 - a[1] * f.sx) < 1)
+        return cost
 
     def neighbours(s, fronts):
         """Fronts that stand next to each other on one line of houses."""
@@ -926,6 +950,10 @@ class Placer:
                 s.gone.append(r)
                 s.stats['loose goods of the old shops'] += 1
                 continue
+            if STRAY.match(n) and not (SEATS.match(n) and any(math.dist(u.at, (r['p'][0], r['p'][2])) < 6 for u in s.units if u.trade in SEATED)):
+                s.gone.append(r)
+                s.stats['stray goods without their shop'] += 1
+                continue
             small = re.match('K_(pot|cat|crate|stool|tea_table|chairs|aframe|bucket|trash|scooter|planter|bollard|tup_cart|bench)', n)
             new = [q for q in KIT.swap.get(n, ()) if q in KIT.box]
             pose = new and new[int(rnd('prop', *r['p']) * len(new))]
@@ -1099,7 +1127,7 @@ class Wall:
             s.pipe(x, shallow, top)
         for x, z in kinds['K_ac']:
             m = f"P_deco_ac_{'ab'[rnd('ac', x, *key) < .5]}"
-            spot = s.fit(m, s.bare, min(max(x, .7), f.w - .7), z, 2.5)
+            spot = s.fit(m, s.bare, min(max(x, .7), f.w - .7), z, 4)
             if spot:
                 s.hang(m, spot)
         for x, z in kinds['K_laundry_w3']:
