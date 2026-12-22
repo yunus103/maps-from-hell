@@ -1098,6 +1098,10 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     loadLandmarkAtlas(base, QUALITY.anisotropy),
     createBackdrop(scene, map),
   ]);
+  // ?pilot: one street remade after the style bible (pilotStreet.ts). Its code and files load only then.
+  const remake = set && MAP_DIR === 'map/besiktas/' && !['before', null].includes(new URLSearchParams(location.search).get('pilot'))
+    ? await (await import('./pilotStreet')).createPilotStreet(scene, loader, base)
+    : null;
   if (!set) draco.dispose(); // streamed tiles keep decoding
 
   const graph = createRoadGraph(map);
@@ -1214,8 +1218,11 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
         const t = render.tile();
         rtiles.set(key, t);
         // The far layer already holds the stand-ins: skip a tile placement only if it repeats its building's own.
-        yield* render.place(t, d.tile.placements, (inst) => (isFarLod(inst) ? 'skip' : 'part'));
-        if (d.glb) yield* render.bespoke(t, d.glb);
+        yield* render.place(t, d.tile.placements, (inst, _i, name) => (isFarLod(inst) || remake?.hides(name, inst) ? 'skip' : 'part'));
+        if (d.glb) {
+          remake?.cut(d.glb);
+          yield* render.bespoke(t, d.glb);
+        }
       },
       show: (key) => render.show(rtiles.get(key)!),
       unload(key) {
@@ -1258,8 +1265,8 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       *build(key, c) {
         const t = render.tile();
         fcTiles.set(key, t);
-        yield* render.place(t, c.standIns, () => 'standIn');
-        yield* render.place(t, c.fillers, () => 'part'); // no building: drawn whenever their cell is in
+        yield* render.place(t, c.standIns, (inst, _i, name) => (remake?.hides(name, inst) ? 'skip' : 'standIn'));
+        yield* render.place(t, c.fillers, (inst, _i, name) => (remake?.hides(name, inst) ? 'skip' : 'part')); // no building: drawn whenever their cell is in
       },
       show: (key) => render.show(fcTiles.get(key)!),
       unload(key) {
@@ -1304,6 +1311,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
         if (t - focus.at < FOCUS_STALE) streamAt(focus.x, focus.z, focus.vx, focus.vz);
         else streamAt(x, z, cam.vx, cam.vz);
       }
+      remake?.update(camera);
       render.cull(camera);
       render.flush(renderer); // after cull: this frame's fades
     };
