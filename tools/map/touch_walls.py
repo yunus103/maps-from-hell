@@ -12,11 +12,11 @@ from collections import defaultdict, namedtuple
 import numpy as np
 from scipy.spatial import cKDTree
 
-DEEP = 10.  # m, every house module
+DEEP = 10.  # m, every house module at z scale 1; on the map 3-22 m
 FLAT = .04  # z scale of a front used as a wall covering
 SILL = .15
 SEEN = .45  # how much of a view a bare back has to fill, summed over road points 8 m apart
-House = namedtuple('House', 'rec o x z w y top name')
+House = namedtuple('House', 'rec o x z w deep y top name')
 
 
 def axes(rec):
@@ -31,7 +31,7 @@ def houses(city):
         m = re.match(r'K_(?:facade|corner)_w(\d+)_f(\d)', city.name(rec))
         if m:
             s = rec.get('s', [1, 1, 1])
-            h = House(rec, np.array([rec['p'][0], rec['p'][2]]), *axes(rec), int(m[1]) * s[0], rec['p'][1],
+            h = House(rec, np.array([rec['p'][0], rec['p'][2]]), *axes(rec), int(m[1]) * s[0], DEEP * s[2], rec['p'][1],
                       rec['p'][1] + 3.6 + 3.2 * int(m[2]), city.name(rec))
             (flat if s[2] < .1 else full).append(h)
     return full, flat
@@ -39,16 +39,16 @@ def houses(city):
 
 def sills(city, full, flat):
     fronts = full + flat
-    mid = np.array([h.o + h.x * h.w / 2 - h.z * DEEP / 2 for h in fronts])
+    mid = np.array([h.o + h.x * h.w / 2 - h.z * h.deep / 2 for h in fronts])
     tree, change = cKDTree(mid), {}
     for i, h in enumerate(full):
         cut = [0., 0.]
-        for j in tree.query_ball_point(mid[i], 17):
+        for j in tree.query_ball_point(mid[i], 24):
             n = fronts[j]
             if j == i or not n.y < h.y + 4.6 < n.top:
                 continue
             for side in (0, 1):
-                wall = h.o + h.x * h.w * side - h.z * np.arange(.6, 9.6, .4)[:, None]
+                wall = h.o + h.x * h.w * side - h.z * np.arange(.6, h.deep - .4, .4)[:, None]
                 tip = wall + h.x * (SILL if side else -SILL)
                 out, along = (tip - n.o) @ n.z, (tip - n.o) @ n.x
                 hit = ((wall - n.o) @ n.z <= .02) & (out > .005) & (along > 0) & (along < n.w)
@@ -74,24 +74,24 @@ def roads(city):
 
 
 def backs(city, full, flat, stats):
-    o, x, z, w = (np.array([getattr(h, k) for h in full]) for k in ('o', 'x', 'z', 'w'))
-    mid = o + x * w[:, None] / 2 - z * DEEP / 2
+    o, x, z, w, deep = (np.array([getattr(h, k) for h in full]) for k in ('o', 'x', 'z', 'w', 'deep'))
+    mid = o + x * w[:, None] / 2 - z * deep[:, None] / 2
     tree, road = cKDTree(mid), roads(city)
     road_tree = cKDTree(road)
     covered = cKDTree(np.array([h.o + h.x * h.w / 2 for h in flat]))
 
     def clear(p, q, own):
-        near = np.array([i for i in tree.query_ball_point((p + q) / 2, np.hypot(*(q - p)) / 2 + 8) if i != own])
+        near = np.array([i for i in tree.query_ball_point((p + q) / 2, np.hypot(*(q - p)) / 2 + 13) if i != own])
         if not len(near):
             return True
         a = np.stack([((p - o[near]) * x[near]).sum(1), ((p - o[near]) * z[near]).sum(1)], 1)
         d = np.stack([((q - p) * x[near]).sum(1), ((q - p) * z[near]).sum(1)], 1)
         d[np.abs(d) < 1e-9] = 1e-9
-        t1, t2 = (np.array([.1, -DEEP + .1]) - a) / d, (np.stack([w[near] - .1, np.full(len(near), -.1)], 1) - a) / d
+        t1, t2 = (np.stack([np.full(len(near), .1), .1 - deep[near]], 1) - a) / d, (np.stack([w[near] - .1, np.full(len(near), -.1)], 1) - a) / d
         return not (np.maximum(np.minimum(t1, t2).max(1), 0) < np.minimum(np.maximum(t1, t2).min(1), .985)).any()
 
     for i, h in enumerate(full):
-        a, b = h.o - h.z * DEEP, h.o - h.z * DEEP + h.x * h.w
+        a, b = h.o - h.z * h.deep, h.o - h.z * h.deep + h.x * h.w
         m = (a + b) / 2
         if city.landmark(*m) or any(np.abs((flat[k].o - m) @ h.z) < .8 and flat[k].z @ h.z < -.95 for k in covered.query_ball_point(m, 5)):
             continue
