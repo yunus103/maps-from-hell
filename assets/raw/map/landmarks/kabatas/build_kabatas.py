@@ -6,13 +6,17 @@
 # Layout frame (F): origin on the quay at the old pier root, a along the coast (towards Beşiktaş), o seaward along
 # the old pier axis, z up. The terminal stands on a platform in the water like the old head, with the crowd /
 # cutscene strip (a -4..4, o 5..28) left open as the central passage through the building:
-#   west wing  a -26.5..-5  green roof hill rising seawards, big stair, white fin parapets, glazed waiting hall
+#   west wing  a -26.5..-5  the roof park (refs 01, 03): a domed lawn behind timber terraces, the big stair between two
+#                           solid slanted cheek walls up to a white portal, folded white parapets climbing to the
+#                           passage corner, shrubs and thin trees; the glazed waiting hall under it on the sea side
 #   passage    a -5..5      open sky, Turkish-flag bunting, café umbrellas at the mouth
 #   east wing  a 5..26.5    glazed ground floor under a fluted white volume cantilevered landwards with the blue
 #                           KABATAŞ / TRANSFER MERKEZİ letters, İBB and Şehir Hatları logos (ref 02), green roof
-#   pontoon    o 34..38.4   floating dock, tyres, bollards; the vapur moored beyond it
+#   pontoon    o 34..38.4   floating dock, tyres, bollards; the vapur (vapur.py) moored beyond it
+# People, carts, parasols: ../bridge/life.py.
 import math
 import os
+import random
 import sys
 
 import bpy
@@ -23,10 +27,13 @@ sys.path.insert(0, os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "
 import lm_lib  # noqa: E402
 import kit_lib  # noqa: E402
 from lm_lib import G  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "bridge")]
+import life  # noqa: E402
+import vapur as V12  # noqa: E402
 
 GROUP, SLOT = "kabatas", 12
 RECT = {"ibb": (4, 4, 248, 248), "anchor": (260, 4, 120, 120), "cikis": (388, 4, 120, 60),
-        "name": (260, 132, 248, 56), "sehir_blue": (4, 260, 504, 194), "sehir_col": (4, 458, 134, 50)}
+        "name": (260, 132, 248, 56), "ring": (416, 72, 40, 40), "sehir_blue": (4, 260, 504, 194), "sehir_col": (4, 458, 134, 50)}
 O = (-404.0, -420.0)
 _t = Vector((32.0, -26.0)).normalized()
 TDIR = (-_t.y, _t.x, 0.0)                 # along the coast, Fındıklı -> Beşiktaş
@@ -80,37 +87,23 @@ def colhull(pts):
 
 
 # ---------------------------------------------------------------- small props (frame coords)
-def person(g, a, o, z, face_a=0.0, face_o=-1.0, shirt="red", sitting=False):
-    f = Vector(D(face_a, face_o)).normalized()
-    s = Vector((f.y, -f.x, 0.0))
-    c = Vector(P(a, o, z))
+RND = random.Random(1911)
 
-    def at(x, y, h):
-        return tuple(c + s * x + f * y + Vector((0, 0, h)))
 
-    if sitting:
-        hip = 0.45
-        for k in (-0.11, 0.11):
-            g.beam(at(k, 0.0, hip), at(k, 0.42, hip), 0.13, 0.13, "metal")
-            g.beam(at(k, 0.42, hip), at(k, 0.46, 0.02), 0.12, 0.12, "metal")
-    else:
-        hip = 0.88
-        for k in (-0.1, 0.1):
-            g.beam(at(k, 0.0, 0.0), at(k, 0.0, hip), 0.14, 0.14, "metal" if k < 0 else "black")
-    g.beam(at(0, 0, hip), at(0, 0, hip + 0.62), 0.42, 0.24, shirt)
-    g.sphere(at(0, 0.0, hip + 0.8), 0.12, 6, 4, "skin_dark" if shirt in ("white", "yellow") else "bread", smooth_=False)
+def person(g, a, o, z, face_a=0.0, face_o=-1.0, shirt=None, pose="stand", **kw):
+    life.person(g, life.Fr(*P(a, o, z), *D(face_a, face_o)[:2]), RND, pose, top=shirt, seg=5, **kw)
 
 
 def lamp_square(g, a, o, z, h=7.0):
     """Kabataş square lamp: dark square mast with a crown of four spot heads (refs 01, 03)."""
     box(g, a - 0.13, a + 0.13, o - 0.13, o + 0.13, z, z + h, "metal", 0.9)
     box(g, a - 0.45, a + 0.45, o - 0.06, o + 0.06, z + h - 0.12, z + h, "metal", 0.9, skip=())
-    box(g, a - 0.06, a + 0.06, o - 0.45, o + 0.45, z + h - 0.12, z + h, "metal", 0.9, skip=())
+    box(g, a - 0.06, a + 0.06, o - 0.45, o + 0.45, z + h - 0.09, z + h + 0.03, "metal", 0.9, skip=())
     for da, do in ((-0.42, 0), (0.42, 0), (0, -0.42), (0, 0.42)):
         box(g, a + da - 0.1, a + da + 0.1, o + do - 0.1, o + do + 0.1, z + h - 0.34, z + h - 0.12, "black", 1.0,
             skip=())
-        quad(g, [(a + da - 0.07, o + do - 0.07, z + h - 0.345), (a + da + 0.07, o + do - 0.07, z + h - 0.345),
-                 (a + da + 0.07, o + do + 0.07, z + h - 0.345), (a + da - 0.07, o + do + 0.07, z + h - 0.345)],
+        quad(g, [(a + da - 0.07, o + do - 0.07, z + h - 0.365), (a + da + 0.07, o + do - 0.07, z + h - 0.365),
+                 (a + da + 0.07, o + do + 0.07, z + h - 0.365), (a + da - 0.07, o + do + 0.07, z + h - 0.365)],
              "lamp", (0, 0, -1))
     colbox(a - 0.15, a + 0.15, o - 0.15, o + 0.15, z - 1.0, z + 4.0)
 
@@ -130,53 +123,16 @@ def mooring_bitt(g, a, o, z):
     g.cyl(p[0], p[1], z + 0.42, z + 0.5, 0.27, 8, "black")
 
 
-def umbrella(g, a, o, z, sw="yellow"):
-    p = P(a, o, z)
-    g.cyl(p[0], p[1], z, z + 2.3, 0.04, 5, "metal_light")
-    g.cyl(p[0], p[1], z + 2.05, z + 2.55, 1.45, 8, sw, r1=0.05, caps=False, smooth_=False)
-    g.face([(p[0] + 1.45 * math.cos(k * math.pi / 4), p[1] + 1.45 * math.sin(k * math.pi / 4), z + 2.05)
-            for k in range(8)][::-1], sw, (0, 0, -1), None, 0.75)
-    g.cyl(p[0], p[1], z + 0.72, z + 0.76, 0.42, 8, "white")
-    g.cyl(p[0], p[1], z, z + 0.72, 0.05, 4, "metal")
-    for k in range(3):
-        ang = k * 2.1 + 0.4
-        q = (p[0] + 0.75 * math.cos(ang), p[1] + 0.75 * math.sin(ang))
-        g.cyl(q[0], q[1], z, z + 0.45, 0.2, 6, "wood_mid")
-    g.ground_shadow(p[0], p[1], 1.3, 1.3, z + 0.005, 0.6)
-
-
-def simit_cart(g, a, o, z, along=(1.0, 0.0)):
-    """Red simit cart with its glass case and striped canopy (ref 01)."""
-    u = Vector(D(*along)).normalized()
-    n = Vector((u.y, -u.x, 0.0))
-    c = Vector(P(a, o, z))
-
-    def at(x, y, h):
-        return tuple(c + u * x + n * y + Vector((0, 0, h)))
-
-    def bx(x0, x1, y0, y1, z0, z1, sw, shade=1.0):
-        fr = kit_lib.Fr(at(0, 0, 0), tuple(u))
-        g.fbox(fr, x0, x1, z0, z1, y0, y1, sw, ("bottom",), shade)
-
-    bx(-0.7, 0.7, -0.4, 0.4, 0.5, 1.05, "red")
-    bx(-0.66, 0.66, -0.36, 0.36, 1.05, 1.55, "glass", 1.1)
-    bx(-0.7, 0.7, -0.4, 0.4, 1.55, 1.62, "red")
-    for x in (-0.66, 0.66):
-        for y in (-0.36, 0.36):
-            g.beam(at(x, y, 1.62), at(x, y, 2.05), 0.04, 0.04, "metal_light")
-    for k in range(6):
-        x0 = -0.85 + k * 0.283
-        sw = "red" if k % 2 == 0 else "white"
-        g.face([at(x0, -0.55, 2.05), at(x0 + 0.283, -0.55, 2.05), at(x0 + 0.283, 0.0, 2.25), at(x0, 0.0, 2.25)], sw,
-               (0, 0, 1))
-        g.face([at(x0, 0.55, 2.05), at(x0 + 0.283, 0.55, 2.05), at(x0 + 0.283, 0.0, 2.25), at(x0, 0.0, 2.25)], sw,
-               (0, 0, 1))
-    for k in range(5):
-        g.torus(at(-0.45 + k * 0.22, 0.0, 1.12), 0.08, 0.03, 6, 3, "simit")
-    for y in (-0.42, 0.42):
-        g.wheel(at(0.2, y, 0.32), 0.3, 0.04, 10, "metal", axis="y")
-    g.beam(at(-0.7, 0, 0.55), at(-1.2, 0, 0.75), 0.05, 0.05, "metal")
-    g.ground_shadow(c.x, c.y, 0.9, 0.9, z + 0.005, 0.7)
+def umbrella(g, a, o, z, sw="yellow", guests=2):
+    """Yellow café parasol over a set table (ref 01) with chairs and guests."""
+    Fp = life.Fr(*P(a, o, z), *D(1, 0)[:2])
+    life.parasol(g, Fp.sub(0.0, 0.0), sw, "mustard" if sw == "yellow" else "awn_white", 2.6, 1.5, 8)
+    life.table_set(g, Fp, "white")
+    for k, turn in enumerate((0.0, math.pi)):
+        Fc = Fp.sub(0, -0.74 if k == 0 else 0.74, 0, turn)
+        life.chair_lite(g, Fc, "wood_dark")
+        if k < guests:
+            life.person_lite(g, Fc.sub(0, -0.04), RND, "sit")
 
 
 def flagpole(g, a, o, z, h=11.0, flag_dir=(1.0, 0.0)):
@@ -287,9 +243,11 @@ def deck(g):
         o = o0
         while o < o1 - 1e-6:
             oe = min(o1, o + 2.0)
-            quad(g, [(a0, o, DZ), (a1, o, DZ), (a1, oe, DZ), (a0, oe, DZ)], "stone_light", (0, 0, 1),
-                 0.93 if k % 2 else 0.98)
+            quad(g, [(a0, o, DZ), (a1, o, DZ), (a1, oe, DZ), (a0, oe, DZ)], "stone", (0, 0, 1),
+                 1.0 if k % 2 else 1.08)
             o, k = oe, k + 1
+    for a0, a1 in ((-27.6, -5.6), (5.6, 27.6)):            # the dark drain strip across the pavers (ref 04)
+        quad(g, [(a0, 6.55, DZ + 0.02), (a1, 6.55, DZ + 0.02), (a1, 6.95, DZ + 0.02), (a0, 6.95, DZ + 0.02)], "metal", (0, 0, 1), 1.0)
     # fascia (concrete apron over the water) with the wet line
     edges = [((-6, -1.0), (-6, 6)), ((-28, 6), (-6, 6)), ((-28, 6), (-28, 34)), ((28, 34), (28, 6)), ((6, 6), (28, 6)),
              ((6, 6), (6, -1.0))]
@@ -297,20 +255,17 @@ def deck(g):
         nrm = (-1, 0, 0) if a0 == a1 and a0 < 0 else (1, 0, 0) if a0 == a1 else (0, -1, 0)
         if a0 == a1 == 28:
             nrm = (1, 0, 0)
-        quad(g, [(a0, o0, WZ - 0.6), (a1, o1, WZ - 0.6), (a1, o1, DZ), (a0, o0, DZ)], "concrete", nrm, 0.85, zr)
-        quad(g, [(a0, o0, WZ - 0.15), (a1, o1, WZ - 0.15), (a1, o1, WZ + 0.35), (a0, o0, WZ + 0.35)], "plant_dark",
-             nrm, 0.55, zr)
+        for z0, z1, sw, sh in ((WZ - 0.6, WZ + 0.35, "plant_dark", 0.55), (WZ + 0.35, DZ, "concrete", 0.85)):
+            quad(g, [(a0, o0, z0), (a1, o1, z0), (a1, o1, z1), (a0, o0, z1)], sw, nrm, sh, zr)
     # sea edge of the platform beside the pontoon ends
     for a0, a1 in ((-28, -24), (20, 28)):
         quad(g, [(a0, 34, WZ - 0.6), (a1, 34, WZ - 0.6), (a1, 34, DZ), (a0, 34, DZ)], "concrete", (0, 1, 0), 0.85, zr)
     # pontoon: dark steel hull, light deck, yellow edge, tyre fenders on its sea face
     pz = DZ - 0.04
-    box(g, -24.0, 20.0, 34.0, 38.4, WZ - 0.5, pz, "metal", 0.95, skip=("bottom", "back"))
+    box(g, -24.0, 20.0, 34.0, 38.4, WZ - 0.5, pz, "metal", 0.95, skip=("bottom", "back", "top"))
     for a0, a1 in ((-24, 20),):
-        quad(g, [(a0, 34.05, pz + 0.002), (a1, 34.05, pz + 0.002), (a1, 38.4, pz + 0.002), (a0, 38.4, pz + 0.002)],
-             "concrete", (0, 0, 1), 0.9)
-        quad(g, [(a0, 38.05, pz + 0.006), (a1, 38.05, pz + 0.006), (a1, 38.35, pz + 0.006), (a0, 38.35, pz + 0.006)],
-             "yellow", (0, 0, 1))
+        for o0, o1, sw in ((34.0, 38.05, "concrete"), (38.05, 38.4, "yellow")):
+            quad(g, [(a0, o0, pz), (a1, o0, pz), (a1, o1, pz), (a0, o1, pz)], sw, (0, 0, 1), 0.9 if sw == "concrete" else 1.0)
     for i in range(9):
         a = -21.5 + i * 5.0
         g.wheel(P(a, 38.55, WZ + 0.55), 0.42, 0.16, 8, "black", axis="x")
@@ -342,73 +297,144 @@ def deck(g):
 
 # ---------------------------------------------------------------- west wing: the green-roof hill
 WA0, WA1, WO0, WO1 = -26.5, -5.0, 10.0, 30.0
-LAWN0, LAWN1, LAWN_O1 = 1.3, 8.4, 27.5
+LAWN0, LAWN1, LAWN_O1 = 1.6, 7.2, 27.5
+ST0, ST1, ST_O0, ST_O1, ST_Z = -19.8, -13.6, 7.2, 20.0, 6.9        # the stair: across, foot, head, landing height
+CHK = 0.45                                                         # its cheek walls
+WALL_P = ((WO0, 5.2), (WO1, 8.3))                                  # top of the passage wall (o, z)
+WALL_F = ((WO0 - 2.8, DZ + 0.6), (16.0, 5.15), (WO1, 8.2))         # top of the Fındıklı side wall
 
 
-def hill_z(o):
-    """Lawn height of the west wing at o."""
-    if o <= WO0:
-        return LAWN0
-    if o >= LAWN_O1:
-        return LAWN1
-    return LAWN0 + (LAWN1 - LAWN0) * (o - WO0) / (LAWN_O1 - WO0)
+def along(line, o):
+    for (o0, z0), (o1, z1) in zip(line, line[1:]):
+        if o <= o1:
+            return z0 + (z1 - z0) * (o - o0) / (o1 - o0)
+    return line[-1][1]
+
+
+def hill_z(o, a=-10.0):
+    """Lawn height of the roof park: a mound, steep at the terraces and flattening out to the crest."""
+    t = min(1.0, max(0.0, (o - WO0) / (LAWN_O1 - WO0)))
+    swell = 0.35 * math.sin(math.pi * t) * math.sin(math.pi * min(1.0, max(0.0, (a - WA0) / (WA1 - WA0))))
+    return LAWN0 + (LAWN1 - LAWN0) * (1.0 - (1.0 - t) ** 1.5) + swell
+
+
+def lawn(g, a0, a1, o0, o1, na, no):
+    """Patch of the mound, smooth, with soft light and dark drifts in the vertex colours."""
+    def vert(i, k):
+        a, o = a0 + (a1 - a0) * i / na, o0 + (o1 - o0) * k / no
+        z = hill_z(o, a)
+        sh = 0.92 + 0.12 * (z / LAWN1) + 0.09 * math.sin(a * 0.9 + o * 0.55) * math.sin(o * 0.8 - a * 0.35)
+        return P(a, o, z), sh
+    for i in range(na):
+        for k in range(no):
+            q = [vert(i, k), vert(i + 1, k), vert(i + 1, k + 1), vert(i, k + 1)]
+            pts, sh = [p for p, _ in q], [c for _, c in q]
+            if (Vector(pts[1]) - Vector(pts[0])).cross(Vector(pts[3]) - Vector(pts[0])).z < 0:
+                pts, sh = pts[::-1], sh[::-1]
+            g._push(pts, [kit_lib.pal_uv("plant", p, (0, 10)) for p in pts], [g._col(p, c) for p, c in zip(pts, sh)], 0, True)
+
+
+def shrub(g, a, o, z, r, sw="plant_dark"):
+    p = P(a, o, z)
+    g.sphere((p[0], p[1], z + r * 0.55), r, 7, 4, sw, sz=0.8, smooth_=True)
+    q = P(a + r * 0.75, o + r * 0.2, z)
+    g.sphere((q[0], q[1], z + r * 0.35), r * 0.65, 6, 3, "plant", sz=0.85, smooth_=True)
+
+
+def thin_tree(g, a, o, z, h):
+    """The park's young slender trees (ref 03)."""
+    p = P(a, o, z)
+    g.cyl(p[0], p[1], z - 0.1, z + h * 0.55, 0.07, 5, "wood_dark", caps=False)
+    for dz, r, sw in ((0.45, 0.62, "plant_dark"), (0.68, 0.55, "plant"), (0.88, 0.36, "plant")):
+        g.sphere((p[0] + 0.1 * math.sin(dz * 9), p[1] + 0.1 * math.cos(dz * 7), z + h * dz), r, 7, 4, sw, sz=1.15, smooth_=True)
+
+
+def slant_wall(g, a, thick, line, z_of_foot, side):
+    """White wall in the plane a (thickness towards -side), its top along `line` [(o, z)]: both faces, coping, ends."""
+    b = a - side * thick
+    zr = (DZ, 9.5)
+    for (o0, z0), (o1, z1) in zip(line, line[1:]):
+        for aa, sd, sh in ((a, side, 1.0), (b, -side, 0.9)):
+            quad(g, [(aa, o0, z_of_foot), (aa, o1, z_of_foot), (aa, o1, z1), (aa, o0, z0)], "white", (sd, 0, 0), sh, zr)
+        quad(g, [(a, o0, z0), (a, o1, z1), (b, o1, z1), (b, o0, z0)], "white", (0, -(z1 - z0), o1 - o0), 1.06, zr)
+    for (oo, zz), sd in ((line[0], -1), (line[-1], 1)):
+        quad(g, [(a, oo, z_of_foot), (b, oo, z_of_foot), (b, oo, zz), (a, oo, zz)], "white", (0, sd, 0), 0.97, zr)
 
 
 def west_wing(g):
     zr = (DZ, 9.5)
-    # side walls: section polygon in (o, z), extruded 0.4 m thick
-    sec = [(WO0, DZ), (WO1, DZ), (WO1, LAWN1 + 0.3), (LAWN_O1, LAWN1 + 0.3), (WO0, LAWN0 + 0.3)]
-    for a_out, a_in, side in ((WA0, WA0 + 0.4, -1), (WA1, WA1 - 0.4, 1)):
-        quad(g, [(a_out, o, z) for o, z in sec], "white", (side, 0, 0), 1.0, zr)
-        quad(g, [(a_in, o, z) for o, z in sec], "white", (-side, 0, 0), 0.92, zr)
-        for (oa, za), (ob, zb) in zip(sec[1:], sec[2:] + sec[:1]):
-            if za < DZ + 0.01 and zb < DZ + 0.01:
-                continue
-            dn = (0.0, zb - za, -(ob - oa))   # sec runs counter-clockwise in (o, z): outward = (dz, -do)
-            quad(g, [(a_out, oa, za), (a_in, oa, za), (a_in, ob, zb), (a_out, ob, zb)], "white", dn, 1.02, zr)
-    # land-end retaining wall with timber seating steps in front of it (ref 01's tribune)
-    box(g, WA0 + 0.4, WA1 - 0.4, WO0 - 0.01, WO0 + 0.4, DZ, LAWN0, "white", 0.95, skip=("bottom",), zr=zr)
-    for k, (oo, hz) in enumerate(((WO0 - 1.6, 0.45), (WO0 - 0.8, 0.9))):
-        box(g, -18.5, WA1 - 0.4, oo, oo + 0.8, DZ, DZ + hz, "wood_mid", 0.95 - 0.05 * k, zr=(DZ, DZ + 1.2))
-    colbox(-18.5, WA1 - 0.4, WO0 - 1.6, WO0, DZ - 1.0, DZ + 0.9)
-    # lawn: the slope and the flat top
+    # the folded white walls: the Fındıklı side from the ground up, the passage side from its high corner to the sea,
+    # and the front return climbing from the terraces to that corner (ref 01)
+    slant_wall(g, WA0, 0.4, WALL_F, DZ, -1)
+    slant_wall(g, WA1, 0.4, WALL_P, DZ, 1)
+    fa0, fz0, fz1 = -10.3, 1.95, WALL_P[0][1]
+    for oo, sd, sh in ((WO0 - 0.02, -1, 1.0), (WO0 + 0.35, 1, 0.9)):
+        quad(g, [(fa0, oo, DZ), (WA1, oo, DZ), (WA1, oo, fz1), (fa0, oo, fz0)], "white", (0, sd, 0), sh, zr)
+    quad(g, [(fa0, WO0 - 0.02, fz0), (WA1, WO0 - 0.02, fz1), (WA1, WO0 + 0.35, fz1), (fa0, WO0 + 0.35, fz0)], "white",
+         (-(fz1 - fz0), 0, WA1 - fa0), 1.06, zr)
+    quad(g, [(fa0, WO0 - 0.02, DZ), (fa0, WO0 + 0.35, DZ), (fa0, WO0 + 0.35, fz0), (fa0, WO0 - 0.02, fz0)], "white", (-1, 0, 0), 0.97, zr)
+    # timber terraces on both sides of the stair: three seats with light nosings, the lawn starts behind the top one
+    for a0, a1 in ((WA0 + 0.4, ST0 - CHK), (ST1 + CHK, fa0)):
+        for k in range(3):
+            oo, hz = WO0 - 2.4 + 0.8 * k, 0.48 * (k + 1)
+            zb = DZ + 0.48 * k
+            quad(g, [(a0, oo, zb), (a1, oo, zb), (a1, oo, DZ + hz), (a0, oo, DZ + hz)], "wood_dark", (0, -1, 0), 0.95, (DZ, DZ + 2))
+            quad(g, [(a0, oo, DZ + hz), (a1, oo, DZ + hz), (a1, oo + 0.8, DZ + hz), (a0, oo + 0.8, DZ + hz)], "wood_mid", (0, 0, 1), 0.9,
+                 (DZ, DZ + 2))
+            quad(g, [(a0, oo - 0.02, DZ + hz - 0.1), (a1, oo - 0.02, DZ + hz - 0.1), (a1, oo - 0.02, DZ + hz + 0.01),
+                     (a0, oo - 0.02, DZ + hz + 0.01)], "wood_light", (0, -1, 0), 0.95, (DZ, DZ + 2))
+        if a1 == fa0:       # open end beside the café
+            for k in range(3):
+                quad(g, [(a1, WO0 - 2.4 + 0.8 * k, DZ), (a1, WO0 - 1.6 + 0.8 * k, DZ), (a1, WO0 - 1.6 + 0.8 * k, DZ + 0.48 * (k + 1)), (a1, WO0 - 2.4 + 0.8 * k, DZ + 0.48 * (k + 1))],
+                     "wood_dark", (1, 0, 0), 0.8, (DZ, DZ + 2))
+        colbox(a0, a1, WO0 - 2.4, WO0, DZ - 1.0, DZ + 0.9)
+        lawn(g, a0, a1, WO0, ST_O1 + 2.7, 5 if a1 < -15 else 3, 9)
+        z = lambda o, a: hill_z(o, a)
+        quad(g, [(a0, WO0, DZ + 1.4), (a1, WO0, DZ + 1.4), (a1, WO0, LAWN0), (a0, WO0, LAWN0)], "white", (0, -1, 0), 0.95, zr)
+    lawn(g, fa0, WA1 - 0.4, WO0 + 0.35, ST_O1 + 2.7, 3, 9)
+    lawn(g, WA0 + 0.4, WA1 - 0.4, ST_O1 + 2.7, LAWN_O1, 9, 3)
     a0, a1 = WA0 + 0.4, WA1 - 0.4
-    steps_a0, steps_a1 = -24.6, -19.4
-    for (sa0, sa1) in ((a0, steps_a0 - 0.35), (steps_a1 + 0.35, a1)):
-        quad(g, [(sa0, WO0 + 0.4, LAWN0), (sa1, WO0 + 0.4, LAWN0), (sa1, LAWN_O1, LAWN1), (sa0, LAWN_O1, LAWN1)],
-             "plant", (0, -(LAWN1 - LAWN0), LAWN_O1 - WO0), 1.0, (0, 10))
-    quad(g, [(a0, LAWN_O1, LAWN1), (a1, LAWN_O1, LAWN1), (a1, WO1, LAWN1), (a0, WO1, LAWN1)], "plant", (0, 0, 1), 1.0,
-         (0, 10))
-    # big stair up the hill (ref 01): treads + risers between two white cheek walls
-    n = 26
-    o_s0, o_s1 = WO0 - 2.6, LAWN_O1
+    quad(g, [(a0, LAWN_O1, LAWN1), (a1, LAWN_O1, LAWN1), (a1, WO1, LAWN1), (a0, WO1, LAWN1)], "plant", (0, 0, 1), 1.0, (0, 10))
+    # the big stair and its solid cheek walls, level round the landing
+    n = 22
     for i in range(n):
-        oa = o_s0 + (o_s1 - o_s0) * i / n
-        ob = o_s0 + (o_s1 - o_s0) * (i + 1) / n
-        za = DZ + (LAWN1 - DZ) * i / n
-        zb = DZ + (LAWN1 - DZ) * (i + 1) / n
-        quad(g, [(steps_a0, oa, za), (steps_a1, oa, za), (steps_a1, oa, zb), (steps_a0, oa, zb)], "stone",
-             (0, -1, 0), 0.8, (0, 10))
-        quad(g, [(steps_a0, oa, zb), (steps_a1, oa, zb), (steps_a1, ob, zb), (steps_a0, ob, zb)], "stone_light",
-             (0, 0, 1), 1.0, (0, 10))
-    for a_c, side in ((steps_a0 - 0.35, -1), (steps_a1, 1)):
-        cheek = [(o_s0, DZ), (o_s0, DZ + 0.6), (o_s1, LAWN1 + 0.6), (o_s1, LAWN1)]
-        for a_f, s2 in ((a_c, -1), (a_c + 0.35, 1)):
-            quad(g, [(a_f, o, z) for o, z in cheek], "white", (s2, 0, 0), 0.97, (0, 10))
-        quad(g, [(a_c, o_s0, DZ + 0.6), (a_c + 0.35, o_s0, DZ + 0.6), (a_c + 0.35, o_s1, LAWN1 + 0.6),
-                 (a_c, o_s1, LAWN1 + 0.6)], "white", (0, -(LAWN1 - DZ), o_s1 - o_s0), 1.05, (0, 10))
-        quad(g, [(a_c, o_s0, DZ), (a_c + 0.35, o_s0, DZ), (a_c + 0.35, o_s0, DZ + 0.6), (a_c, o_s0, DZ + 0.6)],
-             "white", (0, -1, 0), 0.95, (0, 10))
-    for a_h in (steps_a0 + 0.15, steps_a1 - 0.15):   # handrails
-        g.beam(P(a_h, o_s0 + 0.5, DZ + 1.0), P(a_h, o_s1, LAWN1 + 1.0), 0.05, 0.05, "metal")
-    colhull([(steps_a0 - 0.4, o_s0, DZ - 1.0), (steps_a1 + 0.4, o_s0, DZ - 1.0), (steps_a0 - 0.4, WO0, DZ - 1.0),
-             (steps_a1 + 0.4, WO0, DZ - 1.0), (steps_a0 - 0.4, o_s0, DZ + 0.25),
-             (steps_a1 + 0.4, o_s0, DZ + 0.25), (steps_a0 - 0.4, WO0, DZ + 1.0), (steps_a1 + 0.4, WO0, DZ + 1.0)])
+        oa, ob = ST_O0 + (ST_O1 - ST_O0) * i / n, ST_O0 + (ST_O1 - ST_O0) * (i + 1) / n
+        za, zb = DZ + (ST_Z - DZ) * i / n, DZ + (ST_Z - DZ) * (i + 1) / n
+        quad(g, [(ST0, oa, za), (ST1, oa, za), (ST1, oa, zb), (ST0, oa, zb)], "stone", (0, -1, 0), 0.72, (0, 10))
+        quad(g, [(ST0, oa, zb), (ST1, oa, zb), (ST1, ob, zb), (ST0, ob, zb)], "stone_light", (0, 0, 1), 0.98, (0, 10))
+    o_l = ST_O1 + 2.7
+    quad(g, [(ST0, ST_O1, ST_Z), (ST1, ST_O1, ST_Z), (ST1, o_l, ST_Z), (ST0, o_l, ST_Z)], "stone_light", (0, 0, 1), 0.95, (0, 10))
+    cheek = ((ST_O0 - 0.25, DZ + 0.75), (ST_O1, ST_Z + 0.95), (o_l, ST_Z + 0.95))
+    slant_wall(g, ST0 - CHK, CHK, cheek, DZ, -1)
+    slant_wall(g, ST1 + CHK, CHK, cheek, DZ, 1)
+    # the portal at the head of the stair: white frame, dark doorway, no lettering (ref 01)
+    pz = ST_Z + 2.6
+    box(g, ST0 - CHK, ST1 + CHK, o_l, o_l + 0.5, LAWN1 - 0.4, pz, "white", 1.0, skip=("bottom",), zr=zr)
+    quad(g, [(ST0 + 1.6, o_l - 0.02, ST_Z), (ST1 - 1.6, o_l - 0.02, ST_Z), (ST1 - 1.6, o_l - 0.02, ST_Z + 1.75), (ST0 + 1.6, o_l - 0.02, ST_Z + 1.75)],
+         "glass", (0, -1, 0), 0.8, zr)
+    for a_h in (ST0 + 0.18, (ST0 + ST1) / 2, ST1 - 0.18):   # handrails with their posts
+        g.beam(P(a_h, ST_O0 + 0.4, DZ + 1.15), P(a_h, ST_O1, ST_Z + 0.95), 0.06, 0.06, "metal")
+        for i in range(5):
+            t = (i + 0.3) / 5
+            o = ST_O0 + (ST_O1 - ST_O0) * t
+            zf = DZ + (ST_Z - DZ) * t
+            g.beam(P(a_h, o, zf), P(a_h, o, zf + 0.97), 0.05, 0.05, "metal")
+    colhull([(ST0 - CHK, ST_O0 - 0.25, DZ - 1.0), (ST1 + CHK, ST_O0 - 0.25, DZ - 1.0), (ST0 - CHK, WO0, DZ - 1.0),
+             (ST1 + CHK, WO0, DZ - 1.0), (ST0 - CHK, ST_O0 - 0.25, DZ + 0.25), (ST1 + CHK, ST_O0 - 0.25, DZ + 0.25),
+             (ST0 - CHK, WO0, DZ + 1.3), (ST1 + CHK, WO0, DZ + 1.3)])
+    # planting: shrubs along the crest and the walls, a few slender trees
+    r = random.Random(34)
+    for a in (-25.2, -22.8, -21.2, -11.6, -9.4, -7.4, -6.2):
+        shrub(g, a, 26.4 + r.uniform(-0.6, 0.6), LAWN1 - 0.05, r.uniform(0.42, 0.7))
+    for a, o in ((-25.0, 13.2), (-21.3, 11.3), (-12.2, 11.6), (-8.0, 14.0), (-6.4, 19.5), (-24.6, 21.0)):
+        shrub(g, a, o, hill_z(o, a) - 0.05, r.uniform(0.35, 0.55), "plant" if o < 12 else "plant_dark")
+    for a, o, h in ((-23.4, 17.0, 3.0), (-9.6, 17.6, 3.2), (-22.6, 24.6, 2.6), (-7.2, 24.0, 2.7)):
+        thin_tree(g, a, o, hill_z(o, a), h)
     # sea face: the glazed waiting hall towards the pontoon
-    zg0, zg1 = DZ + 0.25, 7.5
+    zg0, zg1 = DZ + 0.25, 6.4
     quad(g, [(WA1, WO1, zg0), (WA0, WO1, zg0), (WA0, WO1, zg1), (WA1, WO1, zg1)], "glass", (0, 1, 0), 1.0, (zg0, zg1))
     box(g, WA0, WA1, WO1, WO1 + 0.05, DZ, zg0, "metal", 0.8, skip=("bottom", "back"))
-    box(g, WA0 - 0.2, WA1 + 0.1, WO1 - 0.2, WO1 + 1.2, 7.5, LAWN1 + 0.3, "white", 1.05, skip=("back",), zr=zr)
+    box(g, WA0 - 0.2, WA1 + 0.1, WO1 - 0.2, WO1 + 1.2, 6.4, LAWN1 + 0.3, "white", 1.05, skip=("back",), zr=zr)
     a = WA0
     while a < WA1 - 0.1:
         box(g, a - 0.06, a + 0.06, WO1, WO1 + 0.12, zg0, zg1, "metal_light", 1.0, skip=("bottom", "top", "back"))
@@ -417,9 +443,9 @@ def west_wing(g):
     for a in (-17.0, -12.5):   # hall doors to the boarding strip
         quad(g, [(a - 1.0, WO1 + 0.02, zg0), (a + 1.0, WO1 + 0.02, zg0), (a + 1.0, WO1 + 0.02, 2.6),
                  (a - 1.0, WO1 + 0.02, 2.6)], "shopGlass", (0, 1, 0), 1.0)
-    atlas_panel(g, P(-15.75, WO1 + 1.23, 8.15), D(1, 0), 2.6, 1.0, "sehir_blue")
+    atlas_panel(g, P(-15.75, WO1 + 1.23, 6.95), D(1, 0), 2.6, 1.0, "sehir_blue")
     # Fındıklı side: a low glazed band under the slope and the hall's upper glazing at the sea end
-    for o0, o1, z0, z1 in ((15.5, WO1 - 0.4, DZ + 0.35, 2.9), (24.5, WO1 - 0.4, 3.4, 6.6)):
+    for o0, o1, z0, z1 in ((15.5, WO1 - 0.4, DZ + 0.35, 2.9), (24.5, WO1 - 0.4, 3.4, 6.0)):
         quad(g, [(WA0 - 0.02, o1, z0), (WA0 - 0.02, o0, z0), (WA0 - 0.02, o0, z1), (WA0 - 0.02, o1, z1)], "glass",
              (-1, 0, 0), 1.0, (z0, z1))
         o = o0
@@ -436,20 +462,19 @@ def west_wing(g):
             box(g, WA1, WA1 + 0.1, o - 0.05, o + 0.05, DZ, 3.4, "metal", 0.9, skip=("left", "top", "bottom"))
         g.card([P(a_f + 0.02, 14.4, DZ + 0.2), P(a_f + 0.02, 22.0, DZ + 0.2), P(a_f + 0.02, 22.0, 3.0),
                 P(a_f + 0.02, 14.4, 3.0)], "int_cafe", D(1, 0), two_sided=False)
-    # white fin parapets along the slope edges and the sea edge (refs 01, 04)
-    top = lambda a, o: hill_z(o) + 0.3
-    fin_rail(g, [(WA0 + 0.2, WO0), (WA0 + 0.2, LAWN_O1), (WA0 + 0.2, WO1 - 0.2), (WA1 - 0.2, WO1 - 0.2),
-                 (WA1 - 0.2, LAWN_O1), (WA1 - 0.2, WO0)], top)
-    # collision: the hill as one wedge, the sea-end hall as a box
-    colhull([(WA0, WO0, DZ - 1.0), (WA1, WO0, DZ - 1.0), (WA0, WO1, DZ - 1.0), (WA1, WO1, DZ - 1.0),
-             (WA0, WO0, LAWN0 + 0.3), (WA1, WO0, LAWN0 + 0.3), (WA0, WO1, LAWN1 + 0.3), (WA1, WO1, LAWN1 + 0.3)])
+    # white fins along the passage wall, the thin rail along the crest and the sea edge (refs 01, 04)
+    fin_rail(g, [(WA1 - 0.2, WO1 - 0.2), (WA1 - 0.2, WO0 + 2.0)], lambda a, o: along(WALL_P, o), h=0.75, pitch=0.6)
+    railing(g, [(WA0 + 0.6, WO1 - 0.2), (WA1 - 0.6, WO1 - 0.2)], LAWN1 + 0.3, 0.95, "metal_light", 1.8)
+    # collision: the hill as two wedges (steep front, flat crest)
+    for (o0, z0), (o1, z1) in (((WO0, LAWN0 + 0.3), (17.0, 5.0)), ((17.0, 5.0), (WO1, LAWN1 + 0.6))):
+        colhull([(a, o, z) for a in (WA0, WA1) for o, z in ((o0, DZ - 1.0), (o1, DZ - 1.0), (o0, z0), (o1, z1))])
     return zr
 
 
 # ---------------------------------------------------------------- east wing: the KABATAŞ volume
 EA0, EA1, EO0, EO1 = 5.0, 26.5, 8.5, 30.0   # upper volume (cantilevered landwards to EO0)
 GF_O0 = 13.5                                 # ground-floor glass line under the cantilever
-UZ0, UZ1 = 4.6, 11.0
+UZ0, UZ1 = 4.6, 12.0
 
 
 def east_wing(g):
@@ -485,12 +510,13 @@ def east_wing(g):
     for a_face, side in ((EA0, -1), (EA1, 1)):
         flutes(g, EO0, EO1, a_face, side, UZ0, wz0, along_o=True)
         flutes(g, EO0, EO1, a_face, side, wz1, UZ1, along_o=True)
-        flutes(g, EO0, 11.5, a_face, side, wz0, wz1, along_o=True)
-        quad(g, [(a_face + side * 0.02, 11.5 if side < 0 else EO1, wz0),
-                 (a_face + side * 0.02, EO1 if side < 0 else 11.5, wz0),
-                 (a_face + side * 0.02, EO1 if side < 0 else 11.5, wz1),
-                 (a_face + side * 0.02, 11.5 if side < 0 else EO1, wz1)], "glass", (side, 0, 0), 1.05, (wz0, wz1))
-        for o in [11.5 + k * 1.85 for k in range(11)]:
+        ow = 11.5 if side < 0 else 20.75       # the Beşiktaş side keeps a solid panel for its lettering
+        flutes(g, EO0, ow, a_face, side, wz0, wz1, along_o=True)
+        quad(g, [(a_face + side * 0.02, ow if side < 0 else EO1, wz0),
+                 (a_face + side * 0.02, EO1 if side < 0 else ow, wz0),
+                 (a_face + side * 0.02, EO1 if side < 0 else ow, wz1),
+                 (a_face + side * 0.02, ow if side < 0 else EO1, wz1)], "glass", (side, 0, 0), 1.05, (wz0, wz1))
+        for o in [11.5 + k * 1.85 for k in range(0 if side < 0 else 5, 11)]:
             box(g, a_face + side * 0.02 - 0.04, a_face + side * 0.02 + 0.04, o - 0.04, o + 0.04, wz0, wz1,
                 "metal_light", 1.0, skip=("bottom", "top"))
     # roof: lawn + white fin parapet
@@ -502,13 +528,14 @@ def east_wing(g):
     # then the İBB and Şehir Hatları logos (ref 02)
     right = D(-1, 0)
     face_o = EO0 - 0.13
-    letters(g, "KABATAŞ", P(19.5, face_o, 9.05), right, 2.6, 0.3, size_w=13.0)
-    letters(g, "TRANSFER MERKEZİ", P(19.5, face_o, 7.05), right, 0.82, 0.14, size_w=12.6, font=FONT_BOLD)
-    letters(g, "2025", P(14.0, face_o, 6.2), right, 0.45, 0.1, font=FONT_BOLD)
-    atlas_panel(g, P(11.6, face_o - 0.14, 7.9), right, 2.6, 2.6, "ibb")
-    atlas_panel(g, P(11.6, face_o - 0.1, 7.9), right, 2.6, 2.6, "ibb", shade=0.45)
-    atlas_panel(g, P(7.6, face_o - 0.14, 7.8), right, 4.6, 1.77, "sehir_blue")
-    atlas_panel(g, P(7.6, face_o - 0.1, 7.8), right, 4.6, 1.77, "sehir_blue", shade=0.45)
+    letters(g, "KABATAŞ", P(18.15, face_o, 9.75), right, 3.1, 0.34, size_w=15.4)
+    letters(g, "TRANSFER MERKEZİ", P(18.15, face_o, 7.4), right, 0.98, 0.16, size_w=15.2, font=FONT_BOLD)
+    letters(g, "2025", P(11.9, face_o, 6.3), right, 0.5, 0.1, font=FONT_BOLD)
+    for off, sh in ((0.14, 1.0), (0.1, 0.45)):
+        atlas_panel(g, P(8.6, face_o - off, 10.15), right, 2.7, 2.7, "ibb", shade=sh)
+        atlas_panel(g, P(7.75, face_o - off, 7.15), right, 4.9, 1.88, "sehir_blue", shade=sh)
+    # the name again on the Beşiktaş side: what the lane from Beşiktaş towards Karaköy sees first
+    letters(g, "KABATAŞ", P(EA1 + 0.13, 14.7, 8.55), D(0, -1), 2.35, 0.26, size_w=11.4)
     # sea face: the pier name for arriving ferries
     letters(g, "KABATAŞ", P(15.75, EO1 + 0.13, 8.3), D(1, 0), 2.0, 0.2, size_w=12.0)
     # ÇIKIŞ wayfinding sign hanging under the soffit, the Biletmatik kiosk and the turnstile gates (ref 02)
@@ -531,8 +558,8 @@ def east_wing(g):
 def passage_and_square(g):
     # bunting of Turkish pennants across the passage (refs 01, 04)
     for o in (13.0, 18.0, 23.0):
-        za = hill_z(o) + 1.45
-        zb = 7.2
+        za = along(WALL_P, o) + 0.55
+        zb = 7.6
         n = 16
         pts = []
         for i in range(n + 1):
@@ -546,15 +573,14 @@ def passage_and_square(g):
             tri = [P(a0, o, z0), P(a1, o, z1), P((a0 + a1) / 2, o, (z0 + z1) / 2 - 0.42)]
             face2(g, tri, sw, D(0, -1))
     # café umbrellas and tables at the passage mouth, on the strip in front of the hill
-    for a in (-8.6, -12.2):
-        umbrella(g, a, 7.9, DZ)
-        colbox(a - 0.5, a + 0.5, 7.4, 8.4, DZ - 1.0, DZ + 0.8)
+    for a in (-8.75, -5.65):
+        umbrella(g, a, 8.45, DZ)
+        colbox(a - 0.5, a + 0.5, 8.0, 8.9, DZ - 1.0, DZ + 0.8)
     # bollards across the stem mouth (keep cars off the crowd strip)
     for i in range(7):
         bollard(g, -6.0 + i * 2.0, -0.6, 0.2)
     # square lamps on the pier square and on the platform corners
-    lamp_square(g, -9.8, -6.8, 0.2)
-    lamp_square(g, 10.4, -9.2, 0.2)
+    lamp_square(g, -21.0, -6.8, 0.2)       # clear of the letters from the pickup, the plaza and the two lanes
     lamp_square(g, -27.0, 7.0, DZ, 6.0)
     lamp_square(g, 27.0, 7.0, DZ, 6.0)
     # Turkish flags on the platform's land corners and on the east roof
@@ -573,7 +599,7 @@ def passage_and_square(g):
     g.ground_shadow(*XY(a - 0.6, o), 3.0, 1.2, z + 0.005, 0.5)
     colbox(a - 3.35, a + 1.95, o - 0.5, o + 0.5, z - 1.0, z + 1.9)
     # Şehir Hatları pier totem on the square by the road, faces along the road both ways
-    ta, to, tz = 3.5, -21.5, 0.15
+    ta, to, tz = -26.5, -21.6, 0.15       # right of the hill from the pickup, out of every view of the letters
     box(g, ta - 0.3, ta + 0.3, to - 1.25, to + 1.25, tz, tz + 0.35, "concrete", 0.9)
     box(g, ta - 0.18, ta + 0.18, to - 1.1, to + 1.1, tz + 0.35, tz + 5.4, "blue", 0.62)
     for side in (1, -1):
@@ -586,153 +612,56 @@ def passage_and_square(g):
         letters(g, "İSKELESİ", P(af, to, tz + 3.15), right, 0.3, 0.03, size_w=1.5, font=FONT_BOLD, sw="white")
     colbox(ta - 0.3, ta + 0.3, to - 1.25, to + 1.25, tz - 1.0, tz + 3.0)
     # simit cart by the stem
-    simit_cart(g, -7.4, -3.6, 0.2, (1.0, 0.0))
-    colbox(-8.2, -6.6, -4.1, -3.1, -0.8, 1.6)
-    # people: on the green roof, the stair, under the cantilever and at the pontoon (out of the crowd strip)
-    for a, o, z, sit, sh in ((-22.0, 22.0, hill_z(22.0), True, "blue"), (-14.0, 26.0, hill_z(26.0), True, "white"),
-                             (-11.5, 25.6, hill_z(25.6), True, "red"), (-9.0, 16.0, hill_z(16.0), True, "yellow"),
-                             (-21.2, 18.5, DZ + (LAWN1 - DZ) * (18.5 - 7.4) / (27.5 - 7.4), False, "green"),
-                             (18.0, 10.5, DZ, False, "fabric_blue"), (20.5, 11.8, DZ, False, "coral"),
-                             (-18.0, 36.2, DZ, False, "mustard"), (11.0, 36.5, DZ, False, "teal_dark")):
-        person(g, a, o, z, 0.0, -1.0 if o < 30 else 1.0, sh, sit)
+    life.simit_cart(g, life.Fr(*P(-7.4, -3.6, 0.2), *D(0.3, -1.0)[:2]), RND)
+    colbox(-8.4, -6.4, -4.4, -2.9, -0.8, 1.6)
+    # low planting beds with grasses where the plaza trees hid the terminal (ref 01's bed), a long bench at each
+    r = random.Random(12)
+    for a, o in ((-9.8, -15.4), (8.4, -13.8)):
+        box(g, a - 2.4, a + 2.4, o - 0.95, o + 0.95, 0.12, 0.52, "stone", 0.95, skip=("bottom",))
+        quad(g, [(a - 2.25, o - 0.8, 0.54), (a + 2.25, o - 0.8, 0.54), (a + 2.25, o + 0.8, 0.54), (a - 2.25, o + 0.8, 0.54)], "plant_dark", (0, 0, 1), 0.8)
+        for i in range(30):                    # tufts of long grass: a fan of three blades each
+            x, y, h = a + r.uniform(-2.0, 2.0), o + r.uniform(-0.55, 0.55), r.uniform(0.5, 0.95)
+            t = r.uniform(0, math.pi)
+            for q in range(3):
+                q_ = t + q * 1.05
+                dx, dy, lean = math.cos(q_), math.sin(q_), r.uniform(0.1, 0.32)
+                face2(g, [P(x - dx * 0.05, y - dy * 0.05, 0.54), P(x + dx * 0.05, y + dy * 0.05, 0.54), P(x + dx * lean, y + dy * lean, 0.54 + h)],
+                      ("plant", "plant_dark", "khaki", "plant")[(i + q) % 4], D(-dy, dx))
+        colbox(a - 2.4, a + 2.4, o - 0.95, o + 0.95, -0.8, 0.52)
+        Fb = life.Fr(*P(a, o - 1.75, 0.15), *D(0, -1)[:2])
+        life.bench(g, Fb, 3.6, "wood_dark")
+        colbox(a - 1.8, a + 1.8, o - 2.0, o - 1.5, -0.8, 0.6)
+        for q in (-1.1, 0.7):
+            life.person(g, Fb.sub(q, 0.0), r, "sit", seg=5)
+    # people: on the lawn, the terraces, the stair, under the cantilever, at the pontoon (out of the crowd strip)
+    for a, o, sh in ((-23.6, 14.6, "blue"), (-22.4, 14.9, "white"), (-11.4, 15.8, "red"), (-10.2, 16.0, "yellow"), (-8.4, 21.0, "teal_dark")):
+        person(g, a, o, hill_z(o, a) - 0.36, 0.2, -1.0, sh, "sit")
+    for a, k, sh in ((-25.3, 1, None), (-22.6, 0, None), (-21.4, 0, None), (-12.6, 1, None), (-11.4, 0, None)):
+        person(g, a, WO0 - 2.4 + 0.8 * k + 0.12, DZ + 0.48 * (k + 1) - 0.45, 0, -1.0, sh, "sit")
+    for a, i, d, kw in ((-18.4, 5, 1, dict(carry="bag")), (-15.0, 9, -1, dict(hat="scarf")), (-17.2, 14, 1, {}), (-15.8, 17, -1, {})):
+        oo = ST_O0 + (ST_O1 - ST_O0) * (i + 0.5) / 22
+        person(g, a, oo, DZ + (ST_Z - DZ) * (i + 1) / 22, 0, d, None, "stand", **kw)
+    for a, o, fa, fo, pose, kw in ((18.0, 10.5, 0.4, -1, "stand", dict(carry="bag")), (20.5, 11.8, -1, 0.2, "stand", dict(hat="scarf", skirt=True, legs="oxblood")),
+                                   (15.6, 11.4, 0, 1, "walk", {}), (24.6, 9.6, 0.2, -1, "wave", {}), (-18.0, 36.2, 0, 1, "stand", {}),
+                                   (11.0, 36.5, 0.3, 1, "stand", {}), (12.0, 36.2, -0.5, 1, "stand", dict(hat="scarf")), (-13.6, 36.0, 0.6, 1, "walk", dict(carry="bag"))):
+        person(g, a, o, DZ, fa, fo, None, pose, **kw)
 
 
 # ---------------------------------------------------------------- the vapur
 def vapur(g):
-    """Şehir Hatları vapur (refs 06, 07): white, dark green boot-top, orange line, two cabin decks with window rows,
-    stern awning deck, wheelhouse, funnel white with orange band and black top + the crest, yellow masts, orange
-    life rings. Moored along the pontoon, bow towards Beşiktaş."""
+    """A Şehir Hatları vapur of the Beykoz type (refs 06, 07; vapur.py) moored along the pontoon, bow towards Beşiktaş,
+    the Turkish ensign at the stern."""
     L2, B2 = 33.0, 6.5
-    VF = kit_lib.Fr(P(-3.0, 45.0, WZ), TDIR)   # x along the ship (bow +), y = o (seaward +), z from the waterline
-
-    def V(x, y, z):
-        return VF.p(x, z, y)
-
-    def hw(x):
-        if x > 17.0:
-            t = (x - 17.0) / (L2 - 17.0)
-            return B2 * math.sqrt(max(0.0, 1.0 - t ** 1.7))
-        if x < -27.0:
-            t = (-27.0 - x) / (L2 - 27.0)
-            return B2 * math.sqrt(max(0.0, 1.0 - t * t))
-        return B2
-
-    xs = [-L2 + 0.02] + [-L2 + k * 1.5 for k in range(1, 4)] + [-27.0 + k * 4.4 for k in range(11)] + \
-         [17.0 + k * 2.0 for k in range(1, 8)] + [L2 - 0.01]
-    xs = sorted(set(round(x, 3) for x in xs))
-
-    def ring(z, k=1.0, inset=0.0):
-        r = [(x, max(0.05, hw(x) * k - inset)) for x in xs]
-        return [(x, y, z) for x, y in r] + [(x, -y, z) for x, y in r[::-1]]
-
-    def band(z0, z1, k0, k1, sw, shade=1.0, inset=0.0):
-        r0, r1 = ring(z0, k0, inset), ring(z1, k1, inset)
-        for i in range(len(r0)):
-            j = (i + 1) % len(r0)
-            a, b, c, d = r0[i], r0[j], r1[j], r1[i]
-            mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
-            g.face([V(*a), V(*b), V(*c), V(*d)], sw, tuple(VF.u * mx * 0.02 + VF.n * my), (z0 - 1, z1 + 1), shade)
-
-    # hull: boot-top, white sides with the orange line, deck cap
-    band(-0.9, 0.45, 0.9, 0.97, "green_dark", 0.9)
-    band(0.45, 2.55, 0.97, 1.0, "white", 1.0)
-    band(2.55, 2.72, 1.0, 1.0, "orange", 1.0)
-    band(2.72, 3.1, 1.0, 1.0, "white", 1.0)
-    g.face([V(*p) for p in ring(3.1)], "concrete", (0, 0, 1), None, 0.9)
-    # open lower-deck windows in the hull (dark), port and starboard
-    for side in (1, -1):
-        for k in range(26):
-            x = -25.0 + k * 1.6
-            if x > 16.0:
-                break
-            y = side * (B2 + 0.02)
-            g.face([V(x, y, 1.25), V(x + 1.1, y, 1.25), V(x + 1.1, y, 2.2), V(x, y, 2.2)], "black", tuple(VF.n * side),
-                   None, 0.9)
-        # name board at the bow
-        lm_lib.lm_quad(g, _board(VF, 23.5, side * (hw(23.5) + 0.08), 1.85, side), SLOT, RECT["name"])
-    # main deck cabin (windows), upper cabin, stern awning deck, wheelhouse
-    band(3.1, 5.7, 1.0, 1.0, "white", 1.0, inset=0.55)
-    g.face([V(*p) for p in ring(5.7, 1.0, 0.55)], "white", (0, 0, 1), None, 0.95)
-    for side in (1, -1):
-        y = side * (B2 - 0.55 + 0.02)
-        for k in range(22):
-            x = -24.0 + k * 1.85
-            if x > 15.5:
-                break
-            g.face([V(x, y, 3.95), V(x + 1.3, y, 3.95), V(x + 1.3, y, 5.0), V(x, y, 5.0)], "glass", tuple(VF.n * side),
-                   None, 0.85)
-    ux0, ux1, uy = -17.0, 13.0, B2 - 1.3
-    g.fbox(VF, ux0, ux1, 5.7, 8.0, -uy, uy, "white", ("bottom",), 1.0)
-    for side in (1, -1):
-        y = side * (uy + 0.02)
-        for k in range(16):
-            x = ux0 + 1.0 + k * 1.8
-            if x > ux1 - 1.6:
-                break
-            g.face([V(x, y, 6.5), V(x + 1.2, y, 6.5), V(x + 1.2, y, 7.4), V(x, y, 7.4)], "glass", tuple(VF.n * side),
-                   None, 0.85)
-    for x in (-29.0, -25.0, -21.0, -17.2):          # stern awning deck posts + roof
-        for y in (-uy, uy):
-            g.beam(V(x, y, 5.7), V(x, y, 8.0), 0.08, 0.08, "white")
-    g.fbox(VF, -30.0, ux0, 8.0, 8.18, -uy - 0.3, uy + 0.3, "white", (), 1.05)
-    g.fbox(VF, 13.0, 18.5, 5.7, 9.9, -3.2, 3.2, "white", ("bottom",), 1.0)
-    g.fbox(VF, 13.0, 18.7, 8.5, 9.5, -3.22, 3.22, "glass", ("bottom", "top", "left"), 0.8)
-    g.fbox(VF, 12.6, 19.0, 9.9, 10.05, -3.6, 3.6, "white", (), 1.05)
-    # railings round the upper deck edge + orange life rings
-    for side in (1, -1):
-        y = side * (B2 - 0.62)
-        for x0 in (-29.5, 0.0):
-            x1 = x0 + 28.0 if x0 < 0 else 12.5
-            pts = [V(x0, y, 6.75), V(x1, y, 6.75)]
-            g.beam(*pts, 0.05, 0.05, "white")
-        for k in range(9):
-            x = -28.0 + k * 3.4
-            c = V(x, side * (B2 - 0.5), 5.0 if x < ux0 else 4.55)
-            g.wheel(c, 0.32, 0.07, 8, "orange", axis="x" if abs(VF.n.x) > abs(VF.n.y) else "y")
-    # funnel: oval, orange band, white, black top, crest both sides
-    fx, fz0 = 2.0, 8.0
-    for z0, z1, sw in ((fz0, fz0 + 1.1, "orange"), (fz0 + 1.1, fz0 + 3.9, "white"), (fz0 + 3.9, fz0 + 4.8, "black")):
-        pts0 = [V(fx + 2.3 * math.cos(t), 1.45 * math.sin(t), z0) for t in [k * math.pi / 8 for k in range(16)]]
-        pts1 = [V(fx + 2.2 * math.cos(t), 1.4 * math.sin(t), z1) for t in [k * math.pi / 8 for k in range(16)]]
-        g.prism(pts0, pts1, sw, caps=(sw == "black"), smooth_=True, zr=(z0 - 1, z1 + 1))
-    for side in (1, -1):
-        c = Vector(V(fx, side * 1.47, fz0 + 2.5))
-        r = VF.u * side   # viewer's right on the side facing side * VF.n
-        pts = [c - r * 0.9 - Vector((0, 0, 0.9)), c + r * 0.9 - Vector((0, 0, 0.9)), c + r * 0.9 + Vector((0, 0, 0.9)),
-               c - r * 0.9 + Vector((0, 0, 0.9))]
-        lm_lib.lm_quad(g, [tuple(p) for p in pts], SLOT, RECT["anchor"])
-    # masts (yellow) with yards, the Turkish ensign at the stern
-    for x, z0, h in ((20.5, 9.9, 16.0), (-27.5, 8.18, 12.5)):   # local heights above the waterline
-        b = V(x, 0, 0)
-        g.cyl(b[0], b[1], WZ + z0, WZ + h, 0.13, 6, "yellow", r1=0.08)
-        g.beam(V(x, -1.6, h - 2.4), V(x, 1.6, h - 2.4), 0.08, 0.08, "yellow")
-    sp = V(-32.2, 0, 3.1)
-    g.cyl(sp[0], sp[1], sp[2], sp[2] + 3.5, 0.05, 5, "metal_light")
-    for k in range(3):
-        u = VF.u * -1
-        top = Vector(V(-32.2, 0, 6.5))
-        x0, x1 = k * 0.5, (k + 1) * 0.5
-        pts = [top + u * x0 - Vector((0, 0, 1.0)), top + u * x1 - Vector((0, 0, 1.0)), top + u * x1, top + u * x0]
-        face2(g, pts, "red", VF.n)
-    # passengers on the stern deck (person() takes frame F coords)
-    for x, y, sh in ((-26.0, 4.6, "red"), (-24.0, 4.7, "white"), (-21.5, 4.5, "blue"), (-27.5, -4.5, "yellow"),
-                     (-23.0, -4.6, "green")):
-        p = Vector(V(x, y, 5.7))
-        a_ = (p - F.o).dot(F.u)
-        o_ = (p - F.o).dot(F.n)
-        person(g, a_, o_, p.z, 0.0, -1.0 if y > 0 else 1.0, sh)
+    ship = V12.build(g, P(-3.0, 45.0, WZ), (F.u.x, F.u.y), L2, B2, SLOT, RECT["name"], "big", people=14, seed=6)
+    V = ship["V"]
+    a, b = Vector(V(-32.2, 0, 6.8)), Vector(V(-33.6, 0, 11.6))
+    g.beam(tuple(a), tuple(b), 0.08, 0.08, "white")
+    w, h = 2.7, 1.8
+    top = b - Vector((0, 0, 0.1))
+    u = -F.u
+    lm_lib.lm_quad(g, [tuple(top + u * (w if k in (1, 2) else 0.05) - Vector((0, 0, h if k < 2 else 0.0))) for k in range(4)], 5, (388, 4, 120, 80), 1.05, True)
     # collision: the hull
     colbox(-3.0 - L2, -3.0 + L2, 45.0 - B2, 45.0 + B2, -3.0, 4.0)
-
-
-def _board(VF, x, y, z, side):
-    """Name-board quad on the hull side (bl, br, tr, tl seen from outside)."""
-    c = Vector(VF.p(x, z, y))
-    r = VF.u * side
-    h = 0.5
-    w = 4.4
-    return [tuple(c - r * w / 2 - Vector((0, 0, h / 2))), tuple(c + r * w / 2 - Vector((0, 0, h / 2))),
-            tuple(c + r * w / 2 + Vector((0, 0, h / 2))), tuple(c - r * w / 2 + Vector((0, 0, h / 2)))]
 
 
 # ---------------------------------------------------------------- main
@@ -753,12 +682,23 @@ def main():
     # patch: the old pier, head, Tripo terminal and vapur go; the old stem railings (kit placements) and the loose
     # bench / fisherman at the pier mouth go with a bld_clear over the pier mouth and the water area
     old_col = [XY(-30.0, -1.5), XY(30.0, -1.5), XY(30.0, 62.0), XY(-30.0, 62.0)]
+    rect = lambda a0, a1, o0, o1: [list(XY(a0, o0)), list(XY(a1, o0)), list(XY(a1, o1)), list(XY(a0, o1))]
     patch = {
         "replace": ["lm_kabatas_iskele", "lm_kabatas_iskele_head", "lm_kabatas_iskele_pier", "lm_kabatas_iskele_vapur"],
         "col_clear": [[list(p) for p in old_col]],
         "bld_clear": [[list(XY(-5.9, -3.2)), list(XY(5.9, -3.2)), list(XY(5.9, 1.0)), list(XY(-5.9, 1.0))],
                       [list(p) for p in [XY(-29.0, 1.2), XY(29.0, 1.2), XY(29.0, 60.0), XY(-29.0, 60.0)]]],
         "far_clear": [],
+        "dress_clear": [
+            # plaza trees between the road and the KABATAŞ letters: from the pickup and from the lane towards Karaköy
+            {"poly": rect(-13.0, 10.5, -28.0, -11.0), "kinds": ["K_tree"]},
+            {"poly": rect(29.0, 39.0, -33.5, -15.0), "kinds": ["K_tree"]},
+            {"poly": rect(43.0, 58.0, -37.5, -26.0), "kinds": ["K_tree"]},
+            {"poly": rect(63.0, 69.5, -52.0, -36.0), "kinds": ["K_tree"]},
+            {"poly": rect(-35.0, -28.0, -23.0, 1.5), "kinds": ["K_tree"]},
+            # the quay railing piece that ran into the platform's west end
+            {"poly": rect(-31.5, -28.0, 5.0, 10.0), "kinds": ["K_quay_rail"]},
+        ],
         "spots": {"kabatas_iskele": list(XY(0.0, 20.0))},
     }
     lm_lib.save(GROUP, patch)

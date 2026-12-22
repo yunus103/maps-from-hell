@@ -10,3 +10,4 @@
 08_monument_pd.jpg	https://commons.wikimedia.org/wiki/File:Barboros_Hayrettin_Pa%C5%9Fa.JPG	Public domain	Kullanıcı:Selçuk Bağrışen	KEY: front, the three figures, prow, steps
 09_turbe_2014.jpg	https://commons.wikimedia.org/wiki/File:Barbarossa%27s_tomb_in_2014_8729.jpg	CC BY-SA 4.0	Dosseman	türbe porch
 10_turbe_5155.jpg	https://commons.wikimedia.org/wiki/File:%C4%B0stanbul_5155.jpg	CC BY-SA 3.0	User:Darwinek	türbe: octagon, lead dome, railing
+11_monument_back.jpg	https://commons.wikimedia.org/wiki/File:Barbaros_An%C4%B1t%C4%B1_2025-10-12_09-24-02.jpg	CC BY-SA 4.0	Özgür Arda BAYRAM	KEY: back of the stele, "1944", sprig, six lines of verse

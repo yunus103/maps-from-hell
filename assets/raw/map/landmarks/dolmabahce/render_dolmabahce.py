@@ -135,6 +135,11 @@ DEBUG = {
     "dbg_top": ("debug", None, "", M(-20, -10, 140), M(-20, -10, 0), 18),
     "dbg_fence_back": ("debug", None, "", M(10, -13.5, 1.7), M(10, -18.6, 1.0), 24),
     "dbg_flags": ("debug", None, "", M(0, -15.5, 3.0), M(0, -11, 3.6), 18),
+    "dbg_k_top": ("debug", None, "", C(-13, -17, 27), C(0, 0, 22.5), 50),
+    "dbg_k_mid": ("debug", None, "", C(-13, -19, 11), C(0, 0, 12.5), 42),
+    "dbg_k_base": ("debug", None, "", C(-9, -14, 2.2), C(0, 0, 4.3), 26),
+    "dbg_k_plaza": ("debug", None, "", C(-40, -34, 16), C(-6, -4, 2), 28),
+    "dbg_k_under": ("debug", None, "", C(5, -9, 2.2), C(0, 0, 17), 30),
     "dbg_rail_back": ("debug", None, "", C(-21.5, -6.0, 1.7), C(-14.5, -3.0, 0.8), 24),
 }
 

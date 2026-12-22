@@ -61,6 +61,8 @@ STREETS = [   # car on the road (x, y), heading toward (x, y)
     ("street_4", (-772.6, -591.0), (-766.0, -608.4), "Tophane İskele Cd southbound: fountain left, Kılıç Ali Paşa right"),
     ("street_5", (-765.0, -585.0), (-735.0, -576.0), "Meclis-i Mebusan Cd eastbound from the junction: clock tower and Nusretiye on the right"),
     ("street_6", (-781.0, -567.0), (-773.5, -588.0), "Boğazkesen Cd southbound into the Tophane junction: fountain left, Kılıç Ali Paşa right"),
+    ("street_7", (-598.7, -529.5), (-650.0, -547.8), "Approach, 75 m: Meclis-i Mebusan Cd westbound towards Nusretiye"),
+    ("street_8", (-857.5, -652.1), (-829.4, -629.7), "Approach, 65 m: Kemeraltı Cd from Karaköy towards Kılıç Ali Paşa"),
 ]
 
 
@@ -104,20 +106,22 @@ def inside(p, poly):
 
 
 def hide_cleared():
-    """Preview the patch: DRESSING placements inside patch.json bld_clear / dress_clear are hidden (the patch tool
-    removes them)."""
+    """Preview the patch as the patch tool applies it: buildings go by their centre in bld_clear, loose placements by their
+    own point in bld_clear / dress_clear."""
     patch = json.load(open(os.path.join(HERE, "patch.json"), encoding="utf-8"))
     polys = patch.get("bld_clear", [])
     dress = patch.get("dress_clear", [])
+    with open(os.path.join(ROOT, "public", "map", "besiktas", "city_layout.json"), encoding="utf-8") as fh:
+        gone = {b for b, rec in enumerate(json.load(fh)["buildings"]) if any(inside((rec["c"][0], -rec["c"][1]), q) for q in polys)}
     n = 0
     for o in bpy.data.collections["DRESSING"].objects:
         p = tuple(o.location)[:2]
         kind = o.name.split("_", 1)[1] if "_" in o.name else o.name
-        if any(inside(p, q) for q in polys) or any(inside(p, e["poly"]) and kind.startswith(tuple(e["kinds"]))
-                                                   for e in dress):
+        if o["b"] in gone if "b" in o else (any(inside(p, q) for q in polys) or any(
+                inside(p, e["poly"]) and kind.startswith(tuple(e["kinds"])) for e in dress)):
             o.hide_render = True
             n += 1
-    print("hidden by bld_clear:", n)
+    print("hidden by the patch:", n)
 
 
 def main():

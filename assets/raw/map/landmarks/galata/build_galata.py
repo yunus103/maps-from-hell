@@ -1,5 +1,5 @@
 # Galata landmark group: Galata Kulesi with its square, the viewing terrace on the square's south side, the terraced
-# hillside down to Bankalar Caddesi, Kamondo Merdivenleri and Yüksek Kaldırım. Writes galata.blend (LM_VIS / LM_COL /
+# hillside of houses down to Bankalar Caddesi, Kamondo Merdivenleri and Yüksek Kaldırım. Writes galata.blend (LM_VIS / LM_COL /
 # LM_FAR) and patch.json through tools/map/lm_lib.py.
 #   "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe" -b --factory-startup --python-exit-code 1
 #       -P assets/raw/map/landmarks/galata/build_galata.py
@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 import lm_lib  # noqa: E402
 import gl_tower  # noqa: E402
 import gl_site  # noqa: E402
+import gl_kamondo  # noqa: E402
 import gl_stairs  # noqa: E402
 import gl_hill  # noqa: E402
 
@@ -39,7 +40,7 @@ def main():
 
     for name, g in gl_site.build(colset("galata_meydani")):
         lm_lib.add_mesh(vis, name, lm_lib.to_mesh(g, name))
-    for name, g in gl_stairs.build_kamondo(colset("kamondo")):
+    for name, g in gl_kamondo.build_kamondo(colset("kamondo")):
         lm_lib.add_mesh(vis, name, lm_lib.to_mesh(g, name))
     for name, g in gl_stairs.build_yuksek(colset("yuksek_kaldirim")):
         lm_lib.add_mesh(vis, name, lm_lib.to_mesh(g, name))
@@ -54,17 +55,18 @@ def main():
     for k, v in sorted(tris.items()):
         print(f"TRIS {k:32s} {v}")
     print("TRIS LM_VIS", lm_lib.stats(vis), "LM_FAR", lm_lib.stats(far), "LM_COL pieces",
-          sum(len(c.f) for c in C.values()) // 1)
+          sum(len(c.f) for c in C.values()) // 6)
 
     patch = {
         "replace": ["lm_galata_kulesi", "lm_kamondo", "lm_yuksek_kaldirim"],
         "bld_clear": [gl_site.BLD_CLEAR],
         "col_clear": gl_site.COL_CLEAR,
         "far_clear": gl_site.FAR_CLEAR,
-        # city_courtyards' 2 m garden wall closes the block edge across both stair feet and Yüksek Kaldırım's top
-        "face_clear": [{"object": "city_courtyards", "poly": p, "vertical": True} for p in gl_stairs.court_wall_clear()] +
-                      [{"object": "city_courtyards", "poly": gl_site.stair_clear_poly(), "vertical": False}],
-        "spots": {"galata_kulesi": [gl_tower.CX, gl_tower.CY], "kamondo": list(gl_stairs.KAM_SPOT),
+        # city_courtyards' 2 m garden wall and flower beds close the block edge across both stair feet and Yüksek Kaldırım's top
+        "face_clear": [{"object": "city_courtyards", "poly": p, "vertical": v} for p, v in
+                       [*gl_kamondo.court_clear(), *gl_stairs.court_clear(), *gl_site.court_clear()]],
+        "dress_clear": [{"poly": gl_kamondo.street_clear(), "kinds": gl_kamondo.STREET_KINDS}, gl_kamondo.back_clear(), *gl_site.CLUTTER, *gl_hill.CLEAR],
+        "spots": {"galata_kulesi": [gl_tower.CX, gl_tower.CY], "kamondo": list(gl_kamondo.KAM_SPOT),
                   "yuksek_kaldirim": list(gl_stairs.YUK_SPOT)},
     }
     lm_lib.save(GROUP, patch)

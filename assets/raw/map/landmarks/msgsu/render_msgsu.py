@@ -79,6 +79,11 @@ def hide_cleared():
         o = min(cand)[2]
         o.hide_render = o.hide_viewport = True
         hidden.add(o.name)
+    # context.blend predates the shipped tiles, so props they no longer hold are matched by position as well
+    for o in bpy.data.collections["DRESSING"].all_objects:
+        if o is not None and any(o.name.split("_", 1)[-1].startswith(k) and inside(tuple(o.location[:2]), p) for p, k in rules):
+            o.hide_render = o.hide_viewport = True
+            hidden.add(o.name)
     print("cleared buildings:", len(gone), "dropped placements:", len(drop), "hidden:", len(hidden), "not found:", missed)
 
 

@@ -32,7 +32,7 @@ def fwd(yaw):
     return (math.sin(a), -math.cos(a))
 
 
-KF, BF = fwd(-20.0), fwd(-5.0)
+KF, BF = fwd(-165.0), fwd(-5.0)          # KARTAL_YAW of build_square.py, the admiral's heading
 IU = (Vector((82.0, -112.0)) - Vector((74.0, -74.0))).normalized()
 IF = (-IU.x, -IU.y)                                   # the portal faces back up the pier
 IO = (74.0 + IU.x * 36.5, -74.0 + IU.y * 36.5)        # building front centre
@@ -40,21 +40,31 @@ IO = (74.0 + IU.x * 36.5, -74.0 + IU.y * 36.5)        # building front centre
 # name: (kind, ref, what, cam, target, lens)
 VIEWS = {
     "ref_kartal_side": ("ref", "kartal/01_kartal_statue_rock_bed.jpg", "Kartal from beside its bed: the eagle's profile, wings up, the boulder and gravel, the planting bed running away",
-                        at(K, KF, -9.5, 7.0, 1.6), (36.0, 4.0, 3.6), 24),
+                        at(K, KF, -10.0, 1.5, 1.6), (36.0, 4.0, 3.8), 24),
     "ref_kartal_front": ("ref", "kartal/02_front_opening_press.jpg", "Kartal head-on: the V of the tube wings, head and talons, the plaque on the boulder",
                          at(K, KF, 0.0, 10.5, 1.7), (36.0, 4.0, 4.0), 26),
     "ref_kartal_cutscene": ("ref", "kartal/03_side_profile_press.jpg", "Kartal from the meydan_meet cutscene camera (east), the marks in front stay clear",
-                            (46.84, 2.89, 2.35), (36.0, 4.0, 4.6), 24),
+                            (51.5, 1.0, 1.9), (40.0, 4.2, 2.6), 24),
     "ref_barbaros_portrait": ("ref", "barbaros/03_monument_portrait.jpg", "Barbaros from the south-west: the stele, the prow pedestal, the three bronzes, the steps and the flag",
                               at(B, BF, 7.0, 13.0, 1.7), at(B, BF, 0.0, 0.0, 5.0), 24),
     "ref_barbaros_front": ("ref", "barbaros/08_monument_pd.jpg", "Barbaros from the front (sea side): the admiral between the levents, the banner, the stele behind",
                            at(B, BF, 0.0, 16.0, 1.7), at(B, BF, 0.0, 0.0, 5.2), 30),
-    "ref_iskele_front": ("ref", "iskele/02_pier_sep2021_2.jpg", "the terminal's land front from the pier: two pavilions, the portal and tower, the Şehir Hatları board",
+    "ref_iskele_front": ("ref", "iskele/02_pier_sep2021_2.jpg", "the terminal's land front from the pier: two wings, the portal between its towers, the Şehir Hatları board",
                          at(IO, IF, 4.0, 24.0, 1.7), at(IO, IF, 0.0, -4.0, 5.0), 22),
     "ref_iskele_portal": ("ref", "iskele/06_pier_2022.jpg", "the portal close: keel-arch lattice, the BEŞİKTAŞ İSKELESİ band, the çini frieze, the doors",
                           at(IO, IF, 0.0, 9.0, 1.6), at(IO, IF, 0.0, -2.0, 5.4), 24),
     "ref_iskele_sea": ("ref", "iskele/07_iskele_wlm2026.jpg", "from the Bosphorus: the head, its railing, the roofs, the lantern, the berthed vapur",
                        at(IO, IF, -18.0, -75.0, 3.0), at(IO, IF, 4.0, -6.0, 4.0), 40),
+    "ref_barbaros_reliefs": ("ref", "barbaros/05_wlm2025_b.jpg", "the pedestal's west flank: the court reception relief sunk into the stone, the prow, the cornice",
+                             at(B, BF, 7.5, 2.0, 2.4), at(B, BF, 2.2, -1.6, 2.4), 28),
+    "ref_barbaros_back": ("ref", "barbaros/02_square_nov2024.jpg", "the back (Bulvar side): the year and the worn verses on the stele",
+                          at(B, BF, -1.5, -15.0, 1.8), at(B, BF, 0.0, 0.0, 4.6), 26),
+    "ref_turbe": ("ref", "barbaros/10_turbe_5155.jpg", "the türbe from its gate: porch, octagon, two rows of windows, lead cornices and dome",
+                  (150.5, 37.5, 2.4), (156.0, 24.5, 4.6), 26),
+    "ref_iskele_lantern": ("ref", "iskele/08_kadikoy_iskelesi_panoramio.jpg", "the wing's side: timber bay on corbels, the glazed octagon and stone lantern of the sea corner",
+                           at(IO, IF, -33.0, -2.0, 4.5), at(IO, IF, -12.0, -8.0, 5.0), 28),
+    "ref_vapur": ("ref", "iskele/13_vapur_moda_2013.jpg", "the vapur Moda from the shore",
+                  (93.0, -58.0, 5.0), (110.0, -108.0, 5.0), 28),
     "street_kartal_hero": ("street", None, "hero: Beşiktaş Cd. eastbound past the square, the eagle, its bed and flags on the right (27 m)",
                            ((12.0, 16.75), 0.0, (22.0, 19.25)), None, 66),
 }

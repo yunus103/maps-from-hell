@@ -1,0 +1,20 @@
+[
+  {"id": "nus_kasr_close", "car": [-668.8, 557.2], "cam": [-664, 3.2, 562], "look": [-655, 9, 590], "fov": 60},
+  {"id": "nus_from_kabatas_75", "car": [-598.7, 529.5], "heading": [-650, 547.8]},
+  {"id": "nus_from_kabatas_55", "car": [-628.0, 539.8], "heading": [-668, 575]},
+  {"id": "nus_from_karakoy_70", "car": [-734.4, 581.0], "heading": [-690.1, 567.5]},
+  {"id": "nus_front_gate", "car": [-690.1, 564.1], "heading": [-668, 594]},
+  {"id": "nus_back", "car": [-690.1, 564.1], "cam": [-698, 15, 641], "look": [-668, 15, 594], "fov": 60},
+  {"id": "kap_from_tophane_70", "car": [-742.4, 576.6], "heading": [-773.5, 585]},
+  {"id": "kap_from_tophane_45", "car": [-768.7, 586.6], "heading": [-797, 627]},
+  {"id": "kap_from_karakoy_75", "car": [-857.5, 652.1], "heading": [-829.4, 629.7]},
+  {"id": "kap_gate_street", "car": [-815.4, 619.3], "cam": [-812, 3, 612], "look": [-803, 5, 626], "fov": 62},
+  {"id": "kap_dome_cascade", "car": [-815.4, 619.3], "cam": [-770, 24, 596], "look": [-797, 13, 628], "fov": 45},
+  {"id": "kap_back", "car": [-790.8, 648.0], "cam": [-783, 19, 664], "look": [-797, 11, 627], "fov": 60},
+  {"id": "ces_from_mebusan", "car": [-730.4, 573.2], "heading": [-750, 598]},
+  {"id": "ces_soffit", "car": [-767.7, 603.9], "cam": [-741.5, 1.9, 606.5], "look": [-748, 5.2, 600], "fov": 62},
+  {"id": "ces_back", "car": [-767.7, 603.9], "cam": [-737, 4, 612], "look": [-748, 4, 600], "fov": 52},
+  {"id": "saat_close", "car": [-713.7, 571.5], "cam": [-707, 8, 603], "look": [-700, 9.5, 612], "fov": 55},
+  {"id": "meydan_middle", "car": [-713.7, 571.5], "cam": [-735, 3.2, 616], "look": [-700, 6, 598], "fov": 65},
+  {"id": "meydan_from_shore", "car": [-713.7, 571.5], "cam": [-722, 9, 640], "look": [-722, 3, 592], "fov": 62}
+]

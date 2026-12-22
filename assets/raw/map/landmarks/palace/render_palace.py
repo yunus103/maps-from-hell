@@ -17,7 +17,7 @@ import build_palace as B  # noqa: E402
 
 RND = int(os.environ.get("LM_ROUND", "1"))
 ONLY = [s for s in os.environ.get("LM_ONLY", "").split(",") if s]
-OUT = os.path.join(HERE, "renders")
+OUT = os.environ.get("LM_RENDER_OUT") or os.path.join(HERE, "renders")
 
 
 def setup():

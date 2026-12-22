@@ -30,7 +30,8 @@ ATLAS = 2048
 SLOT = 512
 # slot index -> owner group; slot (col, row) = (i % 4, i // 4), rows from the image top
 SLOTS = {"stadium": [0, 1, 2, 3], "galata": [4], "bridge": [5], "dolmabahce": [6], "palace": [7], "tophane": [8],
-         "msgsu": [9], "bau": [10], "square": [11], "kabatas": [12], "galataport": [13], "shared": [14, 15]}
+         "msgsu": [9], "bau": [10], "square": [11], "kabatas": [12], "galataport": [13], "stadium_corner": [14],
+         "shared": [15]}
 CREST_SLOT = 0
 SLOT_M_LM = 4  # material slot index of M_lm on meshes made by to_mesh() below
 

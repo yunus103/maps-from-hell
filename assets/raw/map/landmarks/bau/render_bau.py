@@ -43,43 +43,21 @@ def inside(pt, poly):
 
 
 def hide_cleared():
-    """Hide exactly what tools/map/patch_landmarks.py drops, read from the shipped tiles (read-only): every placement of
-    a building whose far.json centre is inside bld_clear, loose placements inside bld_clear, and loose placements that
-    match a dress_clear rule. DRESSING names do not carry the tile index, so each dropped placement hides the nearest
-    DRESSING instance of the same module (the context's small props are jittered up to ~1 m)."""
+    """Hide the old row houses and loose placements that patch.json clears. context.blend predates the shipped tiles, so
+    this goes by position: everything between the two kept neighbours, plus the dress_clear rules."""
     patch = json.load(open(os.path.join(HERE, "patch.json"), encoding="utf-8"))
-    polys = [[tuple(p) for p in poly] for poly in patch.get("bld_clear", [])]
     rules = [([tuple(p) for p in e["poly"]], tuple(e["kinds"])) for e in patch.get("dress_clear", [])]
-    tiles = os.path.join(ROOT, "public", "map", "besiktas", "tiles")
-    man = json.load(open(os.path.join(tiles, "manifest.json"), encoding="utf-8"))
-    far = json.load(open(os.path.join(tiles, "far.json"), encoding="utf-8"))
-    mods = man["modules"]
-    gone = {b for b, rec in enumerate(far["buildings"]) if any(inside((rec["c"][0], -rec["c"][1]), p) for p in polys)}
-    drop = []
-    for t in man["tiles"]:
-        path = os.path.join(tiles, t["key"] + ".json")
-        if not os.path.exists(path):
-            continue
-        for pl in json.load(open(path, encoding="utf-8"))["placements"]:
-            m, pt = mods[pl["m"]], (pl["p"][0], -pl["p"][2])
-            if pl.get("b") in gone or ("b" not in pl and (any(inside(pt, p) for p in polys) or
-                                                          any(m.startswith(k) and inside(pt, p) for p, k in rules))):
-                drop.append((m, Vector((pt[0], pt[1], pl["p"][1]))))
-    by_mod = {}
+    n = 0
     for o in bpy.data.collections["DRESSING"].all_objects:
-        if o is not None and "_" in o.name:
-            by_mod.setdefault(o.name.split("_", 1)[1].split(".")[0], []).append(o)
-    hidden, missed = set(), 0
-    for m, p in drop:
-        cand = [((o.location - p).length, o.name, o) for o in by_mod.get(m, []) if o.name not in hidden]
-        cand = [c for c in cand if c[0] < 1.2]
-        if not cand:
-            missed += 1
+        if o is None:
             continue
-        o = min(cand)[2]
-        o.hide_render = o.hide_viewport = True
-        hidden.add(o.name)
-    print("cleared buildings:", len(gone), "dropped placements:", len(drop), "hidden:", len(hidden), "not found:", missed)
+        v = Vector(o.location[:2]) - O
+        a, d = v.dot(U), v.dot(N)
+        name = o.name.split("_", 1)[-1]
+        if (-4.5 < a < 69.3 and 8.6 < d < 35.5) or (-4.5 < a < 69.3 and 8.6 < d < 40 and name.startswith(("K_facade", "K_ground", "K_roof", "K_shop", "K_dress", "K_wall"))) or any(inside(tuple(o.location[:2]), p) and name.startswith(k) for p, k in rules):
+            o.hide_render = o.hide_viewport = True
+            n += 1
+    print("hidden placements:", n)
 
 
 def setup():

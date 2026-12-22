@@ -22,8 +22,8 @@ time. Per group (assets/raw/map/landmarks/<group>/<group>.blend + patch.json, se
             door is never removed (the run stops). dress_clear [{poly, kinds}] drops loose placements whose module
             name starts with one of kinds (e.g. a kit railing standing in a rebuilt balustrade).
   faces     face_clear [{object, poly, vertical}] drops faces of a shipped CITY mesh with their centre inside poly
-            (only near-vertical ones with vertical: true); only the tiles whose pieces change are rewritten. Meshes
-            a later pass rebuilt (SHIPPED) are rebuilt the same way first; the baseline triangle check guards both.
+            (only near-vertical ones with vertical: true). The baseline's own meshes are decoded and edited, so passes
+            baked in after the dressed scene stay as shipped; only the nodes that lose faces are rewritten.
   far       city_ground (base.glb, city.glb) loses its far-piece faces above the ground inside far_clear; LM_FAR
             objects are merged into it.
   anchors   patch.anchors (signature anchors for new places) are added to the tile of their position.
@@ -347,13 +347,35 @@ def face_test(rules):
     return lambda c, n: any(inside(c[:2], poly) and (not vert or abs(n.z) < 0.3) for poly, vert in rules)
 
 
-def shipped(name):
-    """The CITY mesh as the shipped tiles hold it: polish_blocks rebuilt some of the dressed scene's meshes."""
-    if name == 'city_courtyards':
-        sys.path.insert(0, str(ROOT / 'assets/raw/map/kit'))
-        from courtyard_gardens import courtyard_gardens
-        return courtyard_gardens()
-    return bpy.data.objects[name]
+def edit_shipped(doc, views, name, key, test, scratch):
+    """Decodes node `name` of a baseline glb, drops the faces for which test(centre, normal) holds and leaves the rest
+    in scratch as `name@key`. Returns (faces removed, that object's name, None when no face is left)."""
+    d, v = deepcopy(doc), list(views)
+    prune(d, v, {n for n in node_names(d) if n != name})
+    d.pop('images', None)
+    d.pop('textures', None)
+    path = Path(TMP) / 'shipped.glb'
+    write_glb(path, d, v)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    new = [o for o in bpy.data.objects if o not in before]
+    assert len(new) == 1 and new[0].type == 'MESH', (name, key, [o.name for o in new])
+    ob, ref, made = new[0], f'{name}@{key}', None
+    ob.data.transform(ob.matrix_world)
+    ob.matrix_world.identity()
+    ob.data.color_attributes.active_color_index = 0
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    keep = [f.index for f in bm.faces if not test(tuple(f.calc_center_median()), f.normal)]
+    gone = len(bm.faces) - len(keep)
+    if gone and keep:
+        cn = [tuple(c.vector) for c in ob.data.corner_normals]
+        made = ET.piece(ref, ob, ref, bm, keep, False, cn, scratch).name
+        assert made == ref, (made, ref)
+    bm.free()
+    bpy.data.objects.remove(ob)
+    return gone, made
 
 
 def cut_counts(ob):
@@ -652,40 +674,45 @@ def main(groups, source, dest):
         write_glb(dest / 'city.glb', cdoc, cviews)
         scratch.objects.unlink(ground)
 
-    # ---- shipped CITY meshes losing faces (face_clear), checked against the baseline tiles first
-    face_objs, face_changed = [], {}
-    if face_clear:
-        have = {}
-        for t in manifest['tiles']:
-            if t['hasGlb']:
-                for name, n in tri_counts(read_glb(tiles / f'{t["key"]}.glb')[0]).items():
-                    have.setdefault(name, {})[t['key']] = n
-        for name in sorted({e[0] for e in face_clear if not e[0].startswith('COL_')}):
-            ob = shipped(name)
-            want = cut_counts(ob)
-            n = drop_faces(ob, face_test([(poly, vert) for o, poly, vert in face_clear if o == name]))
-            after = cut_counts(ob)
-            face_changed[name] = {k for k in set(want) | set(after) if want.get(k) != after.get(k)}
-            # only the rewritten tiles must match: a later pass may have rebuilt the mesh in other tiles
-            bad = {k: (want.get(k), have.get(name, {}).get(k)) for k in face_changed[name]
-                   if want.get(k) != have.get(name, {}).get(k)}
-            assert not bad, f'{name}: rebuilt mesh differs from the baseline tiles {bad}'
-            face_objs.append(ob)
-            print(f'faces: {name} -{n} faces in tiles {sorted(face_changed[name])}')
-
     # ---- visual geometry
-    if vis or replace or face_objs:
+    if vis or replace or face_clear:
         hidden = isolate(scratch)
-        cut_map, made = pieces(vis + face_objs, scratch, 'vis') if vis or face_objs else ({}, [])
-        # an edited shipped mesh keeps its untouched tiles byte-identical
-        for key in list(cut_map):
-            cut_map[key] = {r: n for r, n in cut_map[key].items() if n not in face_changed or key in face_changed[n]}
-            if not cut_map[key]:
-                del cut_map[key]
+        cut_map, made = pieces(vis, scratch, 'vis') if vis else ({}, [])
+        city = whole_copies(vis, scratch)
+        # shipped CITY meshes losing faces (face_clear): the baseline's own nodes, tile by tile and in city.glb
+        by_mesh, face_changed = {}, {}
+        for name, poly, vert in face_clear:
+            if not name.startswith('COL_'):
+                by_mesh.setdefault(name, []).append((poly, vert))
+        cdoc, cviews = read_glb(dest / 'city.glb')
+        for name, rules in sorted(by_mesh.items()):
+            xs = [p[0] for poly, _ in rules for p in poly]
+            ys = [p[1] for poly, _ in rules for p in poly]
+            total = 0
+            for t in manifest['tiles']:
+                b = t['bounds']  # game x, y, z = Blender x, z, -y
+                if not t['hasGlb'] or b[0] > max(xs) or b[3] < min(xs) or -b[5] > max(ys) or -b[2] < min(ys):
+                    continue
+                doc, views = read_glb(tiles / f'{t["key"]}.glb')
+                if name not in node_names(doc):
+                    continue
+                n, ref = edit_shipped(doc, views, name, t['key'], face_test(rules), scratch)
+                total += n
+                if n:
+                    face_changed.setdefault(t['key'], set()).add(name)
+                if ref:
+                    made.append(bpy.data.objects[ref])
+                    cut_map.setdefault(t['key'], {})[ref] = name
+            print(f'faces: {name} -{total} faces in tiles {sorted(k for k, v in face_changed.items() if name in v)}')
+            assert total, f'face_clear on {name} hits no face'
+            if name in node_names(cdoc):  # city_gore_wall is in the tiles only
+                _, ref = edit_shipped(cdoc, cviews, name, 'city', face_test(rules), scratch)
+                if ref:
+                    city[ref] = name
+        canon_materials(made + [bpy.data.objects[r] for r in city])
         if made:
             export(Path(TMP) / 'vis_parts.glb', made, True, 16)
             src, src_views = read_glb(Path(TMP) / 'vis_parts.glb')
-            city = whole_copies(vis + face_objs, scratch)
             export(Path(TMP) / 'vis_city.glb', [bpy.data.objects[r] for r in city], True, 16)
             csrc, csrc_views = read_glb(Path(TMP) / 'vis_city.glb')
         for lc in hidden:
@@ -693,7 +720,7 @@ def main(groups, source, dest):
         drop = replace | new_vis
         for t in list(manifest['tiles']):
             key = t['key']
-            drop_k = drop | {n for n, ks in face_changed.items() if key in ks}
+            drop_k = drop | face_changed.get(key, set())
             if not t['hasGlb'] and key not in cut_map:
                 continue
             path = tiles / f'{key}.glb'
@@ -714,11 +741,10 @@ def main(groups, source, dest):
                           [round(max(a, b), 3) for a, b in zip(t['bounds'][3:], hi)]
         for key in cut_map:
             assert key in by_key, f'new geometry in tile {key} outside the manifest'
-        doc, views = read_glb(dest / 'city.glb')
-        prune(doc, views, drop | set(face_changed))
+        prune(cdoc, cviews, drop | set(by_mesh))
         if made:
-            add_nodes(doc, views, csrc, csrc_views, city)
-        write_glb(dest / 'city.glb', doc, views)
+            add_nodes(cdoc, cviews, csrc, csrc_views, city)
+        write_glb(dest / 'city.glb', cdoc, cviews)
 
     # ---- json out + checks
     for key, d in tile_json.items():

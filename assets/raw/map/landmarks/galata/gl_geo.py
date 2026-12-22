@@ -260,6 +260,8 @@ def cell(b, W_, k0, k1, z0, z1, levels, op, zr, wall_col):
         top = mid[1] > c[1] + 1e-6
         sw = op.get("rev_top_sw", op["rev_sw"]) if top else op["rev_sw"]
         col = op.get("rev_top_col", op["rev_col"]) if top else op["rev_col"]
+        if top and i % 2:   # brick vaults: alternate courses
+            col = mul(col, 0.86)
         b.face([M(P), M(Q), M(Q, d), M(P, d)], sw, nrm, zr, col)
     win = op.get("win")
     if not win:
@@ -291,7 +293,7 @@ def cell(b, W_, k0, k1, z0, z1, levels, op, zr, wall_col):
         t = tang(mid)
         b.face([M(P, d), M(Q, d), M(Q, d2), M(P, d2)], win["back_sw"], (t[0] * n2[0], t[1] * n2[0], n2[1]), zr,
                mul(win["back_col"], 0.8))
-    b.face([M(p, d2) for p in w_pts], win["glass_sw"], rad(c2), zr, (1.0, 1.0, 1.0))
+    b.face([M(p, d2) for p in w_pts], win["glass_sw"], rad(c2), win.get("glass_zr", zr), win.get("glass_col", (1.0, 1.0, 1.0)))
 
 
 # ---------------------------------------------------------------- 2D helpers
