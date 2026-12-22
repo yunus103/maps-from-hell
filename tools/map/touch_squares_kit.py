@@ -726,6 +726,8 @@ def bed(length, width, tones, seed):
     for a, b in zip(rows, rows[1:]):
         for k in range(3):
             g.face([a[k], b[k], b[k + 1], a[k + 1]], 'plant' if k == 1 else 'plant_dark', (0, (-1, 0, 1)[k], 1), (.1, .55), 1 - .12 * rng.random())
+    g.face(rows[0], 'plant_dark', (-1, 0, 0), (.1, .55))
+    g.face(rows[-1], 'plant_dark', (1, 0, 0), (.1, .55))
     nx, ny = round((length - 2 * c) / .27), 4
     for i in range(nx):
         for j in range(ny):

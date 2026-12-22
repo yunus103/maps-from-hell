@@ -42,7 +42,7 @@ NEW = {
     'MİDYECİ': ('midye', 'meal bufe', 'fish', NAVY, YELLOW, 'segoe', 1),
     'GÖZLEMECİ': ('gözleme', 'meal tea', 'pide tea', GREEN, WHITE, 'cooper', 1),
     'ÇİĞ KÖFTECİ': ('çiğ köfte', 'meal bufe', 'skewer', GREEN, YELLOW, 'arial', 0),
-    'HACI HASAN OĞULLARI': ('hacı hasan', 'meal tea', 'cake doner', WINE, CREAM, 'georgia', 1),
+    'BAKLAVACI': ('baklava', 'meal tea', 'cake', WINE, CREAM, 'georgia', 1),
     'BÖREKÇİ': ('börek', 'tea bakery meal open', 'pide tea', MUSTARD, WINE, 'rock', 1),
     'KIRAATHANE': ('kahvehane', 'tea', 'tea coffee', BROWN, CREAM, 'georgia', 2),
     'MUHALLEBİCİ': ('muhallebi', 'tea', 'cake icecream', PINK, WINE, 'cooper', 1),

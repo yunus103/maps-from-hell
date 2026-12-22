@@ -1,8 +1,8 @@
 """Touch pass: house walls.
 - Side window sills that came out through the wall covering of that side, or through the front of a neighbour standing at
   an angle (planks in mid-air): that house's upper floors are narrowed by a few centimetres.
-- Back walls without windows that a road looks at: dressed with a flat copy of the house's own front, as the map already
-  does for side walls.
+- Plain back walls that a road looks at: dressed with a flat copy of the house's own front, as the map already does for
+  side walls.
 - Washing lines in front of a shop's name go.
 """
 import math
@@ -15,6 +15,7 @@ from scipy.spatial import cKDTree
 DEEP = 10.  # m, every house module at z scale 1; on the map 3-22 m
 FLAT = .04  # z scale of a front used as a wall covering
 SILL = .15
+PROUD = .17  # m a covering stands off its wall, as the map's own do: hides that wall's plain windows and their sills
 SEEN = .45  # how much of a view a bare back has to fill, summed over road points 8 m apart
 House = namedtuple('House', 'rec o x z w deep y top name')
 
@@ -110,7 +111,7 @@ def backs(city, full, flat, stats):
         more = {k: h.rec[k] for k in ('tint', 'd', 'b') if k in h.rec}
         for name in (f'K_ground_w{size}_{colour}', f'K_facade_w{size}_f{floors}_{colour}_a'):
             if name in city.modules:
-                city.place(name, [b[0], h.y, b[1]], yaw, s, **more)
+                city.place(name, [b[0] - h.z[0] * PROUD, h.y, b[1] - h.z[1] * PROUD], yaw, s, **more)
         stats['backs dressed'] += 1
 
 
