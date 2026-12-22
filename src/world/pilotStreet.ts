@@ -22,9 +22,11 @@ const NEAR = 75; // m from the camera to a plot's box; the far version is under 
 const NEAR_KEEP = 82;
 const GLASS_GLOW = 0.95; // × lighting glow (night = 3)
 // Painted light: golden sun, and a luminous violet shade (the corners are already dark from the bake).
-const SUN: Record<Key, string> = { a: '1.24, 1.1, .86', leaf: '1.12, 1.07, .84', glass: '1., 1., 1.', road: '1.36, 1.11, .74', pave: '1.14, 1.03, .88', sea: '1., 1., 1.' };
+const SUN: Record<Key, string> = { a: '1.24, 1.1, .86', leaf: '1.12, 1.07, .84', glass: '1., 1., 1.', road: '1.42, 1.12, .7', pave: '1.14, 1.03, .88', sea: '1., 1., 1.' };
 const AXIS = { x: -1162.6, z: 635.2, dx: -0.773, dz: 0.635 }; // the street's line of sight over the water
-const SHADE = '1.46, 1.46, 1.66';
+const SHADE = '1.56, 1.46, 1.56';
+// Shaded walls keep their colour instead of greying under the blue sky light.
+const VIVID = '\nreflectedLight.indirectDiffuse = max(mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .59, .11))), reflectedLight.indirectDiffuse, 1.22), 0.0);';
 const CAST: Record<Key, boolean> = { a: true, leaf: true, glass: false, road: false, pave: false, sea: false };
 
 function inside(poly: [number, number][], x: number, z: number) {
@@ -78,7 +80,9 @@ export async function createPilotStreet(scene: THREE.Scene, loader: GLTFLoader, 
     m.customProgramCacheKey = () => `pilot-${key}`; // the patch below differs only in captured values
     m.onBeforeCompile = (sh) => {
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vec3(${SUN[key as Key]});\nreflectedLight.indirectDiffuse *= vec3(${key === 'sea' ? '1.3' : SHADE});`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vec3(${SUN[key as Key]});\nreflectedLight.indirectDiffuse *= vec3(${key === 'sea' ? '1.3' : key === 'road' ? '1.3, 1.36, 1.72' : SHADE});${key === 'a' ? VIVID : ''}`)
+        // Deeper stones and joints than the texture alone.
+        .replace('#include <color_fragment>', `#include <color_fragment>${key === 'road' ? '\ndiffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.28));' : ''}`)
         // Over the water a light haze instead of the city's fog, which would swallow it.
         .replace('#include <fog_fragment>', key === 'sea' ? 'gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, clamp((vFogDepth - 220.0) / 900.0, 0.0, 0.5));' : '#include <fog_fragment>')
         // Leaf cards carry the normal of their crown: the same light on both sides.
@@ -131,7 +135,7 @@ export async function createPilotStreet(scene: THREE.Scene, loader: GLTFLoader, 
       .replace('col = mix(col, horizon, clamp(fog, 0.0, 1.0));', `
         vec2 q = vWorld.xz - vec2(${AXIS.x.toFixed(1)}, ${AXIS.z.toFixed(1)});
         float along = dot(q, vec2(${AXIS.dx}, ${AXIS.dz})), side = dot(q, vec2(-(${AXIS.dz}), ${AXIS.dx}));
-        vec2 spark = vec2(side / (dist * .006), along / (dist * .03));
+        vec2 spark = vec2(side / max(along, 1.0) * 120.0, log(max(along, 1.0)) * 28.0); // short dashes at any distance
         float rnd = fract(sin(dot(floor(spark), vec2(12.99, 78.23))) * 43758.5);
         float blink = smoothstep(.55, 1.0, sin(time * (1.0 + rnd) + rnd * 40.0) * .5 + .5);
         vec2 dotUv = fract(spark) - .5;
