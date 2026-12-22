@@ -1,6 +1,6 @@
 // Fixed-camera screenshots of the running game (headless Chrome over CDP, no dependency):
 //   node tools/map/lm_shots.mjs <shots.json> <outDir> [--only id,id] [--suffix _after] [--map DIR] [--atlas FILE]
-//        [--query "dev&tier=high&q=0"] [--size 1600x900] [--port 5174] [--stats FILE]
+//        [--query "dev&tier=high&q=0"] [--size 1600x900] [--port 5174] [--stats FILE] [--light night]
 // shots.json: [{ id, car: [x, z], heading?, cam?: [x, y, z], look?: [x, y, z], fov?, cutscene?: anchorId, wait? }], game coordinates
 // (Blender (x, y, z) = game (x, z, -y)). Without cam the game's own chase camera frames the car: heading is radians
 // (0 = +Z) or [x, z] of a point the car faces. With cam the free camera is put there; the car stands at `car` (tiles
@@ -25,6 +25,7 @@ const query = opt('query', 'dev&tier=high&q=0&noclip');
 const [W, H] = opt('size', '1600x900').split('x').map(Number);
 const port = opt('port', '5174');
 const statsFile = opt('stats', null);
+const light = opt('light', null); // a preset of src/lighting.ts: sunset, night
 const [specFile, outDir] = argv;
 const shots = JSON.parse(readFileSync(specFile, 'utf8')).filter((s) => !only.length || only.includes(s.id));
 mkdirSync(outDir, { recursive: true });
@@ -110,6 +111,7 @@ try {
     s.textContent = 'body *:not(canvas):not(:has(canvas)) { visibility: hidden !important }'; document.head.append(s);
     window.__free = false;
     window.__setFree = (v) => { if (v !== window.__free) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); window.__free = v; } }; })()`);
+  if (light) await js(`window.__mfh.lighting.setPreset(${JSON.stringify(light)})`);
   const stats = [];
   let last = '';
   for (const s of shots) {
