@@ -1,4 +1,4 @@
-# "Beşiktaş-1", the classic Şehir Hatları vapur of the 1970s-80s: black hull, long white two-deck superstructure with
+# "Moda" (Haliç, 1986), a classic Şehir Hatları vapur, sister of Beşiktaş-1 (refs/iskele/13): black hull, long white two-deck superstructure with
 # rows of dark windows, open stern decks, loading bay amidships, yellow funnel with the red crossed anchors, raked
 # ochre masts. Local frame: x to starboard, y to the bow, z up from the water.
 import math
@@ -159,10 +159,13 @@ def build():
             g.beam((s * (p.x - 0.12), y + 0.1, Z1), (s * (p.x - 0.12), y + 0.1, Z3), 0.11, 0.11, "white")
         # name, anchor
         decal(g, s, "ship_name", 20.3, 25.3, 2.95, 3.75)
-        h = hull(26.2, 3.1)
-        g.sphere((s * (h.x + 0.05), h.y, 3.35), 0.24, 6, 3, "black")
-        g.beam((s * (h.x + 0.10), h.y, 3.30), (s * (h.x + 0.02), h.y - 0.1, 2.30), 0.13, 0.13, "black")
-        g.beam((s * (h.x + 0.24), h.y - 0.55, 2.55), (s * (h.x - 0.05), h.y + 0.40, 2.45), 0.13, 0.15, "black")
+        P = lambda y, z: (s * (hull(y, z).x + 0.13), y, z)      # clear of the plating
+        g.sphere(P(26.2, 3.52), 0.17, 6, 3, "black")
+        g.beam(P(26.2, 3.45), P(26.2, 2.30), 0.12, 0.12, "black")
+        g.beam(P(25.86, 3.24), P(26.54, 3.24), 0.08, 0.08, "black")
+        for d in (-1, 1):
+            g.beam(P(26.2, 2.30), P(26.2 + 0.42 * d, 2.44), 0.13, 0.13, "black")
+            g.beam(P(26.2 + 0.42 * d, 2.40), P(26.2 + 0.56 * d, 2.86), 0.15, 0.10, "black")
     # transom
     p0, p1, p2 = hull(YS, -0.9), hull(YS, 1.55), hull(YS, 1.75)
     g.face([(-p0.x, YS, -0.9), (p0.x, YS, -0.9), (p1.x, YS, 1.55), (-p1.x, YS, 1.55)], "black", (0, -1, 0), None, 1.0)
@@ -286,8 +289,8 @@ def masts(g):
     spar(g, (0, -14.3, z + 10.5), (0, -14.6, z + 12.0), 0.07, 0.04, "yellow", 5)
     g.beam((-1.7, -13.75, z + 8.0), (1.7, -13.75, z + 8.0), 0.12, 0.12, "yellow")
     for s in (-1, 1):                            # stays
-        g.beam((s * 1.6, -13.75, z + 8.0), (s * 4.6, -15.5, z), 0.035, 0.035, "metal")
-    g.beam((0, -14.2, z + 10.2), (0, -3.9, z + 4.4), 0.035, 0.035, "metal")
+        g.beam((s * 1.6, -13.75, z + 8.0), (s * 4.6, -15.5, z), 0.06, 0.06, "metal")
+    g.beam((0, -14.2, z + 10.2), (0, -3.9, z + 4.4), 0.06, 0.06, "metal")
     spar(g, (0, 19.0, 4.3), (0, 18.1, 13.4), 0.17, 0.07, "yellow", 6)
     g.beam((-0.9, 18.35, 11.0), (0.9, 18.35, 11.0), 0.09, 0.09, "yellow")
     spar(g, (0, 4.4, z + 2.3), (0, 4.1, z + 5.6), 0.11, 0.05, "yellow", 6)

@@ -19,6 +19,7 @@ V = Vector
 class Clay:
     def __init__(s):
         s.v, s.f = [], []
+        s.dark = []      # (centre, radius, factor): spots pour() darkens, e.g. eye sockets
 
     def _rings(s, rings):
         """Closed solid from rings of equal point count (its two ends capped)."""
@@ -125,11 +126,11 @@ def dirs(n):
 
 
 DIRS = dirs(40)
-REC, MAIN, WORN = (0.055, 0.072, 0.066), (0.265, 0.230, 0.185), (0.70, 0.59, 0.43)
+REC, MAIN, WORN = (0.022, 0.027, 0.028), (0.128, 0.122, 0.112), (0.54, 0.495, 0.42)
 
 
 def patina(ao, up, edge):
-    """Dark greenish recesses, brown bronze, rubbed bright on the ridges and where the rain runs."""
+    """Near-black bronze with greenish recesses, rubbed bright on the ridges and where the rain runs."""
     c = [r + (m - r) * ao ** 1.4 for r, m in zip(REC, MAIN)]
     k = min(1.0, max(0.0, up) ** 1.5 * ao ** 2 * 0.55 + edge * ao * 0.75)
     return tuple(min(1.0, a + (w - a) * k) for a, w in zip(c, WORN)) + (1.0,)
@@ -148,7 +149,7 @@ def ridges(vs, fs, ns):
     return out
 
 
-def pour(g, cast, place, turn, reach, keep=None, flip=False):
+def pour(g, cast, place, turn, reach, keep=None, flip=False, dark=()):
     """Adds a casting to the builder. place(v) -> world point, turn(n) -> world direction; reach = occlusion range;
     keep(p) drops faces that nobody can see (tested before placing); flip for a mirroring place."""
     vs, fs, ns = cast
@@ -163,7 +164,10 @@ def pour(g, cast, place, turn, reach, keep=None, flip=False):
                 tot += c
                 if tree.ray_cast(p + n * (reach * 0.02), d, reach)[0] is not None:
                     hit += c
-        cols.append(patina(1 - hit / max(tot, 1e-6), turn(n).z, e))
+        k = 1.0
+        for q, r, f in dark:
+            k *= min(1.0, f + (1 - f) * ((p - V(q)).length / r) ** 2)
+        cols.append(tuple(k * c for c in patina(1 - hit / max(tot, 1e-6), turn(n).z, e)[:3]) + (1.0,))
     W = [tuple(place(p)) for p in vs]
     for f in fs:
         if keep and not keep(sum((vs[i] for i in f), V()) / len(f)):
@@ -174,24 +178,42 @@ def pour(g, cast, place, turn, reach, keep=None, flip=False):
 
 
 # ---------------------------------------------------------------- figures
-def head(c, x, y, z, yaw=0.0, beard=False, k=1.0):
-    """Skull with brow, nose, ears, moustache; yaw turns it to the figure's left (degrees)."""
+def head(c, x, y, z, yaw=0.0, k=1.0, beard=False):
+    """Skull with brow, eye sockets, nose, ears and moustache; yaw turns it to the figure's left (degrees). beard: the
+    admiral's full beard and his turban."""
     a = math.radians(yaw)
     P = lambda px, py, pz: (x + k * (px * math.cos(a) - py * math.sin(a)), y + k * (px * math.sin(a) + py * math.cos(a)), z + k * pz)
     m = Matrix.Rotation(a, 3, "Z")
     c.ball(P(0, -0.012, 0.03), (0.083 * k, 0.102 * k, 0.108 * k), m)
-    c.ball(P(0, 0.022, -0.05), (0.064 * k, 0.076 * k, 0.082 * k), m)          # jaw
-    c.limb(P(-0.045, 0.078, 0.026), P(0.045, 0.078, 0.026), 0.018 * k, 0.018 * k)   # brow
-    c.limb(P(0, 0.092, 0.020), P(0, 0.112, -0.028), 0.012 * k, 0.018 * k)    # nose
+    c.ball(P(0, 0.022, -0.05), (0.064 * k, 0.074 * k, 0.082 * k), m)          # jaw
+    c.limb(P(0, 0.086, 0.030), P(0, 0.117, -0.026), 0.012 * k, 0.019 * k)    # nose
     for s_ in (-1, 1):
+        c.limb(P(s_ * 0.008, 0.088, 0.026), P(s_ * 0.058, 0.066, 0.034), 0.017 * k, 0.013 * k)       # brow
+        c.ball(P(s_ * 0.030, 0.076, 0.002), 0.0135 * k)                                              # eye
+        c.dark.append((P(s_ * 0.030, 0.088, 0.003), 0.021 * k, 0.10))
+        c.ball(P(s_ * 0.013, 0.100, -0.030), 0.012 * k)
         c.ball(P(s_ * 0.085, -0.01, -0.005), (0.012 * k, 0.022 * k, 0.034 * k), m)
-        c.limb(P(0.004 * s_, 0.098, -0.050), P(s_ * 0.045, 0.076, -0.062), 0.013 * k, 0.009 * k)
-        c.ball(P(s_ * 0.044, 0.052, -0.030), 0.027 * k)
-    c.limb(P(-0.018, 0.088, -0.078), P(0.018, 0.088, -0.078), 0.010 * k, 0.010 * k)
-    if beard:
-        c.ball(P(0, 0.060, -0.105), (0.074 * k, 0.058 * k, 0.070 * k), m)
-        for s_ in (-1, 1):
-            c.limb(P(s_ * 0.066, 0.02, -0.03), P(s_ * 0.045, 0.05, -0.115), 0.030 * k, 0.034 * k)
+        c.chain([(P(s_ * 0.004, 0.104, -0.052), 0.014 * k), (P(s_ * 0.034, 0.096, -0.060), 0.013 * k), (P(s_ * 0.058, 0.072, -0.078), 0.007 * k)])
+        c.ball(P(s_ * 0.046, 0.054, -0.030), 0.027 * k)
+    c.limb(P(-0.018, 0.088, -0.080), P(0.018, 0.088, -0.080), 0.010 * k, 0.010 * k)
+    c.limb(P(0, 0.0, -0.10), P(0, -0.02, -0.22), 0.060 * k, 0.062 * k)         # neck
+    if not beard:
+        return
+    c.ball(P(0, 0.062, -0.112), (0.082 * k, 0.060 * k, 0.066 * k), m)
+    c.ball(P(0, 0.070, -0.165), (0.062 * k, 0.048 * k, 0.056 * k), m)
+    for s_ in (-1, 1):
+        c.chain([(P(s_ * 0.080, 0.008, -0.010), 0.018 * k), (P(s_ * 0.076, 0.030, -0.070), 0.028 * k), (P(s_ * 0.052, 0.062, -0.150), 0.026 * k)])
+        c.chain([(P(s_ * 0.006, 0.112, -0.052), 0.019 * k), (P(s_ * 0.044, 0.102, -0.070), 0.018 * k), (P(s_ * 0.072, 0.078, -0.104), 0.009 * k)])
+        for px, pz in ((0.018, -0.222), (0.046, -0.205)):      # locks
+            c.limb(P(s_ * px * 1.1, 0.110, -0.110), P(s_ * px, 0.104, pz), 0.014 * k, 0.009 * k)
+    # the turban, half as wide again as the face: cloth wound in slanting folds round a ribbed cap
+    c.ball(P(0, -0.012, 0.128), (0.110 * k, 0.122 * k, 0.082 * k), m)
+    n = 13
+    for q in range(n):
+        T_ = lambda t, r, h: P(r * math.cos(t), -0.012 + 1.08 * r * math.sin(t), h)
+        t = TAU * q / n
+        c.chain([(T_(t, 0.086, 0.062), 0.026 * k), (T_(t + 0.40, 0.107, 0.112), 0.031 * k), (T_(t + 0.80, 0.088, 0.172), 0.028 * k), (T_(t + 1.1, 0.052, 0.205), 0.022 * k)])
+    c.ball(P(0, -0.012, 0.215), (0.050 * k, 0.050 * k, 0.040 * k))
 
 
 def hand(c, w, d, palm, curl=0.0, r=0.036):
@@ -228,6 +250,7 @@ def leg_bare(c, hip, knee, ankle, toe):
 
 
 def barbaros_figure():
+    """-> ((clay, voxel, triangles), ...): the body and, finer, the head."""
     c = Clay()
     for s_, y in ((1, 0.0), (-1, 0.05)):      # boots, baggy trousers gathered over them
         c.limb((s_ * 0.17, y, 0.48), (s_ * 0.19, y - 0.01, 0.10), 0.080, 0.066)
@@ -266,126 +289,152 @@ def barbaros_figure():
     # dagger in the sash
     c.limb((-0.135, 0.185, 1.33), (-0.110, 0.195, 1.13), 0.017, 0.022)
     c.ball((-0.137, 0.185, 1.345), 0.030)
-    head(c, 0, 0.03, 1.715, 0, True, 1.06)
-    # the turban: a great bulb of wound cloth, the ribbed cap just showing in its crown
-    c.ball((0, -0.015, 1.900), (0.195, 0.200, 0.135))
-    n = 18
-    for q in range(n):
-        a, b, m_ = TAU * q / n, TAU * (q + 2.2) / n, TAU * (q + 1.1) / n
-        P = lambda t, r, z: (r * math.cos(t), -0.015 + r * math.sin(t), z)
-        c.chain([(P(a, 0.150, 1.795), 0.034), (P(m_, 0.192, 1.880), 0.042), (P(b, 0.120, 1.990), 0.036)])
-    c.ball((0, -0.015, 2.025), (0.070, 0.070, 0.050))
-    return c
+    h = Clay()
+    head(h, 0, 0.03, 1.715, 0, 1.06, True)
+    return (c, 0.0115, 2000), (h, 0.0075, 1150)
+
+
+def torso(c, z, y=0.0, lean=0.0):
+    """Hips to neck of a levent, hips at height z: open vest, bare chest, the broad wound sash."""
+    Y = lambda h: y + lean * h
+    c.ball((0, Y(0), z), (0.18, 0.15, 0.12))
+    c.oval([(z + h, 0, Y(h), rx, ry) for h, rx, ry in ((0.01, 0.15, 0.13), (0.11, 0.180, 0.140), (0.29, 0.205, 0.145), (0.43, 0.225, 0.145), (0.52, 0.17, 0.11), (0.58, 0.08, 0.075))])
+    for q, h in enumerate((0.06, 0.105, 0.15, 0.195, 0.24)):
+        c.oval([(z + h - 0.022, 0, Y(h), 0.185, 0.150), (z + h, 0, Y(h), 0.207 + 0.004 * q, 0.167), (z + h + 0.022, 0, Y(h), 0.188, 0.150)])
+    c.oval([(z + 0.262, 0, Y(0.26), 0.20, 0.155), (z + 0.30, 0, Y(0.30), 0.226, 0.180), (z + 0.34, 0, Y(0.34), 0.205, 0.158)])
+    for s_ in (-1, 1):
+        c.chain([((s_ * 0.105, Y(0.57) + 0.045, z + 0.57), 0.026), ((s_ * 0.120, Y(0.46) + 0.115, z + 0.46), 0.026), ((s_ * 0.050, Y(0.33) + 0.150, z + 0.33), 0.024)], 0.6, (s_, -0.6, 0))
+        c.ball((s_ * 0.070, Y(0.46) + 0.095, z + 0.46), (0.070, 0.050, 0.055))
+        c.ball((s_ * 0.205, Y(0.50) - 0.005, z + 0.50), 0.081)
+        c.ball((s_ * 0.090, Y(0.44) - 0.100, z + 0.44), (0.090, 0.045, 0.090))
+    c.limb((0, Y(0.55) - 0.005, z + 0.54), (0, Y(0.62) + 0.01, z + 0.66), 0.062, 0.056)
 
 
 def levent_sword():
-    """On his right: bald, moustached, open vest and broad sash, a short sword held low."""
+    """On his right: bald, moustached, stepping forward, a short sword held low."""
     c = Clay()
-    leg_bare(c, (0.10, 0.0, 0.93), (0.155, 0.04, 0.52), (0.175, 0.0, 0.10), (0.215, 0.18, 0.035))
-    leg_bare(c, (-0.10, 0.0, 0.93), (-0.145, -0.01, 0.52), (-0.155, -0.05, 0.10), (-0.185, 0.13, 0.035))
-    c.ball((0, 0, 0.90), (0.18, 0.15, 0.12))
-    c.oval([(0.92, 0, 0, 0.15, 0.13), (1.02, 0, 0, 0.180, 0.140), (1.20, 0, 0.0, 0.205, 0.145), (1.34, 0, 0.0, 0.225, 0.145), (1.43, 0, -0.01, 0.17, 0.11), (1.49, 0, -0.01, 0.08, 0.075)])
-    for q, z in enumerate((0.965, 1.01, 1.055, 1.10, 1.145)):
-        c.oval([(z - 0.022, 0, 0.0, 0.185, 0.150), (z, 0, 0.0, 0.207 + 0.004 * q, 0.166), (z + 0.022, 0, 0.0, 0.188, 0.150)])
-    c.oval([(1.165, 0, 0.0, 0.20, 0.155), (1.20, 0, 0.0, 0.228, 0.180), (1.245, 0, 0.0, 0.205, 0.158)])
-    for s_ in (-1, 1):
-        c.chain([((s_ * 0.105, 0.045, 1.475), 0.026), ((s_ * 0.120, 0.115, 1.36), 0.026), ((s_ * 0.035, 0.150, 1.23), 0.024)], 0.6, (s_, -0.6, 0))
-        c.ball((s_ * 0.070, 0.095, 1.365), (0.070, 0.050, 0.055))            # chest
-        c.ball((s_ * 0.205, -0.005, 1.405), 0.080)
-    c.limb((0, -0.01, 1.45), (0, 0.01, 1.56), 0.060, 0.055)
-    head(c, 0, 0.02, 1.655, 8)
-    c.chain([((0.225, -0.01, 1.405), 0.066), ((0.300, -0.03, 1.15), 0.050), ((0.345, 0.05, 0.91), 0.034)])
-    hand(c, (0.345, 0.05, 0.91), (0.10, 0.30, -0.9), (-0.8, 0.1, 0), 0.8)
-    c.limb((0.345, 0.045, 0.86), (0.385, 0.115, 0.80), 0.018, 0.018)
-    c.limb((0.335, 0.115, 0.845), (0.430, 0.080, 0.785), 0.014, 0.014)
-    c.limb((0.385, 0.115, 0.80), (0.560, 0.330, 0.480), 0.028, 0.014, 0.4, (1, -0.6, 0))
-    c.chain([((-0.225, -0.01, 1.405), 0.066), ((-0.285, -0.07, 1.15), 0.050), ((-0.250, 0.02, 0.92), 0.034)])
-    hand(c, (-0.250, 0.02, 0.92), (0.1, 0.3, -0.9), (0.8, 0.1, 0), 0.5)
-    return c
+    leg_bare(c, (-0.10, 0.02, 0.89), (-0.135, 0.19, 0.51), (-0.145, 0.15, 0.10), (-0.170, 0.34, 0.035))
+    leg_bare(c, (0.10, -0.02, 0.89), (0.160, -0.14, 0.49), (0.205, -0.38, 0.11), (0.265, -0.21, 0.035))
+    torso(c, 0.87, 0.0, 0.04)
+    c.chain([((0.225, 0.01, 1.375), 0.066), ((0.305, -0.02, 1.12), 0.050), ((0.350, 0.06, 0.88), 0.034)])
+    hand(c, (0.350, 0.06, 0.88), (0.10, 0.30, -0.9), (-0.8, 0.1, 0), 0.8)
+    c.limb((0.350, 0.055, 0.83), (0.390, 0.125, 0.77), 0.018, 0.018)
+    c.limb((0.340, 0.125, 0.815), (0.435, 0.090, 0.755), 0.014, 0.014)
+    c.limb((0.390, 0.125, 0.77), (0.565, 0.340, 0.450), 0.030, 0.014, 0.4, (1, -0.6, 0))
+    c.chain([((-0.225, 0.01, 1.375), 0.066), ((-0.300, -0.10, 1.13), 0.050), ((-0.270, -0.02, 0.90), 0.034)])
+    hand(c, (-0.270, -0.02, 0.90), (0.1, 0.3, -0.9), (0.8, 0.1, 0), 0.5)
+    h = Clay()
+    head(h, 0, 0.055, 1.590, 8)
+    return (c, 0.0115, 1500), (h, 0.0085, 440)
 
 
 def levent_knife():
-    """On his left: half turned away, looking out over his shoulder, a curved knife across the body, the other arm
-    stretched back to the stele."""
+    """On his left: lunging, the right knee bent forward and the left leg stretched back off the plate, the right arm
+    raised behind him to the banner and the stele, a curved knife in the left hand."""
     c = Clay()
-    leg_bare(c, (0.10, 0.02, 0.88), (0.150, 0.20, 0.52), (0.170, 0.10, 0.10), (0.205, 0.28, 0.035))
-    leg_bare(c, (-0.10, -0.02, 0.88), (-0.150, -0.05, 0.50), (-0.190, -0.24, 0.10), (-0.240, -0.08, 0.035))
-    c.ball((0, 0, 0.87), (0.18, 0.15, 0.12))
-    c.oval([(0.88, 0, 0, 0.15, 0.13), (0.98, 0, 0.01, 0.180, 0.140), (1.16, 0, 0.03, 0.205, 0.145), (1.30, 0, 0.05, 0.225, 0.145), (1.39, 0, 0.05, 0.17, 0.11), (1.45, 0, 0.055, 0.08, 0.075)])
-    for q, z in enumerate((0.93, 0.975, 1.02, 1.065)):
-        c.oval([(z - 0.022, 0, 0.012, 0.185, 0.150), (z, 0, 0.012, 0.208, 0.168), (z + 0.022, 0, 0.012, 0.188, 0.150)])
-    for s_ in (-1, 1):
-        c.chain([((s_ * 0.110, 0.105, 1.43), 0.024), ((s_ * 0.135, 0.180, 1.28), 0.026), ((s_ * 0.120, 0.175, 1.08), 0.024)], 0.6, (s_, -0.6, 0))
-        c.ball((s_ * 0.070, 0.150, 1.325), (0.070, 0.050, 0.055))
-        c.ball((s_ * 0.205, 0.045, 1.365), 0.082)
-        c.ball((s_ * 0.090, -0.060, 1.310), (0.090, 0.045, 0.090))           # shoulder blades
-    c.limb((0, 0.045, 1.41), (0, 0.07, 1.52), 0.062, 0.056)
-    head(c, 0, 0.085, 1.615, -38)
-    c.chain([((0.225, 0.045, 1.365), 0.070), ((0.315, 0.13, 1.13), 0.054), ((0.160, 0.325, 1.02), 0.036)])
-    hand(c, (0.160, 0.325, 1.02), (-0.8, 0.5, -0.1), (-0.3, -0.7, 0.2), 0.85)
-    c.chain([((0.13, 0.36, 1.03), 0.018), ((0.05, 0.40, 1.02), 0.026), ((-0.06, 0.46, 1.05), 0.024), ((-0.15, 0.49, 1.13), 0.010)], 0.4, (0, 1, 0))
-    c.chain([((-0.225, 0.045, 1.365), 0.070), ((-0.400, -0.12, 1.22), 0.052), ((-0.520, -0.32, 1.08), 0.036)])
-    hand(c, (-0.520, -0.32, 1.08), (-0.5, -0.7, -0.35), (-0.3, 0.2, 0.9), 0.1)
-    return c
+    leg_bare(c, (0.10, 0.04, 0.80), (0.135, 0.36, 0.57), (0.145, 0.34, 0.10), (0.170, 0.53, 0.035))
+    leg_bare(c, (-0.10, -0.04, 0.80), (-0.150, -0.27, 0.44), (-0.200, -0.55, 0.11), (-0.250, -0.37, 0.035))
+    torso(c, 0.78, 0.0, 0.02)
+    c.chain([((0.225, 0.0, 1.285), 0.070), ((0.365, -0.22, 1.27), 0.053), ((0.330, -0.43, 1.45), 0.036)])
+    hand(c, (0.330, -0.43, 1.45), (-0.1, -0.55, 0.8), (0, -0.8, -0.5), 0.15)
+    c.chain([((-0.225, 0.02, 1.285), 0.070), ((-0.385, 0.07, 1.05), 0.054), ((-0.310, 0.30, 0.93), 0.036)])
+    hand(c, (-0.310, 0.30, 0.93), (0.15, 0.95, -0.1), (0.8, -0.1, -0.2), 0.85)
+    c.chain([((-0.265, 0.31, 0.925), 0.018), ((-0.335, 0.37, 0.92), 0.024), ((-0.420, 0.46, 0.93), 0.026), ((-0.480, 0.56, 1.00), 0.010)], 0.4, (0, 0, 1))
+    h = Clay()
+    head(h, 0, 0.045, 1.500, 24)
+    return (c, 0.0115, 1500), (h, 0.0085, 440)
 
 
 # ---------------------------------------------------------------- reliefs (x along the panel, y out of it, z up; 2.3 x 1.4 m)
 SLAB = [[(-1.15, -0.05, z), (1.15, -0.05, z), (1.15, 0.0, z), (-1.15, 0.0, z)] for z in (0.0, 1.4)]
 
 
-def low(c, x, z, h, lean=0.0, turban=False, robe=False, arm=None, arm2=None, d=0.03, step=0.10):
-    """Relief figure of height h standing at (x, z)."""
+def robed(c, x, z, h, d, face=0, lean=0.0, arms=(), cap=False):
+    """Relief figure of a courtier, height h, standing at (x, z), its robe falling in long folds to a flat hem. face: -1
+    looks left, 1 right, 0 out of the panel; lean bows it that way; arms = ((elbow, hand), ...) in units of a 1.8 m man."""
     k = h / 1.8
-    P = lambda a, b: (x + a * k + lean * b * k, d, z + b * k)
-    f = dict(flat=0.55, side=(0, 1, 0))
-    if robe:
-        c.limb(P(0, 1.25), P(0, 0.10), 0.17 * k, 0.30 * k, **f)
-        for q in (-0.18, -0.06, 0.07, 0.19):
-            c.limb((P(q * 0.7, 1.1)[0], d + 0.05 * k, P(0, 1.1)[2]), (P(q * 1.3, 0.05)[0], d + 0.08 * k, P(0, 0.05)[2]), 0.030 * k, 0.040 * k)
+    P = lambda a, b, o=0.0: (x + k * (a + lean * max(0.0, b - 0.2)), d + k * o, z + k * b)
+    rings = []
+    for b, w, t, f in ((0.0, 0.33, 0.13, 1.0), (0.04, 0.33, 0.14, 1.0), (0.45, 0.255, 0.13, 0.8), (0.90, 0.170, 0.11, 0.35), (1.02, 0.155, 0.11, 0.0), (1.20, 0.190, 0.125, 0.0), (1.36, 0.205, 0.115, 0.0), (1.44, 0.120, 0.09, 0.0)):
+        row = [P(w * (1 - 2 * q / 24), b, t * math.sin(math.pi * (0.06 + 0.88 * q / 24)) ** 0.5 + 0.030 * f * math.cos(TAU * 6.5 * q / 24)) for q in range(25)]
+        rings.append(row + [P(-w, b, -0.10), P(w, b, -0.10)])
+    c.loft(rings)
+    c.chain([(P(-0.165, 1.00, 0.07), 0.026 * k), (P(0, 0.98, 0.115), 0.028 * k), (P(0.165, 1.00, 0.07), 0.026 * k)])       # sash
+    for s_ in (-1, 1):                                                                                  # the kaftan's borders
+        c.chain([(P(s_ * 0.075, 1.40, 0.10), 0.020 * k), (P(s_ * 0.022, 1.02, 0.13), 0.016 * k), (P(s_ * 0.050, 0.03, 0.165), 0.020 * k)])
+    X = 0.030 * face
+    c.limb(P(0, 1.38), P(X, 1.52), 0.075 * k, 0.070 * k)
+    c.ball(P(X, 1.585, 0.03), (0.090 * k, 0.085 * k, 0.100 * k))
+    c.ball(P(X + 0.080 * face, 1.585, 0.05 if face else 0.12), 0.022 * k)                                # nose
+    c.ball(P(X + 0.045 * face, 1.475, 0.055), (0.068 * k, 0.065 * k, 0.090 * k))                         # beard
+    if cap:
+        c.ball(P(X, 1.70, 0.02), (0.100 * k, 0.085 * k, 0.050 * k))
+        c.limb(P(X, 1.70, 0.02), P(X - 0.02 * face, 1.80, 0.02), 0.085 * k, 0.050 * k)
     else:
-        for s_ in (-1, 1):
-            c.limb(P(s_ * 0.09, 0.95), P(s_ * (0.14 + step), 0.52), 0.13 * k, 0.11 * k, **f)
-            c.limb(P(s_ * (0.14 + step), 0.52), P(s_ * (0.14 + 1.5 * step), 0.06), 0.060 * k, 0.045 * k, **f)
-            c.limb(P(s_ * (0.14 + 1.5 * step), 0.05), P(s_ * (0.14 + 1.5 * step) + 0.14, 0.04), 0.045 * k, 0.035 * k, **f)
-        c.limb(P(0, 0.95), P(0, 1.35), 0.15 * k, 0.19 * k, **f)
-    c.limb(P(-0.17, 1.40), P(0.17, 1.40), 0.085 * k, 0.085 * k, **f)
-    c.ball(P(0, 1.66), (0.095 * k, 0.075 * k, 0.125 * k))
-    if turban:
-        c.ball(P(0, 1.78), (0.155 * k, 0.10 * k, 0.095 * k))
-        c.ball(P(0.02, 1.54), (0.07 * k, 0.07 * k, 0.09 * k))
-    for a in (arm, arm2):
-        if a:
-            (ex, ez), (hx, hz) = a
-            c.limb(P(math.copysign(0.18, ex), 1.38), P(ex, ez), 0.062 * k, 0.050 * k, **f)
-            c.limb(P(ex, ez), P(hx, hz), 0.050 * k, 0.038 * k, **f)
+        c.ball(P(X - 0.015 * face, 1.715, 0.02), (0.158 * k, 0.110 * k, 0.082 * k))
+        for q in (-1, 0, 1):
+            c.limb(P(X - 0.13, 1.705 + 0.045 * q, 0.07), P(X + 0.12, 1.735 + 0.045 * q, 0.07), 0.026 * k, 0.026 * k)
+        c.ball(P(X - 0.015 * face, 1.80, 0.02), (0.060 * k, 0.050 * k, 0.040 * k))
+    for (ex, ez), (hx, hz) in arms:
+        c.limb(P(math.copysign(0.165, ex), 1.33, 0.05), P(ex, ez, 0.09), 0.076 * k, 0.074 * k)
+        c.limb(P(ex, ez, 0.09), P(hx, hz, 0.13), 0.074 * k, 0.082 * k)
+        t = V((hx - ex, hz - ez)).normalized() * 0.10
+        c.limb(P(hx, hz, 0.13), P(hx + t.x, hz + t.y, 0.13), 0.036 * k, 0.030 * k)
 
 
-def relief_gun():
-    """The gun crew: a wheeled cannon run out, barrels and coiled rope."""
+def galley(c, x0, z0, k, y, oars=0, sails=()):
+    """Galley under lateen sails, bow to the left; (x0, z0) = its waterline amidships, k = size (1 = 1.7 m long)."""
+    P = lambda x, d, z: (x0 + k * x, y + k * d, z0 + k * z)
+    st = ((-0.80, 0.13, 0.21), (-0.62, 0.05, 0.20), (-0.30, 0.0, 0.19), (0.20, 0.0, 0.20), (0.50, 0.03, 0.24), (0.68, 0.10, 0.34), (0.80, 0.22, 0.46))      # x, keel, rail
+    c.loft([[P(x, -0.06, a), P(x, 0.05, a), P(x, 0.09, a + 0.45 * (b - a)), P(x, 0.075, b), P(x, -0.06, b)] for x, a, b in st])
+    c.chain([(P(x, 0.085, b), 0.017 * k) for x, a, b in st])                          # gunwale
+    c.limb(P(-0.79, 0.04, 0.18), P(-1.00, 0.04, 0.235), 0.022 * k, 0.010 * k)         # the beak over the bow
+    c.chain([(P(0.44, 0.06, 0.25), 0.014 * k), (P(0.47, 0.06, 0.40), 0.014 * k), (P(0.58, 0.06, 0.48), 0.016 * k), (P(0.74, 0.06, 0.52), 0.016 * k)])      # stern awning
+    c.loft([[P(x, -0.05, a), P(x, 0.05, a), P(x, 0.055, b), P(x, -0.05, b)] for x, a, b in ((0.47, 0.22, 0.38), (0.60, 0.26, 0.47), (0.76, 0.38, 0.51))])
+    for i in range(oars):
+        x = -0.56 + 0.98 * i / max(1, oars - 1)
+        c.limb(P(x, 0.09, 0.11), P(x + 0.10, 0.10, -0.10), 0.011 * k, 0.014 * k)
+    for F, H, C in sails:       # forward foot of the yard, its peak, the sheet; mast through the yard
+        F, H, C = V(F), V(H), V(C)
+        m = F.lerp(H, 0.52)
+        c.limb(P(m.x, 0.02, 0.18), P(m.x, 0.02, m.y + 0.16), 0.020 * k, 0.016 * k)
+        rings = []
+        for i in range(9):
+            t = 0.05 + 0.95 * i / 8
+            a, b = F.lerp(H, t), F.lerp(C, t)
+            front = []
+            for q in range(9):
+                h = q / 8
+                p = a.lerp(b, h)
+                front.append(P(p.x + 0.05 * math.sin(math.pi * h) * t, 0.030 + 0.075 * math.sin(math.pi * h) ** 0.8 * t ** 0.5 + 0.010 * math.cos(6 * math.pi * h), p.y))
+            rings.append(front + [(front[-1][0], y - 0.05 * k, front[-1][2]), (front[0][0], y - 0.05 * k, front[0][2])])
+        c.loft(rings)
+        d = (H - F).normalized() * 0.05
+        c.limb(P(F.x - d.x, 0.045, F.y - d.y), P(H.x + d.x, 0.045, H.y + d.y), 0.017 * k, 0.013 * k)
+        top = V((m.x, m.y + 0.15))      # pennant
+        rows = []
+        for i in range(8):
+            f = i / 7
+            zc = top.y + 0.022 * math.sin(f * 7.5)
+            rows.append([P(top.x + 0.27 * f, -0.03, zc - 0.036 * (1 - f) - 0.004), P(top.x + 0.27 * f, 0.035, zc - 0.036 * (1 - f) - 0.004),
+                         P(top.x + 0.27 * f, 0.035, zc + 0.036 * (1 - f) + 0.004), P(top.x + 0.27 * f, -0.03, zc + 0.036 * (1 - f) + 0.004)])
+        c.loft(rows)
+
+
+def relief_fleet():
+    """The fleet at sea: a galley under two lateen sails with her oars out, another on the horizon, rolling waves."""
     c = Clay()
     c.loft(SLAB)
-    f = dict(flat=0.6, side=(0, 1, 0))
-    c.limb((-0.62, 0.04, 0.70), (0.02, 0.05, 0.52), 0.060, 0.090, **f)
-    c.limb((-0.66, 0.04, 0.71), (-0.60, 0.04, 0.695), 0.078, 0.078, **f)
-    c.limb((-0.42, 0.03, 0.42), (0.08, 0.03, 0.32), 0.085, 0.085, **f)
-    for x, z in ((-0.42, 0.26), (0.06, 0.17)):
-        c.ball((x, 0.05, z), (0.105, 0.045, 0.105))
-        c.ball((x, 0.09, z), 0.034)
-    low(c, -0.86, 0.10, 1.02, 0.08, True, False, ((0.34, 1.08), (0.55, 0.92)), ((0.10, 1.0), (0.42, 0.85)), 0.05, 0.16)
-    low(c, 0.27, 0.06, 0.92, -0.16, False, False, ((-0.32, 1.10), (-0.55, 0.92)), ((-0.15, 1.0), (-0.42, 0.80)), 0.06, 0.18)
-    low(c, -0.40, 0.42, 0.72, -0.12, False, False, ((-0.40, 1.15), (-0.75, 1.25)), None, 0.01, 0.10)
-    low(c, -0.06, 0.52, 0.80, 0.0, True, False, ((0.38, 1.15), (0.62, 1.30)), None, 0.0, 0.08)
-    low(c, 0.80, 0.24, 0.80, 0.0, False, False, ((-0.30, 1.32), (-0.10, 1.62)), ((0.32, 1.35), (0.15, 1.66)), 0.02, 0.05)
-    for x in (0.58, 0.76):
-        c.limb((x, 0.02, 0.08), (x, 0.02, 0.30), 0.090, 0.090, 0.7, (0, 1, 0))
-        c.limb((x, 0.02, 0.14), (x, 0.02, 0.24), 0.100, 0.100, 0.7, (0, 1, 0))
-    c.limb((1.02, 0.0, 0.0), (1.02, 0.0, 1.4), 0.050, 0.050)
-    c.limb((0.50, 0.0, 1.18), (0.98, 0.0, 1.18), 0.030, 0.030)
-    c.limb((0.52, 0.0, 0.85), (0.52, 0.0, 1.18), 0.028, 0.028)
-    for r in (0.05, 0.09, 0.13):
-        for q in range(10):
-            a, b = TAU * q / 10, TAU * (q + 1) / 10
-            c.limb((0.95 + r * math.cos(a), 0.03, 0.09 + 0.5 * r * math.sin(a)), (0.95 + r * math.cos(b), 0.03, 0.09 + 0.5 * r * math.sin(b)), 0.014, 0.014)
+    galley(c, 0.86, 0.50, 0.42, 0.0, 0, (((-0.46, 0.34), (0.28, 1.20), (0.34, 0.32)),))
+    galley(c, -0.10, 0.23, 1.0, 0.02, 12, (((-0.78, 0.30), (-0.34, 0.80), (-0.30, 0.28)), ((-0.27, 0.32), (0.40, 1.02), (0.42, 0.34))))
+    for z, y, r, n, s_ in ((0.045, 0.055, 0.034, 5.0, 0.0), (0.125, 0.030, 0.026, 6.0, 1.3), (0.200, 0.012, 0.018, 7.0, 2.4)):
+        pts = []
+        for i in range(47):
+            x = -1.15 + 2.30 * i / 46
+            f = (n * (x + 1.15) / 2.3 + s_) % 1.0
+            pts.append(((x, y, z + 0.050 * (1 - abs(2 * f - 1)) ** 2.2), r))      # crested waves
+        c.chain(pts)
+    c.chain([((0.52, 0.0, 0.50), 0.010), ((1.15, 0.0, 0.50), 0.010)])
     return c
 
 
@@ -397,12 +446,13 @@ def relief_court():
         pts = [(cx - w / 2, 0.0, 0.25), (cx - w / 2, 0.0, top - w / 2)] + [(cx - w / 2 * math.cos(math.pi * q / 8), 0.0, top - w / 2 + w / 2 * math.sin(math.pi * q / 8)) for q in range(1, 8)] \
             + [(cx + w / 2, 0.0, top - w / 2), (cx + w / 2, 0.0, 0.25)]
         c.chain([(p, 0.020) for p in pts])
-    low(c, -0.96, 0.16, 0.70, 0.0, False, True, None, None, -0.01)
-    low(c, -0.62, 0.10, 0.92, 0.12, True, True, ((0.28, 1.05), (0.34, 0.92)), None, 0.03)
-    low(c, -0.34, 0.08, 1.04, 0.10, True, True, ((0.36, 1.05), (0.62, 0.98)), None, 0.06)
-    low(c, -0.04, 0.22, 0.84, 0.0, False, True, None, None, 0.0)
-    c.limb((0.12, 0.03, 0.13), (0.58, 0.03, 0.13), 0.070, 0.070)
-    low(c, 0.35, 0.20, 1.10, -0.02, True, True, ((-0.34, 1.05), (-0.55, 0.95)), ((0.26, 1.08), (0.10, 0.95)), 0.06)
-    low(c, 0.70, 0.20, 0.92, 0.0, True, True, None, None, 0.01)
-    low(c, 0.95, 0.07, 1.06, -0.02, True, True, ((0.30, 1.05), (0.22, 0.72)), None, 0.06)
+    fold = (((-0.23, 1.10), (-0.05, 1.03)), ((0.23, 1.10), (0.05, 1.01)))
+    robed(c, -0.97, 0.22, 0.72, -0.03, 1, 0.05, fold)
+    robed(c, -0.02, 0.22, 0.82, -0.02, 1, 0.0, fold, True)
+    robed(c, 0.68, 0.22, 0.84, -0.02, -1, 0.0, fold, True)
+    robed(c, -0.66, 0.10, 0.94, 0.02, 1, 0.13, (((0.10, 1.05), (0.24, 0.96)),))
+    robed(c, -0.34, 0.07, 1.04, 0.05, 1, 0.10, (((0.12, 1.06), (0.34, 1.02)),))
+    c.loft([[(xx, 0.0, zz), (xx, 0.10, zz), (xx, 0.10, zz + 0.12), (xx, 0.0, zz + 0.12)] for xx, zz in ((0.12, 0.10), (0.68, 0.10))])       # dais
+    robed(c, 0.40, 0.21, 1.08, 0.04, -1, -0.03, (((-0.24, 1.08), (-0.42, 0.98)), ((0.25, 1.10), (0.06, 1.00))))
+    robed(c, 0.92, 0.07, 1.06, 0.04, 0, 0.0, (((0.27, 1.06), (0.24, 0.80)), ((-0.23, 1.10), (-0.05, 1.03))))
     return c

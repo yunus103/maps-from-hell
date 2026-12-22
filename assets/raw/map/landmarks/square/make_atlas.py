@@ -1,7 +1,7 @@
 # Draws the square group's atlas slot (lm_lib.SLOTS["square"] = [11]): atlas/slot11.png, 512 x 512 RGBA, painted.
 #   python -I assets/raw/map/landmarks/square/make_atlas.py
 # Seamless tiles that the vertex colour tints (ashlar, pantiles, lead sheets, foliage, granite, star çini), the
-# iskele's çini, portal lattice, name band, calligraphy frieze and timber glazing, the eagle's tube end, planting
+# iskele's çini, portal lattice, name band, lettered frieze and timber glazing, the eagle's tube end, planting
 # tufts, the Barbaros inscription, railings, the vapur's livery, flags. The crossed-anchor mark comes from the
 # official Şehir Hatları logo and the İBB emblem from the İBB logo (kabatas/refs/kabatas_iskele/logos, see SOURCES
 # there); no other photo pixels.
@@ -11,7 +11,6 @@ import json
 import math
 import os
 import random
-import unicodedata
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -28,7 +27,7 @@ WHITE = (238, 238, 232)
 COBALT = (28, 58, 146)
 TURQ = (44, 168, 186)
 NAVY = (26, 34, 62)
-MAROON = (96, 38, 32)
+TIMBER = (72, 44, 30)
 RED = (227, 10, 23)
 
 ITEMS = []   # (name, image, wrap)
@@ -36,69 +35,6 @@ ITEMS = []   # (name, image, wrap)
 
 def font(name, size):
     return ImageFont.truetype(FONT_DIR + name, size)
-
-
-# ---------------------------------------------------------------- minimal Arabic shaping (presentation forms)
-RIGHT_ONLY = set("اأإآدذرزوةؤ")
-NON_JOIN = set("ء ")
-NAMES = {"ا": "ALEF", "أ": "ALEF WITH HAMZA ABOVE", "إ": "ALEF WITH HAMZA BELOW", "آ": "ALEF WITH MADDA ABOVE",
-         "ب": "BEH", "ت": "TEH", "ث": "THEH", "ج": "JEEM", "ح": "HAH", "خ": "KHAH", "د": "DAL", "ذ": "THAL",
-         "ر": "REH", "ز": "ZAIN", "س": "SEEN", "ش": "SHEEN", "ص": "SAD", "ض": "DAD", "ط": "TAH", "ظ": "ZAH",
-         "ع": "AIN", "غ": "GHAIN", "ف": "FEH", "ق": "QAF", "ك": "KAF", "ل": "LAM", "م": "MEEM", "ن": "NOON",
-         "ه": "HEH", "و": "WAW", "ي": "YEH", "ى": "ALEF MAKSURA", "ة": "TEH MARBUTA", "ء": "HAMZA",
-         "ؤ": "WAW WITH HAMZA ABOVE"}
-
-
-def form(ch, f):
-    try:
-        return unicodedata.lookup(f"ARABIC LETTER {NAMES[ch]} {f} FORM")
-    except KeyError:
-        return unicodedata.lookup(f"ARABIC LETTER {NAMES[ch]} ISOLATED FORM") if f != "ISOLATED" else ch
-
-
-def shape(text):
-    """Logical-order Arabic -> visual-order presentation forms (enough for short naskh inscriptions)."""
-    text = text.replace("لا", "\ufefb")
-    out = []
-    chars = list(text)
-    for i, c in enumerate(chars):
-        if c == " ":
-            out.append(" ")
-            continue
-        prev = chars[i - 1] if i > 0 else " "
-        nxt = chars[i + 1] if i + 1 < len(chars) else " "
-        joins_prev = prev not in NON_JOIN and prev not in RIGHT_ONLY and prev != "\ufefb" and prev in NAMES
-        if c == "\ufefb":
-            out.append("\ufefc" if joins_prev else "\ufefb")
-            continue
-        joins_next = c not in RIGHT_ONLY and c not in NON_JOIN and (nxt in NAMES or nxt == "\ufefb")
-        if joins_prev and joins_next:
-            out.append(form(c, "MEDIAL"))
-        elif joins_prev:
-            out.append(form(c, "FINAL"))
-        elif joins_next:
-            out.append(form(c, "INITIAL"))
-        else:
-            out.append(form(c, "ISOLATED"))
-    return "".join(out[::-1])
-
-
-def calligraphy(d, box, text, col, size, shadow=None):
-    x0, y0, x1, y1 = box
-    t = shape(text)
-    f = font("timesbd.ttf", size)
-    bb = d.textbbox((0, 0), t, font=f)
-    w, h = bb[2] - bb[0], bb[3] - bb[1]
-    k = min(1.0, (x1 - x0) / max(1, w))
-    if k < 1.0:
-        f = font("timesbd.ttf", max(8, int(size * k)))
-        bb = d.textbbox((0, 0), t, font=f)
-        w, h = bb[2] - bb[0], bb[3] - bb[1]
-    x = (x0 + x1 - w) / 2 - bb[0]
-    y = (y0 + y1 - h) / 2 - bb[1]
-    if shadow:
-        d.text((x + 1, y + 1), t, font=f, fill=shadow)
-    d.text((x, y), t, font=f, fill=col)
 
 
 def soft(im, r=0.6):
@@ -238,6 +174,8 @@ def ashlar():
     c = c * np.clip(sh, 0.86, 1.03) * grain[:, :, None]
     mort = (hm < 0.5)[:, :, None]
     c = np.where(mort, c * np.array([0.93, 0.91, 0.88]), c)
+    global ASHLAR
+    ASHLAR = np.clip(c, 0, 255)       # inscription() continues the masonry with it
     put("ashlar", down(rgba(np.clip(c, 0, 255)), n, n), True)
 
 
@@ -264,7 +202,7 @@ def lead():
 
 # ---------------------------------------------------------------- the eagle and its bed
 def tube_end():
-    """Open end of a stainless tube seen along its bore: a bright cut rim, the dark upper wall, light on the lower lip."""
+    """Open end of a stainless tube seen along its bore: a bright cut rim, a grey upper wall, light on the lower lip."""
     n = 56
     N = n * K
     yy, xx = np.mgrid[0:N, 0:N] / N * 2 - 1
@@ -274,7 +212,7 @@ def tube_end():
     bore = r < 0.80
     lit = np.clip((yy + 0.15) / 0.95, 0, 1) ** 1.6              # daylight falls on the lower inner wall
     side = 0.75 + 0.25 * np.cos(np.arctan2(xx, yy) * 2.0)
-    v = 26 + 170 * lit * side * np.clip((r - 0.12) / 0.55, 0, 1)
+    v = 70 + 150 * lit * side * np.clip((r - 0.05) / 0.55, 0, 1) + 34 * np.clip(r / 0.8, 0, 1) ** 2
     for k, t in enumerate((0.97, 1.0, 1.06)):
         c[:, :, k] = np.where(bore, v * t, c[:, :, k])
     rim = np.clip((r - 0.80) / 0.06, 0, 1)
@@ -372,12 +310,12 @@ def pantiles():
     for j in range(4):
         for i in range(4):
             t = r.normal(0, 1)
-            col = np.array([214, 108, 66], float) * (1 + 0.07 * t) * np.array([1, 1 + 0.03 * r.normal(), 1 + 0.05 * r.normal()])
+            col = np.array([196, 104, 68], float) * (1 + 0.05 * t) * np.array([1, 1 + 0.03 * r.normal(), 1 + 0.05 * r.normal()])
             u = np.linspace(0, 1, cell, endpoint=False)
-            roll = 0.58 + 0.50 * np.sin(np.pi * np.clip(u / 0.72, 0, 1)) ** 0.8          # the barrel
-            roll = np.where(u > 0.72, 0.50 + 0.10 * np.sin(np.pi * (u - 0.72) / 0.28), roll)  # the pan
+            roll = 0.74 + 0.28 * np.sin(np.pi * np.clip(u / 0.72, 0, 1)) ** 0.8          # the barrel
+            roll = np.where(u > 0.72, 0.68 + 0.07 * np.sin(np.pi * (u - 0.72) / 0.28), roll)  # the pan
             lap = np.ones(cell)
-            lap[-3 * K // 2:] = 0.52
+            lap[-3 * K // 2:] = 0.66
             lap[:2 * K] = 1.10
             c[j * cell:(j + 1) * cell, i * cell:(i + 1) * cell] = col[None, None, :] * (lap[:, None] * roll[None, :])[:, :, None]
     c *= (0.90 + 0.16 * noise(N, N, 60, 52))[:, :, None]
@@ -581,36 +519,71 @@ def sign():
     put("sign", down(im, w, h))
 
 
+# The word on the pier's middle panel, traced as strokes from refs/iskele/06_pier_2022.jpg (photo pixels from (350, 615)).
+# It is a drawing of what is there, not typeset text.
+PIER_WORD = (
+    ((85, 39), (91, 42), (92, 49), (88, 57), (85, 64), (87, 73), (94, 79), (104, 79), (112, 74), (115, 66), (113, 59), (106, 55), (111, 46)),
+    ((109, 57), (289, 56), (289, 65), (294, 74), (300, 65), (300, 55), (376, 55)),
+    ((141, 40), (141, 57)), ((166, 34), (167, 57)),
+    ((95, 21), (177, 21), (177, 34), (187, 42), (187, 53)),
+    ((229, 33), (229, 20), (187, 20), (187, 34), (177, 42), (178, 77), (171, 70)),
+    ((229, 33), (241, 41)),
+    ((494, 14), (239, 18), (239, 32), (229, 42), (229, 47)),
+    ((216, 47), (254, 47), (258, 51), (253, 56)), ((216, 47), (213, 51), (217, 56)),
+    ((351, 48), (302, 48), (320, 37), (329, 31), (330, 22), (324, 17), (316, 18), (312, 25), (316, 30), (320, 26)),
+    ((352, 48), (352, 36), (357, 31), (362, 36), (362, 55)),
+    ((376, 27), (376, 64), (382, 73), (388, 64), (388, 54), (459, 53)),
+    ((417, 39), (417, 53)), ((439, 34), (439, 53)),
+    ((459, 27), (459, 63), (466, 72), (472, 63), (472, 51), (506, 51), (506, 27)),
+)
+PIER_DOTS = ((112, 31), (133, 31), (153, 31), (414, 27), (431, 27), (448, 27), (366, 68), (399, 67), (489, 65))
+
+
 def frieze():
-    """Blue çini frieze above the portal: the Ottoman name "بشكطاش اسكله سى" between the dates 1267 and 1329."""
+    """Blue çini frieze above the portal: the traced word between the dates 1267 and 1329, each in a scalloped frame."""
     w, h = 288, 34
     W, H = w * K, h * K
     im = Image.new("RGBA", (W, H), (206, 198, 180, 255))
     d = ImageDraw.Draw(im)
     r = random.Random(3)
+    cream = (250, 248, 238, 255)
+
+    def stroke(pts, wd):
+        d.line(pts, fill=cream, width=int(wd * K), joint="curve")
+        for x, y in (pts[0], pts[-1]):
+            q = wd * K / 2 - 1
+            d.ellipse([x - q, y - q, x + q, y + q], fill=cream)
     for a, b in ((3, 58), (64, 224), (230, 285)):
         d.rectangle([a * K, 2 * K, b * K, H - 2 * K], fill=WHITE + (255,))
         d.rectangle([(a + 1.4) * K, 3.4 * K, (b - 1.4) * K, H - 3.4 * K], fill=TURQ + (255,))
-        d.rectangle([(a + 3.4) * K, 5.4 * K, (b - 3.4) * K, H - 5.4 * K], fill=COBALT + (255,))
-        for k in range(int((b - a) * 1.1)):
-            x, y = r.uniform(a + 5, b - 5) * K, r.uniform(7, h - 7) * K
-            s = r.uniform(0.7, 1.3) * K
-            d.ellipse([x - s, y - s, x + s, y + s], fill=(96, 150, 206, 255))
-    cream = (250, 248, 238, 255)
-    calligraphy(d, (70 * K, 6 * K, 218 * K, H - 6 * K), "بشكطاش اسكله سى", cream, 25 * K)
-    f = ImageFont.truetype(FONT_DIR + "timesbd.ttf", 20 * K)
+        d.rectangle([(a + 3.0) * K, 5.0 * K, (b - 3.0) * K, H - 5.0 * K], fill=COBALT + (255,))
+        for k in range(int((b - a) * 0.5)):      # pale scrolls behind the lettering
+            x, y, q = r.uniform(a + 8, b - 8) * K, r.uniform(9, h - 9) * K, r.uniform(1.6, 3.4) * K
+            t = r.uniform(0, 360)
+            d.arc([x - q, y - q, x + q, y + q], t, t + 230, fill=(62, 104, 172, 255), width=int(0.5 * K))
+        for e, m in ((a + 3.0, 1), (b - 3.0, -1)):
+            stroke([((e + m * x) * K, y * K) for x, y in ((13, 6.0), (8, 6.6), (5.4, 9.6), (4.8, 12.6), (2.0, 17), (4.8, 21.4), (5.4, 24.4), (8, 27.4), (13, 28.0))], 0.8)
+            for y in (7.6, 26.4):
+                d.ellipse([(e + m * 2.2 - 1.1) * K, (y - 1.1) * K, (e + m * 2.2 + 1.1) * K, (y + 1.1) * K], fill=(226, 208, 150, 255))
+    at = lambda q: ((144 + (q[0] - 295.5) * 0.292) * K, (17 + (q[1] - 47) * 0.325) * K)
+    for line in PIER_WORD:
+        stroke([at(q) for q in line], 1.55)
+    for q in PIER_DOTS:
+        x, y = at(q)
+        d.ellipse([x - 0.95 * K, y - 0.95 * K, x + 0.95 * K, y + 0.95 * K], fill=cream)
+    f = ImageFont.truetype(FONT_DIR + "timesbd.ttf", 15 * K)
     text_c(d, 30.5 * K, H / 2, "١٢٦٧", f, cream)
     text_c(d, 257.5 * K, H / 2, "١٣٢٩", f, cream)
     put("frieze", down(im, w, h))
 
 
 def timber(name, w, h, cols, rows, panel=0.0, lites=0.0):
-    """Maroon joinery with small panes: panel = share of the height with solid panels at the foot, lites = share of
+    """Dark brown joinery with small panes: panel = share of the height with solid panels at the foot, lites = share of
     stained glass at the head."""
     W, H = w * K, h * K
     c = np.zeros((H, W, 3))
     grain = 0.9 + 0.2 * noise(H, W, 10, 71, False)
-    c[:] = np.array(MAROON, float)
+    c[:] = np.array(TIMBER, float)
     c *= grain[:, :, None]
     hm = np.ones((H, W))
     fr = int(3.0 * K)
@@ -683,35 +656,74 @@ def quay_rail():
 
 
 # ---------------------------------------------------------------- Barbaros
+VERSE = (1.74, 5.58, 1.50)       # width, foot and height (m) of the panel: the same numbers as in sq_barbaros
+
+
 def inscription():
-    """Bronze-lettered dedication on the back of the stele."""
+    """Back of the stele (Commons: "Barbaros Anıtı 2025-10-12 09-24-02"): 1944 over a sprig and six lines of raised letters
+    on the bare stone. The lines are Yahya Kemal's verses, still in copyright: worn strokes stand for them. The ground
+    is the piece of ashlar wall the panel covers."""
     w, h = 176, 96
-    W, H = w * K, h * K
-    r = np.random.default_rng(81)
-    im = Image.new("RGB", (W, H), (70, 62, 50))
-    d = ImageDraw.Draw(im)
-    for ins, col, wd in ((2, (170, 146, 98), 1.4), (5, (128, 108, 74), 0.8)):
-        d.rectangle([ins * K, ins * K, W - ins * K, H - ins * K], outline=col, width=int(wd * K))
-    gold = (236, 212, 150)
-    for t, y, s in (("BARBAROS", 21, 21), ("HAYREDDİN PAŞA", 43, 17), ("KAPTAN-I DERYA", 63, 11)):
-        f = font("timesbd.ttf", s * K)
-        text_c(d, W / 2 + K * 0.6, y * K + K * 0.6, t, f, (34, 28, 22), 0.8 * K)
-        text_c(d, W / 2, y * K, t, f, gold, 0.8 * K)
-    d.line([(W * 0.28, 73 * K), (W * 0.72, 73 * K)], fill=(170, 146, 98), width=K)
-    text_c(d, W / 2, 82 * K, "1944", font("timesbd.ttf", 12 * K), gold, 1.5 * K)
-    a = np.array(im, float) * (0.92 + 0.14 * noise(H, W, 40, 82, False))[:, :, None]
-    put("inscription", down(rgba(np.clip(a, 0, 255)), w, h))
+    W, H = w * K, int(w * K * VERSE[2] / VERSE[0])       # drawn in true proportions, squeezed into the tile at the end
+    n = ASHLAR.shape[0]
+    u = 3.76 - VERSE[0] / 2 + VERSE[0] * (np.arange(W) + 0.5) / W
+    v = VERSE[1] + VERSE[2] * (1 - (np.arange(H) + 0.5) / H)
+    ground = ASHLAR[((1 - v / 3.3 % 1) * n).astype(int) % n][:, (u / 3.3 % 1 * n).astype(int) % n]
+    ink = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(ink)
+    text_c(d, W / 2, 13 * K, "1944", font("timesbd.ttf", 17 * K), 255, 2.2 * K)
+    cx, cy = W / 2, 39 * K
+    for a, L, b in ((0, 13, 3.0), (-42, 12, 2.8), (42, 12, 2.8), (-84, 9, 2.4), (84, 9, 2.4)):       # leaves of the sprig
+        t = math.radians(a)
+        ux, uy = math.sin(t), -math.cos(t)
+        P = lambda s, o: (cx + (ux * s - uy * o) * K, cy + (uy * s + ux * o) * K)
+        d.polygon([P(2, 0), P(L * 0.45, b), P(L, 0), P(L * 0.45, -b)], fill=255)
+    d.line([(cx, cy + 4 * K), (cx, cy - 6 * K)], fill=255, width=int(1.4 * K))
+    r = random.Random(1944)
+
+    def line(x0, x1, y, hh):
+        x = x0
+        while x < x1:
+            e = min(x1, x + r.uniform(12, 27) * hh / 8)
+            while x < e:
+                top = y - hh * r.uniform(0.62, 1.0)
+                d.line([(x * K, top * K), ((x + r.uniform(-0.5, 0.5)) * K, (y - r.uniform(0, 0.2) * hh) * K)], fill=int(r.uniform(150, 255)), width=int(r.uniform(1.0, 1.9) * K))
+                x += r.uniform(2.3, 3.4) * hh / 8
+            x += 3.2 * hh / 8
+    for i, x1 in enumerate((158, 162, 164, 160, 166, 169)):
+        line(9, x1, 61 + i * 13.2, 8.2)
+    line(120, 168, 141, 4.6)
+    k = np.array(ink.filter(ImageFilter.GaussianBlur(0.35 * K)), float) / 255
+    worn = np.ones((H, W))
+    worn[52 * K:] = np.clip(0.35 + 1.0 * noise(H, W, 9, 82, False), 0.3, 1.0)[52 * K:]
+    k = (k * worn)[:, :, None]
+    drop = np.roll(np.array(ink.filter(ImageFilter.GaussianBlur(0.8 * K)), float) / 255, (K, K), (0, 1))[:, :, None]
+    c = ground * (1 - 0.22 * drop)
+    put("inscription", down(rgba(np.clip(c * (1 - k) + np.array([46.0, 43, 38]) * k, 0, 255)), w, h))
 
 
 def kitabe():
-    """Çini inscription panel over the türbe door."""
+    """The painted panel over the türbe door (refs/barbaros/09_turbe_2014.jpg): green, two gilt scalloped frames with two
+    lines each. The text holds a prayer, so only worn gilding stands for it."""
     w, h = 96, 28
     W, H = w * K, h * K
-    im = Image.new("RGBA", (W, H), COBALT + (255,))
+    im = Image.new("RGBA", (W, H), (34, 62, 50, 255))
     d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, W - 1, H - 1], outline=TURQ + (255,), width=int(2 * K))
-    d.rectangle([2.6 * K, 2.6 * K, W - 2.6 * K, H - 2.6 * K], outline=WHITE + (255,), width=int(0.9 * K))
-    calligraphy(d, (7 * K, 4 * K, W - 7 * K, H - 4 * K), "خير الدين پاشا".replace("پ", "ب"), (250, 248, 238, 255), 20 * K)
+    gold = (206, 168, 74, 255)
+    d.rectangle([0, 0, W - 1, H - 1], outline=(214, 208, 190, 255), width=int(1.6 * K))
+    r = random.Random(948)
+    for x0, x1 in ((5, 47), (49, 91)):
+        q = [(x0 + 4, 4.5), (x1 - 4, 4.5), (x1 - 3.2, 7.4), (x1, 9.5), (x1 - 1.4, 14), (x1, 18.5), (x1 - 3.2, 20.6), (x1 - 4, 23.5), (x0 + 4, 23.5),
+             (x0 + 3.2, 20.6), (x0, 18.5), (x0 + 1.4, 14), (x0, 9.5), (x0 + 3.2, 7.4), (x0 + 4, 4.5)]
+        d.line([(x * K, y * K) for x, y in q], fill=gold, width=int(0.9 * K), joint="curve")
+        for y in (10.4, 17.6):
+            x = x0 + 5.5
+            while x < x1 - 6:
+                L = r.uniform(1.5, 5.0)
+                y1 = y + r.uniform(-1.3, 1.3)
+                d.line([(x * K, y1 * K), (min(x + L, x1 - 5) * K, (y1 + r.uniform(-0.8, 0.8)) * K)], fill=(168 + r.randint(-24, 20), 136 + r.randint(-20, 16), 66, 255),
+                       width=int(r.uniform(0.6, 1.2) * K))
+                x += L * 0.8 + r.uniform(0.3, 1.6)
     put("kitabe", down(im, w, h))
 
 
@@ -726,9 +738,10 @@ def hull_logo():
 
 
 def ship_name():
+    """MODA (1986), sister of Beşiktaş-1, black italics as on refs/iskele/13; the vapur at Karaköy is Beşiktaş-1."""
     w, h = 100, 16
     im = Image.new("RGBA", (w * K, h * K), (24, 26, 34, 0))
-    text_c(ImageDraw.Draw(im), w * K / 2, h * K / 2, "BEŞİKTAŞ-1", font("arialbi.ttf", 14 * K), (24, 26, 34, 255), 1.0 * K)
+    text_c(ImageDraw.Draw(im), w * K / 2, h * K / 2, "MODA", font("arialbi.ttf", 15 * K), (24, 26, 34, 255), 1.6 * K)
     put("ship_name", down(im, w, h))
 
 
@@ -769,17 +782,24 @@ def ship_rail():
 
 # ---------------------------------------------------------------- signs and flags
 def plaque():
-    """The red İBB "100" plaque on the eagle's boulder."""
+    """The centenary plaque on the eagle's boulder: the stylised 100 is all the photos show legibly, the text beside it is
+    too small to read there and stays grey lines."""
     w, h = 104, 44
     W, H = w * K, h * K
     im = Image.new("RGBA", (W, H), (246, 244, 238, 255))
     d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, W * 0.33, H], fill=(206, 24, 36, 255))
-    text_c(d, W * 0.165, H * 0.42, "100", font("arialbd.ttf", 17 * K), (255, 255, 255, 255))
-    text_c(d, W * 0.165, H * 0.75, "YIL", font("arialbd.ttf", 8 * K), (255, 255, 255, 255))
-    text_c(d, W * 0.66, H * 0.20, "KARTAL ANITI", font("arialbd.ttf", 9 * K), (30, 30, 34, 255))
-    for k in range(4):
-        d.rectangle([W * 0.39, H * (0.38 + k * 0.12), W * (0.92 - 0.09 * (k % 2)), H * (0.38 + k * 0.12) + 1.6 * K], fill=(120, 120, 124, 255))
+    d.rectangle([0, 0, W * 0.29, H], fill=(206, 24, 36, 255))
+    wt, white = int(2.6 * K), (255, 255, 255, 255)
+    y0, y1, cx = H * 0.52, H * 0.86, W * 0.145
+    d.line([(cx - 11 * K, y0), (cx - 11 * K, y1)], fill=white, width=wt)
+    for x in (cx - 3.2 * K, cx + 7.4 * K):
+        d.ellipse([x - 5.4 * K, y0, x + 5.4 * K, y1], outline=white, width=wt)
+    d.polygon([(cx, H * 0.14), (cx + 3.4 * K, H * 0.30), (cx, H * 0.38), (cx - 3.4 * K, H * 0.30)], fill=white)
+    for k, e in enumerate((0.80, 0.86, 0.84, 0.88, 0.62, 0.86, 0.74)):
+        y = H * (0.30 + 0.068 * k)
+        d.line([(W * 0.35, y), (W * e, y)], fill=(150, 150, 154, 255), width=int(0.9 * K))
+    d.ellipse([W * 0.88, H * 0.08, W * 0.95, H * 0.26], fill=(60, 60, 66, 255))
+    d.rectangle([W * 0.66, H * 0.80, W * 0.94, H * 0.90], fill=(58, 66, 90, 255))
     put("plaque", down(im, w, h))
 
 

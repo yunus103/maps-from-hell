@@ -7,11 +7,14 @@ from mathutils import Vector
 import sq_parts as T
 import sq_sculpt as S
 
+TAU = T.TAU
+
 STONE = (0.79, 0.785, 0.75)
 ASH = ("ashlar", 3.3, STONE)
 ASH_L = ("ashlar", 3.3, (0.88, 0.875, 0.84))
 STEP = (0.84, 0.84, 0.81)
 ZP = 0.68                       # top of the four steps
+VERSE = (1.74, 5.58, 1.50)      # width, foot, height of the lettered field; make_atlas paints its ground to match
 FIG = 1.92                      # the bronzes are twice life size
 
 
@@ -69,7 +72,7 @@ def monument():
                 g.face([(*ring[i], z1), (*ring[j], z1), (*inner[j], z1), (*inner[i], z1)], "stone_light", (0, 0, 1), None, tuple(1.28 * c for c in STEP))
         else:
             T.tex_poly(g, [(*p, z1) for p in ring], ring, ("ashlar", 5.2, tuple(1.25 * c for c in STEP)), (0, 0, 1))
-    # the base block with its wings: battered walls, the reliefs sunk into its flanks, the inscription into its back
+    # the base block with its wings: battered walls, the reliefs sunk into its flanks
     X, Y0, Y1, H = 2.62, -3.75, -0.62, 3.0
     kt = 0.955
     ax = (0.0, (Y0 + Y1) / 2)
@@ -105,6 +108,10 @@ def monument():
         if s < 0:
             plan, tp = plan[::-1], tp[::-1]
         tapered(g, plan, axis, 0.66, zb0, ZP + 12.1, tp, ASH_L)
+    # 1944, the sprig and the verses on the back of the stele, in the plane of its masonry
+    w, zv, hv = VERSE
+    back = lambda x, z: (x, axis[1] - 0.55 * (1 - 0.34 * (z - zb0) / (ZP + 12.1 - zb0)) - 0.025, z)
+    T.pic(g, [back(-w / 2, zv), back(w / 2, zv), back(w / 2, zv + hv), back(-w / 2, zv + hv)], "inscription", STONE)
     # bronze plate under the figures, faceted like the prow
     plate = [(x * 0.80, -0.35 + (y + 0.35) * 0.80) for x, y in hull_ring(1.0, 6)]
     for z0, z1, o, k in ((ZP + 3.52, ZP + 3.58, 0.05, 0.9), (ZP + 3.58, ZP + 3.74, 0.0, 0.62), (ZP + 3.74, ZP + 3.82, 0.05, 1.0)):
@@ -121,7 +128,7 @@ def block(g, b, X, Y0, Y1, H, kt):
     """The pedestal's base block. Each battered wall is a frame strip round a sunk panel (0.12 m deep)."""
     ay = (Y0 + Y1) / 2
     at = lambda x, y, z: (x * (1 - (1 - kt) * z / H), ay + (y - ay) * (1 - (1 - kt) * z / H), ZP + z)
-    walls = (((X, Y0), (X, Y1), "gun"), ((-X, Y1), (-X, Y0), "court"), ((-X, Y0), (X, Y0), "text"), ((X, Y1), (-X, Y1), None))
+    walls = (((X, Y0), (X, Y1), "court"), ((-X, Y1), (-X, Y0), "fleet"), ((-X, Y0), (X, Y0), None), ((X, Y1), (-X, Y1), None))
     for (p, q, kind) in walls:
         L = math.hypot(q[0] - p[0], q[1] - p[1])
         u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L)
@@ -134,8 +141,8 @@ def block(g, b, X, Y0, Y1, H, kt):
         if not kind:
             strip(0, L, 0, H)
             continue
-        w, h = (2.30, 1.40) if kind != "text" else (3.10, 1.66)
-        a0, z0 = (L - w) / 2, 0.92 if kind != "text" else 0.80
+        w, h = 2.30, 1.40
+        a0, z0 = (L - w) / 2, 0.92
         a1, z1 = a0 + w, z0 + h
         strip(0, L, 0, z0)
         strip(0, L, z1, H)
@@ -144,43 +151,44 @@ def block(g, b, X, Y0, Y1, H, kt):
         D = 0.12
         for (A, Z), (A2, Z2), m in (((a0, z0), (a1, z0), T.UP), ((a1, z0), (a1, z1), Vector((-u[0], -u[1], 0))), ((a1, z1), (a0, z1), -T.UP), ((a0, z1), (a0, z0), Vector((u[0], u[1], 0)))):
             g.face([P(A, Z), P(A2, Z2), P(A2, Z2, -D - 0.06), P(A, Z, -D - 0.06)], "stone_light", tuple(m), None, tuple(0.62 * c for c in STONE))
-        if kind == "text":
-            T.pic(g, [P(a0, z0, -D), P(a1, z0, -D), P(a1, z1, -D), P(a0, z1, -D)], "inscription")
-            continue
-        cast = (S.relief_gun if kind == "gun" else S.relief_court)().cast(0.018, 1150, 2)
+        cast = S.relief_court().cast(0.0115, 1700, 1) if kind == "court" else S.relief_fleet().cast(0.0125, 1320, 1)
         am = (a0 + a1) / 2
         S.pour(b, cast, lambda v: P(am + v.x, z0 + v.z, -D + v.y), lambda d: Vector((u[0] * d.x, u[1] * d.x, d.z)) + n * d.y, 0.25, keep=lambda c: c.y > -0.03, flip=True)
 
 
 def bronzes(b, zd):
-    """The admiral between two levents, the banner behind his right shoulder."""
-    def stand(clay, x, y, rot, k, voxel, tris):
+    """The admiral between two levents, the banner sweeping back from its pole to the stele."""
+    def stand(parts, x, y, rot, k):
         c, s = math.cos(rot), math.sin(rot)
-        S.pour(b, clay.cast(voxel, tris), lambda v: (x + k * (v.x * c - v.y * s), y + k * (v.x * s + v.y * c), zd + k * v.z),
-               lambda d: Vector((d.x * c - d.y * s, d.x * s + d.y * c, d.z)), 0.45)
-    stand(S.barbaros_figure(), 0.0, 1.05, 0.0, FIG, 0.0115, 3300)
-    stand(S.levent_sword(), 1.16, 0.18, -0.12, FIG, 0.0115, 2050)
-    stand(S.levent_knife(), -1.12, 0.22, 0.62, FIG, 0.0115, 2050)
-    # banner: the pole leans out over the admiral, the cloth sweeps back to the stele in deep hanging folds
-    a, t = Vector((0.52, -0.20, 0.0)), Vector((0.30, 0.42, 6.05))
+        for clay, voxel, tris in parts:
+            S.pour(b, clay.cast(voxel, tris), lambda v: (x + k * (v.x * c - v.y * s), y + k * (v.x * s + v.y * c), zd + k * v.z),
+                   lambda d: Vector((d.x * c - d.y * s, d.x * s + d.y * c, d.z)), 0.45, dark=clay.dark)
+    stand(S.barbaros_figure(), 0.0, 1.05, 0.0, FIG)
+    stand(S.levent_sword(), 1.18, 0.22, -0.12, FIG)
+    stand(S.levent_knife(), -1.28, 0.50, 0.06, FIG)
+    # banner: the pole leans out over the admiral, one wide cloth falls from it in slanting folds to the stele
+    a, t = Vector((0.50, -0.18, 0.0)), Vector((0.32, 0.50, 5.05))
     c = S.Clay()
     c.limb(a, t, 0.045, 0.035)
     c.ball(t + Vector((0, 0.01, 0.08)), 0.085)
     c.limb(t + Vector((0, 0.01, 0.12)), t + Vector((0, 0.03, 0.34)), 0.035, 0.012)
+    top, foot = t.lerp(a, 0.05), t.lerp(a, 0.70)
+    end_t, end_b = Vector((0.05, -1.06, 2.95)), Vector((0.24, -1.02, 1.42))
     rings = []
-    na, nb = 26, 9
+    na, nb = 18, 22
     for i in range(na + 1):
         f = i / na
+        hi, lo = top.lerp(end_t, f), foot.lerp(end_b, f)
         row = []
         for j in range(nb + 1):
             h = j / nb
-            p = t.lerp(a, 0.03 + 0.42 * h)
-            w = math.sin(f * 15.0 + h * 1.4) * (0.05 + 0.17 * f ** 0.7) * (0.55 + 0.45 * h)
-            p = p + Vector((0.10 * f + w, -(1.62 - 0.30 * h) * f, -0.72 * f - 0.42 * f * f - 0.22 * f * h + 0.10 * math.sin(f * 15.0) * (1 - h)))
+            p = hi.lerp(lo, h)
+            p.z -= (0.34 * (1 - h) + 0.20 * h) * math.sin(math.pi * f) * (0.8 + 0.2 * math.cos(4 * math.pi * h))
+            p.x += (0.04 + 0.15 * f ** 0.6) * min(1.0, 5 * h) * math.sin(4.5 * TAU * h ** 0.85 + 0.9 * f) + 0.10 * math.sin(math.pi * f)
             row.append(p)
-        rings.append([p + Vector((0.032, 0, 0)) for p in row] + [p - Vector((0.032, 0, 0)) for p in reversed(row)])
+        rings.append([p + Vector((0.05, 0, 0)) for p in row] + [p - Vector((0.05, 0, 0)) for p in reversed(row)])
     c.loft(rings)
-    S.pour(b, c.cast(0.028, 760, 2), lambda v: (v.x, v.y, zd + v.z), lambda d: d, 0.5)
+    S.pour(b, c.cast(0.026, 760, 2), lambda v: (v.x, v.y, zd + v.z), lambda d: d, 0.5)
 
 
 # ---------------------------------------------------------------- the türbe
@@ -264,7 +272,7 @@ def porch(g, yw):
         T.arch_ring(g, F, op, 0.24, 0.0, 0.035, "white", 0.98, legs=False, inner=False)
         for a0, a1 in ((0.0, a - w / 2), (a + w / 2, L)):      # undersides of the piers
             g.face([F.p(a0, zs, 0), F.p(a1, zs, 0), F.p(a1, zs, -t), F.p(a0, zs, -t)], "stone_light", (0, 0, -1), None, 0.6)
-    g.face([(-x, yw, z1 - 0.02), (x, yw, z1 - 0.02), (x, y1, z1 - 0.02), (-x, y1, z1 - 0.02)], "screen", (0, 0, -1), None, 0.9)
+    g.face([(-x, yw, z1 - 0.02), (x, yw, z1 - 0.02), (x, y1, z1 - 0.02), (-x, y1, z1 - 0.02)], "white", (0, 0, -1), None, (0.13, 0.17, 0.30))
     for s in (-1, 1):
         cx, cy = s * (x - 0.22), y1 - 0.22
         T.lathe(g, cx, cy, [(0.27, 0.60), (0.27, 0.72), (0.19, 0.84)], 8, "white")

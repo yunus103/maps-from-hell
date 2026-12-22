@@ -32,7 +32,7 @@ def fwd(yaw):
     return (math.sin(a), -math.cos(a))
 
 
-KF, BF = fwd(-44.0), fwd(-5.0)           # KARTAL_YAW of build_square.py, the admiral's heading
+KF, BF = fwd(-165.0), fwd(-5.0)          # KARTAL_YAW of build_square.py, the admiral's heading
 IU = (Vector((82.0, -112.0)) - Vector((74.0, -74.0))).normalized()
 IF = (-IU.x, -IU.y)                                   # the portal faces back up the pier
 IO = (74.0 + IU.x * 36.5, -74.0 + IU.y * 36.5)        # building front centre
@@ -55,15 +55,15 @@ VIEWS = {
                           at(IO, IF, 0.0, 9.0, 1.6), at(IO, IF, 0.0, -2.0, 5.4), 24),
     "ref_iskele_sea": ("ref", "iskele/07_iskele_wlm2026.jpg", "from the Bosphorus: the head, its railing, the roofs, the lantern, the berthed vapur",
                        at(IO, IF, -18.0, -75.0, 3.0), at(IO, IF, 4.0, -6.0, 4.0), 40),
-    "ref_barbaros_reliefs": ("ref", "barbaros/07_monument_2022_b.jpg", "the pedestal's flank: the gun-crew relief sunk into the stone, the prow, the cornice",
+    "ref_barbaros_reliefs": ("ref", "barbaros/05_wlm2025_b.jpg", "the pedestal's west flank: the court reception relief sunk into the stone, the prow, the cornice",
                              at(B, BF, 7.5, 2.0, 2.4), at(B, BF, 2.2, -1.6, 2.4), 28),
-    "ref_barbaros_back": ("ref", "barbaros/02_square_nov2024.jpg", "the back (Bulvar side): the inscription on the base block, the stele",
+    "ref_barbaros_back": ("ref", "barbaros/02_square_nov2024.jpg", "the back (Bulvar side): the year and the worn verses on the stele",
                           at(B, BF, -1.5, -15.0, 1.8), at(B, BF, 0.0, 0.0, 4.6), 26),
     "ref_turbe": ("ref", "barbaros/10_turbe_5155.jpg", "the türbe from its gate: porch, octagon, two rows of windows, lead cornices and dome",
                   (150.5, 37.5, 2.4), (156.0, 24.5, 4.6), 26),
     "ref_iskele_lantern": ("ref", "iskele/08_kadikoy_iskelesi_panoramio.jpg", "the wing's side: timber bay on corbels, the glazed octagon and stone lantern of the sea corner",
                            at(IO, IF, -33.0, -2.0, 4.5), at(IO, IF, -12.0, -8.0, 5.0), 28),
-    "ref_vapur": ("ref", None, "the vapur Beşiktaş-1 from the shore (ref: Commons photo in kabatas/refs/kabatas_iskele/07_vapur_besiktas_I_2019.jpg)",
+    "ref_vapur": ("ref", "iskele/13_vapur_moda_2013.jpg", "the vapur Moda from the shore",
                   (93.0, -58.0, 5.0), (110.0, -108.0, 5.0), 28),
     "street_kartal_hero": ("street", None, "hero: Beşiktaş Cd. eastbound past the square, the eagle, its bed and flags on the right (27 m)",
                            ((12.0, 16.75), 0.0, (22.0, 19.25)), None, 66),

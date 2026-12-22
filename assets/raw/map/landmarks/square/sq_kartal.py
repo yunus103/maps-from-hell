@@ -8,6 +8,7 @@ import math
 import random
 
 from mathutils import Vector, noise
+from mathutils.bvhtree import BVHTree
 
 import lm_lib
 import sq_parts as T
@@ -16,7 +17,7 @@ from lm_lib import kit_lib
 A55 = math.radians(55.0)
 SN, CS = math.sin(A55), math.cos(A55)
 PITCH = 0.142                    # tube spacing on the real statue's scale (m)
-SCALE = 1.14                     # the statue against the real one: reads from the road, whole in the frame of A_cut_kartal
+SCALE = 1.10                     # the statue against the real one: reads from the road, whole in the frame of A_cut_kartal
 RP = PITCH * math.sqrt(3) / 2    # row spacing
 STEEL = "metal_light"
 
@@ -33,18 +34,17 @@ def lerp_table(x, pts):
 # ---------------------------------------------------------------- shape: x right, w across the tubes (up-forward),
 # t along them (down-forward); y = SN w + CS t, z = CS w - SN t above the boulder's crown. Measured off the side and
 # front photos of the statue.
-W_HI = ((0.36, 1.28), (0.6, 1.40), (1.2, 1.42), (2.0, 1.38), (2.7, 1.28), (3.05, 1.14))
-W_LO = ((0.36, 0.34), (0.6, 0.24), (1.2, 0.15), (2.0, 0.08), (2.6, 0.06), (3.05, 0.14))
-Z_TOP = ((0.36, 2.85), (0.6, 3.45), (0.9, 3.92), (1.25, 4.22), (1.7, 4.38), (2.4, 4.46), (3.05, 4.56))
-Z_LOW = ((0.36, 0.95), (0.7, 1.12), (1.1, 1.36), (1.5, 1.66), (2.0, 2.05), (2.5, 2.40), (3.05, 2.80))
-BODY_T1 = ((-0.12, -1.15), (0.0, -0.98), (0.15, -0.84), (0.3, -0.76), (0.47, -0.76), (0.7, -0.83), (0.92, -0.94), (1.1, -1.11), (1.24, -1.32),
-           (1.35, -1.55))
-BODY_T0 = ((-0.12, -1.66), (0.1, -1.84), (0.4, -2.12), (0.8, -2.36), (1.1, -2.52), (1.35, -2.58))
-BODY_HW = ((-0.12, 0.30), (0.1, 0.40), (0.35, 0.44), (0.9, 0.43), (1.2, 0.36), (1.35, 0.31))
-BEAK = ((1.35, -1.62), (1.45, -1.50), (1.53, -1.24), (1.62, -1.00), (1.72, -0.90), (1.80, -1.12), (1.92, -1.50))
-FACE = ((1.35, -1.72), (1.48, -1.70), (1.60, -1.66), (1.72, -1.58), (1.90, -1.60))
-CROWN = ((1.35, -2.58), (1.48, -2.62), (1.60, -2.44), (1.72, -2.20), (1.85, -1.98))
-HEAD_HW = ((1.35, 0.30), (1.48, 0.29), (1.60, 0.23), (1.72, 0.16), (1.85, 0.08))
+W_LO = ((0.42, 0.32), (1.07, 0.33), (1.33, 0.40), (1.6, 0.46), (1.85, 0.45), (2.4, 0.36), (3.05, 0.26))
+W_HI = ((0.42, 1.33), (0.8, 1.56), (1.1, 1.63), (1.5, 1.59), (2.0, 1.45), (2.6, 1.33), (3.05, 1.25))
+Z_LOW = ((0.42, 1.90), (0.76, 2.08), (1.07, 2.28), (1.33, 2.56), (1.6, 2.90), (1.85, 3.10), (2.4, 3.22), (3.05, 3.30))
+Z_TOP = ((0.42, 3.10), (0.6, 3.46), (0.81, 3.84), (0.95, 4.03), (1.1, 4.14), (1.35, 4.24), (1.65, 4.30), (2.1, 4.34), (2.6, 4.36), (3.05, 4.40))
+BODY_T1 = ((-0.3, -1.30), (0.2, -1.24), (0.29, -1.18), (0.68, -1.37), (0.95, -1.58), (1.14, -1.80), (1.30, -1.93))
+BODY_T0 = ((-0.3, -2.00), (0.3, -2.45), (0.9, -2.90), (1.2, -3.14), (1.35, -3.25))
+BODY_HW = ((-0.3, 0.38), (0.3, 0.44), (0.9, 0.44), (1.2, 0.41), (1.35, 0.37))
+BEAK = ((1.28, -1.93), (1.40, -1.98), (1.51, -1.98), (1.60, -1.94), (1.69, -1.80), (1.76, -1.50), (1.82, -1.62))
+CROWN = ((1.30, -3.22), (1.45, -3.33), (1.60, -3.25), (1.72, -3.08), (1.81, -2.92), (1.90, -2.80))
+HEAD_HW = ((1.30, 0.37), (1.45, 0.34), (1.60, 0.29), (1.72, 0.22), (1.85, 0.10))
+LEGS = ((1, 1), (2, 0), (1, -1))        # the three lattice cells of a shank
 
 
 def wing_v(ax, w):
@@ -57,7 +57,7 @@ def wing_t1(ax, w):
     v = (w - lo) / (hi - lo)
     lead = (CS * hi - lerp_table(ax, Z_TOP)) / SN
     trail = (CS * lo - lerp_table(ax, Z_LOW)) / SN
-    return trail + (lead - trail) * v - 0.16 * math.sin(math.pi * max(0.0, min(1.0, v))) * min(1.0, (ax - 0.3) / 0.8)
+    return trail + (lead - trail) * v - 0.16 * math.sin(math.pi * max(0.0, min(1.0, v))) * min(1.0, (ax - 0.36) / 0.8)
 
 
 def cells():
@@ -67,42 +67,46 @@ def cells():
     pos = lambda i, j: ((i + 0.5 * (j & 1)) * PITCH, j * RP)
     flip = lambda i, j: (-i - (j & 1), j)
     half = {}
-    for j in range(-7, 17):
+    for j in range(-11, 17):
         tip = None
-        for i in range(0, 24):
+        for i in range(0, 25):
             x, w = pos(i, j)
             rag = rnd.uniform(-0.05, 0.05)
-            # legs: three tubes each, down to the boulder
-            if j in (1, 2) and 0.12 < x < 0.30:
+            if (i, j) in LEGS:        # shanks: the only tubes that reach the boulder
                 half[i, j] = (lerp_table(w, BODY_T0) + rag, lambda px, pw: (CS * pw - 0.03) / SN, "leg")
                 continue
-            if -0.75 < w < -0.13 and x < 0.30 + (-0.13 - w) * 0.86:
-                k = (-0.13 - w) / 0.62
-                f = lambda px, pw: -0.66 + 0.72 * (pw + 0.13) - 0.12 * abs(px)
-                half[i, j] = (f(x, w) - 0.40 - 0.16 * ((i + j) % 2) - 0.12 * k + rag, f, "tail")
+            if -1.38 < w < -0.30 and x < 0.34 + (-0.30 - w) * 0.42:       # the tail: a fan sloping down behind the knees
+                k = (-0.30 - w) / 1.05
+                f = lambda px, pw: -1.33 - 0.16 * abs(px)
+                half[i, j] = (f(x, w) - 0.50 + 0.18 * k - 0.13 * ((i + j) % 2) + rag, f, "tail")
                 continue
-            if -0.13 <= w < 1.36 and x <= lerp_table(w, BODY_HW):
-                f = lambda px, pw: lerp_table(pw, BODY_T1) - 0.62 * (abs(px) / 0.44) ** 2
+            if -0.30 <= w < 1.30 and x <= lerp_table(w, BODY_HW):
+                if w < 0.34 and x > 0.10:       # thighs, tapering towards the shank
+                    f = lambda px, pw: -0.62 - 1.55 * max(0.0, math.hypot(abs(px) - 0.24, pw - 0.04) - 0.06)
+                else:
+                    f = lambda px, pw: lerp_table(pw, BODY_T1) - 0.62 * (abs(px) / 0.44) ** 2
                 half[i, j] = (lerp_table(w, BODY_T0) + rag * 1.5 - 0.10 * ((i + j) % 2), f, "body")
                 continue
-            if 1.36 <= w < 1.95 and x <= lerp_table(w, HEAD_HW):
-                beak = x < 0.10
-                f = (lambda px, pw: lerp_table(pw, BEAK)) if beak else (lambda px, pw: lerp_table(pw, FACE) - 0.5 * (abs(px) - 0.1))
-                if not beak and 1.55 < w < 1.68:      # the eye: a tube cut short under the brow
-                    f = lambda px, pw: -1.93
-                half[i, j] = (lerp_table(w, CROWN) + rag * 2.0 - 0.10 * ((i + j) % 2), f, "eye" if not beak and 1.55 < w < 1.68 else "head")
+            if 1.30 <= w < 1.90 and x <= lerp_table(w, HEAD_HW):
+                t0 = lerp_table(w, CROWN) + rag * 2.0 - 0.10 * ((i + j) % 2)
+                if x < 0.10 and w < 1.80:       # the hooked beak; its top tube starts below the brow
+                    half[i, j] = (-2.50 if w > 1.66 else t0, lambda px, pw: lerp_table(pw, BEAK), "head")
+                elif w > 1.52:                  # brow and eye
+                    half[i, j] = (t0, (lambda px, pw: -2.66) if w < 1.66 else (lambda px, pw: -2.44 - 0.3 * abs(px)), "eye" if w < 1.66 else "head")
+                else:
+                    half[i, j] = (t0, lambda px, pw: lerp_table(pw, BEAK) - 2.3 * max(0.0, abs(px) - 0.07), "head")
                 continue
-            if x > 0.33 and j >= 0 and x < 3.05 - 0.28 * (1 - max(0.0, min(1.0, wing_v(min(x, 3.05), w)))):
+            if x > 0.36 and j >= 0 and x < 3.05 - 0.28 * (1 - max(0.0, min(1.0, wing_v(min(x, 3.05), w)))):
                 v = wing_v(x, w)
                 if -0.02 <= v <= 1.04:
-                    s = min(1.0, (x - 0.36) / 2.6)
-                    ln = 0.40 + 0.20 * s + 0.16 * (1 - v) + 0.15 * ((2 * i + j) % 3) / 2
-                    f = lambda px, pw: wing_t1(max(0.36, abs(px)), pw)
+                    s = min(1.0, (x - 0.42) / 2.6)
+                    ln = 0.32 + 0.12 * s + 0.24 * (1 - v) + 0.12 * ((2 * i + j) % 3) / 2
+                    f = lambda px, pw: wing_t1(max(0.42, abs(px)), pw)
                     half[i, j] = (f(x, w) - ln + rag, f, "wing")
                     tip = i
         if tip is not None and tip > 12:      # the splayed primaries: tubes stepping out of the wing tip, in fingers
             x, w = pos(tip, j)
-            n = {0: 1, 1: 3, 2: 1, 3: 0, 4: 3, 5: 1, 6: 0, 7: 3, 8: 1, 9: 0, 10: 4, 11: 3, 12: 1}.get(j, 0)
+            n = {3: 1, 4: 3, 5: 1, 6: 0, 7: 3, 8: 1, 9: 4, 10: 1, 11: 4, 12: 1}.get(j, 0)
             for s in range(1, n + 1):
                 sh = 0.17 * s + 0.03 * s * s
                 f = lambda px, pw, sh=sh, x=x, w=w: wing_t1(3.0, w) + (pw - w) * -1.2 - sh
@@ -113,7 +117,7 @@ def cells():
         if rows and i % 2 == 0:
             j = max(rows)
             t0, f, _ = half[i, j]
-            half[i, j] = (t0 - 0.20 - 0.10 * (i % 4 == 0), f, "wing")
+            half[i, j] = (t0 - 0.12 - 0.08 * (i % 4 == 0), f, "wing")
     for (i, j), c in half.items():
         out[i, j] = c
         out[flip(i, j)] = c
@@ -231,8 +235,8 @@ def eagle(g, E, s=SCALE):
     for sd in (-1, 1):
         for dx, y0, y1, z0, z1 in ((-0.20, 0.14, 0.52, 0.18, -0.07), (-0.07, 0.18, 0.66, 0.22, -0.09), (0.07, 0.18, 0.68, 0.22, -0.10), (0.20, 0.12, 0.54, 0.18, -0.08),
                                    (0.0, 0.02, -0.30, 0.16, -0.05)):
-            a = Vector(E.p(sd * (0.21 + dx * 0.55) * s, y0 * s, z0 * s))
-            b = Vector(E.p(sd * (0.21 + dx * 1.15) * s, y1 * s, z1 * s))
+            a = Vector(E.p(sd * (0.235 + dx * 0.55) * s, y0 * s, z0 * s))
+            b = Vector(E.p(sd * (0.235 + dx * 1.15) * s, y1 * s, z1 * s))
             pipe(g, a, b, 0.071 * s, 6)
 
 
@@ -313,6 +317,24 @@ def boulder(g, c, u, rx, ry, rz, seed, tint, floor, seg=18, rings=9, crown=0.0):
             else:
                 put([A[i], B[i], B[m]])
                 put([A[i], B[m], A[m]])
+
+
+def plaque(g, n0, E, x, z, w, h, lean=0.42):
+    """Enamel plate bedded on the front of the boulder (the builder's faces from n0 on). E: the eagle's frame."""
+    rock = BVHTree.FromPolygons([Vector(v) for v in g.v], [tuple(f) for f in g.f[n0:]])
+    r, u = -E.X, (E.Y * -lean + T.UP).normalized()
+    n = r.cross(u).normalized()
+    c = Vector(E.p(x, 0.0, z))
+    P = lambda a, b, o: c + r * a + u * b + n * o
+    grid = [(w * i / 8, h * j / 4) for i in range(-4, 5) for j in range(-2, 3)]
+    for _ in range(6):       # out along the plate's normal to the rock, then back down to its height
+        o = max(5.0 - rock.ray_cast(P(a, b, 5.0), -n)[3] for a, b in grid) + 0.03
+        c.z = z - n.z * o
+    q = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+    T.pic(g, [tuple(P(a, b, o)) for a, b in q], "plaque")
+    for i in range(4):
+        (a0, b0), (a1, b1) = q[i], q[(i + 1) % 4]
+        g.face([tuple(P(a0, b0, o - 0.35)), tuple(P(a1, b1, o - 0.35)), tuple(P(a1, b1, o)), tuple(P(a0, b0, o))], "stone_light", tuple(r * (a0 + a1) + u * (b0 + b1)), None, 0.7)
 
 
 # ---------------------------------------------------------------- the planting bed

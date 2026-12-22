@@ -6,12 +6,12 @@ from mathutils import Vector
 
 import sq_parts as T
 
-ASH = ("ashlar", 3.3, (0.70, 0.70, 0.67))
-ASH_D = ("ashlar", 3.3, (0.59, 0.59, 0.57))
+ASH = ("ashlar", 2.6, (0.69, 0.715, 0.73))
+ASH_D = ("ashlar", 2.6, (0.58, 0.60, 0.61))
 WHITE = ("ashlar", 3.3, (0.97, 0.96, 0.93))
 TILES = ("tiles", 2.3, (0.98, 0.93, 0.90))
-WOOD = "oxblood"                       # dark red-brown paint, see TINTS
-TINTS = {"oxblood": (0.60, 0.70, 0.74), "stone_light": (0.86, 0.855, 0.83), "roof_dark": (0.95, 0.88, 0.85)}
+WOOD = "wood_dark"
+TINTS = {"wood_dark": (0.74, 0.82, 0.90), "stone_light": (0.86, 0.855, 0.83), "roof_dark": (0.95, 0.88, 0.85)}
 XI, XO, YB = 6.8, 15.0, 13.0           # wings: inner and outer |x|, sea wall
 ZW, ZC, ZT = 6.75, 8.15, 11.9          # eaves of the wings, the portal block, the towers
 FX = T.Fr((0, 0, 0), (1, 0, 0))
@@ -40,7 +40,7 @@ def side_frame(s, x):
 
 
 def eave_roof(g, x0, x1, y0, y1, z, over, pitch, ribs=""):
-    """Hipped pantile roof on a deep maroon timber eave: boarded soffit, rafter ends under the sides named in `ribs`
+    """Hipped pantile roof on a deep dark timber eave: boarded soffit, rafter ends under the sides named in `ribs`
     (n = towards the forecourt, e / w), fascia, ridge tiles."""
     X0, X1, Y0, Y1 = x0 - over, x1 + over, y0 - over, y1 + over
     w, d = X1 - X0, Y1 - Y0
@@ -193,6 +193,8 @@ def portal(g):
     # sea wall and the block's flanks above the wings
     B = T.Fr((0, YB, 0), (-1, 0, 0))
     wall(g, B, -XI, XI, 0.0, ZC, [window(a, 2.2, 4.7, 1.9, "sash", 2) for a in (-4.2, 0.0, 4.2)])
+    for i in range(5):       # the waiting rooms' doors behind the arcade
+        T.img(g, B, "door", -8.8 + 4.4 * i, 0.0, 2.35, 3.15, 0.04, 0.8)
     for s in (-1, 1):
         S = side_frame(s, s * XI)
         T.rect(g, S, *sorted((s * 2.0, s * YB)), ZW, ZC, 0.0, ASH)
@@ -286,7 +288,7 @@ def lantern(g, s):
     """The sea corner: stone octagon, a glazed timber octagon over it, the small stone lantern with its alem."""
     cx, cy = s * 13.6, 11.8
     oct_ = lambda r: T.octagon(cx, cy, r)
-    outer = lambda F: F.n.y > -0.3 and F.n.x * s > -0.3
+    outer = lambda F: F.n.x * s + F.n.y > -0.1      # only the faces inside the wing are left out
     for F, L in T.edges(oct_(2.6)):
         if outer(F):
             wall(g, F, 0, L, 0.0, 3.72, [window(L / 2, 1.05, 1.0, 1.95)], ASH, 0.24)

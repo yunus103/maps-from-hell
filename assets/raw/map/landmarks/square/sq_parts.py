@@ -44,8 +44,11 @@ class B(G):
 
     def face(s, pts, sw, nrm=None, zr=None, shade=1.0, smooth_=False, glob=None):
         if sw in s.tints:
-            t = shade if isinstance(shade, tuple) else (shade, shade, shade)
-            shade = tuple(a * b for a, b in zip(t, s.tints[sw]))
+            shade = tuple(a * b for a, b in zip(mul(shade, 1.0), s.tints[sw]))
+        if sw in ("stone_light", "white"):      # undersides sit in the sky's shade: the warm bounce light turns them orange
+            n = Vector(kit_lib.newell(pts)).normalized()
+            if n.z * (-1 if nrm and n.dot(Vector(nrm)) < 0 else 1) < -0.4:
+                shade = tuple(a * b for a, b in zip(mul(shade, 1.0), (0.62, 0.76, 0.95)))
         super().face(pts, sw, nrm, zr, shade, smooth_, glob)
 
     def cuts(s, z0, z1):

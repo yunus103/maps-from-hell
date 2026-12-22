@@ -3,7 +3,7 @@
 # Builds from scratch (deterministic) and writes square.blend (LM_VIS / LM_COL / LM_FAR) + patch.json:
 #   kartal    the Kara Kartal Anıtı (2023, Bülent Çınar): an eagle of stainless tubes, wings raised in a V, gripping a
 #             granite boulder at the end of a long planting bed (gravel round the rock, heather, grasses), the red
-#             "100. yıl" plaque; flags, lamps, benches and people round it on the square (sq_kartal.py).
+#             centenary plaque; flags, lamps, benches and people round it on the square (sq_kartal.py).
 #   barbaros  the Barbaros Hayreddin Paşa Anıtı (1944): three bronzes and the banner on a ship's prow before the stone
 #             stele, two bronze reliefs sunk into the pedestal, the inscription on its back (the side the Bulvar sees),
 #             a wide stepped platform, two flags; behind it Mimar Sinan's türbe in its walled garden (sq_barbaros.py,
@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))), "tools", "map"))
 import lm_lib  # noqa: E402
 import kit_lib  # noqa: E402
+from kit_modules2 import p_ticket_booth  # noqa: E402
 from lm_lib import G, Col  # noqa: E402
 sys.path.insert(0, HERE)
 import sq_barbaros as A  # noqa: E402
@@ -40,7 +41,7 @@ RECT = json.load(open(os.path.join(HERE, "atlas", "rects.json"), encoding="utf-8
 Z0 = 0.15          # plaza / pier deck level
 WZ = -1.2          # sea level
 ZV = Vector((0.0, 0.0, 1.0))
-KARTAL_YAW = -44.0
+KARTAL_YAW = -165.0
 rng = random.Random(1903)
 
 
@@ -367,14 +368,40 @@ def tile_quad(g, fr, x0, x1, y0, y1, z, tile="paver"):
         x = xe
 
 
-def cypress(g, x, y, z=Z0, h=7.0, r=0.8, seed=0):
-    """Slim spindle with a ragged skin, dark at the foot."""
-    r_ = random.Random(seed)
-    g.cyl(x, y, z, z + 0.7, 0.12, 5, "wood_dark", smooth_=False)
-    prof = [(0.35, 0.05), (0.86, 0.10), (1.0, 0.24), (0.97, 0.40), (0.86, 0.56), (0.68, 0.71), (0.44, 0.85), (0.20, 0.95), (0.0, 1.0)]
-    a = r_.uniform(0, 6.28)
-    T.lathe(g, x, y, [(r * q * r_.uniform(0.94, 1.06), z + h * t) for q, t in prof], 10, "plant_dark",
-            sec=lambda t: 1.0 + 0.10 * math.sin(3 * t + a) + 0.06 * math.sin(5 * t - a), shades=[0.55 + 0.055 * k for k in range(8)])
+def cypress(g, x, y, z=Z0, h=5.5, r=0.42, seed=0):
+    """Slim cypress: a spindle of clipped foliage with a ragged skin and upright sprays breaking its outline."""
+    rnd = random.Random(seed)
+    g.cyl(x, y, z, z + 0.6, 0.09, 5, "wood_dark", smooth_=False)
+    prof = [(0.50, 0.05), (0.92, 0.13), (1.0, 0.27), (0.95, 0.42), (0.82, 0.57), (0.62, 0.71), (0.40, 0.84), (0.17, 0.94), (0.02, 1.0)]
+    n = 8
+    ring = []
+    for k, (q, t) in enumerate(prof):
+        row = []
+        for i in range(n):
+            a = math.tau * (i + 0.5 * (k % 2)) / n
+            rr = r * q * (1.0 + (0.15 if (i + k) % 2 else -0.11) + rnd.uniform(-0.07, 0.07))
+            row.append((x + rr * math.cos(a), y + rr * math.sin(a), z + h * t + (rnd.uniform(-0.12, 0.12) if 0 < k < 8 else 0.0)))
+        ring.append(row)
+    tint = (0.21, 0.30, 0.17)
+    X, Y, w, d = T.RECTS["leaves"]
+    for k in range(8):
+        for i in range(n):
+            j, o = (i + 1) % n, k % 2
+            a, b, c, e = ring[k][i], ring[k][j], ring[k + 1][(i + o) % n], ring[k + 1][(j + o) % n]
+            for p, uv in (((a, b, c), ((0, 1), (1, 1), (0.5, 0))), ((b, e, c), ((1, 1), (1, 0), (0.5, 0)))):
+                if kit_lib.dot(kit_lib.newell(p), (p[0][0] + p[1][0] + p[2][0] - 3 * x, p[0][1] + p[1][1] + p[2][1] - 3 * y, 0.3)) < 0:
+                    p, uv = p[::-1], uv[::-1]
+                fu, fv = 0.5 * (i % 2), 0.5 * (k % 2)
+                sh = [(0.62 + 0.62 * min(1.0, (q[2] - z) / h * 1.3)) * rnd.uniform(0.9, 1.1) for q in p]
+                g._push(list(p), [lm_lib.lm_uv(T.SLOT, X + w * (fu + 0.5 * u), Y + d * (fv + 0.5 * v)) for u, v in uv],
+                        [tuple(min(1.0, m * q) for q in tint) + (1.0,) for m in sh], lm_lib.SLOT_M_LM, True)
+    for k in range(13):
+        t = 0.10 + 0.80 * k / 12
+        q = next(a + (b - a) * (t - ta) / (tb - ta) for (a, ta), (b, tb) in zip(prof, prof[1:]) if t <= tb) * r
+        a = 2.4 * k + rnd.uniform(-0.3, 0.3)
+        z0, hh = z + h * t - 0.10, rnd.uniform(0.55, 0.80)
+        at = lambda e, zz: (x + e * math.cos(a), y + e * math.sin(a), zz)
+        T.pic(g, [at(q * 0.45, z0), at(q + 0.13, z0 + 0.05), at(q * 0.80 + 0.12, z0 + hh), at(q * 0.25, z0 + hh)], "spray", tuple(1.05 * v for v in tint), True)
 
 
 # ======================================================================== KARTAL
@@ -384,7 +411,7 @@ def kartal(vis, colc):
     sq = G(ao=True)      # square dressing
     col = Col()
     cx, cy = 36.0, 4.0
-    F = yaw_fwd(KARTAL_YAW)                           # looks SW: wings open to the driver coming along Beşiktaş Cd
+    F = yaw_fwd(KARTAL_YAW)                           # looks NNW: the drivers coming along Beşiktaş Cd meet it three-quarter on
     ef = facing((cx, cy, 0.0), F)                      # eagle frame: x right wing, y forward (beak), z up
     BX = facing((0, 0, 0), yaw_fwd(-20.0)).X
     A = Vector((BX.x, BX.y))                          # the bed runs from the rock along the pavement, WNW
@@ -464,17 +491,12 @@ def kartal(vis, colc):
 
     K.planting(g, bed, inside, 1.5, U1 + R_IN, -R_IN, R_IN, fz, kind_at)
 
-    # the granite boulder, the talons on its crown; the red İBB "100" plaque leaning on its front
+    # the granite boulder, the talons on its crown; the red "100" plaque on its front
     rc = Vector(bed.p(*rock, 0.0))
     zt = fz + 1.42
+    n0 = len(g.f)
     K.boulder(g, (rc.x, rc.y, fz + 0.42), (A.x, A.y), 1.78, 1.42, 1.0, 3, (0.94, 0.80, 0.62), fz - 0.05)
-    pc = Vector(ef.p(-0.1, 1.72, fz + 0.60))
-    pr, pu = -ef.X, (ef.Y * -0.42 + ZV).normalized()   # the viewer's right, facing the rock
-    T.pic(g, [pc - pr * 0.50 - pu * 0.21, pc + pr * 0.50 - pu * 0.21, pc + pr * 0.50 + pu * 0.21, pc - pr * 0.50 + pu * 0.21], "plaque")
-    T.pic(g, [pc + pr * 0.50 - pu * 0.21 - ef.Y * 0.03, pc - pr * 0.50 - pu * 0.21 - ef.Y * 0.03, pc - pr * 0.50 + pu * 0.21 - ef.Y * 0.03,
-              pc + pr * 0.50 + pu * 0.21 - ef.Y * 0.03], "granite", 0.4)
-    for q in (-0.3, 0.3):
-        g.beam(tuple(pc + pr * q - pu * 0.05 - ef.Y * 0.04), tuple(pc + pr * q * 0.9 - pu * 0.10 - ef.Y * 0.75), 0.05, 0.05, "metal")
+    K.plaque(g, n0, Frame((rc.x, rc.y, 0.0), ef.X, ef.Y), 0.0, fz + 0.62, 1.0, 0.42)
 
     K.eagle(e, Frame((rc.x, rc.y, zt), ef.X, ef.Y).sub(0.0, -0.12))
     e.ground_shadow(cx, cy, 2.6, 2.0, Z0 + KH, 0.5)
@@ -501,7 +523,7 @@ def kartal(vis, colc):
     bench(sq, col, bed, 7.6, 3.6, 2.4)
     bench(sq, col, bed, 6.0, -3.6, 2.4)
     people = [  # (u, v, pose, facing target) round the statue; the cutscene marks east of the rock stay clear
-        (-2.2, 5.4, "photo", "eagle"), (0.5, -4.2, "photo", "eagle"), (3.0, 6.2, "stand", "eagle"),
+        (-2.2, 5.4, "stand", "eagle"), (0.5, -4.2, "photo", "eagle"), (3.0, 6.2, "stand", "eagle"),
         (-1.2, -4.2, "stand", "eagle"), (4.5, 3.6, "sit", None), (7.6, 3.6, "sit", None), (6.0, -3.6, "sit", None),
         (5.5, 6.5, "walk", (1, 0)), (9.8, 4.6, "walk", (-1, 0.2)), (13.0, 3.0, "stand", (-0.2, 1)), (12.6, 3.9, "stand", (0.2, -1)),
     ]
@@ -602,16 +624,17 @@ def turbe(vis, col):
     col.prism([(oc[i][0], oc[i][1]) for i in (3, 4, 5, 0)], Z0 - 0.5, Z0 + 8.0)
     ya = max(y for x, y in T.octagon(0, -0.6, 3.62))
     col.prism([fr.p(-2.1, ya - 0.2)[:2], fr.p(2.1, ya - 0.2)[:2], fr.p(2.1, ya + 2.5)[:2], fr.p(-2.1, ya + 2.5)[:2]], Z0 - 0.5, Z0 + 5.0)
-    for k, (x, y) in enumerate(((-4.0, 5.5), (4.0, 5.5), (-4.05, -4.6), (4.05, -4.6))):
+    cy = T.B(foot=0)
+    for k, (x, y, h) in enumerate(((-4.15, -4.7, 5.9), (4.15, -4.7, 5.3), (4.2, -2.9, 4.7))):      # all behind the türbe
         p = fr.p(x, y)
-        cypress(g, p[0], p[1], Z0, rng.uniform(6.5, 8.5), 0.62, seed=k)
+        cypress(cy, p[0], p[1], Z0, h, 0.42, seed=k)
     for k, (x, y) in enumerate(((-2.6, -4.8), (-1.8, -4.9), (2.2, -4.8), (2.9, -4.7), (-4.3, 2.2))):
         sf = fr.sub(x, y, 0.0, rot=rng.uniform(-0.1, 0.1))
         obox(g, sf, -0.15, 0.15, -0.06, 0.06, Z0, Z0 + 1.0, "white", 0.9)
         g.sphere(sf.p(0, 0, Z0 + 1.12), 0.14, 6, 3, "white", sz=1.2)
-    for name, o in (("lmx_barbaros_turbe", b), ("lmx_barbaros_garden", g)):
+    for name, o in (("lmx_barbaros_turbe", b), ("lmx_barbaros_garden", g), ("lmx_barbaros_cypresses", cy)):
         vis.objects.link(bpy.data.objects.new(name, lm_lib.to_mesh(o, name)))
-    return b.tris() + g.tris()
+    return b.tris() + g.tris() + cy.tris()
 
 
 # ======================================================================== ISKELE
@@ -648,6 +671,14 @@ def iskele(vis, colc):
         for z0, z1, mat in ((WZ - 1.15, WZ + 0.15, ("ashlar", 4.2, (0.30, 0.33, 0.32))), (WZ + 0.15, -0.14, ("ashlar", 4.2, (0.66, 0.63, 0.57)))):
             T.rect(hl, Q, 0, L, z0, z1, 0.0, mat)
         T.obox(hl, Q, 0, L, -0.14, 0.03, -0.38, 0.07, "stone_light", shade=0.95)
+    # the causeway's flanks (city_piers) get the same stone, 3 cm in front of them and below the deck's edge
+    for s in (-1, 1):
+        ya, yb = (1.0 - T_FRONT, HY0) if s > 0 else (HY0, 1.0 - T_FRONT)
+        Q = T.Fr((7.0 * s, ya, 0), (0, yb - ya, 0))
+        L = abs(yb - ya)
+        for z0, z1, mat in ((WZ - 1.15, WZ + 0.15, ("ashlar", 4.2, (0.30, 0.33, 0.32))), (WZ + 0.15, -0.17, ("ashlar", 4.2, (0.66, 0.63, 0.57)))):
+            T.rect(hl, Q, 0, L, z0, z1, 0.03, mat)
+        T.obox(hl, Q, 0, L, -0.17, -0.025, -0.02, 0.10, "stone_light", skip=("back",), shade=0.95)
     for k in range(9):
         y = HY0 + 1.5 + k * 2.3
         T.bx(hl, HX0 - 0.32, HX0 - 0.05, y - 0.17, y + 0.17, WZ - 0.7, 0.02, "wood_dark", 0.9, skip=("bottom",))
@@ -695,6 +726,15 @@ def iskele(vis, colc):
         col.prism([C(*ring[i]) for i in range(4)], Z0 - 0.5, Z0 + 9.0)
         col.prism([C(*ring[i]) for i in (3, 4, 5, 6)], Z0 - 0.5, Z0 + 9.0)
         col.prism([C(*ring[i]) for i in (6, 7, 0, 3)], Z0 - 0.5, Z0 + 9.0)
+    # the kit's ticket booth, on the other side of the causeway: it stood in the way of the view of the portal
+    b = p_ticket_booth()
+    # its two signs lie 1 and 11 mm off their boards: 2.5 cm more keeps them from flickering
+    b.v = [(v[0] + 0.025 * (abs(v[0] - 1.111) < 4e-4), v[1] - 0.025 * (abs(v[1] + 1.181) < 4e-4), v[2]) for v in b.v]
+    q = fr.p(-5.2, 11.5 - T_FRONT)
+    bf = facing((q[0], q[1], 0.0), (fr.Y.x, fr.Y.y))      # its window looks at the shore
+    put(b, bf, Z0)
+    vis.objects.link(bpy.data.objects.new("lmx_iskele_booth", lm_lib.to_mesh(b, "lmx_iskele_booth")))
+    col.box((q[0], q[1]), tuple(bf.X[:2]), 1.12, 0.85, Z0 - 0.5, Z0 + 2.6)
     # the vapur alongside, bow to the shore
     c = fr.p(-26.0, 5.0)
     vf = Frame((c[0], c[1], WZ), -fr.X, -fr.Y)
@@ -748,6 +788,8 @@ def main():
             # cut by the türbe's garden wall and by the seaward flagpole
             near(158.3, 18.5, ["K_tea_table"]),
             near(157.6, -0.3, ["K_planter"]),
+            # İskele: rebuilt on the other side of the causeway
+            near(70.7, -83.9, ["K_ticket_booth"]),
         ],
         "far_clear": [],
         "spots": {"kartal": [36.0, 4.0], "barbaros": [148.0, 6.0], "iskele": [82.2, -113.0]},
