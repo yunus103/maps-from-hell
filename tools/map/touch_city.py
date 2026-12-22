@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from touch_lib import ROOT, City, Glb  # noqa: E402
 
-PASSES = ['coplanar']
+PASSES = ['coplanar', 'squares']
 KIT_BASE = '5b9560f:public/map/kit.glb'
 
 

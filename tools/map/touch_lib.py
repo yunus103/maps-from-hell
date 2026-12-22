@@ -146,10 +146,12 @@ class Glb:
                 raw = np.frombuffer(s.views[a['bufferView']], np.uint8)[a.get('byteOffset', 0):]
                 at = np.arange(a['count'])[:, None] * step + np.arange(t.itemsize * w)
                 out[name] = np.frombuffer(raw[at].tobytes(), t).reshape(-1, w)
+        n = len(out['POSITION'])  # collision meshes carry positions only
+        out = {'NORMAL': np.zeros((n, 3), np.float32), 'TEXCOORD_0': np.zeros((n, 2), np.float32), 'COLOR_0': np.full((n, 4), 65535, np.uint16), **out}
         c = out['COLOR_0']
         if c.dtype == np.uint8:
             c = c.astype(np.uint16) * 257
-        return Mesh(out['POSITION'], out['NORMAL'], out['TEXCOORD_0'], c, out['I'].astype(np.int64), s.material(prim))
+        return Mesh(out['POSITION'], out['NORMAL'], out['TEXCOORD_0'], c, out['I'].astype(np.int64), s.material(prim) if 'material' in prim else '')
 
     def encode(s, m, bits=16):
         """A Draco primitive of m (material index not set)."""

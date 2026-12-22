@@ -82,7 +82,8 @@ const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyone
   'K_bus_shelter', 'K_planter', 'K_pot_a', 'K_pot_b', 'K_pot_box', 'K_bucket_flowers', 'K_trash', 'K_simit_cart', 'K_tup_cart',
   'K_crate_stack', 'K_crate_stand', 'K_scooter', 'K_elecbox', 'K_freezer', 'K_tyre_stack', 'K_pallet_stack', 'K_chairs_plastic',
   'K_tea_table', 'K_tea_counter', 'K_engine_block', 'K_jerrycans', 'K_pot_fig', 'K_pot_lemon', 'K_pot_snake', 'K_playground',
-  'K_quay_rail'];
+  'K_quay_rail', 'touch_core', 'touch_bed_red', 'touch_bed_mix', 'touch_hedge', 'touch_chess', 'touch_piece', 'touch_sedir', 'touch_gunes',
+  'touch_tabela', 'touch_boyaci', 'touch_stall', 'touch_bufe', 'touch_gazete', 'touch_cay', 'touch_balik', 'touch_cicek', 'touch_piyango'];
 const POST_HEIGHT = 3;
 
 const enum Cat {
@@ -100,7 +101,8 @@ const CATEGORY: [string, Cat][] = [
   ...['K_cat', 'K_crate', 'K_simit', 'K_tea', 'K_stool', 'K_trash', 'K_bucket', 'K_bollard',
     'K_elecbox', 'K_dish', 'K_antenna', 'K_drainpipe', 'K_pot', 'K_freezer', 'K_rail', 'K_quay_rail', 'K_bench', 'K_fisherman',
     'K_tyre', 'K_pallet', 'K_oil', 'K_jerrycans', 'K_engine', 'K_sacks', 'K_bait', 'K_scooter', 'K_chairs', 'K_tup', 'K_planter',
-    'K_bus_stop'].map((p): [string, Cat] => [p, Cat.Prop]),
+    'K_bus_stop', 'touch_core', 'touch_hedge', 'touch_grate', 'touch_chess', 'touch_piece', 'touch_nargile', 'touch_sedir', 'touch_gunes',
+    'touch_tabela', 'touch_boyaci', 'touch_pigeons'].map((p): [string, Cat] => [p, Cat.Prop]),
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
