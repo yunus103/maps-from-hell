@@ -137,7 +137,10 @@ def run(city, stats):
                 if ((uv.max(1) < PAVING[1] + .002).all(1) & (uv.min(1) > PAVING[0] - .002).all(1)).any():
                     continue  # an earlier run's
                 up, size = faces(s)
-                top = (up > .7) & (size > 1e-4)
+                ours = np.array([not city.landmark(c) for c in s[:, :, [0, 2]].mean(1)])
+                top = (up > .7) & (size > 1e-4) & ours
+                if not top.any():
+                    continue
                 new = []
                 for t in s[top]:
                     i = own[tree.query(t[:, :3].mean(0) * [1, 200, 1])[1]]
@@ -160,7 +163,7 @@ def run(city, stats):
                     poly[:, 6:8] = PAVING[0] + at * (PAVING[1] - PAVING[0])
                     new += squares(poly)
                 rest = s[~top].copy()
-                rest[np.abs(up[~top]) < .3, :, 8:11] *= DARK
+                rest[(np.abs(up) < .3)[~top] & ours[~top], :, 8:11] *= DARK
                 stats['triangles'] += len(new) - top.sum()
                 g.write_prim(prim, Mesh.of_soup(np.concatenate([rest, np.array(new)]), g.material(prim)))
     if not done:

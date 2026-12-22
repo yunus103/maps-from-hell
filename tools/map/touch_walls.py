@@ -55,7 +55,7 @@ def sills(city, full, flat):
                 hit = ((wall - n.o) @ n.z <= .02) & (out > .005) & (along > 0) & (along < n.w)
                 if hit.any():
                     cut[side] = max(cut[side], out[hit].max() + .02)
-        if any(cut) and not city.landmark(*mid[i]):
+        if any(cut) and not city.landmark(mid[i]):
             rec, s = dict(h.rec), h.rec.get('s', [1, 1, 1])
             o = h.o + h.x * cut[0]
             rec['p'] = [round(float(o[0]), 3), rec['p'][1], round(float(o[1]), 3)]
@@ -94,7 +94,7 @@ def backs(city, full, flat, stats):
     for i, h in enumerate(full):
         a, b = h.o - h.z * h.deep, h.o - h.z * h.deep + h.x * h.w
         m = (a + b) / 2
-        if city.landmark(*m) or any(np.abs((flat[k].o - m) @ h.z) < .8 and flat[k].z @ h.z < -.95 for k in covered.query_ball_point(m, 5)):
+        if city.landmark(a, b, PROUD) or any(np.abs((flat[k].o - m) @ h.z) < .8 and flat[k].z @ h.z < -.95 for k in covered.query_ball_point(m, 5)):
             continue
         score = 0
         for k in road_tree.query_ball_point(m, 45):
@@ -127,7 +127,7 @@ def washing(city, stats):
         x, z = axes(rec)
         p = np.array(rec['p']) + np.array([x[0], 0, x[1]]) * 1.5
         near = [k for k in tree.query_ball_point(p, 3.2) if -.4 < p[1] - names[k][0][1] < 1.6 and names[k][1] @ z > .8]
-        return False if near and not city.landmark(p[0], p[2]) else None
+        return False if near and not city.landmark(p[[0, 2]]) else None
     stats['washing off shop names'] = city.edit(change)
 
 

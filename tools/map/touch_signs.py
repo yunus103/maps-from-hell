@@ -351,7 +351,7 @@ def run(city: City, stats):
     first = [i.split()[0] for i in icons]
     same = lambda a: np.array([[x == y for y in a] for x in a], float)
     K = 10 * same(texts) + 8 * same(trade) + 1.5 * same(first)
-    kept = {id(s) for s in spots if KEEP_LANDMARK_SHOPS and city.landmark(s.o[0], s.o[2])}
+    kept = {id(s) for s in spots if KEEP_LANDMARK_SHOPS and city.landmark(s.o[[0, 2]])}
     frozen = lambda s: not bare(s.front.name) or id(s) in kept
 
     # fascia boards: the size every text would get on every front

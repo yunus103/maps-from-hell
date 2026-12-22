@@ -1,5 +1,5 @@
 """Kit side of the squares pass (touch_squares.py): paving stones and kiosk lettering in the palette's free 512 px block, and
-the touch_ modules of Beşiktaş square and Tophane square.
+the touch_ modules of Beşiktaş square (and of the Tophane one, which the landmark group has built over since).
 
 Modules are built like the kit's own (assets/raw/map/kit/kit_lib.py): z up, metres, front towards -y, coloured from the
 palette's gradient cells.

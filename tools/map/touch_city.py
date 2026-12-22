@@ -5,8 +5,8 @@ python tools/map/touch_city.py --kit                                            
 
 Each pass is a module touch_<pass>.py with run(city, stats), kit(glb) or both. The map run reads the shipped files, drops
 what an earlier run added (touch_ meshes, placements marked `touch`) and applies the passes in order; only changed files
-are written. Placements and meshes inside the landmark groups' footprints (assets/raw/map/landmarks/*/patch.json) and
-their lmx_ geometry stay as they are. Road graph, anchors and collision files are never written. The kit run always
+are written. Nothing is added inside the landmark groups' footprints (assets/raw/map/landmarks/*/patch.json) and their
+lmx_ geometry stays as it is; squares needs landmarks/footprint/patch.json (tools/map/lm_footprint.py). Road graph, anchors and collision files are never written. The kit run always
 starts from the Blender export in KIT_BASE, so running it again changes nothing.
 """
 import argparse

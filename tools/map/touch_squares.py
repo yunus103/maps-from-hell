@@ -1,4 +1,4 @@
-"""Touch pass: Beşiktaş square and Tophane square get inlaid paving and the life of a square around it.
+"""Touch pass: Beşiktaş square gets inlaid paving and the life of a square around it.
 
 The paving replaces the ground inside a region bounded by the streets' pavements. Shapes are convex (x, z) polygons laid
 one after the other, a later one cutting what lies under it; each keeps its stone pattern in 2 m quads, because the
@@ -11,7 +11,7 @@ from collections import defaultdict
 import numpy as np
 
 from touch_coplanar import split, subtract
-from touch_lib import ROOT, Glb, Mesh, inside
+from touch_lib import Glb, Mesh, inside, segment_gap, turn
 from touch_squares_kit import AH, AW, STONE_M, STONES, kit, linear, rgb, sett, slab  # noqa: F401 (kit: used by touch_city)
 
 GROUND = ('city_land', 'city_courtyards', 'city_sidewalk')
@@ -28,10 +28,6 @@ def lerp(a, b, t):
 
 def polar(c, r, deg):
     return c[0] + r * math.cos(math.radians(deg)), c[1] + r * math.sin(math.radians(deg))
-
-
-def turn(a, b, c):
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 
 def ccw(poly):
@@ -56,18 +52,6 @@ def triangles(poly):
         else:
             raise ValueError('polygon crosses itself')
     return [*out, tuple(p)]
-
-
-def segment_gap(a, b, c, d):
-    """Distance between the segments ab and cd."""
-    if turn(a, b, c) * turn(a, b, d) < 0 and turn(c, d, a) * turn(c, d, b) < 0:
-        return 0.
-
-    def point(p, u, v):
-        w = (v[0] - u[0]) ** 2 + (v[1] - u[1]) ** 2
-        t = min(max(((p[0] - u[0]) * (v[0] - u[0]) + (p[1] - u[1]) * (v[1] - u[1])) / w, 0), 1) if w else 0
-        return math.dist(p, lerp(u, v, t))
-    return min(point(a, c, d), point(b, c, d), point(c, a, b), point(d, a, b))
 
 
 def normals(path):
@@ -206,14 +190,23 @@ def stone_uv(stone, u, v):
 
 
 class Region:
-    """A simple polygon and the counter-clockwise triangles it consists of."""
+    """A simple polygon and the counter-clockwise triangles it consists of. Its holes are convex, don't overlap and keep the
+    ground they have: `keep` and every cell the landmark groups built on."""
 
-    def __init__(s, outline):
+    def __init__(s, city, outline, keep=()):
         s.outline = ccw(outline)
         s.parts = [ccw(list(t)) for t in triangles(outline)]
         s.box = [(np.min(t, 0), np.max(t, 0)) for t in s.parts]
         a = np.array(s.outline)
         s.a, s.d = a, np.roll(a, -1, 0) - a
+        assert city.built, 'no landmarks/footprint/patch.json (tools/map/lm_footprint.py): the paving would run into the landmarks'
+        s.holes = []
+        for h in (*keep, *city.built):
+            if (np.max(h, 0) > a.min(0)).all() and (np.min(h, 0) < a.max(0)).all():
+                parts = [np.array([[x, 0, z] for x, z in ccw(list(h))])]
+                for old in s.holes:
+                    parts = [q for p in parts for c in [minus(p, old)] for q in ([p] if c is None else c)]
+                s.holes += [ccw([tuple(v) for v in p[:, [0, 2]].tolist()]) for p in parts]
 
     def border(s, c):
         """Distance of a point to the outline."""
@@ -333,11 +326,12 @@ class Floor:
         return {k: [Mesh.of_soup(np.array(t), 'M_kit')] for k, t in sorted(rows.items())}
 
     def within(s, p):
-        """The parts of a convex piece inside the region."""
+        """The parts of a convex piece inside the region and outside its holes."""
         held = s.region.holds(p)
-        if held is not None:
-            return [p] if held else []
-        return [k for t in s.region.near(p) for k in [clip(p, t)] if k is not None]
+        parts = [p] if held else [] if held is False else [k for t in s.region.near(p) for k in [clip(p, t)] if k is not None]
+        for h in s.region.holes:
+            parts = [k for q in parts for c in [minus(q, h)] for k in ([q] if c is None else c)]
+        return parts
 
 
 def clip(p, shape):
@@ -406,10 +400,14 @@ def clear(city, ground, region, stats):
                     inner = next((m for t in over for q in [clip(soup[i], t)] if q is not None for m in [q[:, :3].mean(0)]), P[i].mean(0))
                     if abs(ground(inner[0], inner[2]) - inner[1]) > LEVEL:
                         continue
+                    kept = [q for h in region.holes for q in [clip(soup[i], h)] if q is not None]
+                    if sum(map(area, kept)) > area(soup[i]) - .002:
+                        continue
                     rest = [soup[i]] if held is None else []
                     for t in over:
                         rest = [q for r in rest for c in [subtract(r, t)] for q in ([r] if c is None else c)]
                     gone.append(i)
+                    extra += [np.array([q[0], q[k], q[k + 1]]) for q in kept for k in range(1, len(q) - 1)]
                     for r in rest:
                         m = r[:, [0, 2]].mean(0)
                         if not inside(*m, region.outline) or region.border(m) < SEAM:  # no slivers along the inner diagonals
@@ -429,13 +427,12 @@ def clear(city, ground, region, stats):
 SIZE = (('K_tree_plane', .5, .5), ('K_tree_park', .25, .25), ('K_tree', .62, .62), ('K_lamp_street', .2, .2), ('K_simit_cart', 1.1, .5),
         ('K_planter', .84, .34), ('K_tea_counter', 2., .5), ('K_bench', .9, .33), ('K_tea_table', .75, .4), ('K_stool', .2, .2), ('K_trash', .35, .4),
         ('K_scooter', .9, .3), ('K_bus_stop', .3, .3), ('K_festoon_pole', .15, .15), ('K_cat', .25, .2), ('K_parasol', .22, .22), ('K_', .4, .4),
-        ('touch_bed_ring', 2.2, 2.2), ('touch_bed', 2., .8), ('touch_hedge', 1.2, .32), ('touch_grate', .5, .5), ('touch_havuz', 2.35, 2.35),
+        ('touch_bed_ring', 2.2, 2.2), ('touch_bed', 2., .8), ('touch_hedge', 1.2, .32), ('touch_grate', .5, .5),
         ('touch_bufe', 1.45, 1.2), ('touch_gazete', 1.2, 1.3), ('touch_cay', 1.7, 1.3), ('touch_balik', 1.5, .6), ('touch_cicek', 2., .8),
-        ('touch_piyango', .6, .8), ('touch_stall', 1.35, .65), ('touch_chess', .45, 1.), ('touch_nargile', .35, .35), ('touch_sedir', .95, .4),
-        ('touch_gunes', .5, .5), ('touch_pigeons', 1.3, .9), ('touch_piece', .22, .22), ('touch_boyaci', .4, .9), ('touch_tabela', 1., .2),
+        ('touch_piyango', .6, .8), ('touch_stall', 1.35, .65), ('touch_pigeons', 1.3, .9), ('touch_boyaci', .4, .9),
         ('touch_parasol', .22, .22), ('touch_', .5, .5))
 SOFT = ('K_cat', 'touch_pigeons', 'touch_grate')  # no collider: they may stand on the crowd's walks, not in the lanes
-LEANS = ('touch_bed', 'touch_grate', 'touch_havuz', 'touch_hedge', 'touch_pigeons')  # wide and low: follow the slope
+LEANS = ('touch_bed', 'touch_grate', 'touch_hedge', 'touch_pigeons')  # wide and low: follow the slope
 
 
 def body(name, x, z, yaw):
@@ -481,7 +478,7 @@ class Yard:
 
     def fits(s, name, x, z, yaw, gap=.2):
         a, b, r = body(name, x, z, yaw)
-        if any(s.city.landmark(*p) for p in (a, b, (x, z))):
+        if s.city.landmark(a, b, r):
             return False
         if name.startswith(SOFT):
             return True
@@ -504,6 +501,9 @@ class Yard:
             if not spot:
                 return None
             x, z = spot
+        elif s.city.landmark(*body(name, x, z, yaw)):
+            s.stats['on landmark ground'] += 1
+            return None
         y, q = s.ground(x, z) + up, None
         if name.startswith(LEANS):
             n = s.ground.lean(x, z)
@@ -536,19 +536,17 @@ class Yard:
         if spot:
             s.put('touch_grate', *spot, yaw, check=False, stands=False)
 
-    def tea(s, x, z, yaw, shade=None, seats=2, beside=()):
-        """A tea table, its stools (guests sit on them), a parasol, and things (name, right, front) next to it."""
+    def tea(s, x, z, yaw, shade=None):
+        """A tea table, its two stools (guests sit on them) and a parasol."""
         spot = s.put('K_tea_table', x, z, yaw)
         if not spot:
             return
         c, n = math.cos(yaw), math.sin(yaw)
         local = lambda a, b: (spot[0] + a * c + b * n, spot[1] - a * n + b * c)
-        for a, b in ((.55, 0), (-.55, 0), (0, .58), (0, -.58))[:seats]:
+        for a, b in ((.55, 0), (-.55, 0)):
             s.put('K_stool', *local(a, b), yaw, check=False, stands=False)
         if shade:
             s.put(shade, *local(-.5, .62), yaw, check=False)
-        for name, a, b in beside:
-            s.put(name, *local(a, b), yaw)
 
     def row(s, name, path, starts, yaw=0., **more):
         """The same thing at several distances along a path, turned with it."""
@@ -566,6 +564,9 @@ class Yard:
                 return
             ends.append((spot, old is None))
         (a, _), (b, _) = ends
+        if s.city.landmark(a, b, .3):
+            s.stats['on landmark ground'] += 1
+            return
         d, yaw = math.dist(a, b), math.atan2(-(b[1] - a[1]), b[0] - a[0])
         for p, new in ends:
             if new:
@@ -592,7 +593,7 @@ def kerb(city, start, probes):
 
 
 # ---- Beşiktaş: a busy ferry and market square; a black and white wing spreads from the eagle over the paving
-KARTAL = (33., -4.6)
+KARTAL = (32.1, -.1), 13.  # the circle around the eagle and its benches, lamps and flags that stays as the landmark has it
 CARSI = smooth([(53.6, -16.5), (56.2, 0), (58.4, 14), (59.6, 26), (63, 36), (69.6, 45)])  # market promenade, main road to the shore
 ISKELE = smooth([(58.5, .6), (72, 1.6), (86, 4), (99, 3.6)])  # from the promenade to the bakeries
 PARK = smooth([(28.6, 18.4), (36, 18), (45, 14.6), (58, 10.6)])  # from the palace wall
@@ -637,11 +638,14 @@ def modules(floor, origin, deg, tones, size=3, band=.5):
 
 
 def besiktas(city, ground, stats):
-    region = Region(joined([kerb(city, (-9, -11), [(24, -20), (72, -30)]), kerb(city, (88, -33), [(94, -12)]),
-                     kerb(city, (117, 8), [(90, 35)]), kerb(city, (64, 62), [(30, 32)])]))
+    middle, around = KARTAL
+    region = Region(city, joined([kerb(city, (-9, -11), [(24, -20), (72, -30)]), kerb(city, (88, -33), [(94, -12)]),
+                     kerb(city, (117, 8), [(90, 35)]), kerb(city, (64, 62), [(30, 32)])]),
+                    keep=[[polar(middle, around, 9 * k) for k in range(40)]])
     f = Floor(region)
     modules(f, (57, -28), -14, ('light', 'grey', 'dark'))
-    feathers(f, KARTAL, ((14.5, 21, 26, 0), (10, 16.5, 22, 1), (5, 12, 18, 0)), -40, 220)
+    feathers(f, middle, ((16.6, 23.6, 30, 0), (13.4, 19, 24, 1)), -40, 220)
+    f.ring(middle, around, around + .5, 40, 'slab', 'white/black')
     f.lay([(43.6, 20.2), (54.8, 17.0), (56.2, 27.5), (58.8, 36.6), (50.4, 38.4), (42.9, 26.)], 'sett', 'setwarm', (43.6, 20.2), -14)
     f.strip(PARK, [(-2.6, -2.2, 'slab', 'dark'), (-2.2, 2.2, 'sett', 'setwarm'), (2.2, 2.6, 'slab', 'dark')])
     edge = [(-3.3, -2.9, 'slab', 'black/white'), (2.9, 3.3, 'slab', 'white/black')]
@@ -656,6 +660,9 @@ def besiktas(city, ground, stats):
     f.disc(FIVE, 3.4, 24, 'sett', 'dark')
     f.ring(FIVE, 3.4, 3.8, 24, 'slab', 'white/black')
     f.strip(region.outline, [(.0, .5, 'slab', 'dark'), (.5, 1.1, 'sett', 'grey')], closed=True)
+    for h in region.holes[1:]:  # a frame around each of the landmark's lamps further out
+        if inside(*np.mean(h, 0), region.outline):
+            f.lay([lerp(np.mean(h, 0), p, 1.3) for p in h], 'sett', 'dark')
     clear(city, ground, region, stats)
     city.add_mesh('meydan_besiktas', f.finish(ground, city.size))
 
@@ -710,7 +717,7 @@ def quay(city, ground, stats):
     if len(rail) < 5:
         return
     near, far = -.35, -4.75
-    region = Region([*shifted(rail, near), *shifted(rail, far)[::-1]])
+    region = Region(city, [*shifted(rail, near), *shifted(rail, far)[::-1]])
     f = Floor(region)
     pts = resample(rail, 1.)
     nrm = normals(pts)
@@ -725,95 +732,7 @@ def quay(city, ground, stats):
     city.add_mesh('kordon_besiktas', f.finish(ground, city.size))
 
 
-# ---- Tophane: calmer; an old tea garden under planes, a marble pool in a compass rose, chess players
-HAVUZ = (-727., 607.)
-CADDE = smooth([(-725.4, 579), (-724.9, 590), (-724.7, 598)])
-SAHIL = smooth([(-719, 609.4), (-711.5, 614.5), (-706.2, 625), (-703.3, 634), (-696, 644.5)])
-SOKAK = smooth([(-733.6, 610.2), (-741, 614.6), (-756, 620.8)])
-BOARD = (-724.2, 643.4)
-CHESS = (-706.8, 597.2)
-
-
-def tophane(city, ground, stats):
-    wall = [(-702.5, 574), (-700.7, 580.5), (-687.1, 622.4)]  # the mosque court
-    shore = smooth([(-687.1, 622.4), (-687.5, 630), (-697, 641.5), (-709, 654.5), (-722, 661.5), (-736, 663.5)], 2)
-    region = Region(joined([kerb(city, (-773, 588), [(-737, 578)]), wall, shore, kerb(city, (-740, 689), [(-740, 660), (-753, 636), (-767, 606)])]))
-    f = Floor(region)
-    modules(f, HAVUZ, -15, ('sand', 'rose', 'brick'))
-    garden = [(-744.6, 620.4), (-737.8, 617.6), (-729.2, 617.8), (-727.6, 624), (-728.4, 632), (-734, 636.6), (-741.8, 637)]
-    f.lay(garden, 'sett', 'setwarm', garden[0], -20)
-    f.strip(garden, [(-.2, .25, 'slab', 'brick')], closed=True)
-    side = [(-2.7, -2.3, 'slab', 'cream'), (-2.3, 2.3, 'sett', 'sett'), (2.3, 2.7, 'slab', 'cream')]
-    for path in (CADDE, SOKAK, SAHIL):
-        f.strip(path, side)
-    f.disc(HAVUZ, 9.4, 40, 'slab', 'cream')
-    f.ring(HAVUZ, 8.7, 9.4, 40, 'sett', 'dark')
-    f.ring(HAVUZ, 8.2, 8.7, 40, 'slab', 'brick')
-    for r, w, off, tones in ((6.9, 3.6, 22.5, ('rose', 'brick')), (8.2, 3.2, 0, ('sett', 'dark'))):
-        for k in range(8 if off else 4):
-            a = (45 if off else 90) * k + off - 15
-            half = 22.5 if off else 45
-            for sgn, tone in zip((-1, 1), tones):
-                f.lay([HAVUZ, polar(HAVUZ, r, a), polar(HAVUZ, w, a + sgn * half)], 'slab', tone, HAVUZ, a)
-    f.ring(HAVUZ, 2.2, 3.2, 24, 'sett', 'dark')
-    f.ring(CHESS, 4.9, 5.4, 28, 'slab', 'brick')
-    f.disc(CHESS, 4.9, 28, 'sett', 'setwarm', -15)
-    c, n = math.cos(math.radians(-15)), math.sin(math.radians(-15))
-    spot = lambda u, v: (BOARD[0] + u * c - v * n, BOARD[1] + u * n + v * c)
-    f.lay([spot(*q) for q in ((-3.9, -3.9), (3.9, -3.9), (3.9, 3.9), (-3.9, 3.9))], 'sett', 'dark', spot(-3.9, -3.9), -15)
-    for i in range(8):
-        for j in range(8):
-            u, v = i * .85 - 3.4, j * .85 - 3.4
-            f.lay([spot(u, v), spot(u + .85, v), spot(u + .85, v + .85), spot(u, v + .85)], 'slab', ('white', 'black')[(i + j) % 2], spot(u, v), -15)
-    f.strip(region.outline, [(0., .55, 'slab', 'brick'), (.55, 1.2, 'sett', 'sett')], closed=True)
-    clear(city, ground, region, stats)
-    city.add_mesh('meydan_tophane', f.finish(ground, city.size))
-
-    y = Yard(city, ground, (-770, -684, 574, 668), [(CADDE, 2.6), (SOKAK, 2.6), (SAHIL, 2.6)], stats)
-    y.put('touch_havuz', *HAVUZ, math.radians(15))
-    y.core('touch_core_havuz', *HAVUZ)
-    for a in (-47, 60, 82, 104, 126):  # benches around the pool, hedges behind them
-        y.facing('K_bench', *polar(HAVUZ, 8.25, a), HAVUZ)
-        x, z = polar(HAVUZ, 9.5, a)
-        y.facing('touch_hedge', x, z, HAVUZ)
-    # tea and water pipes under the plane
-    y.tree('K_tree_plane', -736.2, 626.2, .5)
-    y.facing('touch_cay', -742.0, 629.4, (-736, 627))
-    y.facing('touch_tabela', -733.4, 617.9, (-733, 610))
-    for i, (x, z, a) in enumerate(((-739.4, 621.6, .2), (-733.4, 621.2, -.3), (-730.6, 624.6, 1.2), (-731.4, 629.6, .5), (-736.8, 631.6, 0.1), (-739.2, 634.4, .7), (-741.6, 624.6, .9))):
-        y.tea(x, z, a, ('K_parasol_green', None, 'K_parasol_red')[i % 3], beside=[('touch_nargile', .3, 1.05), *([('touch_sedir', 0, -1.2)] if i % 2 == 0 else [])])
-    y.facing('K_tea_counter', -736.4, 635.4, (-736, 628))
-    for a, b in (((-742.6, 621.6), (-733.8, 624.2)), ((-733.8, 624.2), (-740.2, 632.6))):
-        y.span('touch_lights', a, b, 3.8)
-    # chess in the shade by the mosque wall
-    y.tree('K_tree_park', *CHESS, .3)
-    for a in (75, 165, 255, 345):
-        y.put('touch_chess', *polar(CHESS, 3.3, a), math.radians(-a))
-    for x in (-4.6, 4.6):  # a flower bed on either side of the way in from the main road
-        y.put('touch_bed_mix', -724.9 + x, 592.4, math.pi / 2)
-    foot = shifted(wall, 1.15)
-    y.row('touch_bed_mix', foot, (12, 22.5, 44))
-    y.row('K_bench', foot, (16.4, 27., 39.8))
-    y.facing('touch_gunes', -709.8, 606.4, (-709.8, 590))
-    # a board for giants
-    y.round_bed('touch_bed_ring_red', -716.6, 645.0, tree='K_tree_plane')
-    men = {(0, 0): 'rook_b', (4, 0): 'king_b', (7, 0): 'rook_b', (1, 1): 'pawn_b', (2, 1): 'pawn_b', (4, 2): 'pawn_b', (6, 1): 'pawn_b',
-           (0, 6): 'pawn_w', (3, 5): 'pawn_w', (5, 6): 'pawn_w', (6, 6): 'pawn_w', (1, 7): 'rook_w', (5, 7): 'king_w', (7, 5): 'rook_w'}
-    for (i, j), name in men.items():
-        y.put('touch_piece_' + name, *spot(i * .85 - 2.975, j * .85 - 2.975), .2, stands=False, check=(i, j) == (0, 0))
-    y.facing('K_bench', *spot(0, -5.2), BOARD)
-    y.facing('K_bench', *spot(-5.2, 0), BOARD)
-    edge = shifted(shore, 2.4)
-    y.row('touch_bed_red', edge, (28.5, 35, 41.5))
-    for x, z in ((-719.4, 612.6), (-733.6, 599.6), (-713.4, 627.4), (-730.6, 653.0)):
-        y.facing('K_lamp_street', x, z, HAVUZ)
-    for name, x, z, a in (('touch_pigeons_a', -721.2, 605.6, .4), ('touch_pigeons_b', -712.2, 621.8, 2), ('K_cat_loaf', -739.8, 627.2, 1), ('K_cat_sit', -735.0, 627.6, 2.2),
-                          ('K_cat_sit_white', -707.6, 596.2, .3), ('K_cat_loaf', -714.2, 643.6, 4), ('K_cat_sit', -729.8, 609.8, 2.5)):
-        y.put(name, x, z, a)
-
-
 def run(city, stats):
     ground = Ground(city)
     besiktas(city, ground, stats)
     quay(city, ground, stats)
-    tophane(city, ground, stats)

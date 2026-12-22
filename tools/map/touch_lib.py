@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
+LANDMARKS = ROOT / 'assets/raw/map/landmarks'
 DRACO = 'KHR_draco_mesh_compression'
 MARK = 'touch_'  # nodes this pass owns: dropped and rebuilt on every run
 TYPES = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -280,6 +281,22 @@ def inside(x, z, poly):
     return c
 
 
+def turn(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def segment_gap(a, b, c, d):
+    """Distance between the segments ab and cd."""
+    if turn(a, b, c) * turn(a, b, d) < 0 and turn(c, d, a) * turn(c, d, b) < 0:
+        return 0.
+
+    def point(p, u, v):
+        w = (v[0] - u[0]) ** 2 + (v[1] - u[1]) ** 2
+        t = min(max(((p[0] - u[0]) * (v[0] - u[0]) + (p[1] - u[1]) * (v[1] - u[1])) / w, 0), 1) if w else 0
+        return math.dist(p, (u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t))
+    return min(point(a, c, d), point(b, c, d), point(c, a, b), point(d, a, b))
+
+
 class City:
     """public/map/besiktas: edits go to the tiles and the single-file copy alike; save() writes only changed files."""
 
@@ -294,15 +311,22 @@ class City:
         assert s.manifest['modules'] == s.layout['modules']
         s.modules = s.manifest['modules']
         s.lods = [None if b['lod'] < 0 else s.layout['instances'][b['lod']] for b in s.layout['buildings']]
-        s.keep_out = []  # landmark groups' polygons (x, z)
-        for f in sorted((ROOT / 'assets/raw/map/landmarks').glob('*/patch.json')):
+        s.keep_out, s.built = [], []  # (x, z) polygons: all the landmark groups cleared or built on; the cells they built on
+        for f in sorted(LANDMARKS.glob('*/patch.json')):
             j = json.loads(f.read_text(encoding='utf8'))
-            for k in ('col_clear', 'bld_clear', 'far_clear'):
-                s.keep_out += [[tuple(q) for q in poly] for poly in j.get(k, [])]
-            s.keep_out += [[tuple(q) for q in r['poly']] for k in ('dress_clear', 'face_clear') for r in j.get(k, [])]
+            game = lambda poly: [(x, -y) for x, y in poly]  # the files are in Blender's axes
+            s.keep_out += [game(poly) for k in ('col_clear', 'bld_clear', 'far_clear') for poly in j.get(k, [])]
+            s.keep_out += [game(r['poly']) for k in ('dress_clear', 'face_clear') for r in j.get(k, [])]
+            s.built += [game(r['poly']) for r in j.get('dress_clear', []) if not r['kinds']]
+        s.boxes = np.array([(*np.min(p, 0), *np.max(p, 0)) for p in s.keep_out])
 
-    def landmark(s, x, z):
-        return any(inside(x, z, p) for p in s.keep_out)
+    def landmark(s, a, b=None, r=0.):
+        """Does a landmark group's ground hold the point a, or come within r of the segment ab?"""
+        b = a if b is None else b
+        x0, z0, x1, z1 = s.boxes.T
+        near = (x0 <= max(a[0], b[0]) + r) & (x1 >= min(a[0], b[0]) - r) & (z0 <= max(a[1], b[1]) + r) & (z1 >= min(a[1], b[1]) - r)
+        return any(inside(*a, p) or (b is not a or r) and any(segment_gap(a, b, c, d) <= r for c, d in zip(p, p[1:] + p[:1]))
+                   for p in (s.keep_out[i] for i in np.nonzero(near)[0]))
 
     def key(s, x, z):
         return f'{math.floor(x / s.size)}_{math.floor(z / s.size)}'
