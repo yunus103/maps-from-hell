@@ -20,7 +20,7 @@ import { buildStreetSigns } from './streetSigns';
 import { createLampPools } from './lampPools';
 import { createBackdrop } from './backdrop';
 import { CityBatch } from './tiles/batchPool';
-import { loadLandmarkAtlas } from './landmarkAtlas';
+import { landmarkMaterial, loadLandmarkAtlas } from './landmarkAtlas';
 import { createStreamer, type Rings, type StreamHost, type Streamer } from './tiles/streamer';
 import { farCells, loadTileSet, tileFileUrl, tileUrl, type FarCell, type TileSet } from './tiles/tileData';
 import type { Placement, Tile, TileKey } from './tiles/tileTypes';
@@ -107,7 +107,7 @@ const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[
 type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow' | 'lm';
 
 type Mats = Record<Exclude<Cls, 'plaster'>, THREE.Material> & { plaster?: THREE.Material };
-function materials(kit: THREE.Object3D, lm: THREE.Texture): Mats {
+function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial): Mats {
   const src: Record<string, THREE.MeshStandardMaterial> = {};
   kit.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -154,7 +154,7 @@ function materials(kit: THREE.Object3D, lm: THREE.Texture): Mats {
     signs: new THREE.MeshStandardMaterial({ map: signs, emissiveMap: signs, emissive: 0xffffff, emissiveIntensity: SIGN_GLOW, vertexColors: true, roughness: 0.7 }),
     shadow: new THREE.MeshBasicMaterial({ map: palette, vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
     // signature landmarks' logos and signage (landmarkAtlas.ts): cut-outs, so logos can sit on plain quads
-    lm: new THREE.MeshStandardMaterial({ map: lm, emissiveMap: lm, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.75, alphaTest: 0.5 }),
+    lm,
   };
   if (src.M_Luleci) {
     const plaster = src.M_Luleci;
@@ -1085,7 +1085,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   // The pilot is opt-in. Ordinary runs incur no extra download or batch.
   const view = new URLSearchParams(location.search).get('luleci');
   const pilot = MAP_DIR === 'map/besiktas/' && (view === '' || view === 'after');
-  const [kitGlb, mono, street, lmAtlas] = await Promise.all([
+  const [kitGlb, mono, street, lmMat] = await Promise.all([
     loader.loadAsync(`${base}map/kit.glb`),
     set
       ? null
@@ -1095,13 +1095,13 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
           fetch(`${base}${MAP_DIR}city_layout.json`).then((r) => r.json() as Promise<Layout>),
         ]),
     pilot ? loader.loadAsync(`${base}map/luleci.glb`) : null,
-    loadLandmarkAtlas(base, QUALITY.anisotropy),
+    loadLandmarkAtlas(base, QUALITY.anisotropy).then(landmarkMaterial),
     createBackdrop(scene, map),
   ]);
   if (!set) draco.dispose(); // streamed tiles keep decoding
 
   const graph = createRoadGraph(map);
-  const mats = materials(kitGlb.scene, lmAtlas);
+  const mats = materials(kitGlb.scene, lmMat);
   const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
   const modules = new Map<string, Part[]>();
   const nodes = new Map<string, THREE.Object3D>();

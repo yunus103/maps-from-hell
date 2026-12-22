@@ -15,8 +15,10 @@ function image(url: string) {
   });
 }
 
-export async function loadLandmarkAtlas(base: string, anisotropy: number): Promise<THREE.Texture> {
-  const [atlas, crest] = await Promise.all([image(`${base}map/lm_atlas.webp`), image(`${base}map/lm_crest.png`)]);
+// The atlas also holds the landmarks' stone and carvings, so it cannot be its own glow map: `glow` (grey, same UVs) says
+// how bright each part shines at night. A missing file means no glow.
+export async function loadLandmarkAtlas(base: string, anisotropy: number): Promise<{ map: THREE.Texture; glow: THREE.Texture }> {
+  const [atlas, crest, mask] = await Promise.all(['lm_atlas.webp', 'lm_crest.png', 'lm_glow.png'].map((f) => image(`${base}map/${f}`)));
   const canvas = document.createElement('canvas');
   canvas.width = atlas?.naturalWidth ?? 1;
   canvas.height = atlas?.naturalHeight ?? 1;
@@ -33,5 +35,26 @@ export async function loadLandmarkAtlas(base: string, anisotropy: number): Promi
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.flipY = false; // glTF UVs
   tex.anisotropy = anisotropy;
-  return tex;
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = mask?.naturalWidth ?? 1;
+  glowCanvas.height = mask?.naturalHeight ?? 1;
+  if (mask) glowCanvas.getContext('2d')!.drawImage(mask, 0, 0);
+  const glow = new THREE.CanvasTexture(glowCanvas);
+  glow.flipY = false;
+  return { map: tex, glow };
+}
+
+// Night glow in the atlas's own colours: glow mask x map.
+export function landmarkMaterial(lm: { map: THREE.Texture; glow: THREE.Texture }) {
+  const m = new THREE.MeshStandardMaterial({
+    map: lm.map, emissiveMap: lm.glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.75, alphaTest: 0.5,
+  });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= sampledDiffuseColor.rgb;',
+    );
+  };
+  m.customProgramCacheKey = () => 'city-lm';
+  return m;
 }
