@@ -4,7 +4,7 @@
   --steel: #4a4f57;
   position: absolute; left: 50%; top: 62%;
   display: flex; align-items: center; gap: 0.7em;
-  width: max-content; max-width: min(26em, 90vw); padding: 0.5em 1em 0.6em 0.55em;
+  width: max-content; max-width: min(26em, 90cqw); padding: 0.5em 1em 0.6em 0.55em;
   background: var(--cream); border: var(--line); border-left: 0.6em solid var(--steel);
   border-radius: var(--radius); box-shadow: var(--drop);
   opacity: 0; visibility: hidden; transform: translate(-50%, -50%) translateY(0.8em) scale(0.92);
@@ -25,7 +25,7 @@
 
 .mech-body { display: flex; flex-direction: column; gap: 0.25em; min-width: 11em; }
 .mech-name {
-  font-size: max(9px, 0.85em); font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--steel);
+  font-size: max(11px, 0.85em); font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; color: var(--steel);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mech-state { font-size: 1.25em; font-weight: 900; line-height: 1.1; }
@@ -39,11 +39,11 @@
 .mech-bar { min-width: 0; width: 100%; flex: none; }
 
 /* touch: inside the band between the thumb clusters (touch.css --thumb-band) */
-html.is-touch .mech { max-width: min(26em, 100vw - 2 * var(--thumb-band)); }
+html.is-touch .mech { max-width: min(26em, 100cqw - 2 * var(--thumb-band)); }
 .mech-state { overflow-wrap: anywhere; }
 /* ---- phone landscape: just below mid-height (the passenger card ends ≈ 175 px down on the right), above the pedals ---- */
-@media (max-height: 500px) {
-  .mech { top: 52%; max-width: min(46vw, 100vw - 2 * var(--thumb-band)); font-size: 0.85em; }
+@container app (max-height: 500px) {
+  .mech { top: 52%; max-width: min(46cqw, 100cqw - 2 * var(--thumb-band)); font-size: max(11px, 0.85em); }
   .mech-body { min-width: 0; }
   .mech-state { font-size: 1.2em; }
 }

@@ -2,7 +2,7 @@ import './ui.css';
 import type {
   DeliveryResult, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, PackageKind, RoadGraph, ShiftEvent, ShiftState, TellKind,
 } from '../game/types';
-import { onLangChange, tx } from '../game/lang';
+import { getLang, onLangChange, tx } from '../game/lang';
 import { S } from './strings';
 import { playSfx } from '../sfx';
 import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
@@ -12,6 +12,7 @@ import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
 import { tipTrustMul } from '../game/orders';
+import { viewport } from './viewport';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -46,7 +47,7 @@ const mmss = (sec: number) => {
   const t = Math.max(0, Math.round(sec));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
-const pct = (n: number) => `${n}%`;
+const pct = (n: number) => (getLang() === 'tr' ? `%${n}` : `${n}%`); // Turkish writes the sign first
 // Two decimals at most: the multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
 export const multLabel = (m: number) => `×${Math.round(m * 100) / 100}`;
 const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100) / 100}`;
@@ -68,6 +69,7 @@ const SHAKE_MS = 300;
 const WOBBLE_MS = 450;
 const TIP_FLOAT_MS = 1100;
 const SLAM_MS = 1500;
+const RADIO_NAME_MS = 3500; // the station name stays beside the radio button this long after a change
 // Toast stack above the centre stamp: at most this many (fewer on short screens); a full stack drops its least
 // important toast, or the new one if everything on screen matters more.
 const TOAST_MAX = 3;
@@ -94,7 +96,7 @@ const VISIBLE: Record<GamePhase, Part[]> = {
   shiftEnd: [],
   paused: [], // replaced by the phase it was paused from
   continue: [],
-  ftue: ['phone', 'speed', 'hint'],
+  ftue: ['phone', 'speed', 'hint', 'order'], // the order strip shows only its target pointer here (CSS)
   driving: ['status', 'order', 'phone', 'speed', 'radio'],
   free: ['speed', 'radio'],
 };
@@ -111,69 +113,57 @@ const TURN_FB: Record<string, string> = {
   left: '↰', right: '↱', straight: '↑', uturn: '↶', arrive_left: '📍', arrive_right: '📍',
 };
 
-export function createHud(root: HTMLElement): Hud & { hit(points: number): void; receiptUntil(): number; setMinimapSource(graph: RoadGraph, info: () => NavMapInfo): void } {
+export function createHud(root: HTMLElement): Hud & {
+  hit(points: number): void; receiptUntil(): number; setMinimapSource(graph: RoadGraph, info: () => NavMapInfo): void;
+  radio: HTMLElement; // main moves it into the corner button row
+} {
   const hud = el('div', 'hud', root);
   const flash = el('div', 'hud-flash', hud);
 
-  // Status (top-left)
+  // Status (top-left): one strip of icon + value cells (no text labels: the icons say what they are; the names stay
+  // as hover titles and screen-reader labels), and the trust multiplier on its own chip under it, the one HUD element
+  // that is always on screen for the whole shift (Dec 20).
   const status = el('div', 'hud-part hud-status', hud);
-  // Every number and bar gets a small tab label, so nothing on screen is a mystery bar.
   const labels: [HTMLElement, L10n][] = [];
-  const tag = (parent: HTMLElement, text: L10n) => {
-    const t = el('span', 'tag', parent);
-    labels.push([t, text]);
-    return t;
+  const name = (e: HTMLElement, text: L10n) => {
+    labels.push([e, text]);
+    return e;
   };
-  const clockChip = el('div', 'chip chip-clock', status);
-  tag(clockChip, S.lbl_shift);
+  const strip = el('div', 'status-strip', status);
+  const cell = (cls: string, text: L10n) => name(el('div', `st-cell ${cls}`, strip), text);
+  const clockChip = cell('st-clock', S.lbl_shift);
   pic(ICON + 'timer.svg', '⏱', 'chip-ico', clockChip);
   const clockText = el('span', 'chip-val num', clockChip);
-  const moneyChip = el('div', 'chip chip-money', status);
-  tag(moneyChip, S.lbl_cash);
+  const moneyChip = cell('st-money', S.lbl_cash);
   pic(ICON + 'cash.svg', '💵', 'chip-ico', moneyChip);
   const moneyText = el('span', 'chip-val num', moneyChip);
-  // Trust multiplier: on screen for the whole shift, one bar segment per whole step up to the cap (quarter steps fill it).
-  const trustChip = el('div', 'chip chip-trust', status);
-  tag(trustChip, S.lbl_mult);
+  const ratingChip = cell('st-rating', S.lbl_rating);
+  pic(ICON + 'star.svg', '★', 'chip-ico', ratingChip);
+  const ratingText = el('span', 'chip-val num', ratingChip);
+  const healthChip = cell('st-health', S.lbl_car);
+  pic(ICON + 'health.svg', '🔧', 'chip-ico', healthChip);
+  const healthText = el('span', 'chip-val num', healthChip);
+  // Trust multiplier: one bar segment per whole step up to the cap (quarter steps fill it).
+  const trustChip = name(el('div', 'chip chip-trust', status), S.lbl_mult);
   pic(ICON + 'multiplier.svg', '🔥', 'chip-ico', trustChip);
   const trustText = el('span', 'chip-val num', trustChip);
   const trustBar = el('div', 'bar trust-bar', trustChip);
   const trustFill = el('div', 'bar-fill', trustBar);
   let trustMax = 0;
-  const ratingChip = el('div', 'chip chip-rating', status);
-  tag(ratingChip, S.lbl_rating);
-  const stars = el('div', 'stars', ratingChip);
-  const starEls: HTMLImageElement[] = [];
-  for (let i = 0; i < 5; i++) {
-    const s = el('img', 'star', stars);
-    s.alt = '';
-    s.src = ICON + 'star.svg';
-    s.onerror = () => s.classList.add('missing');
-    starEls.push(s);
-  }
-  const ratingText = el('span', 'chip-val num', ratingChip);
-  const healthChip = el('div', 'chip chip-health', status);
-  tag(healthChip, S.lbl_car);
-  pic(ICON + 'health.svg', '🔧', 'chip-ico', healthChip);
-  const healthBar = el('div', 'bar', healthChip);
-  const healthFill = el('div', 'bar-fill', healthBar);
-  const healthText = el('span', 'chip-pct num', healthChip);
 
-  // Order strip (top-centre)
+  // Order strip (top-centre): item, tip, package state, and the crow-flies pointer to the current target.
   const order = el('div', 'hud-part hud-order', hud);
   const orderItem = el('div', 'order-item', order);
   const orderRoute = el('div', 'order-route', order);
   const legPick = el('span', 'leg leg-pick', orderRoute);
   el('span', 'leg-arrow', orderRoute, '→');
   const legDrop = el('span', 'leg leg-drop', orderRoute);
-  const tipBox = el('div', 'order-cell order-tip', order);
-  tag(tipBox, S.lbl_tip);
+  const tipBox = name(el('div', 'order-cell order-tip', order), S.lbl_tip);
   pic(ICON + 'coin.svg', '🪙', 'cell-ico', tipBox);
   const tipText = el('span', 'cell-val num', tipBox);
   const tipBar = el('div', 'bar bar-thin', tipBox);
   const tipFill = el('div', 'bar-fill', tipBar);
   const pkgBox = el('div', 'order-cell order-pkg', order);
-  const pkgTag = el('span', 'tag', pkgBox);
   let pkgLabel: L10n = S.lbl_fragile;
   const pkgFragile = pic(ICON + 'fragile.svg', '🥚', 'cell-ico pkg-fragile', pkgBox);
   const pkgUrgent = pic(ICON + 'urgent.svg', '⏰', 'cell-ico pkg-urgent', pkgBox);
@@ -215,7 +205,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   faceImg.alt = '';
   faceImg.onerror = () => faceImg.classList.add('missing');
   const moodMeter = createMoodMeter(screen);
-  const destPointer = createDestPointer(hud);
+  const destPointer = createDestPointer(order);
   const minimap = createMinimap(hud);
 
   // Subtitles, speed, hint, toasts
@@ -228,28 +218,28 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   const hint = el('div', 'hud-part hud-hint', hud);
   pic(ICON + 'wasd.svg', '⌨', 'hint-ico', hint);
   const hintText = el('span', 'hint-text', hint);
-  // Car radio (bottom-left): station name with prev/next; hidden while the radio is off.
-  const radio = el('div', 'hud-part hud-radio', hud);
-  tag(radio, SS.radio);
-  const radioPrev = el('button', 'radio-btn', radio, '◀');
-  const radioLcd = el('div', 'radio-lcd', radio);
-  const radioEq = el('span', 'radio-eq', radioLcd);
+  // Car radio: one small button (tap / click = next station; B / N on the keyboard). The station name shows beside
+  // it for a few seconds after a change, then folds away. Hidden while the radio is off. main puts it first in the
+  // top-right corner row with the other small round buttons, off the road and out of the thumbs' way.
+  const radio = el('button', 'hud-part hud-radio', hud);
+  radio.type = 'button';
+  pic('ui/icons/radio.svg', '', 'radio-ico', radio);
+  const radioEq = el('span', 'radio-eq', radio);
   for (let i = 0; i < 3; i++) el('i', '', radioEq);
-  const radioName = el('span', 'radio-name', radioLcd);
-  const radioNext = el('button', 'radio-btn', radio, '▶');
-  el('kbd', 'kbd', radio, 'N');
-  for (const [b, dir] of [[radioPrev, -1], [radioNext, 1]] as const) {
-    b.type = 'button';
-    b.onclick = () => stepRadio(dir);
-  }
+  const radioName = el('span', 'radio-name', radio);
+  radio.onclick = () => stepRadio(1);
   let radioShown: number | null | undefined;
+  let radioFold = 0;
   function updateRadio() {
     const st = radioStation();
     if (st === radioShown) return;
     setClass(radio, 'off', st === null);
     if (st !== null) {
       radioName.textContent = RADIO_NAMES[st];
-      if (radioShown != null) pulse(radioLcd, [{ filter: 'brightness(1.6)' }, { filter: 'none' }], 400);
+      radio.classList.add('named');
+      clearTimeout(radioFold);
+      radioFold = window.setTimeout(() => radio.classList.remove('named'), RADIO_NAME_MS);
+      if (radioShown != null) pulse(radio, [{ filter: 'brightness(1.4)' }, { filter: 'none' }], 400);
     }
     radioShown = st;
   }
@@ -269,12 +259,15 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   let staleSub: string | null = null;
   function relabel() {
     hintText.textContent = tx(S.hint_drive);
-    for (const [t, text] of labels) t.textContent = tx(text);
-    pkgTag.textContent = tx(pkgLabel);
+    for (const [e, text] of labels) {
+      e.title = tx(text);
+      e.setAttribute('aria-label', tx(text));
+    }
+    pkgBox.title = tx(pkgLabel);
     lock.textContent = `🔒 ${tx(S.premium_locked)}`;
     deadText.textContent = tx(S.phone_dead);
-    radioPrev.setAttribute('aria-label', tx(SS.prev));
-    radioNext.setAttribute('aria-label', tx(SS.next));
+    radio.title = `${tx(SS.radio)} (B / N)`;
+    radio.setAttribute('aria-label', tx(SS.radio));
   }
   relabel();
   onLangChange(() => {
@@ -345,7 +338,8 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       clearSlam();
     }
     const vis = VISIBLE[effective];
-    for (const p of Object.keys(parts) as Part[]) parts[p].classList.toggle('show', vis.includes(p));
+    // The radio lives in the corner row, above the screens layer: it leaves with the pause instead of greying out.
+    for (const p of Object.keys(parts) as Part[]) parts[p].classList.toggle('show', vis.includes(p) && !(p === 'radio' && s.phase === 'paused'));
     hud.classList.toggle('is-paused', s.phase === 'paused');
     hud.dataset.phase = effective;
   }
@@ -361,16 +355,6 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     }
     setClass(trustChip, 'hot', s.multiplier >= 3);
     setText(ratingText, s.rating.toFixed(1));
-    for (let i = 0; i < 5; i++) {
-      const state = s.rating >= i + 0.75 ? 'full' : s.rating >= i + 0.25 ? 'half' : 'empty';
-      const st = starEls[i];
-      if (last.get(st) !== state) {
-        last.set(st, state);
-        st.src = ICON + (state === 'half' ? 'star_half.png' : 'star.svg');
-        st.dataset.state = state;
-      }
-    }
-    setFrac(healthFill, s.health / 100);
     setNum(healthText, Math.max(0, Math.round(s.health)), pct);
     setClass(healthChip, 'warn', s.health < 40);
     setClass(ratingChip, 'warn', s.rating < RATING_WARN);
@@ -392,7 +376,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
       setClass(pkgHeavy, 'show', offer.package === 'heavy');
       setClass(pkgPassenger, 'show', offer.package === 'passenger');
       pkgLabel = PKG_LABEL[offer.package];
-      pkgTag.textContent = tx(pkgLabel);
+      pkgBox.title = tx(pkgLabel);
     }
     setText(legPick, tx(offer.pickup.name));
     setText(legDrop, tx(offer.dropoff.name));
@@ -490,6 +474,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     minimap.update(v.nav, ph === 'driving' && s.mods.minimap, s.mods.minimapFakes);
 
     if (ph === 'ftue') {
+      setClass(order, 'has-order', v.nav.dest !== null && !s.mods.hidePointer);
       if (!hintDone && (v.speedKmh > HINT_HIDE_KMH || performance.now() - ftueStart > HINT_MS)) hintDone = true;
       setClass(hint, 'show', !hintDone);
     }
@@ -535,18 +520,21 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   let stampTimer = 0;
   function showResult(tone: Tone, r: Receipt) {
     result.textContent = '';
-    result.className = `hud-result show result-${tone}`;
-    if (r.portrait) pic(r.portrait, '', 'result-face', result);
-    el('div', 'result-title', result, r.title);
-    const big = el('div', 'result-big num', result, r.amount > 0 ? `+${money(0)}` : money(0));
+    result.className = `hud-result show result-${tone}${r.portrait ? ' with-face' : ''}`;
+    // The customer's face sits beside the figures (sized off the screen height in CSS), so the card stays short.
+    if (r.portrait) pic(r.portrait, '', 'result-face', el('div', 'result-face-box', result));
+    const body = el('div', 'result-body', result);
+    el('div', 'result-title', body, r.title);
+    const big = el('div', 'result-big num', body, r.amount > 0 ? `+${money(0)}` : money(0));
     if (r.stars !== undefined) {
-      const row = el('div', 'result-stars', result);
+      const row = el('div', 'result-stars', body);
       for (let i = 0; i < 5; i++) {
         const st = el('span', `rstar${i < r.stars ? ' on' : ''}`, row, i < r.stars ? '★' : '☆');
         st.style.animationDelay = `${250 + i * STAR_POP_MS}ms`;
       }
     }
-    for (const l of r.lines) el('div', 'result-line', result, l);
+    const lines = el('div', 'result-lines', body);
+    for (const l of r.lines) el('div', 'result-line', lines, l);
     el('div', `result-stamp stamp-${tone}`, result, r.stamp);
     clearTimeout(stampTimer);
     stampTimer = window.setTimeout(() => playSfx('stamp'), STAMP_SFX_MS);
@@ -635,11 +623,11 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`];
     if (Math.round(r.trustBonus) > 0) lines.push(`${tx(S.res_trust_bonus)} +${money(r.trustBonus)}`);
     if (r.offer.package === 'fragile') {
-      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${Math.round(r.condition)}%`);
+      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${pct(Math.round(r.condition))}`);
     } else if (r.offer.package === 'heavy') {
-      lines.push(`${tx(S.res_condition)} ${Math.round(r.condition)}%`);
+      lines.push(`${tx(S.res_condition)} ${pct(Math.round(r.condition))}`);
     } else if (r.offer.package === 'passenger') {
-      lines.push(`${tx(S.res_comfort)} ${Math.round(r.condition)}%`);
+      lines.push(`${tx(S.res_comfort)} ${pct(Math.round(r.condition))}`);
     }
     if (r.late && r.lateBy > 0) lines.push(tx(S.res_late_by, { t: mmss(r.lateBy) }));
     if (Math.round(prevTipBonus) !== 0) lines.push(`${tx(S.res_tip_bonus)} ${signedMoney(prevTipBonus)}`);
@@ -700,7 +688,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
     const priority = opts.priority ?? 1;
     const same = shownToasts.find((t) => t.main === main); // the same message again restarts it, never a copy
     if (same) removeToast(same);
-    const max = innerHeight < SHORT_SCREEN ? TOAST_MAX_SHORT : TOAST_MAX;
+    const max = viewport.h < SHORT_SCREEN ? TOAST_MAX_SHORT : TOAST_MAX;
     while (shownToasts.length >= max) {
       const weakest = shownToasts.reduce((a, b) => (b.priority < a.priority ? b : a)); // oldest among equals
       if (weakest.priority > priority) return;
@@ -882,7 +870,7 @@ export function createHud(root: HTMLElement): Hud & { hit(points: number): void;
   // Tap the receipt to skip it (the next menu is waiting on it).
   result.addEventListener('pointerdown', hideResult);
 
-  return { update, event, hit, receiptUntil: () => resultEnds, setMinimapSource: minimap.setSource };
+  return { update, event, hit, receiptUntil: () => resultEnds, setMinimapSource: minimap.setSource, radio };
 }
 
 // "Press R" while the car lies on its roof or side (car.isFlipped); names the pad's Y when the pad was driven last.

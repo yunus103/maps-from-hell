@@ -11,7 +11,6 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
 const FIND_ZOOM = 3;
 const STEP = 1.75; // +/− buttons and keys
-const FIT_PAD = 0.03; // preview: fraction of the canvas kept free around the map
 const SHORT = matchMedia('(max-height: 500px)'); // phone landscape: the map frame steps aside for the corner
 const COMPACT = matchMedia('(max-height: 500px), (max-width: 600px)'); // legend behind a toggle
 const FREE_GAP = 8; // big map: px between the map at 1× and the chrome around it
@@ -31,71 +30,28 @@ const CROSSHAIR =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6"/>' +
   '<path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>';
 
-// City map in the pause screen: a small preview (desktop: beside the pause panel; phone landscape: a button) that
-// opens a full-screen, zoomable map. Draws only on open, resize and interaction; never a running loop.
+// City map in the pause screen: a button in the pause menu that opens a full-screen, zoomable map. Draws only on open, resize and interaction; never a running loop.
 export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?: LandmarkLookup) {
   let model: MapModel | null = null;
   const found = (id: string) => discovery?.has(id) ?? false;
-  let host: HTMLElement | null = null; // this pause screen's preview panel; keys are live while it is in the DOM
+  let host: HTMLElement | null = null; // this pause screen's map button; keys are live while it is in the DOM
   let big: ReturnType<typeof openBig> | null = null;
   const redrawers = new Set<() => void>();
   onImageLoad(() => redrawers.forEach((f) => f()));
-
-  function fitScale(m: MapModel, w: number, h: number) {
-    return Math.min((w * (1 - 2 * FIT_PAD)) / (m.maxX - m.minX), (h * (1 - 2 * FIT_PAD)) / (m.maxZ - m.minZ));
-  }
 
   function uiFont(node: HTMLElement) {
     const cs = getComputedStyle(node);
     return { em: parseFloat(cs.fontSize) || 12, family: cs.fontFamily || 'sans-serif' };
   }
 
-  // ---------------------------------------------------------------- preview
-
-  function drawPreview(canvas: HTMLCanvasElement, m: MapModel) {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
-    if (w === 0 || h === 0 || !canvas.isConnected) return;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
-    if (canvas.width !== bw || canvas.height !== bh) {
-      canvas.width = bw;
-      canvas.height = bh;
-    }
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    const { em, family } = uiFont(canvas);
-    const cam = { cx: (m.minX + m.maxX) / 2, cz: (m.minZ + m.maxZ) / 2, scale: fitScale(m, w, h) };
-    const src = get();
-    drawMap(g, w, h, dpr, m, cam, { ...src, found }, { labels: false, zoom: 1, em, family, mark: em * 0.7 });
-  }
-
-  // `buttons`: the pause panel's button row. Phone landscape has no room for the preview beside the pause panel,
-  // so a button there opens the map instead.
-  function mount(parent: HTMLElement, buttons: HTMLElement) {
-    const m = (model ??= buildMapModel(graph));
-    const screen = parent.closest<HTMLElement>('.screen') ?? parent;
-    const panel = el('div', 'panel map-panel', parent);
-    host = panel;
-    el('h3', 'map-title', panel, tx(S.map_title));
-    const preview = el('button', 'map-preview', panel);
-    preview.type = 'button';
-    preview.setAttribute('aria-label', `${tx(PM.open_hint)} (M)`);
-    const canvas = el('canvas', 'map-canvas', preview);
-    const hint = el('span', 'map-hint', preview, tx(PM.open_hint));
-    el('kbd', 'kbd', hint, 'M');
+  // The pause menu's "City map" button; M opens the map too while the pause screen is up.
+  function mount(buttons: HTMLElement) {
+    model ??= buildMapModel(graph);
     const open = el('button', 'btn btn-secondary map-open', buttons);
     open.type = 'button';
     el('span', 'btn-label', open, tx(S.map_open));
-    preview.onclick = () => openMap(screen, preview);
-    open.onclick = () => openMap(screen, open);
-
-    const redraw = () => {
-      if (canvas.isConnected) drawPreview(canvas, m);
-      else redrawers.delete(redraw); // the pause screen was rebuilt or left
-    };
-    new ResizeObserver(redraw).observe(canvas);
-    redrawers.add(redraw);
+    host = open;
+    open.onclick = () => openMap(open.closest<HTMLElement>('.screen') ?? buttons, open);
   }
 
   function openMap(screen: HTMLElement, opener: HTMLElement) {
@@ -496,8 +452,7 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
         e.stopImmediatePropagation();
         e.preventDefault();
         const screen = host.closest<HTMLElement>('.screen');
-        const opener = host.querySelector<HTMLElement>('.map-preview');
-        if (screen && opener) openMap(screen, opener);
+        if (screen) openMap(screen, host);
         return;
       }
       e.stopImmediatePropagation();

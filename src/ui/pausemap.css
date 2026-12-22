@@ -1,34 +1,5 @@
 /* ============== pause map ============== */
 
-/* ---- preview beside the pause panel (desktop / tablet) ---- */
-.map-panel { width: min(26em, 100%); gap: 0.6em; padding: 1.2em 1.4em; }
-.map-title { margin: 0; font-size: 1.3em; font-weight: 900; color: var(--orange-hi); }
-.map-preview {
-  position: relative; display: block; width: 100%; padding: 0; overflow: hidden;
-  pointer-events: auto; cursor: zoom-in; font: inherit;
-  background: #d6c8a7; border: 0.14em solid var(--ink); border-radius: 0.7em; box-shadow: var(--drop);
-  transition: transform 0.08s, box-shadow 0.08s;
-}
-.map-preview:hover { transform: translateY(-0.1em); box-shadow: 0 0.35em 0 var(--ink); }
-.map-preview:active { transform: translateY(0.2em); box-shadow: 0 0.05em 0 var(--ink); }
-.map-preview:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.25em; }
-.map-canvas { display: block; width: 100%; aspect-ratio: 1; }
-.map-hint {
-  position: absolute; right: 0.6em; bottom: 0.6em; display: inline-flex; align-items: center; gap: 0.45em;
-  padding: 0.3em 0.35em 0.3em 0.8em; font-size: 0.9em; font-weight: 900; color: var(--ink);
-  background: var(--cream); border: 0.14em solid var(--ink); border-radius: 99px; box-shadow: 0 0.15em 0 var(--ink);
-}
-html.is-touch .map-hint { padding-right: 0.8em; }
-html.is-touch .map-hint .kbd { display: none; }
-.btn.map-open { display: none; }
-
-@media (max-height: 500px) {
-  /* phone landscape: no room beside the pause panel and settings, so a button in the pause panel opens the map */
-  /* .panel.map-panel out-specifies settings.css's phone-landscape pause-row panel rule, which sets display: flex */
-  .scr-pause .pause-row > .panel.map-panel { display: none; }
-  .btn.map-open { display: inline-flex; }
-}
-
 /* ---- full-screen map ---- */
 .pm {
   /* the sound / fullscreen corner buttons sit above the whole screens layer: the top bar stays clear of them */
@@ -65,7 +36,7 @@ html.is-touch .pm .pm-kbd { display: none; }
 }
 .pm-name, .pm-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pm-name { margin: 0; font-size: 1.15em; font-weight: 900; line-height: 1.15; color: var(--orange-hi); }
-.pm-count { font-size: max(0.8em, 10px); opacity: 0.85; }
+.pm-count { font-size: max(11px, 0.8em); opacity: 0.85; }
 
 .pm-zoom {
   /* top set by pauseMap.ts: centred, but never under the global corner buttons */
@@ -93,12 +64,12 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 .pm-legbtn { display: none; }
 .pm-bottom.compact .pm-legbtn { display: inline-flex; pointer-events: auto; gap: 0.45em; padding: 0.4em 0.8em 0.45em 0.6em; }
 .pm-legq {
-  display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; font-size: 0.9em; line-height: 1;
+  display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; font-size: max(11px, 0.9em); line-height: 1;
   color: var(--cream); background: var(--ink); border-radius: 50%;
 }
 .pm-bottom.compact .pm-legend {
   display: none; position: absolute; left: 0; bottom: calc(100% + 0.4em);
-  width: max-content; max-width: min(26em, calc(100vw - 4em));
+  width: max-content; max-width: min(26em, calc(100cqw - 4em));
 }
 .pm-bottom.compact.leg-open .pm-legend { display: flex; }
 .pm-leg { display: inline-flex; align-items: center; white-space: nowrap; }
@@ -108,7 +79,7 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 .pm-legend .leg-drop { color: #5fb985; }
 .pm-legend .leg-fake { color: #e5645a; }
 .pm-legend .leg-unknown {
-  display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; font-size: 0.85em;
+  display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; font-size: max(11px, 0.85em);
   color: var(--paper); background: #8d8781; border: 0.12em solid var(--ink); border-radius: 50%;
 }
 .pm-legend .leg-place { font-weight: 400; }
@@ -131,7 +102,7 @@ html.is-touch .pm .pm-zbtn { width: 44px; height: 44px; }
 .pm-card-line { margin: 0.2em 0 0; font-size: max(0.9em, 11px); font-weight: 700; line-height: 1.25; }
 
 /* short screens (phone landscape): tighter chrome so the map keeps its height */
-@media (max-height: 500px) {
+@container app (max-height: 500px) {
   .pm-top { top: 0.5em; left: 0.5em; }
   .pm-zoom { right: 0.5em; gap: 0.4em; }
   .pm-bottom { left: 0.5em; right: 0.5em; bottom: 0.5em; }

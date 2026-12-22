@@ -267,6 +267,21 @@ export const S = {
   guide_upgrade_of: { en: '{name} upgrade', tr: '{name} yükseltmesi' },
   guide_collection: { en: 'Synergy Collection {found}/{total}', tr: 'Sinerji Koleksiyonu {found}/{total}' },
   guide_or: { en: 'or', tr: 'veya' },
+  guide_about_cards: {
+    en: 'Every card you can pick during a shift, and what it does.',
+    tr: 'Mesai sırasında seçebileceğin bütün kartlar ve ne işe yaradıkları.',
+  },
+  guide_about_syn: {
+    en: 'Hold the two cards of a synergy together and a bonus effect switches on.',
+    tr: 'Bir sinerjinin iki kartı aynı anda elindeyse ekstra bir etki açılır.',
+  },
+  guide_about_builds: {
+    en: 'Three cards that work well together: what each one does and the synergies they complete.',
+    tr: 'Birlikte iyi giden üçlüler: her kartın etkisi ve tamamladıkları sinerjiler.',
+  },
+  guide_build_syn: { en: 'Synergies it completes', tr: 'Tamamladığı sinerjiler' },
+  guide_build_locked: { en: 'unlocks at {rank}', tr: '{rank} rütbesinde açılır' },
+  guide_hidden_syn: { en: 'Hidden synergy: find it in a shift', tr: 'Gizli sinerji: mesaide keşfet' },
   row_card_cash: { en: 'Card payouts', tr: 'Kart ödülleri' },
   flip_prompt_key: { en: 'Press R to flip the car back', tr: "Arabayı düzeltmek için R'ye bas" },
   flip_prompt_pad: { en: 'Press Y to flip the car back', tr: "Arabayı düzeltmek için Y'ye bas" },

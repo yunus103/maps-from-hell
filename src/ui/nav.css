@@ -1,17 +1,15 @@
 /* ============== navigation UI: destination pointer, mood meter, minimap ============== */
 
-/* top-centre, just under the order strip (which ends at inset-t + 5.1em); clear of toasts (above centre), the stamp,
-   subtitles and touch pads */
+/* the order strip's last cell (hud.ts): a crow-flies arrow to the current target and its distance */
 .dest-pointer {
-  position: absolute; top: calc(var(--inset-t) + 5.6em); left: 50%; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.8em 0.25em 0.35em;
-  background: var(--cream); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
+  flex: none; display: flex; align-items: center; gap: 0.35em; padding: 0.25em 0.6em 0.25em 0.3em;
+  background: var(--paper); border: var(--line); border-radius: 0.75em;
   color: var(--green);
 }
 .dest-pointer.is-pickup { color: var(--orange-lo); }
-.dp-arrow { width: 1.9em; height: 1.9em; }
+.dp-arrow { width: 1.7em; height: 1.7em; }
 .dp-arrow svg { width: 100%; height: 100%; fill: currentColor; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
-.dp-dist { font-weight: 900; font-size: max(10px, 1.15em); color: var(--ink); white-space: nowrap; }
+.dp-dist { font-weight: 900; font-size: max(12px, 1.15em); color: var(--ink); white-space: nowrap; }
 
 .mood-meter {
   display: flex; align-items: center; gap: 0.5em; margin-top: 0.4em; padding: 0.2em 0.4em;
@@ -28,7 +26,7 @@
 .mood-meter[data-level="1"] .mood-segs i:nth-child(-n+2),
 .mood-meter[data-level="2"] .mood-segs i:nth-child(-n+3),
 .mood-meter[data-level="3"] .mood-segs i { background: var(--mood-col); }
-.mood-label { min-width: 0; font-size: max(9px, 0.8em); font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
+.mood-label { min-width: 0; font-size: max(11px, 0.8em); font-weight: 900; color: var(--mood-col); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; filter: brightness(0.8); }
 
 .phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
 
@@ -43,13 +41,12 @@ html.is-touch .minimap { top: calc(var(--inset-t) + max(44px, 2.6em) + 0.8em); }
 .mm-canvas { display: block; width: 100%; height: 100%; }
 
 /* phone landscape (root 10 px): the corner buttons and the phone own the right edge, so the map goes top-left under
-   the status block (2 + trust + 2 chips, ends at inset-t + 93 px) and above the radio (starts ≥ 246 px down on an iPhone) */
-@media (max-height: 500px) {
-  .dest-pointer { top: calc(var(--inset-t) + 5.5em); font-size: 0.85em; } /* order strip ends at inset-t + 45 px */
-  .minimap, html.is-touch .minimap { right: auto; left: var(--inset-l); top: calc(var(--inset-t) + 100px); width: 96px; height: 96px; }
+   the status strip and trust chip (they end ≈ 58 px below inset-t), above the steering pad */
+@container app (max-height: 500px) {
+  .minimap, html.is-touch .minimap { right: auto; left: var(--inset-l); top: calc(var(--inset-t) + 66px); width: 96px; height: 96px; }
 }
 /* Safari with its bars (≈ 340 px): smaller map; the phone is a flat card and its mood meter spans it */
-@media (max-height: 360px) {
+@container app (max-height: 360px) {
   .minimap, html.is-touch .minimap { width: 84px; height: 84px; }
-  .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; }
 }
+@container app (max-height: 440px) { .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; } }

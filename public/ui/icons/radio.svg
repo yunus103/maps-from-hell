@@ -1,0 +1,15 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <title>Car radio</title>
+  <g id="radio" stroke="#504d4b" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M300 330L720 110" fill="none" stroke-width="48" />
+    <circle cx="730" cy="105" r="46" fill="#e8dcc2" stroke-width="34" />
+    <rect x="100" y="320" width="824" height="590" rx="130" fill="#d9702e" stroke-width="42" />
+    <path d="M150 740C230 840 360 868 512 868S800 840 874 740V780C874 836 830 872 774 872H250C194 872 150 836 150 780Z" fill="#c85f20" stroke="none" />
+    <circle cx="350" cy="615" r="175" fill="#e8dcc2" stroke-width="36" />
+    <circle cx="350" cy="615" r="78" fill="#c85f20" stroke-width="30" />
+    <rect x="590" y="430" width="250" height="120" rx="34" fill="#e8dcc2" stroke-width="32" />
+    <path d="M660 470V512M715 470V512M770 470V512" fill="none" stroke-width="22" />
+    <circle cx="650" cy="725" r="55" fill="#e8dcc2" stroke-width="30" />
+    <circle cx="790" cy="725" r="55" fill="#e8dcc2" stroke-width="30" />
+  </g>
+</svg>

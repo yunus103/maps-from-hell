@@ -4,7 +4,7 @@ import type {
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, multLabel, pic } from './hud';
-import { buildSettingsPanel } from './settingsPanel';
+import { pauseMenuExtras } from './pauseMenu';
 import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
@@ -105,7 +105,7 @@ export type ScreenExtras = {
   startDaily(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
   openGarage(tab: GarageTab): void;
-  pauseMap?: { mount(parent: HTMLElement, buttons: HTMLElement): void }; // absent without a road graph
+  pauseMap?: { mount(buttons: HTMLElement): void }; // absent without a road graph
   pickCity(id: CityId): void;
 };
 
@@ -443,24 +443,20 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // ---------- pause ----------
   function buildPause() {
     const sc = screen('scr-pause');
-    const row = el('div', 'pause-row', sc);
-    const p = el('div', 'panel', row);
-    pic(ICON + 'pause.svg', '⏸', 'panel-ico', p);
-    el('h2', 'scr-title', p, tx(S.paused));
+    const p = el('div', 'panel pause-panel', sc);
+    const head = el('div', 'pause-head', p);
+    pic(ICON + 'pause.svg', '⏸', 'panel-ico', head);
+    el('h2', 'scr-title', head, tx(S.paused));
+    langToggle(head);
     el('p', 'scr-sub', p, tx(S.paused_sub));
-    const btns = el('div', 'panel-btns', p);
+    const btns = el('div', 'panel-btns pause-btns', p);
     // An upright phone can't drive (main pauses it again at once): show the rotate card instead.
-    button(btns, S.resume, 'Enter', () => holdForRotate() || actions.resume(), 'btn-primary');
+    button(btns, S.resume, 'Enter', () => holdForRotate() || actions.resume(), 'btn-primary pause-wide');
     guideButton(btns);
-    button(btns, S.quit_title, 'Q', actions.quitToTitle, 'btn-secondary');
-    const tells = el('div', 'tells', p);
-    el('div', 'tells-title', tells, tx(S.tells_title));
-    const list = el('ul', 'tells-list', tells);
-    for (const t of [S.tell_hesitate, S.tell_suggest, S.tell_precise, S.tell_glitch]) el('li', '', list, tx(t));
-    langToggle(p);
-    el('p', 'controls', p, tx(S.controls));
-    extras.pauseMap?.mount(row, btns);
-    buildSettingsPanel(row);
+    extras.pauseMap?.mount(btns);
+    const foot = el('div', 'pause-foot', p);
+    pauseMenuExtras(btns, foot); // Settings, Feedback, the privacy link
+    button(btns, S.quit_title, 'Q', actions.quitToTitle, 'btn-secondary pause-wide');
   }
 
   // ---------- continue (one per shift, after towed / fired) ----------

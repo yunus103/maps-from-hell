@@ -1,13 +1,10 @@
-// Debug flags for the phone layout, never on without a URL flag.
-// ?safe  — a small readout of what the device reports: safe-area insets, window / visual viewport / screen sizes,
-//          pixel ratio, display mode and the game canvas's box. For checking the notch side on a real iPhone, in
-//          Safari and from the home screen. Re-measured on resize / rotation only.
-// ?notch — fakes an iPhone's safe areas on desktop (ui.css reads --safe-*), for layout work without the device.
-const params = new URLSearchParams(location.search);
+// ?safe — a small readout of what the device reports, for checking a real iPhone in Safari, landscape with the bars,
+// and from the home screen: the raw env() safe areas, window / visual viewport / screen sizes, pixel ratio, display
+// mode, the game canvas's box, and what the layout system (viewport.ts) made of it. Re-measured on resize / rotation
+// only. ?notch (fake insets on desktop) lives in viewport.ts.
+import { onViewportChange, viewport } from './viewport';
 
-if (params.has('notch')) document.documentElement.classList.add('notch-sim');
-
-if (params.has('safe')) {
+if (new URLSearchParams(location.search).has('safe')) {
   const box = document.createElement('pre');
   box.style.cssText =
     'position:fixed;z-index:1000;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:8px 10px;' +
@@ -26,20 +23,22 @@ if (params.has('safe')) {
     const vv = window.visualViewport;
     const canvas = document.querySelector('canvas.game-canvas');
     const c = canvas?.getBoundingClientRect();
-    const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+    const ui = document.getElementById('ui')?.getBoundingClientRect();
+    const v = viewport;
     box.textContent = [
-      `safe  t ${cs.paddingTop}  r ${cs.paddingRight}  b ${cs.paddingBottom}  l ${cs.paddingLeft}`,
+      `env   t ${cs.paddingTop}  r ${cs.paddingRight}  b ${cs.paddingBottom}  l ${cs.paddingLeft}`,
       `inner ${innerWidth}×${innerHeight}   dpr ${devicePixelRatio}`,
       `vv    ${vv ? `${r(vv.width)}×${r(vv.height)} @${r(vv.offsetLeft)},${r(vv.offsetTop)} ×${r(vv.scale)}` : '—'}`,
-      `screen ${screen.width}×${screen.height}  ${screen.orientation?.type ?? (matchMedia('(orientation: portrait)').matches ? 'portrait' : 'landscape')}`,
+      `screen ${screen.width}×${screen.height}  ${screen.orientation?.type ?? (v.portrait ? 'portrait' : 'landscape')}`,
       `html  ${document.documentElement.clientWidth}×${document.documentElement.clientHeight}`,
       `canvas ${c ? `${r(c.left)},${r(c.top)} ${r(c.width)}×${r(c.height)}` : '—'}  buf ${canvas instanceof HTMLCanvasElement ? `${canvas.width}×${canvas.height}` : '—'}`,
-      `mode  ${standalone ? 'home screen' : 'browser'}${document.fullscreenElement ? ' fullscreen' : ''}`,
+      `app   ${v.x},${v.y} ${v.w}×${v.h}  safe ${v.safe.t}/${v.safe.r}/${v.safe.b}/${v.safe.l}${v.keyboard ? `  kb ${v.keyboard}` : ''}`,
+      `#ui   ${ui ? `${r(ui.left)},${r(ui.top)} ${r(ui.width)}×${r(ui.height)}` : '—'}  font ${getComputedStyle(document.getElementById('ui') ?? document.body).fontSize}`,
+      `mode  ${v.standalone ? 'home screen' : 'browser'}${v.fullscreen ? ' fullscreen' : ''}  ${v.portrait ? 'portrait' : 'landscape'}`,
     ].join('\n');
   };
-  // The canvas appears and the browser bars settle after load: measure again a moment later.
-  for (const ev of ['resize', 'orientationchange', 'fullscreenchange', 'load'] as const) addEventListener(ev, () => setTimeout(measure, 120));
-  window.visualViewport?.addEventListener('resize', () => setTimeout(measure, 120));
+  onViewportChange(() => setTimeout(measure, 0));
+  addEventListener('load', () => setTimeout(measure, 120));
   setTimeout(measure, 0);
   setTimeout(measure, 1500);
 }

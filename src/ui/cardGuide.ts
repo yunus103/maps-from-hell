@@ -1,7 +1,7 @@
 import './cards.css';
 import { tx } from '../game/lang';
 import { collectionCount, cardRankDef, isCardUnlocked, isFound } from '../game/progression';
-import { BUILDS, SYNERGIES } from '../game/synergies';
+import { activeSynergies, BUILDS, SYNERGIES } from '../game/synergies';
 import { UPDATES, cardById } from '../game/updates';
 import type { CardTag, L10n, UpdateDef, UpdateId } from '../game/types';
 import { el } from './hud';
@@ -95,6 +95,7 @@ export function openCardGuide(root: HTMLElement): void {
 const cardName = (id: UpdateId): string => tx(cardById(id).name);
 
 function buildCards(body: HTMLElement): void {
+  el('p', 'cg-about', body, tx(S.guide_about_cards));
   const section = (title: L10n, list: UpdateDef[]) => {
     el('h3', 'cg-sec', body, tx(title));
     const grid = el('div', 'cg-grid', body);
@@ -119,6 +120,7 @@ function buildCards(body: HTMLElement): void {
 }
 
 function buildSynergies(body: HTMLElement): void {
+  el('p', 'cg-about', body, tx(S.guide_about_syn));
   const { found, total } = collectionCount('synergy');
   el('div', 'cg-collection', body, tx(S.guide_collection, { found, total }));
   const list = el('div', 'cg-list', body);
@@ -135,16 +137,41 @@ function buildSynergies(body: HTMLElement): void {
   }
 }
 
+// A build has no effect of its own: what it does is its cards' effects plus the synergies the three complete, all
+// read from the card and synergy data. Locked cards and undiscovered hidden synergies stay masked as elsewhere.
 function buildBuilds(body: HTMLElement): void {
+  el('p', 'cg-about', body, tx(S.guide_about_builds));
   const list = el('div', 'cg-list', body);
   for (const b of BUILDS) {
-    const r = el('div', 'cg-syn', list);
+    const r = el('div', 'cg-syn cg-build', list);
     el('div', 'cg-card-name', r, tx(b.name));
     const pair = el('div', 'cg-pair', r);
     b.cards.forEach((id, i) => {
       if (i > 0) el('span', 'cg-plus', pair, '+');
       el('span', 'cg-slot', pair, cardName(id));
     });
-    el('div', 'cg-quote', r, `“${tx(b.comment)}”`);
+    const effects = el('ul', 'cg-effects', r);
+    for (const id of b.cards) {
+      const li = el('li', '', effects);
+      el('b', '', li, cardName(id));
+      const u = cardById(id);
+      el('span', '', li, isCardUnlocked(id) ? tx(u.desc) : tx(S.guide_build_locked, { rank: tx(cardRankDef(id).name) }));
+    }
+    const syns = activeSynergies(b.cards);
+    if (syns.length > 0) {
+      el('div', 'cg-build-sec', r, tx(S.guide_build_syn));
+      const sl = el('ul', 'cg-effects', r);
+      for (const syn of syns) {
+        const li = el('li', '', sl);
+        if (syn.hidden && !isFound('synergy', syn.id)) {
+          el('b', '', li, '???');
+          el('span', '', li, tx(S.guide_hidden_syn));
+        } else {
+          el('b', '', li, tx(syn.name));
+          el('span', '', li, tx(syn.desc));
+        }
+      }
+    }
+    el('div', 'cg-quote', r, `YOLDAŞ: “${tx(b.comment)}”`);
   }
 }

@@ -36,11 +36,11 @@
 .pcard-name {
   align-self: flex-start; max-width: 100%;
   padding: 0.1em 0.45em; border-radius: 0.45em; background: var(--teal); color: var(--cream);
-  font-weight: 900; font-size: 0.95em; line-height: 1.2; text-shadow: 0 0.08em 0 var(--teal-lo);
+  font-weight: 900; font-size: max(11px, 0.95em); line-height: 1.2; text-shadow: 0 0.08em 0 var(--teal-lo);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pcard-tag {
-  font-size: max(9px, 0.72em); line-height: 1.15; opacity: 0.75; font-style: italic;
+  font-size: max(11px, 0.72em); line-height: 1.15; opacity: 0.75; font-style: italic;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 
@@ -54,7 +54,7 @@
   background: linear-gradient(90deg, var(--red), var(--gold) 45%, var(--teal));
   background-size: 12em 100%; transition: width 0.25s;
 }
-.pcard-tip { font-weight: 900; font-size: max(10px, 1.05em); min-width: 2.6em; text-align: right; opacity: 0.6; }
+.pcard-tip { font-weight: 900; font-size: max(11px, 1.05em); min-width: 2.6em; text-align: right; opacity: 0.6; }
 .pcard-tip.up { color: var(--green); opacity: 1; }
 .pcard-tip.down { color: var(--red); opacity: 1; }
 
@@ -78,7 +78,7 @@
 .pcard-wait {
   display: flex; align-items: center; gap: 0.4em; padding: 0.3em 0.65em;
   background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.8em; box-shadow: var(--drop);
-  font-size: 0.85em; font-weight: 800;
+  font-size: max(11px, 0.85em); font-weight: 800;
 }
 .pcard-wait-ico { font-size: 1.3em; line-height: 1; }
 
@@ -92,20 +92,20 @@
 /* ---- phone landscape (root 10 px): the phone is 94.5 px wide at right inset-r, top inset-t + 52 px. The card sits
    8 px to its left (right = inset-r + 102.5 px, written in each element's own em), top-aligned, below the order
    strip (ends 57 px down) and above the pedal cluster. ---- */
-@media (max-height: 500px) {
-  .pcard { width: 10em; padding: 0.4em 0.45em 0.45em; font-size: 0.9em; right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
+@container app (max-height: 500px) {
+  .pcard { width: 10em; padding: 0.4em 0.45em 0.45em; font-size: max(11px, 0.9em); right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
   .pcard-face-box { width: 2.6em; height: 2.6em; }
   .pcard-face.fb { font-size: 1.6em; }
   .pcard-name { font-size: 11px; }
-  .pcard-tag { font-size: 10px; }
+  .pcard-tag { font-size: 11px; }
   .pcard-row { margin-top: 0.3em; }
   .pcard-bubble { height: 2.5em; margin-top: 0.45em; }
   .pcard-want { width: 2em; height: 2em; }
   .pcard-want-fb { font-size: 1.7em; }
-  .pcard-wait { font-size: 0.9em; right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
+  .pcard-wait { font-size: max(11px, 0.9em); right: calc(var(--inset-r) + 11.4em); top: calc(var(--inset-t) + 52px); }
 }
-/* short landscape: the phone becomes a 126 px flat card */
-@media (max-height: 360px) {
+/* short landscape: the phone becomes a flat card (ui.css) */
+@container app (max-height: 440px) {
   .pcard { right: calc(var(--inset-r) + 14.9em); }
   .pcard-wait { right: calc(var(--inset-r) + 14.9em); }
 }

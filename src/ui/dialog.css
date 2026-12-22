@@ -1,0 +1,65 @@
+/* ============== dialogs over a screen (dialog.ts; the shell is the card guide's, cards.css .cg-*) ============== */
+
+/* touch: the sound / fullscreen corner buttons sit above the screens layer; the shell keeps clear of them
+   (above them when upright, left of them sideways). Applies to the card guide too. */
+html.is-touch.vp-portrait .cg { padding-top: calc(var(--inset-t) + max(44px, 2.6em) + 0.6em); }
+html.is-touch.vp-landscape .cg { padding-right: calc(var(--inset-r) + 2 * max(44px, 2.6em) + 1.4em); }
+/* an on-screen keyboard: the shell fits the part above it (the body scrolls to the focused field) */
+html.vp-kb .dlg { padding-top: calc(var(--vp-kb-top) + 0.4em); padding-bottom: calc(var(--vp-kb) + 0.4em); }
+html.is-touch .cg-tab, html.is-touch .cg-close { min-height: 44px; }
+/* tabs get their own row under the title and Close, equal widths; a phone held sideways has room for one row */
+.dlg .cg-tabs { order: 3; flex: 1 1 100%; }
+.dlg .cg-tab { flex: 1; justify-content: center; }
+/* settings: a fixed top, so the tab row doesn't jump under the finger when a tab's content is taller or shorter
+   (placed where a 44em shell would be centred; the content grows down from there) */
+.dlg-settings .dlg-shell {
+  --set-top: max(0px, (100cqh - var(--inset-t) - var(--inset-b) - 44em) / 2);
+  align-self: start; margin-top: var(--set-top); max-height: calc(100% - var(--set-top));
+}
+/* the pause menu stays under its dialogs, not around them */
+.scr-pause:has(.dlg) .pause-panel { visibility: hidden; }
+/* the card guide held upright: full height, its tabs on their own row */
+@container app (orientation: portrait) {
+  .cg:not(.dlg) > .cg-shell:not(.dlg-shell) { height: 100%; } /* :not() outranks cards.css's 52em cap */
+  .cg .cg-tabs { order: 3; flex: 1 1 100%; }
+  .cg .cg-tab { flex: 1; justify-content: center; }
+}
+@container app (max-height: 500px) {
+  .dlg .cg-tabs { order: 0; flex: 1 1 auto; }
+}
+
+/* ---- feedback form ---- */
+.dlg-feedback .dlg-shell { width: min(34em, 100%); }
+.fb-form { display: flex; flex-direction: column; gap: 0.7em; }
+.fb-intro { margin: 0; font-size: max(12px, 1em); line-height: 1.35; }
+.fb-field { display: flex; flex-direction: column; gap: 0.3em; }
+.fb-label { font-weight: 900; }
+/* 16 px at least: iOS zooms the page into any smaller field it focuses */
+.fb-text, .fb-contact {
+  box-sizing: border-box; width: 100%; padding: 0.5em 0.7em; pointer-events: auto;
+  font: 700 max(16px, 1em) var(--font); color: var(--ink); background: var(--paper);
+  border: var(--line); border-radius: 0.6em; user-select: text; -webkit-user-select: text;
+}
+.fb-text { height: 7em; min-height: 4em; resize: vertical; line-height: 1.35; }
+.fb-text:focus-visible, .fb-contact:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.1em; }
+.fb-count { align-self: flex-end; font-size: max(12px, 0.8em); opacity: 0.7; }
+.fb-note { font-size: max(12px, 0.8em); opacity: 0.75; }
+.fb-status { margin: 0; font-size: max(12px, 1em); font-weight: 800; }
+.fb-status:empty { display: none; }
+.fb-status.bad { color: #ffb29b; }
+.fb-send { align-self: flex-end; min-width: 10em; justify-content: center; }
+.fb-send:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
+.sending .fb-send { cursor: progress; }
+html.is-touch .fb-send, html.is-touch .fb-done { min-height: 44px; }
+.fb-thanks { display: flex; flex-direction: column; align-items: center; gap: 0.6em; padding: 1.5em 0 1em; text-align: center; }
+.fb-thanks-title { font-size: 1.8em; font-weight: 900; color: var(--gold); }
+.fb-thanks-body { margin: 0; }
+/* phone landscape: the message on the left, contact and the send button on the right, so nothing needs scrolling */
+@container app (max-height: 500px) {
+  .dlg-feedback .dlg-shell { width: min(50em, 100%); }
+  .fb-form { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 0.5em 1em; }
+  .fb-intro { grid-column: 1 / -1; }
+  .fb-field-text { grid-row: 2 / span 3; }
+  .fb-text { height: 6.5em; }
+  .fb-form > :not(.fb-intro, .fb-field-text) { grid-column: 2; }
+}
