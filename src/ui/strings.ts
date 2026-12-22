@@ -6,10 +6,7 @@ export const S = {
   start_shift: { en: 'Start shift', tr: 'Mesaiye başla' },
   free_drive: { en: 'Free drive', tr: 'Serbest sürüş' },
   best_payout: { en: 'Best payout', tr: 'En iyi kazanç' },
-  controls: {
-    en: 'W/↑ gas · S/↓ brake · A/D steer · Space handbrake · H horn · R reset · B/N radio · M mute · Esc pause',
-    tr: 'W/↑ gaz · S/↓ fren · A/D direksiyon · Boşluk el freni · H korna · R sıfırla · B/N radyo · M sessiz · Esc duraklat',
-  },
+  more: { en: 'More', tr: 'Diğer' },
   hint_drive: {
     en: 'W/↑ gas · A/D steer · Space handbrake · R reset',
     tr: 'W/↑ gaz · A/D direksiyon · Boşluk el freni · R sıfırla',

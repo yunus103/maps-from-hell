@@ -1,0 +1,17 @@
+/* The title's "More" dialog (moreMenu.ts); the shell is dialog.css / cards.css .cg-*. */
+.dlg-more .dlg-shell { width: min(34em, 100%); }
+.dlg-more .cg-head { justify-content: space-between; }
+.dlg-more .dlg-body { display: flex; flex-direction: column; gap: 1em; padding: 0 0 0.4em; } /* room for the last row's shadow */
+.dlg-more .lang .kbd-ghost { min-width: 1.8em; border: 0.12em solid rgba(232, 220, 194, 0.5); }
+.more-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em; }
+.more-btns .btn { min-width: 0; width: 100%; }
+.more-btns .btn:last-child { grid-column: 1 / -1; }
+.more-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em 1.2em; }
+.dlg-more .best-chips { flex-wrap: wrap; justify-content: flex-start; }
+/* narrow enough to stay centred without meeting a tablet's corner buttons */
+@container app (min-height: 501px) {
+  html.is-touch.vp-landscape .dlg-more { padding-right: calc(var(--inset-r) + 1cqw); }
+}
+@container app (max-height: 500px) {
+  .dlg-more .dlg-body { gap: 0.7em; }
+}

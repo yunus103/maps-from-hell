@@ -492,9 +492,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 /* the L shortcut: a faint hint, not a third language button */
 .lang .kbd-ghost { min-width: 0; padding: 0 0.2em; border: none; opacity: 0.6; }
 
-.controls { margin: 0; color: var(--cream); opacity: 0.75; font-size: max(12px, 0.95em); text-align: center; }
-.scr-home .controls { text-align: left; } /* under the left-aligned menu column */
-
 .scr-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1em; width: min(70em, 100%);
   color: var(--cream);
@@ -522,19 +519,23 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
     linear-gradient(0deg, rgba(38, 34, 31, 0.6), transparent 40%);
 }
 .title-col { display: flex; flex-direction: column; align-items: flex-start; gap: 1.3em; max-width: 36em; }
-.title-logo { width: min(34em, 42cqw); animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both; }
+.title-logo { width: min(30em, 42cqw, 30cqh * 16 / 9); animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both; }
 .logo-img { width: 100%; height: auto; }
 .logo-tr .logo-img { border: var(--line); border-radius: 1.4em; box-shadow: 0 0.35em 0 var(--ink); }
 .logo-fb { margin: 0; font-size: 4em; font-weight: 900; color: var(--orange); text-shadow: 0 0.06em 0 var(--ink); line-height: 1; }
 @keyframes logo-in { from { opacity: 0; transform: translateY(-0.6em) rotate(-3deg) scale(0.9); } }
-.title-btns { display: flex; flex-direction: column; gap: 0.7em; }
-.title-btns .btn { min-width: 17em; }
+/* start, daily and More span the column; free drive and the garage share a row */
+.title-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7em; width: min(30em, 100%); }
+.title-btns .btn { min-width: 0; width: 100%; }
+.title-btns :is(.btn-primary, .btn-daily, .btn-more) { grid-column: 1 / -1; }
+.title-btns .btn:not(.btn-primary) { padding-inline: 1em 0.8em; gap: 0.5em; }
 /* long Turkish labels (the daily button carries day, payout and stars) wrap inside the button, never out of it */
 .btn-label { min-width: 0; overflow-wrap: anywhere; text-align: left; }
-.title-row { display: flex; align-items: center; gap: 1.2em; flex-wrap: wrap; }
+.title-status { display: flex; align-items: center; gap: 0.6em 0.7em; flex-wrap: wrap; }
+.title-status .rank-line { font-size: max(11px, 0.93em); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
 .best-chip {
   display: flex; align-items: center; gap: 0.45em;
-  padding: 0.3em 0.8em 0.3em 0.4em; background: var(--cream);
+  padding: 0.3em 0.8em 0.3em 0.4em; color: var(--ink); background: var(--cream);
   border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
 }
 .best-label { font-size: max(11px, 0.85em); opacity: 0.7; }
@@ -560,7 +561,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 
 /* hired contract (after the FTUE delivery) */
 .contract {
-  position: relative; width: 22em; padding: 1.4em 1.5em 1.8em;
+  position: relative; width: 22em; padding: 1.4em 1.5em 4em; /* the stamp lands below the text, not on it */
   background: var(--paper); border: var(--line); border-radius: 0.6em; box-shadow: 0.4em 0.5em 0 var(--ink);
   transform: rotate(2deg); animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both;
 }
@@ -935,7 +936,7 @@ html:not(.can-install) .fs-row { display: none; }
 @container app (max-height: 500px) { .install-panel { font-size: max(11px, 0.9em); gap: 0.45em; padding: 0.8em 1em 0.9em; } }
 
 /* touch: keyboard hints are noise, buttons get finger-sized */
-html.is-touch #ui .kbd, html.is-touch #ui .controls, html.is-touch .hud-hint { display: none; }
+html.is-touch #ui .kbd, html.is-touch .hud-hint { display: none; }
 html.is-touch .btn { min-height: 44px; }
 html.is-touch .lang-btn { min-width: 44px; min-height: 44px; }
 html.is-touch .btn:hover { transform: none; box-shadow: var(--drop); }
@@ -1012,15 +1013,17 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .head-meta span { padding: 0.2em 0.5em; }
 
   .screen.scr-home { padding: calc(var(--inset-t) + 0.4em) max(var(--inset-r) + 0.6em, 4cqw) calc(var(--inset-b) + 0.4em) max(var(--inset-l) + 0.6em, 4cqw); }
-  .title-col { gap: 0.7em; }
+  .title-col { gap: 0.7em; width: 50em; max-width: 100%; }
   .title-logo { width: auto; height: 38cqh; }
   .title-side { display: flex; }
   .mascot-img { width: 9em; height: 9em; }
   .bubble { font-size: 1.05em; }
-  .contract { width: 16em; padding: 1em 1.1em 1.4em; font-size: max(11px, 0.85em); }
+  .contract { width: 16em; padding: 1em 1.1em 3.4em; font-size: max(11px, 0.85em); }
   .logo-img { width: auto; height: 100%; }
-  .title-btns { flex-direction: row; flex-wrap: wrap; }
-  .title-btns .btn { min-width: 12em; }
+  /* two rows: start + daily, then free drive, garage, More */
+  .title-btns { grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; }
+  .title-btns .btn { grid-column: span 2; }
+  .title-btns :is(.btn-primary, .btn-daily) { grid-column: span 3; }
   .btn-big { font-size: 1.25em; }
 
   .tickets { gap: 0.8em; }
@@ -1050,7 +1053,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .panel > * { grid-column: 1; }
   .panel .panel-ico { display: none; }
   .panel .scr-title { font-size: 1.9em; }
-  .panel .lang, .panel .controls { grid-column: 2; }
+  .panel .lang { grid-column: 2; }
 
   .screen.scr-end { flex-direction: row; justify-content: center; align-items: center; }
   .slip { width: min(40em, 100%, 100cqw - 18em); padding: 1em 1.2em; font-size: max(11px, 0.85em); flex: 0 1 auto; }
@@ -1186,7 +1189,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 .title-col, .title-side { min-width: 0; }
 /* the hired contract is the FTUE payoff: it stays on narrower screens where the mascot goes */
 @container app (max-width: 1100px) {
-  .title-side.side-hired { display: flex; flex: 0 1 auto; }
+  .title-side.side-hired { display: flex; flex: none; }
   .side-hired .contract { width: min(18em, 34cqw); font-size: max(11px, 0.9em); }
 }
 /* phone landscape (393–412 px tall): logo, buttons and the contract must share one short screen */
@@ -1194,10 +1197,12 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .screen.scr-home { gap: 1.2em; padding-left: calc(var(--inset-l) + 0.6em); padding-right: calc(var(--inset-r) + 0.6em); }
   .title-side:not(.side-hired) { display: none; }
   .title-logo { height: 30cqh; }
-  .title-btns .btn { min-width: 0; }
-  .scr-home .controls { display: none; }
-  .side-hired .contract { width: 13em; font-size: max(11px, 0.75em); padding: 0.8em 0.9em 1.2em; }
+  .side-hired .contract { width: 13em; font-size: max(11px, 0.75em); padding: 0.8em 0.9em 2.9em; }
+  .side-hired .contract-ico { display: none; }
+  .side-hired .contract-title { margin-top: 0; font-size: 1.45em; }
+  .side-hired .stamp { font-size: 1.25em; right: 0.3em; }
 }
+@container app (max-height: 340px) { .title-logo { height: 22cqh; } } /* a phone browser with its bars showing */
 @container app (max-height: 500px) {
   .result-stamp { font-size: 1.1em; right: -0.6em; }
   .slam-text { font-size: 2.6em; }
@@ -1233,7 +1238,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
 .btn-daily { border-color: var(--gold); }
-.daily-hint { margin: -0.3em 0 0; color: var(--cream); opacity: 0.85; font-size: max(12px, 0.85em); }
+.daily-hint { display: block; opacity: 0.75; font-size: max(11px, 0.72em); font-weight: 700; }
 
 /* title key art: the painted street fills the screen; a left-side ink wash keeps the logo and buttons readable.
    The art already has YOLDAŞ as the sun, so the mascot stays hidden; the hired contract still shows. */
@@ -1273,12 +1278,13 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .title-logo { width: min(26em, 100%, 22cqh * 16 / 9); height: auto; } /* short upright screens: the menu first */
   .logo-img { width: 100%; height: auto; }
   .title-btns { width: 100%; }
-  .title-btns .btn { width: 100%; min-width: 0; }
-  .title-row { justify-content: center; }
+  .title-status { justify-content: center; }
   .best-chips { flex-wrap: wrap; justify-content: center; }
-  .rank-line, .daily-hint, .scr-home .controls { text-align: center; }
+  .rank-line { text-align: center; }
   .title-side.side-hired { display: flex; flex: none; max-width: 100%; margin-bottom: auto; }
-  .side-hired .contract { width: min(22em, 100%); font-size: 1em; }
+  .side-hired .contract { width: min(22em, 100%); padding-block: 1em 3.4em; font-size: 1em; }
+  .side-hired .contract-title { margin-top: 0; }
+  .side-hired .contract-ico { display: none; }
 
   .scr-head { padding-right: 0; }
   .end-btns { width: min(28em, 100%); }

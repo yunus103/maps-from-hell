@@ -20,7 +20,8 @@ import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { buildRankPanel } from './rankPanel';
-import { createTitleFullscreenButtons } from './fullscreen';
+import type { Dialog } from './dialog';
+import { openMoreMenu } from './moreMenu';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { jobById } from '../game/missions/vehicleJobs';
@@ -120,6 +121,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   let hired = false;
   let locked = false; // one action per built screen, so a double click/keypress can't pick twice
   let builtAt = 0;
+  let openMore: () => Dialog;
   let newKey = ''; // pick-screen choices whose NEW badges are showing
   let newIds = new Set<string>();
   const cityPicker = createCityPicker({ button, act, pick: extras.pickCity, back: actions.quitToTitle });
@@ -175,39 +177,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
     const btns = el('div', 'title-btns', col);
     button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
+    dailyButton(btns);
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
-    guideButton(btns);
-    button(btns, S.replay_intro, '', extras.replayIntro, 'btn-secondary');
-    dailyButton(btns);
-    const row = el('div', 'title-row', col);
-    langToggle(row);
-    createTitleFullscreenButtons(row);
-    const best = readRecord('mfh.best');
-    const bestDrift = readRecord('mfh.bestDrift');
-    const bests = el('div', 'best-chips', row); // the two records wrap together, never one by one
-    const wc = el('div', 'best-chip', bests);
-    pic(ICON + 'coin.svg', '🪙', 'chip-ico', wc);
-    el('span', 'best-label', wc, tx(GS.wallet));
-    el('span', 'best-val num', wc, money(walletBalance()));
-    if (best > 0) {
-      const b = el('div', 'best-chip', bests);
-      pic(ICON + 'cash.svg', '💵', 'chip-ico', b);
-      el('span', 'best-label', b, tx(S.best_payout));
-      el('span', 'best-val num', b, money(best));
-    }
-    if (bestDrift > 0) {
-      const b = el('div', 'best-chip best-drift', bests);
-      pic(ICON + 'drift.svg', '💨', 'chip-ico', b);
-      el('span', 'best-label', b, tx(S.best_drift));
-      el('span', 'best-val num', b, pts(bestDrift));
-    }
+    const more = button(btns, S.more, '', () => undefined, 'btn-secondary btn-more');
+    openMore = () => openMoreMenu({ host: sc, root, opener: more, replayIntro: () => act(extras.replayIntro), toggleLang, langToggle, records });
+    more.onclick = openMore; // an overlay like the garage: not routed through act()
+    const status = el('div', 'title-status', col);
+    recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
     const cr = career();
-    el('p', 'rank-line', col, tx(cr.next ? GS.rank : GS.rank_max, {
+    el('p', 'rank-line', status, tx(cr.next ? GS.rank : GS.rank_max, {
       rank: tx(cr.rank.name), points: cr.points, next: cr.next?.points ?? 0,
     }));
     if (hired) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(FTUE_PAY) }));
-    el('p', 'controls', col, tx(S.controls));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
     if (hired) {
@@ -221,6 +203,21 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('div', 'bubble', m, tx(S.app_tagline));
       pic('ui/yoldas/idle.gif', '📍', 'mascot-img', m);
     }
+  }
+
+  function recordChip(parent: HTMLElement, icon: string, fallback: string, label: L10n, value: string, cls = '') {
+    const c = el('div', `best-chip ${cls}`, parent);
+    pic(ICON + icon, fallback, 'chip-ico', c);
+    el('span', 'best-label', c, tx(label));
+    el('span', 'best-val num', c, value);
+  }
+
+  function records(parent: HTMLElement) {
+    const chips = el('div', 'best-chips', parent);
+    const best = readRecord('mfh.best');
+    const bestDrift = readRecord('mfh.bestDrift');
+    if (best > 0) recordChip(chips, 'cash.svg', '💵', S.best_payout, money(best));
+    if (bestDrift > 0) recordChip(chips, 'drift.svg', '💨', S.best_drift, pts(bestDrift), 'best-drift');
   }
 
   // Not routed through act(): the garage is an overlay, the screen underneath stays.
@@ -243,11 +240,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     let label = tx(S.daily_btn, { n: d.day });
     if (d.played && d.summary) {
       const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
-      label = `${label} · ${total} · ★ ${d.summary.rating.toFixed(1)}`;
+      label = `${label} · ${total} · ★\u00a0${d.summary.rating.toFixed(1)}`;
     } else if (d.played) label = `${label} · ${tx(S.daily_tomorrow)}`;
     const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
     if (d.played && !d.summary) b.disabled = true;
-    el('p', 'daily-hint', parent, tx(S.daily_hint));
+    b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, tx(S.daily_hint)));
   }
 
   // ---------- order board ----------
@@ -597,6 +594,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // relang: the same screen rebuilt for a language switch. It keeps its input grace clock and skips the entry
   // animations, so the click that follows the switch lands on a still layout.
   function build(s: ShiftState, relang: boolean) {
+    const moreOpen = relang && !!layer.querySelector('.dlg-more'); // its own language switch rebuilds the title under it
     layer.textContent = '';
     locked = false;
     if (!relang) builtAt = performance.now();
@@ -605,6 +603,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     switch (s.phase) {
       case 'title':
         buildTitle();
+        if (moreOpen) openMore().body.querySelector<HTMLElement>('.lang-btn[aria-pressed="true"]')?.focus();
         break;
       case 'city':
         cityPicker.build(layer, relang);
