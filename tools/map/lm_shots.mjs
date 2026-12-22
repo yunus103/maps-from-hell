@@ -1,0 +1,143 @@
+// Fixed-camera screenshots of the running game (headless Chrome over CDP, no dependency):
+//   node tools/map/lm_shots.mjs <shots.json> <outDir> [--only id,id] [--suffix _after] [--map DIR] [--atlas FILE]
+//        [--query "dev&tier=high&q=0"] [--size 1600x900] [--port 5174] [--stats FILE]
+// shots.json: [{ id, car: [x, z], heading?, cam?: [x, y, z], look?: [x, y, z], fov?, cutscene?: anchorId, wait? }], game coordinates
+// (Blender (x, y, z) = game (x, z, -y)). Without cam the game's own chase camera frames the car: heading is radians
+// (0 = +Z) or [x, z] of a point the car faces. With cam the free camera is put there; the car stands at `car` (tiles
+// stream around it). --map serves /map/besiktas/* from another folder (a try-out patch), --atlas the same for
+// lm_atlas.webp. One run at a time: a second one waits for the first.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+const argv = process.argv.slice(2);
+const opt = (name, def) => {
+  const i = argv.indexOf(`--${name}`);
+  return i < 0 ? def : argv.splice(i, 2)[1];
+};
+const only = opt('only', '')?.split(',').filter(Boolean);
+const suffix = opt('suffix', '');
+const mapDir = opt('map', null);
+const atlas = opt('atlas', null);
+const query = opt('query', 'dev&tier=high&q=0&noclip');
+const [W, H] = opt('size', '1600x900').split('x').map(Number);
+const port = opt('port', '5174');
+const statsFile = opt('stats', null);
+const [specFile, outDir] = argv;
+const shots = JSON.parse(readFileSync(specFile, 'utf8')).filter((s) => !only.length || only.includes(s.id));
+mkdirSync(outDir, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const mutex = createServer();
+for (;;) {
+  const ok = await new Promise((r) => {
+    mutex.once('error', () => r(false));
+    mutex.listen(9555, '127.0.0.1', () => r(true));
+  });
+  if (ok) break;
+  mutex.removeAllListeners();
+  await sleep(2000);
+}
+
+const profile = mkdtempSync(join(tmpdir(), 'lmshots-'));
+const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', [
+  '--headless=new', '--remote-debugging-port=9333', `--user-data-dir=${profile}`, `--window-size=${W},${H}`, '--no-first-run',
+  '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--force-device-scale-factor=1', 'about:blank',
+], { stdio: 'ignore' });
+let ws;
+const errors = [];
+try {
+  let target;
+  for (let i = 0; i < 60 && !target; i++) {
+    await sleep(250);
+    target = await fetch('http://127.0.0.1:9333/json').then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null);
+  }
+  ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((r) => (ws.onopen = r));
+  let id = 0;
+  const pending = new Map();
+  const send = (method, params = {}) => new Promise((res, rej) => {
+    pending.set(++id, { res, rej });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.id) {
+      const p = pending.get(d.id);
+      pending.delete(d.id);
+      if (d.error) p.rej(new Error(d.error.message));
+      else p.res(d.result);
+    } else if (d.method === 'Runtime.exceptionThrown') {
+      errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
+    } else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') {
+      errors.push(d.params.args.map((a) => a.value ?? a.description).join(' '));
+    } else if (d.method === 'Fetch.requestPaused') {
+      const path = decodeURIComponent(new URL(d.params.request.url).pathname);
+      const file = path.endsWith('/map/lm_atlas.webp') ? atlas : mapDir && join(resolve(mapDir), path.split('/map/besiktas/')[1] ?? '?');
+      if (file && existsSync(file)) {
+        send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, body: readFileSync(file).toString('base64') });
+      } else send('Fetch.continueRequest', { requestId: d.params.requestId });
+    }
+  };
+  const js = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value;
+  };
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
+  if (mapDir || atlas) await send('Fetch.enable', { patterns: [{ urlPattern: '*/map/besiktas/*' }, { urlPattern: '*/map/lm_atlas.webp' }] });
+  await send('Page.navigate', { url: `http://localhost:${port}/?${query}` });
+  for (let i = 0; ; i++) {
+    await sleep(500);
+    if (await js('!!(window.__mfh && window.__s6 && window.__mfh.car)').catch(() => false)) break;
+    if (i > 240) throw new Error('the game did not start');
+  }
+  await sleep(4000);
+  // Only the 3D canvas: the HUD, dev panel and menus go.
+  await js(`(() => { const s = document.createElement('style'); s.id = 'lmshots';
+    s.textContent = 'body *:not(canvas):not(:has(canvas)) { visibility: hidden !important }'; document.head.append(s);
+    window.__free = false;
+    window.__setFree = (v) => { if (v !== window.__free) { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC' })); window.__free = v; } }; })()`);
+  const stats = [];
+  let last = '';
+  for (const s of shots) {
+    const near = String(s.car) === last; // same place as the shot before: nothing left to stream
+    last = String(s.car);
+    const h = Array.isArray(s.heading) ? Math.atan2(s.heading[0] - s.car[0], s.heading[1] - s.car[1]) : s.heading;
+    const at = await js(`(() => { const m = window.__mfh, c = ${JSON.stringify(s.car)};
+      __setFree(false); window.__s6.teleport(c[0], c[1]);
+      ${h == null ? '' : `m.car.place(c[0], c[1], ${h}); m.car.syncVisual(1);`}
+      const p = m.car.model.group.position; return [p.x, p.y, p.z]; })()`);
+    await sleep(s.wait ?? (near ? 900 : 2200));
+    if (s.cutscene) {
+      await js(`window.__s6.cutscene('spot', ${JSON.stringify(s.cutscene)})`);
+      await sleep(s.wait ?? 3500);
+    }
+    if (s.cam) {
+      await js(`(() => { const m = window.__mfh; __setFree(true); m.camera.position.set(${s.cam}); m.controls.target.set(${s.look});
+        if (window.__fov === undefined) window.__fov = m.camera.fov;
+        m.camera.fov = ${s.fov ?? 50}; m.camera.updateProjectionMatrix(); m.controls.update(); })()`);
+      await sleep(900);
+    }
+    const info = await js(`(() => { const r = window.__mfh.renderer.info.render; return { calls: r.calls, tris: r.triangles }; })()`);
+    const { data } = await send('Page.captureScreenshot', { format: 'jpeg', quality: 88 });
+    writeFileSync(join(outDir, `${s.id}${suffix}.jpg`), Buffer.from(data, 'base64'));
+    stats.push({ id: s.id, ...info, at: at.map((v) => +v.toFixed(1)) });
+    console.log(s.id, JSON.stringify(info), 'car', at.map((v) => v.toFixed(1)).join(' '));
+    if (s.cam) await js('(() => { const m = window.__mfh; m.camera.fov = window.__fov; m.camera.updateProjectionMatrix(); __setFree(false); })()');
+    if (s.cutscene) await js(`dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter' }))`);
+  }
+  if (statsFile) writeFileSync(statsFile, JSON.stringify(stats, null, 1));
+  console.log(errors.length ? `CONSOLE ERRORS ${errors.length}:\n${[...new Set(errors)].slice(0, 12).join('\n')}` : 'no console errors');
+} finally {
+  ws?.close();
+  chrome.kill();
+  await sleep(500);
+  try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a file */ }
+  mutex.close();
+}
+process.exit(0);
