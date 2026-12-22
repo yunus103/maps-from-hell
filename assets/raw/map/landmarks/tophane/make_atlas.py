@@ -1,9 +1,9 @@
 # Draws the tophane group's landmark atlas slot (lm_lib.SLOTS["tophane"] = [8]): 512 x 512 RGBA, painted (no photo
-# pixels). Seamless building tiles that the vertex colour tints (ashlar courses, lead sheets with standing seams,
+# pixels; Ottoman panels only take the outline of their strokes from the photos in refs/, see strokes()). Seamless building tiles that the vertex colour tints (ashlar courses, lead sheets with standing seams,
 # plaza setts, brick-and-stone banding), window cut-outs (Nusretiye's red-brown sashes, Kılıç Ali Paşa's stucco
 # honeycomb and iron grilles), the pierced guilloche balustrade of Nusretiye's arches, the Tophane Çeşmesi
-# inscription bands (two rows of green cartouches, read right to left), its fruit-bowl arcade and reliefs, the eave
-# soffit, the clock dial, flag, tuğra, name plaques, kitabe, railing and lattice.
+# inscription band (two rows of green cartouches), its fruit-bowl arcade and reliefs, the eave
+# soffit, the clock dial, bedding flowers, flue bricks, flag, tuğra, name plaques, the two kitabes, railing and lattice.
 #   python assets/raw/map/landmarks/tophane/make_atlas.py
 # Writes atlas/slot8.png and atlas/rects.json (pixel rects (x, y, w, h) inside the slot, y from the slot top, which
 # build_tophane.py maps to UVs). Everything is drawn at 4x and packed with a bled margin.
@@ -11,7 +11,6 @@ import json
 import math
 import os
 import random
-import unicodedata
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -38,67 +37,24 @@ def font(name, size):
     return ImageFont.truetype(FONT_DIR + name, size)
 
 
-# ---------------------------------------------------------------- minimal Arabic shaping (presentation forms)
-RIGHT_ONLY = set("اأإآدذرزوةؤ")
-NON_JOIN = set("ء ")
-NAMES = {"ا": "ALEF", "أ": "ALEF WITH HAMZA ABOVE", "إ": "ALEF WITH HAMZA BELOW", "آ": "ALEF WITH MADDA ABOVE",
-         "ب": "BEH", "ت": "TEH", "ث": "THEH", "ج": "JEEM", "ح": "HAH", "خ": "KHAH", "د": "DAL", "ذ": "THAL",
-         "ر": "REH", "ز": "ZAIN", "س": "SEEN", "ش": "SHEEN", "ص": "SAD", "ض": "DAD", "ط": "TAH", "ظ": "ZAH",
-         "ع": "AIN", "غ": "GHAIN", "ف": "FEH", "ق": "QAF", "ك": "KAF", "ل": "LAM", "م": "MEEM", "ن": "NOON",
-         "ه": "HEH", "و": "WAW", "ي": "YEH", "ى": "ALEF MAKSURA", "ة": "TEH MARBUTA", "ء": "HAMZA",
-         "ؤ": "WAW WITH HAMZA ABOVE"}
+# ---------------------------------------------------------------- inscriptions
+# No inscription is typed from imagination: Ottoman panels take the stroke shapes of the panel in the reference photo.
+def strokes(photo, box, w, h, lo, hi, dark=False):
+    """Mask (0-1, h x w) of the gilded (or, dark, the inked) strokes inside box (x0, y0, x1, y1) of a refs/ photo. The
+    photos are not in the repository, so every mask is kept in atlas/traces/ and read from there without them."""
+    trace = os.path.join(OUT, "traces", "%s_%d_%d.png" % (photo.replace("/", "_")[:-4], box[0], box[1]))
+    src = os.path.join(HERE, "refs", photo)
+    if os.path.exists(src):
+        a = np.asarray(Image.open(src).convert("RGB").crop(box).resize((w, h), Image.LANCZOS)).astype(float)
+        m = np.clip(((a.max(2) if dark else a[..., 0]) - lo) / (hi - lo), 0, 1)
+        os.makedirs(os.path.dirname(trace), exist_ok=True)
+        Image.fromarray(((1 - m if dark else m) * 255).astype("uint8")).save(trace, optimize=True)
+    return np.asarray(Image.open(trace)).astype(float) / 255
 
 
-def form(ch, f):
-    try:
-        return unicodedata.lookup(f"ARABIC LETTER {NAMES[ch]} {f} FORM")
-    except KeyError:
-        return unicodedata.lookup(f"ARABIC LETTER {NAMES[ch]} ISOLATED FORM") if f != "ISOLATED" else ch
-
-
-def shape(text):
-    """Logical-order Arabic -> visual-order presentation forms (enough for short naskh inscriptions)."""
-    text = text.replace("لا", "\ufefb")
-    out = []
-    chars = list(text)
-    for i, c in enumerate(chars):
-        if c == " ":
-            out.append(" ")
-            continue
-        prev = chars[i - 1] if i > 0 else " "
-        nxt = chars[i + 1] if i + 1 < len(chars) else " "
-        joins_prev = prev not in NON_JOIN and prev not in RIGHT_ONLY and prev != "\ufefb" and prev in NAMES
-        if c == "\ufefb":
-            out.append("\ufefc" if joins_prev else "\ufefb")
-            continue
-        joins_next = c not in RIGHT_ONLY and c not in NON_JOIN and (nxt in NAMES or nxt == "\ufefb")
-        if joins_prev and joins_next:
-            out.append(form(c, "MEDIAL"))
-        elif joins_prev:
-            out.append(form(c, "FINAL"))
-        elif joins_next:
-            out.append(form(c, "INITIAL"))
-        else:
-            out.append(form(c, "ISOLATED"))
-    return "".join(out[::-1])
-
-
-def calligraphy(d, box, text, col, size, shadow=None):
-    x0, y0, x1, y1 = box
-    t = shape(text)
-    f = font("timesbd.ttf", size)
-    bb = d.textbbox((0, 0), t, font=f)
-    w, h = bb[2] - bb[0], bb[3] - bb[1]
-    k = min(1.0, (x1 - x0) / max(1, w))
-    if k < 1.0:
-        f = font("timesbd.ttf", max(8, int(size * k)))
-        bb = d.textbbox((0, 0), t, font=f)
-        w, h = bb[2] - bb[0], bb[3] - bb[1]
-    x = (x0 + x1 - w) / 2 - bb[0]
-    y = (y0 + y1 - h) / 2 - bb[1]
-    if shadow:
-        d.text((x + 1, y + 1), t, font=f, fill=shadow)
-    d.text((x, y), t, font=f, fill=col)
+def ink_on(im, xy, mask, col):
+    """Paint col through a stroke mask."""
+    im.paste(Image.new("RGBA", mask.shape[::-1], tuple(col) + (255,)), xy, Image.fromarray((mask * 255).astype("uint8")))
 
 
 def soft(im, r=0.6):
@@ -122,12 +78,12 @@ def down(im, w, h):
 
 
 def pack():
-    """Skyline packing; the best of 400 seeded shuffles of "wide bands, then tall images first" wins. Every image gets a
+    """Skyline packing; the best of 4000 seeded shuffles of "wide bands, then tall images first" wins. Every image gets a
     PAD px bled margin so mip-maps never pull in a neighbour."""
     size = lambda e: (e[1].size[0] + 2 * PAD, e[1].size[1] + 2 * PAD)
     r = random.Random(1)
     best = None
-    for k in range(400):
+    for k in range(4000):
         order = sorted(ITEMS, key=lambda e: (e[1].size[0] < 300, -e[1].size[1] * (1 + (r.random() - 0.5) * 0.9 * (k > 0)), e[0]))
         top = np.zeros(S, dtype=int)    # used height per column
         spots = []
@@ -530,25 +486,21 @@ def lattice():
 
 # ---------------------------------------------------------------- fountain
 def band_inscription():
-    """Two rows of green cartouches with gold naskh; every row reads right to left ("ve ce'alnâ mine'l-mâ'" first)."""
+    """Two rows of six green cartouches; the gilded verses keep the strokes of photo tophane_cesmesi/02."""
     w, h = 500, 58
-    W, H = w * 2, h * 2
+    W, H = w * K, h * K
     im = rgba(np.clip(np.array([238, 230, 212], float)[None, None, :] * (0.95 + 0.07 * noise(H, W, 60, 9, False))[:, :, None], 0, 255))
     d = ImageDraw.Draw(im)
-    rows = (["وجعلنا من الماء", "كل شيء حي", "ماشاءالله", "سلطان محمود خان"],
-            ["بسم الله", "الرحمن الرحيم", "وجعلنا من الماء", "كل شيء حي"])
-    n, gap = 4, 10
-    cw = (W - gap * (n + 1)) / n
-    for j, row in enumerate(rows):
-        y0 = 7 + j * (H - 8) / 2
-        y1 = y0 + (H - 8) / 2 - 7
-        for i, t in enumerate(row):
-            x1 = W - gap - i * (cw + gap)          # first text at the right end
-            x0 = x1 - cw
-            lobe_cartouche(d, x0, y0, x1, y1, GREEN, GOLD)
-            calligraphy(d, (x0 + 34, y0 + 4, x1 - 34, y1 - 4), t, GOLD, 40, shadow=GREEN_D)
-    d.line((0, 2, W, 2), fill=(196, 184, 162), width=3)
-    d.line((0, H - 3, W, H - 3), fill=(196, 184, 162), width=3)
+    n, gap = 6, 14
+    cw, ch = (W - gap * (n + 1)) // n, (H - 16) // 2 - 12
+    for j, (py0, py1) in enumerate(((480, 545), (548, 614))):
+        for i, px0 in enumerate((171, 438, 708, 977, 1241, 1506)):
+            x0, y0 = gap + i * (cw + gap), 14 + j * ((H - 16) // 2)
+            lobe_cartouche(d, x0, y0, x0 + cw, y0 + ch, GREEN, GOLD)
+            m = strokes("tophane_cesmesi/02_face_niches.jpg", (px0 + 24, py0 + 7, px0 + 208, py1 - 7), cw - 72, ch - 22, 72, 132)
+            ink_on(im, (x0 + 36, y0 + 11), m, GOLD)
+    d.line((0, 4, W, 4), fill=(196, 184, 162), width=6)
+    d.line((0, H - 6, W, H - 6), fill=(196, 184, 162), width=6)
     put("ces_inscription", down(im, w, h))
 
 
@@ -630,68 +582,114 @@ def relief(kind):
 
 
 def soffit():
-    """One coffer of the painted eave: red ribs, green moulding, cream field with a green lattice and a boss."""
-    n = 80
-    N = n * K
-    im = Image.new("RGBA", (N, N), (236, 218, 182, 255))
-    d = ImageDraw.Draw(im)
-    green, red = (30, 96, 84), (172, 66, 46)
-    for i in range(1, 9):
-        p = 9 * K + i * (N - 18 * K) / 9
-        d.line((p, 9 * K, p, N - 9 * K), fill=green, width=int(1.3 * K))
-        d.line((9 * K, p, N - 9 * K, p), fill=green, width=int(1.3 * K))
-    d.rectangle((0, 0, N - 1, N - 1), outline=red, width=int(5 * K))
-    d.rectangle((5 * K, 5 * K, N - 5 * K, N - 5 * K), outline=(214, 176, 92), width=int(1.4 * K))
-    d.rectangle((6.6 * K, 6.6 * K, N - 6.6 * K, N - 6.6 * K), outline=green, width=int(2.6 * K))
-    c = N / 2
-    d.ellipse((c - 17 * K, c - 17 * K, c + 17 * K, c + 17 * K), fill=(236, 218, 182))
-    for k in range(16):
-        a = k * math.tau / 16
-        x, y = c + math.cos(a) * 11 * K, c + math.sin(a) * 11 * K
-        d.ellipse((x - 4.2 * K, y - 4.2 * K, x + 4.2 * K, y + 4.2 * K), fill=green)
-    d.ellipse((c - 9 * K, c - 9 * K, c + 9 * K, c + 9 * K), fill=(22, 74, 66))
-    d.ellipse((c - 4.6 * K, c - 4.6 * K, c + 4.6 * K, c + 4.6 * K), fill=GOLD)
-    put("soffit", down(im, n, n))
+    """Coffers of the painted eave (photo 05): cream field, teal line and lattice, brick-red ribs; every other one with
+    a carved teal rosette on an oval cream field."""
+    cream, teal, red = (246, 234, 212), (44, 104, 96), (184, 88, 66)
+    for name, n in (("soffit", 76), ("soffit_lat", 44)):
+        N, u = n * K, n * K / 80
+        im = Image.new("RGBA", (N, N), cream + (255,))
+        d = ImageDraw.Draw(im)
+        frame = lambda o, w, c: d.rectangle((o * u, o * u, N - 1 - o * u, N - 1 - o * u), outline=c, width=max(1, round(w * u)))
+        frame(0, 4.2, red)
+        frame(4.2, 1.5, teal)
+        frame(8.6, 1.6, teal)
+        if name == "soffit_lat":
+            for i in range(1, 9):
+                q = 9.4 * u + i * (N - 18.8 * u) / 9
+                d.line((q, 9.4 * u, q, N - 9.4 * u), fill=teal, width=round(1.7 * u))
+                d.line((9.4 * u, q, N - 9.4 * u, q), fill=teal, width=round(1.7 * u))
+        else:
+            c = N / 2
+            for sx in (-1, 1):                    # leaves in the corners of the field
+                for sy in (-1, 1):
+                    x, y = c + sx * 24 * u, c + sy * 24 * u
+                    d.ellipse((x - 4 * u, y - 4 * u, x + 4 * u, y + 4 * u), fill=teal)
+                    d.ellipse((x - 2 * u + sx * 3 * u, y - 2 * u + sy * 3 * u, x + 2 * u + sx * 3 * u, y + 2 * u + sy * 3 * u), fill=teal)
+            for r, m, w, col in ((17.5, 22, 3.0, (36, 90, 83)), (12.5, 18, 2.7, (58, 122, 112)), (7.5, 12, 2.4, (40, 96, 88))):
+                for k in range(m):
+                    t = math.tau * k / m
+                    x, y = c + math.cos(t) * r * u, c + math.sin(t) * r * u
+                    d.ellipse((x - w * u, y - w * u, x + w * u, y + w * u), fill=col)
+                d.ellipse((c - r * u, c - r * u, c + r * u, c + r * u), fill=tuple(int(v * 0.86) for v in col))
+            d.ellipse((c - 4 * u, c - 4 * u, c + 4 * u, c + 4 * u), fill=(78, 144, 132))
+        put(name, down(im, n, n))
 
 
 # ---------------------------------------------------------------- clock dial
 def clock():
-    """White enamel dial, black Eastern Arabic numerals (as on the tower), heavy black hands at ten past ten."""
+    """The dial of photo tophane_saat/02: white enamel in a black ring, black wedges for the hours between thin radial
+    dividers, a black inner ring with a line of script and the red crossed anchors of the navy, black hands."""
     w = 120
     W = w * K
     im = Image.new("RGBA", (W, W), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     c = W / 2
-    ink = (18, 18, 22, 255)
-    R = W / 2 - 1
-    d.ellipse((c - R, c - R, c + R, c + R), fill=ink)
-    r = R - 4.5 * K
-    d.ellipse((c - r, c - r, c + r, c + r), fill=(214, 176, 92, 255))
-    r -= 1.6 * K
-    d.ellipse((c - r, c - r, c + r, c + r), fill=(253, 251, 244, 255))
-    for k in range(60):
-        a = math.radians(k * 6)
-        l = 4.2 if k % 5 == 0 else 2.2
-        d.line((c + math.cos(a) * (r - 1.2 * K), c + math.sin(a) * (r - 1.2 * K), c + math.cos(a) * (r - (1.2 + l) * K),
-                c + math.sin(a) * (r - (1.2 + l) * K)), fill=ink, width=int((1.7 if k % 5 == 0 else 0.7) * K))
-    f = font("arialbd.ttf", 17 * K)
+    ink, white, red = (18, 18, 22, 255), (250, 249, 244, 255), (196, 38, 34, 255)
+    disc = lambda r, col: d.ellipse((c - r * K, c - r * K, c + r * K, c + r * K), fill=col)
+    pol = lambda deg, r: (c + math.sin(math.radians(deg)) * r * K, c - math.cos(math.radians(deg)) * r * K)
+    disc(59.7, ink)
+    disc(54.5, white)
     for k in range(12):
-        t = "".join(chr(0x660 + int(q)) for q in str(k or 12))
-        a = math.radians(k * 30 - 90)
-        x, y = c + math.cos(a) * 36.5 * K, c + math.sin(a) * 36.5 * K
-        bb = d.textbbox((0, 0), t, font=f)
-        d.text((x - (bb[0] + bb[2]) / 2, y - (bb[1] + bb[3]) / 2), t, font=f, fill=ink, stroke_width=K // 3, stroke_fill=ink)
+        d.line((*pol(k * 30 + 15, 29), *pol(k * 30 + 15, 55)), fill=ink, width=round(1.1 * K))
+        a = k * 30
+        d.polygon([pol(a - 7.5, 52), pol(a, 53), pol(a + 7.5, 52), pol(a + 2.0, 40), pol(a, 33), pol(a - 2.0, 40)], fill=ink)
+    disc(30.5, ink)
+    disc(27.6, white)
+    m = strokes("tophane_saat/02_clock_face_close.jpg", (915, 639, 985, 668), 20 * K, 9 * K, 70, 125, dark=True)
+    m[:, m.mean(0) > 0.8] = 0                     # the hand that crosses the line in the photo
+    ink_on(im, (round(c - 10 * K), round(c - 21 * K)), m, ink[:3])
+    for s in (-1, 1):                             # crossed anchors
+        q = lambda x, y: (c + (x * 0.7071 * s - y * 0.7071 * s) * K, c + 14 * K + (x * 0.7071 + y * 0.7071) * K)
+        d.line((*q(0, -9), *q(0, 8)), fill=red, width=round(2.0 * K))
+        d.line((*q(-3.4, -5.6), *q(3.4, -5.6)), fill=red, width=round(1.7 * K))
+        d.line([q(5.2 * math.cos(t), 3.2 + 5.2 * math.sin(t)) for t in [math.pi * i / 10 for i in range(11)]], fill=red, width=round(1.9 * K))
+        x, y = q(0, -9.6)
+        d.ellipse((x - 1.9 * K, y - 1.9 * K, x + 1.9 * K, y + 1.9 * K), outline=red, width=round(1.1 * K))
 
     def hand(deg, ln, wd):
         a = math.radians(deg - 90)
         u, n = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
         q = lambda s, t: (c + u[0] * s * K + n[0] * t * K, c + u[1] * s * K + n[1] * t * K)
-        d.polygon([q(-7, -wd * 0.5), q(ln * 0.62, -wd), q(ln, 0), q(ln * 0.62, wd), q(-7, wd * 0.5)], fill=ink)
-    hand(305, 27, 3.0)
-    hand(60, 41, 2.1)
-    d.ellipse((c - 4.2 * K, c - 4.2 * K, c + 4.2 * K, c + 4.2 * K), fill=ink)
-    d.ellipse((c - 1.6 * K, c - 1.6 * K, c + 1.6 * K, c + 1.6 * K), fill=(214, 176, 92, 255))
+        d.polygon([q(-7, -wd * 0.6), q(ln * 0.62, -wd * 0.6), q(ln * 0.74, -wd * 1.5), q(ln, 0), q(ln * 0.74, wd * 1.5), q(ln * 0.62, wd * 0.6), q(-7, wd * 0.6)], fill=ink)
+    hand(305, 30, 2.9)
+    hand(60, 46, 2.2)
+    disc(4.2, ink)
     put("clock", down(im, w, w))
+
+
+# ---------------------------------------------------------------- small tiles: bedding flowers, flue bricks
+def flowers():
+    """Dense bedding tulips, red and white, over dark foliage."""
+    for name, n, cols, seed in (("bloom_red", 40, ((226, 38, 40), (200, 22, 34), (240, 74, 60)), 5), ("bloom_white", 28, ((252, 250, 244), (236, 232, 224), (250, 240, 214)), 9)):
+        N = n * K
+        r = random.Random(seed)
+        im = Image.new("RGBA", (N, N), (46, 84, 40, 255))
+        d = ImageDraw.Draw(im)
+        for k in range(int(n * n / 7)):
+            x, y, col = r.uniform(0, N), r.uniform(0, N), r.choice(cols)
+            q = r.uniform(1.5, 2.5) * K
+            for dx in (-N, 0, N):
+                for dy in (-N, 0, N):
+                    d.ellipse((x + dx - q, y + dy - q * 0.85, x + dx + q, y + dy + q), fill=tuple(int(v * 0.62) for v in col))
+                    d.ellipse((x + dx - q, y + dy - q, x + dx + q, y + dy + q * 0.62), fill=col)
+        put(name, down(im, n, n), True)
+
+
+def brick():
+    """Old pale Ottoman flue brick."""
+    w, h = 40, 32
+    W, H = w * K, h * K
+    r = random.Random(3)
+    im = Image.new("RGBA", (W, H), (196, 178, 154, 255))
+    d = ImageDraw.Draw(im)
+    for j in range(5):
+        y0, y1 = j * H / 5 + 0.55 * K, (j + 1) * H / 5 - 0.55 * K
+        for i in range(-1, 4):
+            x0 = (i + 0.5 * (j % 2)) * W / 3 + 0.6 * K
+            r.seed(j * 7 + i % 3)
+            v = r.uniform(0.86, 1.08)
+            d.rectangle((x0, y0, x0 + W / 3 - 1.2 * K, y1), fill=tuple(int(q * v) for q in (176, 112, 84)))
+    put("brick", down(im, w, h), True)
 
 
 # ---------------------------------------------------------------- iron railing panel (tiles horizontally)
@@ -755,22 +753,17 @@ def flag():
 
 
 def tugra():
-    w = 92
+    """Gilded tuğra on a red disc in a gold wreath (strokes of photo tophane_saat/07)."""
+    w = 48 * K
     im = Image.new("RGBA", (w, w), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    c = w / 2
     d.ellipse((1, 1, w - 2, w - 2), fill=GOLD_D)
-    d.ellipse((5, 5, w - 6, w - 6), fill=(176, 36, 32))
-    # stylised tuğra: three tall shafts with banners, the big left loops and a sweeping base
-    g = GOLD
-    for k, x in enumerate((c - 2, c + 6, c + 14)):
-        d.line((x, c + 14, x + 2, c - 30), fill=g, width=3)
-        d.line((x + 2, c - 30, x + 8, c - 24), fill=g, width=2)
-    d.ellipse((c - 34, c - 6, c + 2, c + 22), outline=g, width=3)
-    d.ellipse((c - 26, c, c - 4, c + 18), outline=g, width=2)
-    d.line((c - 30, c + 24, c + 30, c + 16), fill=g, width=3)
-    d.arc((c - 10, c + 4, c + 34, c + 34), 200, 340, fill=g, width=2)
-    return soft(im, 0.3)
+    d.ellipse((9, 9, w - 10, w - 10), fill=GOLD)
+    d.ellipse((22, 22, w - 23, w - 23), fill=(150, 26, 30))
+    m = strokes("tophane_saat/07_front_full.jpg", (805, 2086, 847, 2128), w, w, 150, 215)
+    y, x = np.mgrid[0:w, 0:w] - (w - 1) / 2
+    ink_on(im, (0, 0), m * (np.hypot(x, y) < w / 2 - 24), GOLD)
+    return im
 
 
 # ---------------------------------------------------------------- G: plaques
@@ -792,46 +785,58 @@ def plaque_kap():
 
 
 def plaque_nus():
-    w, h = 240, 60
-    im = Image.new("RGBA", (w, h), GOLD_D + (255,))
-    im.alpha_composite(vgrad(w - 6, h - 6, (34, 104, 86), (20, 72, 60)), (3, 3))
+    """The glass name plate behind Nusretiye's gate (wording of photo nusretiye/06)."""
+    w, h = 220, 74
+    im = Image.new("RGBA", (w * K, h * K), (96, 112, 104, 255))
+    im.alpha_composite(vgrad((w - 4) * K, (h - 4) * K, (206, 216, 204), (180, 196, 184)), (2 * K, 2 * K))
     d = ImageDraw.Draw(im)
-    d.rectangle((6, 6, w - 7, h - 7), outline=GOLD, width=2)
-    txt = "NUSRETİYE CAMİİ"
-    sz = 30
-    while True:
-        f = font("timesbd.ttf", sz)
-        bb = d.textbbox((0, 0), txt, font=f)
-        if bb[2] - bb[0] <= w - 24 or sz <= 10:
-            break
-        sz -= 1
-    d.text(((w - (bb[2] - bb[0])) / 2 - bb[0], (h - (bb[3] - bb[1])) / 2 - bb[1]), txt, font=f, fill=GOLD)
-    return im
+    for txt, y, mx in (("NUSRETİYE CAMİİ", 23, 200), ("BANİSİ : SULTAN II. MAHMUD", 45, 168), ("İNŞASI : 1823 – 1826", 60, 112)):
+        sz = 40 * K
+        while True:
+            f = font("timesbd.ttf", sz)
+            bb = d.textbbox((0, 0), txt, font=f)
+            if bb[2] - bb[0] <= mx * K:
+                break
+            sz -= 1
+        base = d.textbbox((0, 0), "HA", font=f)          # centred on the capitals: dots and cedillas hang outside
+        d.text(((w * K - (bb[2] - bb[0])) / 2 - bb[0], y * K - (base[1] + base[3]) / 2), txt, font=f, fill=(26, 48, 52))
+    for x in (8, w - 8):
+        for y in (8, h - 8):
+            d.ellipse((x * K - 5, y * K - 5, x * K + 5, y * K + 5), fill=(80, 70, 56))
+    return down(im, w, h)
 
 
-def kitabe():
-    w, h = 240, 44
-    im = Image.new("RGBA", (w, h), GOLD_D + (255,))
-    im.alpha_composite(vgrad(w - 4, h - 4, (34, 100, 84), (22, 76, 62)), (2, 2))
+def kitabe_kap():
+    """Gate panel of Kılıç Ali Paşa: four gilded verse cartouches on green (strokes of photo kilic_ali_pasa/09)."""
+    w, h = 138, 54
+    im = vgrad(w * K, h * K, (30, 92, 72), (24, 80, 62))
+    ink_on(im, (0, 0), strokes("kilic_ali_pasa/09_gate_portal.jpg", (730, 844, 1270, 1052), w * K, h * K, 118, 170), GOLD)
+    return down(im, w, h)
+
+
+def kitabe_nus():
+    """Verse panel over Nusretiye's door: four by six gilded lines on black (strokes of photo nusretiye/06)."""
+    w, h = 126, 42
+    im = Image.new("RGBA", (w * K, h * K), (22, 20, 18, 255))
+    ink_on(im, (0, 0), strokes("nusretiye/06_gate_railings_portico.jpg", (858, 204, 1064, 272), w * K, h * K, 30, 88), GOLD)
     d = ImageDraw.Draw(im)
-    for i, t in enumerate(("محمد رسول الله", "لا اله الا الله")):   # right half reads first
-        calligraphy(d, (8 + i * (w - 8) / 2, 4, (i + 1) * (w - 8) / 2, h - 4), t, GOLD, 28, shadow=GREEN_D)
-    d.line((w / 2, 6, w / 2, h - 6), fill=GOLD, width=1)
-    return im
+    d.rectangle((0, 0, w * K - 1, h * K - 1), outline=GOLD_D, width=K)
+    return down(im, w, h)
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     for fn in (ashlar, lead, setts, banded, win_nus, win_kasr, win_kap, win_grille, fanlight, guilloche, garland, lattice,
-               band_inscription, band_arcade, soffit, clock, railing):
+               band_inscription, band_arcade, soffit, clock, railing, flowers, brick):
         fn()
     for k in ("tree", "vase", "scroll"):
         relief(k)
-    put("flag", down(flag(), 108, 72))
-    put("tugra", down(tugra(), 56, 56))
+    put("flag", down(flag(), 102, 68))
+    put("tugra", down(tugra(), 48, 48))
     put("plaque_kap", plaque_kap())
     put("plaque_nus", plaque_nus())
-    put("kitabe", kitabe())
+    put("kitabe_kap", kitabe_kap())
+    put("kitabe_nus", kitabe_nus())
     img, rects = pack()
     img.save(os.path.join(OUT, "slot8.png"))
     with open(os.path.join(OUT, "rects.json"), "w", encoding="utf-8") as f:

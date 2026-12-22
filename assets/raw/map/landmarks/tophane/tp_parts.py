@@ -252,12 +252,13 @@ def slab(g, ring, z0, z1, mat, top=None, shade=1.0):
 
 
 # ---------------------------------------------------------------- lathes and domes
-def lathe(g, cx, cy, prof, seg, sw, smooth=True, shade=1.0, sec=None, a0=0.0, span=TAU, shades=None):
+def lathe(g, cx, cy, prof, seg, sw, smooth=True, shade=1.0, sec=None, a0=0.0, span=TAU, shades=None, th=None):
     """Turned profile [(r, z), ...] bottom to top. sec(theta) scales the radius (lobes, squares). shade per ring via
-    shades[j]."""
+    shades[j]. th: uneven angles of a closed section."""
     full = abs(span - TAU) < 1e-6
+    seg = len(th) if th else seg
     n = seg if full else seg + 1
-    th = [a0 + span * i / seg for i in range(n)]
+    th = th or [a0 + span * i / seg for i in range(n)]
     k = [sec(t) if sec else 1.0 for t in th]
     rows = []
     for r, z in prof:
@@ -280,6 +281,9 @@ def lathe(g, cx, cy, prof, seg, sw, smooth=True, shade=1.0, sec=None, a0=0.0, sp
 def star(n, d):
     """Fluted section: n flutes of depth d (use 2 n segments)."""
     return lambda t: 1.0 - d * (round(t * 2 * n / TAU) % 2)
+
+
+SQ8 = [math.radians(90 * k + d) for k in range(4) for d in (-31, 31)]     # rounded square from eight corners
 
 
 def squircle(p=6.0):
@@ -437,6 +441,9 @@ def wall_open(g, F, a0, a1, z0, z1, o, ops, mat, depth=0.45, rev="trim", rev_sha
                       tuple(F.n), shade)
         else:
             rect(g, F, L, R, op.zs, z1, o, mat, shade, au)
+        if depth is None:                                                 # the far side of a thin arcade: no reveal of its own
+            cur = R
+            continue
         loop = [(R, op.z0)] + c + [(L, op.z0)]
         cx, cz = op.a, (op.z0 + op.top) / 2
         for (x0, h0), (x1, h1) in zip(loop, loop[1:]):
@@ -507,10 +514,11 @@ def window(g, F, a, w, z0, z1, o, name="win_nus", t=0.17, p=0.13, sw="trim", sil
         obox(g, F, a - w / 2 - t - 0.1, a + w / 2 + t + 0.1, z1 + t + 0.02, z1 + t + 0.02 + hood, o, o + p + 0.14, sw, shade=shade, skip=("back",))
 
 
-def column(g, x, y, z0, z1, r, sw, seg=6, shade=1.0):
-    """Column with a flared base and capital."""
+def column(g, x, y, z0, z1, r, sw, seg=5, shade=1.0, base=False):
+    """Column with a flared capital (and base)."""
     h = min(0.55, (z1 - z0) * 0.13)
-    lathe(g, x, y, [(r * 1.5, z0), (r, z0 + 0.24), (r * 0.9, z1 - h), (r * 1.7, z1)], seg, sw, True, shade)
+    foot = [(r * 1.5, z0), (r, z0 + 0.24)] if base else [(r * 1.08, z0)]
+    lathe(g, x, y, foot + [(r * 0.9, z1 - h), (r * 1.7, z1)], seg, sw, True, shade)
 
 
 # ---------------------------------------------------------------- gilding
@@ -519,7 +527,7 @@ def crescent(g, x, y, z, r, u):
     c = Vector((x, y, z))
     uu = Vector((u[0], u[1], 0.0)).normalized()
     n = uu.cross(UP)
-    T = [math.radians(a) for a in range(-225, 46, 30)]
+    T = [math.radians(a) for a in range(-225, 46, 45)]
     outer = [c + uu * math.cos(t) * r + UP * math.sin(t) * r for t in T]
     inner = [c + UP * 0.24 * r + uu * math.cos(t) * 0.74 * r + UP * math.sin(t) * 0.74 * r for t in T]
     d = n * 0.05
@@ -541,16 +549,25 @@ def alem(g, x, y, z, s=1.0, u=(1.0, 0.0), seg=8, bell=True):
 
 def finial(g, x, y, z, s=1.0, sw=GOLD, seg=5, double=False):
     """Gilded ball and tip, 1.0 s high; double = the two-ball kind of Nusretiye's drum."""
-    pr = ((0.10, 0.0), (0.25, 0.27), (0.06, 0.5), (0.14, 0.66), (0.0, 1.0)) if double else ((0.10, 0.0), (0.24, 0.32), (0.07, 0.62), (0.0, 1.0))
-    lathe(g, x, y, [(r * s, z + h * s) for r, h in pr], seg, sw, True)
+    pr = ((0.25, 0.2), (0.06, 0.5), (0.15, 0.68), (0.0, 1.05)) if double else ((0.10, 0.0), (0.24, 0.32), (0.07, 0.62), (0.0, 1.0))
+    lathe(g, x, y, [(r * s, z + h * s) for r, h in pr], 4 if double else seg, sw, True)
 
 
 # ---------------------------------------------------------------- trees and small dressing
-def poplar(g, x, y, h, r, seed=0):
+def leaves(g, pts, nrm, col, e=0, k=0.62):
+    """Triangle with the kit trees' foliage picture (M_kit u 0.75-1, v 0.375-0.5); k = how far it reaches from the
+    dense middle of the picture into its ragged rim."""
+    uv = [((0.876 + k * u, 0.443 + k * v)) for u, v in ((-0.115, -0.056), (0.115, -0.056), (0.0, 0.052))]
+    uv = [uv[(e + s) % 3] for s in range(3)]
+    if (Vector(pts[1]) - Vector(pts[0])).cross(Vector(pts[2]) - Vector(pts[0])).dot(Vector(nrm)) < 0:
+        pts, uv, col = pts[::-1], uv[::-1], col[::-1]
+    g._push([tuple(p) for p in pts], uv, col, 0, True)
+
+
+def poplar(g, x, y, h, r, seed=0, n=8, m=7, tone=(1.0, 1.0, 1.0)):
     """Tall Lombardy poplar (they flank Nusretiye in every photo): tapering column of upswept leaf clumps, each ring
     turned against the one below so the outline stays ragged."""
-    lathe(g, x, y, [(0.22, -0.3), (0.16, 2.2)], 5, "wood_mid", True, 0.8)
-    n, m = 8, 7
+    lathe(g, x, y, [(0.22, -0.3), (0.16, 2.2)], 4, "wood_mid", True, 0.8)
     rows = []
     for j in range(m + 1):
         t = j / m
@@ -567,40 +584,73 @@ def poplar(g, x, y, h, r, seed=0):
             tri = ((A[i], A[k], C[i]), (A[k], C[k], C[i])) if j % 2 == 0 else ((A[i], A[k], C[k]), (A[i], C[k], C[i]))
             for q, pts in enumerate(tri):
                 c = [sum(p[e] for p in pts) / 3 for e in range(3)]
-                v = 0.52 + 0.20 * j / m + (0.09 if q else -0.03) + 0.06 * math.sin(i * 1.9 + j * 3.1)
-                g.face(pts, "plant", (c[0] - x, c[1] - y, 0.25), None, (v * 0.86, v, v * 0.78), True)
+                v = 0.60 + 0.24 * j / m + (0.09 if q else -0.03) + 0.06 * math.sin(i * 1.9 + j * 3.1)
+                leaves(g, pts, (c[0] - x, c[1] - y, 0.25), [(v * 0.96 * tone[0], v * tone[1], v * 0.86 * tone[2], 1.0)] * 3, i + q)
     top = (x, y, h)
     for i in range(n):
         p, q = rows[-1][i], rows[-1][(i + 1) % n]
-        g.face([p, q, top], "plant", ((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y, 0.5), None, (0.68, 0.80, 0.62), True)
+        g.face([p, q, top], "plant_dark", ((p[0] + q[0]) / 2 - x, (p[1] + q[1]) / 2 - y, 0.5), None, tone, True)
 
 
 def cypress(g, x, y, h, seed=0):
-    """Graveyard cypress: a slim dark spindle."""
-    ph = seed * 2.3
-    sec = lambda t: 1.0 + 0.16 * math.sin(3 * t + ph)
-    lathe(g, x, y, [(0.12, -0.3), (0.12, 0.7)], 5, "wood_dark", True)
-    lathe(g, x, y, [(0.1, 0.4), (0.62, 1.3), (0.72, h * 0.34), (0.52, h * 0.66), (0.0, h)], 7, "plant_dark", True, sec=sec, shades=[0.42, 0.58, 0.68, 0.8])
+    """Graveyard cypress: the poplar's leaf column, slimmer and darker."""
+    poplar(g, x, y, h, 0.78, seed, 6, 4, (0.62, 0.70, 0.80))
+
+
+def plane_tree(g, x, y, h, r, seed=0):
+    """Old plane tree with a broad crown: flecked pale trunk forking into three limbs, seven overlapping leaf masses,
+    darker underneath."""
+    bark = (1.15, 1.05, 0.92)
+    lathe(g, x, y, [(0.055 * h, -0.4), (0.034 * h, 0.12 * h), (0.028 * h, 0.40 * h)], 6, "wood_light", True, bark)
+    top = Vector((x, y, 0.36 * h))
+    for k in range(3):
+        t = seed + TAU * k / 3
+        g.beam(tuple(top), (x + 0.5 * r * math.cos(t), y + 0.5 * r * math.sin(t), 0.62 * h), 0.024 * h, 0.024 * h, "wood_light")
+    phi = (1 + 5 ** 0.5) / 2
+    V = [Vector(v).normalized() for v in ((-1, phi, 0), (1, phi, 0), (-1, -phi, 0), (1, -phi, 0), (0, -1, phi), (0, 1, phi), (0, -1, -phi), (0, 1, -phi),
+                                          (phi, 0, -1), (phi, 0, 1), (-phi, 0, -1), (-phi, 0, 1))]
+    T = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6),
+         (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    masses = [(0.0, 0.0, 0.80, 0.52, 0.20)]
+    masses += [(0.56 * math.cos(seed + 1.05 * k), 0.56 * math.sin(seed + 1.05 * k), 0.60 + 0.09 * (k % 2), 0.46 + 0.05 * math.sin(2.1 * k + seed), 0.17) for k in range(6)]
+    for q, (mx, my, mz, mr, mh) in enumerate(masses):
+        c = Vector((x + mx * r, y + my * r, mz * h))
+        rot = seed * 1.7 + q * 1.3
+        cs, sn = math.cos(rot), math.sin(rot)
+        P = []
+        for i, v in enumerate(V):
+            k = 1.0 + 0.16 * math.sin(i * 2.4 + q * 1.9 + seed)
+            P.append(c + Vector(((v.x * cs - v.y * sn) * mr * r * k, (v.x * sn + v.y * cs) * mr * r * k, v.z * mh * h * k)))
+        for e, (i, j, k) in enumerate(T):
+            pts = [tuple(P[i]), tuple(P[j]), tuple(P[k])]
+            col = []
+            for p in pts:
+                lit = min(1.0, max(0.0, (p[2] - 0.42 * h) / (0.55 * h)))
+                w = 0.50 + 0.46 * lit + 0.05 * math.sin(e * 1.7 + q)
+                col.append((w * 0.96, w, w * 0.86, 1.0))
+            leaves(g, pts, sum((Vector(p) for p in pts), Vector()) / 3 - c, col, e, 0.85)
 
 
 def street_lamp(g, x, y, h=4.0, white=True):
     """The square's white cast-iron lamp: banded post, glass lantern with a crown."""
     c = "white" if white else "metal"
-    lathe(g, x, y, [(0.2, -0.2), (0.13, 0.4), (0.07, 1.1), (0.05, h - 0.12), (0.16, h)], 5, c, True, 0.92)
-    lathe(g, x, y, [(0.15, h), (0.23, h + 0.5)], 5, "lamp", False)
-    lathe(g, x, y, [(0.2, h + 0.49), (0.31, h + 0.5), (0.0, h + 0.95)], 5, c, False, 0.95)
+    lathe(g, x, y, [(0.2, -0.2), (0.08, 0.8), (0.05, h - 0.12), (0.16, h)], 4, c, True, 0.92)
+    lathe(g, x, y, [(0.15, h), (0.23, h + 0.5)], 4, "lamp", False)
+    lathe(g, x, y, [(0.2, h + 0.49), (0.31, h + 0.5), (0.0, h + 0.95)], 4, c, False, 0.95)
 
 
 def bench(g, x, y, rot):
     """Slatted bench on iron legs; its back towards local -y of rot."""
     u = (math.cos(rot), math.sin(rot))
     n = (-u[1], u[0])
-    rbox(g, (x, y), u, 0.9, 0.225, 0.40, 0.47, "wood_light", 1.0, True)
-    rbox(g, (x - n[0] * 0.27, y - n[1] * 0.27), u, 0.9, 0.025, 0.62, 0.9, "wood_light", 0.95, True)
-    for s in (-0.72, 0.72):
-        c = (x + u[0] * s, y + u[1] * s)
-        rbox(g, c, u, 0.035, 0.26, -0.1, 0.40, "metal")
-        rbox(g, (c[0] - n[0] * 0.25, c[1] - n[1] * 0.25), u, 0.035, 0.03, 0.4, 0.88, "metal")
+    rbox(g, (x, y), u, 0.9, 0.225, 0.38, 0.47, "wood_light", 1.0)
+    rbox(g, (x - n[0] * 0.27, y - n[1] * 0.27), u, 0.9, 0.025, 0.62, 0.9, "wood_light", 0.95)
+    q = lambda a, b, z: (x + u[0] * a + n[0] * b, y + u[1] * a + n[1] * b, z)
+    for s in (-0.72, 0.72):                         # cast-iron side plates
+        for d in (-1, 1):
+            for b0, b1, z0, z1 in ((-0.26, 0.22, -0.1, 0.40), (-0.30, -0.22, 0.40, 0.88)):
+                a = s + 0.035 * d
+                g.face([q(a, b0, z0), q(a, b1, z0), q(a, b1, z1), q(a, b0, z1)], "metal", (u[0] * d, u[1] * d, 0))
 
 
 def railing_run(g, p0, p1, z0, h, tile=1.7, shade=1.0, two_sided=True, name="railing"):
@@ -660,6 +710,14 @@ class Place:
 
     def wz(s, lx, ly):
         return gz(*s.w(lx, ly))
+
+
+def level(g, P, build, at):
+    """For builders merged with follow=True: `build` draws on one height, the ground's at `at`, instead of riding it."""
+    sub = B(g.foot, g.under, g.top, g.base, g.tints)
+    build(sub)
+    z = P.wz(*at)
+    g.merge(sub, lambda v: Vector((v.x, v.y, v.z + z - P.wz(v.x, v.y))))
 
 
 def put(world, local, P, follow=False):

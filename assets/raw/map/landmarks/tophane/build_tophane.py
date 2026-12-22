@@ -12,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "..", "..", "..", "..", "tools", "map")]
 
 import lm_lib
+import tp_cull
 import tp_kilicali as K
 import tp_nusretiye as N
 import tp_square as S
@@ -26,16 +27,23 @@ vis, col, far = lm_lib.new_scene()
 Pn, Ps, Pc = Place(NUS, NUS_YAW), Place(SAAT, NUS_YAW), Place(CES, CES_YAW)
 Pk = Place(KAP, KAP_YAW, at=(K.CX, K.CY))
 Ph = Place(KAP, KAP_YAW, at=(-18.0, -7.0))
-tris = {}
+tris, full, worlds = {}, {}, {}
+CULL = "cull" in sys.argv
 
 
 def emit(name, build, P, follow=False, coll=vis, **env):
     local = B(**env)
     build(local)
     world = G()
-    put(world, local, P, follow)
-    tris[name] = world.tris()
-    lm_lib.add_mesh(coll, name, lm_lib.to_mesh(world, name))
+    if P is None:                                  # built in world coordinates
+        world.merge(local, lambda v: v)
+    else:
+        put(world, local, P, follow)
+    full[name] = world.tris()
+    if coll is vis:
+        worlds[name] = world                       # leaves the faces no camera sees out below
+    else:
+        lm_lib.add_mesh(coll, name, lm_lib.to_mesh(world, name))
 
 
 def kap_body(g):
@@ -52,8 +60,39 @@ emit("lmx_kilic_ali_pasa_court", lambda g: K.court(g, Pk), Pk, True, foot=1.2, t
 emit("lmx_tophane_cesmesi", S.cesme, Pc, foot=1.1, under=(S.CZ,), top=8, tints=S.MARBLE_TINTS)
 emit("lmx_tophane_saat", S.saat, Ps, foot=1.2, under=(4.62, 8.2, 11.0), top=14, tint=(1.0, 0.95, 0.87))
 emit("lmx_tophane_meydan", lambda g: S.meydan(g, Pn), Pn, True, foot=0.0, top=4)
+emit("lmx_tophane_ground", S.finish_paving, None, foot=0.0)
 emit("far_nusretiye", N.far, Pn, coll=far, foot=2.0, top=20)
 emit("far_kilic_ali_pasa", K.far, Pk, coll=far, foot=2.0, top=20, tints=K.TINTS)
+
+
+def closed(x, y):
+    """Where no camera stands: inside the two precincts (more than 4 m from the wall: the chase camera swings over it)
+    and inside the solids."""
+    a, b = Pn.l(x, y)
+    if abs(a) < 23.0 and -17.0 < b < 18.6:
+        return True
+    a, b = Pk.l(x, y)
+    if -27.0 < a < 24.0 and -11.0 < b < 3.4:
+        return True
+    a, b = Pc.l(x, y)
+    if max(abs(a), abs(b)) < 4.4:
+        return True
+    a, b = Ps.l(x, y)
+    return max(abs(a), abs(b)) < 2.8
+
+
+# shot, chase and anchor cameras (game x, y, z), the aerial one with a little room around it
+CAMS = [(-641.93, 6.25, 546.83), (-718, 4, 590), (-768, 6, 606), (-742, 3.5, 584), (-833.41, 6.49, 629.94), (-794.92, 6.11, 550.64), (-764.93, 2.47, 675.49)]
+CAMS += [(-740 + a, 48 + b, 510 + c) for a, b, c in ((0, 0, 0), (-12, 0, 0), (12, 0, 0), (0, 9, -6), (0, -8, 6))]
+if CULL:
+    tp_cull.compute(worlds, [NUS, SAAT, CES, KAP], closed, [(x, -z, y) for x, y, z in CAMS])
+hid = tp_cull.load()
+if hid["digest"] != tp_cull.digest(worlds):
+    print("CULL cull.json was made for another state of the model: run with `-- cull` before shipping")
+for name, world in worlds.items():
+    tp_cull.drop(world, name, set(hid["keys"].get(name, ())))
+    tris[name] = world.tris()
+    lm_lib.add_mesh(vis, name, lm_lib.to_mesh(world, name))
 
 
 def collision(name, *parts):
@@ -102,6 +141,12 @@ patch = {
         {"poly": poly(Pn, [(-90.4, 2.4), (-27.0, 2.4), (-27.0, 28.6), (-90.4, 28.6)]), "kinds": LOOSE},
         {"poly": poly(Pn, [(-54.0, -9.0), (-27.0, -9.0), (-27.0, 2.4), (-54.0, 2.4)]), "kinds": LOOSE},
         {"poly": poly(Pn, [(-92.6, 11.0), (-90.0, 11.0), (-90.0, 23.0), (-92.6, 23.0)]), "kinds": LOOSE},
+        # in front of the two mosque gates and the name plate
+        {"poly": poly(Pn, [(-3.0, 25.2), (8.6, 25.2), (8.6, 27.6), (-3.0, 27.6)]), "kinds": ["K_tree", "K_pot", "K_scooter"]},
+        {"poly": poly(Pk, [(-17.5, 8.4), (-11.0, 8.4), (-11.0, 11.4), (-17.5, 11.4)]), "kinds": ["K_lamp_street", "K_scooter"]},
+        {"poly": around(-773.3, -604.6, 0.8), "kinds": ["K_scooter"]},
+        # trees whose pits cut through the walls and hedges of the new lawns, one against Nusretiye's fence
+        *({"poly": around(x, -z, 0.8), "kinds": ["K_tree"]} for x, z in ((-745.6, 624.9), (-742.4, 634.4), (-737.7, 616.5), (-732.6, 634.1), (-720.6, 625.3), (-651.2, 614.1))),
         # the washing line that hung from one of those houses
         {"poly": poly(Pk, [(-31.0, 5.5), (-25.5, 5.5), (-25.5, 10.5), (-31.0, 10.5)]), "kinds": ["K_laundry"]},
         # and the two cables strung to them: the other end would hang in the air
@@ -109,10 +154,12 @@ patch = {
         {"poly": around(-803.0, -668.56, 1.0), "kinds": ["K_wire_span"]},
     ],
     # the generic courtyard wall of the Kılıç Ali Paşa block (the precinct wall stands on its line)
-    "face_clear": [{"object": "city_courtyards", "vertical": True, "poly": poly(Pk, [(-32.6, -15.0), (22.0, -11.2), (27.5, -8.8), (31.8, 8.4), (-32.6, 8.4)])}],
+    # and the flower bed that lay along its Tophane side (its faces only: the court's floor has none centred in the strip)
+    "face_clear": [{"object": "city_courtyards", "vertical": True, "poly": poly(Pk, [(-32.6, -15.0), (22.0, -11.2), (27.5, -8.8), (31.8, 8.4), (-32.6, 8.4)])},
+                   {"object": "city_courtyards", "vertical": False, "poly": poly(Pk, [(25.0, -7.4), (26.4, -7.4), (30.8, 7.7), (25.0, 7.7)])}],
     "far_clear": OLD,
     "spots": {"nusretiye": list(NUS), "kilic_ali_pasa": list(KAP), "tophane_cesmesi": list(CES), "tophane_saat": list(SAAT)},
 }
-print("TRIS", json.dumps(tris), "LM_VIS total", sum(v for k, v in tris.items() if not k.startswith("far_")), "LM_VIS", lm_lib.stats(vis), "LM_FAR",
+print("TRIS", json.dumps(tris), "uncut", json.dumps(full), "LM_VIS", lm_lib.stats(vis), "LM_FAR",
       lm_lib.stats(far), "LM_COL", len(col.objects))
 lm_lib.save(GROUP, patch)

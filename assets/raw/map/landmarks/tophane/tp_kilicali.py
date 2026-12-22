@@ -7,14 +7,15 @@ import math
 
 from mathutils import Vector
 
-from tp_parts import (TAU, UP, Fr, Op, alem, arch_ring, bench, bx, column, cornice, cypress, edges, fill, finial, flat, frame_of, img, lathe,
+from tp_parts import (TAU, UP, Fr, Op, level, alem, arch_ring, bench, bx, column, cornice, cypress, edges, fill, finial, flat, frame_of, img, lathe,
                       lead_cell, lead_dome, lead_roof, lead_strip, mould, obox, octagon, offset, pave, rbox, rect, star,
                       street_lamp, string_course, tex_poly, wall_open, window)
 
 # the game's sun is strongly yellow: these cool tints come out as weathered warm-grey ashlar
 STONE = ("ashlar", 3.0, (0.56, 0.585, 0.65))
 WALL = ("ashlar", 3.0, (0.53, 0.55, 0.61))
-BAND = ("banded", 2.0, (0.86, 0.86, 0.86))
+BAND = ("banded", 2.0, (0.74, 0.745, 0.76))
+SLABS = ("ashlar", 4.8, (0.66, 0.68, 0.72))          # grey stone paving of the precinct
 TINTS = {"concrete": (0.72, 0.77, 0.87), "stone_light": (0.80, 0.85, 0.93), "stone": (0.62, 0.68, 0.80)}
 LEAD = (0.50, 0.56, 0.64)
 CLAD = ("lead", 1.9, (0.44, 0.49, 0.56))
@@ -29,8 +30,8 @@ PY, OY = 3.5, 6.1                                  # inner portico front, porch 
 MIN = (-2.95, 0.1)
 # the block's courtyard outline (outer face of the old generic wall, measured from city_courtyards)
 RING = [(-29.58, -13.73), (20.44, -10.04), (24.9, -9.5), (25.56, -7.72), (30.0, 7.11), (-31.15, 7.11)]
-GATE_X = -7.0                                      # street gate on Kemeraltı Cd
-PLAQUE = 30.0 - GATE_X + 4.0                       # the name plate west of it: the road sign stands on the other side
+GATE_X = -13.5                                     # street gate on Kemeraltı Cd, clear of the road sign at x = -7.4
+PLAQUE = 30.0 - GATE_X + 4.6                       # the name plate west of it
 SEBIL = (21.6, 5.9)
 SAD = (-10.6, 1.2)
 WH = 2.15
@@ -59,10 +60,8 @@ def flank(g, F, L, n):
         img(gg, F, "win_kap", op.a, op.z0 + 2.05, 0.95, 1.5, o + 0.05)
     up = [Op(L * (k + 0.5) / n, L / n - 0.62, ZM + 0.75, ZM + 3.45, None, seg=8, back=bay) for k in range(n)]
     wall_open(g, F, 0, L, ZM, ZC, 0, up, STONE, 0.5, rev=T, rev_shade=0.72)
-    for op in up:
-        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=8), 0.16, 0, 0.08, T, TS[0], legs=False)
-    for op in low:
-        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=8), 0.16, 0, 0.07, T, TS[0], legs=False)
+    for op in up + low:
+        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=8), 0.16, 0, 0.08, T, TS[0], legs=False, inner=False)
 
 
 def hall(g):
@@ -73,7 +72,10 @@ def hall(g):
     F, L = E[0]                                    # back, on the neighbour's party wall
     rect(g, F, 0, L, -0.6, ZC, 0, STONE)
     for k in range(6):
-        window(g, F, L * (k + 0.5) / 6, 1.0, 6.6, 9.4, 0, "win_kap", t=0.17, sw=T, lite=True)
+        a = L * (k + 0.5) / 6
+        window(g, F, a, 1.0, 6.6, 9.4, 0, "win_kap", t=0.17, sw=T, lite=True)
+        g.face([F.p(a - 0.78, 1.72, 0.05), F.p(a + 0.78, 1.72, 0.05), F.p(a + 0.78, 3.98, 0.05), F.p(a - 0.78, 3.98, 0.05)], T, tuple(F.n), None, 0.95)
+        img(g, F, "win_grille", a, 1.9, 1.2, 1.9, 0.085)
     F, L = E[2]
     rect(g, F, 0, L, -0.6, ZC, 0, STONE)
     for k in range(5):
@@ -100,7 +102,7 @@ def hall(g):
             # corner domelets over the aisles
             cx, cy = CX + sx * 7.35, CY + sy * 4.75
             lathe(g, cx, cy, [(1.42, ZC + 0.25), (1.42, ZC + 0.85), (1.55, ZC + 0.92), (1.55, ZC + 1.05), (1.2, ZC + 1.1)], 8, T, False, 0.92)
-            top = lead_dome(g, cx, cy, ZC + 1.05, 1.35, 1.0, 10, 4, LEAD)
+            top = lead_dome(g, cx, cy, ZC + 1.05, 1.35, 1.0, 10, 3, LEAD)
             finial(g, cx, cy, top - 0.05, 1.0)
     for sx in (-1, 1):
         great_arch(g, sx)
@@ -176,7 +178,7 @@ def semidome(g, sy):
             img(g, F, "win_kap", L / 2, ZC + 0.5, min(0.8, L * 0.62), 1.05, 0.06, 1.1)
     ring = [P(i) for i in range(n + 1)]
     mould(g, ring, [(0.0, z - 0.12), (0.18, z), (0.18, z + 0.12), (0.0, z + 0.2)], T, False, 0.9)
-    lead_dome(g, CX, cy, z + 0.1, rx, 3.0, 16, 5, LEAD, a0, math.pi, ry)
+    lead_dome(g, CX, cy, z + 0.1, rx, 3.0, 14, 5, LEAD, a0, math.pi, ry)
 
 
 def drum(g):
@@ -188,8 +190,8 @@ def drum(g):
         img(g, F, "win_kap", L / 2, ZB + 0.3, 0.84, 1.5, 0.06, 1.12)
         c, s = math.cos(t1), math.sin(t1)
         rbox(g, (CX + c * (DR + 0.12), CY + s * (DR + 0.12)), (-s, c), 0.24, 0.34, ZB, ZD - 0.1, "steel", (0.70, 0.76, 0.84))
-    lathe(g, CX, CY, [(DR, ZD - 0.2), (DR + 0.5, ZD), (DR + 0.5, ZD + 0.14), (DR - 0.1, ZD + 0.24)], 30, T, True, 0.92)
-    top = lead_dome(g, CX, CY, ZD + 0.18, DR + 0.05, 3.55, 32, 6, LEAD)
+    lathe(g, CX, CY, [(DR, ZD - 0.2), (DR + 0.5, ZD), (DR + 0.5, ZD + 0.14), (DR - 0.1, ZD + 0.24)], 26, T, True, 0.92)
+    top = lead_dome(g, CX, CY, ZD + 0.18, DR + 0.05, 3.55, 30, 5, LEAD)
     lathe(g, CX, CY, [(0.6, top - 0.08), (0.4, top + 0.12)], 8, "steel", True, 0.7)
     alem(g, CX, CY, top, 1.05, (0.3, 1.0))
 
@@ -213,7 +215,7 @@ def portico(g):
         x, y = X0 + w * (k + 0.5), (Y1 + PY) / 2 + 0.12
         hi = 0.5 if k == 2 else 0.0
         lathe(g, x, y, [(1.36, 7.1), (1.36, 7.5 + hi), (1.46, 7.62 + hi), (1.2, 7.7 + hi)], 10, T, False, 0.94)
-        top = lead_dome(g, x, y, 7.66 + hi, 1.28, 0.95, 12, 4, LEAD)
+        top = lead_dome(g, x, y, 7.66 + hi, 1.28, 0.95, 10, 3, LEAD)
         finial(g, x, y, top - 0.05, 1.0)
         a = -x
         op = Op(a, 1.9 if k == 2 else 2.3, 0.42, 2.7 if k != 2 else 2.9, 1.2, "pointed", 8)
@@ -235,13 +237,13 @@ def portico(g):
     # porch arcade
     xs = [X0 - 2.2 + (X1 - X0 + 4.4) * k / 9 for k in range(10)]
     for x in xs:
-        column(g, x, OY, 0.42, 2.75, 0.15, "stone_light", 6)
+        column(g, x, OY, 0.42, 2.75, 0.15, "stone_light", base=True)
     for (xa, xb) in zip(xs, xs[1:]):
         Fa = frame_of((xa + xb) / 2, OY + 0.14, 0, 1)
         L = xb - xa
         op = Op(0, L - 0.34, 2.75, 2.75, 0.66, "pointed", 6)
         wall_open(g, Fa, -L / 2, L / 2, 2.75, ze - 0.2, 0, [op], T, 0.28, rev="roof_dark", rev_shade=0.9)
-        wall_open(g, frame_of((xa + xb) / 2, OY - 0.14, 0, -1), -L / 2, L / 2, 2.75, ze - 0.2, 0, [op], T, 0.0)
+        wall_open(g, frame_of((xa + xb) / 2, OY - 0.14, 0, -1), -L / 2, L / 2, 2.75, ze - 0.2, 0, [op], T, None)
 
 
 def minaret(g):
@@ -291,7 +293,11 @@ def hamam(g):
     obox(g, F, -1.5, 1.5, -0.6, 4.2, 0, 0.3, "stone_light", skip=("back", "bottom"))
     fill(g, F, op, 0.33, "wood_dark", 0.9)
     arch_ring(g, F, op, 0.2, 0.3, 0.42, T, 1.0)
-    img(g, F, "kitabe", 0, 3.38, 2.4, 0.44, 0.34)
+    # the small black plate beside the door carries white lettering no photo shows legibly
+    obox(g, F, 1.02, 1.32, 1.35, 2.25, 0.3, 0.34, "black", skip=("back",))
+    for k in range(6):
+        z, b = 1.46 + 0.12 * k, 1.21 + 0.03 * (k % 2)
+        g.face([F.p(1.13, z, 0.36), F.p(b, z, 0.36), F.p(b, z + 0.06, 0.36), F.p(1.13, z + 0.06, 0.36)], "white", tuple(F.n), None, 0.75)
     mould(g, ring, cornice(H - 0.35, 0.5, 0.35), T, shade=0.95)
     flat(g, ring, H + 0.14, CLAD, 1.1)
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
@@ -300,7 +306,7 @@ def hamam(g):
         rect(g, F, 0, L, H, H + 1.2, 0, BAND)
         img(g, F, "win_kap", L / 2, H + 0.32, 0.55, 0.78, 0.05)
     mould(g, oc, [(0.0, H + 1.05), (0.2, H + 1.2), (0.2, H + 1.32), (0.0, H + 1.4)], T)
-    top = lead_dome(g, cx, cy, H + 1.3, 4.15, 2.7, 24, 5, LEAD)
+    top = lead_dome(g, cx, cy, H + 1.3, 4.15, 2.7, 20, 5, LEAD)
     lathe(g, cx, cy, [(0.95, top - 0.18), (0.95, top + 0.1)], 8, T, False)
     lathe(g, cx, cy, [(0.8, top + 0.1), (0.8, top + 0.85)], 8, "glass", False, 1.0)
     lathe(g, cx, cy, [(1.0, top + 0.82), (0.62, top + 1.12), (0.0, top + 1.42)], 8, "steel", False, 0.7)
@@ -318,13 +324,21 @@ def hamam(g):
     flat(g, ring, H + 0.12, CLAD, 1.1)
     for x, y, r in ((x0 + 2.9, y0 + 3.5, 2.3), (x1 - 1.85, y0 + 1.75, 1.35), (x1 - 1.85, y0 + 5.1, 1.35)):
         lathe(g, x, y, [(r + 0.06, H + 0.1), (r + 0.06, H + 0.5), (r - 0.05, H + 0.55)], 12, T, False)
-        top = lead_dome(g, x, y, H + 0.5, r, r * 0.62, 12, 4, LEAD)
+        top = lead_dome(g, x, y, H + 0.5, r, r * 0.62, 12, 3, LEAD)
         for q in range(6 if r > 2 else 0):
             t = TAU * q / 6
             lathe(g, x + r * 0.5 * math.cos(t), y + r * 0.5 * math.sin(t), [(0.13, H + 0.5 + r * 0.5), (0.13, H + 0.62 + r * 0.53), (0.0, H + 0.7 + r * 0.55)], 5, "glassLit", True)
-    bx(g, x1 - 1.1, x1 - 0.1, y0 + 6.0, y0 + 6.95, 0.0, 9.2, "roof_dark", 1.0)
-    bx(g, x1 - 1.22, x1 + 0.02, y0 + 5.88, y0 + 7.07, 9.2, 9.45, T, 0.95, skip=())
-    lathe(g, x1 - 0.6, y0 + 6.47, [(0.45, 9.45), (0.45, 9.9), (0.0, 10.35)], 6, "roof_dark", False)
+    # flue: old pale brick, a stone collar, a hooded head with a smoke hole on every side
+    cx, cy = x1 - 0.6, y0 + 6.42
+    for h, z0, z1 in ((0.5, H - 0.4, 8.7), (0.42, 8.9, 9.7)):
+        for F, L in edges([(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]):
+            rect(g, F, 0, L, z0, z1, 0, ("brick", 1.2, (0.80, 0.80, 0.80)))
+            if h < 0.5:
+                g.face([F.p(L / 2 - 0.2, 9.05, 0.03), F.p(L / 2 + 0.2, 9.05, 0.03), F.p(L / 2 + 0.2, 9.4, 0.03), F.p(L / 2, 9.58, 0.03), F.p(L / 2 - 0.2, 9.4, 0.03)],
+                       "black", tuple(F.n))
+    bx(g, cx - 0.6, cx + 0.6, cy - 0.6, cy + 0.6, 8.7, 8.9, T, 0.95, skip=())
+    lathe(g, cx, cy, [(0.80, 9.68), (0.0, 10.25)], 4, "roof_dark", False, 0.8, a0=math.pi / 4)
+    flat(g, [(cx - 0.565, cy - 0.565), (cx + 0.565, cy - 0.565), (cx + 0.565, cy + 0.565), (cx - 0.565, cy + 0.565)], 9.68, T, 0.6, True)
 
 
 # ---------------------------------------------------------------- the court (follows the ground)
@@ -345,54 +359,71 @@ def runs():
 
 
 def court(g, P):
-    for F, segs in runs():
+    pave(g, P, offset(RING, 1.12), SLABS, 0.05, holes=[[(X0, Y0), (X1, Y0), (X1, PY), (X0, PY)], [(HAM[0], HAM[2]), (HAM[1], HAM[2]), (HAM[1], HAM[3]), (HAM[0], HAM[3])],
+                                                       [(HAM2[0], HAM2[2]), (HAM2[1], HAM2[2]), (HAM2[1], HAM2[3]), (HAM2[0], HAM2[3])]])
+    R = runs()
+    turn = []                                       # tan of half the turn at every corner: neighbouring runs meet in a mitre
+    for i in range(len(R)):
+        u, v = R[i - 1][0].u, R[i][0].u
+        turn.append(math.tan(math.acos(max(-1.0, min(1.0, u.x * v.x + u.y * v.y))) / 2))
+    for e, (F, segs) in enumerate(R):
+        LE = math.dist(RING[e], RING[(e + 1) % len(RING)])
         for a0, a1 in segs:
+            m0, m1 = a0 < 1e-6, a1 > LE - 1e-6
+            at = lambda a, o: a - o * turn[e] if m0 and a < a0 + 1e-6 else a + o * turn[(e + 1) % len(R)] if m1 and a > a1 - 1e-6 else a
             n = max(1, round((a1 - a0) / 6.0))
             for k in range(n):
                 b0, b1 = a0 + (a1 - a0) * k / n, a0 + (a1 - a0) * (k + 1) / n
-                rect(g, F, b0, b1, -0.6, WH, 0.06, WALL, au=F.o.x)
-                g.face([F.p(b0, -0.5, -0.5), F.p(b1, -0.5, -0.5), F.p(b1, WH, -0.5), F.p(b0, WH, -0.5)], T, tuple(-F.n), None, 0.82)
-                pr = [(0.05, WH - 0.05), (0.18, WH - 0.04), (0.18, WH + 0.14), (-0.22, WH + 0.34), (-0.62, WH + 0.14), (-0.62, WH - 0.04), (-0.49, WH - 0.05)]
+                rect(g, F, at(b0, 0.06), at(b1, 0.06), -0.6, WH, 0.06, WALL, au=F.o.x)
+                c0, c1 = at(b0, -0.5), at(b1, -0.5)
+                g.face([F.p(c0, -0.5, -0.5), F.p(c1, -0.5, -0.5), F.p(c1, WH, -0.5), F.p(c0, WH, -0.5)], T, tuple(-F.n), None, 0.82)
+                pr = [(0.05, WH - 0.07), (0.18, WH - 0.05), (0.18, WH + 0.14), (-0.22, WH + 0.34), (-0.62, WH + 0.14), (-0.62, WH - 0.06)]
                 for (o0, z0), (o1, z1) in zip(pr, pr[1:]):
-                    g.face([F.p(b0, z0, o0), F.p(b1, z0, o0), F.p(b1, z1, o1), F.p(b0, z1, o1)], T, None, None, 0.98)
+                    g.face([F.p(at(b0, o0), z0, o0), F.p(at(b1, o0), z0, o0), F.p(at(b1, o1), z1, o1), F.p(at(b0, o1), z1, o1)], T, None, None, 0.98)
             for a, s in ((a0, -1), (a1, 1)):
+                if (m0, m1)[s > 0]:
+                    continue
                 g.face([F.p(a, -0.5, 0.06), F.p(a, WH + 0.14, 0.06), F.p(a, WH + 0.34, -0.22), F.p(a, WH + 0.14, -0.5), F.p(a, -0.5, -0.5)], T, tuple(F.u * s), None, 0.9)
             m = int((a1 - a0 - 1.0) / 2.9)
             for k in range(m):
                 a = (a0 + a1) / 2 + (k - (m - 1) / 2) * 2.9
-                if F.n.y > 0.5 and abs(a - PLAQUE) < 2.0:
+                if F.n.y > 0.5 and abs(a - PLAQUE) < 2.3:
                     continue
                 window(g, F, a, 1.05, 0.85, 1.72, 0.06, "win_grille", t=0.15, p=0.08, sw=T, rise=0, lite=F.n.y < 0.5)
     # domed gate towards Tophane
     F = runs()[3][0]
-    gate(g, F, 11.7, True)
+    level(g, P, lambda q, F=F: gate(q, F, 11.7, True), F.p(11.7, 0, -0.9)[:2])
     # street gate on Kemeraltı Cd with the brass plaque beside it
     F = runs()[4][0]
-    gate(g, F, 30.0 - GATE_X, False)
+    level(g, P, lambda q, F=F: gate(q, F, 30.0 - GATE_X, False), F.p(30.0 - GATE_X, 0, -0.5)[:2])
     img(g, F, "plaque_kap", PLAQUE, 0.66, 3.0, 1.1, 0.12)
-    sebil(g)
-    x, y = SAD
-    lathe(g, x, y, [(2.9, -0.5), (2.9, 0.15), (2.6, 0.17), (2.6, 0.3), (0.0, 0.31)], 12, "stone_light", False, 0.95)
-    lathe(g, x, y, [(1.1, 0.3), (1.1, 1.5), (1.22, 1.55), (1.22, 1.68), (0.0, 1.8)], 8, "white", False, 0.95)
-    for i in range(8):
-        t = TAU * (i + 0.5) / 8
-        column(g, x + 2.2 * math.cos(t), y + 2.2 * math.sin(t), 0.3, 2.95, 0.12, "stone_light", 6)
-    lathe(g, x, y, [(0.0, 3.0), (3.2, 2.95), (3.25, 3.15)], 16, "wood_mid", True, shades=[0.6, 0.9])
-    ring = [[(x + r * math.cos(TAU * i / 16), y + r * math.sin(TAU * i / 16), z) for i in range(17)] for r, z in ((3.25, 3.13), (1.65, 3.95))]
-    lead_strip(g, ring[0], ring[1], LEAD, (0, 0, 1), 2.0, 1.0, True)
-    lathe(g, x, y, [(1.6, 3.9), (1.6, 4.2), (1.7, 4.28), (1.5, 4.36)], 16, T, False)
-    top = lead_dome(g, x, y, 4.32, 1.55, 1.35, 16, 4, LEAD)
-    finial(g, x, y, top - 0.05, 1.0)
+    level(g, P, sebil, SEBIL)
+    level(g, P, sadirvan, SAD)
     # little graveyard beside the flank, trees kept clear of the views of the domes
     for i, (x, y) in enumerate(((20.0, -7.4), (21.2, -8.2), (22.6, -7.6), (21.9, -6.2), (23.6, -6.4), (20.4, -5.6), (24.6, -5.0), (23.0, -4.6))):
         rbox(g, (x, y), (0.6, 0.8), 0.26, 0.06, -0.2, 0.95 + 0.14 * (i % 3), "white", 0.9)
-        lathe(g, x, y, [(0.1, 0.95 + 0.14 * (i % 3)), (0.2, 1.08 + 0.14 * (i % 3)), (0.0, 1.34 + 0.14 * (i % 3))], 5, "white", True, 0.92)
-    for x, y, h, k in ((24.6, -6.6, 6.4, 0), (20.6, -8.7, 5.6, 2), (-15.4, 3.2, 7.0, 3)):
+        lathe(g, x, y, [(0.1, 0.95 + 0.14 * (i % 3)), (0.2, 1.08 + 0.14 * (i % 3)), (0.0, 1.34 + 0.14 * (i % 3))], 4, "white", True, 0.92)
+    for x, y, h, k in ((24.6, -6.6, 6.4, 0), (20.6, -8.7, 5.6, 2), (-28.7, 1.6, 7.4, 3)):
         cypress(g, x, y, h, k)
-    for x, y in ((-13.6, 5.2), (-4.6, 5.0), (19.2, 3.4)):
+    for x, y in ((-9.6, 5.4), (-17.2, 5.2), (19.2, 3.4)):
         street_lamp(g, x, y, 3.2, False)
-    for x, y, r in ((-18.6, 3.6, 0.0), (-26.0, 2.6, 1.2)):
+    for x, y, r in ((-20.4, 3.6, 0.0), (-25.6, 3.4, 0.0)):
         bench(g, x, y, r)
+
+
+def sadirvan(g):
+    x, y = SAD
+    lathe(g, x, y, [(2.9, -0.6), (2.9, 0.25), (0.0, 0.31)], 12, "stone_light", False, 0.95)
+    lathe(g, x, y, [(1.1, 0.3), (1.1, 1.5), (1.22, 1.55), (1.22, 1.68), (0.0, 1.8)], 8, "white", False, 0.95)
+    for i in range(8):
+        t = TAU * (i + 0.5) / 8
+        column(g, x + 2.2 * math.cos(t), y + 2.2 * math.sin(t), 0.27, 2.95, 0.12, "stone_light")
+    lathe(g, x, y, [(0.0, 3.0), (3.2, 2.95), (3.25, 3.15)], 16, "wood_mid", True, shades=[0.6, 0.9])
+    ring = [[(x + r * math.cos(TAU * i / 16), y + r * math.sin(TAU * i / 16), z) for i in range(17)] for r, z in ((3.25, 3.13), (1.65, 3.95))]
+    lead_strip(g, ring[0], ring[1], LEAD, (0, 0, 1), 2.0, 1.0, True)
+    lathe(g, x, y, [(1.6, 3.9), (1.6, 4.2), (1.7, 4.28), (1.5, 4.36)], 14, T, False)
+    top = lead_dome(g, x, y, 4.32, 1.55, 1.35, 14, 4, LEAD)
+    finial(g, x, y, top - 0.05, 1.0)
 
 
 def gate(g, F, a, domed):
@@ -412,7 +443,11 @@ def gate(g, F, a, domed):
         c, u = door.curve(0.02), door.curve(0.34)
         for k in range(len(c) - 1):
             gg.face([f.p(*c[k], o + 0.06), f.p(*u[k], o + 0.06), f.p(*u[k + 1], o + 0.06), f.p(*c[k + 1], o + 0.06)], "white" if k % 2 else "roof_dark", tuple(f.n))
-        img(gg, f, "kitabe", op.a, 2.55, 1.75, 0.42, o + 0.05)
+        if domed:                                                         # no photo shows its panel up close: left blank
+            for m, sw, e in ((0.0, "yellow", 0.03), (0.05, "green_dark", 0.05)):
+                gg.face([f.p(op.a - 0.72 + m, 2.5 + m, o + e), f.p(op.a + 0.72 - m, 2.5 + m, o + e), f.p(op.a + 0.72 - m, 2.98 - m, o + e), f.p(op.a - 0.72 + m, 2.98 - m, o + e)], sw, tuple(f.n))
+        else:
+            img(gg, f, "kitabe_kap", op.a, 2.48, 1.38, 0.54, o + 0.05)
     op = Op(E[0][1] / 2, 2.2, 0.0, 2.15, 1.35, "pointed", 8, back)
     wall_open(g, E[0][0], 0, E[0][1], -0.6, H, 0, [op], STONE, 0.5, rev=T, rev_shade=0.75)
     arch_ring(g, E[0][0], op, 0.24, 0, 0.09, T, 1.0)
@@ -421,7 +456,7 @@ def gate(g, F, a, domed):
         cx, cy = F.p(a, 0, -(d + 0.3) / 2)[:2]
         flat(g, ring, H + 0.17, CLAD, 1.1)
         lathe(g, cx, cy, [(1.35, H + 0.15), (1.35, H + 0.6), (1.45, H + 0.66), (1.3, H + 0.74)], 8, T, False)
-        top = lead_dome(g, cx, cy, H + 0.7, 1.3, 1.05, 12, 4, LEAD)
+        top = lead_dome(g, cx, cy, H + 0.7, 1.3, 1.05, 12, 3, LEAD)
         finial(g, cx, cy, top - 0.05, 0.75)
     else:
         lead_roof(g, [(*ring[0], H + 0.17), (*ring[1], H + 0.17), (*ring[2], H + 0.5), (*ring[3], H + 0.5)], LEAD, (0, 0, 1))
@@ -448,13 +483,13 @@ def sebil(g):
             obox(gg, f, q.a - q.w / 2, q.a + q.w / 2, q.zs - 0.12, q.zs, o, o + 0.1, "green_dark", skip=("back", "left", "right"))
         op.back = back
         wall_open(g, F, 0, L, -0.6, 3.7, 0, [op], STONE, 0.22, rev=T, rev_shade=0.8)
-        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=6), 0.12, 0, 0.07, "white", 1.0, legs=False)
+        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=6), 0.12, 0, 0.07, "white", 1.0, legs=False, inner=False)
     for px, py in oc:
-        lathe(g, px, py, [(0.18, 0.2), (0.12, 0.5), (0.12, 3.0), (0.2, 3.3)], 5, "white", True, 0.95)
+        lathe(g, px, py, [(0.13, 0.0), (0.12, 3.0), (0.2, 3.3)], 5, "white", True, 0.95)
     mould(g, oc, [(0.0, 3.3), (0.12, 3.35), (0.62, 3.66), (0.66, 3.82)], T)
     lathe(g, x, y, [(r + 0.6, 3.8), (r * 0.72, 4.35)], 8, "steel", False, (0.66, 0.72, 0.8), a0=math.pi / 8)
-    lathe(g, x, y, [(1.8, 4.3), (1.8, 4.65), (1.7, 4.7)], 16, T, False)
-    top = lead_dome(g, x, y, 4.66, 1.75, 1.5, 16, 5, LEAD)
+    lathe(g, x, y, [(1.82, 4.3), (1.95, 4.6), (1.95, 4.68), (1.55, 4.70)], 14, T, False)
+    top = lead_dome(g, x, y, 4.66, 1.75, 1.5, 14, 4, LEAD)
     finial(g, x, y, top - 0.05, 1.15)
 
 
@@ -486,7 +521,7 @@ def far(g):
     bx(g, CX - 4.85, CX + 4.85, CY - 4.85, CY + 4.85, ZC, ZB - 0.1, "steel", 0.7)
     lathe(g, CX, CY, [(DR - 0.15, ZB - 0.2), (DR - 0.15, ZD + 0.1)], 10, "steel", False, 0.75)
     lathe(g, CX, CY, [(DR - 0.2, ZD + 0.1), (DR * 0.8, ZD + 1.9), (DR * 0.45, ZD + 3.0), (0.0, ZD + 3.6)], 10, "steel", True, 0.7)
-    bx(g, X0 + 0.2, X1 - 0.2, Y1, PY - 0.1, -0.5, 6.7, T, 0.85)
+    bx(g, X0 + 0.4, X1 - 0.4, Y1, PY - 0.3, -0.5, 6.6, T, 0.85)
     x, y = MIN
     lathe(g, x, y, [(0.8, 8.0), (0.7, 26.9)], 4, T, False)
     lathe(g, x, y, [(0.7, 26.9), (0.0, 31.0)], 4, "steel", False, 0.6)

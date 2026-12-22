@@ -6,3 +6,4 @@
 06_with_mosque_behind.jpg	https://commons.wikimedia.org/wiki/File:Tophane_(Nusretiye)_Saat_Kulesi_-_Nisan_2013_-_p6.JPG	CC BY-SA 3.0	<a href="//commons.wikimedia.org/wiki/User:VikiPicture" title="User:VikiPicture"
 07_front_full.jpg	https://commons.wikimedia.org/wiki/File:Torre_dell%27orologio_di_tophane_01.jpg	CC BY-SA 4.0	<a href="//commons.wikimedia.org/wiki/User:Sailko" title="User:Sailko">Francesco
 08_centre_of_square_mosque.jpg	https://commons.wikimedia.org/wiki/File:Istanbul%27s_oldest_clocktower_has_found_new_life_as_the_centre_of_a_square_behind_Galataport_with_the_Nusretiye_Mosque_behind_it.jpg	CC BY-SA 4.0	<a href="//commons.wikimedia.org/w/index.php?title=User:Ealinggirl1954&amp;actio
+traced: the script on the dial follows 02, the tughra medallion 07

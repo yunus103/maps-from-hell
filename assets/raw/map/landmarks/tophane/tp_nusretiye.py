@@ -7,7 +7,7 @@ import math
 from mathutils import Vector
 
 import lm_lib
-from tp_parts import (B, TAU, UP, GOLD, SLOT, RECTS, Fr, Op, mul, alem, arch_ring, bench, blob, bx, column, cornice, crescent, dark, edges, fill,
+from tp_parts import (B, TAU, UP, GOLD, SLOT, SQ8, RECTS, Fr, Op, level, mul, alem, arch_ring, bench, blob, bx, column, cornice, crescent, dark, edges, fill,
                       finial, flat, frame_of, glazed, hip_roof, img, lathe, lead_cell, lead_dome, lead_strip, mould, obox, octagon,
                       offset, pave, pic, poplar, railing_run, rbox, rect, slab, squircle, star, street_lamp, string_course, tex_poly, wall_open,
                       window)
@@ -84,24 +84,24 @@ def big_arch(g, F, apse):
     arc = [(RT * math.cos(math.pi * i / 16), ZS + RT * math.sin(math.pi * i / 16)) for i in range(17)]
     pts = [(-RT, Z3 + 0.5), (RT, Z3 + 0.5)] + arc
     tex_poly(g, [F.p(a, z, D0) for a, z in pts], pts, STONE, tuple(F.n), 1.0, vcuts=(ZS + 4.2,))
-    flat_z = Z3 + 0.72
-    g.face([F.p(-PI, flat_z, D0 - 0.1), F.p(PI, flat_z, D0 - 0.1), F.p(PI, flat_z, D3 - 0.09), F.p(-PI, flat_z, D3 - 0.09)], T, (0, 0, 1))
+    flat_z = Z3 + 0.728                                                   # meets the top of the cornice slope
+    g.face([F.p(-PI, flat_z, D0 - 0.1), F.p(PI, flat_z, D0 - 0.1), F.p(PI, flat_z, WD), F.p(-PI, flat_z, WD)], T, (0, 0, 1))
     if apse:
         for a in (-2.9, 0.0, 2.9):
-            window(g, F, a, 1.15, 17.5, 19.9 if a else 20.2, D0, t=0.22, p=0.16)
+            window(g, F, a, 1.15, 17.5, 19.9 if a else 20.2, D0, t=0.22, lite=True)
     else:
         for a in (-4.7, -2.35, 0.0, 2.35, 4.7):
             window(g, F, a, 1.0, 14.55, 16.6, D0, t=0.2, p=0.16)
             if abs(a) < 4:
                 blob(g, F, a, 16.98, D0 + 0.1, 0.42, 0.16, 0.14, 3, 2, T)
         for a in (-2.55, 0.0, 2.55):
-            window(g, F, a, 1.1, 17.65, 19.75 if a else 20.0, D0, t=0.2, p=0.16, sill=False)
-    op = Op(0, 2 * RT, Z3 + 0.6, ZS, RT, seg=18)
+            window(g, F, a, 1.1, 17.65, 19.75 if a else 20.0, D0, t=0.2, lite=True)
+    op = Op(0, 2 * RT, Z3 + 0.6, ZS, RT, seg=16)
     arch_ring(g, F, op, 0.42, D0, D1, T, 0.94, outer=False)
     arch_ring(g, F, op, 0.42, D1, D2, T, 1.0, grow=0.42, outer=False)
     arch_ring(g, F, op, 0.36, D2 - 0.02, D3, T, 1.03, grow=0.84)
     # corbel ring under the outer steps
-    n = 17
+    n = 13
     for k in range(1, 1 if apse else n):
         t = math.pi * k / n
         r0, r1 = RT + 0.16, RT + 0.44
@@ -109,31 +109,31 @@ def big_arch(g, F, apse):
         s = -Vector(F.u) * math.sin(t) + UP * math.cos(t)
         c = Vector(F.p(0, ZS, 0))
         P = lambda r, w, o: tuple(c + e * r + s * w + F.n * o)
-        w, o0, o1 = 0.23, D1, D2 - 0.05
+        w, o0, o1 = 0.27, D1, D2 - 0.05
         g.face([P(r0, -w, o1), P(r0, w, o1), P(r1, w, o1), P(r1, -w, o1)], T, tuple(F.n), None, 1.02)
         g.face([P(r0, -w, o0), P(r0, w, o0), P(r0, w, o1), P(r0, -w, o1)], T, tuple(-e), None, 0.72)
         for q in (-1, 1):
             g.face([P(r0, w * q, o0), P(r1, w * q, o0), P(r1, w * q, o1), P(r0, w * q, o1)], T, tuple(s * q), None, 0.85)
     # pierced balustrade riding the arch, with its rail
-    R0, R1, n, t0 = RT + 1.18, RT + 2.0, 14, math.radians(13)
+    R0, R1, n, t0 = RT + 1.18, RT + 2.0, 12, math.radians(13)
     P = lambda r, t, o: F.p(r * math.cos(t), ZS + r * math.sin(t), o)
     for i in range(n):
         a, b = math.pi - t0 - (math.pi - 2 * t0) * i / n, math.pi - t0 - (math.pi - 2 * t0) * (i + 1) / n
         pic(g, [P(R0, a, D2 - 0.02), P(R0, b, D2 - 0.02), P(R1, b, D2 - 0.02), P(R1, a, D2 - 0.02)], "guilloche", 1.0, True,
             crop=(0.5 * (i % 2), 0, 0.5 * (i % 2) + 0.5, 1))
         rad = Vector(F.u) * math.cos((a + b) / 2) + UP * math.sin((a + b) / 2)
-        q = [(R1 - 0.02, D2 - 0.14), (R1 - 0.02, D2 + 0.1), (R1 + 0.13, D2 + 0.1), (R1 + 0.13, D2 - 0.14)]
-        for (r0, o0), (r1, o1), m, k in zip(q, q[1:] + q[:1], (-rad, F.n, rad, -F.n), (0.75, 1.03, 1.0, 0.9)):
+        q = [(R1 - 0.02, D2 + 0.1), (R1 + 0.13, D2 + 0.1), (R1 + 0.13, D2 - 0.14), (R1 - 0.02, D2 - 0.14)]
+        for (r0, o0), (r1, o1), m, k in zip(q, q[1:], (F.n, rad, -F.n), (1.03, 1.0, 0.9)):
             g.face([P(r0, a, o0), P(r0, b, o0), P(r1, b, o1), P(r1, a, o1)], T, tuple(m), None, k)
     # cartouche on the crown
     zc = ZS + RT + 0.75
-    blob(g, F, 0, zc, D3 + 0.02, 0.62, 1.05, 0.26, 5, 5, T, 1.04)
-    blob(g, F, 0, zc + 0.12, D3 + 0.2, 0.34, 0.55, 0.16, 4, 4, "stone_light", 0.95)
+    blob(g, F, 0, zc, D3 + 0.02, 0.62, 1.05, 0.26, 4, 4, T, 1.04)
+    blob(g, F, 0, zc + 0.12, D3 + 0.2, 0.34, 0.55, 0.16, 4, 3, "stone_light", 0.95)
     for q in (-1, 1):
         blob(g, F, q * 0.62, zc + 0.55, D3, 0.26, 0.26, 0.2, 3, 3, T)
         blob(g, F, q * 0.5, zc - 0.62, D3, 0.2, 0.3, 0.17, 3, 3, T)
     # vault: from the arch back into the drum
-    n = 18
+    n = 16
     R = RT + 1.2
     a, b = [], []
     for i in range(n + 1):
@@ -148,21 +148,21 @@ def big_arch(g, F, apse):
 def turret(g, x, y, z):
     """Bulbous baroque corner turret: gadrooned bowl, tapering windowed body, bell-shaped lead cap, gilded finial."""
     sq = squircle(5.0)
-    gad = lambda t: sq(t) * (1.0 - 0.055 * (round(t * 20 / TAU) % 2))
-    lathe(g, x, y, [(1.5, z), (1.94, z + 0.32), (2.09, z + 0.82), (1.94, z + 1.32), (1.62, z + 1.72)], 20, T, False, 1.0, gad,
+    gad = lambda t: sq(t) * (1.0 - 0.06 * (round(t * 16 / TAU) % 2))
+    lathe(g, x, y, [(1.5, z), (1.94, z + 0.32), (2.09, z + 0.82), (1.94, z + 1.32), (1.62, z + 1.72)], 16, T, False, 1.0, gad,
           shades=[0.72, 0.88, 1.0, 1.03])
-    lathe(g, x, y, [(1.6, z + 1.66), (1.72, z + 1.86), (1.46, z + 1.98)], 12, T, False, 1.0, sq)
+    lathe(g, x, y, [(1.6, z + 1.66), (1.72, z + 1.86), (1.46, z + 1.98)], 12, T, False, 1.0, sq, th=SQ8)
     prof = [(1.48, z + 1.96), (1.30, z + 2.9), (1.16, z + 4.1)]
-    lathe(g, x, y, prof, 12, T, False, 0.98, sq, shades=[0.94, 1.0])
-    lathe(g, x, y, [(1.14, z + 4.0), (1.5, z + 4.3), (1.5, z + 4.5), (1.3, z + 4.56)], 12, T, False, 1.0, sq)
+    lathe(g, x, y, prof, 12, T, False, 0.98, sq, shades=[0.94, 1.0], th=SQ8)
+    lathe(g, x, y, [(1.14, z + 4.0), (1.5, z + 4.3), (1.5, z + 4.5), (1.3, z + 4.56)], 12, T, False, 1.0, sq, th=SQ8)
     zc = z + 4.54
     cap = [(1.42, zc), (0.98, zc + 0.36), (0.56, zc + 0.95), (0.27, zc + 1.5)]
-    rows = [[(x + r * sq(TAU * i / 12) * math.cos(TAU * i / 12), y + r * sq(TAU * i / 12) * math.sin(TAU * i / 12), h) for i in range(12)] for r, h in cap]
+    rows = [[(x + r * sq(t) * math.cos(t), y + r * sq(t) * math.sin(t), h) for t in SQ8] for r, h in cap]
     for A, C in zip(rows, rows[1:]):
-        for i in range(12):
-            k = (i + 1) % 12
+        for i in range(8):
+            k = (i + 1) % 8
             lead_cell(g, [A[i], A[k], C[k], C[i]], i, LEAD, None, True, 0.95)
-    lathe(g, x, y, [(0.40, zc + 1.44), (0.40, zc + 1.56), (0.0, zc + 1.58)], 8, T)
+    lathe(g, x, y, [(0.40, zc + 1.44), (0.40, zc + 1.56), (0.0, zc + 1.58)], 6, T)
     finial(g, x, y, zc + 1.54, 1.3)
     for nx, ny in ((1, 0), (0, 1), (-1, 0), (0, -1)):
         F = frame_of(x, y, nx, ny)
@@ -180,7 +180,7 @@ def drum(g):
     """Tall drum: 20 arched windows between engaged columns, a cornice broken out over every column, gilded finials;
     the ribbed lead dome and its great alem."""
     lathe(g, 0, 0, [(7.95, 14.5), (7.95, DZ0)], 24, "steel", True, (0.95, 1.05, 1.12))
-    lathe(g, 0, 0, [(7.95, DZ0 - 0.08), (8.35, DZ0 + 0.1), (8.35, DZ0 + 0.34), (DR - 0.05, DZ0 + 0.46)], 30, T, True)
+    lathe(g, 0, 0, [(7.95, DZ0 - 0.08), (8.35, DZ0 + 0.1), (8.35, DZ0 + 0.34), (DR - 0.05, DZ0 + 0.46)], 24, T, True)
     n = 20
     for i in range(n):
         t0, t1 = TAU * (i - 0.5) / n, TAU * (i + 0.5) / n
@@ -190,12 +190,12 @@ def drum(g):
         window(g, F, L / 2, 1.08, DZ0 + 0.95, DZ0 + 3.72, 0.0, t=0.17, lite=True)
         # engaged column on the corner, its block of cornice and the finial
         c, s = math.cos(t1), math.sin(t1)
-        lathe(g, c * (DR + 0.12), s * (DR + 0.12), [(0.5, DZ0 + 0.42), (0.36, DZ0 + 0.8), (0.33, DZ1 - 1.15), (0.52, DZ1 - 0.75)], 4, T,
+        lathe(g, c * (DR + 0.12), s * (DR + 0.12), [(0.5, DZ0 + 0.42), (0.36, DZ0 + 0.8), (0.33, DZ1 - 1.15), (0.52, DZ1 - 0.75)], 3, T,
               True, 1.0, a0=t1 - math.pi / 2, span=math.pi)
         rbox(g, (c * (DR + 0.42), s * (DR + 0.42)), (-s, c), 0.56, 0.6, DZ1 - 0.78, DZ1 + 0.12, T, 1.0, True)
         finial(g, c * (DR + 0.5), s * (DR + 0.5), DZ1 + 0.1, 1.45, double=True)
-    lathe(g, 0, 0, [(DR - 0.05, DZ1 - 0.68), (DR + 0.62, DZ1 - 0.24), (DR + 0.62, DZ1 - 0.02), (DR - 0.3, DZ1 + 0.08)], 30, T, True)
-    top = lead_dome(g, 0, 0, DZ1 + 0.02, DR - 0.05, 6.2, 36, 7, LEAD, p=1.12)
+    lathe(g, 0, 0, [(DR - 0.05, DZ1 - 0.68), (DR + 0.62, DZ1 - 0.24), (DR + 0.62, DZ1 - 0.02), (DR - 0.3, DZ1 + 0.08)], 24, T, True)
+    top = lead_dome(g, 0, 0, DZ1 + 0.02, DR - 0.05, 6.2, 32, 6, LEAD, p=1.12)
     lathe(g, 0, 0, [(1.05, top - 0.16), (0.86, top + 0.05), (0.5, top + 0.18)], 12, "steel", True)
     alem(g, 0, 0, top + 0.05, 1.55, (1.0, 0.35), 8)
 
@@ -240,11 +240,11 @@ def side(g, sx):
             big = [Op(L * (k + 0.5) / n, 1.95, Z1 + 0.62, Z1 + 3.45, seg=8, back=glazed("win_nus", 1.05)) for k in range(n)]
             wall_open(g, F, 0, L, Z1, Z2, 0.0, big, MARBLE, 0.34, rev=T, rev_shade=0.75)
             for op in big:
-                arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=8), 0.2, 0, 0.1, "white", 1.0, legs=False)
+                arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=8), 0.2, 0, 0.1, "white", 1.0, legs=False, inner=False)
             for k in range(n + 1):
                 a = min(max(L * k / n, 0.2), L - 0.2)
                 p = F.p(a, 0, 0.12)
-                column(g, p[0], p[1], Z1 + 0.6, Z1 + 3.4, 0.15, "white", 6)
+                column(g, p[0], p[1], Z1 + 0.6, Z1 + 3.4, 0.15, "white")
                 obox(g, F, a - 0.24, a + 0.24, Z1 + 3.4, Z1 + 3.6, 0, 0.36, "white", skip=("back",))
             obox(g, F, 0, L, Z1 + 0.44, Z1 + 0.6, 0, 0.32, "white", skip=("back",))
         else:
@@ -255,8 +255,8 @@ def side(g, sx):
     flat(g, offset(op_ring, 0.03), Z2 + 0.52, ("lead", 2.4, LEAD), 0.9)
     cx = sx * (x0 + x1) / 2
     for y in (-3.7, -0.9, 1.9):
-        lathe(g, cx, y, [(1.3, Z2 + 0.5), (1.3, Z2 + 0.72)], 12, T, False)
-        top = lead_dome(g, cx, y, Z2 + 0.7, 1.28, 0.95, 12, 4, LEAD)
+        lathe(g, cx, y, [(1.3, Z2 + 0.5), (1.3, Z2 + 0.72)], 10, T, False)
+        top = lead_dome(g, cx, y, Z2 + 0.7, 1.28, 0.95, 10, 3, LEAD)
         finial(g, cx, y, top - 0.05, 1.25)
     # scroll buttress against the corner pier
     prof = [(x1 - 0.1, Z2 + 0.5), (x1 - 0.3, Z2 + 0.85), (x1 - 1.1, Z2 + 1.05), (x1 - 1.9, Z2 + 1.6), (x1 - 2.3, Z2 + 2.5), (x1 - 2.9, Z2 + 2.75), (x0, Z2 + 2.6)]
@@ -305,7 +305,7 @@ def pavilion(g, sx):
         ops = [] if i == 0 else [Op(L * (k + 0.5) / n, L / n - 0.72, 0.45, 3.15, seg=6, back=arc_back) for k in range(n) if not inner or k == (0 if sx > 0 else 2)]
         wall_open(g, F, 0, L, 0.45, ZF, 0, ops, MARBLE, 0.34, rev="white", rev_shade=0.72)   # < corner pier: recesses of two sides must not meet
         for op in ops:
-            arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=6), 0.17, 0, 0.09, "white", 1.0, legs=False)
+            arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=6), 0.17, 0, 0.09, "white", 1.0, legs=False, inner=False)
         if ops:
             for k in range(n + 1):
                 if inner and k not in ((0, 1) if sx > 0 else (2, 3)):
@@ -336,11 +336,11 @@ def portico(g):
     F = frame_of(0, y1, 0, 1)
     rect(g, F, -X, -2.6, -0.6, zf, 0, STONE, 0.95)
     rect(g, F, 2.6, X, -0.6, zf, 0, STONE, 0.95)
-    flat(g, [(-X, y0), (X, y0), (X, y1), (-X, y1)], zf, ("setts", 4.0, (1.0, 0.97, 0.9)))
+    flat(g, [(-X, y0), (X, y0), (X, y1 - 0.5), (-X, y1 - 0.5)], zf, ("setts", 4.0, (1.0, 0.97, 0.9)))
     n = 8
-    for k in range(n):       # stair
-        z = zf * (n - k) / n - 0.02
-        obox(g, F, -2.6, 2.6, -0.4, z, 0.36 * k, 0.36 * (k + 1), "white", shade=0.96)
+    for k in range(n):       # stair: its top tread carries on from the threshold, its ends stand inside the cheek walls
+        z = zf * (n - k) / n
+        obox(g, F, -2.6, 2.6, z - zf / n - 0.02, z, 0.36 * k, 0.36 * (k + 1), "white", shade=0.96, skip=("back", "bottom", "left", "right"))
     for s in (-1, 1):
         obox(g, F, s * 2.6 - 0.18, s * 2.6 + 0.18, -0.5, zf + 0.35, 0, 1.4, "white")
         obox(g, F, s * 2.6 - 0.18, s * 2.6 + 0.18, -0.5, zf - 0.45, 1.4, 2.95, "white")
@@ -353,7 +353,7 @@ def portico(g):
         rect(g, Fi, -X + bay * k, -X + bay * k + 0.45, zf, 6.7, 0, "stone_light", 0.6)
         rect(g, Fi, -X + bay * (k + 1) - 0.45, -X + bay * (k + 1), zf, 6.7, 0, "stone_light", 0.6)
     for op in ops:
-        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=10), 0.24, 0, 0.12, "white", legs=False)
+        arch_ring(g, F, Op(op.a, op.w, op.zs, op.zs, op.rise, seg=10), 0.24, 0, 0.12, "white", legs=False, inner=False)
         blob(g, F, op.a, op.top + 0.1, 0.16, 0.2, 0.34, 0.14, 3, 3, "white")
         if abs(op.a) > 0.1:
             railing_run(g, F.p(op.a + op.w / 2, 0, -0.25), F.p(op.a - op.w / 2, 0, -0.25), zf, 0.95, 1.4, 1.0, True, "lattice")
@@ -361,25 +361,31 @@ def portico(g):
         a = -X + bay * k
         for d in ((0,) if k in (0, m) else (-0.22, 0.22)):
             p = F.p(max(-X + 0.25, min(X - 0.25, a + d)), 0, 0.14)
-            column(g, p[0], p[1], zf, 4.72, 0.18, "white", 6)
+            column(g, p[0], p[1], zf, 4.72, 0.18, "white", base=True)
         obox(g, F, max(-X, a - 0.5), min(X, a + 0.5), 4.72, 4.92, 0, 0.42, "white", skip=("back",))
     mould(g, [(X, y1), (-X, y1)], cornice(H - 0.55, 0.65, 0.5), T, False)
     g.face([(-X, y0, H - 0.6), (X, y0, H - 0.6), (X, y1 - 0.4, H - 0.6), (-X, y1 - 0.4, H - 0.6)], "stone", (0, 0, -1), None, 0.55)
     flat(g, [(-X, y0), (X, y0), (X, y1), (-X, y1)], H + 0.1, ("lead", 2.4, LEAD), 0.9)
     for x, r in ((-7.8, 1.75), (0.0, 1.95), (7.8, 1.75)):
-        lathe(g, x, 11.3, [(r + 0.05, H + 0.08), (r + 0.05, H + 0.5), (r - 0.05, H + 0.55)], 16, T, False)
-        top = lead_dome(g, x, 11.3, H + 0.5, r, r * 0.72, 16, 4, LEAD)
+        lathe(g, x, 11.3, [(r + 0.05, H + 0.08), (r + 0.05, H + 0.5), (r - 0.05, H + 0.55)], 12, T, False)
+        top = lead_dome(g, x, 11.3, H + 0.5, r, r * 0.72, 12, 3, LEAD)
         finial(g, x, 11.3, top - 0.05, 1.35)
     # portal on the hall wall
     W = frame_of(0, 0, 0, 1, WD)
+    # it stands out from the wall, so the plinth and its moulding die into the jambs
     door = Op(0, 2.1, zf, zf + 2.55, 0.5, seg=8)
-    fill(g, W, door, 0.1, "wood_mid", 0.75)
-    obox(g, W, -0.04, 0.04, zf, zf + 3.0, 0.1, 0.16, "wood_dark", skip=("back",))
-    arch_ring(g, W, door, 0.32, 0.0, 0.3, "white")
-    img(g, W, "kitabe", 0, zf + 3.45, 3.0, 0.55, 0.12)
+    fill(g, W, door, 0.38, "wood_mid", 0.8)
+    obox(g, W, -0.04, 0.04, zf, zf + 3.0, 0.38, 0.43, "wood_dark", skip=("back",))
     for s in (-1, 1):
-        window(g, W, s * 4.4, 1.35, zf + 0.9, zf + 3.2, 0, "win_grille", t=0.2, p=0.12, rise=0, hood=0.12)
-        window(g, W, s * 8.2, 1.35, zf + 0.9, zf + 3.2, 0, "win_grille", t=0.2, p=0.12, rise=0, hood=0.12)
+        for z0, z1 in ((0.25, 1.05), (1.25, 2.35)):
+            obox(g, W, s * 0.52 - 0.34, s * 0.52 + 0.34, zf + z0, zf + z1, 0.38, 0.42, "wood_mid", shade=1.1, skip=("back",))
+    arch_ring(g, W, door, 0.34, 0.0, 0.56, "white", inner=True)
+    obox(g, W, -1.65, 1.65, zf + 3.42, zf + 3.6, 0.0, 0.6, "white", skip=("back",))
+    obox(g, W, -1.38, 1.38, zf + 3.64, zf + 4.62, 0.0, 0.16, "white", skip=("back", "bottom"))
+    img(g, W, "kitabe_nus", 0, zf + 3.73, 2.4, 0.80, 0.19)
+    for s in (-1, 1):
+        for a in (4.4, 8.2):
+            window(g, W, s * a, 1.35, Z1 + 0.42, Z1 + 2.35, 0, "win_grille", t=0.2, p=0.12, rise=0, hood=0.12, sill=False)
 
 
 def minaret(g, x, y):
@@ -396,7 +402,7 @@ def minaret(g, x, y):
     lathe(g, x, y, [(1.05, 11.4), (1.43, 11.8), (1.5, 12.35), (1.2, 13.15), (0.98, 13.6)], 16, T, False, 1.0, gad,
           shades=[0.76, 0.97, 1.02, 0.96])
     lathe(g, x, y, [(0.96, 13.5), (1.2, 13.75), (0.88, 13.95)], 12, T, False)
-    lathe(g, x, y, [(0.88, 13.9), (0.84, 20.0), (0.80, 25.0)], 16, "white", False, 0.97, fl)
+    lathe(g, x, y, [(0.88, 13.9), (0.80, 25.0)], 16, "white", False, 0.97, fl)
 
     def balcony(z, r):
         lobes = lambda t: 1.0 - 0.07 * (round(t * 12 / TAU) % 2)
@@ -410,7 +416,7 @@ def minaret(g, x, y):
     lathe(g, x, y, [(0.78, 27.0), (0.74, 31.6)], 16, "white", False, 0.97, fl)
     balcony(33.7, 0.74)
     lathe(g, x, y, [(0.72, 33.7), (0.69, 39.0)], 16, "white", False, 0.97, fl)
-    lathe(g, x, y, [(0.72, 38.9), (0.88, 39.25), (0.95, 39.5), (0.95, 39.8), (0.86, 39.9)], 12, T, False)
+    lathe(g, x, y, [(0.72, 38.9), (0.95, 39.45), (0.95, 39.8), (0.86, 39.9)], 12, T, False)
     n = 12
     rows = [(0.90, 39.86), (0.62, 42.4), (0.34, 45.2), (0.10, 47.9)]
     for (r0, z0), (r1, z1) in zip(rows, rows[1:]):
@@ -438,7 +444,7 @@ def hood(g, sx):
     """The sultan's door on the outer flank of the pavilion: double leaf between piers, under a canopy whose carved
     red-brown edge rises over the door and dips on both sides (refs/nusretiye/05)."""
     F = frame_of(sx * KX1, 0, sx, 0)
-    a, z, n = sx * (KY0 + KY1) / 2, 4.5, 18
+    a, z, n = sx * (KY0 + KY1) / 2, 4.5, 14
     bump = lambda u, w: math.exp(-(u / w) ** 2)
     out, inn = [], []
     for i in range(n + 1):
@@ -472,47 +478,63 @@ def fence_run(g, p0, p1, z=0.75, post=5.2):
     for i in range(n):
         a = (p0[0] + (p1[0] - p0[0]) * i / n, p0[1] + (p1[1] - p0[1]) * i / n)
         b = (p0[0] + (p1[0] - p0[0]) * (i + 1) / n, p0[1] + (p1[1] - p0[1]) * (i + 1) / n)
-        c = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-        rbox(g, c, (u.x, u.y), L / n / 2, 0.24, -0.5, z - 0.12, "stone_light", 0.98)
-        rbox(g, c, (u.x, u.y), L / n / 2, 0.31, z - 0.12, z, T, 1.0, True)
+        pr = [(-0.24, -0.4), (-0.24, z - 0.12), (-0.31, z - 0.12), (-0.31, z), (0.31, z), (0.31, z - 0.12), (0.24, z - 0.12), (0.24, -0.4)]
+        q = lambda p, o, h: (p[0] - u.y * o, p[1] + u.x * o, h)
+        for k, ((o0, h0), (o1, h1)) in enumerate(zip(pr, pr[1:])):
+            if k in (1, 5):                                                # a 7 cm underside just above the ground
+                continue
+            nr = (-u.y * (h0 - h1), u.x * (h0 - h1), o1 - o0)              # outward normal of the section's edge
+            g.face([q(a, o0, h0), q(b, o0, h0), q(b, o1, h1), q(a, o1, h1)], "stone_light" if k in (0, 6) else T, nr, None, 0.98)
         railing_run(g, a, b, z, 1.75, 1.75)
     for p in (p0, p1):                              # piers close the notch where two runs meet at a corner
         rbox(g, p, (u.x, u.y), 0.34, 0.34, -0.5, z + 0.05, T, 1.0)
     for i in range(n + 1):
         p = (p0[0] + (p1[0] - p0[0]) * i / n, p0[1] + (p1[1] - p0[1]) * i / n)
-        lathe(g, p[0], p[1], [(0.12, z), (0.10, z + 1.8), (0.17, z + 1.92), (0.0, z + 2.25)], 4, "khaki", False, (1.12, 1.05, 0.86), a0=math.pi / 4)
+        lathe(g, p[0], p[1], [(0.12, z), (0.15, z + 1.9), (0.0, z + 2.25)], 4, "khaki", False, (1.12, 1.05, 0.86), a0=math.pi / 4)
 
 
 def court(g, P):
     """Precinct (rides the ground): paved front court, cream iron fence on a stone base, gate with the name plaque,
     şadırvan with its tent-like lead roof, poplars, benches, lamps."""
     X, Y0, Y1, G0 = FX, FY0, FY1, GATE
-    pave(g, P, [(-X, -7.5), (X, -7.5), (X, Y1), (-X, Y1)], ("setts", 4.0, (1.0, 0.97, 0.92)), 0.06,
-         holes=[[(-19.6, 8.6), (19.6, 8.6), (19.6, 17.0), (-19.6, 17.0)], [(-13, -7), (13, -7), (13, 9), (-13, 9)]])
+    pave(g, P, [(-X, Y0), (X, Y0), (X, Y1), (-X, Y1)], ("setts", 4.0, (1.0, 0.97, 0.92)), 0.06,
+         holes=[[(-19.6, 8.6), (19.6, 8.6), (19.6, 17.0), (-19.6, 17.0)], [(-13, -7), (13, -7), (13, 9), (-13, 9)], [(-9.8, -8.9), (9.8, -8.9), (9.8, 9), (-9.8, 9)]])
     for p0, p1 in (((-X, Y0), (X, Y0)), ((X, Y0), (X, Y1)), ((-X, Y1), (-X, Y0)), ((X, Y1), (G0 + 4.6, Y1)), ((-G0 - 4.6, Y1), (-X, Y1))):
         fence_run(g, p0, p1)
     F = frame_of(0, Y1, 0, 1)
     for s in (-1, 1):
-        x = s * (G0 + 0.45)
-        bx(g, x - 0.45, x + 0.45, Y1 - 0.45, Y1 + 0.45, -0.5, 3.35, "stone_light")
-        mould(g, [(x - 0.45, Y1 - 0.45), (x + 0.45, Y1 - 0.45), (x + 0.45, Y1 + 0.45), (x - 0.45, Y1 + 0.45)], cornice(3.3, 0.4, 0.2), T)
-        lathe(g, x, Y1, [(0.3, 3.7), (0.34, 3.95), (0.2, 4.2), (0.0, 4.25)], 8, T)
-        finial(g, x, Y1, 4.15, 0.9)
+        level(g, P, lambda q, x=s * (G0 + 0.45): gate_pier(q, x, Y1), (s * (G0 + 0.45), Y1))
         xa, xb = sorted((s * (G0 + 0.9), s * (G0 + 4.6)))
         bx(g, xa, xb, Y1 - 0.3, Y1 + 0.3, -0.5, 2.35, "stone_light")
         bx(g, xa - 0.06, xb + 0.06, Y1 - 0.4, Y1 + 0.4, 2.35, 2.55, T, skip=())
-        for f in (F, frame_of(0, Y1, 0, -1)):
-            ax = -(xa + xb) / 2 if f.n.y > 0 else (xa + xb) / 2
-            img(g, f, "plaque_nus", ax, 0.95, 3.3, 0.83, 0.34)
+    img(g, F, "plaque_nus", G0 + 2.66, 0.77, 3.0, 1.01, 0.34)               # stands behind the gate in reality, drivers could not read it there
+    obox(g, F, -G0 - 4.14, -G0 - 1.18, 0.62, 2.0, 0.3, 0.35, "white", shade=0.98, skip=("back",))     # a plain raised panel on the other wall
     railing_run(g, (-G0, Y1), (G0, Y1), 0.12, 2.7, 1.6)
-    # şadırvan
+    level(g, P, sadirvan, SAD)
+    for i, (px, py, h) in enumerate(((-23.6, 3.0, 17.0), (-23.0, -3.4, 15.0), (23.4, 1.6, 16.5), (23.2, -5.4, 14.5))):
+        poplar(g, px, py, h, 1.55, i)
+    for px in (-16.0, -8.5, 8.5, 16.0):
+        street_lamp(g, px, 20.9, 3.6)
+    for px, r in ((-13.0, 0.0), (-6.5, 0.0), (6.5, 0.0), (13.0, 0.0)):
+        bench(g, px, 18.6, r)
+
+
+def gate_pier(g, x, y):
+    bx(g, x - 0.45, x + 0.45, y - 0.45, y + 0.45, -0.6, 3.35, "stone_light")
+    mould(g, [(x - 0.45, y - 0.45), (x + 0.45, y - 0.45), (x + 0.45, y + 0.45), (x - 0.45, y + 0.45)], cornice(3.3, 0.4, 0.2), T)
+    lathe(g, x, y, [(0.3, 3.7), (0.34, 3.95), (0.0, 4.25)], 8, T)
+    finial(g, x, y, 4.15, 0.9)
+
+
+def sadirvan(g):
+    """Ablution fountain under a tent-like lead roof."""
     x, y = SAD
-    lathe(g, x, y, [(3.0, -0.4), (3.0, 0.2), (2.7, 0.22), (2.7, 0.36), (0.0, 0.37)], 16, "stone_light", False)
-    lathe(g, x, y, [(1.25, 0.36), (1.25, 1.7), (1.4, 1.75), (1.4, 1.9), (0.0, 2.1)], 12, "white", False)
+    lathe(g, x, y, [(3.0, -0.4), (3.0, 0.3), (0.0, 0.37)], 16, "stone_light", False)
+    lathe(g, x, y, [(1.25, 0.36), (1.25, 1.7), (1.4, 1.75), (1.4, 1.9), (0.0, 2.1)], 8, "white", False)
     for i in range(8):
         t = TAU * (i + 0.5) / 8
-        column(g, x + 2.45 * math.cos(t), y + 2.45 * math.sin(t), 0.36, 3.3, 0.13, "white", 6)
-    lathe(g, x, y, [(0.0, 3.32), (3.0, 3.3), (3.45, 3.42), (3.5, 3.62), (3.45, 3.72)], 20, "oxblood", True, shades=[0.7, 0.75, 1.0, 1.05])
+        column(g, x + 2.45 * math.cos(t), y + 2.45 * math.sin(t), 0.36, 3.3, 0.13, "white")
+    lathe(g, x, y, [(0.0, 3.32), (3.0, 3.3), (3.48, 3.48), (3.45, 3.72)], 16, "oxblood", True, shades=[0.7, 0.75, 1.0])
     prof = [(3.42, 3.7), (2.5, 4.35), (1.65, 5.2), (0.95, 6.3), (0.4, 7.5), (0.12, 8.1)]
     for (ra, za), (rb, zb) in zip(prof, prof[1:]):
         for i in range(16):
@@ -520,12 +542,6 @@ def court(g, P):
             lead_cell(g, [(x + ra * math.cos(a), y + ra * math.sin(a), za), (x + ra * math.cos(b), y + ra * math.sin(b), za), (x + rb * math.cos(b), y + rb * math.sin(b), zb),
                           (x + rb * math.cos(a), y + rb * math.sin(a), zb)], i, LEAD, None, True, 0.95)
     finial(g, x, y, 8.0, 1.5)
-    for i, (px, py, h) in enumerate(((-23.6, 3.0, 17.0), (-23.0, -3.4, 15.0), (23.4, 1.6, 16.5), (23.2, -5.4, 14.5))):
-        poplar(g, px, py, h, 1.55, i)
-    for px in (-16.0, -8.5, 8.5, 16.0):
-        street_lamp(g, px, 20.9, 3.6)
-    for px, r in ((-13.0, 0.0), (-6.5, 0.0), (6.5, 0.0), (13.0, 0.0)):
-        bench(g, px, 18.6, r)
 
 
 def cols(cl):

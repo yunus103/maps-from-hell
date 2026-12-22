@@ -8,3 +8,4 @@
 08_aerial_dome_cascade.jpg	https://commons.wikimedia.org/wiki/File:20260213_Istanbul_04_(42170).jpg	CC BY 4.0	<bdi>Sergey A.</bdi>
 09_gate_portal.jpg	https://commons.wikimedia.org/wiki/File:Kilic_Ali_Pasa_Mosque_1.jpg	CC BY-SA 4.0	<a href="//commons.wikimedia.org/wiki/User:Nassima_Chahboun" title="User:Nassima
 10_sign_plaque.jpg	https://commons.wikimedia.org/wiki/File:Kilic_Ali_Pasa_Mosque_2.jpg	CC BY-SA 4.0	<a href="//commons.wikimedia.org/wiki/User:Nassima_Chahboun" title="User:Nassima
+traced: the gate panel in the atlas (kitabe_kap) follows the strokes of 09; the wording of the brass plate (plaque_kap) is 10
