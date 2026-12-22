@@ -1,6 +1,6 @@
 """Touch pass: the stepped streets were blank slabs half a metre and more apart. Treads get the pavement's stone, laid along
 each slab, with a plain light strip at the front edge; the faces under it go darker, and stair steps of ordinary height
-lead down to the next slab.
+lead down to the next slab. The yards around them, one flat colour so far, are paved as well.
 """
 from collections import namedtuple
 
@@ -98,6 +98,31 @@ def flight(step, uv):
     return out
 
 
+def yards(city, near, stats):
+    """Paves the plain ground (the flat beige at the top of the palette's first column) within 12 m of a step."""
+    for key in city.visual():
+        g = city.glb(key)
+        for name, nd in g.nodes():
+            for prim in g.prims(nd) if name == 'city_land' else ():
+                s = g.read(prim).soup()
+                up, size = faces(s)
+                uv = s[:, :, 6:8]
+                plain = (up > .7) & (size > .01) & (uv.reshape(len(s), -1)[:, ::2].max(1) < .0625)
+                plain &= (uv[:, :, 1].min(1) > .7501) & (uv[:, :, 1].max(1) < .755)
+                plain[plain] = near.query(s[plain][:, :, [0, 2]].mean(1))[0] < 12
+                if not plain.any():
+                    continue
+                new = []
+                for t in s[plain]:
+                    t = t.copy()
+                    t[:, 6:8] = PAVING[0] + t[:, [0, 2]] / TILE * (PAVING[1] - PAVING[0])
+                    new += squares(t)
+                stats['yard m2'] += int(size[plain].sum())
+                stats['triangles'] += len(new) - plain.sum()
+                g.write_prim(prim, Mesh.of_soup(np.concatenate([s[~plain], np.array(new)]), g.material(prim)))
+    city.resync({'city_land'})
+
+
 def run(city, stats):
     whole = [city.glb('city').read(p).soup() for n, nd in city.glb('city').nodes() if n == NAME for p in city.glb('city').prims(nd)]
     tree, own, steps = treads(np.concatenate(whole))
@@ -139,3 +164,4 @@ def run(city, stats):
                 stats['triangles'] += len(new) - top.sum()
                 g.write_prim(prim, Mesh.of_soup(np.concatenate([rest, np.array(new)]), g.material(prim)))
     city.resync({NAME})
+    yards(city, cKDTree(tree.data[:, [0, 2]]), stats)
