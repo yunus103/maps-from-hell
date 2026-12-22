@@ -1,6 +1,6 @@
 # Atlas slot 9 (MSGSÜ): the university logo glyph (real image, recoloured to the official navy), a Turkish flag,
-# the university's own flag, a cast-iron railing panel, the İETT stop plate, two mast banners (white and navy) and the
-# carved history lines of the gate wall (refs/msgsu/07_gate_marble_lettering.jpg). Run with system Python:
+# the university's own flag, a cast-iron railing panel, the İETT stop plate, two mast banners (white and navy).
+# Run with system Python:
 #   python -I assets/raw/map/landmarks/msgsu/make_atlas.py
 # Writes atlas/slot9.png (512 x 512 RGBA). The rects below are mirrored in build_msgsu.py (RECT).
 import math
@@ -17,8 +17,7 @@ FONT_B = "C:/Windows/Fonts/segoeuib.ttf"
 FONT_A = "C:/Windows/Fonts/arialbd.ttf"
 
 RECT = {"logo": (4, 4, 248, 162), "flag": (260, 4, 126, 84), "uniflag": (390, 4, 118, 79), "rail": (4, 174, 252, 156),
-        "durak": (4, 338, 250, 150), "banner_w": (260, 92, 118, 354), "banner_n": (384, 92, 118, 354),
-        "history": (260, 452, 248, 56)}
+        "durak": (4, 338, 250, 150), "banner_w": (260, 92, 118, 354), "banner_n": (384, 92, 118, 354)}
 FONT_S = "C:/Windows/Fonts/timesbd.ttf"
 
 
@@ -141,25 +140,11 @@ def banner(w, h, navy):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def history(w, h):
-    """The carved lower lines of the real wall, wording and dates as in refs/msgsu/07_gate_marble_lettering.jpg."""
-    k = 4
-    W, H = w * k, h * k
-    im = Image.new("RGBA", (W, H), (44, 44, 62, 0))
-    d = ImageDraw.Draw(im)
-    rows = ("1982  MİMAR SİNAN ÜNİVERSİTESİ  2004", "1928 · GÜZEL SANATLAR AKADEMİSİ · 1982",
-            "1883 · SANAYİ-İ NEFİSE MEKTEB-İ ÂLİSİ · 1928")
-    f = fit(d, rows[2], FONT_S, 30 * k, W * 0.98)
-    for i, t in enumerate(rows):
-        centred(d, t, f, W / 2, H * (i + 0.5) / 3, (44, 44, 62, 255))
-    return im.resize((w, h), Image.LANCZOS)
-
-
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     at = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
     make = {"logo": lambda w, h: glyph((w, h)), "flag": turkish_flag, "uniflag": uni_flag, "rail": railing, "durak": durak,
-            "banner_w": lambda w, h: banner(w, h, False), "banner_n": lambda w, h: banner(w, h, True), "history": history}
+            "banner_w": lambda w, h: banner(w, h, False), "banner_n": lambda w, h: banner(w, h, True)}
     for key, (x, y, w, h) in RECT.items():
         at.alpha_composite(make[key](w, h), (x, y))
     at.save(OUT)

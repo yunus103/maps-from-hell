@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "map"))
 import lm_lib  # noqa: E402  (also puts the kit folder on the path)
+import street_trees  # noqa: E402
 import kit_lib  # noqa: E402
 from kit_lib import Fr  # noqa: E402
 import kit_modules as KM  # noqa: E402
@@ -52,10 +53,10 @@ PAINT = {
     "b_blue": ("blue", (0.62, 0.72, 0.92)),
     "b_pink": ("coral", (0.86, 0.80, 0.84)),
     "b_paver": ("metal_light", (0.80, 0.78, 0.74)),
-    "b_plum": ("fabric_purple", (0.84, 0.46, 0.32)),
-    "b_leaf": ("plant", (0.50, 0.66, 0.62)),
     "b_lobby": ("glassLit", (1.0, 0.94, 0.84)),
 }
+# vertex tints that turn the street tree's crown volumes (on the purple swatch) and leaf sprays into a purple-leaved plum
+CROWN_PLUM, LEAF_PLUM = (0.92, 0.40, 0.30), (1.0, 0.20, 1.0)
 NAVY = "b_navy"
 
 
@@ -263,6 +264,7 @@ def kit_piece(name):
     with bpy.data.libraries.load(os.path.join(lm_lib.KIT_DIR, "kit.blend"), link=False) as (src, dst):
         dst.objects = [name]
     ob = dst.objects[0]
+    street_trees.dress_tree(ob, name)      # the crowns the game's own street trees are exported with
     me = ob.data
     slot_of = {"M_kit": 0, "M_signs": 1, "M_shadow": 2, "M_kit2": 3}
     g = G()
@@ -280,6 +282,29 @@ def kit_piece(name):
             bpy.data.materials.remove(m)
     KIT[name] = g
     return g
+
+
+def tree_piece(name, bed=True, plum=False):
+    """A kit tree, without its planting bed and shadow (for planters and lawns) or with the leaves of a purple plum."""
+    src, out = kit_piece(name), G()
+    aw, ah, cw, ch = kit_lib.AW, kit_lib.AH, kit_lib.CW, kit_lib.CH
+    u0, v0 = kit_lib.card_uv("tree", 0, 0)
+    u1, v1 = kit_lib.card_uv("tree", 1, 1)
+    cell = lambda sw: (kit_lib.SW[sw][0] % 16, kit_lib.SW[sw][0] // 16)
+    green, purple = cell("plant"), cell("fabric_purple")
+    for f, slot, sm in zip(src.f, src.slot, src.sm):
+        pts, uv, col = ([a[i] for i in f] for a in (src.v, src.uv, src.col))
+        if not bed and max(p[2] for p in pts) < 0.45 and min(p[2] for p in pts) < 0.4:
+            continue
+        t = (1.0, 1.0, 1.0)
+        if plum and slot == 0:
+            if all(u0 <= u <= u1 and v0 <= v <= v1 for u, v in uv):
+                t = LEAF_PLUM
+            elif all((int(u * aw // cw), int(v * ah // ch)) == green for u, v in uv):
+                t = CROWN_PLUM
+                uv = [(u + (purple[0] - green[0]) * cw / aw, v + (purple[1] - green[1]) * ch / ah) for u, v in uv]
+        out._push(pts, uv, [tuple(c * k for c, k in zip(q, t)) + (1.0,) for q in col], slot, sm)
+    return out
 
 
 def place(g, sub, x, y, z, yaw=0.0, s=1.0, sz=None):
@@ -338,9 +363,18 @@ def pier(g, F, a0, a1, z0, z1, back, ribs=3, front=0.42):
     g.fbox(F, a0 - 0.07, a1 + 0.07, z1 - 0.5, z1, back, 0.62, "b_white", skip=("back",))
 
 
-def lobby(g, F, a0, a1, z1, o, cols, sw="shopGlass"):
+def lobby(g, F, a0, a1, z1, o, cols, sw="b_glass_d"):
     """Ground-storey glazing at depth o with white frames."""
-    KM.glass(g, F, a0, a1, 0.0, z1, o, sw)
+    if sw == "b_glass_d":       # blue like the curtain wall above, one pale reflection across the panes
+        r = random.Random(int(a0 * 10) + cols)
+        w = a1 - a0
+        for i in range(cols):
+            quad(g, F, a0 + w * i / cols, a0 + w * (i + 1) / cols, 0.0, z1, o, r.choice((sw, "b_glass", "b_glass")), r.uniform(0.84, 0.98))
+        x, bw, lean = a0 + w * r.uniform(0.08, 0.3), w * 0.11, min(w * 0.4, z1 * 0.5)
+        g.face([F.p(x, 0.18, o + 0.03), F.p(x + bw, 0.18, o + 0.03), F.p(x + bw + lean, z1, o + 0.03), F.p(x + lean, z1, o + 0.03)],
+               "b_sky", tuple(F.n), shade=0.8)
+    else:
+        KM.glass(g, F, a0, a1, 0.0, z1, o, sw)
     for i in range(cols + 1):
         am = min(a1 - 0.05, max(a0 + 0.05, a0 + (a1 - a0) * i / cols))
         g.fbox(F, am - 0.05, am + 0.05, 0.0, z1, o, o + 0.1, "b_white", skip=("back", "bottom", "top"))
@@ -354,7 +388,7 @@ def main_front(g, F, a0, a1, sea):
     pw = 1.3
     piers = [a0 + (w - pw) * k / 3 for k in range(4)]
     for k in range(3):
-        lobby(g, F, piers[k] + pw, piers[k + 1], Z_SLAB, -1.1, 5, "b_lobby" if (k == 1 and not sea) else "shopGlass")
+        lobby(g, F, piers[k] + pw, piers[k + 1], Z_SLAB, -1.1, 5, "b_lobby" if (k == 1 and not sea) else "b_glass_d")
     g.face([F.p(a0, Z_SLAB, -1.1), F.p(a1, Z_SLAB, -1.1), F.p(a1, Z_SLAB, 0.2), F.p(a0, Z_SLAB, 0.2)], "b_white", (0, 0, -1), shade=0.7)
     g.face([F.p(a0, 0.02, -1.1), F.p(a0, 0.02, 0.0), F.p(a1, 0.02, 0.0), F.p(a1, 0.02, -1.1)], "b_paver", (0, 0, 1), shade=0.9)
     g.fbox(F, a0, a1, Z_SLAB, Z_CW, -0.4, 0.2, "b_white", skip=("back", "bottom"))
@@ -406,7 +440,7 @@ def wing_front(g, F, a0, a1, sea, seed):
         b0 = a0 + pw + bay * k
         b1 = b0 + bay - pw
         what = None if sea else SHOPS[k]
-        lobby(g, F, b0, b1, 4.1, -0.6, 3, "b_lobby" if what in ("cafe", "door") else "shopGlass")
+        lobby(g, F, b0, b1, 4.1, -0.6, 3, "b_lobby" if what in ("cafe", "door") else "b_glass_d")
         curtain(g, F, b0, b1, 4.5, 7.7, -0.35, 4, 3, seed + k)
         bm = (b0 + b1) / 2
         if sea and k % 2 == 0:
@@ -452,7 +486,7 @@ def wing_front(g, F, a0, a1, sea, seed):
 def annex_front(g, F, a0, a1, sea):
     """Cream annex: shopfront storey, two storeys of ribbon windows, flat roof with a parapet."""
     x0, x1 = a0 + 0.6, a1 - 0.6
-    rows = ((0.3, 3.9, "shopGlass"), (4.9, 6.7, "b_glass"), (8.0, 9.8, "b_glass"))
+    rows = ((0.3, 3.9, "b_glass_d"), (4.9, 6.7, "b_glass"), (8.0, 9.8, "b_glass"))
     KM.wall_holes(g, F, a0, a1, 0.0, H_ANNEX - 0.6, [(x0, x1, z0, z1) for z0, z1, _ in rows], "b_cream", shade=0.97)
     for i, (z0, z1, sw) in enumerate(rows):
         KM.reveal(g, F, x0, x1, z0, z1, 0.3, "b_white")
@@ -561,41 +595,17 @@ def entrance(g, F, am):
 
 
 # ---------------------------------------------------------------- street furniture, garden, quay
-def leaf_ball(g, c, r, sw, rr, seg=11, rows=7, squash=0.94):
-    """Clipped foliage ball: slightly uneven, darker below."""
-    c = Vector(c)
-    ring = []
-    for j in range(rows + 1):
-        ph = math.pi * j / rows
-        off = 0.5 * (j % 2)
-        ring.append([c + Vector((math.sin(ph) * math.cos(2 * math.pi * (i + off) / seg), math.sin(ph) * math.sin(2 * math.pi * (i + off) / seg),
-                                 -math.cos(ph) * squash)) * r * (rr.uniform(0.95, 1.05) if 0 < j < rows else 1.0) for i in range(seg)])
-    for j in range(rows):
-        for i in range(seg):
-            k = (i + 1) % seg
-            q = [ring[j][i], ring[j][k], ring[j + 1][k], ring[j + 1][i]]
-            tris = ([q[0], q[2], q[3]], [q[0], q[1], q[2]])
-            for t in (tris if 0 < j < rows - 1 else (tris[:1] if j == 0 else tris[1:])):
-                m = (t[0] + t[1] + t[2]) / 3 - c
-                g.face([tuple(p) for p in t], sw, tuple(m), shade=(0.66 + 0.40 * (m.z / r + 1) / 2) * rr.uniform(0.96, 1.05))
-
-
-def pom_tree(g, x, y, z, h=3.3, r=0.95, seed=0, sw="b_leaf"):
-    """Round clipped tree (refs 01, 08) in a square white planter."""
-    rr = random.Random(seed)
+def pom_tree(g, x, y, z, h=3.3, seed=0):
+    """Small clipped street tree (refs 01, 08) in a square white planter, total height h."""
     obox(g, (x, y), U, 0.5, 0.5, z - 0.05, z + 0.55, "b_white", 0.92)
     obox(g, (x, y), U, 0.42, 0.42, z + 0.4, z + 0.6, "wood_dark")
-    g.cyl(x, y, z + 0.55, z + h - r, 0.07, 6, "wood_mid", caps=False)
-    leaf_ball(g, (x, y, z + h - 0.15 * r), r, sw, rr)
+    k = (h - 0.5) / 5.43
+    place(g, tree_piece("K_tree", bed=False), x, y, z + 0.5, seed * 1.3, k * 1.08, k)
 
 
 def plum_tree(g, x, y, z, seed):
-    """Purple-leaved plum (refs 01, 02): short trunk, five overlapping crown balls."""
-    rr = random.Random(seed)
-    g.cyl(x, y, z, z + 2.5, 0.15, 7, "wood_dark", r1=0.1, caps=False)
-    for dx, dy, dz, r in ((0, 0, 3.9, 1.25), (0.95, 0.2, 3.2, 0.95), (-0.9, 0.35, 3.3, 0.98), (0.1, -0.95, 3.1, 0.92), (-0.1, 0.95, 3.35, 0.9)):
-        g.beam((x, y, z + 2.2), (x + dx * 0.7, y + dy * 0.7, z + dz - 0.3), 0.09, 0.09, "wood_dark")
-        leaf_ball(g, (x + dx, y + dy, z + dz), r, "b_plum", rr, 9, 6, 0.86)
+    """Purple-leaved plum (refs 01, 02): the street tree with dark red-purple leaves."""
+    place(g, tree_piece("K_tree", bed=False, plum=True), x, y, z, seed * 1.3, 0.92, 0.88)
 
 
 def flower_clump(g, x, y, z, r, sw, rr):
@@ -694,7 +704,8 @@ def booth(g, col, x, y, z, yaw):
         uu = u * sgn
         F = Fr((c.x - uu.x * 2.0, c.y - uu.y * 2.0, zl + 0.3), (uu.x, uu.y, 0))
         fquad(g, F, 0.0, 1.35, 0.0, 1.35, 0.04, "diamond")
-        letters(g, "BAU", F, 1.5, 0.68, 0.0, 1.15, 2.5, SERIF, 0.05, "b_blue")
+        g.fbox(F, 1.42, 4.02, 0.02, 1.34, 0.0, 0.025, "b_white")
+        letters(g, "BAU", F, 1.5, 0.68, 0.025, 1.05, 2.44, SERIF, 0.05, "b_blue")
     col.box((x, y), (u.x, u.y), 1.5, 1.05, z - 0.5, z + 2.5)
 
 
@@ -941,10 +952,20 @@ def build():
             aa0, aa1 = a0 + (a1 - a0) * i / nx, a0 + (a1 - a0) * (i + 1) / nx
             gx.face([(*P2(aa0, d0), z0 + zoff), (*P2(aa1, d0), z0 + zoff), (*P2(aa1, d1), z0 + zoff), (*P2(aa0, d1), z0 + zoff)],
                     sw, (0, 0, 1), shade=shade * (0.96 + 0.08 * (i % 2)))
-    pave(q, A_W - 1.0, A_E + 1.0, D1, 31.0, "b_paver", 0.02, 1.0, 12)
-    pave(q, 15.5, 22.5, 31.0, 35.2, "b_paver", 0.02, 1.05)
-    pave(q, 44.0, 47.0, 31.0, 35.2, "b_paver", 0.02, 1.05)
-    pave(q, 61.0, A_E, 31.0, 35.2, "b_paver", 0.02, 1.02, 2)
+    def slabs(gx, a0, a1, d0, d1, zoff):
+        """Paving with joints: the kit's 2 m paver tile, cut on its own grid."""
+        for i in range(math.floor(a0 / 2), math.ceil(a1 / 2)):
+            for j in range(math.floor(d0 / 2), math.ceil(d1 / 2)):
+                a, b = max(a0, 2.0 * i), min(a1, 2.0 * i + 2)
+                c, d = max(d0, 2.0 * j), min(d1, 2.0 * j + 2)
+                if b - a > 1e-4 and d - c > 1e-4:
+                    ring = ((a, d), (b, d), (b, c), (a, c))
+                    gx._push([(*P2(*p), z0 + zoff) for p in ring], [kit_lib.tile_uv("paver", p / 2 - i, e / 2 - j) for p, e in ring],
+                             [(0.80, 0.84, 0.90, 1.0)] * 4, 0, False)
+    slabs(q, A_W - 1.0, A_E + 1.0, D1, 31.0, 0.02)
+    slabs(q, 15.5, 22.5, 31.0, 35.2, 0.02)
+    slabs(q, 44.0, 47.0, 31.0, 35.2, 0.02)
+    slabs(q, 61.0, A_E, 31.0, 35.2, 0.02)
     for a0, a1 in ((A_W, 15.5), (22.5, 44.0), (47.0, 61.0)):
         pave(q, a0, a1, 31.5, 34.6, "plant", 0.05, 1.0, 5)
         for d0, d1 in ((31.5, 31.85), (34.25, 34.6)):
@@ -981,11 +1002,11 @@ def build():
             plank_bench(q, col, P2(a + 0.72, 35.7), P2(tubs[i + 1] - 0.72, 35.7), z0)
     for i, a in enumerate((14.4, 30.3, 42.9, 48.2)):
         x, y = P2(a, 33.0)
-        pom_tree(q, x, y, z0 + 0.04, 3.2, 1.0, 20 + i)
+        pom_tree(q, x, y, z0 + 0.04, 3.4, 20 + i)
         col.box((x, y), (U.x, U.y), 0.5, 0.5, z0 - 0.5, z0 + 1.5)
     # the huge plane tree right of the entrance, purple-leaved plums left of it (refs 01, 02)
     x, y = P2(35.5, 33.0)
-    place(q, kit_piece("K_tree_plane"), x, y, z0 + 0.04, 0.6, 1.05, 1.62)
+    place(q, kit_piece("K_tree_plane"), x, y, z0 + 0.04, 0.6, 1.1, 1.3)
     col.box((x, y), (U.x, U.y), 0.5, 0.5, z0 - 0.5, z0 + 3.0)
     for i, (a, d) in enumerate(((-1.6, 33.0), (57.5, 33.0))):
         x, y = P2(a, d)
@@ -1029,7 +1050,7 @@ def build():
         person(q, x, y, z0 + 0.03, yaw_u + yaw, 500 + k, pose, carry)
     # ---------------- street side
     r = G(ao=True)
-    pave(r, A_W - 1.0, A_E + 1.0, 10.6, D0, "b_paver", 0.0, 0.94, 14)
+    slabs(r, A_W - 1.0, A_E + 1.0, 10.6, D0, 0.0)
     # library bays: iron railing, bedding strip, clipped trees (ref 08)
     iron_rail(r, col, 53.4, 66.6, 10.75, z0)
     pave(r, 53.5, 66.5, 10.95, 11.9, "plant", 0.05, 1.0, 4)
@@ -1039,9 +1060,9 @@ def build():
         flower_clump(r, x, y, z0 + 0.06, 0.27, ("flower_red", "flower_yel", "flower_pink")[i % 3], random.Random(40 + i))
     iron_rail(r, col, 36.6, 41.8, 10.75, z0)
     iron_rail(r, col, 43.6, 47.6, 10.75, z0)
-    for i, (a, d) in enumerate(((57.6, 11.45), (62.9, 11.45), (48.6, 11.3), (35.6, 11.3), (9.3, 11.2), (27.4, 11.2))):
+    for i, (a, d) in enumerate(((57.6, 11.45), (48.6, 11.3), (35.6, 11.3), (9.3, 11.2), (27.4, 11.2))):
         x, y = P2(a, d)
-        pom_tree(r, x, y, z0, 3.5, 0.95, i)
+        pom_tree(r, x, y, z0, 3.1, i)
         col.box((x, y), (U.x, U.y), 0.5, 0.5, z0 - 0.5, z0 + 1.5)
     # campus café tables behind the railing
     for i, a in enumerate((38.2, 40.6, 44.6, 46.4)):

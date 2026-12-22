@@ -25,6 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "map"))
 import lm_lib  # noqa: E402  (also puts the kit folder on the path)
+import street_trees  # noqa: E402
 import kit_lib  # noqa: E402
 from kit_lib import Fr  # noqa: E402
 import kit_modules as KM  # noqa: E402
@@ -33,8 +34,7 @@ import kit_modules3 as KM3  # noqa: E402
 
 GROUP, SLOT = "msgsu", 9
 RECT = {"logo": (4, 4, 248, 162), "flag": (260, 4, 126, 84), "uniflag": (390, 4, 118, 79), "rail": (4, 174, 252, 156),
-        "durak": (4, 338, 250, 150), "banner_w": (260, 92, 118, 354), "banner_n": (384, 92, 118, 354),
-        "history": (260, 452, 248, 56)}
+        "durak": (4, 338, 250, 150), "banner_w": (260, 92, 118, 354), "banner_n": (384, 92, 118, 354)}
 SERIF = "C:/Windows/Fonts/timesbd.ttf"
 SANS = "C:/Windows/Fonts/segoeuib.ttf"
 NAVY = "screen"
@@ -539,7 +539,7 @@ def simplify(pts, eps):
 GLYPHS = {}
 
 
-def text_mesh(text, font, eps=0.012):
+def text_mesh(text, font, eps=0.022):
     """Lettering as a light flat mesh (em units, centred): font outlines with their curves thinned out.
     Returns verts, triangles, contour edges (outward side on the right of a -> b)."""
     key = (text, font, eps)
@@ -757,8 +757,11 @@ def link(g, col, z0):
         g.fbox(F, -0.0, w, hp, hp + 0.2, -0.5, 0.28, "m_grid_l", skip=("back",))
         name_sign(g, F, w / 2, (h2 - 0.3 + hp) / 2 + 0.02, 0.1, 2.7, 0.5, w_max=5.9)
         g.fbox(F, 0.0, w, SKIRT, 0.02, -0.35, 1.4 if side == "land" else 0.6, "m_grid_l", skip=("back", "bottom"))
-        # door canopy
-        g.fbox(F, w / 2 - 1.8, w / 2 + 1.8, 2.75, 2.95, 0.0, 1.3, "metal", skip=("back",))
+        # door canopy: slab with a deep edge on two brackets
+        g.fbox(F, w / 2 - 1.8, w / 2 + 1.8, 2.72, 3.02, 0.0, 1.3, "m_grid_l", skip=("back",))
+        for a in (w / 2 - 1.5, w / 2 + 1.5):
+            g.beam(F.p(a, 2.1, 0.02), F.p(a, 2.75, 1.05), 0.08, 0.08, "metal")
+            g.beam(F.p(a, 2.05, 0.04), F.p(a, 2.75, 0.04), 0.08, 0.06, "metal")
     g.face([W(sa, ta, z0 + hp - 0.05), W(sb, ta, z0 + hp - 0.05), W(sb, tb, z0 + hp - 0.05), W(sa, tb, z0 + hp - 0.05)], "concrete", (0, 0, 1))
     pts = [W2(sa - 0.2, ta), W2(sb + 0.2, ta), W2(sb + 0.2, tb), W2(sa - 0.2, tb)]
     col.prism(pts, z0 - 1.0, z0 + hp)
@@ -1040,6 +1043,7 @@ def kit_piece(name):
     with bpy.data.libraries.load(os.path.join(lm_lib.KIT_DIR, "kit.blend"), link=False) as (src, dst):
         dst.objects = [name]
     ob = dst.objects[0]
+    street_trees.dress_tree(ob, name)      # the crowns the game's own street trees are exported with
     me = ob.data
     slot_of = {"M_kit": 0, "M_signs": 1, "M_shadow": 2, "M_kit2": 3}
     g = G()
@@ -1247,8 +1251,7 @@ def fish_sculpture(g, col, x, y, z, yaw):
     fin([(-1.7, 2.45), (-2.55, 3.1), (-2.4, 2.4), (-2.55, 1.7), (-1.7, 2.35)])
     fin([(-0.7, 3.02), (0.55, 3.1), (-0.35, 3.72), (-0.95, 3.66)])
     for k in (-1, 1):
-        g.sphere(P(1.05, 0.33 * k, 2.6), 0.13, 7, 4, "m_marble")
-        g.sphere(P(1.09, 0.42 * k, 2.6), 0.07, 6, 3, "black")
+        g.sphere(P(1.07, 0.35 * k, 2.6), 0.09, 6, 3, "m_bronze")
     g.cyl(x, y, z - 0.1, z + 1.75, 0.09, 6, "metal")
     obox(g, (x, y), US, 0.5, 0.5, z - 0.1, z + 0.3, "m_post")
     col.box((x, y), tuple(US), 0.5, 0.5, z - 0.5, z + 1.5)
@@ -1308,6 +1311,48 @@ def cafe_table(g, x, y, z, seed):
             g.beam((cx + q, cy + q, z), (cx + q, cy + q, z + 0.42), 0.04, 0.04, "metal")
 
 
+# the carved lower lines of the real wall, wording and dates as in refs/msgsu/07_gate_marble_lettering.jpg
+HISTORY = "\n".join(("1982  MİMAR SİNAN ÜNİVERSİTESİ  2004", "1928 · GÜZEL SANATLAR AKADEMİSİ · 1982",
+                     "1883 · SANAYİ-İ NEFİSE MEKTEB-İ ÂLİSİ · 1928"))
+
+
+def clip_half(poly, p, n):
+    """Part of a convex xy polygon on the side of the line through p that n points to."""
+    out = []
+    for q, r in zip(poly, poly[1:] + poly[:1]):
+        dq, dr = (q - p).dot(n), (r - p).dot(n)
+        if dq >= 0:
+            out.append(q)
+        if (dq >= 0) != (dr >= 0):
+            out.append(q.lerp(r, dq / (dq - dr)))
+    return out
+
+
+def forecourt(g, line, dg, gu, rn, reach, planes):
+    """Granite setts between the splayed name walls, from the gate to just past the fence line, closed by a flush kerb."""
+    gc = line.at(dg)
+    c, over = 2.0, 0.75
+    n = int(reach / c) + 1
+    for i in range(-n, n):
+        t = line.tangent(dg + (i + 0.5) * c)
+        inward = Vector((-t.y, t.x))
+        inward = inward if inward.dot(rn) < 0 else -inward
+        for j in range(-5, 3):
+            poly = [gc + gu * (a * c) + rn * (b * c) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+            for p, nrm in planes + [(line.at(dg + (i + 0.5) * c) - inward * over, inward)]:
+                poly = clip_half(poly, p, nrm)
+            if len(poly) < 3 or abs(sum(p.x * q.y - q.x * p.y for p, q in zip(poly, poly[1:] + poly[:1]))) < 0.02:
+                continue
+            pts = [(p.x, p.y, ground(*p) + 0.05) for p in poly]
+            uvs = [kit_lib.tile_uv("cobble", (p - gc).dot(gu) / 4 - i // 2, (p - gc).dot(rn) / 4 - j // 2) for p in poly]
+            if kit_lib.newell(pts)[2] < 0:
+                pts, uvs = pts[::-1], uvs[::-1]
+            g._push(pts, uvs, [(0.80, 0.84, 0.90, 1.0)] * len(pts), 0, False)
+    for k in range(24):
+        a, b = (line.at(dg + d) + rn * over for d in (reach * (k / 12 - 1), reach * ((k + 1) / 12 - 1)))
+        obox(g, (a + b) / 2, b - a, (b - a).length / 2 + 0.01, 0.13, ground(*((a + b) / 2)) - 0.1, ground(*((a + b) / 2)) + 0.08, "m_grid_l", 0.95)
+
+
 def gate_wall(g, col, inner, outer, face, seed, history):
     """One marble name wall (ref 07): two tiers of slabs with open joints, the carved name, the owl, the history lines
     below, roses at the foot. inner = gate pier end, outer = fence end (xy), face = outward normal (toward the road)."""
@@ -1333,11 +1378,11 @@ def gate_wall(g, col, inner, outer, face, seed, history):
             for o0, o1, skip in ((-0.06, 0.0, ("back",)), (-0.52, -0.46, ("front",))):
                 g.fbox(F, a0, a1, z0, z1, o0, o1, "m_marble", skip=skip, shade=sh)
     obox(g, c, u3, L / 2 + 0.05, 0.36, z + 3.86, z + 4.0, "m_grid", 1.0, bottom=True)
-    name_sign(g, F, L / 2, 2.64, 0.0, 3.0, 0.52, SERIF, L - 5.0, depth=0.05)
+    name_sign(g, F, L / 2, 2.64, 0.0, 3.0, 0.52, SERIF, L - 5.0)
     if history:
-        hw = 4.6
-        atlas_quad(g, [F.p(L / 2 - hw / 2, 0.44, 0.03), F.p(L / 2 + hw / 2, 0.44, 0.03), F.p(L / 2 + hw / 2, 1.33, 0.03),
-                       F.p(L / 2 - hw / 2, 1.33, 0.03)], "history")
+        vs = text_mesh(HISTORY, SERIF)[0]
+        w, h = (max(v[i] for v in vs) - min(v[i] for v in vs) for i in (0, 1))
+        letters(g, HISTORY, F, L / 2 - 0.86 * w / h / 2, 0.89, 0.0, 0.86, 99.0, SERIF, 0.0)
     d = face * 0.95
     e = (b - a).normalized() * 0.6
     flower_strip(g, tuple(a + d + e), tuple(b + d - e), 0.9, seed)
@@ -1432,7 +1477,7 @@ def build():
         col.box((p[0], p[1]), (US.x, US.y), 0.48, 0.48, z0 - 1.0, z0 + 7.0)
     # ---------------- quay: sculptures, students, café terrace, harbour light
     q = G(ao=True)
-    x, y = W2(S_MID + 1.0, T0 - 3.3)
+    x, y = W2(S_MID + 5.4, T0 - 3.3)
     sculpture_white(q, x, y, ground(x, y), 11)
     col.box((x, y), (US.x, US.y), 0.72, 0.72, ground(x, y) - 0.5, ground(x, y) + 2.4)
     para = KM3.p_parasol("fabric_blue")
@@ -1443,8 +1488,8 @@ def build():
     x, y = W2(96.6, 4.2)
     beacon(q, col, x, y, ground(x, y))
     quay_cafe(q, col, 101.5, 117.5, 4.6, 10.2, ground(*W2(109, 7)))
-    for k, (s, t, yaw, pose, carry) in enumerate(((S_MID - 3.0, T0 - 2.2, 2.4, "stand", "bag"), (S_MID - 2.3, T0 - 2.6, -0.9, "stand", None),
-                                                  (S_MID + 6.5, T0 - 4.0, 0.3, "walk", "portfolio"), (S_MID - 18, T0 - 3.0, 2.0, "walk", "bag"),
+    for k, (s, t, yaw, pose, carry) in enumerate(((S_MID + 7.9, T0 - 2.2, 2.4, "stand", "bag"), (S_MID + 8.6, T0 - 2.6, -0.9, "stand", None),
+                                                  (S_MID + 0.5, T0 - 4.6, 0.3, "walk", "portfolio"), (S_MID - 18, T0 - 3.0, 2.0, "walk", "bag"),
                                                   (S_MID + 22, T0 - 2.6, -2.2, "stand", None), (S_MID + 23.0, T0 - 2.0, 0.9, "stand", "bag"))):
         x, y = W2(s, t)
         person(q, x, y, ground(x, y), math.atan2(US.y, US.x) + yaw, 100 + k, pose, carry)
@@ -1503,7 +1548,7 @@ def build():
         flagpole(fg, p.x, p.y, ground(*p), 13.0, math.atan2(gu.y, gu.x) + yaw, key, 3.3)
         col.box(tuple(p), tuple(gu), 0.3, 0.3, ground(*p) - 0.5, ground(*p) + 2.0)
     # mast banners along the fence, across the driving direction
-    for i, s in enumerate((-33.0, -17.5, -2.0, 13.0, 27.0, 74.5, 88.0)):
+    for i, s in enumerate((-33.0, -17.5, 2.0, 15.0, 27.0, 74.5, 88.0)):
         p = Vector(ray_hit_line(W2(s, 34.0), NI, fence)[0])
         d = line.nearest(p)
         p = p - Vector((-line.tangent(d).y, line.tangent(d).x)) * (0.62 if Vector((-line.tangent(d).y, line.tangent(d).x)).dot(NI) > 0 else -0.62)
@@ -1528,6 +1573,13 @@ def build():
     cobbles(gg, ANNEX.s0 + 1.0, S1 - 0.8, T1 - 3.0, 33.6)
     t_gate = max(lim(45.5), lim(54.5)) + 0.6
     cobbles(gg, 44.6, 55.4, 33.6, t_gate)
+    planes = [(Vector(W2(50.0, t_gate)), Vector(NI))]
+    for a, b in ((in_a, out_a), (in_b, out_b)):
+        w = (b - a).normalized()
+        nrm = Vector((-w.y, w.x))
+        nrm = nrm if nrm.dot(rn) > 0 else -nrm
+        planes.append((a + nrm * 0.3, nrm))
+    forecourt(fg, line, dg, gu, rn, HALF + RUN - 1.9, planes)
     for s in (44.6, 55.4, 48.2, 51.8):       # white stone lines in the setts (ref 06)
         a, b = W2(s - 0.12, 34.8), W2(s + 0.12, 34.8)
         c, d = W2(s + 0.12, t_gate - 0.8), W2(s - 0.12, t_gate - 0.8)
@@ -1549,6 +1601,14 @@ def build():
     sculpture_bronze(gg, x, y, ground(x, y), math.atan2(NI.y, NI.x), 7)
     x, y = W2(75.0, 42.0)
     sculpture_white(gg, x, y, ground(x, y), 23)
+    # low shrubs along the inside of the fence, in loose groups
+    r_ = random.Random(5)
+    for s0, n in ((9.0, 3), (17.0, 4), (24.5, 3), (70.5, 3), (78.0, 4)):
+        for k in range(n):
+            s = s0 + 0.95 * k
+            x, y = W2(s, lim(s) - 2.6 - r_.uniform(0.0, 0.7))
+            rad = r_.uniform(0.48, 0.72)
+            gg.sphere((x, y, ground(x, y) + 0.2), rad, 7, 4, "plant_dark" if k % 2 else "plant", sz=0.8)
     # trees: planes at the ends of the garden and beside the link, cypresses by the entrance and behind the name walls
     for i, (s, t, sc) in enumerate(((ANNEX.s0 + 5.0, 41.5, 1.0), (86.0, 46.5, 1.05))):
         x, y = W2(s, t)
@@ -1573,7 +1633,7 @@ def build():
             yaw_w = math.atan2(US.y, US.x) + (math.pi / 2 if k == 3 else -math.pi / 2)
         person(gg, x, y, ground(x, y) + 0.03, yaw_w, 300 + k, pose, carry)
     # two students on the sidewalk before the name wall
-    for k, (dd_, yaw) in enumerate(((dg - 9.0, 0.3), (dg + 12.0, 3.4))):
+    for k, (dd_, yaw) in enumerate(((dg - 9.0, 0.3), (dg + 18.5, 3.4))):
         p = line.at(dd_) + rn * 1.2
         person(gg, p.x, p.y, ground(*p), math.atan2(gu.y, gu.x) + yaw, 380 + k, "walk", ("bag", "portfolio")[k])
     # ---------------- Fındıklı Parkı (north-east) and the green toward Tophane: lawns with stone edging, paths between
