@@ -154,3 +154,36 @@ The production build passed all three map checks above. Chrome loaded both the s
 With traffic and pedestrians enabled, the two low-profile routes (Beşiktaş and Karaköy) and the dense high-profile route covered about 6 km at a scripted 24 m/s. Across 14,689 rendered frames, the black-frame check detected zero incidents, WebGL reported no errors and all three routes settled without pending tiles. There were 23 frame intervals over 50 ms. Other browser checks ran alongside part of the drive. Use physical devices to assess repeatable frame pacing, memory pressure and heat before mobile release.
 
 The existing Vite chunk size warning remains. The optional `audio/sfx/kadin_surucu.mp3` clip is absent in both builds. The NPC voice fallback remains active.
+
+## Painted city · 23 December 2026
+
+The current look of the whole map. It replaces the houses, shops, signs, props and ground of the passes above; road graph, delivery points and landmarks are kept. Status, measurements and leftovers are in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
+### Parts
+
+| Part | File in `public/map` | Made by |
+| --- | --- | --- |
+| Houses, shops, props (`P_` modules) | `kit3.glb`, `kit3.json` | `tools/map/kit3/build.py` (needs Blender 5.2 for the light bake) |
+| Shop interiors, goods, name boards | `kit3_shop.webp`, `kit3_shop_glow.webp` | `tools/map/kit3/shop_art.py` |
+| Cobble, brick, slab and kerb textures | `ground_layers.webp` | `tools/map/kit3/ground_layers.py` |
+| Placement of it all | `besiktas/` tiles and layout | `tools/map/kit3/place.py` |
+| Painted-street traps | `besiktas/murals/` | `tools/map/render_mural.py` |
+
+In the game: `src/world/paintKit.ts` (materials), `groundLook.ts` (ground), `cityMap.ts` (batches), `pilotStreet.ts` (the hand-made street, loaded when near).
+
+### Rebuild
+
+`place.py` reads a map whose houses are still the old `K_` modules and refuses one that was already moved. That source is `assets/raw/map/besiktas/k_source` (59 MB, local only, not in Git: keep a copy). `homes.txt` lists the buildings that must not become shops.
+
+~~~powershell
+python tools/map/kit3/build.py
+Copy-Item -Recurse assets/raw/map/besiktas/k_source C:/staging/city
+python tools/map/kit3/place.py --source assets/raw/map/besiktas/k_source --dest C:/staging/city --homes=$(Get-Content tools/map/kit3/homes.txt)
+python tools/map/check_streets.py C:/staging/city
+python -B tools/map/check_city_polish.py --folder C:/staging/city
+python tools/map/kit3/check_place.py --source C:/staging/city --before assets/raw/map/besiktas/k_source --homes=$(Get-Content tools/map/kit3/homes.txt)
+Copy-Item -Recurse -Force C:/staging/city/* public/map/besiktas
+python tools/map/render_mural.py
+~~~
+
+Placement takes about 3.5 minutes. The last step needs the dev server running. Fixed views for before/after images: `node tools/map/pilot/shots.mjs tools/map/kit3/views.json <out> <suffix>`.

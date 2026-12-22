@@ -2,7 +2,7 @@
 
 19 Aralık 2026 · Kaynak dal `codex/sedan-hd` · Başlangıç `main@6b5a1f7`
 
-Bu belge birleştirme öncesindeki durumu anlatıyor. Harita, araçlar ve geliştirme sunucusu aynı geçmişte. Oyun derlemesi Git'teki dosyalarla yapılabilir. Blender'dan yeniden üretim için ayrıca yerel kaynaklar gerekir. [VISUAL_PASS.md](VISUAL_PASS.md) önceki denemeleri, ölçümleri ve komutları içeriyor. Güncel harita tarifi için **Map quality pass**, araçlar için **HD player vehicles** bölümlerini kullanın.
+**Güncel değil:** haritanın bugünkü görünümü ve üretimi için [VISUAL_PASS.md](VISUAL_PASS.md) son bölümüne bak (23 Aralık 2026). Bu belge birleştirme öncesindeki durumu anlatıyor. Harita, araçlar ve geliştirme sunucusu aynı geçmişte. Oyun derlemesi Git'teki dosyalarla yapılabilir. Blender'dan yeniden üretim için ayrıca yerel kaynaklar gerekir. [VISUAL_PASS.md](VISUAL_PASS.md) önceki denemeleri, ölçümleri ve komutları içeriyor. Güncel harita tarifi için **Map quality pass**, araçlar için **HD player vehicles** bölümlerini kullanın.
 
 ## Dal geçmişi ve birleştirme
 
