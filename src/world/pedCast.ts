@@ -1,5 +1,7 @@
 // Shared pedestrian vocabulary (no three.js here: tools/pedSim.ts runs the brain headless).
 
+import { kitKind } from './kitNames';
+
 // kadin: kept as a mesh/look, no longer cast on its own (folded into genc_f / teyze variety, S7).
 export const ARCHETYPES = ['teyze', 'amca', 'business', 'genc_m', 'genc_f', 'kadin', 'simitci', 'esnaf', 'taraftar', 'oltaci'] as const;
 export type Archetype = (typeof ARCHETYPES)[number];
@@ -47,7 +49,7 @@ const LONG: [RegExp, number, number][] = [
 export function propSolids(layout: { modules: string[]; instances: { m: number; p: [number, number, number]; r?: [number, number, number, number] }[] }): PropSolid[] {
   const out: PropSolid[] = [];
   for (const i of layout.instances) {
-    const name = layout.modules[i.m];
+    const name = kitKind(layout.modules[i.m]);
     const long = LONG.find(([re]) => re.test(name));
     const r = long ? long[2] : OBSTACLE_R.find(([re]) => re.test(name))?.[1];
     if (r === undefined) continue;
@@ -64,7 +66,7 @@ export function propSolids(layout: { modules: string[]; instances: { m: number; 
 export function dressingFromLayout(layout: { modules: string[]; instances: { m: number; p: [number, number, number] }[] }): PedDressing {
   const d: PedDressing = { obstacles: [], facades: [], simit: [], bus: [], stools: [], tables: [], counters: [], shops: [], market: [] };
   for (const i of layout.instances) {
-    const name = layout.modules[i.m];
+    const name = kitKind(layout.modules[i.m]);
     const [x, y, z] = i.p;
     if (/^K_(facade|shop|ground|dress_ground|corner)/.test(name)) d.facades.push({ x, z });
     if (/^K_simit_cart/.test(name)) d.simit.push({ x, z });

@@ -15,10 +15,23 @@ const PAINT_MIN = 0.55;
 const THIN_MAX = 0.45;
 const GLASS_GLOW = 0.95; // × lighting glow (night = 3)
 // Painted light: golden sun, and a luminous violet shade (the corners are already dark from the light bake).
-const SUN: Record<PaintCls, string> = { p: '1.24, 1.1, .86', pleaf: '1.12, 1.07, .84', pglass: '1., 1., 1.', pshop: '1., 1., 1.' };
+export const SUN: Record<PaintCls, string> = { p: '1.24, 1.1, .86', pleaf: '1.12, 1.07, .84', pglass: '1., 1., 1.', pshop: '1., 1., 1.' };
 export const SHADE = '1.56, 1.46, 1.56';
 // Shaded walls keep their colour instead of greying under the blue sky light.
-export const VIVID = '\nreflectedLight.indirectDiffuse = max(mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .59, .11))), reflectedLight.indirectDiffuse, 1.22), 0.0);';
+const VIVID = '\nreflectedLight.indirectDiffuse = max(mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(.3, .59, .11))), reflectedLight.indirectDiffuse, 1.22), 0.0);';
+
+// Puts the painted light on a material: sun and shade are GLSL vec3 factors. Everything that stands next to the painted
+// houses gets it, or it would look lit by another sun.
+export function paintedLight(m: THREE.Material, sun: string, shade: string, vivid = false) {
+  const prev = m.onBeforeCompile.bind(m);
+  m.onBeforeCompile = (sh, renderer) => {
+    prev(sh, renderer);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
+      `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= ${sun};\nreflectedLight.indirectDiffuse *= ${shade};${vivid ? VIVID : ''}`);
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${key()}|painted`;
+}
 
 export async function paintMaterials(base: string): Promise<Record<PaintCls, THREE.MeshStandardMaterial>> {
   const tex = async (file: string) => {
@@ -45,10 +58,10 @@ export async function paintMaterials(base: string): Promise<Record<PaintCls, THR
         vColor.rgb = max(color.rgb + max(color.a - ${PAINT_MIN}, 0.0) / ${(1 - PAINT_MIN).toFixed(2)} * (getBatchingColor(getIndirectIndex(gl_DrawID)).rgb - 1.0), 0.0);
         #endif`);
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= vec3(${SUN[key as PaintCls]});\nreflectedLight.indirectDiffuse *= vec3(${SHADE});${key === 'p' ? VIVID : ''}`)
         // Leaf cards carry the normal of their crown: the same light on both sides.
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
     };
+    paintedLight(m, `vec3(${SUN[key as PaintCls]})`, `vec3(${SHADE})`, key === 'p');
   }
   lightHooks.push((p) => (mats.pglass.emissiveIntensity = mats.pshop.emissiveIntensity = GLASS_GLOW * p.glow));
   return mats;
