@@ -391,6 +391,7 @@ def clear(city, ground, region, stats):
             for prim in glb.prims(node) if name in GROUND else ():
                 if glb.material(prim) != 'M_kit':
                     continue
+                names.add(name)  # rewritten in the single file even when nothing goes: a second run then stores it in the same order
                 soup = glb.read(prim).soup()
                 P = soup[:, :, :3]
                 n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
@@ -418,7 +419,6 @@ def clear(city, ground, region, stats):
                     if extra:
                         soup = np.concatenate([soup, np.array(extra)])
                     glb.write_prim(prim, Mesh.of_soup(soup, 'M_kit'))
-                    names.add(name)
                     stats['ground faces out'] += len(gone) - len(extra)
     if names:
         city.resync(names)
