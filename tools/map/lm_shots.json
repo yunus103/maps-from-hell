@@ -9,7 +9,7 @@
 {"id": "galata_kulesi_chase", "car": [-1102.86, 620.85], "heading": [-1043, 667]},
 {"id": "saltanat_kapisi", "car": [-207.35, 78.24], "heading": [-152, 63], "cam": [-160, 4.5, 36], "look": [-152, 8, 63], "fov": 58},
 {"id": "saltanat_kapisi_chase", "car": [-207.35, 78.24], "heading": [-152, 63]},
-{"id": "dolmabahce_sarayi", "car": [-223.42, 99.2], "heading": [-110, 96], "cam": [-135, 16, 36], "look": [-96, 9, 96], "fov": 58},
+{"id": "dolmabahce_sarayi", "car": [-223.42, 99.2], "heading": [-110, 96], "cam": [-145, 9, 66], "look": [-100, 10, 110], "fov": 62},
 {"id": "dolmabahce_sarayi_chase", "car": [-223.42, 99.2], "heading": [-110, 96]},
 {"id": "hazine_kapisi", "car": [-281.97, 130.82], "heading": [-245, 129], "cam": [-255, 5, 104], "look": [-245, 8, 129], "fov": 58},
 {"id": "hazine_kapisi_chase", "car": [-281.97, 130.82], "heading": [-245, 129]},
@@ -54,5 +54,9 @@
 {"id": "bau", "car": [259.49, -89.29], "heading": [232, -51], "cam": [260.66, 7.0, -90.92], "look": [232, 11, -51], "fov": 60},
 {"id": "bau_chase", "car": [259.49, -89.29], "heading": [232, -51]},
 {"id": "iskele", "car": [64.0, 62.0], "heading": [82, 113], "cam": [75, 5, 82], "look": [83, 6, 112], "fov": 55},
-{"id": "iskele_chase", "car": [64.0, 62.0], "heading": [82, 113]}
+{"id": "iskele_chase", "car": [64.0, 62.0], "heading": [82, 113]},
+{"id": "salt_pass", "car": [-184.95, 55.07], "heading": [-168.08, 48.81]},
+{"id": "haz_pass", "car": [-272.32, 127.97], "heading": [-256.89, 119.25]},
+{"id": "bankalar_pass", "car": [-1076.5, 760.0], "heading": [-1094.0, 748.0]},
+{"id": "bankalar_west", "car": [-1066.5, 765.2], "heading": [-1085.1, 755.3]}
 ]

@@ -1,63 +1,52 @@
-# Atlas slot 7 (Dolmabahçe Sarayı front) -> atlas/slot7.png, 512 x 512 RGBA. Run with system Python + Pillow:
-#   python -I assets/raw/map/landmarks/palace/make_atlas.py
-# Every sub-image is drawn at 4x and downsampled (soft edges; the game alpha-tests at 0.5). RECTS below is the
-# contract with build_palace.py (pixel rects inside the slot, y from the slot top, 4 px margin kept round each).
+# Atlas slot 7 (Dolmabahçe Sarayı front) -> atlas/slot7.png, 512 x 512 RGBA. System Python + Pillow, numpy, scipy:
+#   python assets/raw/map/landmarks/palace/make_atlas.py
+# The carved pieces are height maps lit from the upper left (class Relief: sun, cast shadow, occlusion in the
+# hollows), so marble ornament keeps its depth where the model is a flat face. Drawn at 4x, then reduced; the game
+# alpha-tests at 0.5 with mipmaps, so every cut-out has bars and gaps of 3+ pixels. atlas_rects.py holds the pixel
+# contract shared with build_palace.py.
 # The tuğra is the real one (Abdülmecid I, refs/saltanat_kapisi/tugra_abdulmecid.png, from Wikimedia Commons),
 # recoloured gold on the gate's dark green oval. The inscription is the Hazine Kapısı's real panel, a rectified crop of
 # a Commons photo (refs/hazine_kapisi/inscription_clean.png, CC BY-SA 3.0, see SOURCES.txt there).
 import math
 import os
+import random
+import sys
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from scipy import ndimage as nd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import atlas_rects  # noqa: E402
+
 OUT = os.path.join(HERE, "atlas", "slot7.png")
 TUGRA = os.path.join(HERE, "refs", "saltanat_kapisi", "tugra_abdulmecid.png")
 INSCRIPTION = os.path.join(HERE, "refs", "hazine_kapisi", "inscription_clean.png")
 FONT_SERIF = "C:/Windows/Fonts/georgiab.ttf"
 FONT_SANS = "C:/Windows/Fonts/arialbd.ttf"
 K = 4  # supersampling
-
-RECTS = {
-    "leaf": (4, 4, 80, 256),           # left iron gate leaf, arch-quarter outline, crested top (inner edge = right)
-    "panel": (92, 4, 56, 168),         # salmon veined marble side panel: white frame, wreathed oval cartouche, garland
-    "crown": (156, 4, 168, 128),       # carved crown of a gate crest: scroll pediment, volutes, wreath, shell (tuğra in front)
-    "relief": (332, 4, 32, 128),       # tall carved pilaster relief
-    "palm": (372, 4, 96, 96),          # palm crown (side view)
-    "tugra": (372, 108, 112, 84),      # gilded tuğra on the green oval, gold frame
-    "cartouche": (156, 140, 56, 80),   # oval cartouche in a leaf wreath (keystones, niche heads)
-    "seagate": (220, 140, 48, 80),     # round-headed double iron gate (sea-gate pavilions)
-    "sign150": (276, 140, 56, 72),     # A-frame: DOLMABAHÇE SARAYI -> 150 MT (at the Saltanat Kapısı)
-    "signno": (92, 180, 56, 72),       # A-frame: GEÇMEK YASAKTIR / NO ENTRANCE
-    "win_twin": (340, 200, 48, 72),    # twin round-headed lights under one arch, oculus (Muayede upper floor)
-    "win_arch": (396, 200, 32, 72),    # round-headed window, white frame, mullions, fanlight
-    "win_ped": (436, 200, 32, 72),     # tall window with triangular pediment
-    "railing": (156, 228, 96, 64),     # sea-fence cast-iron panel between marble piers
-    "clock": (260, 228, 64, 64),       # clock dial
-    "rosette": (4, 268, 64, 64),       # carved rosette roundel
-    "flutes": (476, 200, 32, 64),      # column fluting, 4 flutes across
-    "capital": (92, 260, 48, 56),      # Corinthian capital, front view
-    "urn": (476, 272, 32, 48),         # marble urn with flame (crossed cards on piers and parapets)
-    "scroll": (332, 280, 72, 44),      # acanthus scroll for an arch spandrel (left side; mirrored for the right)
-    "inscription": (76, 332, 300, 42),  # the Hazine Kapısı's real inscription panel (photo crop, refs/hazine_kapisi)
-    "lattice": (4, 382, 256, 40),      # pierced marble balustrade panel
-    "flag": (412, 328, 60, 40),        # Turkish flag 3:2
-    "shell": (384, 376, 64, 36),       # fluted shell half-dome for blind niches
-    "balusters": (268, 382, 96, 32),   # vase balusters between rails
-    "coffer": (372, 420, 64, 32),      # coffered arch soffit
-    "frieze": (4, 430, 256, 24),       # rosettes + garlands frieze
-}
+RECTS = atlas_rects.pack()
 
 WHITE = (240, 236, 226, 255)
 IVORY = (226, 219, 203, 255)
 SHADE = (170, 162, 150, 255)
-DEEP = (120, 112, 104, 255)
 GOLD = (214, 170, 62, 255)
 GOLD_D = (150, 108, 30, 255)
 GREEN = (24, 70, 52, 255)
-SALMON = (230, 203, 185, 255)
-VEIN = (196, 168, 156, 255)
-GLASS = (52, 70, 84, 255)
+
+# base colours of the relief pieces (0..255 RGB)
+MARBLE = (236, 233, 225)
+VEINS = (176, 180, 184)
+CARVED = (244, 240, 230)      # freshly lit carving on the greyer field
+FIELD = (214, 212, 206)       # sunk ground behind ornament
+SALMON = (226, 178, 152)
+SALMON_V = (180, 118, 98)
+RED = (150, 52, 40)
+GLASS = (44, 60, 78)
+IRON = (240, 238, 228)        # painted ironwork
+GARDEN = (30, 44, 34)         # what shows through the fine mesh of the gates
+GILT = (222, 172, 60)
 
 
 def canvas(w, h, bg=(0, 0, 0, 0)):
@@ -78,95 +67,989 @@ def down(im, w, h):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def rosette_draw(d, cx, cy, r, petal, centre, n=12, edge=None):
+# ---------------------------------------------------------------- relief engine
+class Pen:
+    """Mask painter in tile pixels (floats)."""
+
+    def __init__(s, W, H):
+        s.im = Image.new("L", (W, H), 0)
+        s.d = ImageDraw.Draw(s.im)
+
+    @staticmethod
+    def _p(pts):
+        return [(x * K, y * K) for x, y in pts]
+
+    def poly(s, pts, v=255):
+        s.d.polygon(s._p(pts), fill=v)
+        return s
+
+    def rect(s, x0, y0, x1, y1, v=255):
+        if x1 > x0 and y1 > y0:
+            s.d.rectangle([x0 * K, y0 * K, x1 * K - 1, y1 * K - 1], fill=v)
+        return s
+
+    def ell(s, cx, cy, rx, ry=None, v=255):
+        ry = rx if ry is None else ry
+        s.d.ellipse([(cx - rx) * K, (cy - ry) * K, (cx + rx) * K, (cy + ry) * K], fill=v)
+        return s
+
+    def line(s, pts, w, v=255):
+        q = s._p(pts)
+        s.d.line(q, fill=v, width=max(1, round(w * K)), joint="curve")
+        r = w * K / 2
+        for x, y in (q[0], q[-1]):
+            s.d.ellipse([x - r, y - r, x + r, y + r], fill=v)
+        return s
+
+    def taper(s, pts, w0, w1, v=255):
+        n = len(pts)
+        for i, (x, y) in enumerate(pts):
+            r = (w0 + (w1 - w0) * i / max(1, n - 1)) / 2
+            s.ell(x, y, r, r, v)
+            if i:
+                s.line([pts[i - 1], pts[i]], 2 * r * 0.96, v)
+        return s
+
+    def np(s):
+        return np.asarray(s.im) > 127
+
+
+class Relief:
+    """Height field (tile pixels) + colour, shaded by bake()."""
+
+    def __init__(s, w, h, col=MARBLE, solid=True, seed=1, veins=0.5):
+        s.w, s.h, s.W, s.H = w, h, w * K, h * K
+        s.z = np.zeros((s.H, s.W))
+        s.c = np.empty((s.H, s.W, 3))
+        s.c[:] = col
+        s.a = np.full((s.H, s.W), solid)
+        s.em = np.zeros((s.H, s.W))      # 1 = colour kept as painted (no relief light)
+        s.own = np.zeros((s.H, s.W), bool)   # keep the painted colour under transparent pixels here
+        s.rng = random.Random(seed)
+        s.nr = np.random.default_rng(seed)
+        if veins:
+            s.vein(veins)
+
+    def pen(s):
+        return Pen(s.W, s.H)
+
+    def vein(s, k, col=VEINS):
+        n = s.nr.standard_normal((s.H, s.W))
+        f = nd.gaussian_filter(n, (6 * K, 11 * K))
+        f /= f.std() + 1e-9
+        g = nd.gaussian_filter(n, (1.6 * K, 4 * K))
+        g /= g.std() + 1e-9
+        yy = np.linspace(0, 1, s.H)[:, None] * s.h / 14
+        band = np.abs(np.sin((yy + 0.55 * f + 0.05 * g + np.linspace(0, 1, s.W)[None, :] * s.w / 60) * math.pi))
+        v = np.clip(1 - band * 5, 0, 1) * np.clip(0.55 + 0.45 * f, 0.1, 1) * k + 0.12 * k * np.clip(f, -1, 1)
+        v = np.clip(v, 0, 1)[..., None]
+        s.c = s.c * (1 - v) + np.array(col) * v
+
+    def up(s, pen, h, r, col=None, level=None, solid=True):
+        """Raise a mask by h with an edge rounded over r pixels (h < 0 cuts in); level: absolute base height."""
+        m = pen.np() if isinstance(pen, Pen) else pen
+        if not m.any():
+            return s
+        d = nd.distance_transform_edt(m) / K
+        t = np.clip(d / max(r, 1e-6), 0, 1)
+        p = np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1)) * h
+        if level is None:
+            s.z = np.where(m, s.z + p, s.z)
+        else:
+            s.z = np.where(m, np.maximum(s.z, level + p), s.z)
+        if col is not None:
+            s.c[m] = col
+        if solid:
+            s.a |= m
+        return s
+
+    def paint(s, pen, col, k=1.0, flat=False):
+        m = pen.np() if isinstance(pen, Pen) else pen
+        s.c[m] = s.c[m] * (1 - k) + np.array(col) * k
+        if flat:
+            s.em[m] = 1
+        return s
+
+    def cut(s, pen):
+        s.a &= ~(pen.np() if isinstance(pen, Pen) else pen)
+        return s
+
+    def grade(s, top=1.0, bottom=1.0):
+        s.c *= np.linspace(top, bottom, s.H)[:, None, None]
+        return s
+
+    def bake(s, amb=0.47, sun=0.52, ao=0.55, soft=0.35, shadow=0.62, lift=0.36):
+        z = nd.gaussian_filter(s.z, soft * K)
+        gy, gx = np.gradient(z * K)
+        lx, ly, lz = -0.42, -0.62, 0.66           # towards the light: up and left
+        nl = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1)
+        dif = np.clip((-gx * lx - gy * ly + lz) * nl, 0, None) / lz
+        occ = np.zeros_like(z)
+        for rad, k in ((1.5, 0.7), (4, 0.5), (9, 0.35)):
+            occ += k * np.clip((nd.gaussian_filter(z, rad * K, mode="nearest") - z) / rad, 0, 1.2)
+        occ = np.exp(-ao * 2.6 * occ)
+        sh = np.zeros_like(z)
+        slope = lz / math.hypot(lx, ly)
+        for i in range(1, 15):
+            t = i * 0.75
+            ox, oy = lx / math.hypot(lx, ly) * t * K, ly / math.hypot(lx, ly) * t * K
+            q = nd.shift(z, (-oy, -ox), order=1, mode="nearest")
+            sh = np.maximum(sh, np.clip((q - z - slope * t) * 1.4, 0, 1))
+        sh = nd.gaussian_filter(sh, 0.4 * K)
+        lit = np.clip(dif, 0, 1.35) * (1 - shadow * sh)
+        warm, cool = np.array([1.03, 1.0, 0.94]), np.array([0.93, 0.98, 1.06])
+        L = amb * occ[..., None] * cool + sun * (0.35 + 0.65 * occ[..., None]) * lit[..., None] * warm
+        L = lift + (1 - lift) * L                 # marble glows: its hollows stay grey, never ink
+        L = L * (1 - s.em[..., None]) + s.em[..., None]
+        # grime in the hollows: warm grey
+        gr = np.clip(1 - occ, 0, 1)[..., None] * (1 - s.em[..., None]) * 0.45
+        c = s.c * (1 - gr) + s.c * np.array([0.80, 0.76, 0.70]) * gr
+        rgb = np.clip(c * L, 0, 255)
+        a = np.where(s.a, 255, 0)
+        im = np.dstack([rgb, a]).astype(np.uint8)
+        # colour under the transparent parts: nearest solid colour (no dark or white fringes)
+        if not s.a.all() and s.a.any():
+            idx = nd.distance_transform_edt(~s.a, return_distances=False, return_indices=True)
+            near = im[..., :3][idx[0], idx[1]]
+            im[..., :3] = np.where((s.own & ~s.a)[..., None], im[..., :3], near)
+        im = Image.fromarray(im, "RGBA")
+        rgb = im.convert("RGB").resize((s.w, s.h), Image.LANCZOS)
+        al = im.split()[3].resize((s.w, s.h), Image.BOX)
+        out = rgb.convert("RGBA")
+        out.putalpha(al)
+        return out
+
+
+# ---------------------------------------------------------------- ornament vocabulary (all sizes in tile pixels)
+def leafy(p, x, y, ang, ln, wd, lobes=4):
+    """Acanthus leaf outline from (x, y) along ang (radians, y down)."""
+    ca, sa = math.cos(ang), math.sin(ang)
+    side = []
+    n = 26
+    for i in range(n + 1):
+        t = i / n
+        w = wd / 2 * math.sin(math.pi * min(1.0, t * 0.92 + 0.06)) ** 0.7 * (0.72 + 0.28 * abs(math.sin(math.pi * lobes * t)))
+        side.append((t * ln, w))
+    pts = [(a, w) for a, w in side] + [(a, -w) for a, w in reversed(side)]
+    p.poly([(x + a * ca - b * sa, y + a * sa + b * ca) for a, b in pts])
+    return p
+
+
+def acanthus(R, x, y, ang, ln, wd, h=2.2, lobes=4, col=CARVED):
+    R.up(leafy(R.pen(), x, y, ang, ln, wd, lobes), h, wd * 0.32, col)
+    ca, sa = math.cos(ang), math.sin(ang)
+    R.up(R.pen().line([(x + ca * ln * 0.08, y + sa * ln * 0.08), (x + ca * ln * 0.86, y + sa * ln * 0.86)], max(0.5, wd * 0.09)),
+         -h * 0.45, 0.6, solid=False)
+
+
+def dome(R, x, y, r, h=None, col=CARVED, ry=None):
+    R.up(R.pen().ell(x, y, r, ry), h if h is not None else r * 0.8, r, col)
+
+
+def ring(R, x, y, r, w, h=1.4, col=CARVED, ry=None):
+    ry = r if ry is None else ry
+    p = R.pen().ell(x, y, r + w / 2, ry + w / 2)
+    p.ell(x, y, r - w / 2, ry - w / 2, 0)
+    R.up(p, h, w / 2, col)
+
+
+def rosette_r(R, x, y, r, n=12, h=2.2, ground=FIELD, rim=True):
+    if rim:
+        R.up(R.pen().ell(x, y, r), 1.0, 0.6, CARVED)
+        R.up(R.pen().ell(x, y, r * 0.86), -1.9, 0.8, ground)
+        rr = r * 0.80
+    else:
+        rr = r
     for i in range(n):
         a = 2 * math.pi * i / n
-        px, py = cx + math.cos(a) * r * 0.55, cy + math.sin(a) * r * 0.55
-        d.ellipse([px - r * 0.36, py - r * 0.36, px + r * 0.36, py + r * 0.36], fill=petal, outline=edge)
-    d.ellipse([cx - r * 0.38, cy - r * 0.38, cx + r * 0.38, cy + r * 0.38], fill=centre, outline=edge)
+        p = R.pen()
+        p.poly([(x + math.cos(a) * rr * 0.22, y + math.sin(a) * rr * 0.22),
+                (x + math.cos(a - 0.62 * math.pi / n) * rr * 0.72, y + math.sin(a - 0.62 * math.pi / n) * rr * 0.72),
+                (x + math.cos(a) * rr * 0.98, y + math.sin(a) * rr * 0.98),
+                (x + math.cos(a + 0.62 * math.pi / n) * rr * 0.72, y + math.sin(a + 0.62 * math.pi / n) * rr * 0.72)])
+        R.up(p, h, rr * 0.13, CARVED)
+    dome(R, x, y, rr * 0.27, h * 1.3)
+
+
+def shell_r(R, cx, cy, r, h=2.4, n=9, a0=math.pi, a1=2 * math.pi, col=CARVED):
+    for i in range(n):
+        a = a0 + (a1 - a0) * (i + 0.5) / n
+        da = (a1 - a0) / n * 0.48
+        p = R.pen().poly([(cx + math.cos(a) * r * 0.1, cy + math.sin(a) * r * 0.1),
+                          (cx + math.cos(a - da) * r * 0.9, cy + math.sin(a - da) * r * 0.9),
+                          (cx + math.cos(a) * r, cy + math.sin(a) * r),
+                          (cx + math.cos(a + da) * r * 0.9, cy + math.sin(a + da) * r * 0.9)])
+        R.up(p, h, r * math.sin(da) * 0.75, col)
+    dome(R, cx, cy, r * 0.16, h, col)
+
+
+def swag(R, x0, y0, x1, y1, sag, r, n=None):
+    """Fruit and leaf garland."""
+    L = abs(x1 - x0)
+    n = n or max(7, int((L + 2 * abs(sag)) / (r * 0.7)))
+    for i in range(n + 1):
+        u = i / n
+        x = x0 + (x1 - x0) * u
+        y = y0 + (y1 - y0) * u + sag * math.sin(math.pi * u)
+        k = r * (0.55 + 0.55 * math.sin(math.pi * u))
+        for j in range(3):
+            dx, dy = R.rng.uniform(-0.5, 0.5) * k, R.rng.uniform(-0.75, 0.75) * k
+            dome(R, x + dx, y + dy, k * R.rng.uniform(0.45, 0.65), 1.6)
+
+
+def wreath(R, x, y, rx, ry, w, n=22):
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        px, py = x + math.cos(a) * rx, y + math.sin(a) * ry
+        t = math.atan2(math.cos(a) * ry, -math.sin(a) * rx)
+        acanthus(R, px - math.cos(t) * w * 0.7, py - math.sin(t) * w * 0.7, t + (0.35 if i % 2 else -0.35), w * 1.7, w, 1.8, 2)
+
+
+def spiral(cx, cy, r0, r1, a0, turns, n=40):
+    return [(cx + math.cos(a0 + turns * 2 * math.pi * t) * (r0 + (r1 - r0) * t),
+             cy + math.sin(a0 + turns * 2 * math.pi * t) * (r0 + (r1 - r0) * t)) for t in [i / n for i in range(n + 1)]]
+
+
+def volute(R, cx, cy, r, a0=0.0, turns=1.6, w=None, h=2.4, sgn=1, col=CARVED):
+    w = w or r * 0.34
+    R.up(R.pen().taper(spiral(cx, cy, r, r * 0.16, a0, sgn * turns), w, w * 0.55), h, w * 0.5, col)
+    dome(R, cx, cy, r * 0.24, h, col)
+
+
+def bezier(p, n=30):
+    out = []
+    for i in range(n + 1):
+        t = i / n
+        q = list(p)
+        while len(q) > 1:
+            q = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(q, q[1:])]
+        out.append(q[0])
+    return out
+
+
+def moulding(R, y, h, lift=1.6, x0=0.0, x1=None, col=CARVED):
+    R.up(R.pen().rect(x0, y, R.w if x1 is None else x1, y + h), lift, h * 0.5, col)
+
+
+def segment(x0, x1, y, rise, n=24):
+    """Points of a circular segment arch from (x0, y) to (x1, y) rising by rise."""
+    c = (x1 - x0) / 2
+    r = (c * c + rise * rise) / (2 * rise)
+    cx, cy = (x0 + x1) / 2, y - rise + r
+    a = math.asin(min(1, c / r))
+    if rise > c:
+        a = math.pi - a
+    return [(cx + math.sin(-a + 2 * a * i / n) * r, cy - math.cos(-a + 2 * a * i / n) * r) for i in range(n + 1)]
 
 
 # ---------------------------------------------------------------- the pieces
+def marble(w, h):
+    R = Relief(w, h, MARBLE, seed=4, veins=0.75)
+    R.em[:] = 1
+    return R.bake()
+
+
 def leaf(w, h):
-    """Left leaf of a gate's iron doors (white openwork): the outer edge follows the arch quarter's springing, the top
-    rises in an ogee crest to a knob at the inner edge; ivory rosettes with thin gilt rims, gilt knob."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    R = W
-    spring = R
-    bar = 4 * K
-    y_out, y_in = spring + 0.12 * R, 0.16 * R
+    """One leaf of the iron gates (refs/saltanat_kapisi/01, 02): white cast iron, a solid foot panel with a roundel, a
+    bar-and-lozenge mesh round two medallions, an openwork crest rising to a pine cone in the middle; gilt rims. The
+    openings are cut out, and the garden's dark green stays under them so that far mip levels darken, not whiten."""
+    R = Relief(w, h, GARDEN, solid=False, veins=0)
+    R.own = np.ones((R.H, R.W), bool)
+    st, y_sh, y_mid, y_low = 5.5, h * 0.235, h * 0.66, h * 0.70
+    yy = np.arange(R.H)[:, None] / K
+    body = np.broadcast_to(yy >= y_sh, (R.H, R.W))
+    # foot panel: solid, painted
+    p = R.pen().rect(0, y_mid, w, h)
+    R.up(p, 0.4, 0.3, IRON)
+    R.up(R.pen().rect(st + 3, y_low + 6, w - st - 3, h - 11), -1.6, 0.8, (206, 206, 196))
+    R.up(R.pen().rect(st + 7, y_low + 10, w - st - 7, h - 15), 1.2, 0.8, IRON)
+    # mesh: verticals + lozenges
+    n = 5
+    x0, x1 = st, w - st
+    cw = (x1 - x0) / n
+    for i in range(1, n):
+        x = x0 + cw * i
+        R.up(R.pen().rect(x - 1.9, y_sh, x + 1.9, y_mid), 1.6, 1.2, IRON)
+    for k in range(-14, 24):
+        for sg in (-1, 1):
+            a = x0 + k * cw
+            p = R.pen().line([(a, y_mid), (a + sg * (y_mid - y_sh) * 0.62, y_sh)], 2.6)
+            m = p.np() & (yy >= y_sh) & (yy <= y_mid)
+            m[:, :int(st * K)] = False
+            m[:, int((w - st) * K):] = False
+            R.up(m, 1.2, 1.0, IRON)
+    # stiles and rails
+    for a, b in ((0, st), (w - st, w)):
+        R.up(R.pen().rect(a, y_sh - 3, b, h), 2.6, 1.6, IRON)
+    for y, t in ((y_sh - 3, 6), (y_mid - 3, 6), (h - 9, 9)):
+        R.up(R.pen().rect(0, y, w, y + t), 2.6, 1.8, IRON)
+    for y in (y_sh + 4, y_mid - 9):
+        R.up(R.pen().rect(st, y, w - st, y + 2.6), 1.6, 1.2, IRON)
+    # medallions with gilt rims
+    for cy, r in ((h * 0.355, 17.0), (h * 0.535, 19.0), ((y_low + h) / 2 - 1, 21.0)):
+        R.up(R.pen().ell(w / 2, cy, r + 2.6), 2.2, 1.4, GILT)
+        R.up(R.pen().ell(w / 2, cy, r), -1.6, 1.0, (228, 226, 214))
+        rosette_r(R, w / 2, cy, r * 0.96, 10, 2.4, rim=False)
+        dome(R, w / 2, cy, r * 0.2, 3.0, GILT)
+    # crest: volutes stepping up to the middle, shell, pine cone; cut out
+    c = w / 2
+    yb = y_sh - 2
+    for sg in (-1, 1):
+        volute(R, c + sg * w * 0.36, yb - 9, 8.5, math.pi / 2, 1.3, 4.0, 2.4, sg, IRON)
+        volute(R, c + sg * w * 0.19, yb - 21, 9.0, math.pi / 2, 1.3, 4.2, 2.4, sg, IRON)
+        R.up(R.pen().taper(bezier([(c + sg * w * 0.47, yb), (c + sg * w * 0.42, yb - 24), (c + sg * w * 0.2, yb - 22), (c + sg * 4, yb - 42)]), 4.6, 3.4),
+             2.4, 1.8, IRON)
+        acanthus(R, c + sg * w * 0.33, yb - 16, -math.pi / 2 + sg * 0.35, 13, 7, 2.2, 3, IRON)
+        dome(R, c + sg * (w / 2 - 3.2), yb - 4, 3.2, 3.0, GILT)
+    shell_r(R, c, yb - 6, 13, 2.4, 7, col=IRON)
+    R.up(R.pen().rect(c - 2.6, yb - 44, c + 2.6, yb - 16), 2.4, 1.6, IRON)
+    dome(R, c, yb - 34, 6.0, 3.6, IRON)
+    dome(R, c, yb - 46, 5.2, 4.0, GILT, 7.0)
+    # openings
+    solid = np.zeros((R.H, R.W), bool)
+    solid |= (R.z > 0.05) | (yy >= y_mid)
+    R.a = solid
+    R.own &= body
+    R.em[~solid] = 1
+    return R.bake(amb=0.56, sun=0.52)
 
-    def top(x):
-        u = x / W
-        f = u * u * (3 - 2 * u)
-        return y_out - (y_out - y_in) * f
-
-    outline = [(x, top(x)) for x in [W * i / 24 for i in range(25)]] + [(W, H), (0, H)]
-    clip = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(clip).polygon(outline, fill=255)
-    m = Image.new("L", (W, H), 0)
-    md = ImageDraw.Draw(m)
-    md.line([(x, top(x) + bar / 2) for x in [W * i / 24 for i in range(25)]], fill=255, width=int(bar * 1.2))
-    md.rectangle([0, 0, bar, H], fill=255)
-    md.rectangle([W - bar, 0, W, H], fill=255)
-    md.rectangle([0, H - bar * 2, W, H], fill=255)
-    for yy in (H * 0.47, H * 0.74):
-        md.rectangle([0, yy - bar * 0.5, W, yy + bar * 0.5], fill=255)
-    step = 9 * K
-    for k in range(-H // step - 2, H // step + W // step + 3):
-        x0 = k * step
-        md.line([(x0, 0), (x0 + H, H)], fill=255, width=int(1.2 * K))
-        md.line([(x0, 0), (x0 - H, H)], fill=255, width=int(1.2 * K))
-    # C-scrolls in the crest
-    for cx, cy, r in ((W * 0.35, y_out - 0.12 * R, 0.16 * R), (W * 0.7, y_in + 0.32 * R, 0.13 * R)):
-        md.arc([cx - r, cy - r, cx + r, cy + r], 120, 420, fill=255, width=int(2 * K))
-    rings = ((H * 0.36, W * 0.24), (H * 0.61, W * 0.22), (H * 0.86, W * 0.2))
-    for cy, r in rings:
-        md.ellipse([W / 2 - r * 1.25, cy - r * 1.25, W / 2 + r * 1.25, cy + r * 1.25], outline=255, width=int(2.4 * K))
-    m = Image.composite(m, Image.new("L", (W, H), 0), clip)
-    im.paste(Image.new("RGBA", (W, H), WHITE), (0, 0), m)
-    d = ImageDraw.Draw(im)
-    for cy, r in rings:
-        rosette_draw(d, W / 2, cy, r, WHITE, IVORY, 10, edge=SHADE)
-        d.ellipse([W / 2 - r * 1.02, cy - r * 1.02, W / 2 + r * 1.02, cy + r * 1.02], outline=GOLD, width=int(1.0 * K))
-        d.ellipse([W / 2 - r * 0.16, cy - r * 0.16, W / 2 + r * 0.16, cy + r * 0.16], fill=GOLD)
-    d.ellipse([W - 0.1 * R, y_in - 0.12 * R, W + 0.1 * R, y_in + 0.06 * R], fill=GOLD, outline=GOLD_D)
-    return down(im, w, h)
 
 def lattice(w, h):
-    """Pierced marble balustrade: rails, interlaced circles and diamonds, cut-out openings."""
-    im, d = canvas(w, h, (0, 0, 0, 0))
-    W, H = w * K, h * K
-    m = Image.new("L", (W, H), 255)
-    md = ImageDraw.Draw(m)
-    rail = int(H * 0.17)
-    cell = int((H - 2 * rail) * 1.0)
-    n = max(1, round(W / cell))
-    cw = W / n
+    """Pierced marble balustrade: interlaced rings between dies, sunk ground cut out."""
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    n = 8
+    cw = w / n
     for i in range(n):
-        x0 = i * cw
-        cx, cy = x0 + cw / 2, H / 2
-        r = (H - 2 * rail) / 2 - 2 * K
-        # openings: four lens-shaped holes between a circle and the cell corners
-        md.rectangle([x0 + 3 * K, rail, x0 + cw - 3 * K, H - rail], fill=0)
-        md.ellipse([cx - r, cy - r, cx + r, cy + r], fill=255)
-        md.ellipse([cx - r * 0.62, cy - r * 0.62, cx + r * 0.62, cy + r * 0.62], fill=0)
-        md.ellipse([cx - r * 0.3, cy - r * 0.3, cx + r * 0.3, cy + r * 0.3], fill=255)
-        md.polygon([(x0 + 3 * K, cy), (cx, rail), (x0 + cw - 3 * K, cy), (cx, H - rail)], outline=255)
-        md.line([(x0 + 3 * K, rail), (x0 + cw - 3 * K, H - rail)], fill=255, width=2 * K)
-        md.line([(x0 + 3 * K, H - rail), (x0 + cw - 3 * K, rail)], fill=255, width=2 * K)
-        md.rectangle([x0, rail, x0 + 3 * K, H - rail], fill=255)
-    base = Image.new("RGBA", (W, H), WHITE)
-    # soft relief shading: darker towards the bottom of every opening edge
-    sh = m.filter(ImageFilter.GaussianBlur(2 * K))
-    shade = Image.new("RGBA", (W, H), SHADE)
-    base = Image.composite(base, shade, sh)
-    im.paste(base, (0, 0), m)
-    d = ImageDraw.Draw(im)
-    d.rectangle([0, rail - 2 * K, W, rail], fill=SHADE)
-    d.rectangle([0, H - rail, W, H - rail + 2 * K], fill=SHADE)
-    return down(im, w, h)
+        cx, cy = (i + 0.5) * cw, h / 2
+        ring(R, cx, cy, cw * 0.36, 3.6, 2.2)
+        dome(R, cx, cy, 3.0, 2.2)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                R.up(R.pen().line([(cx + sx * 2.0, cy + sy * 2.0), (cx + sx * cw * 0.5, cy + sy * h * 0.5)], 3.2), 1.8, 1.4, CARVED)
+    for i in range(n + 1):
+        R.up(R.pen().rect(i * cw - 1.8, 0, i * cw + 1.8, h), 2.2, 1.4, CARVED)
+    for y in (0, h - 3.2):
+        R.up(R.pen().rect(0, y, w, y + 3.2), 2.0, 1.4, CARVED)
+    return R.bake()
+
+
+def cresting(w, h):
+    """Lace cresting standing on the balustrades (refs 07, 13): trefoils between small palmettes."""
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    n = 10
+    cw = w / n
+    for i in range(n):
+        cx = (i + 0.5) * cw
+        ring(R, cx, h - 6.2, 3.9, 2.8, 1.8)
+        dome(R, cx, h - 12.4, 2.7, 2.0)
+        R.up(R.pen().poly([(cx - 1.4, h - 11), (cx + 1.4, h - 11), (cx, 0.4)]), 1.8, 1.0, CARVED)
+        acanthus(R, i * cw, h - 1, -math.pi / 2, 8.5, 5.0, 1.8, 2)
+        acanthus(R, (i + 1) * cw, h - 1, -math.pi / 2, 8.5, 5.0, 1.8, 2)
+    R.up(R.pen().rect(0, h - 3, w, h), 2.0, 1.2, CARVED)
+    return R.bake()
+
+
+def entab(w, h):
+    """Architrave in two fasciae with little drops, rosette frieze in sunk panels between scroll consoles, bed mould."""
+    R = Relief(w, h, MARBLE, veins=0.4, seed=8)
+    n = 6
+    cw = w / n
+    y1, y2, y3 = h * 0.12, h * 0.66, h * 0.76      # bed mould / frieze / upper fascia
+    R.up(R.pen().rect(0, 0, w, y1), 3.0, 1.6, CARVED)
+    R.up(R.pen().rect(0, y1, w, y2), -1.2, 0.8, FIELD)
+    R.up(R.pen().rect(0, y2, w, y3), 2.4, 1.6, CARVED)
+    R.up(R.pen().rect(0, y3 + 0.6, w, h * 0.88), 0.8, 0.6)
+    for i in range(n):
+        cx = (i + 0.5) * cw
+        cy = (y1 + y2) / 2
+        R.up(R.pen().rect(cx - cw * 0.32, y1 + 1.5, cx + cw * 0.32, y2 - 1.5), -1.0, 0.7, FIELD)
+        rosette_r(R, cx, cy, min(cw * 0.32, (y2 - y1) * 0.46), 10, 2.6, rim=False)
+        for x in (i * cw, (i + 1) * cw):
+            R.up(R.pen().poly([(x - 3.4, y1), (x + 3.4, y1), (x + 2.2, y2 + 1), (x - 2.2, y2 + 1)]), 4.6, 2.0, CARVED)
+            dome(R, x, y1 + 4.2, 3.4, 2.0)
+            dome(R, x, y2 - 1.5, 2.2, 1.6)
+            R.up(R.pen().rect(x - 2.6, y3, x + 2.6, y3 + 5.0), 2.0, 1.2, CARVED)
+    return R.bake(shadow=0.7)
+
+
+def modil(w, h):
+    """Cornice soffit with modillions (top = outer lip)."""
+    R = Relief(w, h, (196, 194, 188), veins=0)
+    n = 15
+    for i in range(n):
+        x = (i + 0.5) * w / n
+        R.up(R.pen().rect(x - 2.2, 1.0, x + 2.2, h - 1), 3.4, 1.2, CARVED)
+    R.up(R.pen().rect(0, 0, w, 2.2), 3.6, 1.2, CARVED)
+    R.up(R.pen().rect(0, h - 2.4, w, h), 2.0, 1.2, CARVED)
+    return R.bake(shadow=0.40, ao=0.40, lift=0.62)
+
+
+def archi(w, h):
+    """Archivolt: bead, leaf band, plain fillet, outer roll (bottom = the opening's edge)."""
+    R = Relief(w, h, FIELD, veins=0)
+    R.up(R.pen().rect(0, 0, w, 3.0), 3.0, 1.5, CARVED)
+    R.up(R.pen().rect(0, h - 3.4, w, h), 2.4, 1.6, CARVED)
+    n = 16
+    for i in range(n):
+        x = (i + 0.5) * w / n
+        R.up(leafy(R.pen(), x, h - 3.6, -math.pi / 2, h - 7.2, 6.4, 2), 2.4, 1.8, CARVED)
+        dome(R, i * w / n, h - 5.4, 1.5, 1.6)
+        dome(R, (i + 1) * w / n, h - 5.4, 1.5, 1.6)
+    return R.bake(shadow=0.7)
+
+
+def spandrel(w, h):
+    """Left edge = the keystone's axis, bottom = springing: roundel in the outer corner, acanthus rinceau from the
+    keystone down the outer side (refs/hazine_kapisi/01, saltanat 01 crop)."""
+    R = Relief(w, h, FIELD, seed=12, veins=0.5)
+    m = w / 4.0                          # pixels per metre (tile = 4.0 m wide)
+    ro = 3.22 * m
+    # raised outer frame
+    f = R.pen().rect(0, 0, w, h)
+    f.rect(0, 5, w - 5, h, 0)
+    R.up(f, 2.6, 1.8, CARVED)
+    f = R.pen().rect(0, 7.5, w - 7.5, h)
+    f.rect(0, 9.5, w - 9.5, h, 0)
+    R.up(f, 1.2, 0.9, CARVED)
+    cx, cy, r = w - 30.0, 30.0, 19.0
+    R.up(R.pen().ell(cx, cy, r + 2.5), 1.6, 1.4, CARVED)
+    rosette_r(R, cx, cy, r, 12, 2.8)
+    # rinceau along the arch: from the keystone over the roundel's left, and down its right side
+    P = lambda ang, rr: (math.cos(ang) * rr * m, h - math.sin(ang) * rr * m)
+    for a0, a1, sg in ((1.38, 1.02, 1), (0.10, 0.56, -1)):
+        pts = [P(a0 + (a1 - a0) * i / 16, 3.42 + 0.12 * math.sin(i / 16 * math.pi)) for i in range(17)]
+        R.up(R.pen().taper(pts, 4.4, 2.2), 2.4, 1.6, CARVED)
+        for i in (1, 5, 9, 13):
+            x, y = pts[i]
+            x2, y2 = pts[i + 3]
+            t = math.atan2(y2 - y, x2 - x)
+            acanthus(R, x, y, t - sg * 0.75, 15 - i * 0.35, 8.5, 2.6, 3)
+            acanthus(R, x, y, t + sg * 0.2, 9, 5.5, 2.0, 2)
+    volute(R, 24.0, 24.0, 7.5, 0.6, 1.4, 3.6, 2.4, 1)
+    acanthus(R, 32, 26, -0.35, 24, 11, 2.6, 4)
+    acanthus(R, 14, 20, -1.2, 11, 7, 2.2, 3)
+    volute(R, w - 17, h * 0.55, 6.2, 1.4, 1.4, 3.2, 2.4, -1)
+    acanthus(R, w - 16, h * 0.60, 1.5, 24, 9.5, 2.6, 4)
+    acanthus(R, w - 14, h * 0.50, -1.4, 14, 8, 2.4, 3)
+    # the opening's moulded edge drawn under the archivolt
+    p = R.pen().ell(0, h, ro + 3)
+    p.ell(0, h, ro, None, 0)
+    R.up(p, 1.6, 1.2, CARVED)
+    p = R.pen().ell(0, h, ro)
+    R.paint(p, (150, 146, 140))
+    R.z[p.np()] = -3.0
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def courses(R, y0, y1, n, x0=0, x1=None, depth=-1.5, joints=True):
+    x1 = R.w if x1 is None else x1
+    p = R.pen()
+    for i in range(1, n):
+        y = y0 + (y1 - y0) * i / n
+        p.rect(x0, y - 0.7, x1, y + 0.7)
+    R.up(p, depth, 0.6)
+
+
+def bay(w, h):
+    """Street-wall bay (refs/saltanat_kapisi/07, 13): rusticated courses bent round a rosette roundel, shade under the
+    cornice, weathered foot."""
+    R = Relief(w, h, MARBLE, seed=21, veins=0.7)
+    cx, cy, r = w / 2, h * 0.36, 17.0
+    courses(R, 0, h, 8)
+    # voussoirs fanning round the roundel
+    fan = R.pen().ell(cx, cy, r + 13)
+    R.z[fan.np()] = 0
+    p = R.pen()
+    for i in range(18):
+        a = 2 * math.pi * (i + 0.5) / 18
+        p.line([(cx + math.cos(a) * r, cy + math.sin(a) * r), (cx + math.cos(a) * (r + 13), cy + math.sin(a) * (r + 13))], 1.3)
+    p2 = R.pen().ell(cx, cy, r + 13.4)
+    p2.ell(cx, cy, r + 12.2, None, 0)
+    R.up(p.np() | p2.np(), -1.4, 0.6)
+    R.up(R.pen().ell(cx, cy, r + 1.5), 2.2, 1.6, CARVED)
+    rosette_r(R, cx, cy, r, 14, 2.8)
+    im = R.bake(shadow=0.7)
+    # cornice shade and foot grime
+    a = np.asarray(im).astype(float)
+    y = np.linspace(0, 1, h)[:, None, None]
+    n = nd.gaussian_filter(np.random.default_rng(3).standard_normal((h, w)), (9, 2.2))
+    n = (n / n.std())[..., None]
+    k = (1 - 0.34 * np.clip(1 - y * 9, 0, 1)) * (1 - 0.26 * np.clip((y - 0.72 + 0.03 * n) / 0.28, 0, 1)) * (1 - 0.05 * np.clip(n - 0.6, 0, 1.4))
+    a[..., :3] = np.clip(a[..., :3] * k * np.where(y > 0.72, [0.99, 0.985, 0.96], [1, 1, 1]), 0, 255)
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def glass(R, pen, dark=GLASS):
+    m = pen.np()
+    R.z[m] = -3.2
+    y = np.linspace(0, 1, R.H)[:, None, None]
+    x = np.linspace(0, 1, R.W)[None, :, None]
+    c = np.array(dark) * (0.86 + 0.38 * (1 - y)) * (1 + 0.22 * (np.abs((x * 1.3 + y * 0.8) % 0.5 - 0.25) < 0.045))
+    R.c = np.where(m[..., None], c, R.c)
+    return m
+
+
+def arched(p, cx, w, ztop, zbot, v=255):
+    """Round-headed opening in tile pixels: top edge at ztop."""
+    r = w / 2
+    p.ell(cx, ztop + r, r, None, v)
+    p.rect(cx - r, ztop + r, cx + r, zbot, v)
+    return p
+
+
+def pavface(w, h):
+    """Ground stage of a corner pavilion: arched window between carved strips, rusticated corners."""
+    R = Relief(w, h, MARBLE, seed=31, veins=0.6)
+    courses(R, 0, h, 11)
+    c = w / 2
+    for sg in (-1, 1):
+        x = c + sg * 26.5
+        R.up(R.pen().rect(x - 6, 4, x + 6, h), 2.0, 1.2, CARVED)
+        R.up(R.pen().rect(x - 4, 16, x + 4, h - 16), -1.2, 0.8, FIELD)
+        for k in range(5):
+            y = 24 + k * (h - 48) / 4
+            dome(R, x, y, 2.8, 2.4)
+            acanthus(R, x, y + 4, math.pi / 2, 11, 6.4, 2.2, 3)
+        acanthus(R, x, 15, -math.pi / 2, 10, 11, 2.6, 3)
+    R.up(arched(R.pen(), c, 36, 10, h - 8), 2.4, 1.6, CARVED)
+    p = arched(R.pen(), c, 26, 15, h - 9)
+    glass(R, p)
+    q = R.pen()
+    q.rect(c - 1.3, 15, c + 1.3, h - 9)
+    for y in (28, 52, 76):
+        q.rect(c - 13, y - 1.1, c + 13, y + 1.1)
+    m = q.np() & p.np()
+    R.up(m, 1.8, 0.9, (120, 84, 56))
+    R.up(R.pen().rect(c - 20, h - 10, c + 20, h - 5), 3.0, 1.6, CARVED)
+    acanthus(R, c, 16, -math.pi / 2, 13, 12, 3.0, 3)
+    return R.bake(shadow=0.72)
+
+
+def pavtop(w, h):
+    """Carved upper stage of a corner pavilion: oval rosette in a wreath under a round hood, colonnettes with vases."""
+    R = Relief(w, h, FIELD, seed=41, veins=0.5)
+    c = w / 2
+    R.up(R.pen().rect(0, h - 9, w, h), 3.0, 1.8, CARVED)
+    R.up(R.pen().rect(0, 0, w, 6), 3.0, 1.8, CARVED)
+    p = R.pen().ell(c, h * 0.44, 24, 30)
+    p.ell(c, h * 0.44, 19.5, 25.5, 0)
+    R.up(p, 3.0, 2.0, CARVED)
+    wreath(R, c, h * 0.46, 13.5, 18.5, 5.5, 18)
+    R.up(R.pen().ell(c, h * 0.46, 11, 15.5), 1.4, 1.2, CARVED)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        R.up(R.pen().line([(c + math.cos(a) * 3, h * 0.46 + math.sin(a) * 4), (c + math.cos(a) * 9, h * 0.46 + math.sin(a) * 13)], 2.4), 2.0, 1.2, CARVED)
+    dome(R, c, h * 0.46, 3.4, 3.0)
+    shell_r(R, c, h * 0.86, 11, 2.6, 7)
+    for sg in (-1, 1):
+        x = c + sg * 28
+        R.up(R.pen().rect(x - 4.5, h * 0.74, x + 4.5, h - 9), 2.6, 1.4, CARVED)
+        R.up(R.pen().rect(x - 3, h * 0.2, x + 3, h * 0.74), 3.0, 2.8, CARVED)
+        for y in (0.2, 0.36, 0.52, 0.74):
+            R.up(R.pen().rect(x - 4.6, h * y - 1.6, x + 4.6, h * y + 1.6), 2.0, 1.4, CARVED)
+        volute(R, c + sg * 17, h * 0.84, 5.5, 0, 1.4, 2.8, 2.2, sg)
+        acanthus(R, c + sg * 20, 16, -math.pi / 2 + sg * 0.9, 13, 9, 2.4, 3)
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def tymp(w, h):
+    """Segmental hood tympanum: shell and scrolls."""
+    R = Relief(w, h, FIELD, seed=43, veins=0.4)
+    c = w / 2
+    shell_r(R, c, h - 5, 15, 2.8, 9)
+    for sg in (-1, 1):
+        volute(R, c + sg * 24, h - 12, 7, 0, 1.4, 3.4, 2.4, sg)
+        acanthus(R, c + sg * 29, h - 6, 0 if sg > 0 else math.pi, 13, 8, 2.4, 3)
+        acanthus(R, c + sg * 15, h - 18, -math.pi / 2 + sg * 0.7, 11, 7, 2.2, 3)
+    R.up(R.pen().rect(0, h - 4, w, h), 2.4, 1.6, CARVED)
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def panel(w, h):
+    """Saltanat side panel (refs/saltanat_kapisi/01, 06): salmon marble in a white moulded frame, a wreathed oval, a
+    garland with a bow above, a drop with a rosette below."""
+    R = Relief(w, h, SALMON, seed=11, veins=0)
+    R.vein(0.95, SALMON_V)
+    R.vein(0.5, (240, 214, 196))
+    f = R.pen().rect(0, 0, w, h)
+    f.rect(4.5, 4.5, w - 4.5, h - 4.5, 0)
+    R.up(f, 3.0, 2.0, CARVED)
+    f = R.pen().rect(7, 7, w - 7, h - 7)
+    f.rect(8.6, 8.6, w - 8.6, h - 8.6, 0)
+    R.up(f, 1.0, 0.7, (244, 220, 202))
+    c, cy = w / 2, h * 0.47
+    R.up(R.pen().ell(c, cy, 16, 22), 1.6, 1.4, CARVED)
+    wreath(R, c, cy, 14.5, 20.5, 6.0, 20)
+    R.up(R.pen().ell(c, cy, 10.5, 16), 3.0, 8.0, (246, 226, 210))
+    swag(R, 11, 18, w - 11, 18, 10, 3.6)
+    for sg in (-1, 1):
+        acanthus(R, c, 14, math.pi / 2 - sg * 1.2, 12, 6, 2.2, 2)
+        R.up(R.pen().taper([(c + sg * 15.5, 20), (c + sg * 16.5, 30), (c + sg * 15.5, 38)], 3.6, 1.6), 1.8, 1.4, CARVED)
+        acanthus(R, c + sg * 3, cy - 21, -math.pi / 2 + sg * 0.8, 11, 7, 2.4, 3)
+        acanthus(R, c + sg * 3, cy + 21, math.pi / 2 - sg * 0.8, 11, 7, 2.4, 3)
+    dome(R, c, 14, 3.4, 2.8)
+    for k in range(4):
+        dome(R, c, cy + 28 + k * 5.4, 3.2 - 0.45 * k, 2.4)
+    rosette_r(R, c, h - 24, 9.5, 10, 2.6, SALMON, rim=False)
+    return R.bake(shadow=0.7)
+
+
+def trophy(w, h):
+    """Hazine: the field over a blind niche (4.4 m x 3.9 m, niche arch R 1.8 at the foot): lozenge ground, broken
+    pediment with an urn, swags at the sides."""
+    R = Relief(w, h, MARBLE, seed=51, veins=0.4)
+    m = w / 4.4
+    for k in range(-14, 26):
+        for sg in (-1, 1):
+            R.up(R.pen().line([(k * 7.0, 0), (k * 7.0 + sg * h, h)], 1.0), -0.9, 0.5)
+    c = w / 2
+    ro = 2.12 * m
+    acanthus(R, c, 24, -math.pi / 2, 22, 15, 3.0, 4)
+    dome(R, c, 27, 5.5, 4.0, CARVED, 7.5)
+    for y, r in ((38, 4.4), (46, 3.4)):
+        dome(R, c, y, r, 3.0)
+    for sg in (-1, 1):
+        R.up(R.pen().taper(bezier([(c + sg * 24, 26), (c + sg * 22, 8), (c + sg * 10, 6), (c + sg * 6, 12)]), 5.0, 3.2), 3.0, 2.0, CARVED)
+        R.up(R.pen().rect(c + min(sg * 12, sg * 26), 25, c + max(sg * 12, sg * 26), 29), 2.6, 1.6, CARVED)
+        R.up(R.pen().rect(c + min(sg * 14, sg * 20), 29, c + max(sg * 14, sg * 20), 45), 2.2, 1.6, CARVED)
+        volute(R, c + sg * 28, 34, 5.0, 0, 1.4, 2.6, 2.4, sg)
+        swag(R, c + sg * 22, 38, c + sg * 40, 32, 13, 3.4)
+        acanthus(R, c + sg * 40, 32, -math.pi / 2, 14, 8, 2.4, 3)
+        for k in range(4):
+            dome(R, c + sg * 40, 42 + k * 7, 3.0, 2.4)
+        acanthus(R, c + sg * 40, h - 14, math.pi / 2, 12, 8, 2.4, 3)
+    p = R.pen().ell(c, h, ro)
+    R.paint(p, (150, 146, 140))
+    R.z[p.np()] = -3.0
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def hside(w, h):
+    """Hazine side crest (refs/hazine_kapisi/01, 02): rosette roundel under a round hood, garland, shell, corner leaves."""
+    R = Relief(w, h, MARBLE, seed=61, veins=0.4)
+    c = w / 2
+    R.up(R.pen().rect(0, h - 7, w, h), 2.4, 1.6, CARVED)
+    p = R.pen().ell(c, 24, 21)
+    p.ell(c, 24, 17, None, 0)
+    R.up(p, 3.0, 2.0, CARVED)
+    rosette_r(R, c, 24, 15, 12, 2.8)
+    swag(R, 12, 36, w - 12, 36, 16, 5.0)
+    shell_r(R, c, h - 8, 10, 2.6, 7)
+    for sg in (-1, 1):
+        x = c + sg * (w / 2 - 7)
+        R.up(R.pen().rect(x - 5, 30, x + 5, 36), 3.0, 1.8, CARVED)
+        for k in range(3):
+            dome(R, x, 41 + k * 6.4, 3.8, 2.8)
+        acanthus(R, x, h - 8, -math.pi / 2, 13, 10, 2.8, 3)
+        acanthus(R, x, 28, -math.pi / 2 + sg * 0.1, 15, 9, 2.6, 3)
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def pinn(w, h):
+    """Attic aedicule face: twin consoles, a sunk panel with a roundel, a segmental hood with a shell."""
+    R = Relief(w, h, MARBLE, seed=71, veins=0.3)
+    c = w / 2
+    R.up(R.pen().rect(0, h - 7, w, h), 3.0, 1.8, CARVED)
+    R.up(R.pen().rect(0, 24, w, 30), 3.4, 2.0, CARVED)
+    R.up(R.pen().rect(9.5, 32, w - 9.5, h - 9), -1.6, 0.8, FIELD)
+    rosette_r(R, c, (32 + h - 9) / 2 - 4, 8.5, 9, 2.4, rim=False)
+    acanthus(R, c, h - 10, -math.pi / 2, 14, 9, 2.4, 3)
+    for sg in (-1, 1):
+        x = c + sg * (w / 2 - 4.8)
+        R.up(R.pen().poly([(x - 3.8, 30), (x + 3.8, 30), (x + 2.6, h - 9), (x - 2.6, h - 9)]), 3.0, 2.0, CARVED)
+        dome(R, x, 36, 3.6, 2.4)
+        dome(R, x, h - 14, 2.8, 2.0)
+    arc = segment(2, w - 2, 24, 20)
+    R.up(R.pen().line(arc, 5.0), 3.2, 2.0, CARVED)
+    shell_r(R, c, 23, 12, 2.8, 7)
+    out = R.pen().poly([(0, 24)] + segment(0, w, 24, 23.5) + [(w, 24), (w, h), (0, h)])
+    R.a = out.np()
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def crest(w, h):
+    """The crest over a gate (Saltanat ref 01 crop): curved hood, heaped foliage and fruit, volutes, vase, pine cone."""
+    R = Relief(w, h, CARVED, solid=False, seed=81, veins=0)
+    c = w / 2
+    body = [(c - w * 0.40, h), (c - w * 0.36, h * 0.72), (c - w * 0.27, h * 0.50), (c - w * 0.16, h * 0.34), (c, h * 0.24),
+            (c + w * 0.16, h * 0.34), (c + w * 0.27, h * 0.50), (c + w * 0.36, h * 0.72), (c + w * 0.40, h)]
+    R.up(R.pen().poly(body), 0.6, 0.5, FIELD)
+    R.up(R.pen().rect(0, h - 8, w, h), 3.0, 2.0, CARVED)
+    for sg in (-1, 1):
+        pts = bezier([(c + sg * w * 0.47, h - 9), (c + sg * w * 0.45, h * 0.62), (c + sg * w * 0.24, h * 0.60), (c + sg * w * 0.15, h * 0.32)])
+        R.up(R.pen().taper(pts, 8.5, 5.5), 3.6, 3.0, CARVED)
+        volute(R, c + sg * w * 0.40, h - 19, 9.5, math.pi / 2, 1.5, 4.6, 3.2, sg)
+        volute(R, c + sg * w * 0.24, h * 0.47, 8.0, math.pi / 2, 1.5, 4.2, 3.2, sg)
+        acanthus(R, c + sg * w * 0.33, h * 0.62, -math.pi / 2 + sg * 0.55, 20, 12, 3.0, 4)
+        acanthus(R, c + sg * w * 0.13, h * 0.36, -math.pi / 2 + sg * 0.45, 18, 11, 3.0, 4)
+        acanthus(R, c + sg * 10, h * 0.62, -math.pi / 2 + sg * 0.6, 20, 11, 3.0, 4)
+        acanthus(R, c + sg * 13, h - 12, sg * 0.0 if sg > 0 else math.pi, 22, 11, 3.0, 4)
+    wreath(R, c, h * 0.66, 15, 13, 7, 18)
+    dome(R, c, h * 0.66, 11, 5.0, CARVED, 9.5)
+    shell_r(R, c, h - 10, 14, 3.0, 9)
+    swag(R, c - w * 0.27, h * 0.66, c + w * 0.27, h * 0.66, h * 0.20, 4.6)
+    # vase and pine cone
+    R.up(R.pen().poly([(c - 6, h * 0.40), (c + 6, h * 0.40), (c + 11, h * 0.26), (c + 7, h * 0.21), (c - 7, h * 0.21), (c - 11, h * 0.26)]), 4.0, 5.0, CARVED)
+    R.up(R.pen().rect(c - 9, h * 0.195, c + 9, h * 0.225), 3.6, 1.6, CARVED)
+    for sg in (-1, 1):
+        acanthus(R, c + sg * 5, h * 0.21, -math.pi / 2 + sg * 0.8, 12, 7, 3.0, 3)
+    dome(R, c, h * 0.105, 6.6, 6.0, CARVED, h * 0.095)
+    for i in range(4):
+        R.up(R.pen().rect(c - 6, h * (0.05 + 0.035 * i), c + 6, h * (0.05 + 0.035 * i) + 0.9).np() & (R.z > 3), -1.6, 0.5, solid=False)
+    return R.bake(shadow=0.72, ao=0.75)
+
+
+def relief(w, h):
+    R = Relief(w, h, FIELD, seed=91, veins=0.3)
+    f = R.pen().rect(0, 0, w, h)
+    f.rect(2.6, 2.6, w - 2.6, h - 2.6, 0)
+    R.up(f, 2.4, 1.6, CARVED)
+    c = w / 2
+    n = 4
+    for k in range(n):
+        y = 8 + k * (h - 16) / n
+        dh = (h - 16) / n
+        dome(R, c, y + 4, 3.6, 3.0)
+        for sg in (-1, 1):
+            acanthus(R, c, y + 9, math.pi / 2 - sg * 0.95, 9, 5.5, 2.4, 2)
+            volute(R, c + sg * 4.6, y + dh * 0.72, 3.4, 0, 1.2, 1.9, 1.8, sg)
+        acanthus(R, c, y + dh - 1, -math.pi / 2, 12, 6.5, 2.4, 3)
+    return R.bake(shadow=0.72)
+
+
+def railing(w, h):
+    """Sea fence (refs/palace/04): white bars, scroll band above, ring band below, gilt tips."""
+    R = Relief(w, h, IRON, solid=False, veins=0)
+    n = 8
+    cw = w / n
+    for y, t in ((h * 0.16, 3.0), (h * 0.40, 2.6), (h * 0.80, 2.6), (h - 3.2, 3.2)):
+        R.up(R.pen().rect(0, y, w, y + t), 2.0, 1.4, IRON)
+    for i in range(n + 1):
+        x = i * cw
+        R.up(R.pen().rect(x - 1.7, h * 0.10, x + 1.7, h), 2.0, 1.4, IRON)
+        R.up(R.pen().poly([(x - 2.6, h * 0.11), (x + 2.6, h * 0.11), (x, 0)]), 2.0, 1.4, GILT)
+    for i in range(n):
+        x = (i + 0.5) * cw
+        ring(R, x, h * 0.295, cw * 0.27, 2.8, 1.8, IRON)
+        ring(R, x, h * 0.885, cw * 0.24, 2.6, 1.8, IRON)
+        R.up(R.pen().rect(x - 1.2, h * 0.42, x + 1.2, h * 0.80), 1.6, 1.0, IRON)
+    return R.bake(amb=0.56, sun=0.52)
+
+
+def seagate(w, h):
+    """Leaves of the sea gates: round-headed, white bars, medallions with gilt rims (dark sea shows through)."""
+    R = Relief(w, h, IRON, solid=False, veins=0)
+    r = w / 2
+    out = arched(R.pen(), r, w, 0, h).np()
+    inn = arched(R.pen(), r, w - 7, 3.5, h - 6).np()
+    R.up(out & ~inn, 2.6, 1.8, IRON)
+    p = R.pen().rect(r - 2.4, 0, r + 2.4, h).rect(0, r, w, r + 3.4).rect(0, h * 0.68, w, h * 0.68 + 3.4)
+    R.up(p.np() & out, 2.4, 1.6, IRON)
+    q = R.pen()
+    for i in range(1, 8):
+        if i != 4:
+            q.rect(i * w / 8 - 1.3, 0, i * w / 8 + 1.3, h)
+    R.up(q.np() & out, 1.6, 1.0, IRON)
+    R.up(R.pen().rect(5, h * 0.72, w - 5, h - 6), 1.0, 0.6, (222, 220, 208))
+    for x in (w * 0.26, w * 0.74):
+        for y, k in ((h * 0.53, 8.0), (h * 0.83, 6.8)):
+            R.up(R.pen().ell(x, y, k + 1.6), 2.2, 1.2, GILT)
+            rosette_r(R, x, y, k, 9, 2.2, rim=False)
+    return R.bake(amb=0.56, sun=0.52)
+
+
+def window_into(R, cx, w, ztop, zbot, kind):
+    """Palace window carved into R (tile pixels): moulded surround, dark glass, white bars."""
+    fr = max(2.2, w * 0.12)
+    if kind == "ped":
+        R.up(R.pen().rect(cx - w / 2 - fr, ztop - fr, cx + w / 2 + fr, zbot + fr), 1.8, 1.4, CARVED)
+        R.up(R.pen().poly([(cx - w / 2 - fr * 2.2, ztop - fr * 1.4), (cx + w / 2 + fr * 2.2, ztop - fr * 1.4), (cx, ztop - fr * 4.2)]), 2.6, 1.6, CARVED)
+        R.up(R.pen().rect(cx - w / 2 - fr * 2, ztop - fr * 1.6, cx + w / 2 + fr * 2, ztop - fr * 0.7), 2.4, 1.2, CARVED)
+        p = R.pen().rect(cx - w / 2, ztop, cx + w / 2, zbot)
+        glass(R, p)
+        bars = R.pen().rect(cx - 0.9, ztop, cx + 0.9, zbot).rect(cx - w / 2, ztop + (zbot - ztop) * 0.3, cx + w / 2, ztop + (zbot - ztop) * 0.3 + 1.7)
+        R.up(bars.np() & p.np(), 1.6, 0.8, IRON)
+    else:
+        R.up(arched(R.pen(), cx, w + 2 * fr, ztop - fr, zbot + fr * 0.6), 2.0, 1.4, CARVED)
+        if kind == "arch":
+            p = arched(R.pen(), cx, w, ztop, zbot)
+            glass(R, p)
+            y = ztop + w / 2
+            bars = R.pen().rect(cx - 0.9, ztop, cx + 0.9, zbot).rect(cx - w / 2, y, cx + w / 2, y + 1.7)
+            bars.rect(cx - w / 2, (y + zbot) / 2, cx + w / 2, (y + zbot) / 2 + 1.5)
+            for k in (-1, 1):
+                bars.line([(cx, y), (cx + k * w * 0.36, y - w * 0.36)], 1.4)
+        else:
+            r = w * 0.215
+            p = arched(R.pen(), cx - w * 0.25, r * 2, ztop + w * 0.34, zbot)
+            arched(p, cx + w * 0.25, r * 2, ztop + w * 0.34, zbot)
+            p.ell(cx, ztop + w * 0.21, w * 0.125)
+            glass(R, p)
+            y = ztop + w * 0.34 + r
+            bars = R.pen()
+            for k in (-1, 1):
+                x = cx + k * w * 0.25
+                bars.rect(x - 0.8, ztop, x + 0.8, zbot).rect(x - r, y, x + r, y + 1.5).rect(x - r, (y + zbot) / 2, x + r, (y + zbot) / 2 + 1.5)
+        R.up(bars.np() & p.np(), 1.6, 0.8, IRON)
+        acanthus(R, cx, ztop + fr * 0.6, -math.pi / 2, fr * 2.8, fr * 2.2, 2.6, 2)
+    R.up(R.pen().rect(cx - w / 2 - fr * 1.6, zbot + fr * 0.4, cx + w / 2 + fr * 1.6, zbot + fr * 1.7), 3.0, 1.4, CARVED)
+
+
+WALL = (238, 231, 216)      # palace body: warm off-white plaster and marble
+
+
+def wing(w, h):
+    """One bay (4.4 m) of the palace wings from the ground to the cornice (13.5 m)."""
+    R = Relief(w, h, WALL, seed=101, veins=0.18)
+    m = h / 13.5
+    Y = lambda z: h - (z + 0.3) * m
+    courses(R, Y(7.0), h, 10)
+    R.up(R.pen().rect(0, Y(1.1), w, h), 1.6, 1.0, (214, 212, 204))
+    R.up(R.pen().rect(0, Y(7.35), w, Y(6.95)), 2.6, 1.6, CARVED)
+    R.up(R.pen().rect(0, 0, w, 3), 1.6, 1.0, CARVED)
+    window_into(R, w / 2, 23, Y(6.1), Y(1.7), "arch")
+    window_into(R, w / 2, 22, Y(11.4), Y(8.2), "ped")
+    for sg in (-1, 1):
+        swag(R, w / 2 - 11, Y(12.7), w / 2 + 11, Y(12.7), 5, 2.2) if sg > 0 else None
+    return R.bake(shadow=0.72)
+
+
+def win_arch(w, h):
+    R = Relief(w, h, WALL, solid=False, veins=0)
+    window_into(R, w / 2, 26, 9, h - 10, "arch")
+    return R.bake(shadow=0.72)
+
+
+def win_twin(w, h):
+    R = Relief(w, h, WALL, solid=False, veins=0)
+    window_into(R, w / 2, 34, 9, h - 10, "twin")
+    return R.bake(shadow=0.72)
+
+
+def balusters(w, h):
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    n = 9
+    for i in range(n):
+        x = (i + 0.5) * w / n
+        dome(R, x, h * 0.60, 3.3, 3.0, CARVED, h * 0.22)
+        R.up(R.pen().rect(x - 1.6, 2, x + 1.6, h - 2), 2.4, 1.6, CARVED)
+        R.up(R.pen().rect(x - 2.8, h * 0.80, x + 2.8, h), 2.4, 1.4, CARVED)
+    R.up(R.pen().rect(0, 0, w, 3.4), 2.6, 1.6, CARVED)
+    R.up(R.pen().rect(0, h - 3.4, w, h), 2.6, 1.6, CARVED)
+    return R.bake()
+
+
+def coffer(w, h):
+    """Saltanat passage vault: white coffers with cartouches."""
+    R = Relief(w, h, CARVED, veins=0)
+    for i in range(3):
+        cx, cy = (i + 0.5) * w / 3, h / 2
+        cw = w / 3
+        R.up(R.pen().rect(cx - cw / 2 + 2, 3, cx + cw / 2 - 2, h - 3), -2.6, 1.2, FIELD)
+        f = R.pen().rect(cx - cw / 2 + 4, 5.5, cx + cw / 2 - 4, h - 5.5)
+        f.rect(cx - cw / 2 + 5.4, 7, cx + cw / 2 - 5.4, h - 7, 0)
+        R.up(f, 1.2, 0.8, CARVED)
+        rosette_r(R, cx, cy, 6.0, 8, 2.2, rim=False)
+        for sg in (-1, 1):
+            acanthus(R, cx, cy + sg * 5, sg * math.pi / 2, 9, 6, 2.0, 2)
+    return R.bake(shadow=0.7)
+
+
+def coffer_r(w, h):
+    """Hazine passage vault: oxblood ground, white rosettes and ribs."""
+    R = Relief(w, h, RED, veins=0)
+    for i in range(2):
+        for j in range(2):
+            cx, cy = (i + 0.5) * w / 2, (j + 0.5) * h / 2
+            rosette_r(R, cx, cy, 6.4, 8, 2.0, rim=False)
+    p = R.pen()
+    for i in range(3):
+        p.rect(i * w / 2 - 1.8, 0, i * w / 2 + 1.8, h)
+    for j in range(3):
+        p.rect(0, j * h / 2 - 1.8, w, j * h / 2 + 1.8)
+    R.up(p, 2.4, 1.4, CARVED)
+    return R.bake(shadow=0.7)
+
+
+def flutes(w, h):
+    """Column shaft: four flutes across, joints of the drums."""
+    R = Relief(w, h, CARVED, veins=0.25)
+    for i in range(4):
+        x = (i + 0.5) * w / 4
+        R.up(R.pen().rect(x - 2.7, 0, x + 2.7, h), -2.8, 2.6, (214, 211, 204))
+    return R.bake(shadow=0.6, ao=0.75)
+
+
+def capital(w, h):
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    c = w / 2
+    R.up(R.pen().poly([(c - 13, 7), (c + 13, 7), (c + 10, h), (c - 10, h)]), 0.8, 1.0, FIELD)
+    for i in range(4):
+        x = c + (i - 1.5) * 6.6
+        acanthus(R, x, h, -math.pi / 2, 17, 7.4, 3.0, 3)
+    for i in range(3):
+        x = c + (i - 1) * 8.4
+        acanthus(R, x, h * 0.72, -math.pi / 2, 17, 8.4, 3.0, 3)
+    for sg in (-1, 1):
+        volute(R, c + sg * 15, 11.5, 4.6, math.pi / 2, 1.4, 2.6, 3.2, sg)
+        R.up(R.pen().taper([(c + sg * 3, 21), (c + sg * 8, 11), (c + sg * 15, 7.4)], 2.0, 3.0), 2.8, 1.4, CARVED)
+    dome(R, c, 8, 3.4, 3.4)
+    R.up(R.pen().rect(0, 0, w, 5.4), 4.0, 2.0, CARVED)
+    return R.bake(shadow=0.75, ao=0.75)
+
+
+def urn(w, h):
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    c = w / 2
+    prof = [(0.30, 1.0), (0.30, 0.93), (0.15, 0.87), (0.13, 0.80), (0.40, 0.64), (0.46, 0.52), (0.36, 0.44), (0.22, 0.38), (0.30, 0.34),
+            (0.24, 0.28), (0.14, 0.22), (0.16, 0.12), (0.02, 0.0)]
+    pts = [(c + r * w, y * h) for r, y in prof] + [(c - r * w, y * h) for r, y in reversed(prof)]
+    R.up(R.pen().poly(pts), 5.0, 8.0, CARVED)
+    for sg in (-1, 0, 1):
+        acanthus(R, c + sg * 5, h * 0.78, -math.pi / 2 + sg * 0.35, 12, 6, 1.8, 2)
+    for y in (0.53, 0.355, 0.94):
+        R.up(R.pen().rect(1, y * h - 1.2, w - 1, y * h + 1.2).np() & R.a, 1.6, 1.0, CARVED)
+    return R.bake()
+
+
+def rosette(w, h):
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    rosette_r(R, w / 2, h / 2, w / 2 - 0.5, 14, 2.8)
+    return R.bake(shadow=0.7)
+
+
+def shell(w, h):
+    R = Relief(w, h, (200, 202, 204), solid=False, veins=0)
+    R.up(R.pen().ell(w / 2, h, w / 2, h), 0.5, 0.5, (196, 198, 202))
+    shell_r(R, w / 2, h - 1, h - 1.5, 2.6, 11, col=(232, 230, 224))
+    return R.bake(shadow=0.7)
+
+
+def cartouche(w, h):
+    """Keystone: shield in a leaf wreath under a palmette, drop below."""
+    R = Relief(w, h, CARVED, solid=False, veins=0)
+    c, cy = w / 2, h * 0.54
+    R.up(R.pen().ell(c, cy, w * 0.36, h * 0.30), 1.0, 1.0, FIELD)
+    for sg in (-1, 1):
+        for a, ln, wd in ((-1.15, 17, 10), (-0.35, 16, 10), (0.55, 17, 10), (1.2, 16, 9)):
+            t = a if sg > 0 else math.pi - a
+            acanthus(R, c + math.cos(t) * 10, cy + math.sin(t) * 9, t, ln, wd, 3.0, 3)
+        volute(R, c + sg * 13, h * 0.24, 5.4, math.pi / 2, 1.4, 3.0, 2.8, sg)
+    shell_r(R, c, h * 0.27, 14, 3.0, 7)
+    dome(R, c, cy, 12.5, 6.0, CARVED, 13.5)
+    ring(R, c, cy, 11.5, 2.4, 1.6, CARVED, 12.5)
+    acanthus(R, c, h * 0.80, math.pi / 2, h * 0.19, 9, 3.0, 3)
+    return R.bake(shadow=0.72, ao=0.7)
+
+
+def garland(w, h):
+    R = Relief(w, h, CARVED, solid=False, seed=5, veins=0)
+    swag(R, 7, 6, w - 7, 6, h - 14, 6.4)
+    for sg in (-1, 1):
+        x = w / 2 + sg * (w / 2 - 5.5)
+        dome(R, x, 5.5, 4.4, 3.0)
+        acanthus(R, x, 8, math.pi / 2, 14, 7, 2.6, 3)
+    return R.bake(shadow=0.7)
 
 
 def tugra(w, h):
@@ -189,7 +1072,7 @@ def tugra(w, h):
         tw, th = int(W * 0.74), int(H * 0.70)
         s = min(tw / ink.width, th / ink.height)
         ink = ink.resize((max(1, int(ink.width * s)), max(1, int(ink.height * s))), Image.LANCZOS)
-        ink = ink.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MaxFilter(3))
+        ink = ink.filter(ImageFilter.MaxFilter(3))
         ink = ink.point(lambda v: 255 if v > 90 else int(v * 2.5))
         gold = Image.new("RGBA", ink.size, (240, 200, 90, 255))
         im.paste(gold, ((W - ink.width) // 2, (H - ink.height) // 2 + int(H * 0.02)), ink)
@@ -223,24 +1106,6 @@ def clock(w, h):
     return down(im, w, h)
 
 
-def rosette(w, h):
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    cx, cy = W / 2, H / 2
-    d.ellipse([0, 0, W - 1, H - 1], fill=SHADE)
-    d.ellipse([3 * K, 3 * K, W - 3 * K, H - 3 * K], fill=IVORY)
-    d.ellipse([7 * K, 7 * K, W - 7 * K, H - 7 * K], fill=SHADE)
-    for i in range(16):
-        a = 2 * math.pi * i / 16
-        pts = [(cx, cy)]
-        for t in (-0.16, 0.0, 0.16):
-            rr = W * (0.40 if t == 0 else 0.30)
-            pts.append((cx + math.cos(a + t) * rr, cy + math.sin(a + t) * rr))
-        d.polygon(pts, fill=WHITE if i % 2 else IVORY, outline=SHADE)
-    rosette_draw(d, cx, cy, W * 0.16, WHITE, SHADE, 8, edge=SHADE)
-    return down(im, w, h)
-
-
 def flag(w, h):
     im, d = canvas(w, h, (227, 10, 23, 255))
     W, H = w * K, h * K
@@ -260,35 +1125,12 @@ def flag(w, h):
     return down(im, w, h)
 
 
-def cartouche(w, h):
-    """Oval cartouche in a carved leaf wreath with a shell crest and a drop (keystones, niche heads)."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    cx, cy = W / 2, H * 0.52
-    rx, ry = W * 0.34, H * 0.28
-    for i in range(22):
-        a = 2 * math.pi * i / 22
-        x, y = cx + math.cos(a) * rx * 1.12, cy + math.sin(a) * ry * 1.1
-        lw = W * 0.09
-        d.ellipse([x - lw, y - lw * 0.7, x + lw, y + lw * 0.7], fill=WHITE if i % 2 else IVORY, outline=SHADE)
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=WHITE, outline=SHADE, width=K)
-    d.ellipse([cx - rx * 0.72, cy - ry * 0.72, cx + rx * 0.72, cy + ry * 0.72], fill=IVORY, outline=SHADE, width=K)
-    for i in range(9):
-        a = math.pi + math.pi * i / 8
-        d.line([(cx, H * 0.17), (cx + math.cos(a) * W * 0.2, H * 0.17 + math.sin(a) * H * 0.13)], fill=SHADE, width=K)
-    d.pieslice([cx - W * 0.22, H * 0.03, cx + W * 0.22, H * 0.3], 180, 360, outline=SHADE, width=K)
-    for k in range(4):
-        y = H * (0.86 + 0.035 * k)
-        r = W * (0.1 - 0.018 * k)
-        d.ellipse([cx - r, y - r * 0.6, cx + r, y + r * 0.6], fill=WHITE, outline=SHADE)
-    return down(im, w, h)
-
 def inscription(w, h):
     """The real panel: gold celî lines in four cartouches on white marble (photo crop, see the module docstring)."""
     im = Image.open(INSCRIPTION).convert("RGB").resize((w * K, h * K), Image.LANCZOS)
     # white-balance on the marble (the photo's shade is cold), then lift the gilt so it reads at distance
     med = [median(ch) for ch in im.split()]
-    tgt = (234, 230, 222)
+    tgt = (186, 186, 180)
     im = Image.merge("RGB", [ch.point(lambda v, k=t / max(1, m): min(255, int(v * k))) for ch, m, t in zip(im.split(), med, tgt)])
     r, g, b = im.split()
     warm = Image.merge("RGB", (r, g, b)).point(lambda v: v)
@@ -297,50 +1139,10 @@ def inscription(w, h):
     for y in range(im.height):
         for x in range(im.width):
             mp[x, y] = max(0, min(255, (rp[x, y] - bp[x, y] - 22) * 5))
-    gilt = ImageEnhance.Color(warm).enhance(1.8)
+    gilt = ImageEnhance.Brightness(ImageEnhance.Color(warm).enhance(2.4)).enhance(1.25)
     out = Image.composite(gilt, im, mask.filter(ImageFilter.GaussianBlur(K * 0.5)))
     return down(out.convert("RGBA"), w, h)
 
-def frieze(w, h):
-    im, d = canvas(w, h, IVORY)
-    W, H = w * K, h * K
-    d.rectangle([0, 0, W, 3 * K], fill=SHADE)
-    d.rectangle([0, H - 3 * K, W, H], fill=SHADE)
-    n = 8
-    for i in range(n):
-        cx = (i + 0.5) * W / n
-        rosette_draw(d, cx, H / 2, H * 0.32, WHITE, SHADE, 10, edge=SHADE)
-        # garland swags between rosettes
-        x0, x1 = cx + H * 0.4, cx + W / n - H * 0.4
-        for t in range(7):
-            u = t / 6
-            x = x0 + (x1 - x0) * u
-            y = H * 0.35 + H * 0.28 * math.sin(math.pi * u)
-            d.ellipse([x - 2.5 * K, y - 2.5 * K, x + 2.5 * K, y + 2.5 * K], fill=WHITE, outline=SHADE)
-    return down(im, w, h)
-
-
-def railing(w, h):
-    """Sea-fence cast iron between the marble piers: white rails, bars with C-scroll pairs, a band of rings, gilt tips."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    col = (238, 238, 232, 255)
-    lw = int(1.6 * K)
-    for y in (H * 0.12, H * 0.62, H * 0.70, H * 0.97):
-        d.rectangle([0, y - lw, W, y + lw], fill=col)
-    n = 12
-    for i in range(n + 1):
-        x = i * W / n
-        d.rectangle([x - lw, H * 0.06, x + lw, H], fill=col)
-        d.polygon([(x - 2.5 * K, H * 0.08), (x + 2.5 * K, H * 0.08), (x, 0)], fill=GOLD)
-        if i < n:
-            xm = x + W / n / 2
-            r = W / n * 0.42
-            d.arc([xm - r, H * 0.22, xm + r, H * 0.22 + 2 * r], 180, 360, fill=col, width=lw)
-            d.arc([xm - r, H * 0.62 - 2 * r, xm + r, H * 0.62], 0, 180, fill=col, width=lw)
-            d.ellipse([xm - r * 0.5, H * 0.42 - r * 0.5, xm + r * 0.5, H * 0.42 + r * 0.5], outline=col, width=lw)
-            d.ellipse([xm - r * 0.7, H * 0.83 - r * 0.7, xm + r * 0.7, H * 0.83 + r * 0.7], outline=col, width=lw)
-    return down(im, w, h)
 
 def palm(w, h):
     im, d = canvas(w, h)
@@ -361,58 +1163,14 @@ def palm(w, h):
         g = (60 + rng.randint(-10, 15), 110 + rng.randint(-15, 20), 48, 255)
         for j in range(len(pts) - 1):
             (x0, y0), (x1, y1) = pts[j], pts[j + 1]
-            wd = (1 - j / 8) * 7 * K + 2 * K
+            wd = ((1 - j / 8) * 7 * K + 2 * K) * w / 96
             nx, ny = -(y1 - y0), (x1 - x0)
             ln2 = math.hypot(nx, ny) or 1
             nx, ny = nx / ln2 * wd, ny / ln2 * wd
             d.polygon([(x0 - nx, y0 - ny), (x1 - nx * 0.8, y1 - ny * 0.8), (x1 + nx * 0.8, y1 + ny * 0.8), (x0 + nx, y0 + ny)], fill=g)
-    d.ellipse([cx - 6 * K, cy - 3 * K, cx + 6 * K, cy + 9 * K], fill=(110, 84, 50, 255))
+    d.ellipse([cx - 3 * K, cy - 2 * K, cx + 3 * K, cy + 5 * K], fill=(110, 84, 50, 255))
     return down(im, w, h)
 
-
-def relief(w, h):
-    im, d = canvas(w, h, IVORY)
-    W, H = w * K, h * K
-    d.rectangle([0, 0, W, H], outline=SHADE, width=2 * K)
-    y = 8 * K
-    while y < H - 10 * K:
-        d.ellipse([W * 0.2, y, W * 0.8, y + W * 0.6], fill=WHITE, outline=SHADE, width=K)
-        d.line([(W / 2, y + W * 0.6), (W / 2, y + W * 0.9)], fill=SHADE, width=K)
-        for s in (-1, 1):
-            d.arc([W / 2 + s * W * 0.05 - W * 0.3, y + W * 0.55, W / 2 + s * W * 0.05 + W * 0.3, y + W * 1.1], 200 if s < 0 else -20, 340 if s < 0 else 160, fill=SHADE, width=K)
-        y += W * 1.15
-    return down(im, w, h)
-
-
-def seagate(w, h):
-    """Round-headed double iron gate for the sea-gate pavilions: white openwork, ivory medallions with gilt rims."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    col = (238, 238, 232, 255)
-    R = W / 2
-    clip = Image.new("L", (W, H), 0)
-    cd = ImageDraw.Draw(clip)
-    cd.rectangle([0, R, W, H], fill=255)
-    cd.ellipse([0, 0, W, 2 * R], fill=255)
-    m = Image.new("L", (W, H), 0)
-    md = ImageDraw.Draw(m)
-    lw = int(1.8 * K)
-    md.ellipse([lw, lw, W - lw, 2 * R - lw], outline=255, width=lw * 2)
-    for x in (lw, W / 2, W - lw):
-        md.rectangle([x - lw, R, x + lw, H], fill=255)
-    for y in (R, H * 0.62, H - lw * 2):
-        md.rectangle([0, y - lw, W, y + lw], fill=255)
-    for i in range(1, 10):
-        x = i * W / 10
-        md.line([(x, 0), (x, H)], fill=255, width=K)
-    m = Image.composite(m, Image.new("L", (W, H), 0), clip)
-    im.paste(Image.new("RGBA", (W, H), col), (0, 0), m)
-    d = ImageDraw.Draw(im)
-    for cx in (W * 0.25, W * 0.75):
-        r = W * 0.13
-        rosette_draw(d, cx, H * 0.47, r, WHITE, IVORY, 10, edge=SHADE)
-        d.ellipse([cx - r * 1.05, H * 0.47 - r * 1.05, cx + r * 1.05, H * 0.47 + r * 1.05], outline=GOLD, width=K)
-    return down(im, w, h)
 
 def aframe(lines, arrow):
     def draw(w, h):
@@ -435,293 +1193,20 @@ def aframe(lines, arrow):
     return draw
 
 
-def balusters(w, h):
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    rail = H * 0.16
-    d.rectangle([0, 0, W, rail], fill=WHITE)
-    d.rectangle([0, H - rail, W, H], fill=IVORY)
-    n = 9
-    for i in range(n):
-        cx = (i + 0.5) * W / n
-        bw = W / n * 0.36
-        y0, y1 = rail, H - rail
-        pts = []
-        for t in range(13):
-            u = t / 12
-            r = bw * (0.45 + 0.55 * math.sin(math.pi * min(1, u * 1.25)) ** 2) if u < 0.8 else bw * 0.4
-            pts.append((cx + r, y0 + (y1 - y0) * u))
-        poly = pts + [(2 * cx - x, y) for x, y in reversed(pts)]
-        d.polygon(poly, fill=WHITE, outline=SHADE)
-    return down(im, w, h)
-
-
-def flutes(w, h):
-    im, d = canvas(w, h, WHITE)
-    W, H = w * K, h * K
-    n = 4
-    for i in range(n):
-        x0 = i * W / n
-        for j in range(16):
-            t = j / 15
-            c = int(150 + 95 * math.sin(math.pi * t) ** 0.7)
-            col = (c, c - 4, c - 12, 255)
-            d.rectangle([x0 + t * W / n, 0, x0 + (t + 1 / 15) * W / n, H], fill=col)
-        d.rectangle([x0, 0, x0 + W / n * 0.08, H], fill=WHITE)
-    return down(im, w, h)
-
-
-def capital(w, h):
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    d.rectangle([0, 0, W, H * 0.12], fill=WHITE, outline=SHADE, width=K)               # abacus
-    d.polygon([(W * 0.14, H * 0.12), (W * 0.86, H * 0.12), (W * 0.78, H), (W * 0.22, H)], fill=SHADE)  # bell
-    for cx in (W * 0.1, W * 0.9):                                                        # volutes
-        d.ellipse([cx - W * 0.11, H * 0.1, cx + W * 0.11, H * 0.32], fill=WHITE, outline=SHADE, width=K)
-        d.ellipse([cx - W * 0.05, H * 0.16, cx + W * 0.05, H * 0.26], fill=SHADE)
-    for row, (y0, y1, n) in enumerate(((0.62, 1.0, 4), (0.34, 0.74, 3))):              # acanthus rows
-        for i in range(n):
-            cx = W * (0.2 + 0.6 * (i + (0.5 if n == 3 else 0.0)) / (n - (0 if n == 3 else 1)) if n > 1 else 0.5)
-            lw = W * 0.2
-            pts = [(cx - lw / 2, H * y1), (cx - lw * 0.62, H * (y0 + 0.12)), (cx - lw * 0.2, H * (y0 + 0.02)),
-                   (cx, H * (y0 - 0.04)), (cx + lw * 0.2, H * (y0 + 0.02)), (cx + lw * 0.62, H * (y0 + 0.12)), (cx + lw / 2, H * y1)]
-            d.polygon(pts, fill=WHITE if row == 0 else IVORY)
-            d.line(pts + [pts[0]], fill=DEEP, width=2 * K)
-            d.line([(cx, H * y0), (cx, H * y1)], fill=DEEP, width=K)
-            d.arc([cx - lw * 0.7, H * (y0 - 0.02), cx - lw * 0.1, H * (y0 + 0.16)], 200, 340, fill=DEEP, width=K)
-            d.arc([cx + lw * 0.1, H * (y0 - 0.02), cx + lw * 0.7, H * (y0 + 0.16)], 200, 340, fill=DEEP, width=K)
-    return down(im, w, h)
-
-
-def crown(w, h):
-    """Carved crown over a gate's crest: broken scroll pediment with volutes, a wreathed oval frame for the tuğra
-    (or a rosette on the pavilions), flower garland and shell below, flame finial on top. Cut-out silhouette."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    cx, cy = W / 2, H * 0.53
-    rx, ry = W * 0.25, H * 0.27
-    lw = W * 0.05
-    # solid backing inside the outline (the carved body)
-    body = [(W * 0.1, H * 0.95), (W * 0.1, H * 0.62), (W * 0.2, H * 0.4), (W * 0.32, H * 0.2), (cx, H * 0.1),
-            (W * 0.68, H * 0.2), (W * 0.8, H * 0.4), (W * 0.9, H * 0.62), (W * 0.9, H * 0.95)]
-    d.polygon(body, fill=IVORY)
-    # base band
-    d.rectangle([W * 0.04, H * 0.88, W * 0.96, H], fill=WHITE, outline=SHADE, width=K)
-    d.line([(W * 0.04, H * 0.93), (W * 0.96, H * 0.93)], fill=SHADE, width=K)
-    # side volutes (C-scrolls standing on the base, curling inwards at the top)
-    for sg in (-1, 1):
-        x0 = cx + sg * W * 0.37
-        d.arc([x0 - W * 0.12, H * 0.42, x0 + W * 0.12, H * 0.9], 90 if sg < 0 else -90, 270 if sg < 0 else 90, fill=WHITE, width=int(lw))
-        d.arc([x0 - W * 0.12, H * 0.42, x0 + W * 0.12, H * 0.9], 90 if sg < 0 else -90, 270 if sg < 0 else 90, fill=SHADE, width=K)
-        ex, ey = x0 + sg * W * 0.0, H * 0.84
-        d.ellipse([ex - W * 0.05, ey - W * 0.05, ex + W * 0.05, ey + W * 0.05], fill=WHITE, outline=SHADE, width=K)
-        d.ellipse([ex - W * 0.02, ey - W * 0.02, ex + W * 0.02, ey + W * 0.02], fill=SHADE)
-        # flame on the volute's top
-        fx = x0 + sg * W * 0.02
-        d.polygon([(fx - W * 0.025, H * 0.43), (fx + W * 0.025, H * 0.43), (fx, H * 0.3)], fill=WHITE, outline=SHADE)
-    # broken scroll pediment over the oval
-    d.arc([W * 0.17, H * 0.12, W * 0.83, H * 0.98], 200, 340, fill=WHITE, width=int(lw * 1.2))
-    d.arc([W * 0.17, H * 0.12, W * 0.83, H * 0.98], 200, 340, fill=SHADE, width=K)
-    d.arc([W * 0.2, H * 0.17, W * 0.8, H * 0.93], 205, 335, fill=SHADE, width=K)
-    for sg in (-1, 1):
-        ex, ey = cx + sg * W * 0.3, H * 0.4
-        d.ellipse([ex - W * 0.04, ey - W * 0.04, ex + W * 0.04, ey + W * 0.04], fill=WHITE, outline=SHADE, width=K)
-    # acanthus wreath round the oval
-    for i in range(28):
-        a = 2 * math.pi * i / 28
-        x, y = cx + math.cos(a) * rx * 1.13, cy + math.sin(a) * ry * 1.12
-        r = W * 0.03
-        d.ellipse([x - r, y - r * 0.75, x + r, y + r * 0.75], fill=WHITE if i % 2 else IVORY, outline=SHADE)
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=SHADE, outline=DEEP, width=K)
-    # flower garland and shell under the oval
-    for i in range(11):
-        u = i / 10
-        x = W * (0.24 + 0.52 * u)
-        y = H * (0.8 + 0.05 * math.sin(math.pi * u))
-        rosette_draw(d, x, y, W * 0.026, WHITE, IVORY, 6, edge=SHADE)
-    for i in range(9):
-        a = math.pi + math.pi * i / 8
-        d.line([(cx, H * 0.95), (cx + math.cos(a) * W * 0.07, H * 0.95 + math.sin(a) * H * 0.11)], fill=SHADE, width=K)
-    d.pieslice([cx - W * 0.075, H * 0.83, cx + W * 0.075, H * 1.07], 180, 360, outline=SHADE, width=K)
-    # flame finial
-    d.ellipse([cx - W * 0.04, H * 0.08, cx + W * 0.04, H * 0.15], fill=WHITE, outline=SHADE)
-    d.polygon([(cx - W * 0.03, H * 0.1), (cx + W * 0.03, H * 0.1), (cx, 0)], fill=WHITE, outline=SHADE)
-    return down(im, w, h)
-
-
-def panel(w, h):
-    """Side panel of the Saltanat Kapısı: pale salmon marble with grey veins in a white moulded frame, a big oval
-    cartouche in a leaf wreath, a garland with a bow above, a small rosette below."""
-    import random
-    rng = random.Random(11)
-    im, d = canvas(w, h, SALMON)
-    W, H = w * K, h * K
-    for _ in range(14):
-        x, y = rng.uniform(0, W), rng.uniform(0, H)
-        pts = []
-        for t in range(8):
-            x += rng.uniform(-6, 6) * K
-            y += rng.uniform(4, 12) * K
-            pts.append((x, y))
-        d.line(pts, fill=VEIN if rng.random() < 0.6 else (240, 222, 210, 255), width=K)
-    fw = 3.5 * K
-    d.rectangle([0, 0, W, H], outline=WHITE, width=int(fw))
-    d.rectangle([fw, fw, W - fw, H - fw], outline=SHADE, width=K)
-    cx, cy = W / 2, H * 0.5
-    rx, ry = W * 0.34, H * 0.16
-    for i in range(24):
-        a = 2 * math.pi * i / 24
-        x, y = cx + math.cos(a) * rx * 1.15, cy + math.sin(a) * ry * 1.12
-        r = W * 0.07
-        d.ellipse([x - r, y - r * 0.7, x + r, y + r * 0.7], fill=WHITE if i % 2 else IVORY, outline=SHADE)
-    d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=WHITE, outline=SHADE, width=K)
-    d.ellipse([cx - rx * 0.7, cy - ry * 0.7, cx + rx * 0.7, cy + ry * 0.7], fill=(238, 214, 198, 255), outline=SHADE, width=K)
-    for i in range(9):
-        u = i / 8
-        x = W * (0.14 + 0.72 * u)
-        y = H * (0.07 + 0.06 * math.sin(math.pi * u))
-        d.ellipse([x - 3 * K, y - 2.4 * K, x + 3 * K, y + 2.4 * K], fill=WHITE, outline=SHADE)
-    d.polygon([(cx - 5 * K, H * 0.04), (cx + 5 * K, H * 0.04), (cx, H * 0.08)], fill=WHITE, outline=SHADE)
-    rosette_draw(d, cx, H * 0.85, W * 0.15, WHITE, IVORY, 10, edge=SHADE)
-    return down(im, w, h)
-
-
-def shell(w, h):
-    """Fluted scallop half-dome for a blind niche head (cut-out half disc)."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    cx, cy, r = W / 2, H, min(W / 2, H)
-    n = 13
-    for i in range(n):
-        a0 = math.pi + math.pi * i / n
-        a1 = math.pi + math.pi * (i + 1) / n
-        pts = [(cx, cy)] + [(cx + math.cos(a0 + (a1 - a0) * t / 4) * r * 0.97, cy + math.sin(a0 + (a1 - a0) * t / 4) * r * 0.97) for t in range(5)]
-        d.polygon(pts, fill=WHITE if i % 2 else IVORY, outline=SHADE)
-    d.arc([cx - r, cy - r, cx + r, cy + r], 180, 360, fill=SHADE, width=int(2 * K))
-    d.pieslice([cx - r * 0.2, cy - r * 0.2, cx + r * 0.2, cy + r * 0.2], 180, 360, fill=SHADE)
-    return down(im, w, h)
-
-
-def scroll(w, h):
-    """Acanthus scroll filling a left arch spandrel (cut-out): a rising stem curling into a spiral, leaves along it."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    pts = []
-    for t in range(40):
-        u = t / 39
-        a = 3.2 * math.pi * u
-        r = W * 0.2 * (1 - 0.75 * u)
-        x = W * (0.12 + 0.55 * u) + math.cos(a) * r * u
-        y = H * (0.9 - 0.55 * u) - math.sin(a) * r * u * 0.8
-        pts.append((x, y))
-    d.line(pts, fill=WHITE, width=int(3.2 * K), joint="curve")
-    d.line(pts, fill=SHADE, width=K)
-    for i in range(0, 36, 4):
-        x, y = pts[i]
-        r = W * (0.07 - 0.0012 * i)
-        d.ellipse([x - r, y - r * 1.4 - r, x + r, y - r * 0.2], fill=WHITE, outline=SHADE)
-        d.ellipse([x - r * 0.4, y + r * 0.1, x + r * 1.6, y + r * 1.1], fill=IVORY, outline=SHADE)
-    rosette_draw(d, pts[-1][0], pts[-1][1], W * 0.07, WHITE, IVORY, 8, edge=SHADE)
-    return down(im, w, h)
-
-
-def coffer(w, h):
-    """Coffered arch underside: two rows of square coffers with rosettes between white ribs."""
-    im, d = canvas(w, h, WHITE)
-    W, H = w * K, h * K
-    nx, ny = 4, 2
-    cw, ch = W / nx, H / ny
-    for i in range(nx):
-        for j in range(ny):
-            x0, y0 = i * cw, j * ch
-            d.rectangle([x0 + 2 * K, y0 + 2 * K, x0 + cw - 2 * K, y0 + ch - 2 * K], fill=SHADE)
-            d.rectangle([x0 + 4 * K, y0 + 4 * K, x0 + cw - 4 * K, y0 + ch - 4 * K], fill=IVORY)
-            rosette_draw(d, x0 + cw / 2, y0 + ch / 2, min(cw, ch) * 0.22, WHITE, SHADE, 8, edge=SHADE)
-    return down(im, w, h)
-
-
-def urn(w, h):
-    """Marble urn with a flame lid (cut-out; drawn on crossed cards over piers and parapets)."""
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    cx = W / 2
-    prof = [(0.28, 1.0), (0.3, 0.94), (0.16, 0.86), (0.14, 0.8), (0.38, 0.66), (0.42, 0.55), (0.3, 0.42), (0.18, 0.37),
-            (0.24, 0.32), (0.2, 0.26), (0.08, 0.2), (0.1, 0.12), (0.0, 0.0)]
-    right = [(cx + r * W, y * H) for r, y in prof]
-    left = [(cx - r * W, y * H) for r, y in reversed(prof)]
-    d.polygon(right + left, fill=WHITE, outline=SHADE)
-    d.polygon([(cx, H * 0.38)] + [(cx + r * W, y * H) for r, y in prof[3:7]], fill=IVORY)
-    for y in (0.86, 0.55, 0.37, 0.26):
-        d.line([(cx - W * 0.36, H * y), (cx + W * 0.36, H * y)], fill=SHADE, width=K)
-    d.polygon(right + left, outline=SHADE)
-    return down(im, w, h)
-
-
-def window(kind):
-    def draw(w, h):
-        """Palace window, white moulded frame on dark glass: 'arch' round-headed with mullion, transom and fanlight;
-        'twin' two round-headed lights under one arch with an oculus; 'ped' tall window under a triangular pediment."""
-        im, d = canvas(w, h)
-        W, H = w * K, h * K
-        fw = 3 * K
-        if kind == "ped":
-            d.polygon([(0, H * 0.17), (W, H * 0.17), (W / 2, H * 0.03)], fill=WHITE, outline=SHADE)
-            d.rectangle([0, H * 0.17, W, H * 0.21], fill=IVORY, outline=SHADE)
-            top = H * 0.23
-            d.rectangle([W * 0.06, top, W * 0.94, H * 0.94], fill=WHITE)
-            d.rectangle([W * 0.06 + fw, top + fw, W * 0.94 - fw, H * 0.94 - fw], fill=GLASS)
-            d.line([(W / 2, top), (W / 2, H * 0.94)], fill=WHITE, width=int(1.5 * K))
-            d.line([(W * 0.06, H * 0.42), (W * 0.94, H * 0.42)], fill=WHITE, width=int(1.5 * K))
-        else:
-            R = W / 2
-            d.rectangle([0, R, W, H * 0.94], fill=WHITE)
-            d.ellipse([0, 0, W, 2 * R], fill=WHITE)
-            d.rectangle([fw, R, W - fw, H * 0.94 - fw], fill=GLASS)
-            d.ellipse([fw, fw, W - fw, 2 * R - fw], fill=GLASS)
-            if kind == "arch":
-                d.line([(W / 2, fw), (W / 2, H * 0.94)], fill=WHITE, width=int(1.5 * K))
-                d.line([(fw, R), (W - fw, R)], fill=WHITE, width=int(1.5 * K))
-                for i in range(1, 6):
-                    a = math.pi + math.pi * i / 6
-                    d.line([(W / 2, R), (W / 2 + math.cos(a) * R, R + math.sin(a) * R)], fill=WHITE, width=K)
-                d.polygon([(W / 2 - 2.5 * K, 0), (W / 2 + 2.5 * K, 0), (W / 2 + 1.5 * K, 5 * K), (W / 2 - 1.5 * K, 5 * K)], fill=IVORY)
-            else:
-                r2 = W * 0.2
-                for cx in (W * 0.27, W * 0.73):
-                    d.rectangle([cx - r2 - 1.5 * K, R + r2 * 0.4, cx + r2 + 1.5 * K, H * 0.94], fill=WHITE)
-                    d.rectangle([cx - r2, R + r2 * 0.4, cx + r2, H * 0.94 - fw], fill=GLASS)
-                    d.ellipse([cx - r2, R - r2 * 0.6, cx + r2, R + r2 * 1.4], fill=GLASS, outline=WHITE, width=int(1.5 * K))
-                d.rectangle([W / 2 - 2 * K, R, W / 2 + 2 * K, H * 0.94], fill=WHITE)
-                d.ellipse([W / 2 - W * 0.12, R * 0.45, W / 2 + W * 0.12, R * 0.45 + W * 0.24], fill=GLASS, outline=WHITE, width=int(1.5 * K))
-        d.rectangle([0, H * 0.94, W, H], fill=WHITE, outline=SHADE)
-        return down(im, w, h)
-    return draw
-
-
 def main():
-    slot = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-    fns = {"leaf": leaf, "lattice": lattice, "tugra": tugra, "clock": clock, "rosette": rosette, "flag": flag,
-           "cartouche": cartouche, "inscription": inscription, "frieze": frieze, "railing": railing, "palm": palm,
-           "relief": relief, "balusters": balusters, "flutes": flutes, "capital": capital, "seagate": seagate,
-           "crown": crown, "panel": panel, "shell": shell, "scroll": scroll, "coffer": coffer, "urn": urn,
-           "win_arch": window("arch"), "win_twin": window("twin"), "win_ped": window("ped"),
-           "sign150": aframe([("DOLMABAHÇE", 8.5, (20, 30, 90, 255)), ("SARAYI", 8.5, (20, 30, 90, 255)),
-                              ("DOLMABAHÇE", 6, (60, 60, 64, 255)), ("PALACE", 6, (60, 60, 64, 255))], True),
-           "signno": aframe([("GEÇMEK", 9, (200, 30, 30, 255)), ("YASAKTIR", 9, (200, 30, 30, 255)),
-                             ("NO", 9, (30, 30, 34, 255)), ("ENTRANCE", 8, (30, 30, 34, 255))], False)}
+    fns = {k: globals()[k] for k in RECTS if k not in ("sign150", "signno")}
+    fns["sign150"] = aframe([("DOLMABAHÇE", 8.5, (20, 30, 90, 255)), ("SARAYI", 8.5, (20, 30, 90, 255)),
+                             ("DOLMABAHÇE", 6, (60, 60, 64, 255)), ("PALACE", 6, (60, 60, 64, 255))], True)
+    fns["signno"] = aframe([("GEÇMEK", 9, (200, 30, 30, 255)), ("YASAKTIR", 9, (200, 30, 30, 255)),
+                            ("NO", 9, (30, 30, 34, 255)), ("ENTRANCE", 8, (30, 30, 34, 255))], False)
+    S, B = atlas_rects.SLOT_PX, atlas_rects.PAD
+    out = np.zeros((S, S, 4), np.uint8)
     for k, (x, y, w, h) in RECTS.items():
-        piece = fns[k](w, h)
-        slot.alpha_composite(piece, (x, y))
-        # bleed: repeat the edge pixels' colour (not alpha) one pixel out so filtering never pulls in black
-    rgb = slot.convert("RGB")
-    a = slot.split()[3]
-    bleed = rgb.filter(ImageFilter.MaxFilter(5))
-    mask = a.point(lambda v: 255 if v > 0 else 0)
-    rgb = Image.composite(rgb, bleed, mask)
-    out = rgb.convert("RGBA")
-    out.putalpha(a)
+        a = np.asarray(fns[k](w, h).convert("RGBA"))
+        # repeat the border pixels into the gutter: filtering and mip levels never pull in a neighbour
+        out[y - B:y + h + B, x - B:x + w + B] = np.pad(a, ((B, B), (B, B), (0, 0)), mode="edge")
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    out.save(OUT)
+    Image.fromarray(out, "RGBA").save(OUT)
     print("wrote", OUT)
 
 

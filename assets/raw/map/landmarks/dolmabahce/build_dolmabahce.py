@@ -24,6 +24,8 @@ import lm_lib  # noqa: E402
 import kit_lib  # noqa: E402
 from lm_lib import G, Col  # noqa: E402
 from kit_lib import Fr  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, "..", "palace"))
+import build_palace as pal  # noqa: E402  (its pier-and-railing fence also lines the tower's plaza)
 
 GROUP = "dolmabahce"
 SLOT = 6
@@ -232,6 +234,25 @@ def lathe(g, cx, cy, prof, seg, sw, smooth=False, alt=1.0, rot=0.0, shade=1.0, c
     if caps[1] and prof[-1][0] > 1e-6:
         r, z = prof[-1]
         g.face([(cx + r * math.cos(a), cy + r * math.sin(a), z) for a in ang], sw, (0, 0, 1), None, shade)
+
+
+LEAD = "steel"      # sheet lead: a mid grey that stays grey in the warm sun (metal_light read as cream in the game)
+
+
+def lead_ribs(g, cx, cy, prof, n, rot=0.0, w=0.07, lift=0.045, shade=0.74):
+    """Standing seams of a lead dome: thin raised strips following the profile (r, z)."""
+    for k in range(n):
+        a = rot + 2 * PI * k / n
+        d = Vector((math.cos(a), math.sin(a), 0.0))
+        t = Vector((-d.y, d.x, 0.0))
+        for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+            nr = Vector((d.x * (z1 - z0), d.y * (z1 - z0), r0 - r1)).normalized()
+            c0, c1 = Vector((cx, cy, z0)) + d * r0, Vector((cx, cy, z1)) + d * r1
+            w0, w1 = min(w, r0 * 0.12), min(w, r1 * 0.12)
+            top0, top1 = c0 + nr * lift, c1 + nr * lift
+            for s in (-1, 1):
+                g.face([tuple(c0 + t * s * w0 * 1.6), tuple(top0), tuple(top1), tuple(c1 + t * s * w1 * 1.6)], LEAD, tuple(nr + t * s * 0.6),
+                       None, shade * (1.12 if s > 0 else 0.86))
 
 
 def back_face(g, pts, sw, nrm, shade=1.0):
@@ -575,7 +596,7 @@ def minaret(g, cx, cy):
     lathe(g, cx, cy, [(0.56, 31.46), (0.53, 35.9)], 16, "stone_light", alt=0.7, shade=1.08)
     lathe(g, cx, cy, [(0.53, 35.9), (0.68, 36.0), (0.68, 36.35), (0.62, 36.45)], 12, "white")
     lathe(g, cx, cy, [(0.62, 36.45), (0.66, 36.5), (0.66, 36.75), (0.6, 36.8)], 12, "trim", shade=0.95)  # band
-    lathe(g, cx, cy, [(0.6, 36.8), (0.56, 37.4), (0.38, 40.0), (0.0, 43.6)], 12, "metal_light", True, shade=0.74)
+    lathe(g, cx, cy, [(0.6, 36.8), (0.56, 37.4), (0.38, 40.0), (0.0, 43.6)], 12, LEAD, True, shade=0.95)
     alem(g, cx, cy, 43.55, 0.6, (0, 1, 0))
 
 
@@ -606,8 +627,8 @@ def build_mosque():
         for i in range(16):
             tm = t0 + (PI - 2 * t0) * (i + 0.5) / 16
             rad = F.u * math.cos(tm) + UP * math.sin(tm)
-            g.face([F.p(*pts[i], 0.0), F.p(*pts[i + 1], 0.0), F.p(*pts[i + 1], -dep), F.p(*pts[i], -dep)], "metal_light",
-                   tuple(rad), None, 0.72)
+            g.face([F.p(*pts[i], 0.0), F.p(*pts[i + 1], 0.0), F.p(*pts[i + 1], -dep), F.p(*pts[i], -dep)], LEAD,
+                   tuple(rad), None, 0.92)
     # lead roof between the gables, the drum with its medallion band, the cornice, the dome and its alem
     sq, oc = [], []
     for i in range(8):
@@ -616,7 +637,7 @@ def build_mosque():
         k = 10.6 / max(abs(d[0]), abs(d[1]))
         sq.append((d[0] * k, d[1] * k, ZP + 0.1))
         oc.append((d[0] * 9.6, d[1] * 9.6, 19.6))
-    g.prism(sq, oc, "metal_light", caps=False, shade=0.7)
+    g.prism(sq, oc, LEAD, caps=False, shade=0.92)
     lathe(g, 0, 0, [(9.2, 19.3), (9.2, 19.8), (9.0, 19.85)], 24, "stone_light", True)
     lathe(g, 0, 0, [(9.0, 19.85), (9.0, 22.25)], 24, "white", True)
     for i in range(16):
@@ -633,8 +654,9 @@ def build_mosque():
     lathe(g, 0, 0, [(9.55, 22.7), (8.9, 22.72)], 24, "white", False)
     prof = [(8.9 * math.cos(math.radians(p)), 22.72 + 6.3 * math.sin(math.radians(p))) for p in (0, 15, 30, 45, 60, 72, 84)]
     prof += [(0.65, 28.98), (0.0, 29.02)]
-    lathe(g, 0, 0, prof, 24, "metal_light", True, alt=0.93, shade=0.74)
-    lathe(g, 0, 0, [(0.75, 28.9), (0.75, 29.2), (0.3, 29.3)], 8, "metal_light", True, shade=0.74)
+    lathe(g, 0, 0, prof, 24, LEAD, True, alt=0.96, shade=1.0)
+    lead_ribs(g, 0, 0, prof[:-1], 24, shade=0.95)
+    lathe(g, 0, 0, [(0.75, 28.9), (0.75, 29.2), (0.3, 29.3)], 8, LEAD, True, shade=0.9)
     alem(g, 0, 0, 29.3, 1.45, (1, 0, 0))
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -661,8 +683,8 @@ def build_mosque():
         else:
             r1 = [(cx - 0.05, y0 + k, z + rise), (cx + 0.05, y0 + k, z + rise), (cx + 0.05, y1 - k, z + rise),
                   (cx - 0.05, y1 - k, z + rise)]
-        g.prism(r0, r1, "metal_light", caps=False, shade=0.7)
-        g.face(r1, "metal_light", (0, 0, 1), None, 0.75)
+        g.prism(r0, r1, LEAD, caps=False, shade=0.95)
+        g.face(r1, LEAD, (0, 0, 1), None, 1.0)
     hip(-WX + 0.15, WX - 0.15, WY0 + 0.15, WY1, WZA - 0.05, 1.5, True)
     for sx in (-1, 1):
         x0, x1 = sorted((sx * (PX0 + 0.15), sx * (PX1 - 0.15)))
@@ -734,12 +756,12 @@ def build_mosque_far():
         box(g, s * (PX0 + i), s * (PX1 - i), PY0 + i, WY0 + 1.0, 0.0, WZ2 - i, "stone_light", skip=("bottom",))
     lathe(g, 0, 0, [(8.6, ZP - i), (8.6, 22.2), (8.7, 22.72)], 8, "white", rot=PI / 8)
     prof = [(8.7 * math.cos(math.radians(p)), 22.72 + 6.0 * math.sin(math.radians(p))) for p in (0, 35, 65)] + [(0.0, 28.7)]
-    lathe(g, 0, 0, prof, 8, "metal_light", rot=PI / 8)
+    lathe(g, 0, 0, prof, 8, LEAD, rot=PI / 8)
     for sx in (-1, 1):
         cx = sx * MIN_X
         box(g, cx - 1.45, cx + 1.45, MIN_Y - 1.45, MIN_Y + 1.45, WZ2 - 0.5, 15.1, "white", skip=("bottom",))
         lathe(g, cx, MIN_Y, [(0.62, 15.1), (0.58, 29.0), (0.58, 31.2), (0.44, 31.4), (0.42, 36.4)], 6, "white")
-        lathe(g, cx, MIN_Y, [(0.5, 36.4), (0.0, 42.6)], 6, "metal_light")
+        lathe(g, cx, MIN_Y, [(0.5, 36.4), (0.0, 42.6)], 6, LEAD)
     return g
 
 
@@ -791,8 +813,9 @@ def kiosk(g, col, cx, cy):
         fbox(g, F, side - 0.22, side + 0.02, 0.55, 4.6, 0.0, 0.12, "trim", skip=("back", "bottom", "top"))
         fbox(g, F, -side * 0.9, side * 0.9, 3.95, 4.45, 0.0, 0.06, "stone_light")
     lathe(g, cx, cy, [(R, 4.6), (R + 0.3, 4.75), (R + 0.3, 5.0), (R - 0.05, 5.1)], 8, "white", rot=PI / 8)
-    lathe(g, cx, cy, [(R - 0.05, 5.1), (R - 0.25, 5.75), (R - 0.85, 6.55), (R - 1.75, 7.05), (0.0, 7.2)], 12, "metal_light", True,
-          shade=0.74)
+    prof = [(R - 0.05, 5.1), (R - 0.25, 5.75), (R - 0.85, 6.55), (R - 1.75, 7.05), (0.0, 7.2)]
+    lathe(g, cx, cy, prof, 16, LEAD, True, shade=1.0)
+    lead_ribs(g, cx, cy, prof[:-1], 16, w=0.05, lift=0.035, shade=0.95)
     alem(g, cx, cy, 7.15, 0.45)
     col.box((cx, cy), (1, 0), R, R, -0.5, 4.0)
 
@@ -867,6 +890,9 @@ def build_mosque_site(col):
         for k in range(6):
             shrub(g, s * (FENCE_X - 1.0), -14.0 + k * 5.6, 0.55, 1.4, 0.95)
     kiosk(g, col, -24.6, 14.6)
+    # the small-boat harbour beside the mosque (photo 05): moored fishing boats along the quay, a second row rafted outside
+    for x, y, dy in ((-46.0, 24.1, 0.05), (-37.5, 24.0, -0.06), (34.5, 24.2, 0.04), (42.5, 24.1, -0.05), (38.0, 27.2, 0.08), (-41.0, 27.1, -0.04)):
+        place_kit(g, "K_boat_moored", x, y, PI + dy, -1.35)
     # people: worshippers at the gate and the door, one on the sea terrace
     person(g, 1.0, -16.0, PI / 2, "fabric_blue", "black", bag="wood_mid")
     person(g, -0.7, -12.2, -PI / 2, "white", "metal")
@@ -887,7 +913,7 @@ def build_mosque_site(col):
 # proportions of photo 12 / 11 meet the real 8.5 m base and ~27 m height; the platform stays at real size.
 ZPL = 1.02    # platform top
 TS = 0.92
-WALL, CARVE, HI = "stone", "stone_light", "trim"
+WALL, CARVE, HI = "concrete", "stone_light", "trim"
 Z_G1, Z_T1, Z_F0, Z_F1 = 7.0, 8.1, 9.8, 13.0
 Z_S0, Z_S1, Z_B0, Z_C0, Z_C1 = 14.3, 18.6, 19.05, 19.3, 24.75
 Z_AT = Z_C1 + 1.3      # attic top: the cupola drum starts here
@@ -1035,14 +1061,25 @@ def tower_face(g, n, kind):
     boss(g, F, 0.0, zc + 1.8, 0.26, 0.0, 0.2, 8, HI)
     for ac in (-1.45, -0.75, 0.75, 1.45):
         quad(g, F, ac - 0.15, ac + 0.15, 24.3, 24.58, 0.03, "black", 0.9)
-    # the crowning segmental pediment rising over the cornice in front of the cupola
+    # the crowning segmental pediment breaking the attic in front of the cupola (photo 07): moulded arch on short returns,
+    # a cartouche with two volutes under it and a shell crest on top
     F = wall(n, 2.9)
-    pc = Z_C1 + 0.75
-    ring(g, F, 0.0, pc, 1.0, 1.28, 0.0, 0.26, 0.35, PI - 0.35, 6, CARVE)
-    tymp = arc(0.0, pc, 1.0, 0.35, PI - 0.35, 6)
-    g.face([F.p(a, z, 0.02) for a, z in tymp], WALL, tuple(F.n), None, 1.04)
-    g.face([F.p(a, z, 0.0) for a, z in tymp], WALL, tuple(-F.n), None, 0.9)
-    boss(g, F, 0.0, pc + 0.55, 0.24, 0.02, 0.2, 8, HI)
+    pc = Z_C1 + 0.78
+    for a in (-1.62, 1.62):
+        fbox(g, F, a - 0.30, a + 0.30, Z_C1 + 0.7, pc + 0.42, 0.0, 0.42, CARVE)
+        fbox(g, F, a - 0.38, a + 0.38, pc + 0.42, pc + 0.60, 0.0, 0.52, CARVE, 1.06, skip=("back",))
+    ring(g, F, 0.0, pc, 1.22, 1.62, 0.0, 0.46, 0.38, PI - 0.38, 8, CARVE, 1.04)
+    ring(g, F, 0.0, pc, 1.08, 1.22, 0.0, 0.30, 0.38, PI - 0.38, 8, WALL, 0.94, sides=False)
+    tymp = arc(0.0, pc, 1.1, 0.2, PI - 0.2, 8)
+    g.face([F.p(a, z, 0.03) for a, z in tymp], WALL, tuple(F.n), None, 0.80)
+    g.face([F.p(a, z, -0.5) for a, z in arc(0.0, pc, 1.5, 0.38, PI - 0.38, 8)], WALL, tuple(-F.n), None, 0.9)
+    boss(g, F, 0.0, pc + 0.55, 0.36, 0.03, 0.30, 10, HI)
+    boss(g, F, 0.0, pc + 0.55, 0.20, 0.30, 0.40, 8, CARVE, 0.85)
+    for s in (-1, 1):
+        boss(g, F, s * 0.62, pc + 0.38, 0.20, 0.03, 0.24, 8, CARVE, 1.02)
+        boss(g, F, s * 0.36, pc + 1.62, 0.20, -0.05, 0.36, 8, CARVE, 1.0)
+    boss(g, F, 0.0, pc + 1.86, 0.36, -0.05, 0.42, 10, HI)
+    boss(g, F, 0.0, pc + 1.86, 0.18, 0.42, 0.52, 8, CARVE, 0.88)
 
 
 def build_clock():
@@ -1088,22 +1125,57 @@ def build_clock():
             fbox(g, F, ac - 0.09, ac + 0.09, Z_C1 + 0.02, Z_C1 + 0.35, 0.0, 0.32, CARVE)
         tower_face(g, n, {(0, -1): "door", (0, 1): "sea"}.get(n, "win"))
     box(g, -2.9, 2.9, -2.9, 2.9, Z_C1 + 0.7, Z_AT, WALL, 1.04, skip=("bottom",))
-    for sx in (-1, 1):
+    box(g, -3.02, 3.02, -3.02, 3.02, Z_AT - 0.2, Z_AT, CARVE, 1.06, skip=())
+    for sx in (-1, 1):      # corner dies with a pair of ball finials on each face, an urn on the corner itself
         for sy in (-1, 1):
-            urn(g, sx * 3.22, sy * 3.22, Z_C1 + 0.7, 1.0)
-    # the bell-shaped cupola on a short drum (photos 07 / 11), cartouches at its foot, the lantern finial
+            box(g, sx * 2.42, sx * 3.18, sy * 2.42, sy * 3.18, Z_C1 + 0.7, Z_AT + 0.18, CARVE, 1.0, skip=("bottom",))
+            box(g, sx * 2.34, sx * 3.26, sy * 2.34, sy * 3.26, Z_AT + 0.18, Z_AT + 0.34, CARVE, 1.06, skip=())
+            urn(g, sx * 2.92, sy * 2.92, Z_AT + 0.34, 1.05)
+            for x, y in ((sx * 2.12, sy * 2.84), (sx * 2.84, sy * 2.12)):
+                urn(g, x, y, Z_AT, 0.72)
+    # the cupola (photos 07 / 11): a swelling octagonal cushion, a waisted neck flaring to a cornice with scroll
+    # acroteria, the ribbed bell roof, a small lantern
     q = PI / 8
-    lathe(g, 0, 0, [(2.15, Z_AT), (2.15, Z_AT + 0.9)], 8, WALL, rot=q, shade=1.04)
-    lathe(g, 0, 0, [(2.15, Z_AT + 0.9), (2.32, Z_AT + 0.95), (2.32, Z_AT + 1.1), (2.12, Z_AT + 1.15)], 8, CARVE, True, rot=q)
-    z = Z_AT + 1.15
-    lathe(g, 0, 0, [(2.12, z), (2.25, z + 0.35), (2.18, z + 0.7), (1.9, z + 1.05), (1.45, z + 1.4), (1.0, z + 1.7),
-                    (0.64, z + 2.05), (0.5, z + 2.25)], 8, CARVE, True, alt=0.9, rot=q)
-    lathe(g, 0, 0, [(0.5, z + 2.25), (0.62, z + 2.3), (0.62, z + 2.55), (0.42, z + 2.6), (0.22, z + 2.77), (0.0, z + 2.9)], 8,
-          CARVE, True, rot=q)
-    for n in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        boss(g, wall(n, 2.25 * math.cos(q)), 0.0, z + 0.4, 0.3, -0.05, 0.1, 8, HI)
+    lathe(g, 0, 0, [(2.05, Z_AT), (2.05, Z_AT + 0.35)], 8, WALL, rot=q, shade=0.86)
+    lathe(g, 0, 0, [(2.05, Z_AT + 0.35), (2.38, Z_AT + 0.48), (2.48, Z_AT + 0.72), (2.36, Z_AT + 0.98), (2.0, Z_AT + 1.10)], 16, CARVE, True,
+          rot=q, shade=1.0)
+    z = Z_AT + 1.10
+    lathe(g, 0, 0, [(1.90, z), (1.58, z + 0.30), (1.48, z + 0.62), (1.60, z + 0.95), (1.98, z + 1.18)], 8, WALL, False, rot=q, shade=0.92)
+    lathe(g, 0, 0, [(1.98, z + 1.18), (2.14, z + 1.22), (2.14, z + 1.42), (1.90, z + 1.46)], 8, CARVE, rot=q, shade=1.05)
+    for k in range(8):
+        a = PI / 4 * k
+        n = (math.cos(a), math.sin(a))
+        F = Fr((n[0] * 1.90, n[1] * 1.90, 0.0), (-n[1], n[0], 0.0))
+        boss(g, F, 0.0, z + 1.56, 0.30, -0.10, 0.16, 8, HI if k % 2 == 0 else CARVE)
+        if k % 2 == 0:
+            F = Fr((n[0] * 1.42, n[1] * 1.42, 0.0), (-n[1], n[0], 0.0))
+            boss(g, F, 0.0, z + 0.62, 0.34, -0.10, 0.14, 8, CARVE, 1.02)
+    zr = z + 1.46
+    bell = [(1.80, zr), (1.72, zr + 0.30), (1.46, zr + 0.66), (1.06, zr + 0.98), (0.66, zr + 1.22), (0.52, zr + 1.46)]
+    lathe(g, 0, 0, bell, 16, CARVE, True, rot=q, shade=0.90)
+    for k in range(8):      # carved ribs on the bell
+        a = q + PI / 4 * k
+        d = Vector((math.cos(a), math.sin(a), 0.0))
+        t = Vector((-d.y, d.x, 0.0))
+        for (r0, z0), (r1, z1) in zip(bell, bell[1:]):
+            nr = Vector((d.x * (z1 - z0), d.y * (z1 - z0), r0 - r1)).normalized()
+            c0, c1 = d * r0 + UP * z0, d * r1 + UP * z1
+            w0, w1 = 0.05 + r0 * 0.05, 0.05 + r1 * 0.05
+            for s in (-1, 1):
+                g.face([tuple(c0 + t * s * w0 * 1.7), tuple(c0 + nr * 0.10), tuple(c1 + nr * 0.10), tuple(c1 + t * s * w1 * 1.7)], HI,
+                       tuple(nr + t * s * 0.7), None, 1.02)
+    zl = zr + 1.46
+    lathe(g, 0, 0, [(0.52, zl), (0.60, zl + 0.05), (0.60, zl + 0.16), (0.40, zl + 0.18)], 8, CARVE, rot=q)
+    lathe(g, 0, 0, [(0.40, zl + 0.18), (0.38, zl + 0.72)], 8, CARVE, rot=q, shade=0.98)
+    for k in range(4):
+        a = PI / 2 * k
+        n = (math.cos(a), math.sin(a))
+        F = Fr((n[0] * 0.38, n[1] * 0.38, 0.0), (-n[1], n[0], 0.0))
+        quad(g, F, -0.09, 0.09, zl + 0.26, zl + 0.62, 0.02, "metal", 0.9)
+    lathe(g, 0, 0, [(0.38, zl + 0.72), (0.56, zl + 0.78), (0.56, zl + 0.88), (0.40, zl + 0.96), (0.20, zl + 1.16), (0.0, zl + 1.34)], 8, CARVE,
+          True, rot=q)
+    zt = zl + 1.30
     # weather vane: mast, compass arms with N / S / E / W set to the real compass, the pointer, a gilt ball
-    zt = z + 2.9
     lathe(g, 0, 0, [(0.04, zt - 0.1), (0.04, zt + 1.9)], 4, "black")
     za = zt + 0.7
     for letter, world in (("N", 90.0), ("S", 270.0), ("E", 0.0), ("W", 180.0)):
@@ -1166,9 +1238,9 @@ def build_clock_far():
     box(g, -3.12, 3.12, -3.12, 3.12, Z_F0 - 0.1, Z_F1 + 0.6, CARVE, skip=("bottom",))
     box(g, -3.02, 3.02, -3.02, 3.02, Z_F1 + 0.6, Z_C0 - 0.1, CARVE, skip=("bottom",))
     box(g, -2.87, 2.87, -2.87, 2.87, Z_C0 - 0.1, Z_C1 + 0.6, CARVE, skip=("bottom",))
-    box(g, -2.82, 2.82, -2.82, 2.82, Z_C1 + 0.6, Z_AT - 0.1, CARVE, skip=("bottom",))
-    lathe(g, 0, 0, [(1.95, Z_AT - 0.1), (1.95, Z_AT + 1.0), (2.02, Z_AT + 1.4), (1.7, Z_AT + 2.1), (0.0, Z_AT + 3.0)], 8,
-          CARVE, rot=PI / 8)
+    box(g, -2.82, 2.82, -2.82, 2.82, Z_C1 + 0.6, Z_AT - 0.28, CARVE, skip=("bottom",))
+    lathe(g, 0, 0, [(1.95, Z_AT - 0.1), (1.95, Z_AT + 1.0), (1.40, Z_AT + 1.5), (1.86, Z_AT + 2.5), (1.30, Z_AT + 3.25), (0.35, Z_AT + 3.95),
+                    (0.0, Z_AT + 5.1)], 8, CARVE, rot=PI / 8)
     return g
 
 
@@ -1219,38 +1291,42 @@ def build_clock_plaza(col):
     # flower beds either side of the approach from the road, trees framing the plaza (photos 01 / 12)
     for sx in (-1, 1):
         flower_bed(g, col, sx * 3.6, sx * 10.0, -16.8, -13.6, seed=2 if sx > 0 else 0)
-    for x, y, h in ((15.5, -12.0, 7.5), (15.8, -4.0, 8.0), (15.5, 4.0, 7.0), (15.2, 12.0, 7.5), (-15.3, -12.5, 7.5),
-                    (-15.0, -6.0, 8.0)):
+    for x, y, h in ((15.5, -12.0, 7.5), (15.8, -4.0, 8.0), (15.5, 4.0, 7.0), (15.2, 12.0, 7.5)):   # none on the palace side: that is the view from the road
         card_tree(g, x, y, h, 5.0, x * 0.1 + y * 0.07)
         col.box((x, y), (1, 0), 0.25, 0.25, -0.5, 3.0)
-    # the garden setting (photos 12 / 11): big plane trees behind the tower, and on the palace side a lawn strip
-    # behind a low white garden railing, kept 1.6 m inside the plaza (the palace wall and gates are the palace group's)
+    # the garden setting (photos 12 / 11): big plane trees behind the tower; on the palace side the palace's own fence of
+    # white marble piers and iron railings (build_palace.pier_fence) with a hedge and flowers behind it
     for x, y, h, w in ((-1.5, 15.0, 11.5, 8.0), (8.5, 12.0, 10.5, 7.5), (-11.5, 1.0, 10.0, 6.5)):
         card_tree(g, x, y, h, w, x * 0.13 + y * 0.05, tr=0.34)
         col.box((x, y), (1, 0), 0.4, 0.4, -0.5, 3.0)
-    p0, p1 = Vector((-19.01, -10.74, 0.0)), Vector((-10.18, 6.26, 0.0))
+    p0, p1 = FENCE_P
     u = (p1 - p0).normalized()
     out = Vector((-u.y, u.x, 0.0))        # toward the palace
-    flat(g, [p0, p1, p1 + out * 1.2, p0 + out * 1.2], 0.04, "plant", 0.95)
+    a, b = p0 + out * 0.35, p1 + out * 0.35
+    flat(g, [a, b, b + out * 1.1, a + out * 1.1], 0.04, "plant", 0.95)
     L, ang = (p1 - p0).length, math.atan2(u.y, u.x)
-    npost = math.ceil(L / 2.0)
-    for k in range(npost + 1):
-        c = p0 + u * (L * k / npost)
-        obox(g, (c.x, c.y), ang, 0.08, 0.08, 0.0, 1.05, "white")
-        if k < npost:   # clipped shrubs and tufts of flowers in the lawn
-            sb = p0 + u * (L * (k + 0.5) / npost) + out * 0.6
-            shrub(g, sb.x, sb.y, 0.42, 0.4, 0.7, ang)
-        for j in range(2 if k < npost else 0):
-            f = p0 + u * (L * (k + 0.15 + 0.7 * j) / npost) + out * (0.45 + 0.3 * j)
-            g.face([tuple(f + u * dx + out * dy + UP * h) for dx, dy, h in ((-0.22, -0.16, 0.08), (0.22, -0.16, 0.08),
-                                                                           (0.22, 0.16, 0.16), (-0.22, 0.16, 0.16))],
-                   ("flower_red", "flower_yel", "flower_pink")[(2 * k + j) % 3], (0, 0, 1), None, 1.0)
+    c = (p0 + p1) / 2 + out * 0.72
+    obox(g, (c.x, c.y), ang, L / 2 - 0.4, 0.28, 0.0, 1.25, "plant_dark", 0.95)
+    for k in range(18):
+        f = p0 + u * (0.7 + (L - 1.4) * k / 17) + out * 1.2
+        g.face([tuple(f + u * dx + out * dy + UP * h) for dx, dy, h in ((-0.3, -0.18, 0.10), (0.3, -0.18, 0.10), (0.3, 0.18, 0.22),
+                                                                       (-0.3, 0.18, 0.22))],
+               ("flower_red", "flower_yel", "flower_pink")[k % 3], (0, 0, 1), None, 1.0)
     m = (p0 + p1) / 2
-    obox(g, (m.x, m.y), ang, L / 2, 0.04, 0.9, 0.98, "white")
-    obox(g, (m.x, m.y), ang, L / 2, 0.03, 0.42, 0.5, "white", 0.95)
-    col.box((m.x, m.y), (u.x, u.y), L / 2, 0.15, -0.5, 1.0)
+    col.box((m.x, m.y), (u.x, u.y), L / 2 + 0.4, 0.4, -0.5, 3.0)
     for x, y in ((2.4, -7.3), (3.1, -7.5), (8.4, 2.2)):
         col.box((x, y), (1, 0), 0.3, 0.3, -0.5, 1.8)
+    return g
+
+
+FENCE_P = (Vector((-19.01, -10.74, 0.0)), Vector((-10.18, 6.26, 0.0)))     # clock frame: the plaza's palace side
+
+
+def palace_fence():
+    """The palace's pier-and-railing fence along the plaza, in world space, with the palace group's own atlas pictures."""
+    a, b = (Vector(CLOCK_FN(p)) for p in FENCE_P)
+    g = pal.MG(ao=True)
+    pal.pier_fence(g, pal.Fm(a, b - a), 0.0, (b - a).length, step=4.8, col=False)
     return g
 
 
@@ -1315,6 +1391,7 @@ def main():
     gc.merge(build_clock(), TOWER_FN)
     gc.merge(build_clock_platform(col_c), CLOCK_FN)
     plaza.merge(build_clock_plaza(col_c), CLOCK_FN)
+    plaza.merge(palace_fence(), lambda v: v)
     for g, name in ((gm, "lmx_dolmabahce_camii"), (site, "lmx_dolmabahce_camii_site"), (gc, "lmx_saat_kulesi"),
                     (plaza, "lmx_saat_kulesi_plaza")):
         lm_lib.add_mesh(vis, name, lm_lib.to_mesh(g, name))
