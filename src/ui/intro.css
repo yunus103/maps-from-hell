@@ -1,0 +1,128 @@
+/* The first-launch intro (ui/intro.ts): a layer over the real HUD, screens and garage. */
+.intro { position: absolute; inset: 0; z-index: var(--z-garage); overflow: hidden; pointer-events: auto; }
+
+/* the highlighted element: the rest of the picture steps back */
+.intro-ring {
+  position: absolute; box-sizing: border-box; border: 0.24em solid var(--gold); border-radius: 0.9em; opacity: 0;
+  box-shadow: 0 0 0 0.16em var(--ink), 0 0 0 200vmax rgba(20, 15, 12, 0.22); transition: opacity 0.15s;
+}
+.intro-ring.on { opacity: 1; animation: intro-ring 1.1s ease-in-out infinite; }
+@keyframes intro-ring { 50% { border-color: var(--orange-hi); } }
+
+/* bottom column: caption over subtitle, both clear of the skip button's row on narrow screens */
+.intro-foot {
+  position: absolute; left: var(--inset-l); right: var(--inset-r); bottom: calc(var(--inset-b) + 1.2em);
+  display: flex; flex-direction: column; align-items: center; gap: 0.9em; pointer-events: none;
+}
+.intro-cap {
+  max-width: 100%; padding: 0.3em 0.9em 0.36em; visibility: hidden;
+  font-size: 2.1em; font-weight: 900; line-height: 1.15; text-align: center; text-wrap: balance;
+  color: var(--ink); background: var(--gold); border: var(--line); border-width: 0.1em; border-radius: 0.6em; box-shadow: 0 0.14em 0 var(--ink);
+}
+.intro-cap.on { visibility: visible; animation: intro-pop 0.3s cubic-bezier(.2, .9, .3, 1.35) both; }
+@keyframes intro-pop { from { opacity: 0; transform: translateY(0.5em) scale(0.86); } }
+.intro-sub {
+  display: flex; align-items: baseline; gap: 0.6em; max-width: min(46em, 100% - 18em); min-height: 1.3em;
+  padding: 0.5em 1.1em 0.6em; font-size: 1.45em; line-height: 1.3; opacity: 0; transition: opacity 0.15s;
+  color: var(--cream); background: rgba(30, 27, 25, 0.86); border: 0.14em solid rgba(232, 220, 194, 0.18); border-radius: 1.2em;
+}
+.intro-sub.on { opacity: 1; }
+#ui.intro-on .sub-text { display: inline; overflow: visible; }
+
+.intro-skip {
+  position: absolute; right: var(--inset-r); bottom: calc(var(--inset-b) + 1.2em); cursor: pointer;
+  display: flex; align-items: center; gap: 0.6em; min-width: 44px; min-height: 44px; padding: 0.3em 1em;
+  font: 900 1.25em var(--font); color: var(--cream); background: rgba(38, 34, 31, 0.86);
+  border: 0.14em solid rgba(232, 220, 194, 0.6); border-radius: 99px;
+}
+.intro-skip:hover { background: var(--ink); }
+
+/* what the intro stages, minus what it does not explain */
+#ui.intro-on :is(.hud-sub, .hud-speed, .hud-radio, .hud-hint, .end-btns, .scr-home) { display: none !important; }
+#ui.intro-on .trust-tip { visibility: hidden; } /* keeps its room: the caption sits there */
+#ui.intro-on .hud[data-phase] .hud-toasts { z-index: 3; }
+#ui.intro-on .garage :is(.gar-back, .gar-wallet, .gar-rail, .gar-strip, .gar-hint, .gar-arrow, .gar-inset) { visibility: hidden; }
+.intro-hide-garage .garage { opacity: 0 !important; }
+.intro-pick .ticket:nth-child(1) { transform: translateY(-0.6em) scale(1.06); box-shadow: 0 0.9em 0 var(--ink); outline: 0.3em solid var(--orange); }
+.intro-pick .ticket:not(:nth-child(1)) { opacity: 0.4; }
+
+/* the phone up close: the tells and the mood */
+#ui.intro-phone .hud-phone.show {
+  left: 50%; right: auto; top: 44%; bottom: auto; transform: translate(-50%, -50%) rotate(1.5deg) scale(1.28); transform-origin: 50% 50%;
+  transition: none;
+}
+.intro-panel { position: absolute; inset: 0; pointer-events: none; }
+/* what the car carries, dealt beside it on the front shot */
+.intro-cargo { position: absolute; right: max(var(--inset-r), 9%); top: 24%; display: flex; gap: 1.1em; }
+.intro-cargo-card {
+  width: 9em; height: 9em; padding: 1em; transform: rotate(-4deg); background: var(--paper);
+  border: var(--line); border-radius: 1em; box-shadow: var(--drop); animation: intro-card 0.32s cubic-bezier(.2, .9, .3, 1.35) backwards;
+}
+.intro-cargo-card + .intro-cargo-card { transform: rotate(3deg) translateY(0.6em); }
+@keyframes intro-card { from { opacity: 0; scale: 0.6; } }
+.intro-cargo-img { width: 100%; height: 100%; object-fit: contain; }
+.intro-tells {
+  position: absolute; left: calc(50% + 13em); top: 44%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 0.8em; width: max-content; max-width: calc(50% - 13em - var(--inset-r));
+}
+.intro-tell, .intro-rung { color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; box-shadow: var(--drop); }
+.intro-tell { display: flex; align-items: center; gap: 0.6em; padding: 0.4em 0.9em 0.45em 0.5em; font-size: 1.7em; font-weight: 900; visibility: hidden; }
+.intro-tell.on { visibility: visible; animation: intro-pop 0.28s cubic-bezier(.2, .9, .3, 1.35) both; }
+.intro-tell.now { background: var(--gold); }
+.intro-tell-n { flex: none; display: grid; place-items: center; width: 1.5em; height: 1.5em; font-size: 0.8em; color: var(--cream); background: var(--red); border-radius: 50%; }
+
+/* the rank ladder, first rank at the bottom */
+.intro-ladder {
+  position: absolute; inset: 0; display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0.7em;
+  padding: var(--inset-t) var(--inset-r) 12em var(--inset-l); background: rgba(20, 15, 12, 0.6);
+}
+.intro-rung {
+  display: grid; grid-template-columns: 5em auto minmax(0, 1fr); align-items: center; gap: 0.8em;
+  width: min(52em, 100% - 2em); padding: 0.45em 1em 0.5em; animation: intro-pop 0.3s calc(var(--i) * 0.28s) cubic-bezier(.2, .9, .3, 1.35) backwards;
+}
+.intro-rung.still { animation: none; opacity: 0.6; }
+.intro-rung.now { opacity: 1; background: var(--gold); transform: scale(1.12); }
+.intro-rung-pts { font-size: 1.15em; font-weight: 900; color: var(--orange-lo); white-space: nowrap; }
+.intro-rung.now .intro-rung-pts { color: var(--ink); }
+.intro-rung-name { font-size: 1.35em; font-weight: 900; line-height: 1.1; white-space: nowrap; }
+.intro-rung-gains { display: flex; justify-content: flex-end; gap: 0.3em; }
+.intro-gain { padding: 0.1em 0.6em; font-size: max(11px, 0.95em); font-weight: 800; white-space: nowrap; background: rgba(38, 34, 31, 0.12); border-radius: 99px; }
+.intro-gain.is-car { background: #cfe3c9; }
+.intro-face {
+  position: absolute; left: max(var(--inset-l), 50% - 36em); top: 22%; width: 11em; height: 11em; object-fit: contain;
+  animation: intro-pop 0.3s cubic-bezier(.2, .9, .3, 1.35) both;
+}
+
+/* phones: everything one step tighter; the phone card keeps its face and turn arrow */
+@container app (max-height: 500px) {
+  .intro-foot { bottom: var(--inset-b); gap: 0.4em; }
+  .intro-cap { font-size: max(14px, 1.3em); }
+  .intro-sub { font-size: max(12px, 1.05em); padding: 0.3em 0.8em 0.35em; max-width: calc(100% - 15em); border-radius: 0.9em; }
+  .intro-skip { bottom: var(--inset-b); font-size: max(13px, 1.1em); }
+  #ui.intro-phone .hud-phone.show { top: 38%; transform: translate(-50%, -50%) rotate(1.5deg) scale(1.2); }
+  .intro-cargo-card { width: 6.4em; height: 6.4em; padding: 0.6em; }
+  #ui.intro-phone .phone-face { display: block; }
+  .intro-tells { left: calc(50% + 13.6em); top: 38%; gap: 0.35em; max-width: calc(50% - 13.6em - var(--inset-r)); }
+  .intro-tell { font-size: max(12px, 1.15em); padding: 0.2em 0.6em 0.25em 0.35em; }
+  .intro-ladder { gap: 0.3em; padding-bottom: 8em; }
+  .intro-rung { padding: 0.12em 0.8em 0.16em; border-width: 0.13em; width: min(50em, 100% - 1em); }
+  .intro-rung { grid-template-columns: 4em auto minmax(0, 1fr); }
+  .intro-rung-name { font-size: 1.15em; }
+  /* the slip and the garage card end above the caption */
+  #ui.intro-on .screen.scr-end { align-items: flex-start; padding-top: calc(var(--inset-t) + 0.4em); }
+  #ui.intro-on .screen.scr-end > :first-child { margin-top: 0; }
+  #ui.intro-on :is(.slip-sub, .slip-kicker, .slip-foot, .rank-unlocks, .rank-coll, .gar-pan-foot) { display: none; }
+  #ui.intro-on .slip-head { padding-bottom: 0.2em; }
+  #ui.intro-on .gar-panel { align-self: start; }
+  .intro-rung.now { transform: scale(1.06); }
+  .intro-face { width: 6.5em; height: 6.5em; left: auto; right: calc(var(--inset-r) + 0.6em); top: 42%; }
+}
+/* the flat phone card (ui.css, max-height 440px) makes room for the face */
+@container app (max-height: 440px) {
+  #ui.intro-phone .hud-phone.show { width: 19.5em; }
+  #ui.intro-phone .phone-screen { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "turn dist face" "turn target face"; }
+  #ui.intro-phone .phone-screen > .mood-meter { grid-column: 1 / -1; }
+  #ui.intro-phone .phone-face { grid-area: face; align-self: center; width: 4.6em; height: 4.4em; padding: 0; border: none; }
+  #ui.intro-phone .face-img { width: 4.4em; height: 4.4em; }
+}
+html.is-touch .intro-skip .kbd { display: none; }

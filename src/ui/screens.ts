@@ -107,6 +107,7 @@ export type ScreenExtras = {
   openGarage(tab: GarageTab): void;
   pauseMap?: { mount(buttons: HTMLElement): void }; // absent without a road graph
   pickCity(id: CityId): void;
+  replayIntro(): void;
 };
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
@@ -177,6 +178,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
     guideButton(btns);
+    button(btns, S.replay_intro, '', extras.replayIntro, 'btn-secondary');
     dailyButton(btns);
     const row = el('div', 'title-row', col);
     langToggle(row);
