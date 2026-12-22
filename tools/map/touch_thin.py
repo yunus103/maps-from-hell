@@ -1,6 +1,7 @@
-"""Touch pass: thin parts on buildings (grille and railing bars, glazing bars, pipes) carry their width in the vertex alpha,
+"""Touch pass: thin parts (grille and railing bars, glazing bars, pipes, brackets, chair legs) carry their width in the vertex alpha,
 which nothing else reads. cityMap.ts (thinParts) fades them out where they are about a pixel wide and would only sparkle.
-Alpha 1 = an ordinary surface, else width / FULL. Poles, wires and props keep: they would leave things hanging in the air.
+Alpha 1 = an ordinary surface, else width / FULL. Poles stay: without them things would
+hang in the air. Street wires count double: they are part of the skyline and go later.
 """
 import re
 
@@ -11,10 +12,10 @@ from scipy.sparse.csgraph import connected_components
 FULL = .5  # m, as THIN_FULL in cityMap.ts
 WIDEST = .09
 LONG = .25
-BUILDING = re.compile('K_(facade|ground|corner|dress|roof|shop|shed|cumba|balcony|canopy|grille|ac|lodu|lodm|drainpipe)(_|$)')
+KEEP = re.compile('K_(lamp|bus|ssign|rail|quay|water|kamyonet|car|scooter|boat)(_|$)|tree|pot|plant|vine|ivy|flower|garden')
 
 
-def mark(mesh):
+def mark(mesh, weight=1):
     """Sets the alpha of a mesh's thin parts; returns their triangle count."""
     _, spot = np.unique(np.round(mesh.P * 2000).astype(np.int64), axis=0, return_inverse=True)
     spot, tri = spot.reshape(-1), mesh.I.reshape(-1, 3)
@@ -34,7 +35,7 @@ def mark(mesh):
     thin = (width < WIDEST) & (width < long / 5) & (long > LONG) & (faces >= 6)
     if not thin.any():
         return 0
-    alpha = np.where(thin, np.maximum(width / FULL * 65535, 1), 65535)
+    alpha = np.where(thin, np.maximum(weight * width / FULL * 65535, 1), 65535)
     mesh.C = mesh.C.copy()
     mesh.C[:, 3] = alpha[of].astype(np.uint16)
     return int(faces[thin].sum())
@@ -43,12 +44,12 @@ def mark(mesh):
 def kit(glb):
     total = 0
     for name, node in glb.nodes():
-        if not BUILDING.match(name):
+        if KEEP.search(name):
             continue
         for prim in glb.prims(node):
             if glb.material(prim) in ('M_kit', 'M_Luleci'):
                 mesh = glb.read(prim)
-                n = mark(mesh)
+                n = mark(mesh, 2 if name.startswith('K_wire') else 1)
                 if n:
                     glb.write_prim(prim, mesh, 14)  # 1 mm, as exported
                     total += n

@@ -1141,7 +1141,10 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       if (material?.name !== 'M_Luleci' || mats.plaster) return;
       material.vertexColors = true;
       if (material.map) material.map.anisotropy = QUALITY.anisotropy;
-      if (FADE) fadeShader(material, 'plaster');
+      if (FADE) {
+        fadeShader(material, 'plaster');
+        thinParts(material);
+      }
       mats.plaster = material;
     });
   }
