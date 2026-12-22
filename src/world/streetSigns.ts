@@ -22,7 +22,7 @@ const PX_PER_M = MOBILE ? 150 : 300; // halved on the mobile tier; the packer sh
 const MAX_DIM = 2048;
 const GUTTER = 2;
 
-const PLATE = { w: 1.1, h: 0.45, bottom: 2.4, along: 1.5, post: 0.04 };
+const PLATE = { w: 1.1, h: 0.45, bottom: 2.4, along: 1.5, post: 0.04, clear: 0.3 }; // clear: m to every carriageway
 const DIRECTION = { w: 2.6, gantryW: 6.0, lineH: 0.5, gantryLineH: 0.8, bottom: 2.2, gantryBottom: 5.2 };
 const LANDMARK = { w: 2.0, h: 0.6, bottom: 2.2 };
 const DISTRICT = { w: 3.2, h: 1.4, bottom: 1.8 };
@@ -226,6 +226,42 @@ function mouthDir(pts: [number, number, number][], atStart: boolean): THREE.Vect
   return null;
 }
 
+// Distance from a point to the nearest kerb line of the streets at its height, negative on a carriageway.
+function kerbGap(map: MapData, x: number, z: number, y: number) {
+  let gap = Infinity;
+  for (const { pts, width } of map.edges) {
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay, az] = pts[i - 1];
+      const dx = pts[i][0] - ax;
+      const dz = pts[i][2] - az;
+      const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / Math.max(dx * dx + dz * dz, 1e-9), 0), 1);
+      if (Math.abs(ay + (pts[i][1] - ay) * t - y) > 3) continue; // a street above or below
+      gap = Math.min(gap, Math.hypot(ax + dx * t - x, az + dz * t - z) - width / 2);
+    }
+  }
+  return gap;
+}
+
+// The first free corner for a plate at a street's mouth: right of it, left of it, then further along; null if every one
+// is on a carriageway. tools/map/street_rules.py repeats this rule, and the map keeps props clear of the spots it gives.
+function plateSpot(map: MapData, node: MapData['nodes'][number], width: number, out: THREE.Vector3, right: THREE.Vector3) {
+  const far = PLATE.w / 2 + PLATE.post + 0.01;
+  for (const more of [0, 1.5, 3]) {
+    for (const side of [1, -1]) {
+      const dist = node.radius + PLATE.along + more;
+      const off = side * (width / 2 + map.sidewalk * 0.45);
+      const x = node.x + out.x * dist + right.x * off;
+      const z = node.z + out.z * dist + right.z * off;
+      if ([-far, far].every((d) => kerbGap(map, x + right.x * d, z + right.z * d, node.y) >= PLATE.clear)) {
+        // The plate reads from both sides, so the post stands beside it (kerb side, clear of corner walls), never
+        // across the text.
+        return { x, z, px: x - right.x * far * side, pz: z - right.z * far * side };
+      }
+    }
+  }
+  return null;
+}
+
 type Placed = { face: number; centre: THREE.Vector3; n: THREE.Vector3; both: boolean };
 
 export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Solid, map: MapData) {
@@ -238,7 +274,7 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
     solid(x - half, x + half, y0, y1, z - half, z + half);
   };
 
-  // --- generated plates: one per (junction, street name), at the right-hand corner of that street's mouth ---
+  // --- generated plates: one per (junction, street name), at a free corner of that street's mouth ---
   const incident: { edge: number; atStart: boolean }[][] = map.nodes.map(() => []);
   map.edges.forEach((e, i) => {
     incident[e.a]?.push({ edge: i, atStart: true });
@@ -255,23 +291,18 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
       const out = mouthDir(e.pts, atStart);
       if (!out) continue;
       done.add(e.name);
+      // Driving in, the travel direction is -out; the right-hand side is up × out.
+      const right = new THREE.Vector3().crossVectors(up, out);
+      const spot = plateSpot(map, node, e.width, out, right);
+      if (!spot) continue;
+      const { x, z, px, pz } = spot;
       const key = `${e.name}|${e.mahalle ?? ''}`;
       let face = plateFace.get(key);
       if (face === undefined) {
         face = addFace(drawPlate(e.name, e.mahalle));
         plateFace.set(key, face);
       }
-      // Driving in, the travel direction is -out; the right-hand side is up × out.
-      const right = new THREE.Vector3().crossVectors(up, out);
-      const dist = node.radius + PLATE.along;
-      const side = e.width / 2 + map.sidewalk * 0.45;
-      const x = node.x + out.x * dist + right.x * side;
-      const z = node.z + out.z * dist + right.z * side;
       const ground = node.y + map.curbH;
-      // The plate reads from both sides, so the post stands beside it (kerb side, clear of corner walls), never
-      // across the text.
-      const px = x - right.x * (PLATE.w / 2 + PLATE.post + 0.01);
-      const pz = z - right.z * (PLATE.w / 2 + PLATE.post + 0.01);
       post(px, pz, ground, ground + PLATE.bottom + PLATE.h + 0.08, PLATE.post);
       placed.push({ face, centre: new THREE.Vector3(x, ground + PLATE.bottom + PLATE.h / 2, z), n: out, both: true });
     }
