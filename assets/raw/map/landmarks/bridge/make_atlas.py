@@ -6,17 +6,22 @@
 #             pale blue-white, holes cut out
 #   fence     the tram median's black iron fence: bars + a ring band (holes cut out)
 #   flag      the Turkish flag (official construction: crescent circles 0.5 / 0.4 G, star 0.25 G at 0.8208 G)
-#   board0-5  lower-level fish restaurant boards, the names on the bridge in refs 03, 05, 06, 07 (Galata Balık,
-#             Yaka Balık, Galata Star Balık, Balık Ekmek Salata, Meat Fish House) + a plain red panel where the
-#             real row has drinks-brand boards (no third-party trademarks in the game)
+#   board0-5  lower-level fish restaurant boards, the names on the bridge in refs 03-07: Galata Balık, Yaka Balık,
+#             Galata Star Balık, Balık Ekmek Salata, Meat Fish House, Zeno Cafe & Restaurant (the drinks-brand
+#             roundels of the real boards are left out: no third-party trademarks in the game)
+#   banner    the flag banner on the control towers' sea face (ref 09): crescent and star over draped red, no wording
+#   ibb_strip the blue strip under the banner: İBB emblem + "İSTANBUL BÜYÜKŞEHİR BELEDİYESİ" (ref 09)
+#   fishhouse the vertical maroon blade sign (ref 07); neon: the square "BALIK EKMEK SALATA" light box (ref 03);
+#   cloth     the hand-painted canvas "BALIK EKMEK" banner (ref 02); menu: a menu board on an easel
+#   t1stop    the tram stop's name board: the T1 line sign, "Karaköy", the operator's M mark
+#   times     the ferry timetable board at the Karaköy terminal
 #   iskele    the orange "KARAKÖY İSKELESİ" sign at the terminal entrance (white ferry square, navy square)
-#   sq_sh     white square with a navy ferry mark (left end of the yellow KARAKÖY band)
+#   sq_sh     white square with the Şehir Hatları anchors in navy (left end of the yellow KARAKÖY band)
 #   sq_ibb    navy square with the İBB emblem (right end of the yellow KARAKÖY band; refs/logos, Commons PD)
 #   metro     the tram's nose badge: the Metro İstanbul icon on white (refs/logos, Commons PD)
-#   funnel    the vapur's funnel roundel: red ring on white with a ferry mark (stand-in: no Şehir Hatları logo found)
+#   funnel    the Şehir Hatları crest (red crossed anchors, from kabatas/atlas/src) on a white disc
 #   buoy      a red / white lifebuoy ring (alpha), hung on the vapur's upper-deck rail
-#   vname     the vapur's bow name "PAŞABAHÇE" (a classic Şehir Hatları ferry name)
-#   ibb_strip the red strip under the control towers' flag banners: "İSTANBUL BÜYÜKŞEHİR BELEDİYESİ" (ref 09)
+#   vname     the vapur's bow name "BEŞİKTAŞ-1", the ship photographed at Karaköy (refs/karakoy_iskele/07)
 #   bars      plain grey bar fence of the iskele pontoon (holes cut out)
 #   louvre    the terminal's silver square-grid louvre panel (refs KI 01, 03, 05)
 #   gull      a seagull in flight (alpha card)
@@ -35,13 +40,17 @@ RECTS = {
     "lattice": (4, 4, 248, 80),
     "fence": (260, 4, 120, 80),
     "flag": (388, 4, 120, 80),
-    **{f"board{k}": (4, 92 + 48 * k, 504, 44) for k in range(6)},
+    **{f"board{k}": (4 + 256 * (k % 2), 92 + 48 * (k // 2), 248, 44) for k in range(6)},
+    "banner": (4, 240, 248, 188), "ibb_strip": (260, 272, 248, 20),
+    "fishhouse": (260, 300, 30, 128), "neon": (298, 300, 108, 72), "menu": (414, 300, 40, 60), "times": (462, 300, 46, 60),
+    "cloth": (298, 380, 160, 48), "t1stop": (4, 470, 240, 36),
     "iskele": (4, 432, 248, 32), "sq_sh": (260, 432, 32, 32), "sq_ibb": (300, 432, 32, 32), "metro": (340, 432, 32, 32),
     "funnel": (380, 432, 32, 32), "gull": (420, 432, 48, 24),
-    "ibb_strip": (4, 472, 240, 24), "bars": (252, 472, 96, 36), "louvre": (356, 472, 36, 36),
+    "bars": (252, 472, 96, 36), "louvre": (356, 472, 36, 36),
     "buoy": (400, 472, 32, 32), "vname": (436, 472, 72, 16),
 }
 LOGOS = os.path.join(HERE, "refs", "logos")
+CREST = os.path.join(HERE, "..", "kabatas", "atlas", "src", "sehir_hatlari_crest.png")   # from the real logo (SOURCES)
 
 
 def canvas(w, h, bg=(0, 0, 0, 0)):
@@ -169,14 +178,14 @@ def board(w, h, lines, bg, left=None, right=None, border=None, font=None):
     W, H = w * S, h * S
     if border:
         d.rectangle((0, 0, W - 1, H - 1), outline=border, width=3 * S)
-    side = int(H * 1.3)
-    max_w = W - 2 * side
+    sl, sr = (int(H * 0.95) if left else int(H * 0.2)), (int(H * 0.95) if right else int(H * 0.2))
+    max_w = W - sl - sr
     font = font or BOLD
     y0 = H * (0.5 - sum(fr for _, fr in lines) / 2)
     for words, fr in lines:
         text = " ".join(t for t, _ in words)
         f = fit_font(font, text, max_w, int(H * fr))
-        x = (W - f.getlength(text)) / 2
+        x = sl + (max_w - f.getlength(text)) / 2
         asc = f.getbbox("ÇBALIKĞ")
         y = y0 + (H * fr - (asc[3] - asc[1])) / 2 - asc[1]
         for t, c in words:
@@ -184,18 +193,25 @@ def board(w, h, lines, bg, left=None, right=None, border=None, font=None):
             x += f.getlength(t + " ")
         y0 += H * fr
     if left:
-        left(d, side * 0.5, H / 2, H)
+        left(d, sl * 0.52, H / 2, H)
     if right:
-        right(d, W - side * 0.5, H / 2, H)
+        right(d, W - sr * 0.52, H / 2, H)
     return down(im, w, h)
 
 
-def ferry_mark(d, cx, cy, r, col):
-    """Simplified ferry silhouette (hull, deck house, funnel): a stand-in, not the operator's real logo."""
-    d.polygon([(cx - r * 0.85, cy + r * 0.05), (cx + r * 0.9, cy + r * 0.05), (cx + r * 0.6, cy + r * 0.5),
-               (cx - r * 0.65, cy + r * 0.5)], fill=col)
-    d.rectangle((cx - r * 0.5, cy - r * 0.28, cx + r * 0.5, cy + r * 0.05), fill=col)
-    d.rectangle((cx - r * 0.06, cy - r * 0.7, cx + r * 0.16, cy - r * 0.28), fill=col)
+def crest(w, h, rgb):
+    """The Şehir Hatları crossed anchors in one colour, fitted into w x h."""
+    im = Image.open(CREST).convert("RGBA")
+    im = im.crop(im.getbbox())
+    k = min(w / im.width, h / im.height)
+    im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))), Image.LANCZOS)
+    solid = Image.new("RGBA", im.size, (*rgb, 255))
+    solid.putalpha(im.getchannel("A").point(lambda a: min(255, int(a * 1.5))))
+    return solid
+
+
+def stamp(im, mark, cx, cy):
+    im.alpha_composite(mark, (int(cx - mark.width / 2), int(cy - mark.height / 2)))
 
 
 def ibb_emblem(box):
@@ -247,26 +263,25 @@ def buoy(w, h):
 
 def vname(w, h):
     im, d = canvas(w, h)
-    t = "PAŞABAHÇE"
+    t = "BEŞİKTAŞ-1"        # the vapur photographed at Karaköy (refs/karakoy_iskele/07)
     f = fit_font(BOLD, t, int(w * S * 0.96), int(h * S * 0.8))
-    asc = f.getbbox("PŞÇ")
+    asc = f.getbbox("BŞİ")
     d.text(((w * S - f.getlength(t)) / 2, (h * S - (asc[3] - asc[1])) / 2 - asc[1]), t, font=f, fill=(30, 34, 40, 255))
     return down(im, w, h)
 
 
 def square(w, h, bg, fg):
-    im, d = canvas(w, h, bg)
-    ferry_mark(d, w * S / 2, h * S / 2, w * S * 0.4, fg)
-    return down(im, w, h)
+    im = Image.new("RGBA", (w, h), bg)
+    stamp(im, crest(w * 0.82, h * 0.82, fg[:3]), w / 2, h / 2)
+    return im
 
 
 def iskele(w, h):
-    """Entrance sign: white square (ferry mark), orange panel with "KARAKÖY İSKELESİ", navy square."""
+    """Entrance sign: white square (anchors), orange panel with "KARAKÖY İSKELESİ", navy square (İBB emblem)."""
     navy, orange = (22, 44, 110, 255), (232, 140, 48, 255)
     im, d = canvas(w, h, orange)
     W, H = w * S, h * S
     d.rectangle((0, 0, H, H), fill=(255, 255, 255, 255))
-    ferry_mark(d, H / 2, H / 2, H * 0.4, navy)
     d.rectangle((W - H, 0, W, H), fill=navy)
     t = "KARAKÖY İSKELESİ"
     f = fit_font(BOLD, t, int((W - 2 * H) * 0.9), int(H * 0.5))
@@ -274,6 +289,7 @@ def iskele(w, h):
     asc = f.getbbox("KÖİ")
     d.text(((W - (b[2] - b[0])) / 2 - b[0], (H - (asc[3] - asc[1])) / 2 - asc[1]), t, font=f, fill=(40, 30, 25, 255))
     im = down(im, w, h)
+    stamp(im, crest(h * 0.82, h * 0.82, navy[:3]), h / 2, h / 2)
     e = ibb_emblem((int(h * 0.8), int(h * 0.8)))
     im.alpha_composite(e, (w - h + (h - e.width) // 2, (h - e.height) // 2))
     return im
@@ -281,19 +297,128 @@ def iskele(w, h):
 
 def funnel(w, h):
     im, d = canvas(w, h, (0, 0, 0, 0))
-    W = w * S
-    roundel(d, W / 2, W / 2, W * 0.48, (214, 30, 40, 255), (255, 255, 255, 255),
-            lambda cx, cy, r: ferry_mark(d, cx, cy, r * 0.8, (214, 30, 40, 255)))
+    d.ellipse((0, 0, w * S - 1, h * S - 1), fill=(255, 255, 255, 255))
+    im = down(im, w, h)
+    stamp(im, crest(w * 0.72, h * 0.72, (214, 30, 40)), w / 2, h / 2)
+    return im
+
+
+BANNER_RED = (206, 20, 30)
+
+
+def banner(w, h):
+    """The towers' flag banner (ref 09): a big crescent and star (crescent 0.74 of the height) on
+    softly draped red."""
+    im, d = canvas(w, h, (*BANNER_RED, 255))
+    W, H = w * S, h * S
+    px = im.load()
+    for y in range(H):       # drapery: broad diagonal folds
+        for x in range(W):
+            t = math.sin((x * 0.8 + y * 1.5) / W * 7.0 + 0.8) * 0.6 + math.sin((x * 1.7 - y) / W * 5.0) * 0.4
+            k = 1.0 + 0.16 * t
+            px[x, y] = (min(255, int(BANNER_RED[0] * k)), min(255, int(BANNER_RED[1] * k)), min(255, int(BANNER_RED[2] * k)), 255)
+    cx, cy, R = W * 0.36, H * 0.5, H * 0.37
+    mask = Image.new("L", (W, H), 0)
+    m = ImageDraw.Draw(mask)
+    m.ellipse((cx - R, cy - R, cx + R, cy + R), fill=255)
+    ix, r = cx + R * 0.25, R * 0.8
+    m.ellipse((ix - r, cy - r, ix + r, cy + r), fill=0)
+    m.polygon(star(cx + R * 1.42, cy, R * 0.47, math.pi), fill=255)
+    im.paste((248, 246, 242, 255), (0, 0), mask)
     return down(im, w, h)
 
 
 def ibb_strip(w, h):
-    im, d = canvas(w, h, (227, 10, 23, 255))
+    navy = (24, 58, 140, 255)
+    im, d = canvas(w, h, navy)
     W, H = w * S, h * S
     t = "İSTANBUL BÜYÜKŞEHİR BELEDİYESİ"
-    f = fit_font(BOLD, t, int(W * 0.92), int(H * 0.62))
+    f = fit_font(BOLD, t, int(W - 1.5 * H), int(H * 0.62))
     asc = f.getbbox("İŞÜ")
-    d.text(((W - f.getlength(t)) / 2, (H - (asc[3] - asc[1])) / 2 - asc[1]), t, font=f, fill=(255, 255, 255, 255))
+    d.text((H * 1.25, (H - (asc[3] - asc[1])) / 2 - asc[1]), t, font=f, fill=(255, 255, 255, 255))
+    im = down(im, w, h)
+    e = ibb_emblem((int(h * 1.0), int(h * 0.86)))
+    im.alpha_composite(e, (4, (h - e.height) // 2))
+    return im
+
+
+def fishhouse(w, h):
+    """The vertical maroon blade sign: FISH HOUSE letter under letter on its side (reads downwards)."""
+    t = board(h, w, [([("FISH", (250, 248, 240, 255)), ("HOUSE", (250, 248, 240, 255))], 0.62)], (120, 22, 36, 255), None, None, (232, 200, 190, 255))
+    return t.rotate(-90, expand=True)
+
+
+def neon(w, h):
+    """The square light box of the fish-bread counters (ref 03): BALIK / EKMEK / SALATA in three colours, a fish."""
+    im, d = canvas(w, h, (22, 20, 26, 255))
+    W, H = w * S, h * S
+    d.rectangle((0, 0, W - 1, H - 1), outline=(240, 60, 40, 255), width=3 * S)
+    f = fit_font(BOLD, "SALATA", int(W * 0.6), int(H * 0.23))
+    for i, (t, c) in enumerate((("BALIK", (255, 255, 250, 255)), ("EKMEK", (255, 120, 40, 255)), ("SALATA", (110, 230, 90, 255)))):
+        d.text((W * 0.33, H * (0.08 + 0.28 * i)), t, font=f, fill=c)
+    fish(d, W * 0.18, H * 0.34, W * 0.24, (90, 190, 255, 255), eye=(22, 20, 26, 255))
+    d.rounded_rectangle((W * 0.07, H * 0.6, W * 0.29, H * 0.8), radius=int(H * 0.09), fill=(236, 170, 84, 255))
+    d.rectangle((W * 0.07, H * 0.685, W * 0.29, H * 0.725), fill=(110, 230, 90, 255))
+    return down(im, w, h)
+
+
+def menu(w, h):
+    im, d = canvas(w, h, (40, 48, 44, 255))
+    W, H = w * S, h * S
+    d.rectangle((0, 0, W - 1, H - 1), outline=(150, 96, 50, 255), width=3 * S)
+    f = fit_font(BOLD, "MENÜ", int(W * 0.7), int(H * 0.16))
+    d.text(((W - f.getlength("MENÜ")) / 2, H * 0.07), "MENÜ", font=f, fill=(255, 214, 90, 255))
+    for i in range(6):
+        y = H * (0.32 + 0.1 * i)
+        d.line([(W * 0.16, y), (W * (0.5 + 0.07 * (i % 3)), y)], fill=(236, 236, 228, 255), width=2 * S)
+        d.line([(W * 0.74, y), (W * 0.86, y)], fill=(255, 170, 90, 255), width=2 * S)
+    return down(im, w, h)
+
+
+def times(w, h):
+    """Ferry timetable: navy head with the anchors, rows of departure times."""
+    im, d = canvas(w, h, (246, 246, 242, 255))
+    W, H = w * S, h * S
+    d.rectangle((0, 0, W, H * 0.26), fill=(22, 44, 110, 255))
+    d.rectangle((0, 0, W - 1, H - 1), outline=(70, 76, 84, 255), width=2 * S)
+    f = fit_font(BOLD, "SEFERLER", int(W * 0.6), int(H * 0.14))
+    d.text((W * 0.33, H * 0.08), "SEFERLER", font=f, fill=(255, 255, 255, 255))
+    for i in range(6):
+        y = H * (0.36 + 0.1 * i)
+        d.rectangle((W * 0.08, y - 1.6 * S, W * 0.42, y + 1.6 * S), fill=(40, 60, 120, 255))
+        for k in range(3):
+            d.rectangle((W * (0.52 + 0.15 * k), y - 1.4 * S, W * (0.61 + 0.15 * k), y + 1.4 * S), fill=(70, 74, 82, 255))
+    im = down(im, w, h)
+    stamp(im, crest(h * 0.2, h * 0.2, (255, 255, 255)), w * 0.17, h * 0.13)
+    return im
+
+
+def t1stop(w, h):
+    im, d = canvas(w, h, (250, 250, 248, 255))
+    W, H = w * S, h * S
+    d.rectangle((0, H * 0.88, W, H), fill=(0, 82, 156, 255))
+    d.rounded_rectangle((H * 0.2, H * 0.14, H * 1.15, H * 0.78), radius=int(H * 0.12), fill=(0, 82, 156, 255))
+    f = fit_font(BOLD, "T1", int(H * 0.8), int(H * 0.46))
+    b = f.getbbox("T1")
+    d.text((H * 0.675 - (b[0] + b[2]) / 2, H * 0.46 - (b[1] + b[3]) / 2), "T1", font=f, fill=(255, 255, 255, 255))
+    f = fit_font(BOLD, "Karaköy", int(W * 0.55), int(H * 0.6))
+    b = f.getbbox("Karaköy")
+    d.text((W * 0.5 - (b[0] + b[2]) / 2, H * 0.46 - (b[1] + b[3]) / 2), "Karaköy", font=f, fill=(28, 32, 40, 255))
+    im = down(im, w, h)
+    m = metro_badge(int(h * 0.76), int(h * 0.76))
+    im.alpha_composite(m, (w - m.width - 8, 3))
+    return im
+
+
+def cloth(w, h):
+    """Hand-painted canvas banner of the fish-bread sellers (ref 02): red capitals on off-white cloth."""
+    im, d = canvas(w, h, (240, 232, 214, 255))
+    W, H = w * S, h * S
+    for x in range(0, W, 40 * S):      # soft folds
+        d.rectangle((x, 0, x + 5 * S, H), fill=(226, 217, 198, 255))
+    f = fit_font(IMPACT, "BALIK EKMEK", int(W * 0.86), int(H * 0.6))
+    asc = f.getbbox("BALIK")
+    d.text(((W - f.getlength("BALIK EKMEK")) / 2, (H - (asc[3] - asc[1])) / 2 - asc[1]), "BALIK EKMEK", font=f, fill=(205, 30, 34, 255))
     return down(im, w, h)
 
 
@@ -346,24 +471,24 @@ def main():
     YEL, GRN, BLK, MBLUE = (255, 214, 40, 255), (70, 200, 80, 255), (24, 24, 28, 255), (40, 110, 200, 255)
     bubble = lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.4, WHITE, (235, 235, 235, 255))
     redfish = lambda d, cx, cy, H: fish(d, cx, cy, H * 1.05, RED, flip=True, eye=BLK)
+    ORG, SKY, AMB = (255, 104, 36, 255), (30, 110, 210, 255), (255, 206, 120, 255)
     boards = [
-        ([([("GALATA", WHITE), ("BALIK", WHITE)], 0.6)], BLK, bubble, redfish, None),
-        ([([("YAKA", RED), ("BALIK", RED)], 0.64)], WHITE, lambda d, cx, cy, H: marlin(d, cx, cy, H * 1.1, MBLUE),
-         lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.42, RED, WHITE, lambda x, y, r: lobster(d, x, y, r, RED)),
+        ([([("GALATA", WHITE), ("BALIK", WHITE)], 0.62)], BLK, bubble, redfish, (90, 94, 100, 255)),
+        ([([("YAKA", RED), ("BALIK", RED)], 0.66)], WHITE, lambda d, cx, cy, H: marlin(d, cx, cy, H * 0.72, MBLUE),
+         lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.4, RED, WHITE, lambda x, y, r: lobster(d, x, y, r, RED)),
          (205, 205, 205, 255)),
-        ([([("GALATA", WHITE)], 0.26), ([("STAR", WHITE), ("BALIK", WHITE)], 0.56)], MAROON,
-         lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.38, WHITE, MAROON),
-         lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.38, WHITE, MAROON), None),
-        ([([("BALIK", RED), ("EKMEK", YEL), ("SALATA", GRN)], 0.6)], BLK, None, None, (255, 120, 40, 255)),
-        ([([("MEAT", RED), ("FISH", BLK), ("HOUSE", RED)], 0.58)], WHITE, None,
-         lambda d, cx, cy, H: fish(d, cx, cy, H * 0.95, RED, flip=True, eye=WHITE), (200, 40, 40, 255)),
-        ([([("", WHITE)], 0.5)], RED, lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.4, WHITE, RED),
-         lambda d, cx, cy, H: roundel(d, cx, cy, H * 0.4, WHITE, RED), None),
+        ([([("GALATA", WHITE)], 0.3), ([("STAR", WHITE), ("BALIK", WHITE)], 0.54)], MAROON,
+         lambda d, cx, cy, H: d.polygon(star(cx, cy, H * 0.32, -math.pi / 2), fill=AMB),
+         lambda d, cx, cy, H: d.polygon(star(cx, cy, H * 0.32, -math.pi / 2), fill=AMB), (164, 60, 70, 255)),
+        ([([("BALIK", WHITE), ("EKMEK", ORG), ("SALATA", GRN)], 0.62)], BLK, None, None, RED),
+        ([([("MEAT", RED), ("FISH", SKY), ("HOUSE", (30, 150, 70, 255))], 0.62)], WHITE, None, None, (150, 150, 150, 255)),
+        ([([("ZENO", AMB)], 0.5), ([("CAFE & RESTAURANT", (250, 236, 206, 255))], 0.28)], (92, 52, 26, 255), None, None, (180, 116, 60, 255)),
     ]
     for i, (lines, bg, left, right, border) in enumerate(boards):
         x, y, w, h = RECTS[f"board{i}"]
         put(f"board{i}", board(w, h, lines, bg, left, right, border))
-    for name, fn in (("metro", metro_badge), ("funnel", funnel), ("buoy", buoy), ("vname", vname), ("ibb_strip", ibb_strip), ("bars", bars),
+    for name, fn in (("metro", metro_badge), ("funnel", funnel), ("buoy", buoy), ("vname", vname), ("ibb_strip", ibb_strip), ("banner", banner),
+                     ("fishhouse", fishhouse), ("neon", neon), ("menu", menu), ("times", times), ("cloth", cloth), ("t1stop", t1stop), ("bars", bars),
                      ("louvre", louvre), ("gull", gull)):
         x, y, w, h = RECTS[name]
         put(name, fn(w, h))

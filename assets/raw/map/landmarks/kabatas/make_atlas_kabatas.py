@@ -15,7 +15,7 @@ FONT = "C:/Windows/Fonts/arialbd.ttf"
 BLUE = (31, 63, 208)
 RECT = {"ibb": (4, 4, 248, 248), "anchor": (260, 4, 120, 120), "cikis": (388, 4, 120, 60),
         "name": (260, 132, 248, 56), "sehir_blue": (4, 260, 504, 194), "sehir_col": (4, 458, 134, 50),
-        "white": (388, 72, 16, 16)}
+        "white": (388, 72, 16, 16), "ring": (416, 72, 40, 40)}
 
 
 def crop_alpha(im, pad=0):
@@ -90,14 +90,25 @@ d.polygon([(x + 10, y + 30), (x + 24, y + 16), (x + 24, y + 25), (x + 38, y + 25
            (x + 24, y + 44)], fill=(250, 200, 20, 255))
 d.text((x + 50, y + 8), "ÇIKIŞ", font=ImageFont.truetype(FONT, 22), fill=(20, 20, 24, 255))
 d.text((x + 52, y + 34), "Exit", font=ImageFont.truetype(FONT, 17), fill=(20, 20, 24, 255))
-# vapur name board lettering (dark on transparent)
+# vapur name lettering (dark on transparent): the photographed ship of ref 06
 x, y, w, h = RECT["name"]
 f = ImageFont.truetype(FONT, 34)
-tw = d.textlength("ŞH KABATAŞ", font=f)
-d.text((x + (w - tw) / 2, y + 8), "ŞH KABATAŞ", font=f, fill=(24, 30, 48, 255))
+tw = d.textlength("ŞH-BEYKOZ", font=f)
+d.text((x + (w - tw) / 2, y + 8), "ŞH-BEYKOZ", font=f, fill=(24, 30, 48, 255))
 # plain white cell (lit panels)
 x, y, w, h = RECT["white"]
 d.rectangle([x, y, x + w - 1, y + h - 1], fill=(255, 255, 255, 255))
+
+# life ring: orange with white bands (vapur.py)
+x, y, w, h = RECT["ring"]
+big = Image.new("RGBA", (w * 6, h * 6), (0, 0, 0, 0))
+bd = ImageDraw.Draw(big)
+W = w * 6
+for q in range(4):
+    bd.pieslice((4, 4, W - 5, W - 5), 90 * q + 12, 90 * q + 78, fill=(232, 78, 30, 255))
+    bd.pieslice((4, 4, W - 5, W - 5), 90 * q - 12, 90 * q + 12, fill=(250, 248, 242, 255))
+bd.ellipse((W * 0.24, W * 0.24, W * 0.76, W * 0.76), fill=(0, 0, 0, 0))
+slot.alpha_composite(big.resize((w, h), Image.LANCZOS), (x, y))
 
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 slot.save(OUT)
