@@ -114,6 +114,7 @@ class Kit:
         import uppers
         s.doors, s.sockets, s.trade_of, s.styles = grounds.DOORS, shops.SOCKETS, shops.TRADE_OF, uppers.STYLES
         s.trades, s.names = list(shops.T), defaultdict(list)
+        s.wood = {f'P_sh_w{w}_{t}_{v}': srgb((q | (shops.B.get(t, {}) if v == 'b' else {}))['wood']) for t, q in shops.T.items() for w in lib.WIDTHS for v in 'ab'}
         for n, t in s.trade_of.items():
             if t:
                 s.names[t].append(n)
@@ -505,6 +506,15 @@ def prop_quad(rec, box):
     return f.quad(box[0] * s[0], box[1] * s[0], box[2] * s[2], box[3] * s[2])
 
 
+def stand_in(f, roof, up):
+    """The far version (roofs.py) of the house behind a front: up = letter of its upper storeys, or k for a corner house."""
+    shop = ''
+    if f.ground and f.ground[0][0].startswith('P_sh'):
+        r, g, b = KIT.wood[f.ground[0][0]]
+        shop = '_s' if r > max(g, b) else '_t'
+    return f'P_lod_w{f.W}_f{f.f}_{roof}' + ('' if up == 'c' else f'_{up}') + shop
+
+
 class Placer:
     def __init__(s, city, homes=()):
         s.city, s.stats = city, Counter()
@@ -798,7 +808,7 @@ class Placer:
         s.put(h.roof_name, f, z=GF + f.f * FH, scale=[f.sx, 1, h.depth], c=c)
         if h.lod:
             h.lod[1].pop('tint', None)
-            new = f"P_lod_w{f.W}_f{f.f}_{'flat' if flat_ else 'tile'}"
+            new = stand_in(f, 'flat' if flat_ else 'tile', 'k' if h.corner else f.up[-1])
             h.lod[1].update(m=s.city.module(new), s=[round(f.sx, 4), 1.0, h.depth], c=c)
         for q in h.fronts if not h.corner else h.fronts[1:]:
             for m, x, sx in q.ground:
@@ -851,7 +861,8 @@ class Placer:
             f = h.main
             roof = 'tile' if rnd('filler', *f.p) < .62 else 'flat'
             h.rec.pop('tint', None)
-            h.rec.update(m=s.city.module(f'P_lod_w{f.W}_f{f.f}_{roof}'), s=[round(f.sx, 4), 1.0, h.depth], c=h.paint)
+            up = pick({m[-1]: 1 for m in KIT.of(f'P_up_w{f.W}_f{f.f}_')}, 'filler front', *f.p)
+            h.rec.update(m=s.city.module(stand_in(f, roof, up)), s=[round(f.sx, 4), 1.0, h.depth], c=h.paint)
         for i, (n, r) in enumerate(s.skins):
             f = Front(r['p'], r['r'], size(n) * r.get('s', UNIT)[0], int(re.search(r'_f(\d)', n)[1]), None, r.get('d'))
             on = max(near.hits(f.quad(.3, f.w - .3, .1, -.5), f.y + 1, f.y + 5), key=lambda t: street_rules.depth(f.quad(.3, f.w - .3, .1, -.5), t[0]), default=None)

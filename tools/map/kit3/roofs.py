@@ -1,14 +1,15 @@
 """Roofs P_roof_w{4,6,8}_{tile,gable,flat,terrace}_{a..}: origin at the eaves (z 0 = top of the walls), 10 m deep, laid out
 so that a depth scale of .4-2.2 only stretches them. Only ridge tiles pass the ends 0 and w, by up to 7 cm. Also P_corner_* (corner
-houses) and P_lod_* (a whole building past 240 m)."""
+houses) and P_lod_* (a whole building past 240 m, on phones past 100 m)."""
 import math
+from types import SimpleNamespace
 
 from core import add, cross, dot, mix, norm, sub
-from houses import DARK, GREY, W, D, at, rect, sweep
+from houses import DARK, GREY, JOIN, SHOP, W, D, at, pane, rect, sweep
 from houses import wall as plaster
-from lib import DEPTH, FH, FLOORS, GF, SKIRT, WIDTHS, module
-from grounds import OWN, body, flank, ground, gw, light
-from uppers import P3, TR, WO, B, C, F, Y, course, front, rails, slab, window, ww
+from lib import DEPTH, FH, GF, SKIRT, WIDTHS, module
+from grounds import GSPEC, OWN, body, flank, ground, gw, light
+from uppers import P3, SPEC, TR, WO, B, C, F, Y, course, front, put, rails, room, slab, window, ww
 
 OV, PITCH = .34, .36        # eave overhang, slope of the tiled roofs
 METAL = mix('pipe', 'iron', .1)
@@ -322,40 +323,141 @@ for _k, _s in CORNER.items():
 
 
 # ---- the whole building, far away ---------------------------------------------------------------------------------------
-COLS = {4: (1.2, 2.8), 6: (1.2, 3.0, 4.8), 8: (1.25, 3.1, 4.9, 6.75)}
+# One stand-in per front of uppers.SPEC, with its windows, cumbas, balconies and courses in their places. The last letter
+# is the ground floor: none = a home, s / t = a shop in warm / cool paint. Front c, a plain row of windows, goes without
+# its letter. k = the corner house, seen from both streets.
+FRAME, PANE = .10, .20      # how far they stand before the wall: at 340 m the depth buffer cannot tell 7 cm apart
+MANY = 12                   # more windows than these on a front, and they go without frames
+HOME = {4: 'abf', 6: 'abc', 8: 'acb'}       # ground floors with a door and few windows
+SHOPS = dict(s=(0x94492F, 'stripe0', (.95, .82, .70), (6, 1, 10)), t=(0x3B6E70, 'stripe2', (.78, .90, 1), (15, 5, 11)))   # wood, awning and its tint, boards
+UNIT = [(0, 0), (1, 0), (1, 1), (0, 1)]
 
 
-def lod(g, wall, w, f, roof):
-    top, trim, y = GF + f * FH, TR['sand'], -.14     # windows well before the wall: planes 3 cm apart flicker at 1 km
-    tone = dict(k=.95)
-    uv = [(0, 0), (1, 0), (1, 1), (0, 1)]
-    g.face(rect(0, w, GF, top, 0), 'plaster', wall, uv=uv, k=.76)
-    g.face(rect(0, w, .45, GF, 0), 'plaster', wall, uv=uv, k=[.48, .48, .66, .66])
-    g.face(rect(0, w, SKIRT, .45, 0), 'plaster', mix(wall, DARK, .38), k=.48)
+def lod_window(g, q, c, name):
+    """Frame and pane; the pane shows the room of the near window, so the same windows are lit at night. Fronts with many
+    windows (c lean) do without the frame: their panes reach into the white cells above and below theirs in the atlas."""
+    x0, x1, z0, z1, y, o = q['x0'], q['x1'], q['z0'], q['z1'], q['y'], q['o']
+    sur, wood = o.get('sur', c.get('sur', 'mould')), o.get('wood', c['wood'])
+    cell, flip, v = room(SimpleNamespace(name=name), q['x'], z0)
+    col, a, b = mix((.60, .60, .60), wood, .32), 0, 0
+    if o.get('shut'):
+        g.face(rect(x0 - .5, x1 + .5, z0, z1, y - FRAME), JOIN, o['shut'], k=.9)
+    elif sur != 'thin' and c.get('lean'):
+        a, b, v = .18 * (cell < 4), .22, (0, 1)
+        col = mix(col, c['trim'], .25)
+    elif sur != 'thin':
+        e = .13 if x1 - x0 > .7 else .08
+        g.face(rect(x0 - e, x1 + e, z0 + (.2 if o.get('french') else -.12), z1 + (.26 if o.get('head', c.get('head')) in ('hood', 'ped') else e), y - FRAME), 'plain', c['trim'], k=.97)
+    h = z1 - z0
+    pane(g, x0 + .03, x1 - .03, z0 + .03 - a, z1 - .03 + b, y - PANE, (cell, flip, v), v=(-a / h, 1 + b / h), col=col)
+
+
+def lod_box(g, q, col, side, cell='plain', k=1.0):
+    """What stands out: front and both cheeks."""
+    x0, x1, z0, z1, y, p = q['x0'], q['x1'], q['z0'], q['z1'], q['y'], q['proj']
+    g.face(rect(x0, x1, z0, z1, y - p), cell, col, k=k)
+    for x, s in ((x0, -1), (x1, 1)):
+        g.face([(x, y, z0), (x, y - p, z0), (x, y - p, z1), (x, y, z1)], cell, side, nrm=(s, 0, 0), k=k * .85)
+
+
+def lod_cap(g, q, col, k):
+    """Roof of a cumba or bay."""
+    x0, x1, z, y, v = q['x0'], q['x1'], q['z1'], q['y'], .15
+    g.face([(x0 - v, y - q['proj'] - v, z), (x1 + v, y - q['proj'] - v, z), (x1 - .4, y, z + q['cap']), (x0 + .4, y, z + q['cap'])], 'plain', col, nrm=(0, -.1, 1), k=k)
+
+
+def lod_front(g, w, s, wall, name, **o):
+    c = dict(col=wall, trim=TR[s.get('trim', 'cream')], wood=WO[s.get('wood', 'oak')], **{k: s[k] for k in ('sur', 'head') if k in s} | o)
+    items = [q for i, st in enumerate(s['st']) for q in put(st, GF + FH * i, 0, i, len(s['st']))]
+    c['lean'] = c.get('lean') or sum(q['t'] == 'w' and not q['o'].get('shut') for i in items for q in (i, *i.get('inner', ()))) > MANY
+    for q in items:
+        if q['t'] == 'w':
+            lod_window(g, q, c, name)
+        elif q['t'] == 'b':
+            z, y, solid = q['z0'], q['y'] - q['proj'], q['o'].get('solid')
+            g.face(rect(q['x0'], q['x1'], z - .2, z + (.86 if solid else 0), y), *(('plaster', wall) if solid else ('plain', c['trim'])), k=.86 if solid else .95)
+        elif q['t'] == 'c':
+            wood = q['o'].get('wood', 'wood')
+            glass = mix((.60, .60, .60), wood, .4)
+            lod_box(g, q, wood, mix(wood, (.10, .15, .20), .3), k=1.25)
+            for zf in q['levels']:
+                pane(g, q['x0'] + .12, q['x1'] - .12, zf + .92, min(zf + 2.42, q['z1'] - .38), q['y'] - q['proj'] - FRAME, room(SimpleNamespace(name=name), q['x0'] + 3.12, zf + .92), col=glass)
+            if not q['o'].get('deck'):
+                lod_cap(g, q, mix(wood, 'wood_warm', .45), 1.0)
+        else:
+            lod_box(g, q, wall, wall, 'plaster', .6)
+            with at(g, q['x0'], q['y'] - q['proj'], 0):
+                for r in q['inner']:
+                    lod_window(g, r, c, name)
+            if not q['o'].get('deck'):
+                lod_cap(g, q, 'roof', .86)
+
+
+def lod_ground(g, w, s, wall):
+    trim = TR[s.get('trim', 'cream')]
+    for q in s['items']:
+        a, b = q['x'] - q['w'] / 2, q['x'] + q['w'] / 2
+        if q['t'] == 'd':
+            g.face(rect(a, b, q['z'], q['z'] + q['h'], -FRAME), f"door{q['o'].get('door', 0)}", SHOP.get(q['o'].get('col'), 'wood_mid'), uv=UNIT, k=.75)
+        else:
+            lod_window(g, dict(q, x0=a, x1=b, z0=q['sill'], z1=q['sill'] + q['h'], y=0), dict(trim=trim, wood=WO[s.get('wood', 'oak')], sur='thin'), g.name)
+
+
+def lod_shop(g, w, look, i):
+    """Painted front, lit shelves behind the glass, name board and awning."""
+    wood, stripe, tint_, boards = look
+    x0, x1 = (.2, 3.8) if w == 4 else (.3, w - .3)
+    g.face(rect(x0, x1, .04, 3.5, -FRAME), 'plain', wood, k=.72)
+    g.face(rect(x0 + .15, x1 - .15, .6, 2.6, -PANE), f'glass{6 + i % 2}', 'white', uv=UNIT, k=.6)
+    m, h = (x0 + x1) / 2, min(3.0, x1 - x0 - .3) / 2
+    g.face(rect(m - h, m + h, 2.76, 3.3, -PANE), f'fascia{boards[i % 3]}', 'white', uv=UNIT, k=.85)
+    for a, b in ((x0, m), (m, x1)) if w > 4 else ((x0, x1),):
+        g.face([(a, -.95, 2.18), (b, -.95, 2.18), (b, -.22, 2.71), (a, -.22, 2.71)], stripe, tint_, uv=UNIT, nrm=(0, -1, 1), k=.85)
+
+
+def lod(g, wall, w, f, roof, front_, below, near, side=None):
+    top, tile, bare = GF + f * FH, roof == 'tile', dict(lean=True) if side else {}
+    high = top if tile else top + .55
+    ridge = [(DEPTH / 2, top - .02 + (DEPTH / 2 + OV) * PITCH)] if tile else []
+    g.face(rect(0, w, .45, high, 0), 'plaster', wall, uv=UNIT, k=[.58, .58, .73, .73])
+    g.face(rect(0, w, SKIRT, .45, 0), 'plaster', mix(wall, DARK, .38), k=.6)
     for x, s in ((0, -1), (w, 1)):
-        g.face([(x, 0, SKIRT), (x, DEPTH, SKIRT), (x, DEPTH, top), (x, 0, top)], 'plaster', flank(wall), nrm=(s, 0, 0), uv=uv, **tone)
-    g.face([(0, DEPTH, SKIRT), (w, DEPTH, SKIRT), (w, DEPTH, top), (0, DEPTH, top)], 'plaster', mix(wall, GREY, .3), nrm=(0, 1, 0), uv=uv, **tone)
-    pic = mix(trim, (.13, .17, .21), .84)        # trim, pane and frame of one window
-    for i in range(f + 1):
-        z = GF + (i - 1) * FH + .62 if i else .9
-        for x in COLS[w]:
-            g.face(rect(x - .56, x + .56, z, z + (1.95 if i else 1.65), y), 'plain', pic, k=.94 if i else .8)
-    if roof == 'tile':
-        zr = -.02 + (DEPTH / 2 + OV) * PITCH
-        a, b = top - .02, top + zr
-        g.face([(0, -OV, a), (w, -OV, a), (w, DEPTH / 2, b), (0, DEPTH / 2, b)], 'plain', 'roof', nrm=(0, -1, 2), k=.77)
-        g.face([(0, DEPTH + .2, a), (w, DEPTH + .2, a), (w, DEPTH / 2, b), (0, DEPTH / 2, b)], 'plain', 'roof', nrm=(0, 1, 2), k=.77)
-        g.face([(0, -OV, a - .1), (w, -OV, a - .1), (w, -OV, a), (0, -OV, a)], 'plain', 'wood_mid', nrm=(0, -1, 0))
-        for x, s in ((0, -1), (w, 1)):
-            g.face([(x, 0, top), (x, DEPTH, top), (x, DEPTH / 2, b)], 'plaster', flank(wall), nrm=(s, 0, 0), uv=[(0, 0), (1, 0), (.5, .2)], **tone)
+        P = [(0, SKIRT), (DEPTH, SKIRT), (DEPTH, high), *ridge, (0, high)]
+        g.face([(x, y, z) for y, z in P], 'plaster', wall if side and x == 0 else flank(wall), nrm=(s, 0, 0), uv=[(y / DEPTH, (z - SKIRT) / 20) for y, z in P], k=.95)
+    g.face([(0, DEPTH, SKIRT), (w, DEPTH, SKIRT), (w, DEPTH, high), (0, DEPTH, high)], 'plaster', mix(wall, GREY, .3), nrm=(0, 1, 0), uv=UNIT, k=.95)
+    if tile:
+        (yr, zr), a = ridge[0], top - .02
+        for y in (-OV, DEPTH + .2):
+            g.face([(0, y, a), (w, y, a), (w, yr, zr), (0, yr, zr)], 'plain', 'roof', nrm=(0, 0, 1), k=.77)
     else:
-        h = top + .55
-        g.box(0, w, 0, DEPTH, top, h, 'plaster', wall, skip='td')
-        g.face([(0, 0, h), (w, 0, h), (w, DEPTH, h), (0, DEPTH, h)], 'plain', mix('stone', 'rose', .25), nrm=(0, 0, 1), k=.85)
-        g.face(rect(0, w, top - .2, top + .1, y), 'plain', trim)
+        g.face([(0, 0, high), (w, 0, high), (w, DEPTH, high), (0, DEPTH, high)], 'plain', mix('stone', 'rose', .25), nrm=(0, 0, 1), k=.85)
+        g.face(rect(0, w, top - .2, top + .1, -FRAME), 'plain', TR[front_.get('trim', 'cream')])
+    lod_front(g, w, front_, wall, near, **bare)
+    if isinstance(below, dict):
+        lod_ground(g, w, below, wall)
+    else:
+        lod_shop(g, w, below, len(front_['st'][0]) + w)
+    if side:
+        with at(g, 0, DEPTH, 0, -math.pi / 2):
+            lod_ground(g, DEPTH, side[0], wall)
+            lod_front(g, DEPTH, side[1], wall, near, **bare)
+    if front_.get('band') or front_.get('sills'):
+        for i in range(f):
+            z = GF + FH * i - (.09 if i else 0) + (.7 if front_.get('sills') else 0)
+            g.face(rect(0, w, z, z + .2, -FRAME), 'plain', TR[front_.get('trim', 'cream')])
 
 
-for _w in WIDTHS:
-    for _f in FLOORS:
-        for _r in ('tile', 'flat'):
-            module(f'P_lod_w{_w}_f{_f}_{_r}', 'lod', far=False)(lambda g, wall, w=_w, f=_f, r=_r: lod(g, wall, w, f, r))
+def stand_in(w, f, v, front_, side=None):
+    i = 'abcdefk'.index(v)
+    home = CORNER[f'w{w}_f{f}'][0] if side else GSPEC[f'w{w}_{HOME[w][i % 3]}']
+    near = f'P_corner_w{w}_f{f}' if side else f'P_up_w{w}_f{f}_{v}'
+    for below, look in (('', home), *(() if side else ((f'_{t}', SHOPS[t]) for t in SHOPS))):
+        for r in ('tile', 'flat'):
+            module(f'P_lod_w{w}_f{f}_{r}' + (f'_{v}' if v != 'c' else '') + below, 'lod', far=False)(
+                lambda g, wall, look=look, r=r: lod(g, wall, w, f, r, front_, look, near, side))
+
+
+for _k, _s in SPEC.items():
+    stand_in(int(_k[1]), int(_k[4]), _k[6], _s)
+for _k, _s in CORNER.items():
+    stand_in(int(_k[1]), int(_k[4]), 'k', _s[2], (_s[1], _s[3]))

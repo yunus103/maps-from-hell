@@ -24,7 +24,7 @@ from touch_lib import ROOT, City, Glb
 
 import street_rules
 
-LODS = re.compile(r'P_lod_w(\d)_f(\d)_(tile|flat)')
+LODS = re.compile(r'P_lod_w(\d)_f(\d)_(tile|flat)(?:_([abdefk]))?(?:_([st]))?')
 WALL_PIECE = re.compile(r'P_(deco_(ac|pipe|laundry|flowerbox|lampwall|meter|ivy)|prop_pot_g)')
 VIEW, HALF = 240, math.radians(50)          # m, half the angle a frame covers (the camera's 47 and a margin)
 
@@ -152,6 +152,11 @@ class Check:
         grounds = [g for g in groups if not g[0].name.startswith('P_up')]
         if not corner and not any(near(q.rec) for g in grounds for q in g):
             s.fault('no ground floor', f.rec)
+        if f.lod:
+            m = LODS.fullmatch(s.name(f.lod))
+            own = [q.name for q in mine if near(q.rec) and math.cos(q.a - f.a) > .99]
+            if (m[4] or 'c') != next((n[-1] for n in own if n.startswith('P_up')), 'k') or bool(m[5]) != any(n.startswith('P_sh') for n in own):
+                s.fault('stand-in of another front', f.rec, ' '.join(own))
         for g in grounds:
             q = min(g, key=lambda q: g[0].local(q.o)[0])
             w = sum(k.w for k in g)
