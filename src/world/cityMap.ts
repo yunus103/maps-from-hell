@@ -23,6 +23,7 @@ import { CityBatch } from './tiles/batchPool';
 import { PAINT_MATERIALS, PAINT_THIN, SHADE, SUN, paintMaterials, paintedLight, type PaintCls } from './paintKit';
 import { createGroundSplit, groundMaterial, type GroundSplit } from './groundLook';
 import { kitKind } from './kitNames';
+import { createPilotStreet } from './pilotStreet';
 import { landmarkMaterial, loadLandmarkAtlas } from './landmarkAtlas';
 import { createStreamer, type Rings, type StreamHost, type Streamer } from './tiles/streamer';
 import { farCells, loadTileSet, tileFileUrl, tileUrl, type FarCell, type TileSet } from './tiles/tileData';
@@ -1058,6 +1059,7 @@ const QUERY_DT = 1e-9;
 type TileData = { tile: Tile; glb: THREE.Object3D | null; col: THREE.Object3D | null };
 
 let streamer: Streamer | null = null;
+let primeStreet: ((x: number, z: number) => Promise<void>) | undefined; // the hand-built street's geometry (pilotStreet.ts)
 let farStreamer: Streamer | null = null; // the far layer's cells (tileData.ts farCells)
 let physics: RAPIER.World | null = null;
 let lastStream = 0; // performance.now() of the last stream update
@@ -1128,7 +1130,7 @@ export const cityStream = {
     if (!streamer) return;
     pin.loading++;
     try {
-      await Promise.all([streamer.prime(x, z, true), farStreamer!.prime(x, z)]);
+      await Promise.all([streamer.prime(x, z, true), farStreamer!.prime(x, z), primeStreet?.(x, z)]);
       Object.assign(pin, { x, z, on: true });
       refreshQueries();
     } finally {
@@ -1167,14 +1169,14 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     loadLandmarkAtlas(base, QUALITY.anisotropy).then(landmarkMaterial),
     createBackdrop(scene, map),
   ]);
-  // ?pilot: one street remade after the style bible (pilotStreet.ts). Its code and files load only then.
-  const remake = set && MAP_DIR === 'map/besiktas/' && !['before', null].includes(new URLSearchParams(location.search).get('pilot'))
-    ? await (await import('./pilotStreet')).createPilotStreet(scene, loader, base)
-    : null;
   if (!set) draco.dispose(); // streamed tiles keep decoding
 
   const graph = createRoadGraph(map);
   const mats = materials(kitGlb.scene, lmMat, paintMats, groundMat);
+  // ?pilot=before: the street under the hand-built one, for comparison.
+  const remake = set && MAP_DIR === 'map/besiktas/' && new URLSearchParams(location.search).get('pilot') !== 'before'
+    ? await createPilotStreet(scene, loader, base, paintMats.pglass.map!, paintMats.pglass.emissiveMap!, (m) => FADE && fadeShader(m, 'pilot'))
+    : null;
   const ground = createGroundSplit(map);
   const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
   const modules = new Map<string, Part[]>();
@@ -1360,8 +1362,9 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const s = (streamer = createStreamer(manifest, host, rings));
     // Cells load 400+ m out, unseen: a smaller budget beside the tiles'.
     const fs = (farStreamer = createStreamer(fc.manifest, farHost, farRings, FAR_BUDGET));
-    await Promise.all([s.prime(map.spawn.x, map.spawn.z), fs.prime(map.spawn.x, map.spawn.z)]);
-    await Promise.all([s.prime(map.ftue.spawn.x, map.ftue.spawn.z), fs.prime(map.ftue.spawn.x, map.ftue.spawn.z)]);
+    primeStreet = remake?.prime;
+    await Promise.all([s.prime(map.spawn.x, map.spawn.z), fs.prime(map.spawn.x, map.spawn.z), remake?.prime(map.spawn.x, map.spawn.z)]);
+    await Promise.all([s.prime(map.ftue.spawn.x, map.ftue.spawn.z), fs.prime(map.ftue.spawn.x, map.ftue.spawn.z), remake?.prime(map.ftue.spawn.x, map.ftue.spawn.z)]);
     render.reserve(); // streaming headroom, once, still behind the loading screen
     s.stats.slowest = { ms: 0, what: '' };
 
