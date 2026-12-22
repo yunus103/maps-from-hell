@@ -293,19 +293,17 @@ def street(b, F):
         ball_bollard(b, x, y, ywalk(a) + 0.24)
 
 
-def gate(b, F):
-    """Arch at the foot with the street's name, and a tall MÜZİK board on its corner mast that stands out over Kemeraltı's
-    sidewalk: the drivers' only sight of the street before they are abreast of it."""
+def mast(b, F):
+    """Corner mast at the foot: the street's plate, and a tall MÜZİK board that stands out over Kemeraltı's sidewalk, the
+    drivers' only sight of the street before they are abreast of it. Both keep clear of the steps and the shops."""
     v, zr, iron = Y_A0 - 0.15, (YZ0, YZ0 + 9.0), (1.0, 1.0, 1.0)
-    for s, h in ((-3.08, 5.15), (3.08, 8.5)):
-        lbox(b, F, s - 0.07, s + 0.07, v - 0.07, v + 0.07, YZ0 - 0.1, YZ0 + h, "green_dark", zr, iron)
-        lbox(b, F, s - 0.14, s + 0.14, v - 0.14, v + 0.14, YZ0 - 0.1, YZ0 + 0.55, "green_dark", zr, iron)
-    w = 5.7
+    lbox(b, F, 3.01, 3.15, v - 0.07, v + 0.07, YZ0 - 0.1, YZ0 + 8.5, "green_dark", zr, iron)
+    lbox(b, F, 2.94, 3.22, v - 0.14, v + 0.14, YZ0 - 0.1, YZ0 + 0.55, "green_dark", zr, iron)
+    s0, w = 3.18, 1.9
     h = w * 38 / 248
-    lbox(b, F, -3.01, 3.01, v - 0.05, v + 0.05, YZ0 + 3.9, YZ0 + 4.04 + h, "green_dark", zr, iron, bottom=True)
-    lbox(b, F, -3.01, 3.01, v - 0.04, v + 0.04, YZ0 + 5.02, YZ0 + 5.1, "green_dark", zr, iron, bottom=True)
+    lbox(b, F, 3.15, s0 + w, v - 0.03, v + 0.03, YZ0 + 3.2, YZ0 + 3.2 + h, "green_dark", zr, iron, bottom=True)
     for sg in (-1, 1):
-        q = [F.p(sg * w / 2 * k, v + sg * 0.08, YZ0 + 3.97 + d) for k, d in ((1, 0), (-1, 0), (-1, h), (1, h))]
+        q = [F.p(s0 + w / 2 + sg * w / 2 * k, v + sg * 0.055, YZ0 + 3.2 + d) for k, d in ((1, 0), (-1, 0), (-1, h), (1, h))]
         b.quad_lm(q, GA.sign_uv("yuksek_plate"))
     o = F.xy(3.08, v)
     G = Face(o, norm2(F.dirw(0.764, 0.645)[:2]), norm2(F.dirw(0.645, -0.764)[:2]))      # u along Kemeraltı, n towards it
@@ -323,7 +321,7 @@ def build_yuksek(C):
                  [(HW, kb(HW)), (10.2, kb(10.2)), (HW, kb(10.2))], [(10.2, kb(10.2)), (11.25, kb(11.25)), (5.8, 20.3), (5.8, kb(10.2))]):
         tiled(b, P, poly, "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
     street(b, F)
-    gate(b, F)
+    mast(b, F)
     # top landing: between the two old corner houses from the last step to Lüleci Hendek's sidewalk, sloping with it
     e0, e1 = F.xy(-HW, Y_A1), F.xy(HW, Y_A1)
     wall_w, wall_e = (lambda y: -1016.42 + 0.045 * (y + 704.0)), (lambda y: -1008.1 - 0.203 * (y + 703.5))      # the houses' sides

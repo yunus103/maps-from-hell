@@ -1,5 +1,5 @@
 # Galata Kulesi Meydanı for build_galata.py: the square's paving rings, plane trees on the north and east side, the red
-# büfe, the visitors' queue barrier, café tables on the ring's outer sidewalk, the vine garland over Büyük Hendek
+# büfe, the visitors' queue barrier, café tables on the ring's outer sidewalk
 # (refs 01, 02, 07), the bronze info board and two floodlight masts, and the viewing terrace that replaces four kit houses on the ring's south side (bld_clear): a deck
 # level with the square behind a planted parapet the car cannot cross, a café kiosk and a souvenir kiosk with readable
 # signs, café tables under parasols, a balustrade over Karaköy and the high rubble retaining wall under it (refs 01 /
@@ -212,34 +212,6 @@ def cafes(b, C):
 
 
 HERO = (-1102.86, -620.85)         # Büyük Hendek's middle, 76 m before the tower
-
-
-def garland(b):
-    """The vine that grows across Büyük Hendek on a cable between the last houses (refs 01, 07)."""
-    d = norm2((CX - HERO[0], CY - HERO[1]))
-    n = (d[1], -d[0])
-    at = lambda a, s_, z: (HERO[0] + d[0] * a + n[0] * s_, HERO[1] + d[1] * a + n[1] * s_, z)
-    for a, s0, s1, z0, sag, cnt in ((40.6, -3.0, 11.4, 29.2, 1.5, 20), (41.6, -3.0, 11.4, 28.3, 1.0, 15)):
-        z = lambda t: z0 - sag * 4 * t * (1 - t)
-        for i in range(8):
-            t0, t1 = i / 8, (i + 1) / 8
-            p, q = at(a, s0 + (s1 - s0) * t0, z(t0)), at(a, s0 + (s1 - s0) * t1, z(t1))
-            for sg in (1, -1):
-                b.face([p, q, (q[0], q[1], q[2] + 0.07), (p[0], p[1], p[2] + 0.07)], "wood_dark", (d[0] * sg, d[1] * sg, 0.0), None, (0.8, 0.8, 0.8))
-        for i in range(cnt):
-            t = (i + 0.5) / cnt
-            end = abs(2 * t - 1)                    # fuller at the walls, where the plants climb up
-            w = 1.25 + 0.5 * h01(i, cnt, 1)
-            h = (1.3 + 1.1 * h01(i, cnt, 2)) * (1.0 + 0.9 * max(0.0, end - 0.6) / 0.4)
-            s_, zt = s0 + (s1 - s0) * t, z(t) + 0.45
-            yaw = 0.5 * (h01(i, cnt, 3) - 0.5)
-            off = 0.5 * (h01(i, cnt, 4) - 0.5)
-            pt = lambda e, zz: at(a + off + e * w / 2 * math.sin(yaw), s_ + e * w / 2 * math.cos(yaw), zz)
-            leaf(b, [pt(-1, zt - h), pt(1, zt - h), pt(1, zt), pt(-1, zt)], "ivy" if i % 3 else "bush", 0.92 + 0.2 * h01(i, cnt, 5))
-    for s_ in (-2.75, 10.9):                        # the climbers on the walls
-        for k in range(4):
-            zt = 30.4 - 1.9 * k
-            leaf(b, [at(40.2 + 0.5 * (k % 2), s_ - 0.9, zt - 2.3), at(41.4, s_ + 0.9, zt - 2.3), at(41.4, s_ + 0.9, zt), at(40.2 + 0.5 * (k % 2), s_ - 0.9, zt)], "ivy", 0.95)
 
 
 def pocket(b, C):
@@ -654,7 +626,6 @@ def build(C):
     bufe(sq, C)
     queue(sq, C)
     cafes(sq, C)
-    garland(sq)
     pocket(sq, C)
     te = B()
     terrace(te, C)
