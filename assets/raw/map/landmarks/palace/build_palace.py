@@ -36,7 +36,11 @@ OFF = 10.95          # street wall road face, metres from the road centreline
 rng = random.Random(1856)
 
 
-RECTS = atlas_rects.pack()
+RECTS = {k: (SLOT, *r) for k, r in atlas_rects.pack().items()}      # picture -> (atlas slot, x, y, w, h)
+
+
+def aspect(key):
+    return RECTS[key][3] / RECTS[key][4]
 
 
 # ---------------------------------------------------------------- frames
@@ -67,6 +71,19 @@ class Fm:
         """Same plane seen from the other side: origin at (0, O), A and O reversed."""
         q = s.p(0, O)
         return Fm(q[:2], -s.t, s.zb)
+
+
+class Bay(Fm):
+    """Frame of one wall bay whose two ends are mitred: everything drawn on A 0..L is sheared so that neighbouring bays
+    meet in one plane, without slits outside the bend and without overlaps inside it. m0, m1 = shift along A per metre of O."""
+
+    def __init__(s, a, b, m0=0.0, m1=0.0):
+        super().__init__(a, b - a)
+        s.L, s.m0, s.m1 = (b - a).length, m0, m1
+
+    def p(s, A, O, z=0.0):
+        u = A / s.L
+        return super().p(A + O * (s.m0 * (1 - u) + s.m1 * u), O, z)
 
 
 # ---------------------------------------------------------------- primitives on frames
@@ -149,29 +166,36 @@ def card_tree(g, x, y, h, w, shade=1.0, trunk_sw="wood_dark"):
     z = Z0
     tr = 0.16 * w / 6 + 0.08
     F = Fm((x, y), (1, 0))
-    cyl(g, F, 0, 0, -0.2, h * 0.42, tr, 5, trunk_sw, r1=tr * 0.7, smooth=False, caps=False)
+    cyl(g, F, 0, 0, -0.2, h * 0.42, tr, 3, trunk_sw, r1=tr * 0.7, smooth=False, caps=False)
     a0 = rng.uniform(0, math.pi)
     for k in range(3):
-        a = a0 + k * math.pi / 3
+        a = a0 + k * 2 * math.pi / 3
         d = (math.cos(a), math.sin(a))
         z0, z1 = z + h * 0.24, z + h
-        pts = [(x - d[0] * w / 2, y - d[1] * w / 2, z0), (x + d[0] * w / 2, y + d[1] * w / 2, z0),
-               (x + d[0] * w / 2, y + d[1] * w / 2, z1), (x - d[0] * w / 2, y - d[1] * w / 2, z1)]
+        cx, cy = x - d[1] * w * 0.11, y + d[0] * w * 0.11          # the cards form a triangle: no shared line to show as a stripe
+        pts = [(cx - d[0] * w / 2, cy - d[1] * w / 2, z0), (cx + d[0] * w / 2, cy + d[1] * w / 2, z0),
+               (cx + d[0] * w / 2, cy + d[1] * w / 2, z1), (cx - d[0] * w / 2, cy - d[1] * w / 2, z1)]
         g.card(pts, "tree", (-d[1], d[0], 0), shade=shade)
 
 
 def palm(g, x, y, h, shade=1.0):
+    """Date palm: ringed trunk, eight fronds that rise from the heart and bend over."""
     F = Fm((x, y), (1, 0))
-    cyl(g, F, 0, 0, -0.2, h, 0.22, 6, "wood_mid", r1=0.17, smooth=True, caps=False)
-    w = 5.2
+    lathe(g, F, 0, 0, [(0.30, -0.2), (0.21, 0.5), (0.17, h - 0.5), (0.30, h - 0.2), (0.16, h + 0.15), (0.0, h + 0.25)], 6, "wood_mid", True, 0.95)
     a0 = rng.uniform(0, math.pi)
-    for k in range(2):
-        a = a0 + k * math.pi / 2
-        d = (math.cos(a), math.sin(a))
-        z0, z1 = Z0 + h - 2.6, Z0 + h + 2.6
-        pts = [(x - d[0] * w / 2, y - d[1] * w / 2, z0), (x + d[0] * w / 2, y + d[1] * w / 2, z0),
-               (x + d[0] * w / 2, y + d[1] * w / 2, z1), (x - d[0] * w / 2, y - d[1] * w / 2, z1)]
-        picture(g, pts, [(0, 0), (1, 0), (1, 1), (0, 1)], "palm", shade=shade, two=True)
+    n = 8
+    for k in range(n):
+        hi = k % 3 == 0
+        Fk = F.sub(0, 0, a0 + 2 * math.pi * k / n)
+        prof = [(0.05, 0.0), (1.05, 1.15), (2.15, 1.25), (2.95, 0.55)] if hi else [(0.05, -0.05), (1.25, 0.55), (2.45, 0.25), (3.15, -0.95)]
+        w = 0.62
+        for i in range(3):
+            (o0, z0), (o1, z1) = prof[i], prof[i + 1]
+            for sd in (1, -1):         # upper and lower side, a little apart
+                e = 0.004 * sd
+                pts = [Fk.p(o0, -w, h + z0 + e), Fk.p(o1, -w, h + z1 + e), Fk.p(o1, w, h + z1 + e), Fk.p(o0, w, h + z0 + e)]
+                picture(g, pts, [(i / 3, 0), ((i + 1) / 3, 0), ((i + 1) / 3, 1), (i / 3, 1)], "frond", Fk.v(-(z1 - z0) * sd, 0, (o1 - o0) * sd),
+                        shade * (1.0 if sd > 0 else 0.72))
 
 
 # ---------------------------------------------------------------- road, wall line, coast frame
@@ -293,7 +317,8 @@ def col_box(F, A0, A1, O0, O1, z0=-0.6, z1=4.0):
 # Stone tones as sRGB ratios on the veined marble picture (vertex colours are linear, hence the power).
 TONES = {"white": (1.0, 1.0, 1.0), "grey": (0.87, 0.885, 0.90), "foot": (0.70, 0.71, 0.715), "warm": (1.0, 0.965, 0.90),
          "pave": (0.80, 0.78, 0.73), "court": (0.70, 0.52, 0.45), "red": (0.66, 0.26, 0.20), "lead": (0.56, 0.60, 0.65),
-         "deep": (0.52, 0.53, 0.55)}
+         "deep": (0.52, 0.53, 0.55),
+         "kule": (0.90, 0.86, 0.78), "kulec": (0.985, 0.955, 0.89), "kuled": (0.76, 0.725, 0.66)}     # clock tower: wall, carving, shade
 LIN = {k: tuple(c ** 2.2 for c in v) for k, v in TONES.items()}
 # strips that repeat along a length: (motifs in the picture, metres per motif)
 MOTIF = {"entab": (6, 0.86), "modil": (15, 0.44), "lattice": (8, 0.68), "cresting": (10, 0.46), "balusters": (9, 0.36),
@@ -302,7 +327,7 @@ MOTIF = {"entab": (6, 0.86), "modil": (15, 0.44), "lattice": (8, 0.68), "crestin
 
 def picture(g, pts, uv, key, nrm=None, shade=1.0, smooth=False, two=False, tone="white"):
     """Polygon carrying an atlas picture; uv in 0..1 from its bottom left; shade: number or fn(world point)."""
-    x, y, w, h = RECTS[key]
+    slot, x, y, w, h = RECTS[key]
     pts, uv = [tuple(p) for p in pts], list(uv)
     if nrm is not None and kit_lib.dot(kit_lib.newell(pts), nrm) < 0:
         pts, uv = pts[::-1], uv[::-1]
@@ -315,7 +340,7 @@ def picture(g, pts, uv, key, nrm=None, shade=1.0, smooth=False, two=False, tone=
             out.append((c[0] * t[0], c[1] * t[1], c[2] * t[2], 1.0))
         return out
 
-    uvs = [lm_lib.lm_uv(SLOT, x + u * w, y + (1.0 - v) * h) for u, v in uv]
+    uvs = [lm_lib.lm_uv(slot, x + u * w, y + (1.0 - v) * h) for u, v in uv]
     g._push(pts, uvs, cols(pts), lm_lib.SLOT_M_LM, smooth)
     if two:
         v = [Vector(p) for p in pts]
@@ -339,7 +364,7 @@ class MG(G):
             e1 = Vector((-n.y, n.x, 0)).normalized()
             e2 = Vector((0, 0, 1))
         us, vs = [p.dot(e1) for p in q], [p.dot(e2) for p in q]
-        x, y, w, h = RECTS["marble"]
+        w, h = RECTS["marble"][3:]
         out = []
         for c, size in ((us, w), (vs, h)):
             lo, d = min(c), max(c) - min(c)
@@ -383,7 +408,7 @@ def ribO(g, F, A0, A1, z0, z1, O, key, facing=1, two=False, shade=1.0, tone="whi
     ribbon(g, F.p(A0, O, z0), F.p(A1, O, z0), F.p(A1, O, z1), F.p(A0, O, z1), key, F.v(0, facing), shade, two, tone)
 
 
-def sweep(g, F, path, prof, closed=True, shade=1.0):
+def sweep(g, F, path, prof, closed=True, shade=1.0, tone="white"):
     """Moulding along a path [(A, O)] whose outside is on the left of travel; prof = [(d0, z0, d1, z1, picture or
     'm:tone')], d outwards. Corners are mitred."""
     n = len(path)
@@ -407,7 +432,7 @@ def sweep(g, F, path, prof, closed=True, shade=1.0):
             if kind.startswith("m:") or kind not in MOTIF:
                 g.face(pts, kind, nr, None, shade)
             else:
-                ribbon(g, *pts, kind, nr, shade)
+                ribbon(g, *pts, kind, nr, shade, tone=tone)
 
 
 def cap_poly(g, F, path, z, sw, up=True, shade=1.0):
@@ -419,23 +444,59 @@ def rect_path(A0, A1, O0, O1):
     return [(A0, O1), (A1, O1), (A1, O0), (A0, O0)]
 
 
+def rounded_path(h, r, seg=3):
+    """Square +-h with corners of radius r, outside on the left of travel."""
+    out = []
+    for k, (cx, cy) in enumerate(((h - r, h - r), (h - r, r - h), (r - h, r - h), (r - h, h - r))):
+        a0 = math.pi / 2 - k * math.pi / 2
+        out += [(cx + r * math.cos(a0 - math.pi / 2 * i / seg), cy + r * math.sin(a0 - math.pi / 2 * i / seg)) for i in range(seg + 1)]
+    return out
+
+
 def vase(g, F, A, O, z, s=1.0, seg=6, cone=True, sw="m:white"):
-    """Marble vase with a pine cone (the palace's finial)."""
+    """Marble vase with a pine cone (the palace's finial); seg 5 = the far or rear ones, two crossed cut-outs."""
+    if seg == 5:
+        return urn_cards(g, F, A, O, z, 1.5 * s)
     prof = [(0.29, 0.0), (0.12, 0.17), (0.41, 0.48), (0.46, 0.62), (0.17, 0.72)]
     prof += [(0.25, 0.90), (0.20, 1.10), (0.0, 1.48)] if cone else [(0.0, 0.80)]
     lathe(g, F, A, O, [(r * s, z + h * s) for r, h in prof], seg, sw, True)
 
 
+def scalloped(g, cx, cy, prof, n, sw, dip=0.9, shade=1.0):
+    """Lobed bowl: a lathe (plan centre, absolute z) whose rings step in at every other corner."""
+    P = lambda r, z, i: (cx + r * (dip if i % 2 else 1.0) * math.cos(math.pi * i / n), cy + r * (dip if i % 2 else 1.0) * math.sin(math.pi * i / n), z)
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        for i in range(2 * n):
+            a = math.pi * (i + 0.5) / n
+            g.face([P(r0, z0, i), P(r0, z0, i + 1), P(r1, z1, i + 1), P(r1, z1, i)], sw, ((z1 - z0) * math.cos(a), (z1 - z0) * math.sin(a), r0 - r1),
+                   None, shade * (1.0 if i % 2 else 0.90), True)
+
+
+def grand_vase(g, F, A, O, z, s=1.0, handles=True):
+    """The Hazine Kapısı's finial (refs/hazine_kapisi/01): lobed bowl with scroll handles, a second small bowl, a pine cone."""
+    x, y, zb = F.p(A, O, z)
+    lathe(g, F, A, O, [(0.33 * s, z), (0.31 * s, z + 0.10 * s), (0.15 * s, z + 0.24 * s), (0.17 * s, z + 0.32 * s)], 8, "m:white", True)
+    scalloped(g, x, y, [(r_ * s, zb + h * s) for r_, h in ((0.17, 0.32), (0.44, 0.54), (0.58, 0.80), (0.52, 0.98), (0.30, 1.04))], 6, "m:white", 0.87)
+    lathe(g, F, A, O, [(0.32 * s, z + 1.02 * s), (0.17 * s, z + 1.14 * s), (0.15 * s, z + 1.42 * s)], 6, "m:white", True, 0.95)
+    scalloped(g, x, y, [(r_ * s, zb + h * s) for r_, h in ((0.15, 1.40), (0.36, 1.54), (0.34, 1.70), (0.12, 1.80))], 5, "m:white", 0.86)
+    lathe(g, F, A, O, [(0.11 * s, z + 1.78 * s), (0.20 * s, z + 1.92 * s), (0.18 * s, z + 2.12 * s), (0.0, z + 2.38 * s)], 7, "m:grey", True, 0.95)
+    if handles:
+        for d in (-1, 1):
+            q = [(0.50, 0.92), (0.82, 1.06), (0.80, 1.34), (0.58, 1.26)]
+            for (a0, z0), (a1, z1) in zip(q, q[1:]):
+                g.beam(F.p(A + d * a0 * s, O, z + z0 * s), F.p(A + d * a1 * s, O, z + z1 * s), 0.09 * s, 0.09 * s, "white")
+
+
 def urn_cards(g, F, A, O, z, h, rot=0.0):
     """Two crossed cut-out urns: the small finials on the long walls."""
-    w = h * RECTS["urn"][2] / RECTS["urn"][3]
+    w = h * aspect("urn")
     for k in range(2):
         Fk = F.sub(A, O, rot + math.pi / 4 + k * math.pi / 2)
         pic(g, Fk, -w / 2, w / 2, z, z + h, 0.0, "urn", 1, two=True)
 
 
 def crossed(g, F, A, O, z, w, key, n=2, rot=0.0):
-    h = w * RECTS[key][3] / RECTS[key][2]
+    h = w / aspect(key)
     for k in range(n):
         pic(g, F.sub(A, O, rot + k * math.pi / n), -w / 2, w / 2, z, z + h, 0.0, key, 1, two=True)
     return h
@@ -466,7 +527,7 @@ def hood(g, F, c, half, z, rise, O, th=0.28, depth=0.55, seg=6, inner="tymp", ba
     if inner:
         zt = z + rise - th
         uvf = lambda a, zz: (0.5 - (a - c) / (2 * (half - th)), (zz - z) / max(1e-6, zt - z))
-        pic_poly(g, F, [(inn[0][0], z), (inn[-1][0], z)] + inn[::-1], O + 0.03, inner, uvf, 1, 0.92)
+        pic_poly(g, F, [(inn[0][0], z), (inn[-1][0], z)] + inn[::-1], O + 0.03, inner, uvf, 1, 0.92, tone)
 
 
 # ---------------------------------------------------------------- street wall bays
@@ -474,28 +535,27 @@ WALL_H = dict(plinth=0.75, body=5.0, cornice=5.5, rail0=5.72, rail1=6.5, top=6.6
 WING_H = dict(plinth=1.0, body=7.0, cornice=7.6, rail0=7.85, rail1=8.85, top=9.05, lace=9.6, ped=9.4)
 
 
-def wall_bay(g, F, L, H, back=True):
+def wall_bay(g, F, L, H, back=True, medal=True):
     """One bay of the palace's street wall on frame F: A 0..L along the wall, road face at O = 0, body behind."""
-    e = 0.02
-    box(g, F, -e, L + e, -0.95, 0.16, -0.3, H["plinth"], "m:foot", 1.0, skip=("bot", "-A", "+A"))
+    box(g, F, 0.0, L, -0.95, 0.16, -0.3, H["plinth"], "m:foot", 1.0, skip=("bot", "-A", "+A"))
     hgt = H["body"] - H["plinth"]
     w_full = hgt * 5.6 / 4.25
     cu = min(1.0, L / w_full) / 2
-    crop = (0.5 - cu, 0.0, 0.5 + cu, 1.0) if L > 0.62 * hgt else (0.0, 0.0, min(0.2, L / w_full), 1.0)
-    pic(g, F, -e, L + e, H["plinth"], H["body"], 0.0, "bay", 1, crop)
+    crop = (0.5 - cu, 0.0, 0.5 + cu, 1.0) if medal and L > 0.5 * hgt else (0.0, 0.0, min(0.35, L / w_full), 1.0)
+    pic(g, F, 0.0, L, H["plinth"], H["body"], 0.0, "bay", 1, crop)
     if back:
-        pic(g, F, -e, L + e, H["plinth"], H["body"], -0.8, "bay", -1, (0.0, 0.0, 0.2, 1.0), shade=0.92)
+        pic(g, F, 0.0, L, H["plinth"], H["body"], -0.8, "bay", -1, (0.0, 0.0, 0.2, 1.0), shade=0.92)
     zc = H["cornice"]
     zm = H["body"] + (zc - H["body"]) * 0.45
-    ribO2(g, F, -e, L + e, 0.02, H["body"], 0.30, zm, "modil")
-    box(g, F, -e, L + e, -1.05, 0.32, zm, zc, "m:white", 1.0, skip=("bot", "-A", "+A"))
+    ribO2(g, F, 0.0, L, 0.02, H["body"], 0.32, zm, "modil")
+    box(g, F, 0.0, L, -1.05, 0.32, zm, zc, "m:white", 1.0, skip=("bot", "-A", "+A"))
     # balustrade: base rail, pierced marble, top rail, lace cresting
-    box(g, F, -e, L + e, -0.62, -0.10, zc, H["rail0"], "m:white", 1.0, skip=("bot", "-A", "+A"))
+    box(g, F, 0.0, L, -0.62, -0.10, zc, H["rail0"], "m:white", 1.0, skip=("bot", "-A", "+A"))
     if L > 0.9:
         a0, a1 = 0.34, L - 0.34
         ribO(g, F, a0, a1, H["rail0"], H["rail1"], -0.36, "lattice", 1, two=True)
         ribO(g, F, a0, a1, H["top"], H["lace"], -0.36, "cresting", 1, two=True)
-    box(g, F, -e, L + e, -0.60, -0.12, H["rail1"], H["top"], "m:white", 1.0, skip=("-A", "+A"))
+    box(g, F, 0.0, L, -0.60, -0.12, H["rail1"], H["top"], "m:white", 1.0, skip=("-A", "+A"))
 
 
 def ribO2(g, F, A0, A1, O0, z0, O1, z1, key, shade=1.0):
@@ -521,7 +581,7 @@ def wall_pier(g, F, A, H, urn_on=True):
         shaft3(g, F, a, zp + 0.42 * k, zb - 0.5 * k, 0.17 * k)
         pic(g, F, a - 0.25 * k, a + 0.25 * k, zb - 0.52 * k, zb, 0.21 * k, "capital", 1)
     box(g, F, A - hw - 0.02, A + hw + 0.02, 0.0, 0.40, zb, zb + (zc - zb) * 0.45, "m:white", 0.98, skip=("top", "-O"))
-    box(g, F, A - hw - 0.12, A + hw + 0.12, 0.0, 0.50, zb + (zc - zb) * 0.45, zc, "m:white", 1.0, skip=("-O",))
+    box(g, F, A - hw - 0.12, A + hw + 0.12, 0.0, 0.50, zb + (zc - zb) * 0.45 - 0.02, zc + 0.025, "m:white", 1.0, skip=("-O",))
     box(g, F, A - 0.36, A + 0.36, -0.74, 0.02, zc, H["ped"], "m:white", 1.0, skip=("bot",))
     if urn_on:
         urn_cards(g, F, A, -0.36, H["ped"], 1.15 * max(1.0, k * 0.9))
@@ -529,9 +589,9 @@ def wall_pier(g, F, A, H, urn_on=True):
         pic(g, F, A - 0.36, A + 0.36, H["ped"], H["ped"] + 0.42, 0.0, "tymp", 1, two=True)
 
 
-def run_wall(g, pts, H=WALL_H, urn_every=2, start_pier=True, end_pier=True, sag=0.06, lmax=5.6, back=True):
+def run_wall(g, pts, H=WALL_H, urn_every=2, start_pier=True, end_pier=True, sag=0.06, lmax=5.6, back=True, medal_every=2, before=None, after=None):
     """Wall along a polyline of road-face points (2D Vectors, the wall's body on the right of travel). Bays break
-    where the line bends or every <= lmax metres."""
+    where the line bends or every <= lmax metres. before, after = neighbouring points of a wall that joins on at an end."""
     br = [0]
     i = 0
     while i < len(pts) - 1:
@@ -550,12 +610,23 @@ def run_wall(g, pts, H=WALL_H, urn_every=2, start_pier=True, end_pier=True, sag=
         br.append(best)
         i = best
     chords = [(pts[a], pts[b]) for a, b in zip(br, br[1:]) if (pts[b] - pts[a]).length > 0.2]
+    run = [(before, chords[0][0]) if before is not None else None, *chords, (chords[-1][1], after) if after is not None else None]
+
+    def mitre(k):
+        """Shift per metre of O at the joint before chord k, seen along chord k - 1 and along chord k."""
+        if run[k] is None or run[k + 1] is None:
+            return 0.0, 0.0
+        t0, t1 = ((q - p_).normalized() for p_, q in run[k:k + 2])
+        n0, n1 = Vector((-t0.y, t0.x)), Vector((-t1.y, t1.x))
+        m = (n0 + n1) / (1 + n0.dot(n1))
+        return m.dot(t0), m.dot(t1)
+
     for k, (a, b) in enumerate(chords):
-        F = left_frame(a, b)
+        F = Bay(a, b, mitre(k)[1], mitre(k + 1)[0])
         L = (b - a).length
-        wall_bay(g, F, L, H, back)
+        wall_bay(g, F, L, H, back, k % medal_every == 0)
         if k > 0 or start_pier:
-            wall_pier(g, F, 0.0, H, urn_on=(k % urn_every == 0))
+            wall_pier(g, left_frame(a, b), 0.0, H, urn_on=(k % urn_every == 0))
         col_box(F, -0.05, L + 0.05, -0.85, 0.15, -0.6, 4.2)
     if chords and end_pier:
         a, b = chords[-1]
@@ -570,14 +641,14 @@ def left_frame(a, b):
 
 def end_cap(g, F, A, H=WALL_H):
     """Free-standing pier closing a wall end."""
-    box(g, F, A - 0.62, A + 0.62, -1.05, 0.36, -0.3, H["plinth"], "m:foot", 1.0, skip=("bot",))
+    box(g, F, A - 0.62, A + 0.62, -1.05, 0.36, -0.3, H["plinth"] + 0.025, "m:foot", 1.0, skip=("bot",))
     box(g, F, A - 0.52, A + 0.52, -0.95, 0.26, H["plinth"], H["body"], "m:white", 1.0, skip=("bot", "top"))
     for Ff in (F.sub(A, 0.27), F.sub(A, -0.96, math.pi)):
         pic(g, Ff, -0.36, 0.36, H["plinth"] + 0.2, H["body"] - 0.2, 0.012, "relief", 1)
     sweep(g, F, rect_path(A - 0.52, A + 0.52, -0.95, 0.26),
-          [(0.02, H["body"], 0.24, H["body"] + 0.2, "modil"), (0.26, H["body"] + 0.2, 0.26, H["cornice"], "m:white")])
-    cap_poly(g, F, rect_path(A - 0.78, A + 0.78, -1.21, 0.52), H["cornice"], "m:white")
-    box(g, F, A - 0.42, A + 0.42, -0.77, 0.07, H["cornice"], H["ped"], "m:white", 1.0, skip=("bot",))
+          [(0.02, H["body"], 0.26, H["body"] + 0.2, "modil"), (0.26, H["body"] + 0.2, 0.26, H["cornice"] + 0.03, "m:white")])
+    cap_poly(g, F, rect_path(A - 0.78, A + 0.78, -1.21, 0.52), H["cornice"] + 0.03, "m:white")
+    box(g, F, A - 0.42, A + 0.42, -0.77, 0.07, H["cornice"], H["ped"] + 0.03, "m:white", 1.0, skip=("bot",))
     vase(g, F, A, -0.35, H["ped"], 1.15, 8)
 
 
@@ -607,7 +678,7 @@ def column(g, F, A, O, r, z0, z1, seg=10, cap=0.95, front_only=False):
     fr = faces4(F, A, O, q)
     for Fx in fr[:1] + (fr[1:2] + fr[3:] if front_only else fr[1:]):
         pic(g, Fx, -q * 1.08, q * 1.08, zt - 0.03, z1 - 0.06, 0.0, "capital", 1)
-    box(g, F, A - r * 1.42, A + r * 1.42, O - r * 1.42, O + r * 1.42, z1 - 0.12, z1, "m:white", 1.0)
+    box(g, F, A - r * 1.28, A + r * 1.28, O - r * 1.28, O + r * 1.28, z1 - 0.12, z1, "m:white", 1.0, skip=())
 
 
 GATES = {
@@ -656,7 +727,7 @@ def gate_face(g, F, spec, kind, side):
             pic(g, F, b0, b1, ped + 0.1, sp - 0.5, 0.05, "relief", 1)
             box(g, F, b0, b1, 0.0, 0.05, ped + 0.1, sp - 0.5, "m:white", 1.0, skip=("bot", "-O", "+O"))
         box(g, F, a0 - 0.02, a1 + 0.02, 0.0, 0.24, sp - 0.42, sp, "m:white", 1.0, skip=("-O",))
-        box(g, F, a0 - 0.02, a1 + 0.02, 0.0, 0.20, -0.3, ped, "m:foot", 1.0, skip=("bot", "-O"))
+        box(g, F, a0 - 0.02, a1 + 0.02, 0.0, 0.20, -0.3, ped - 0.03, "m:foot", 1.0, skip=("bot", "-O"))
     # archivolt in relief: carved face, outer edge, keystone
     d = 0.17
     a_in, a_out = arch_pts(0.0, R, sp, seg), arch_pts(0.0, R + 0.52, sp, seg)
@@ -729,15 +800,25 @@ def gate_face(g, F, spec, kind, side):
                 picture(g, [F.p(ap[i][0], 0.09, ap[i][1]), F.p(ap[i + 1][0], 0.09, ap[i + 1][1]), F.p(o2[i + 1][0], 0.09, o2[i + 1][1]),
                             F.p(o2[i][0], 0.09, o2[i][1])], [(u0, 0), (u1, 0), (u1, 1), (u0, 1)], "archi", F.v(0, 1), 1.0)
     # columns on their pedestals
-    for A, r in spec["cols"]:
+    Oc = 0.70
+    peds = []
+    for A, r in sorted(spec["cols"]):
+        if peds and A - r - 0.26 < peds[-1][1]:
+            peds[-1] = (peds[-1][0], A + r + 0.26, max(peds[-1][2], r + 0.26))
+        else:
+            peds.append((A - r - 0.26, A + r + 0.26, r + 0.26))
+    for A0_, A1_, q in peds:
         for s in (-1, 1):
-            a, Oc = s * A, 0.70
-            q = r + 0.26
-            box(g, F, a - q, a + q, 0.0, Oc + q, -0.3, 0.32, "m:foot", 1.0, skip=("bot", "-O"))
-            box(g, F, a - q + 0.08, a + q - 0.08, 0.0, Oc + q - 0.08, 0.32, ped - 0.2, "m:grey", 1.0, skip=("bot", "-O", "top"))
+            b0, b1 = sorted((s * A0_, s * A1_))
+            box(g, F, b0, b1, 0.0, Oc + q, -0.3, 0.32, "m:foot", 1.0, skip=("bot", "-O"))
+            box(g, F, b0 + 0.08, b1 - 0.08, 0.0, Oc + q - 0.08, 0.32, ped - 0.2, "m:grey", 1.0, skip=("bot", "-O", "top"))
+            box(g, F, b0, b1, 0.0, Oc + q, ped - 0.2, ped, "m:white", 1.0, skip=("-O",))
+    for A, r in spec["cols"]:
+        q = next(q_ for a0_, a1_, q_ in peds if a0_ < A < a1_)
+        for s in (-1, 1):
+            a = s * A
             pic(g, F, a - 0.3, a + 0.3, 0.5, 1.1, Oc + q - 0.068, "rosette", 1)
-            box(g, F, a - q, a + q, 0.0, Oc + q, ped - 0.2, ped, "m:white", 1.0, skip=("-O",))
-            column(g, F, a, Oc, r, ped, cap, 10, front_only=side != "front")
+            column(g, F, a, Oc, r, ped, cap, 10 if side == "front" else 6, front_only=side != "front")
             box(g, F, a - r * 0.95, a + r * 0.95, 0.0, 0.12, ped, cap, "m:grey", 0.85, skip=("bot", "top", "-O"))
 
 
@@ -797,7 +878,7 @@ def gate_block(g, F, kind):
     # entablature with ressauts, modillion cornice, sloping top
     path = gate_path(spec)
     z1, z2 = cap + ENT, cap + ENT + CORN
-    sweep(g, F, path, [(0.0, cap, 0.0, z1, "entab"), (0.0, z1, 0.40, z1 + 0.30, "modil"), (0.44, z1 + 0.30, 0.50, z2 - 0.08, "m:white"),
+    sweep(g, F, path, [(0.0, cap, 0.0, z1, "entab"), (0.0, z1, 0.44, z1 + 0.30, "modil"), (0.44, z1 + 0.30, 0.50, z2 - 0.08, "m:white"),
                        (0.50, z2 - 0.08, 0.10, z2, "m:grey")])
     cap_poly(g, F, path, cap, "m:grey", False, 0.55)
     grow = [(a + math.copysign(0.10, a), o + (0.10 if o > -D / 2 else -0.10)) for a, o in path]
@@ -833,11 +914,12 @@ def aedicule(g, F, A, O, z, w, h, s=0.8, seg=8):
     vase(g, F, A, O, z + h * 1.0, s, seg)
 
 
-def tugra_block(g, F, Fb, D, half, z, zc_oval, wo, top, back="clock"):
-    """The crest's body: carved block with the gilt tuğra to the street and a clock to the garden."""
+def tugra_block(g, F, Fb, D, half, z, zc_oval, wo, top):
+    """The crest's body: carved block with the gilt tuğra to the street. No photo shows what the garden side's oval says, so
+    that one holds a laurel spray."""
     f = 0.45
     box(g, F, -half, half, -D - f, f, z, top, "m:white", 1.0, skip=("bot",))
-    ho = wo * RECTS["tugra"][3] / RECTS["tugra"][2]
+    ho = wo / aspect("tugra")
     for Fx in (F, Fb):
         ring_o = f + 0.10
         # oval marble frame standing off the block, leaf spray and garland round it
@@ -847,14 +929,11 @@ def tugra_block(g, F, Fb, D, half, z, zc_oval, wo, top, back="clock"):
             tm = (t0 + t1) / 2
             E = lambda k, t: (math.cos(t) * (wo / 2 + k), zc_oval + math.sin(t) * (ho / 2 + k))
             polyO(g, Fx, [E(-0.04, t0), E(-0.04, t1), E(0.26, t1), E(0.26, t0)], ring_o, "m:white", 1, 1.0)
-            a, b = E(0.26, t0), E(0.26, t1)
-            g.face([Fx.p(a[0], f, a[1]), Fx.p(b[0], f, b[1]), Fx.p(b[0], ring_o, b[1]), Fx.p(a[0], ring_o, a[1])], "m:white",
-                   Fx.v(math.cos(tm), 0, math.sin(tm)), None, 0.9)
-    pic(g, F, -wo / 2, wo / 2, zc_oval - ho / 2, zc_oval + ho / 2, f + 0.13, "tugra", 1)
-    if back == "clock":
-        pic(g, Fb, -ho / 2, ho / 2, zc_oval - ho / 2, zc_oval + ho / 2, f + 0.13, "clock", 1)
-    else:
-        pic(g, Fb, -wo / 2, wo / 2, zc_oval - ho / 2, zc_oval + ho / 2, f + 0.13, "tugra", 1)
+            a, b, c, d = E(0.26, t0), E(0.26, t1), E(0.44, t1), E(0.44, t0)          # bevelled: an upright edge showed as a dark line
+            g.face([Fx.p(d[0], f, d[1]), Fx.p(c[0], f, c[1]), Fx.p(b[0], ring_o, b[1]), Fx.p(a[0], ring_o, a[1])], "m:white",
+                   Fx.v(math.cos(tm), 1.8, math.sin(tm)), None, 0.97)
+    for Fx, name in ((F, "tugra"), (Fb, "spray")):
+        pic(g, Fx, -wo / 2, wo / 2, zc_oval - ho / 2, zc_oval + ho / 2, f + 0.13, name, 1)
     for Fx in (F, Fb):
         gw = wo * 1.15
         pic(g, Fx, -gw / 2, gw / 2, zc_oval - ho / 2 - 0.62, zc_oval - ho / 2 + 0.05, f + 0.16, "garland", 1)
@@ -885,7 +964,7 @@ def attic_saltanat(g, F, Fb, spec, z):
             box(g, Fx, s * 2.36 - 0.30, s * 2.36 + 0.30, 0.45, 0.62, z + 0.75, top, "m:white", 1.0, skip=("bot", "top", "-O"))
             pic(g, Fx, s * 2.36 - 0.24, s * 2.36 + 0.24, z + 0.85, top - 0.1, 0.635, "relief", 1)
     tugra_block(g, F, Fb, D, half, z + 0.75, z + 2.35, 2.45, top)
-    sweep(g, F, rect_path(-half, half, -D - 0.45, 0.45), [(0.0, top, 0.24, top + 0.18, "modil"), (0.28, top + 0.18, 0.28, top + 0.36, "m:white")])
+    sweep(g, F, rect_path(-half, half, -D - 0.45, 0.45), [(0.0, top, 0.28, top + 0.18, "modil"), (0.28, top + 0.18, 0.28, top + 0.36, "m:white")])
     cap_poly(g, F, rect_path(-half - 0.28, half + 0.28, -D - 0.73, 0.73), top + 0.36, "m:grey")
     zt = top + 0.36
     for s in (-1, 1):
@@ -897,7 +976,7 @@ def attic_saltanat(g, F, Fb, spec, z):
 
 def crest_heap(g, F, D, z, w):
     """The carved heap over a tuğra: two faces of the crest picture, their thickness, a cross card for the side view."""
-    h = w * RECTS["crest"][3] / RECTS["crest"][2]
+    h = w / aspect("crest")
     for O, fac in ((-0.05, 1), (-D + 0.05, -1)):
         pic(g, F, -w / 2, w / 2, z, z + h, O, "crest", fac, two=True)
     box(g, F, -w * 0.30, w * 0.30, -D + 0.12, -0.12, z, z + h * 0.42, "m:grey", 0.9, skip=("bot",))
@@ -929,15 +1008,15 @@ def attic_hazine(g, F, Fb, spec, z):
         for Fx, a in ((F, c), (Fb, -c)):
             hood(g, Fx, a, w / 2 + 0.05, z1 + h - 0.55, 1.25, 1.0, 0.22, 0.24, 6, inner=None)
             pic_poly(g, Fx, [(a - w / 2 + 0.2, z1 + h), (a + w / 2 - 0.2, z1 + h), (a, z1 + h + 0.55)], 1.02, "marble", lambda p, q: (0.5, 0.5), 1)
-        vase(g, F, c, 0.25, z1 + h + 0.35, 1.45, 8)
+        grand_vase(g, F, c, 0.25, z1 + h + 0.45, 0.78, False)
         for t in (-1, 1):
             vase(g, F, c + t * 0.95, 0.72, z1 + h, 0.78, 6)
         vase(g, F, c, -D - 0.25, z1 + h + 0.35, 1.2, 5)
     half = 2.95
     box(g, F, -half - 0.1, half + 0.1, -D - 0.55, 0.55, z - 0.10, z + 0.42, "m:grey", 0.95, skip=("bot",))
     box(g, F, -half, half, -D - 0.45, 0.45, z + 0.42, z + 1.95, "m:white", 1.0, skip=("bot",))
-    for Fx in (F, Fb):
-        pic(g, Fx, -2.45, 2.45, z + 0.78, z + 1.55, 0.47, "inscription", 1)
+    for Fx, name in ((F, "inscription"), (Fb, "gpanel")):
+        pic(g, Fx, -2.45, 2.45, z + 0.78, z + 1.55, 0.47, name, 1)
     zi = z + 1.95
     sweep(g, F, rect_path(-half, half, -D - 0.45, 0.45), [(0.0, zi, 0.16, zi + 0.10, "m:white"), (0.16, zi + 0.10, 0.16, zi + 0.24, "m:white")])
     cap_poly(g, F, rect_path(-half - 0.16, half + 0.16, -D - 0.61, 0.61), zi + 0.24, "m:grey")
@@ -950,70 +1029,81 @@ def attic_hazine(g, F, Fb, spec, z):
             box(g, F, s * 2.5 - q, s * 2.5 + q, O - q, O + q, z2, top - 0.1, "m:white", 1.0, skip=("bot",))
             for Fx in faces4(F, s * 2.5, O, q)[:3 if O > 0 else 4]:
                 pic(g, Fx, -q + 0.04, q - 0.04, z2 + 0.1, top - 0.3, 0.012, "relief", 1)
-            box(g, F, s * 2.5 - q - 0.12, s * 2.5 + q + 0.12, O - q - 0.12, O + q + 0.12, top - 0.1, top + 0.16, "m:white", 1.0)
+            box(g, F, s * 2.5 - q - 0.12, s * 2.5 + q + 0.12, O - q - 0.12, O + q + 0.12, top - 0.1, top + 0.16, "m:white", 1.0, skip=())
             vase(g, F, s * 2.5, O, top + 0.16, 1.05, 8 if O > 0 else 5)
-    # broken pediment: two rising quarter scrolls either side of the crowning vase
+    # segmental pediment filled with stone, its moulding broken in the middle and rolled into two scrolls; between them
+    # the pedestal of the great vase (refs/hazine_kapisi/01, 02)
+    n, hw, rise = 10, 2.12, 1.50
+    rad = (hw * hw + rise * rise) / (2 * rise)
+    am = math.asin(hw / rad)
+    arc = lambda rr, i: (rr * math.sin(-am + 2 * am * i / n), top + rise - rad + rr * math.cos(-am + 2 * am * i / n))
+    for i in range(n):
+        a, b, c_, e = arc(rad - 0.36, i), arc(rad - 0.36, i + 1), arc(rad, i + 1), arc(rad, i)
+        m = -am + 2 * am * (i + 0.5) / n
+        g.face([F.p(e[0], -D - 0.52, e[1]), F.p(c_[0], -D - 0.52, c_[1]), F.p(c_[0], 0.52, c_[1]), F.p(e[0], 0.52, e[1])], "m:white",
+               F.v(math.sin(m), 0, math.cos(m)), None, 1.0)
+        for Fx in (F, Fb):
+            polyO(g, Fx, [a, b, c_, e], 0.52, "m:white", 1, 1.0)
+            g.face([Fx.p(a[0], 0.34, a[1]), Fx.p(b[0], 0.34, b[1]), Fx.p(b[0], 0.52, b[1]), Fx.p(a[0], 0.52, a[1])], "m:grey",
+                   Fx.v(-math.sin(m), 0, -math.cos(m)), None, 0.65)
+    field = [arc(rad - 0.30, i) for i in range(n + 1)]
     for Fx in (F, Fb):
+        polyO(g, Fx, [(field[0][0], top - 0.02), (field[-1][0], top - 0.02)] + field[::-1], 0.35, "m:grey", 1, 0.92)
         for s in (-1, 1):
-            n = 7
-            ro, ri = 1.75, 1.35
-            cx = s * 0.42
-            arc = lambda r, i: (cx + s * r * math.cos(math.pi / 2 * i / n), top + r * 0.98 * math.sin(math.pi / 2 * i / n))
-            for i in range(n):
-                a, b, c_, e = arc(ri, i), arc(ri, i + 1), arc(ro, i + 1), arc(ro, i)
-                polyO(g, Fx, [a, b, c_, e], 0.52, "m:white", 1, 1.0)
-                t = math.pi / 2 * (i + 0.5) / n
-                nn = (s * math.cos(t), math.sin(t))
-                g.face([Fx.p(e[0], -0.6, e[1]), Fx.p(c_[0], -0.6, c_[1]), Fx.p(c_[0], 0.52, c_[1]), Fx.p(e[0], 0.52, e[1])], "m:white",
-                       Fx.v(nn[0], 0, nn[1]), None, 1.0)
-                g.face([Fx.p(a[0], -0.2, a[1]), Fx.p(b[0], -0.2, b[1]), Fx.p(b[0], 0.52, b[1]), Fx.p(a[0], 0.52, a[1])], "m:grey",
-                       Fx.v(-nn[0], 0, -nn[1]), None, 0.6)
-            Fr = Fx.sub(cx, 0.0)
-            pic(g, Fr, -0.46, 0.46, top + 1.1, top + 2.02, 0.55, "rosette", 1, two=True)
-        fill = [(-1.8, top), (1.8, top), (1.45, top + 0.95), (0.42, top + 1.35), (-0.42, top + 1.35), (-1.45, top + 0.95)]
-        polyO(g, Fx, fill, 0.25, "m:grey", 1, 0.85)
-    box(g, F, -0.62, 0.62, -D / 2 - 0.62, -D / 2 + 0.62, top, top + 1.7, "m:white", 1.0, skip=("bot",))
-    box(g, F, -0.62, 0.62, -0.45, 0.60, top, top + 1.55, "m:white", 1.0, skip=("bot",))
-    vase(g, F, 0.0, 0.05, top + 1.55, 2.3, 10)
-    for s in (-1, 1):
-        crossed(g, F, s * 1.25, 0.0, top + 1.15, 1.1, "garland", 1)
-    vase(g, F, 0.0, -D - 0.05, top + 1.4, 1.6, 6)
+            c, zc = s * 0.86, top + rise - 0.18
+            q = [(c + 0.40 * math.cos(2 * math.pi * i / 10), zc + 0.40 * math.sin(2 * math.pi * i / 10)) for i in range(11)]
+            for (a0, z0), (a1, z1) in zip(q, q[1:]):
+                g.face([Fx.p(a0, 0.1, z0), Fx.p(a1, 0.1, z1), Fx.p(a1, 0.66, z1), Fx.p(a0, 0.66, z0)], "m:white",
+                       Fx.v((a0 + a1) / 2 - c, 0, (z0 + z1) / 2 - zc), None, 0.95, True)
+            pic(g, Fx, c - 0.41, c + 0.41, zc - 0.41, zc + 0.41, 0.665, "rosette", 1)
+            pic(g, Fx, s * 1.45 - 0.42, s * 1.45 + 0.42, top + 0.06, top + 0.48, 0.37, "shell", 1)
+    box(g, F, -0.52, 0.52, -D - 0.60, 0.60, top, top + 1.72, "m:white", 1.0, skip=("bot",))
+    box(g, F, -0.62, 0.62, -D - 0.70, 0.70, top + 1.60, top + 1.78, "m:white", 1.03, skip=())
+    for Fx in (F, Fb):
+        pic(g, Fx, -0.40, 0.40, top + 0.2, top + 1.45, 0.615, "cartouche", 1)
+    grand_vase(g, F, 0.0, 0.0, top + 1.78, 1.12)
+    vase(g, F, 0.0, -D, top + 1.78, 1.5, 6)
 
 
 def booth(g, F, A, O):
-    """Glass sentry booth with a brass frame."""
+    """Glass sentry booth (refs/saltanat_kapisi/02): clear panes in a brass frame, so only their edges and a reflection show."""
     zr = (Z0, Z0 + 2.6)
-    box(g, F, A - 0.6, A + 0.6, O - 0.6, O + 0.6, -0.1, 0.12, "stone_light", 0.9, zr)
-    for a in (A - 0.55, A + 0.55):
-        for o in (O - 0.55, O + 0.55):
-            box(g, F, a - 0.04, a + 0.04, o - 0.04, o + 0.04, 0.12, 2.35, "yellow", 0.7, zr, skip=("bot", "top"))
-    for s in (-1, 1):
-        quadO(g, F, A - 0.52, A + 0.52, 0.2, 2.3, O + s * 0.52, "glass", s, 1.15, zr)
-        g.face([F.p(A + s * 0.52, O - 0.52, 0.2), F.p(A + s * 0.52, O + 0.52, 0.2), F.p(A + s * 0.52, O + 0.52, 2.3),
-                F.p(A + s * 0.52, O - 0.52, 2.3)], "glass", F.v(s, 0), zr, 1.15)
-    box(g, F, A - 0.62, A + 0.62, O - 0.62, O + 0.62, 2.35, 2.5, "yellow", 0.75, zr, skip=())
+    box(g, F, A - 0.62, A + 0.62, O - 0.62, O + 0.62, -0.1, 0.14, "yellow", 0.72, zr)
+    for a in (A - 0.57, A + 0.57):
+        for o in (O - 0.57, O + 0.57):
+            box(g, F, a - 0.035, a + 0.035, o - 0.035, o + 0.035, 0.14, 2.35, "yellow", 0.75, zr, skip=("bot", "top"))
+    for Fx in faces4(F, A, O, 0.57):
+        for a0, a1 in ((-0.535, -0.505), (0.505, 0.535)):
+            quadO(g, Fx, a0, a1, 0.14, 2.35, 0.0, "metal_light", 1, 1.05, zr)
+        polyO(g, Fx, [(-0.34, 1.05), (-0.30, 1.05), (0.02, 2.2), (-0.02, 2.2)], 0.0, "white", 1, 1.1, zr)
+    box(g, F, A - 0.62, A + 0.62, O - 0.62, O + 0.62, 2.35, 2.5, "yellow", 0.78, zr, skip=())
 
 
-def guard(g, F, A, O):
-    """Standing honour guard: olive uniform, white helmet, belt and gloves, facing the road (+O)."""
+def guard(g, F, A, O, zf=0.0):
+    """Honour guard in the booth: black uniform, white helmet, belt, strap and gloves, a rifle at the side, facing the road (+O)."""
     zr = (Z0, Z0 + 1.9)
-    box(g, F, A - 0.36, A + 0.36, O - 0.3, O + 0.3, -0.05, 0.1, "stone_light", 0.9, zr)
+    Fg = Fm(F.p(A, O)[:2], F.t, F.zb + zf)
+    uni = ("black", 1.25)
     for s in (-1, 1):
-        box(g, F, A + s * 0.1 - 0.08, A + s * 0.1 + 0.08, O - 0.08, O + 0.1, 0.1, 0.95, "khaki", 0.45, zr, skip=("bot",))
-        box(g, F, A + s * 0.1 - 0.09, A + s * 0.1 + 0.09, O - 0.09, O + 0.15, 0.1, 0.18, "black", 1.0, zr, skip=("bot",))
-        box(g, F, A + s * 0.27 - 0.06, A + s * 0.27 + 0.06, O - 0.06, O + 0.06, 0.95, 1.5, "khaki", 0.45, zr, skip=("bot",))
-        box(g, F, A + s * 0.27 - 0.06, A + s * 0.27 + 0.06, O - 0.06, O + 0.06, 0.85, 0.95, "white", 1.1, zr, skip=())
-    box(g, F, A - 0.21, A + 0.21, O - 0.12, O + 0.13, 0.95, 1.55, "khaki", 0.5, zr, skip=("bot",))
-    box(g, F, A - 0.22, A + 0.22, O - 0.13, O + 0.14, 1.0, 1.08, "white", 1.15, zr, skip=("bot", "top"))
-    box(g, F, A - 0.08, A + 0.08, O - 0.08, O + 0.08, 1.55, 1.66, "skin_dark", 1.4, zr, skip=("bot",))
-    lathe(g, F, A, O + 0.01, [(0.0, 1.62), (0.1, 1.64), (0.115, 1.74), (0.1, 1.82), (0.0, 1.86)], 6, "white", True, 1.1, zr=zr)
-    box(g, F, A - 0.07, A + 0.07, O + 0.07, O + 0.11, 1.62, 1.72, "skin_dark", 1.4, zr, skip=("bot", "top"))
+        box(g, Fg, s * 0.1 - 0.075, s * 0.1 + 0.075, -0.08, 0.09, 0.0, 0.92, *uni, zr, skip=("bot",))
+        box(g, Fg, s * 0.1 - 0.08, s * 0.1 + 0.08, -0.09, 0.16, 0.0, 0.09, "black", 0.8, zr, skip=("bot",))
+        box(g, Fg, s * 0.27 - 0.06, s * 0.27 + 0.06, -0.06, 0.06, 0.92, 1.48, *uni, zr, skip=("bot",))
+        box(g, Fg, s * 0.27 - 0.06, s * 0.27 + 0.06, -0.06, 0.07, 0.80, 0.93, "white", 1.15, zr, skip=())
+    box(g, Fg, -0.21, 0.21, -0.12, 0.13, 0.92, 1.52, *uni, zr, skip=("bot",))
+    box(g, Fg, -0.22, 0.22, -0.13, 0.145, 0.99, 1.07, "white", 1.15, zr, skip=("bot", "top"))
+    for a0, a1 in ((-0.17, -0.12), (0.12, 0.17)):
+        quadO(g, Fg, a0, a1, 1.07, 1.52, 0.135, "white", 1, 1.1, zr)
+    quadO(g, Fg, -0.035, 0.035, 1.30, 1.52, 0.14, "white", 1, 1.15, zr)
+    box(g, Fg, -0.05, 0.05, -0.05, 0.05, 1.52, 1.60, "pink", 0.95, zr, skip=("bot", "top"))
+    box(g, Fg, -0.085, 0.085, -0.085, 0.095, 1.58, 1.78, "pink", 1.05, zr, skip=("top",))
+    lathe(g, Fg, 0.0, 0.0, [(0.135, 1.72), (0.13, 1.80), (0.09, 1.88), (0.0, 1.91)], 7, "white", True, 1.15, zr=zr)
+    box(g, Fg, 0.30, 0.34, 0.08, 0.14, 0.0, 1.25, "wood_dark", 0.8, zr, skip=("bot",))
 
 
 def lamp(g, F, A, O, double=False):
     """White cast-iron lamp post (single globe at the Saltanat Kapısı, a two-armed one at the Hazine Kapısı)."""
     zr = (Z0, Z0 + 4.6)
-    lathe(g, F, A, O, [(0.26, -0.1), (0.26, 0.25), (0.16, 0.5), (0.12, 1.0), (0.09, 1.2)], 6, "white", True, 1.0, zr=zr)
+    lathe(g, F, A, O, [(0.26, -0.1), (0.24, 0.3), (0.12, 0.9), (0.08, 1.2)], 6, "white", True, 1.0, zr=zr)
     cyl(g, F, A, O, 1.2, 3.6, 0.07, 6, "white", r1=0.06, zr=zr, caps=False)
     if double:
         for s in (-1, 1):
@@ -1024,11 +1114,56 @@ def lamp(g, F, A, O, double=False):
         lathe(g, F, A, O, [(0.15, 4.3), (0.05, 4.5), (0.0, 4.62)], 6, "white", True, 1.0, zr=zr)
 
 
+def flower_band(g, p0, p1, w, z, h, cols, seed=0, step=0.6):
+    """A low ridge of flowers from p0 to p1 (plan): its crest wanders, so a few faces read as a planted border."""
+    rnd = random.Random(seed)
+    a, b = Vector(p0), Vector(p1)
+    n = max(2, round((b - a).length / step))
+    u = (b - a).normalized()
+    v = Vector((-u.y, u.x))
+    crest = [(a + (b - a) * (i / n) + v * w * rnd.uniform(-0.12, 0.12), z + h * rnd.uniform(0.72, 1.12)) for i in range(n + 1)]
+    for i in range(n):
+        col = rnd.choice(cols)
+        q0, q1 = a + (b - a) * (i / n), a + (b - a) * ((i + 1) / n)
+        (c0, z0), (c1, z1) = crest[i], crest[i + 1]
+        for s in (-1, 1):
+            e = v * (s * w / 2)
+            g.face([(q0.x + e.x, q0.y + e.y, z), (q1.x + e.x, q1.y + e.y, z), (c1.x, c1.y, z1), (c0.x, c0.y, z0)], col,
+                   (v.x * s, v.y * s, w / (2 * h)), None, rnd.uniform(0.86, 1.08))
+    for q, (c, zc), d in ((a, crest[0], -u), (b, crest[-1], u)):
+        e = v * (w / 2)
+        g.face([(q.x - e.x, q.y - e.y, z), (q.x + e.x, q.y + e.y, z), (c.x + d.x * 0.01, c.y + d.y * 0.01, zc)], "plant", (d.x, d.y, 0.2), None, 0.9)
+
+
+def parterre(g, col, c, ang, hx, hy, seed=0, z=0.0, cols=(("flower_yel", "flower_yel", "plant"), ("flower_red", "flower_red", "plant_dark"), ("flower_yel", "plant", "flower_pink")), kerb="m:white", hedge=0.0):
+    """Flower bed inside a low stone kerb (photo saat_kulesi/12); hedge > 0 adds a clipped box border of that height."""
+    t = Vector((math.cos(ang), math.sin(ang)))
+    o = Vector(c) - t * hx - Vector((-t.y, t.x)) * hy
+    F = Fm(o, t, z - Z0)
+    L, W, k = 2 * hx, 2 * hy, 0.16
+    for A0, A1, O0, O1 in ((0, L, 0, k), (0, L, W - k, W), (0, k, k, W - k), (L - k, L, k, W - k)):
+        box(g, F, A0, A1, O0, O1, 0.0, 0.26, kerb, 1.0)
+    g.face([F.p(a, q, 0.17) for a, q in ((k, k), (L - k, k), (L - k, W - k), (k, W - k))], "plant_dark", (0, 0, 1), None, 0.95)
+    m = k
+    if hedge:
+        for A0, A1, O0, O1 in ((k + 0.06, L - k - 0.06, k + 0.06, k + 0.46), (k + 0.06, L - k - 0.06, W - k - 0.46, W - k - 0.06),
+                               (k + 0.06, k + 0.46, k + 0.46, W - k - 0.46), (L - k - 0.46, L - k - 0.06, k + 0.46, W - k - 0.46)):
+            box(g, F, A0, A1, O0, O1, 0.15, hedge, "plant", 0.95)
+        m = k + 0.5
+    n = max(1, round((W - 2 * m) / 0.62))
+    for i in range(n):
+        w = (W - 2 * m) / n
+        O = m + w * (i + 0.5)
+        flower_band(g, F.p(m + 0.12, O)[:2], F.p(L - m - 0.12, O)[:2], w * 0.86, z + 0.16, 0.30, cols[(i + seed) % len(cols)], seed * 31 + i)
+    if col is not None:
+        col.box(tuple(c), (t.x, t.y), hx, hy, -0.5, z + 0.26)
+
+
 def bollards(g, F, pts):
     """White marble bollards joined by a sagging dark chain; one low collision strip along them."""
     zr = (Z0, Z0 + 1.0)
     for A, O in pts:
-        lathe(g, F, A, O, [(0.16, -0.05), (0.16, 0.1), (0.12, 0.2), (0.11, 0.62), (0.15, 0.7), (0.12, 0.82), (0.0, 0.95)], 6, "white", True, 1.0, zr=zr)
+        lathe(g, F, A, O, [(0.17, -0.05), (0.11, 0.2), (0.11, 0.62), (0.16, 0.74), (0.0, 0.95)], 6, "white", True, 1.0, zr=zr)
     for (a, o), (b, q) in zip(pts, pts[1:]):
         m = ((a + b) / 2, (o + q) / 2)
         g.beam(F.p(a, o, 0.7), F.p(m[0], m[1], 0.42), 0.035, 0.035, "wire", zr)
@@ -1041,8 +1176,8 @@ def bollards(g, F, pts):
 def aframe(g, F, A, O, key):
     zr = (Z0, Z0 + 1.0)
     for s in (-1, 1):
-        pts = [F.p(A + 0.34, O + s * 0.3, 0.0), F.p(A - 0.34, O + s * 0.3, 0.0),
-               F.p(A - 0.34, O + s * 0.04, 0.92), F.p(A + 0.34, O + s * 0.04, 0.92)]
+        pts = [F.p(A + 0.42, O + s * 0.34, 0.0), F.p(A - 0.42, O + s * 0.34, 0.0),
+               F.p(A - 0.42, O + s * 0.04, 1.10), F.p(A + 0.42, O + s * 0.04, 1.10)]
         if s < 0:
             pts = [pts[1], pts[0], pts[3], pts[2]]
         picture(g, pts, [(0, 0), (1, 0), (1, 1), (0, 1)], key)
@@ -1055,15 +1190,87 @@ def flagpole(g, F, A, O, h=13.0, flag_w=3.6):
     cyl(g, F, A, O, 0.4, h, 0.08, 6, "metal_light", r1=0.05, zr=zr, caps=False)
     lathe(g, F, A, O, [(0.0, h - 0.05), (0.12, h + 0.05), (0.0, h + 0.2)], 6, "yellow", True, 1.0, zr=zr)
     fh = flag_w * 2 / 3
-    # slight wave: two panels at an angle
-    p0 = F.p(A, O, h - 0.25 - fh)
-    pm = F.p(A + flag_w * 0.5, O + 0.25, h - 0.25 - fh)
-    p1 = F.p(A + flag_w, O - 0.05, h - 0.25 - fh)
-    up = Vector((0, 0, fh))
-    for (q0, q1, u0, u1) in ((p0, pm, 0, 0.5), (pm, p1, 0.5, 1.0)):
-        pts = [q0, q1, tuple(Vector(q1) + up), tuple(Vector(q0) + up)]
-        picture(g, pts, [(u0, 0), (u1, 0), (u1, 1), (u0, 1)], "flag", two=True)
+    # a waved cloth; its back is the same surface 1 cm behind, so that the panels stay joined
+    n = 5
+    q = [(A + flag_w * i / n, O + 0.10 * flag_w * math.sin(math.pi * 1.5 * i / n) * (0.35 + 0.65 * i / n), h - 0.25 - fh - 0.05 * flag_w * (i / n) ** 2) for i in range(n + 1)]
+    for fac in (1, -1):
+        for i in range(n):
+            (a0, o0, z0), (a1, o1, z1) = q[i], q[i + 1]
+            d = 0.005 * fac
+            picture(g, [F.p(a0, o0 + d, z0), F.p(a1, o1 + d, z1), F.p(a1, o1 + d, z1 + fh), F.p(a0, o0 + d, z0 + fh)],
+                    [(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)], "flag", F.v(-(o1 - o0) * fac, (a1 - a0) * fac), 1.0, True)
     col_box(F, A - 0.35, A + 0.35, O - 0.35, O + 0.35, -0.6, 3.0)
+
+
+def course_wall(g, F, A0, A1, z0, z1, O, u0=0.0, shade=1.0):
+    """Rusticated courses (0.53-0.6 m) from the plain part of the wall picture, foot shade only at the foot."""
+    parts, z = [], z0
+    for v0, v1, dz in ((0.0, 0.625, 2.66), (0.375, 0.75, 1.62), (0.50, 1.0, None)):
+        zz = z1 if dz is None else z + dz
+        parts.append((v0, v1, z, zz))
+        z = zz
+    du = min(0.36, (A1 - A0) / 5.6)
+    for v0, v1, za, zb in parts:
+        pic(g, F, A0, A1, za, zb, O, "bay", 1, (u0, v0, u0 + du, v1), shade=shade)
+
+
+def pavilion_stage(g, F, h, z0, z1, full=True):
+    """Ground stage of a corner pavilion (refs/saltanat_kapisi/11, 13): a deep arched window between carved strips."""
+    if not full:
+        course_wall(g, F, -h, 0.0, z0, z1, 0.0)
+        course_wall(g, F, 0.0, h, z0, z1, 0.0)
+        return
+    w, sill, zs, n, dep = 1.06, 1.62, 5.42, 8, 0.30
+    r1 = w + 0.30
+    for s in (-1, 1):
+        a0, a1 = sorted((s * w, s * h))
+        course_wall(g, F, a0, a1, z0, z1, 0.0, 0.0 if s < 0 else 0.64)
+        for zc in (2.75, 5.05):
+            pic(g, F, s * 2.02 - 0.25, s * 2.02 + 0.25, zc - 1.12, zc + 1.12, 0.03, "relief", 1)
+        g.face([F.p(s * w, -dep, sill), F.p(s * w, 0.12, sill), F.p(s * w, 0.12, zs), F.p(s * w, -dep, zs)], "m:grey", F.v(-s, 0), None, 0.8)
+        b0, b1 = sorted((s * w, s * r1))
+        box(g, F, b0, b1, 0.0, 0.12, sill, zs, "m:white", 1.0, skip=("bot", "top", "-O", "-A" if s > 0 else "+A"))
+    quadO(g, F, -w, w, z0, sill, 0.0, "m:grey", 1, 0.95)
+    box(g, F, -r1 - 0.12, r1 + 0.12, -dep, 0.26, sill - 0.24, sill, "m:white", 1.02, skip=("-O",))
+    inn, out = arch_pts(0.0, w, zs, n), arch_pts(0.0, r1, zs, n)
+    for i in range(n):
+        (a0, p0), (a1, p1), (b1, q1), (b0, q0) = inn[i], inn[i + 1], out[i + 1], out[i]
+        t = math.pi - math.pi * (i + 0.5) / n
+        nn = (math.cos(t), math.sin(t))
+        polyO(g, F, [(a0, p0), (a1, p1), (b1, q1), (b0, q0)], 0.12, "m:white", 1, 1.0)
+        g.face([F.p(a0, -dep, p0), F.p(a1, -dep, p1), F.p(a1, 0.12, p1), F.p(a0, 0.12, p0)], "m:grey", F.v(-nn[0], 0, -nn[1]), None, 0.72)
+        g.face([F.p(b0, 0.0, q0), F.p(b1, 0.0, q1), F.p(b1, 0.12, q1), F.p(b0, 0.12, q0)], "m:white", F.v(nn[0], 0, nn[1]), None, 0.95)
+        polyO(g, F, [(a0, p0), (a1, p1), (a1, z1), (a0, z1)], 0.0, "m:white", 1, 0.96)
+    pic(g, F, -w - 0.02, w + 0.02, sill - 0.02, zs + w + 0.02, -dep, "pavwin", 1)
+    pic(g, F, -0.36, 0.36, zs + w - 0.10, zs + w + 0.82, 0.17, "cartouche", 1)
+
+
+def turret(g, F, z):
+    """The small crowned turret in the middle of each Saltanat Kapısı wing (refs/saltanat_kapisi/11, 13): a low block with
+    round hoods, a swelling cap with the carved heap, a vase."""
+    hw, o0, o1 = 1.12, -1.02, 0.20
+    oc, hd = (o0 + o1) / 2, (o1 - o0) / 2
+    box(g, F, -hw - 0.18, hw + 0.18, o0 - 0.06, o1 + 0.12, z - 0.02, z + 0.50, "m:white", 1.0, skip=("bot",))
+    box(g, F, -hw, hw, o0, o1, z + 0.50, z + 1.95, "m:grey", 0.98, skip=("bot", "top"))
+    z1 = z + 1.95
+    for Fx in (F.sub(0, o1), F.sub(0, o0, math.pi)):
+        pic(g, Fx, -0.44, 0.44, z + 0.78, z + 1.66, 0.03, "rosette", 1)
+        for s in (-1, 1):
+            pic(g, Fx, s * 0.86 - 0.17, s * 0.86 + 0.17, z + 0.56, z + 1.90, 0.03, "relief", 1, (0.0, 0.0, 1.0, 0.86))
+        box(g, Fx, -hw - 0.12, hw + 0.12, 0.0, 0.14, z1 - 0.06, z1 + 0.12, "m:white", 1.02, skip=("-O",))
+        hood(g, Fx, 0.0, 1.08, z1 + 0.12, 0.86, -0.12, 0.20, 0.24, 6)
+    for Fx in (F.sub(hw, oc, -math.pi / 2), F.sub(-hw, oc, math.pi / 2)):
+        hood(g, Fx, 0.0, hd + 0.02, z1 + 0.12, 0.62, -0.12, 0.16, 0.20, 5)
+    cap_poly(g, F, rect_path(-hw, hw, o0, o1), z1 + 0.12, "m:grey", True, 0.9)
+    lathe(g, F, 0.0, oc, [(0.62, z1 + 0.10), (0.94, z1 + 0.55), (0.90, z1 + 0.95), (0.55, z1 + 1.35), (0.40, z1 + 1.62), (0.46, z1 + 1.70), (0.2, z1 + 1.74)],
+          8, "m:white", False, 0.96, rot=math.pi / 8 + math.atan2(F.t.y, F.t.x))
+    for k in range(4):
+        Fk = F.sub(0.0, oc, k * math.pi / 2)
+        pic(g, Fk, -0.34, 0.34, z1 + 0.62, z1 + 1.45, 0.88, "cartouche", 1, two=True)
+    for s in (-1, 1):
+        for o in (o0 + 0.12, o1 - 0.12):
+            vase(g, F, s * (hw - 0.06), o, z1 + 0.10, 0.62, 5)
+    grand_vase(g, F, 0.0, oc, z1 + 1.72, 0.50, False)
 
 
 def pavilion(g, F, A, O, size=6.2):
@@ -1071,21 +1278,23 @@ def pavilion(g, F, A, O, size=6.2):
     with oval rosettes and corner vases, a curved cap with the carved heap on top."""
     h = size / 2
     zb, zt = 1.0, 7.5
-    box(g, F, A - h - 0.16, A + h + 0.16, O - h - 0.16, O + h + 0.16, -0.3, zb, "m:foot", 1.0, skip=("bot",))
-    for Ff in faces4(F, A, O, h):
-        pic(g, Ff, -h, h, zb - 0.2, zt, 0.0, "pavface", 1)
+    box(g, F, A - h - 0.16, A + h + 0.16, O - h - 0.16, O + h + 0.16, -0.3, zb + 0.025, "m:foot", 1.0, skip=("bot",))
+    fr = faces4(F, A, O, h)
+    back = fr[2]
+    for Ff in fr:
+        pavilion_stage(g, Ff, h, zb - 0.2, zt, Ff is not back)
         for s in (-1, 1):
             a0, a1 = sorted((s * (h - 0.62), s * (h + 0.10)))
             box(g, Ff, a0, a1, 0.0, 0.14, zb, zt, "m:white", 1.0, skip=("bot", "top", "-O"))
             pic(g, Ff, a0 + 0.04, a1 - 0.04, zt - 0.95, zt, 0.17, "capital", 1)
     path = rect_path(A - h - 0.1, A + h + 0.1, O - h - 0.1, O + h + 0.1)
     z1 = zt + 0.95
-    sweep(g, F, path, [(0.06, zt, 0.06, z1 - 0.28, "entab"), (0.06, z1 - 0.28, 0.42, z1 - 0.06, "modil"), (0.46, z1 - 0.06, 0.46, z1 + 0.16, "m:white")])
+    sweep(g, F, path, [(0.06, zt, 0.06, z1 - 0.28, "entab"), (0.06, z1 - 0.28, 0.46, z1 - 0.06, "modil"), (0.46, z1 - 0.06, 0.46, z1 + 0.16, "m:white")])
     e = 0.56
     cap_poly(g, F, rect_path(A - h - e, A + h + e, O - h - e, O + h + e), z1 + 0.16, "m:grey")
     cap_poly(g, F, rect_path(A - h - 0.16, A + h + 0.16, O - h - 0.16, O + h + 0.16), zt, "m:grey", False, 0.6)
     z2 = z1 + 0.16
-    for Ff in faces4(F, A, O, h):
+    for Ff in fr[:2] + fr[3:]:
         hood(g, Ff, 0.0, 2.15, z2, 1.35, 0.0, 0.28, 0.50, 6)
     # upper stage
     c = 1.85
@@ -1098,10 +1307,10 @@ def pavilion(g, F, A, O, size=6.2):
     for sa in (-1, 1):
         for so in (-1, 1):
             cyl(g, F, A + sa * (c + 0.12), O + so * (c + 0.12), z3 - 0.2, z3 + 2.6, 0.19, 6, "m:white", caps=False)
-            vase(g, F, A + sa * (c + 0.12), O + so * (c + 0.12), z3 + 2.55, 0.8, 6)
-            vase(g, F, A + sa * (h - 0.25), O + so * (h - 0.25), z2 - 0.02, 1.25, 6)
+            vase(g, F, A + sa * (c + 0.12), O + so * (c + 0.12), z3 + 2.55, 0.8, 6 if so > 0 else 5)
+            vase(g, F, A + sa * (h - 0.25), O + so * (h - 0.25), z2 - 0.02, 1.25, 6 if so > 0 else 5)
     path = rect_path(A - c, A + c, O - c, O + c)
-    sweep(g, F, path, [(0.02, zt2, 0.30, zt2 + 0.2, "modil"), (0.34, zt2 + 0.2, 0.34, zt2 + 0.4, "m:white")])
+    sweep(g, F, path, [(0.02, zt2, 0.34, zt2 + 0.2, "modil"), (0.34, zt2 + 0.2, 0.34, zt2 + 0.4, "m:white")])
     cap_poly(g, F, rect_path(A - c - 0.34, A + c + 0.34, O - c - 0.34, O + c + 0.34), zt2 + 0.4, "m:grey")
     z4 = zt2 + 0.4
     for Ff in faces4(F, A, O, c):
@@ -1121,25 +1330,35 @@ def plaza(gg, F, poly, sw, shade=1.0, lift=0.02):
         gg.face([F.p(ca, co, lift), F.p(a, o, lift), F.p(b, q, lift)], sw, (0, 0, 1), (Z0, Z0 + 1), shade)
 
 
-def flags_floor(g, F, A0, A1, O0, O1, lift, tone, step=3.4):
-    """Slab paving: courses of the wall picture laid flat, joints across the way in."""
-    n = max(1, round((A1 - A0) / step))
-    m = max(1, round((O1 - O0) / 4.2))
-    for i in range(n):
-        for j in range(m):
-            a0, a1 = A0 + (A1 - A0) * i / n, A0 + (A1 - A0) * (i + 1) / n
-            o0, o1 = O0 + (O1 - O0) * j / m, O0 + (O1 - O0) * (j + 1) / m
-            picture(g, [F.p(a0, o0, lift), F.p(a1, o0, lift), F.p(a1, o1, lift), F.p(a0, o1, lift)],
-                    [(0.0, 0.3), (0.2, 0.3), (0.2, 0.97), (0.0, 0.97)], "bay", (0, 0, 1), 0.92, tone=tone)
+def tiled_floor(g, F, poly, key, size, lift, shade=0.95):
+    """Convex polygon in local (A, O) paved with a repeating picture, size metres a side."""
+    def clip(pts, axis, lim, sgn):
+        out = []
+        for p, q in zip(pts, pts[1:] + pts[:1]):
+            dp, dq = sgn * (p[axis] - lim), sgn * (q[axis] - lim)
+            if dp >= 0:
+                out.append(p)
+            if (dp < 0) != (dq < 0) and abs(dp - dq) > 1e-9:
+                t = dp / (dp - dq)
+                out.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        return out
+    i0, i1 = math.floor(min(a for a, _ in poly) / size), math.ceil(max(a for a, _ in poly) / size)
+    j0, j1 = math.floor(min(o for _, o in poly) / size), math.ceil(max(o for _, o in poly) / size)
+    for i in range(i0, i1):
+        for j in range(j0, j1):
+            c = clip(clip(clip(clip(list(poly), 0, i * size, 1), 0, (i + 1) * size, -1), 1, j * size, 1), 1, (j + 1) * size, -1)
+            area = sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(c, c[1:] + c[:1])) / 2 if len(c) > 2 else 0.0
+            if abs(area) > 0.01:
+                picture(g, [F.p(a, o, lift) for a, o in c], [(a / size - i, o / size - j) for a, o in c], key, (0, 0, 1), shade)
 
 
 # ---------------------------------------------------------------- palace blocks
 def roofline(g, F, A0, A1, ztop, step=4.4, lat="balusters", urn_h=1.5, urn_every=1):
     """Modillion cornice, parapet with dies and urns along a facade top (O = 0 plane)."""
-    ribO2(g, F, A0 - 0.3, A1 + 0.3, 0.05, ztop - 1.0, 0.55, ztop - 0.62, "modil")
-    box(g, F, A0 - 0.5, A1 + 0.5, -0.4, 0.62, ztop - 0.62, ztop - 0.28, "m:white", 1.0, skip=("bot", "-O"))
+    ribO2(g, F, A0 - 0.3, A1 + 0.3, 0.05, ztop - 1.0, 0.62, ztop - 0.62, "modil")
+    box(g, F, A0 - 0.5, A1 + 0.5, -0.4, 0.62, ztop - 0.62, ztop - 0.28, "m:white", 1.0, skip=("-O",))
     ribO(g, F, A0, A1, ztop - 0.28, ztop + 0.8, 0.24, lat, 1, two=True)
-    box(g, F, A0 - 0.1, A1 + 0.1, 0.05, 0.42, ztop + 0.8, ztop + 0.98, "m:white", 1.0, skip=("bot", "-O"))
+    box(g, F, A0 - 0.1, A1 + 0.1, 0.05, 0.42, ztop + 0.8, ztop + 0.98, "m:white", 1.0, skip=("-O",))
     m = max(1, round((A1 - A0) / step))
     for k in range(m + 1):
         a = A0 + (A1 - A0) * k / m
@@ -1148,18 +1367,23 @@ def roofline(g, F, A0, A1, ztop, step=4.4, lat="balusters", urn_h=1.5, urn_every
             urn_cards(g, F, a, 0.22, ztop + 1.06, urn_h)
 
 
-def wing_facade(g, F, A0, A1, ztop, cols=False, urns=1):
-    """Two-storey palace wing: one picture per window bay, coupled pilasters (or half columns), string course."""
+def wing_facade(g, F, A0, A1, ztop, cols=False, urns=1, holes=(), dz=0.0):
+    """Two-storey palace wing: one picture per window bay, coupled pilasters (or half columns), string course. holes = the
+    stretches behind a projection (nothing is drawn there), dz lifts the roofline so that two sides do not share its planes."""
+    hidden = lambda a, b: any(h0 - 0.01 <= a and b <= h1 + 0.01 for h0, h1 in holes)
     L = A1 - A0
     n = max(1, round(L / 4.4))
     w = L / n
     zc = ztop - 1.0
     for k in range(n):
-        pic(g, F, A0 + k * w, A0 + (k + 1) * w, -0.3, zc, 0.0, "wing", 1)
+        if not hidden(A0 + k * w, A0 + (k + 1) * w):
+            pic(g, F, A0 + k * w, A0 + (k + 1) * w, -0.3, zc, 0.0, "wing", 1)
     zs = -0.3 + (7.65) / 13.5 * (zc + 0.3)
     for k in range(n + 1):
         a = A0 + k * w
         b0, b1 = max(A0, a - 0.52), min(A1, a + 0.52)
+        if hidden(b0, b1):
+            continue
         if cols:
             for s in (-1, 1):
                 if A0 - 0.01 < a + s * 0.27 < A1 + 0.01:
@@ -1171,7 +1395,7 @@ def wing_facade(g, F, A0, A1, ztop, cols=False, urns=1):
         else:
             box(g, F, b0, b1, 0.0, 0.16, -0.3, zc, "m:white", 0.98, skip=("bot", "top", "-O"))
             pic(g, F, b0, b1, zc - 0.85, zc, 0.18, "capital", 1)
-    roofline(g, F, A0, A1, ztop, step=w, urn_every=urns)
+    roofline(g, F, A0, A1, ztop + dz, step=w, urn_every=urns)
 
 
 def pediment(g, F, A0, A1, zb, h, depth, medallion=None):
@@ -1194,10 +1418,7 @@ def pediment(g, F, A0, A1, zb, h, depth, medallion=None):
     box(g, F, A0 - 0.35, A1 + 0.35, -0.3, depth + 0.42, zb - 0.18, zb + 0.06, "m:white", 1.0, skip=("-O",))
     if medallion:
         mh = h * 0.60
-        if medallion == "crest":
-            mw = mh * RECTS["crest"][2] / RECTS["crest"][3]
-        else:
-            mw = mh * RECTS[medallion][2] / RECTS[medallion][3]
+        mw = mh * aspect(medallion)
         pic(g, F, c - mw / 2, c + mw / 2, zb + 0.12, zb + 0.12 + mh, depth + 0.04, medallion, 1)
     vase(g, F, c, depth * 0.5, zb + h + 0.2, 1.1, 6)
 
@@ -1207,16 +1428,16 @@ def portico(g, F, A0, A1, ncol, depth, zc):
     for k in range(ncol):
         a = A0 + (A1 - A0) * k / (ncol - 1)
         box(g, F, a - 0.62, a + 0.62, depth - 0.62, depth + 0.62, -0.3, 1.1, "m:grey", 0.95, skip=("bot",))
-        column(g, F, a, depth, 0.42, 1.1, zc, 8)
+        column(g, F, a, depth, 0.42, 1.1, zc, 7)
     sweep(g, F, [(A0 - 0.9, 0.0), (A0 - 0.9, depth + 0.9), (A1 + 0.9, depth + 0.9), (A1 + 0.9, 0.0)],
-          [(-0.2, zc, -0.2, zc + 0.72, "entab"), (-0.2, zc + 0.72, 0.16, zc + 0.9, "modil"), (0.2, zc + 0.9, 0.2, zc + 1.08, "m:white")], closed=False)
+          [(-0.2, zc, -0.2, zc + 0.72, "entab"), (-0.2, zc + 0.72, 0.2, zc + 0.9, "modil"), (0.2, zc + 0.9, 0.2, zc + 1.08, "m:white")], closed=False)
     cap_poly(g, F, [(A0 - 1.1, 0.0), (A0 - 1.1, depth + 1.1), (A1 + 1.1, depth + 1.1), (A1 + 1.1, 0.0)], zc + 1.08, "m:grey")
     cap_poly(g, F, [(A0 - 0.7, 0.0), (A0 - 0.7, depth + 0.7), (A1 + 0.7, depth + 0.7), (A1 + 0.7, 0.0)], zc, "m:grey", False, 0.55)
     zb = zc + 1.08
     ribO(g, F, A0 - 0.6, A1 + 0.6, zb, zb + 0.95, depth + 0.7, "balusters", 1, two=True)
-    box(g, F, A0 - 0.8, A1 + 0.8, depth + 0.55, depth + 0.85, zb + 0.95, zb + 1.1, "m:white", 1.0)
+    box(g, F, A0 - 0.8, A1 + 0.8, depth + 0.55, depth + 0.85, zb + 0.95, zb + 1.1, "m:white", 1.0, skip=())
     for a in (A0 - 0.7, A1 + 0.7):
-        box(g, F, a - 0.2, a + 0.2, 0.0, depth + 0.9, zb, zb + 1.1, "m:white", 1.0, skip=("bot",))
+        box(g, F, a - 0.2, a + 0.2, 0.0, depth + 0.9, zb, zb + 1.13, "m:white", 1.0, skip=("bot",))
     for k in range(4):
         box(g, F, A0 + 1.5, A1 - 1.5, depth + 0.6 + k * 0.45, depth + 1.05 + k * 0.45, -0.3, 1.0 - k * 0.27, "m:white", 0.98, skip=("bot", "-O"))
 
@@ -1244,7 +1465,7 @@ def hip_roof(g, a0, a1, d0, d1, z, h, ins, inset=0.8):
     return r0, r1
 
 
-def wing_block(g, spec, ztop, sides, spans=None, urns=2):
+def wing_block(g, spec, ztop, sides, spans=None, urns=2, holes={}):
     a0, a1, d0, d1 = spec
     fr = coast_sides(*spec)
     for side, (F, L) in fr.items():
@@ -1252,7 +1473,7 @@ def wing_block(g, spec, ztop, sides, spans=None, urns=2):
         if side in sides:
             if spans and side in spans:
                 A0, A1 = spans[side]
-            wing_facade(g, F, A0, A1, ztop, urns=urns)
+            wing_facade(g, F, A0, A1, ztop, urns=urns, holes=holes.get(side, ()), dz=0.06 if side in ("sw", "ne") else 0.0)
         for c0, c1 in ((0.0, A0), (A1, L)) if side in sides else ((0.0, L),):
             if c1 - c0 > 0.01:
                 quadO(g, F, c0, c1, -0.3, ztop, 0.0, "m:warm", 1, 0.9)
@@ -1280,47 +1501,58 @@ def muayede(g):
     top = MUA_TOP
     zc = top - 1.6
     z1a, z1b, z2a, z2b = 1.7, 10.6, 12.0, zc       # lower and upper order
+    n = 7
     for side, (F, L) in fr.items():
-        # part of the short sides is covered by the wings
-        A0, A1 = {"sw": (SEL[3] - d0, L), "ne": (0.0, d1 - HAR[3])}.get(side, (0.0, L))
-        n = 7 if side in ("sea", "land") else max(1, round((A1 - A0) / 6.3))
-        w = (A1 - A0) / n
-        quadO(g, F, 0.0, L, -0.3, zc, 0.0, "m:warm", 1, 0.95)
         full = side in ("sea", "land")
+        # the wings cover the lower part of the short sides: there the upper order starts on their roofs
+        A0, A1 = {"sw": (SEL[3] - d0, L), "ne": (0.0, d1 - HAR[3])}.get(side, (0.0, L))
+        w = L / n
+        open_ = lambda a, m=0.0: A0 - 0.01 <= a - m and a + m <= A1 + 0.01
+        quadO(g, F, 0.0, L, -0.3, zc, 0.0, "m:warm", 1, 0.95)
         box(g, F, A0, A1, 0.0, 0.5, -0.3, z1a, "m:grey", 0.95, skip=("bot", "-O"))
         box(g, F, A0, A1, 0.0, 0.42, z1b, z2a, "m:white", 1.0, skip=("-O",))
         ribO(g, F, A0, A1, z1b + 0.1, z2a - 0.15, 0.44, "entab")
         for k in range(n):
-            a = A0 + (k + 0.5) * w
-            pic(g, F, a - 1.65, a + 1.65, z1a + 0.35, z1b - 0.55, 0.03, "win_arch", 1)
-            pic(g, F, a - 2.1, a + 2.1, z2a + 0.35, z2b - 0.45, 0.03, "win_twin", 1)
+            a = (k + 0.5) * w
+            if open_(a, 2.1):
+                pic(g, F, a - 1.65, a + 1.65, z1a + 0.35, z1b - 0.55, 0.03, "win_arch", 1)
+                pic(g, F, a - 2.1, a + 2.1, z2a + 0.35, z2b - 0.45, 0.03, "win_twin", 1)
+            else:
+                pic(g, F, a - 1.15, a + 1.15, z2b - 0.45 - 5.6, z2b - 0.45, 0.03, "win_arch", 1)
         for k in range(n + 1):
-            a = A0 + k * w
-            ss = (-1, 1) if 0 < k < n else ((1,) if k == 0 else (-1,))
-            for s in ss:
+            a = k * w
+            for s in (-1, 1) if 0 < k < n else ((1,) if k == 0 else (-1,)):
                 b = a + s * 0.52
                 for z0, z1 in ((z1a, z1b), (z2a, z2b)):
                     if full:
                         box(g, F, b - 0.48, b + 0.48, 0.0, 1.06, z0 - (z1a + 0.3 if z0 == z1a else 0.0), z0 + (0.8 if z0 == z1a else 0.5),
                             "m:grey", 1.0, skip=("bot", "-O"))
-                        column(g, F, b, 0.56, 0.36, z0 + (0.8 if z0 == z1a else 0.5), z1, 8, 0.85, front_only=True)
-                    else:
-                        box(g, F, b - 0.40, b + 0.40, 0.0, 0.18, z0, z1, "m:white", 0.98, skip=("bot", "top", "-O"))
+                        column(g, F, b, 0.56, 0.36, z0 + (0.8 if z0 == z1a else 0.5), z1, 6, 0.85, front_only=True)
+                    elif open_(b, 0.4) or z0 == z2a:
+                        box(g, F, b - 0.40, b + 0.40, 0.0, 0.18, z0 if open_(b, 0.4) else WING_TOP - 0.3, z1, "m:white", 0.98, skip=("bot", "top", "-O"))
                         pic(g, F, b - 0.45, b + 0.45, z1 - 0.95, z1, 0.20, "capital", 1)
             if full:                                    # the entablatures break forward over the pairs
-                c0, c1 = max(A0, a - 1.06), min(A1, a + 1.06)
-                box(g, F, c0, c1, 0.0, 1.04, z1b, z2a, "m:white", 1.0, skip=("-O",))
+                c0, c1 = max(0.0, a - 1.06), min(L, a + 1.06)
+                box(g, F, c0, c1, 0.0, 1.04, z1b - 0.03, z2a + 0.03, "m:white", 1.0, skip=("-O",))
                 box(g, F, c0, c1, 0.0, 1.04, zc, zc + 0.8, "m:white", 1.0, skip=("-O",))
-        ribO(g, F, A0, A1, zc, zc + 0.75, 0.10, "entab")
-        ribO2(g, F, A0 - 0.6, A1 + 0.6, 0.1, zc + 0.75, 1.3, zc + 1.15, "modil")
-        box(g, F, A0 - 1.35, A1 + 1.35, -0.3, 1.4, zc + 1.15, zc + 1.5, "m:white", 1.0, skip=("bot", "-O"))
+        # main cornice and balustrade on all four sides; the long sides carry the corners
+        e = 1.35 if full else 0.0
+        ribO(g, F, 0.0, L, zc, zc + 0.75, 0.10, "entab")
+        ribO2(g, F, -e * 0.9, L + e * 0.9, 0.1, zc + 0.75, 1.3, zc + 1.15, "modil")
+        lo, hi = (0.0, 0.0) if full else (0.03, -0.03)
+        box(g, F, -e, L + e, -0.3, 1.4 if full else 1.32, zc + 1.15 + lo, zc + 1.5 + hi, "m:white", 1.0, skip=("-O",))
         zp = zc + 1.5
-        ribO(g, F, A0, A1, zp, zp + 1.25, 0.55, "lattice", 1, two=True)
-        box(g, F, A0, A1, 0.35, 0.75, zp + 1.25, zp + 1.45, "m:white", 1.0, skip=("bot",))
+        ribO(g, F, 0.0, L, zp, zp + 1.25, 0.55, "lattice", 1, two=True)
+        box(g, F, 0.0, L, 0.35, 0.75, zp + 1.25 + lo, zp + 1.45 + lo, "m:white", 1.0, skip=())
         for k in range(n + 1):
-            a = A0 + k * w
+            a = k * w
+            if not full and k in (0, n):
+                continue                                # the long sides carry the corner dies
             box(g, F, a - 0.55, a + 0.55, 0.0, 1.05, zp, zp + 1.6, "m:white", 1.0, skip=("bot",))
-            vase(g, F, a, 0.52, zp + 1.6, 1.35, 6)
+            if full:
+                vase(g, F, a, 0.52, zp + 1.6, 1.35, 5)
+            elif 0 < k < n:
+                urn_cards(g, F, a, 0.52, zp + 1.6, 1.9)
     zr = zc + 1.4
     flat_roof(g, a0, a1, d0, d1, zr)
     r0, r1 = hip_roof(g, a0, a1, d0, d1, zr + 0.05, 6.2, 17.0, 2.0)
@@ -1360,7 +1592,7 @@ def pier_fence(g, F, A0, A1, step=5.2, gate_at=(), z=0.0, col=True, end_piers=(T
         box(g, F, a - 0.38, a + 0.38, -0.38, 0.38, z + 0.75, z + 3.35, "m:white", 1.0, skip=("bot", "top"))
         for Ff in (F.sub(a, 0.39), F.sub(a, -0.39, math.pi)):
             pic(g, Ff, -0.24, 0.24, z + 0.95, z + 3.15, 0.005, "relief", 1)
-        box(g, F, a - 0.54, a + 0.54, -0.54, 0.54, z + 3.35, z + 3.62, "m:white", 1.0)
+        box(g, F, a - 0.54, a + 0.54, -0.54, 0.54, z + 3.35, z + 3.62, "m:white", 1.0, skip=())
         urn_cards(g, F, a, 0.0, z + 3.62, 1.25)
 
 
@@ -1368,14 +1600,14 @@ def sea_gate(g, F, A, bw, z=0.0):
     """Marble sea gate: arched iron leaves between coupled piers, a curved hood with the carved heap on top."""
     w = bw - 1.9
     hw = w / 2
-    H = w * RECTS["seagate"][3] / RECTS["seagate"][2]
+    H = w / aspect("seagate")
     pic(g, F, A - hw, A + hw, z + 0.05, z + H, 0.0, "seagate", 1, two=True)
     for s in (-1, 1):
         box(g, F, A + s * (hw + 0.5) - 0.5, A + s * (hw + 0.5) + 0.5, -0.6, 0.6, z - 0.3, z + H + 0.55, "m:white", 1.0, skip=("bot",))
         for Ff, t in ((F, 1), (F.flip(0.0), -1)):
             pic(g, Ff, t * (A + s * (hw + 0.5)) - 0.36, t * (A + s * (hw + 0.5)) + 0.36, z + 0.7, z + H + 0.2, 0.62, "relief", 1)
-        vase(g, F, A + s * (hw + 0.5), 0.0, z + H + 0.95, 1.2, 6)
-    box(g, F, A - hw - 1.12, A + hw + 1.12, -0.72, 0.72, z + H + 0.55, z + H + 0.95, "m:white", 1.0)
+        vase(g, F, A + s * (hw + 0.5), 0.0, z + H + 0.95, 1.2, 5)
+    box(g, F, A - hw - 1.12, A + hw + 1.12, -0.72, 0.72, z + H + 0.55, z + H + 0.95, "m:white", 1.0, skip=())
     # wall over the arch
     for Ff, t in ((F, 1), (F.flip(0.0), -1)):
         c = t * A
@@ -1398,9 +1630,9 @@ MUA = (205.0, 249.0, 18.0, 62.0)     # Muayede hall
 HAR = (249.0, 335.0, 20.0, 44.0)     # Harem
 WING_TOP = 14.2
 MUA_TOP = 23.6
-OLD_TREES = [(-305.2, -165.0, 11.7), (-304.9, -170.0, 12.9), (-301.5, -162.0, 9.8), (-299.5, -193.4, 12.0), (-298.3, -173.8, 8.4),
-             (-296.5, -180.1, 10.2), (-292.3, -162.6, 10.7), (-292.3, -154.5, 10.5), (-289.5, -192.2, 11.0), (-288.0, -172.4, 12.4),
-             (-287.0, -183.0, 13.6), (-282.1, -154.5, 11.6), (-281.8, -181.0, 11.1), (-281.7, -163.3, 12.5), (-280.3, -170.6, 13.6),
+OLD_TREES = [(-279.0, -155.0, 8.6), (-299.5, -193.4, 12.0), 
+             (-289.5, -192.2, 11.0), (-288.0, -172.4, 12.4),
+             (-287.0, -183.0, 13.6), (-281.8, -181.0, 11.1), (-281.7, -163.3, 12.5), (-280.3, -170.6, 13.6),
              (-274.2, -182.0, 11.1), (-273.4, -174.4, 12.8), (-265.3, -143.2, 14.1), (-262.2, -179.6, 13.3), (-252.3, -173.8, 13.9),
              (-242.8, -171.4, 10.4), (-241.9, -137.3, 9.5), (-238.1, -129.3, 9.3), (-234.9, -170.0, 14.1), (-229.2, -165.6, 11.6),
              (-228.4, -125.4, 11.8), (-216.7, -120.3, 9.9), (-215.6, -126.7, 9.9), (-214.7, -165.6, 9.2), (-208.8, -162.9, 12.3),
@@ -1435,7 +1667,7 @@ OLD_TREES = [(-305.2, -165.0, 11.7), (-304.9, -170.0, 12.9), (-301.5, -162.0, 9.
              (7.2, -13.5, 12.5), (8.6, -70.7, 13.7), (8.9, -84.4, 12.8), (9.4, -46.1, 9.1), (9.5, -55.0, 10.9), (9.9, -18.4, 8.4),
              (15.1, -75.0, 10.5), (15.8, -54.2, 8.6), (16.1, -26.5, 9.6), (17.4, -45.9, 11.1), (18.4, -39.7, 9.4), (19.0, -64.4, 8.4),
              (23.0, -49.1, 13.6), (23.5, -66.3, 13.8), (23.9, -37.9, 9.2), (26.0, -74.0, 12.2), (26.3, -55.7, 10.6),
-             (33.6, -57.9, 13.7), (34.3, -74.3, 12.9), (36.9, -62.7, 11.4), (41.7, -64.0, 10.4)]   # lm_palace_trees, replanted
+             (33.6, -57.9, 13.7), (34.3, -74.3, 12.9), (36.9, -62.7, 11.4), (41.7, -64.0, 10.4)]   # lm_palace_trees, replanted (those in the view from the avenue to the clock tower are gone)
 
 
 def ad(p):
@@ -1509,7 +1741,7 @@ def apron(g, wall_pts):
     for a, b in zip(q, q[1:]):
         along.append(along[-1] + (b - a).length)
     out = []
-    for i in range(0, len(q), 3):
+    for i in sorted({*range(0, len(q), 5), len(q) - 1}):
         a, b = q[max(0, i - 2)], q[min(len(q) - 1, i + 2)]
         t = (b - a).normalized()
         n = Vector((-t.y, t.x))
@@ -1531,35 +1763,72 @@ def cone_tree(g, F, A, O, h, r, sw="plant_dark"):
           zr=(Z0 - h * 0.3, Z0 + h))
 
 
+def swan(g, F, z, s=1.25):
+    """White marble swan of the Kuğulu Havuz on its little plinth (refs/palace/06), looking along +A."""
+    box(g, F, -0.42 * s, 0.42 * s, -0.30 * s, 0.30 * s, z - 0.35, z, "m:grey", 0.95, skip=("bot",))
+    rings = [(-0.62, 0.02, 0.44, 0.46), (-0.36, 0.20, 0.10, 0.48), (0.02, 0.28, 0.0, 0.50), (0.32, 0.22, 0.05, 0.46), (0.52, 0.05, 0.22, 0.40)]
+    ring_ = lambda a, w, z0, z1: [F.p(a * s, o * s, z + zz * s) for o, zz in ((0, z0), (w, z0 + (z1 - z0) * 0.35), (w * 0.8, z1 - 0.03), (0, z1), (-w * 0.8, z1 - 0.03),
+                                                                            (-w, z0 + (z1 - z0) * 0.35))]
+    R = [ring_(*q) for q in rings]
+    for p, q in zip(R, R[1:]):
+        c = sum((Vector(v) for v in p + q), Vector((0, 0, 0))) / 12
+        for i in range(6):
+            pts = [p[i], q[i], q[(i + 1) % 6], p[(i + 1) % 6]]
+            m = sum((Vector(v) for v in pts), Vector((0, 0, 0))) / 4 - c
+            g.face(pts, "white", tuple(m), None, 1.12, True)
+    neck = [(0.44, 0.30), (0.62, 0.58), (0.52, 0.86), (0.46, 1.10), (0.58, 1.26)]
+    for i, ((a0, z0), (a1, z1)) in enumerate(zip(neck, neck[1:])):
+        w = (0.16 - 0.02 * i) * s
+        g.beam(F.p(a0 * s, 0, z + z0 * s), F.p(a1 * s, 0, z + z1 * s), w, w, "white")
+    box(g, F, 0.50 * s, 0.70 * s, -0.07 * s, 0.07 * s, z + 1.17 * s, z + 1.31 * s, "white", 1.12, skip=())
+    box(g, F, 0.70 * s, 0.86 * s, -0.035 * s, 0.035 * s, z + 1.19 * s, z + 1.25 * s, "orange", 1.0, skip=())
+
+
+def garden_bed(g, F, A0, A1, O0, O1, seed):
+    """Lawn panel in a low clipped hedge, a mixed border of flowers inside it, two flowering shrubs."""
+    k = 0.45
+    for a0, a1, o0, o1 in ((A0, A1, O0, O0 + k), (A0, A1, O1 - k, O1), (A0, A0 + k, O0 + k, O1 - k), (A1 - k, A1, O0 + k, O1 - k)):
+        box(g, F, a0, a1, o0, o1, -0.1, 0.42, "plant_dark", 1.0)
+    m = k + 0.62
+    q = [(A0 + m, O0 + m), (A1 - m, O0 + m), (A1 - m, O1 - m), (A0 + m, O1 - m)]
+    mix = (("flower_red", "flower_yel", "plant"), ("flower_pink", "flower_yel", "plant_dark", "fur_white"))
+    for i, (p, e) in enumerate(zip(q, q[1:] + q[:1])):
+        flower_band(g, F.p(*p)[:2], F.p(*e)[:2], 0.95, Z0 + 0.03, 0.42, mix[i % 2], seed + i, 1.3)
+    for i in (1, 2):
+        x, y = F.p(A0 + (A1 - A0) * i / 3, (O0 + O1) / 2)[:2]
+        for ang in (0.3, 0.3 + math.pi / 2):
+            d = (math.cos(ang) * 0.95, math.sin(ang) * 0.95)
+            g.card([(x - d[0], y - d[1], Z0), (x + d[0], y + d[1], Z0), (x + d[0], y + d[1], Z0 + 1.9), (x - d[0], y - d[1], Z0 + 1.9)], "bush",
+                   (-d[1], d[0], 0), shade=1.05)
+
+
 def red_court(g, F):
     """The Hazine-i Hassa court behind the gate: oxblood walls with white dressings either side of the drive
     (refs/hazine_kapisi/01, 09, 10)."""
+    h = 8.6
     for s in (-1, 1):
         A0, A1 = sorted((s * 7.2, s * 21.0))
         O0, O1 = -27.0, -12.5
-        h = 8.6
-        n = 4
-        w = (A1 - A0) / n
-        quadO(g, F, A0, A1, -0.3, h, O1, "m:red", 1, 1.0)
-        ai, sgn = (A0, -1) if s > 0 else (A1, 1)
-        g.face([F.p(ai, O0, -0.3), F.p(ai, O1, -0.3), F.p(ai, O1, h), F.p(ai, O0, h)], "m:red", F.v(sgn, 0), None, 0.9)
-        Fi = Fm(F.p(ai, (O0 + O1) / 2)[:2], F.v(0, 1 if s > 0 else -1)[:2])
-        for Fx, L0, L1, o, m in ((F, A0, A1, O1, n), (Fi, -(O1 - O0) / 2, (O1 - O0) / 2, 0.0, n)):
-            bw = (L1 - L0) / m
+        A, O, ha, ho = (A0 + A1) / 2, (O0 + O1) / 2, (A1 - A0) / 2, (O1 - O0) / 2
+        inner = -s
+        for Fx, L, shown in ((F.sub(A, O1), ha, True), (F.sub(A, O0, math.pi), ha, False), (F.sub(A + inner * ha, O, -inner * math.pi / 2), ho, True),
+                             (F.sub(A - inner * ha, O, inner * math.pi / 2), ho, False)):
+            quadO(g, Fx, -L, L, -0.3, h, 0.0, "m:red", 1, 1.0)
+            m = 4 if shown else 3
+            bw = 2 * L / m
             for k in range(m):
-                a = L0 + (k + 0.5) * bw
-                pic(g, Fx, a - 0.95, a + 0.95, 1.5, 6.3, o + 0.03, "win_arch", 1)
-            for k in range(m + 1):
-                a = L0 + k * bw
-                box(g, Fx, max(L0, a - 0.3), min(L1, a + 0.3), o, o + 0.18, -0.3, h, "m:white", 1.0, skip=("bot", "top", "-O"))
-            box(g, Fx, L0, L1, o, o + 0.12, -0.3, 0.9, "m:grey", 1.0, skip=("bot", "-O"))
-            ribO2(g, Fx, L0 - 0.3, L1 + 0.3, o + 0.02, h - 0.1, o + 0.45, h + 0.25, "modil")
-            box(g, Fx, L0 - 0.45, L1 + 0.45, o - 0.3, o + 0.5, h + 0.25, h + 0.6, "m:white", 1.0, skip=("bot", "-O"))
-        A = (A0 + A1) / 2
-        for quad in (([(A0 - 0.4, O1 + 0.4), (A1 + 0.4, O1 + 0.4)], [(A1 - 3, (O0 + O1) / 2), (A0 + 3, (O0 + O1) / 2)]),
-                     ([(ai + sgn * 0.4, O0), (ai + sgn * 0.4, O1 + 0.4)], [(ai - sgn * 3.4, (O0 + O1) / 2)])):
-            lo, hi = quad
-            pts = [F.p(a, o, h + 0.6) for a, o in lo] + [F.p(a, o, h + 2.8) for a, o in hi]
+                a = -L + (k + 0.5) * bw
+                pic(g, Fx, a - 0.95, a + 0.95, 1.5, 6.3, 0.03, "win_arch", 1)
+            for k in range(m + 1) if shown else (0, m):
+                a = -L + k * bw
+                box(g, Fx, max(-L, a - 0.3), min(L, a + 0.3), 0.0, 0.18, -0.3, h, "m:white", 1.0, skip=("bot", "top", "-O"))
+            box(g, Fx, -L, L, 0.0, 0.12, -0.3, 0.9, "m:grey", 1.0, skip=("bot", "-O", "+A", "-A"))
+            box(g, Fx, -L - 0.42, L + 0.42, -0.3, 0.5 if L == ha else 0.47, h + (0.0 if L == ha else 0.02), h + (0.55 if L == ha else 0.53), "m:white", 1.0, skip=("-O",))
+        e, zr = 0.5, h + 0.5
+        b = [(A0 - e, O0 - e), (A1 + e, O0 - e), (A1 + e, O1 + e), (A0 - e, O1 + e)]
+        r0, r1 = (A, O - 0.8), (A, O + 0.8)
+        for poly in ((b[0], b[1], r0), (b[1], b[2], r1, r0), (b[2], b[3], r1), (b[3], b[0], r0, r1)):
+            pts = [F.p(a, o, zr if (a, o) in b else zr + 2.4) for a, o in poly]
             nn = Vector(kit_lib.newell(pts))
             g.face(pts, "roof", tuple(nn if nn.z > 0 else -nn), (Z0 + h, Z0 + h + 3), 0.9)
         COLS.prism([F.p(A0, O0)[:2], F.p(A1, O0)[:2], F.p(A1, O1)[:2], F.p(A0, O1)[:2]], Z0 - 0.6, Z0 + 8.0)
@@ -1580,8 +1849,8 @@ def build():
     w0 = w_a[0]
     sw_end = Vector(cf(ad(w0)[0], SEA_D + 0.6))
     sw_pts = [sw_end.lerp(w0, i / 40) for i in range(41)]
-    run_wall(gw, sw_pts[:-1] + [w0], urn_every=2)
-    run_wall(gw, w_a, urn_every=2, start_pier=False, end_pier=False)
+    run_wall(gw, sw_pts[:-1] + [w0], urn_every=2, end_pier=False, after=w_a[1])
+    run_wall(gw, w_a, urn_every=2, start_pier=False, end_pier=False, before=sw_end)
     run_wall(gw, w_b, urn_every=2, start_pier=False, end_pier=False)
     run_wall(gw, w_c, urn_every=2, start_pier=False)
     end_cap(gw, left_frame(w0, w_a[1]), 0.0)
@@ -1604,15 +1873,17 @@ def build():
                for t in [i / 24 for i in range(25)]]
         if sgn > 0:
             loc = loc[::-1]
-        run_wall(gs, [Vector(FS.p(a, o)[:2]) for a, o in loc], WING_H, urn_every=2, sag=0.22, lmax=3.9, start_pier=sgn < 0, end_pier=sgn > 0)
+        run_wall(gs, [Vector(FS.p(a, o)[:2]) for a, o in loc], WING_H, urn_every=2, medal_every=1, sag=0.22, lmax=3.9, start_pier=sgn < 0, end_pier=sgn > 0)
         wings[sgn] = loc
     court = wings[1][::-1] + wings[-1][::-1]
-    plaza(gs, FS, [(-SAL_CUT + 2 * pav, 0.75), (SAL_CUT - 2 * pav, 0.75)] + court, "m:court", 1.0, lift=0.04)
-    flags_floor(gs, FSg, -3.6, 3.6, 1.6, SAL_SET + 0.7, 0.065, "court", 1.8)
+    plaza(gs, FS, [(-SAL_CUT + 2 * pav, 0.75), (SAL_CUT - 2 * pav, 0.75)] + court, "m:court", 1.0, lift=0.05)
+    for sgn in (-1, 1):
+        q0, q1 = (Vector(FS.p(*wings[sgn][i])[:2]) for i in ((11, 13) if sgn < 0 else (11, 13)))
+        turret(gs, left_frame(q0, q1).sub((q1 - q0).length / 2, 0.0), WING_H["cornice"])
     # guards in their glass booths, lamp posts before the side panels, chained bollards, the two A-frame signs
     for s in (-1, 1):
-        booth(gs, FSg, s * 6.1, 2.35)
-        guard(gs, FSg, s * 6.1, 3.3)
+        booth(gs, FSg, s * 6.1, 2.75)
+        guard(gs, FSg, s * 6.1, 2.75, 0.14)
         lamp(gs, FSg, s * 7.75, 3.4)
         col_box(FSg, s * 6.1 - 0.65, s * 6.1 + 0.65, 1.7, 3.7, -0.6, 2.6)
         col_box(FSg, s * 7.75 - 0.3, s * 7.75 + 0.3, 3.1, 3.7, -0.6, 3.0)
@@ -1621,7 +1892,7 @@ def build():
     aframe(gs, FSg, 2.6, 6.2, "signno")
     # inside: the drive between hedges and clipped cypresses (dark behind the white iron), flag, lamps
     Fin = FSg.sub(0.0, -GATES["saltanat"]["D"])
-    flags_floor(gs, Fin, -3.4, 3.4, -9.0, GATES["saltanat"]["D"] + 1.6, 0.03, "pave", 1.8)
+    plaza(gs, Fin, [(-3.4, -9.0), (3.4, -9.0), (3.4, GATES["saltanat"]["D"] - 1.2), (-3.4, GATES["saltanat"]["D"] - 1.2)], "m:pave", 1.0, lift=0.105)
     for s in (-1, 1):
         hedge(gs, Fin, *sorted((s * 3.6, s * 9.5)), -9.0, -3.0, 1.25)
         for k, (a, o, h) in enumerate(((4.6, -3.9, 6.6), (4.7, -8.2, 7.4), (7.6, -5.8, 8.2))):
@@ -1650,10 +1921,10 @@ def build():
         run_wall(gh, pts, WING_H, urn_every=2, lmax=4.6, start_pier=sgn < 0, end_pier=sgn > 0)
         end_cap(gh, FH.sub(sgn * (HAZ_CUT + 0.2), -0.1), 0.0, dict(WING_H, body=7.0))
         flagpole(gh, FH, sgn * (HAZ_CUT - 4.2), -1.3, h=12.5, flag_w=3.9)
-    plaza(gh, FH, [(-HAZ_CUT - 0.6, 0.75), (HAZ_CUT + 0.6, 0.75), (HAZ_CUT + 0.6, -0.9), (GATES["hazine"]["W"], -HAZ_SET - 1.4),
-                   (-GATES["hazine"]["W"], -HAZ_SET - 1.4), (-HAZ_CUT - 0.6, -0.9)], "m:pave", 1.0, lift=0.04)
-    flags_floor(gh, FHg, -3.4, 3.4, -GATES["hazine"]["D"] - 1.6, HAZ_SET + 0.7, 0.065, "pave", 1.7)
+    tiled_floor(gh, FH, [(-HAZ_CUT - 0.6, 0.75), (HAZ_CUT + 0.6, 0.75), (HAZ_CUT + 0.6, -0.9), (GATES["hazine"]["W"], -HAZ_SET - 1.4),
+                         (-GATES["hazine"]["W"], -HAZ_SET - 1.4), (-HAZ_CUT - 0.6, -0.9)], "setts", 2.4, 0.05)
     hz = FHg.sub(0.0, -GATES["hazine"]["D"])
+    plaza(gh, hz, [(-3.4, -1.0), (3.4, -1.0), (3.4, GATES["hazine"]["D"] - 1.2), (-3.4, GATES["hazine"]["D"] - 1.2)], "m:pave", 1.0, lift=0.075)
     red_court(gh, hz)
     BLD_CLEAR.append(local_rect(FH, -HAZ_CUT - 1.0, HAZ_CUT + 1.0, 0.6, -HAZ_SET - 3.4 - 30.0))
     emit(gh, "lmx_hazine_kapisi")
@@ -1662,21 +1933,23 @@ def build():
     use_col("dolmabahce_sarayi")
     gp = MG(ao=True)
     a0, a1, d0, d1 = SEL
-    wing_block(gp, SEL, WING_TOP, ("sea", "land", "sw"))
     sal_a = ad(FS.p(0, 0))[0]
     Fsea, Fland = coast_sides(*SEL)["sea"][0], coast_sides(*SEL)["land"][0]
-    for pa0, pa1, med in ((a0, a0 + 14.0, None), ((a0 + a1) / 2 - 11.0, (a0 + a1) / 2 + 11.0, "crest"), (a1 - 14.0, a1, None)):
+    A0, A1 = sal_a - a0 - 12.0, sal_a - a0 + 12.0
+    fronts = ((a0, a0 + 14.0, None), ((a0 + a1) / 2 - 11.0, (a0 + a1) / 2 + 11.0, "crest"), (a1 - 14.0, a1, None))
+    wing_block(gp, SEL, WING_TOP, ("sea", "land", "sw"), holes={"sea": [(a1 - p1, a1 - p0) for p0, p1, _ in fronts], "land": [(A0, A1)]})
+    for pa0, pa1, med in fronts:
         projection(gp, Fsea, a1 - pa1, a1 - pa0, WING_TOP + 1.6, 1.6, med)
     # land side: the Medhal portico on the Saltanat Kapısı's axis
-    A0, A1 = sal_a - a0 - 12.0, sal_a - a0 + 12.0
     projection(gp, Fland, A0, A1, WING_TOP + 2.4, 2.2, "crest", ph=4.0)
     portico(gp, Fland.sub(0.0, 2.2), A0 + 2.5, A1 - 2.5, 6, 4.2, 6.6)
-    flagpole(gp, Fland.sub(0.0, 1.0), (A0 + A1) / 2 + 0.1, -4.0, h=WING_TOP + 2.4 + 10.5, flag_w=5.4)
+    flagpole(gp, Fland.sub(0.0, 1.0), (A0 + A1) / 2 - 6.0, -4.0, h=WING_TOP + 2.4 + 10.5, flag_w=5.4)
     muayede(gp)
     a0, a1, d0, d1 = HAR
-    wing_block(gp, HAR, WING_TOP - 0.6, ("sea", "land", "ne"))
+    fronts = ((a1 - 14.0, a1, None), (a0 + 30.0, a0 + 44.0, "crest"))
+    wing_block(gp, HAR, WING_TOP - 0.6, ("sea", "land", "ne"), holes={"sea": [(a1 - p1, a1 - p0) for p0, p1, _ in fronts]})
     Fhs = coast_sides(*HAR)["sea"][0]
-    for pa0, pa1, med in ((a1 - 14.0, a1, None), (a0 + 30.0, a0 + 44.0, "crest")):
+    for pa0, pa1, med in fronts:
         projection(gp, Fhs, a1 - pa1, a1 - pa0, WING_TOP + 1.0, 1.4, med)
     for (a0_, a1_, d0_, d1_) in (SEL, MUA, HAR):
         COLS.prism([cf(a0_, d0_), cf(a1_, d0_), cf(a1_, d1_), cf(a0_, d1_)], Z0 - 0.6, Z0 + 8.0)
@@ -1694,6 +1967,8 @@ def build():
     n = max(1, round(L / 6.6))
     use_col("dolmabahce_sarayi")
     pier_fence(gq, Fq, 0.0, L, L / n, {round(n * f) for f in (0.2, 0.42, 0.6, 0.8)})
+    flat(gq, [(*cf(a, d), Z0 + 0.045) for a, d in ((a_sw - 0.4, SEA_D - 2.3), (a_ne + 0.4, SEA_D - 2.3), (a_ne + 0.4, SEA_D + 0.95), (a_sw - 0.4, SEA_D + 0.95))],
+         "m:pave", 1.0)
     emit(gq, "lmx_dolmabahce_sarayi_sea")
 
     # ---- gardens: Has Bahçe with the swan fountain, drives, beds, palms, trees
@@ -1701,44 +1976,31 @@ def build():
     gate_d = ad(FSg.p(0, -3.4))[1]
     pc_a, pc_d = sal_a, (SEL[3] + gate_d) / 2
     Fg = Fm(cf(pc_a, pc_d), CU)
-    plaza(gg, Fg, [(-4.0, gate_d - pc_d - 9.0), (4.0, gate_d - pc_d - 9.0), (4.0, 9.0), (-4.0, 9.0)], "m:pave", 1.0)
-    plaza(gg, Fg, [(-4.0, -9.0), (4.0, -9.0), (4.0, SEL[3] + 2.0 - pc_d), (-4.0, SEL[3] + 2.0 - pc_d)], "m:pave", 1.0)
+    plaza(gg, Fg, [(-4.0, gate_d - pc_d - 9.0), (4.0, gate_d - pc_d - 9.0), (4.0, 9.0), (-4.0, 9.0)], "m:pave", 1.0, lift=0.045)
+    plaza(gg, Fg, [(-4.0, -9.0), (4.0, -9.0), (4.0, SEL[3] + 2.0 - pc_d), (-4.0, SEL[3] + 2.0 - pc_d)], "m:pave", 1.0, lift=0.045)
     ring = [(13.0 * math.cos(2 * math.pi * i / 16), 13.0 * math.sin(2 * math.pi * i / 16)) for i in range(16)]
-    plaza(gg, Fg, ring, "m:pave", 1.0, lift=0.05)
+    plaza(gg, Fg, ring, "m:pave", 1.0, lift=0.07)
     # Kuğulu Havuz: marble basin, tiered fountain with four swans
     lathe(gg, Fg, 0.0, 0.0, [(9.2, -0.1), (9.2, 0.6), (8.5, 0.68), (8.4, 0.3)], 20, "m:white", False, 1.0)
     flat(gg, [Fg.p(8.4 * math.cos(2 * math.pi * i / 20), 8.4 * math.sin(2 * math.pi * i / 20), 0.45) for i in range(20)], "sea", 1.05)
-    lathe(gg, Fg, 0.0, 0.0, [(2.0, 0.3), (1.7, 0.9), (0.7, 1.2), (0.6, 1.5), (3.1, 1.7), (3.0, 2.0), (0.6, 2.1), (0.45, 3.3),
-                             (1.9, 3.6), (1.8, 3.85), (0.4, 3.95), (0.35, 4.8), (0.75, 5.0), (0.0, 5.7)], 10, "m:white", True, 1.0)
+    x, y = Fg.p(0, 0)[:2]
+    bowl = lambda prof, n, dip: scalloped(gg, x, y, [(r_, Z0 + z) for r_, z in prof], n, "m:white", dip)
+    lathe(gg, Fg, 0.0, 0.0, [(1.9, 0.3), (1.9, 0.75), (1.0, 0.95), (0.62, 1.25), (0.55, 1.75)], 10, "m:white", True, 0.95)
+    bowl([(0.55, 1.70), (1.6, 1.86), (2.55, 2.16), (2.60, 2.34), (2.2, 2.30)], 9, 0.90)
+    flat(gg, [Fg.p(2.25 * math.cos(2 * math.pi * i / 12), 2.25 * math.sin(2 * math.pi * i / 12), 2.26) for i in range(12)], "sea", 1.1)
+    lathe(gg, Fg, 0.0, 0.0, [(0.62, 2.2), (0.36, 2.55), (0.30, 3.2), (0.44, 3.45)], 8, "m:white", True, 0.95)
+    bowl([(0.40, 3.40), (0.95, 3.52), (1.40, 3.78), (1.42, 3.92), (1.15, 3.88)], 7, 0.88)
+    flat(gg, [Fg.p(1.2 * math.cos(2 * math.pi * i / 10), 1.2 * math.sin(2 * math.pi * i / 10), 3.85) for i in range(10)], "sea", 1.1)
+    grand_vase(gg, Fg, 0.0, 0.0, 3.80, 0.95, False)
     for k in range(4):
         ang = math.pi / 4 + k * math.pi / 2
-        ca, sa_ = math.cos(ang), math.sin(ang)
-        Fsw = Fg.sub(2.15 * ca, 2.15 * sa_, ang + math.pi / 2)
-        box(gg, Fsw, -0.45, 0.45, -0.28, 0.28, 2.0, 2.5, "white", 1.12)
-        box(gg, Fsw, 0.25, 0.42, -0.08, 0.08, 2.5, 3.2, "white", 1.12, skip=("bot",))
-        box(gg, Fsw, 0.25, 0.62, -0.09, 0.09, 3.1, 3.3, "white", 1.12, skip=("bot",))
-    # flower beds with box hedges either side of the drive, flowering shrubs, palms
+        swan(gg, Fg.sub(4.6 * math.cos(ang), 4.6 * math.sin(ang), ang), 0.62)
+    # lawns inside low box hedges with a mixed flower border and flowering shrubs, either side of the drive (photo 07)
     for sa in (-1, 1):
         for o0, o1 in ((2.0, min(17.0, gate_d - pc_d - 2.0)), (-2.0, max(-17.0, SEL[3] + 8.0 - pc_d))):
             lo, hi = sorted((o0, o1))
-            if hi - lo < 4.0:
-                continue
-            a0_, a1_ = sorted((sa * 15.0, sa * 27.0))
-            plaza(gg, Fg, [(a0_, lo), (a1_, lo), (a1_, hi), (a0_, hi)], "plant_dark", 1.0, lift=0.04)
-            rows = 3
-            for k in range(rows):           # rows of flowers with green between them
-                b0 = a0_ + 1.2 + (a1_ - a0_ - 2.4) * (k + 0.18) / rows
-                b1 = a0_ + 1.2 + (a1_ - a0_ - 2.4) * (k + 0.82) / rows
-                plaza(gg, Fg, [(b0, lo + 1.1), (b1, lo + 1.1), (b1, hi - 1.1), (b0, hi - 1.1)],
-                      ("flower_pink", "flower_yel", "flower_red")[k], 0.92, lift=0.09)
-            box(gg, Fg, a0_, a1_, lo, lo + 0.5, -0.1, 0.55, "plant_dark", 0.9)
-            box(gg, Fg, a0_, a1_, hi - 0.5, hi, -0.1, 0.55, "plant_dark", 0.9)
-            for k in range(4):
-                x, y = Fg.p(a0_ + 1.6 + k * (a1_ - a0_ - 3.2) / 3, (lo + hi) / 2)[:2]
-                for ang in (0.3, 0.3 + math.pi / 2):
-                    d = (math.cos(ang) * 0.9, math.sin(ang) * 0.9)
-                    gg.card([(x - d[0], y - d[1], Z0), (x + d[0], y + d[1], Z0), (x + d[0], y + d[1], Z0 + 1.9),
-                             (x - d[0], y - d[1], Z0 + 1.9)], "bush", (-d[1], d[0], 0), shade=1.05)
+            if hi - lo > 4.0:
+                garden_bed(gg, Fg, *sorted((sa * 15.0, sa * 27.0)), lo, hi, int(100 + sa * 7 + lo))
     for sa in (-1, 1):
         for so in (-1, 1):
             if so < 0 and -13.0 < SEL[3] + 6.0 - pc_d:
@@ -1747,7 +2009,7 @@ def build():
         for o in (14.0, 22.0, 30.0):
             if o < gate_d - pc_d - 12.0:
                 lamp(gg, Fg, sa * 4.9, o)
-    plaza(gg, hz, [(-6.9, 0.0), (6.9, 0.0), (6.9, -30.0), (-6.9, -30.0)], "m:pave", 1.0)
+    plaza(gg, hz, [(-6.9, -0.6), (6.9, -0.6), (6.9, -30.0), (-6.9, -30.0)], "m:pave", 1.0, lift=0.05)
     for sa in (-1, 1):
         palm(gg, *hz.p(sa * 9.5, -5.0)[:2], 8.0)
     # trees: the old card trees, kept where nothing stands now
@@ -1755,7 +2017,7 @@ def build():
     pool = Vector(cf(pc_a, pc_d))
     gate_zones = [local_rect(FS, -SAL_CUT - 2.0, SAL_CUT + 2.0, 2.0, -SAL_SET - 3.4 - 13.0),
                   local_rect(FH, -HAZ_CUT - 2.0, HAZ_CUT + 2.0, 2.0, -HAZ_SET - 3.4 - 31.0),
-                  local_rect(FS, -9.0, 9.0, 0.0, -60.0)]
+                  local_rect(FS, -9.0, 9.0, 0.0, -60.0), local_rect(FH, -5.0, 5.0, 0.0, -80.0)]
     wl = Line(wall_pts)
     for x, y, h in OLD_TREES:
         a, d = ad((x, y))
@@ -1768,6 +2030,10 @@ def build():
         if wl.nearest((x, y)) < 5.0:
             continue
         if a < a_sw - 1.0 and (Vector((x, y)) - Vector((-313.5, -203.0))).length < 24.0:
+            continue
+        off = min(math.hypot(max(a0_ - a, 0.0, a - a1_), max(d0_ - d, 0.0, d - d1_)) for a0_, a1_, d0_, d1_ in (SEL, MUA, HAR))
+        h = min(h, (off - 1.0) / 0.40)          # the crown stops short of the facade
+        if h < 5.5:
             continue
         keep.append((x, y, h))
     for x, y, h in keep:
@@ -1783,7 +2049,7 @@ def build():
         s += 8.0 + 3.0 * rng.random()
         if ad(q)[1] < 50.0 or any(inside(tuple(q), z) for z in BLD_CLEAR[2:] + gate_zones):
             continue
-        if any((Vector((x, y)) - q).length < 3.5 for x, y, _ in keep):
+        if any((Vector((x, y)) - q).length < 3.5 for x, y, _ in keep) or (q - Vector((-182.2, -71.6))).length < 5.0:     # it hid a pavilion
             continue
         h = 12.0 + 3.0 * rng.random()
         card_tree(gg, q.x, q.y, h, h * 0.80, shade=0.95 + 0.14 * rng.random())
@@ -1823,7 +2089,7 @@ def build():
         far_box(rect(-r_, r_, -D_ + dn, -dn), zc_, zt, "m:white", "m:white")
         far_box(rect(-2.1, 2.1, -D_ + 0.1, -0.1), zt, zt + (3.8 if k == "saltanat" else 5.0), "m:white", "m:white")
     for sgn in (-1, 1):
-        c, h = sgn * (SAL_CUT - pav), pav - 0.1
+        c, h = sgn * (SAL_CUT - pav), pav - 0.45          # behind the deep windows
         far_box([FS.p(c - h, -pav + 0.2 - h)[:2], FS.p(c + h, -pav + 0.2 - h)[:2], FS.p(c + h, -pav + 0.2 + h)[:2], FS.p(c - h, -pav + 0.2 + h)[:2]],
                 0.0, 8.4, "m:white", "m:white")
         h = 1.7
@@ -1847,6 +2113,9 @@ def build():
             {"poly": band(S_HAZ - 24.0, S_HAZ + 23.0, 6.5, 13.0), "kinds": front},
             {"poly": band(S_SAL - 28.0, S_SAL + 28.0, 6.5, 13.0), "kinds": front},
             {"poly": band(74.0, 122.0, 9.5, 15.6, 16), "kinds": ["K_tree"]},
+            {"poly": grounds, "kinds": ["K_tree", "K_bench"]},
+            *({"poly": [[x - 1.5, y - 1.5], [x + 1.5, y - 1.5], [x + 1.5, y + 1.5], [x - 1.5, y + 1.5]], "kinds": ["K_tree", "K_bench"]}
+              for x, y in ((40.5, -56.6), (46.0, -76.5), (13.3, -20.3), (26.9, -37.5))),       # stand in the wall's east end
         ],
         "far_clear": [grounds],
         "spots": {

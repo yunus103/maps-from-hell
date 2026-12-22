@@ -6,7 +6,8 @@
 # contract shared with build_palace.py.
 # The tuğra is the real one (Abdülmecid I, refs/saltanat_kapisi/tugra_abdulmecid.png, from Wikimedia Commons),
 # recoloured gold on the gate's dark green oval. The inscription is the Hazine Kapısı's real panel, a rectified crop of
-# a Commons photo (refs/hazine_kapisi/inscription_clean.png, CC BY-SA 3.0, see SOURCES.txt there).
+# a Commons photo (refs/hazine_kapisi/inscription_clean.png, CC BY-SA 3.0, see SOURCES.txt there). Both stand only on the
+# street side; what the garden side says is on no photo, so it has ornament and unreadable lines.
 import math
 import os
 import random
@@ -34,6 +35,7 @@ SHADE = (170, 162, 150, 255)
 GOLD = (214, 170, 62, 255)
 GOLD_D = (150, 108, 30, 255)
 GREEN = (24, 70, 52, 255)
+GOLD_L = (240, 200, 90, 255)
 
 # base colours of the relief pieces (0..255 RGB)
 MARBLE = (236, 233, 225)
@@ -351,7 +353,7 @@ def marble(w, h):
 
 def leaf(w, h):
     """One leaf of the iron gates (refs/saltanat_kapisi/01, 02): white cast iron, a solid foot panel with a roundel, a
-    bar-and-lozenge mesh round two medallions, an openwork crest rising to a pine cone in the middle; gilt rims. The
+    bar-and-lozenge mesh round two medallions, an openwork crest rising to a pine cone in the middle, all white (hazine 07, saltanat 02). The
     openings are cut out, and the garden's dark green stays under them so that far mip levels darken, not whiten."""
     R = Relief(w, h, GARDEN, solid=False, veins=0)
     R.own = np.ones((R.H, R.W), bool)
@@ -385,12 +387,12 @@ def leaf(w, h):
         R.up(R.pen().rect(0, y, w, y + t), 2.6, 1.8, IRON)
     for y in (y_sh + 4, y_mid - 9):
         R.up(R.pen().rect(st, y, w - st, y + 2.6), 1.6, 1.2, IRON)
-    # medallions with gilt rims
+    # medallions with raised rims
     for cy, r in ((h * 0.355, 17.0), (h * 0.535, 19.0), ((y_low + h) / 2 - 1, 21.0)):
-        R.up(R.pen().ell(w / 2, cy, r + 2.6), 2.2, 1.4, GILT)
+        R.up(R.pen().ell(w / 2, cy, r + 2.6), 2.2, 1.4, IRON)
         R.up(R.pen().ell(w / 2, cy, r), -1.6, 1.0, (228, 226, 214))
         rosette_r(R, w / 2, cy, r * 0.96, 10, 2.4, rim=False)
-        dome(R, w / 2, cy, r * 0.2, 3.0, GILT)
+        dome(R, w / 2, cy, r * 0.2, 3.0, IRON)
     # crest: volutes stepping up to the middle, shell, pine cone; cut out
     c = w / 2
     yb = y_sh - 2
@@ -400,11 +402,11 @@ def leaf(w, h):
         R.up(R.pen().taper(bezier([(c + sg * w * 0.47, yb), (c + sg * w * 0.42, yb - 24), (c + sg * w * 0.2, yb - 22), (c + sg * 4, yb - 42)]), 4.6, 3.4),
              2.4, 1.8, IRON)
         acanthus(R, c + sg * w * 0.33, yb - 16, -math.pi / 2 + sg * 0.35, 13, 7, 2.2, 3, IRON)
-        dome(R, c + sg * (w / 2 - 3.2), yb - 4, 3.2, 3.0, GILT)
+        dome(R, c + sg * (w / 2 - 3.2), yb - 4, 3.2, 3.0, IRON)
     shell_r(R, c, yb - 6, 13, 2.4, 7, col=IRON)
     R.up(R.pen().rect(c - 2.6, yb - 44, c + 2.6, yb - 16), 2.4, 1.6, IRON)
     dome(R, c, yb - 34, 6.0, 3.6, IRON)
-    dome(R, c, yb - 46, 5.2, 4.0, GILT, 7.0)
+    dome(R, c, yb - 46, 5.2, 4.0, IRON, 7.0)
     # openings
     solid = np.zeros((R.H, R.W), bool)
     solid |= (R.z > 0.05) | (yy >= y_mid)
@@ -473,15 +475,18 @@ def entab(w, h):
 
 
 def modil(w, h):
-    """Cornice soffit with modillions (top = outer lip)."""
-    R = Relief(w, h, (196, 194, 188), veins=0)
+    """Cornice soffit (top = outer lip): square dentils, two close greys, so that it reads as cut stone at a distance."""
+    R = Relief(w, h, (214, 214, 212), veins=0)
     n = 15
     for i in range(n):
         x = (i + 0.5) * w / n
-        R.up(R.pen().rect(x - 2.2, 1.0, x + 2.2, h - 1), 3.4, 1.2, CARVED)
-    R.up(R.pen().rect(0, 0, w, 2.2), 3.6, 1.2, CARVED)
-    R.up(R.pen().rect(0, h - 2.4, w, h), 2.0, 1.2, CARVED)
-    return R.bake(shadow=0.40, ao=0.40, lift=0.62)
+        R.up(R.pen().rect(x - 2.3, 3.4, x + 2.3, h - 3.0), 2.2, 0.8, (238, 237, 233))
+    R.up(R.pen().rect(0, 0, w, 3.0), 2.6, 1.2, CARVED)
+    R.up(R.pen().rect(0, h - 2.6, w, h), 1.6, 1.0, CARVED)
+    im = np.asarray(R.bake(shadow=0.22, ao=0.26, lift=0.62)).astype(float)
+    # the game lights undersides with a warm ground colour: the stone starts cool, or the cornices read as timber
+    im[..., :3] *= (0.74, 0.86, 1.0)
+    return Image.fromarray(im.clip(0, 255).astype("uint8"))
 
 
 def archi(w, h):
@@ -554,20 +559,20 @@ def bay(w, h):
     """Street-wall bay (refs/saltanat_kapisi/07, 13): rusticated courses bent round a rosette roundel, shade under the
     cornice, weathered foot."""
     R = Relief(w, h, MARBLE, seed=21, veins=0.7)
-    cx, cy, r = w / 2, h * 0.36, 17.0
+    cx, cy, r = w / 2, h * 0.40, 9.4
     courses(R, 0, h, 8)
     # voussoirs fanning round the roundel
-    fan = R.pen().ell(cx, cy, r + 13)
+    fan = R.pen().ell(cx, cy, r + 7)
     R.z[fan.np()] = 0
     p = R.pen()
-    for i in range(18):
-        a = 2 * math.pi * (i + 0.5) / 18
-        p.line([(cx + math.cos(a) * r, cy + math.sin(a) * r), (cx + math.cos(a) * (r + 13), cy + math.sin(a) * (r + 13))], 1.3)
-    p2 = R.pen().ell(cx, cy, r + 13.4)
-    p2.ell(cx, cy, r + 12.2, None, 0)
+    for i in range(14):
+        a = 2 * math.pi * (i + 0.5) / 14
+        p.line([(cx + math.cos(a) * r, cy + math.sin(a) * r), (cx + math.cos(a) * (r + 7), cy + math.sin(a) * (r + 7))], 1.0)
+    p2 = R.pen().ell(cx, cy, r + 7.2)
+    p2.ell(cx, cy, r + 6.2, None, 0)
     R.up(p.np() | p2.np(), -1.4, 0.6)
     R.up(R.pen().ell(cx, cy, r + 1.5), 2.2, 1.6, CARVED)
-    rosette_r(R, cx, cy, r, 14, 2.8)
+    rosette_r(R, cx, cy, r, 10, 2.4)
     im = R.bake(shadow=0.7)
     # cornice shade and foot grime
     a = np.asarray(im).astype(float)
@@ -597,32 +602,31 @@ def arched(p, cx, w, ztop, zbot, v=255):
     return p
 
 
-def pavface(w, h):
-    """Ground stage of a corner pavilion: arched window between carved strips, rusticated corners."""
-    R = Relief(w, h, MARBLE, seed=31, veins=0.6)
-    courses(R, 0, h, 11)
+def pavwin(w, h):
+    """Arched window of a corner pavilion (refs/saltanat_kapisi/11, 13): dark glass, brown frame, round-headed twin lights."""
+    R = Relief(w, h, (112, 78, 52), solid=False, seed=31, veins=0)
     c = w / 2
+    shape = arched(R.pen(), c, w, 0, h)
+    R.up(shape, 0.4, 0.2, (112, 78, 52))
+    g = R.pen()
+    y0 = c + 3                                              # transom below the fan
+    fan = arched(R.pen(), c, w - 9, 4.5, y0 - 2).rect(0, y0 - 2, w, h, 0)
+    glass(R, fan)
     for sg in (-1, 1):
-        x = c + sg * 26.5
-        R.up(R.pen().rect(x - 6, 4, x + 6, h), 2.0, 1.2, CARVED)
-        R.up(R.pen().rect(x - 4, 16, x + 4, h - 16), -1.2, 0.8, FIELD)
-        for k in range(5):
-            y = 24 + k * (h - 48) / 4
-            dome(R, x, y, 2.8, 2.4)
-            acanthus(R, x, y + 4, math.pi / 2, 11, 6.4, 2.2, 3)
-        acanthus(R, x, 15, -math.pi / 2, 10, 11, 2.6, 3)
-    R.up(arched(R.pen(), c, 36, 10, h - 8), 2.4, 1.6, CARVED)
-    p = arched(R.pen(), c, 26, 15, h - 9)
-    glass(R, p)
-    q = R.pen()
-    q.rect(c - 1.3, 15, c + 1.3, h - 9)
-    for y in (28, 52, 76):
-        q.rect(c - 13, y - 1.1, c + 13, y + 1.1)
-    m = q.np() & p.np()
-    R.up(m, 1.8, 0.9, (120, 84, 56))
-    R.up(R.pen().rect(c - 20, h - 10, c + 20, h - 5), 3.0, 1.6, CARVED)
-    acanthus(R, c, 16, -math.pi / 2, 13, 12, 3.0, 3)
-    return R.bake(shadow=0.72)
+        x = c + sg * (w - 9) / 4 + sg * 0.6
+        glass(R, arched(R.pen(), x, (w - 9) / 2 - 2.4, y0 + 2.5, h * 0.66).rect(0, h * 0.66, w, h, 0))
+        glass(R, R.pen().rect(x - (w - 9) / 4 + 1.2, h * 0.66 + 3, x + (w - 9) / 4 - 1.2, h - 5))
+    m = fan.np()
+    for a in (0.25, 0.5, 0.75):
+        t = math.pi * a
+        g.line([(c, y0 - 2), (c - math.cos(t) * c, y0 - 2 - math.sin(t) * c)], 1.9)
+    g.ell(c, y0 - 2, 6.5)
+    R.up(g.np() & m, 2.6, 0.9, (132, 94, 62))
+    a = np.asarray(R.bake(shadow=0.6)).copy()
+    k = np.asarray(Image.fromarray((shape.np() * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS))
+    a[..., 3] = k
+    a[..., :3] = np.where(k[..., None] < 200, np.array((112, 78, 52), np.uint8), a[..., :3])
+    return Image.fromarray(a, "RGBA")
 
 
 def pavtop(w, h):
@@ -1044,65 +1048,84 @@ def cartouche(w, h):
 
 def garland(w, h):
     R = Relief(w, h, CARVED, solid=False, seed=5, veins=0)
-    swag(R, 7, 6, w - 7, 6, h - 14, 6.4)
+    swag(R, 9, 7, w - 9, 7, h - 15.5, 5.6)
     for sg in (-1, 1):
-        x = w / 2 + sg * (w / 2 - 5.5)
-        dome(R, x, 5.5, 4.4, 3.0)
-        acanthus(R, x, 8, math.pi / 2, 14, 7, 2.6, 3)
+        x = w / 2 + sg * (w / 2 - 7.0)
+        dome(R, x, 6.8, 4.2, 3.0)
+        acanthus(R, x, 9, math.pi / 2, 11, 7, 2.6, 3)
     return R.bake(shadow=0.7)
 
 
-def tugra(w, h):
-    """Gold frame, dark green oval, the real tuğra of Abdülmecid I in gold."""
+def oval(w, h):
+    """Gilt frame round a dark green oval."""
     im, d = canvas(w, h)
     W, H = w * K, h * K
     d.ellipse([0, 0, W - 1, H - 1], fill=GOLD_D)
     d.ellipse([3 * K, 3 * K, W - 3 * K, H - 3 * K], fill=GOLD)
     d.ellipse([7 * K, 7 * K, W - 7 * K, H - 7 * K], fill=GREEN)
-    if os.path.exists(TUGRA):
-        t = Image.open(TUGRA).convert("RGBA")
-        # dark strokes on light ground -> alpha mask
-        g = t.convert("L")
-        a = t.split()[3]
-        ink = Image.eval(g, lambda v: 255 - v)
-        ink = Image.composite(ink, Image.new("L", t.size, 0), a)
-        bb = ink.point(lambda v: 255 if v > 60 else 0).getbbox()
-        if bb:
-            ink = ink.crop(bb)
-        tw, th = int(W * 0.74), int(H * 0.70)
-        s = min(tw / ink.width, th / ink.height)
-        ink = ink.resize((max(1, int(ink.width * s)), max(1, int(ink.height * s))), Image.LANCZOS)
-        ink = ink.filter(ImageFilter.MaxFilter(3))
-        ink = ink.point(lambda v: 255 if v > 90 else int(v * 2.5))
-        gold = Image.new("RGBA", ink.size, (240, 200, 90, 255))
-        im.paste(gold, ((W - ink.width) // 2, (H - ink.height) // 2 + int(H * 0.02)), ink)
-    else:
-        f = ImageFont.truetype(FONT_SERIF, int(H * 0.3))
-        d.text((W / 2, H / 2), "ﷲ", font=f, fill=GOLD, anchor="mm")
+    return im, d
+
+
+def laurel(d, pts, n, ln):
+    """A gilt laurel branch along pts, n leaf pairs."""
+    d.line([(x * K, y * K) for x, y in pts], fill=GOLD_L, width=int(0.9 * K))
+    for i in range(1, n + 1):
+        k = min(len(pts) - 2, int(i * (len(pts) - 1) / n))
+        (x, y), (x1, y1) = pts[k], pts[k + 1]
+        a = math.atan2(y1 - y, x1 - x)
+        for sg in (-1, 1):
+            b = a + sg * 0.75
+            u, v = (math.cos(b), math.sin(b)), (-math.sin(b), math.cos(b))
+            m = ln * (1.0 - 0.35 * i / n)
+            d.polygon([((x + u[0] * m * t + v[0] * m * o) * K, (y + u[1] * m * t + v[1] * m * o) * K)
+                       for t, o in ((0, 0), (0.35, 0.17), (0.7, 0.13), (1, 0), (0.7, -0.13), (0.35, -0.17))], fill=GOLD_L)
+
+
+def tugra(w, h):
+    """The street-side oval of both gates (refs/hazine_kapisi/07, 11; refs/saltanat_kapisi/01, 07): the real tuğra of
+    Abdülmecid I with the laurel spray at its right."""
+    im, d = oval(w, h)
+    W, H = w * K, h * K
+    t = Image.open(TUGRA).convert("RGBA")
+    # dark strokes on light ground -> alpha mask
+    ink = Image.composite(Image.eval(t.convert("L"), lambda v: 255 - v), Image.new("L", t.size, 0), t.split()[3])
+    ink = ink.crop(ink.point(lambda v: 255 if v > 60 else 0).getbbox())
+    s = min(W * 0.66 / ink.width, H * 0.66 / ink.height)
+    ink = ink.resize((int(ink.width * s), int(ink.height * s)), Image.LANCZOS).filter(ImageFilter.MaxFilter(3))
+    ink = ink.point(lambda v: 255 if v > 90 else int(v * 2.5))
+    im.paste(Image.new("RGBA", ink.size, GOLD_L), (int(W * 0.46 - ink.width / 2), (H - ink.height) // 2 + int(H * 0.03)), ink)
+    laurel(d, bezier([(w * 0.80, h * 0.56), (w * 0.79, h * 0.42), (w * 0.73, h * 0.30), (w * 0.62, h * 0.22)]), 5, 6.5)
     return down(im, w, h)
 
 
-def clock(w, h):
-    im, d = canvas(w, h)
-    W, H = w * K, h * K
-    d.ellipse([0, 0, W - 1, H - 1], fill=GOLD_D)
-    d.ellipse([4 * K, 4 * K, W - 4 * K, H - 4 * K], fill=GOLD)
-    d.ellipse([8 * K, 8 * K, W - 8 * K, H - 8 * K], fill=(248, 244, 232, 255))
-    cx, cy = W / 2, H / 2
-    r = W / 2 - 9 * K
-    f = ImageFont.truetype(FONT_SERIF, int(W * 0.11))
-    roman = ["XII", "I", "II", "III", "IIII", "V", "VI", "VII", "VIII", "IX", "X", "XI"]
-    for i in range(12):
-        a = -math.pi / 2 + i * math.pi / 6
-        d.text((cx + math.cos(a) * r * 0.86, cy + math.sin(a) * r * 0.86), roman[i], font=f, fill=(30, 30, 34, 255), anchor="mm")
-    for i in range(60):
-        a = i * math.pi / 30
-        r0 = r * (1.0 if i % 5 else 1.04)
-        d.line([(cx + math.cos(a) * r0, cy + math.sin(a) * r0), (cx + math.cos(a) * r * 1.08, cy + math.sin(a) * r * 1.08)],
-               fill=(30, 30, 34, 255), width=K)
-    for ang, ln, wd in ((-math.pi / 2 + 2 * math.pi * 10.2 / 12, 0.5, 4), (-math.pi / 2 + 2 * math.pi * 0.2, 0.75, 3)):
-        d.line([(cx, cy), (cx + math.cos(ang) * r * ln, cy + math.sin(ang) * r * ln)], fill=(20, 20, 24, 255), width=wd * K)
-    d.ellipse([cx - 4 * K, cy - 4 * K, cx + 4 * K, cy + 4 * K], fill=GOLD)
+def spray(w, h):
+    """The gates' garden-side oval: no photo shows its wording, so it carries only the laurel spray that stands beside the
+    tuğra on the street side (refs/hazine_kapisi/07), twice, tied at the foot."""
+    im, d = oval(w, h)
+    for sg in (-1, 1):
+        laurel(d, bezier([(w / 2 + sg * 2, h * 0.76), (w / 2 + sg * 20, h * 0.72), (w / 2 + sg * 27, h * 0.48), (w / 2 + sg * 13, h * 0.24)]), 8, 8.0)
+    d.ellipse([(w / 2 - 2.6) * K, (h * 0.76 - 2.2) * K, (w / 2 + 2.6) * K, (h * 0.76 + 2.2) * K], fill=GOLD_L)
+    return down(im, w, h)
+
+
+def gpanel(w, h):
+    """Hazine, garden side (refs/hazine_kapisi/09): four cartouches of gilt lines on dark green. The photo is too far to
+    read them, so they are broken strokes on purpose, not letters."""
+    im, d = canvas(w, h, GREEN)
+    d.rectangle([0, 0, w * K - 1, h * K - 1], outline=GOLD, width=int(1.6 * K))
+    d.line([(w * K / 2, 0), (w * K / 2, h * K)], fill=GOLD, width=int(1.4 * K))
+    d.line([(0, h * K / 2), (w * K, h * K / 2)], fill=GOLD, width=int(1.0 * K))
+    d.ellipse([(w / 2 - 4) * K, (h / 2 - 4) * K, (w / 2 + 4) * K, (h / 2 + 4) * K], fill=GOLD)
+    rng = random.Random(9)
+    for col in range(2):
+        for row in range(2):
+            x, x1 = w / 2 * col + 7, w / 2 * (col + 1) - 7
+            y = h / 4 + row * h / 2
+            while x < x1 - 2:
+                ln, bow, dy = rng.uniform(3.0, 6.5), rng.uniform(-1.9, 1.9), rng.uniform(-0.9, 0.9)
+                pts = [((x + ln * t / 6) * K, (y + dy + bow * math.sin(math.pi * t / 6)) * K) for t in range(7)]
+                d.line(pts, fill=(206, 164, 74, 255), width=int(rng.uniform(0.8, 1.4) * K), joint="curve")
+                x += ln * rng.uniform(0.55, 0.9)
     return down(im, w, h)
 
 
@@ -1144,39 +1167,55 @@ def inscription(w, h):
     return down(out.convert("RGBA"), w, h)
 
 
-def palm(w, h):
+def frond(w, h):
+    """One palm frond seen from above, stem from the left: a rib with leaflets swept toward the tip."""
     im, d = canvas(w, h)
     W, H = w * K, h * K
-    cx, cy = W / 2, H * 0.42
-    import random
-    rng = random.Random(3)
-    for i in range(15):
-        a = math.pi * (0.05 + 0.9 * i / 14) + rng.uniform(-0.08, 0.08)
-        ln = W * rng.uniform(0.38, 0.48)
-        droop = rng.uniform(0.25, 0.45)
-        pts = []
-        for t in range(9):
-            u = t / 8
-            x = cx - math.cos(a) * ln * u
-            y = cy - math.sin(a) * ln * u * (1 - droop * u) + droop * ln * u * u * 0.9
-            pts.append((x, y))
-        g = (60 + rng.randint(-10, 15), 110 + rng.randint(-15, 20), 48, 255)
-        for j in range(len(pts) - 1):
-            (x0, y0), (x1, y1) = pts[j], pts[j + 1]
-            wd = ((1 - j / 8) * 7 * K + 2 * K) * w / 96
-            nx, ny = -(y1 - y0), (x1 - x0)
-            ln2 = math.hypot(nx, ny) or 1
-            nx, ny = nx / ln2 * wd, ny / ln2 * wd
-            d.polygon([(x0 - nx, y0 - ny), (x1 - nx * 0.8, y1 - ny * 0.8), (x1 + nx * 0.8, y1 + ny * 0.8), (x0 + nx, y0 + ny)], fill=g)
-    d.ellipse([cx - 3 * K, cy - 2 * K, cx + 3 * K, cy + 5 * K], fill=(110, 84, 50, 255))
-    return down(im, w, h)
+    rnd = random.Random(3)
+    c = H / 2
+    n = 30
+    for i in range(n):
+        u = 0.05 + 0.93 * i / (n - 1)
+        ln = H * 0.49 * min(1.0, 0.45 + 2.6 * u) * (1.0 - 0.80 * max(0.0, u - 0.45) / 0.55)
+        for sg in (-1, 1):
+            x = W * u + rnd.uniform(-0.4, 0.4) * K
+            sw = ln * rnd.uniform(0.75, 1.05)
+            tip = (min(W - K, x + sw), c + sg * ln * rnd.uniform(0.90, 1.0))
+            q = rnd.uniform(-14, 16)
+            col = (int(78 + q), int(128 + q), int(52 + q * 0.5), 255) if sg < 0 else (int(62 + q), int(110 + q), 46, 255)
+            b = 1.55 * K
+            d.polygon([(x - b, c), (x + b, c), ((x + tip[0]) / 2 + b * 0.9, (c + tip[1]) / 2), tip, ((x + tip[0]) / 2 - b * 0.9, (c + tip[1]) / 2)], fill=col)
+    d.polygon([(0, c - 1.7 * K), (W * 0.97, c - 0.5 * K), (W * 0.97, c + 0.5 * K), (0, c + 1.7 * K)], fill=(146, 150, 78, 255))
+    a = np.asarray(down(im, w, h)).copy()
+    a[a[..., 3] < 8, :3] = (66, 112, 46)             # the cut-out keeps the leaf colour under it
+    return Image.fromarray(a, "RGBA")
+
+
+def setts(w, h):
+    """Granite setts in offset rows."""
+    R = Relief(w, h, (150, 149, 146), seed=77, veins=0)
+    rnd = random.Random(8)
+    rows, n = 6, 5
+    p = R.pen()
+    for i in range(rows):
+        y0, y1 = h * i / rows, h * (i + 1) / rows
+        for k in range(n + 1):
+            x0 = (k - (i % 2) * 0.5) * w / n
+            v = rnd.randint(-15, 15)
+            if x0 + w / n > 0 and x0 < w:
+                R.paint(R.pen().rect(max(0, x0), y0, min(w, x0 + w / n), y1), (158 + v, 156 + v, 151 + v), 0.9)
+            if 0 < x0 < w:
+                p.rect(x0 - 0.5, y0, x0 + 0.5, y1)
+        p.rect(0, y0 - 0.5, w, y0 + 0.5)
+    R.up(p, -1.2, 0.5, (112, 110, 106))
+    return R.bake(soft=0.3)
 
 
 def aframe(lines, arrow):
     def draw(w, h):
         im, d = canvas(w, h, (252, 250, 244, 255))
         W, H = w * K, h * K
-        d.rectangle([0, 0, W - 1, H - 1], outline=(40, 40, 44, 255), width=int(1.5 * K))
+        d.rectangle([0, 0, W - 1, H - 1], outline=(40, 40, 44, 255), width=int(1.8 * K))
         y = H * 0.1
         k = w / 72
         for txt, sz, col in lines:
@@ -1196,8 +1235,8 @@ def aframe(lines, arrow):
 def main():
     fns = {k: globals()[k] for k in RECTS if k not in ("sign150", "signno")}
     fns["sign150"] = aframe([("DOLMABAHÇE", 8.5, (20, 30, 90, 255)), ("SARAYI", 8.5, (20, 30, 90, 255)),
-                             ("DOLMABAHÇE", 6, (60, 60, 64, 255)), ("PALACE", 6, (60, 60, 64, 255))], True)
-    fns["signno"] = aframe([("GEÇMEK", 9, (200, 30, 30, 255)), ("YASAKTIR", 9, (200, 30, 30, 255)),
+                             ("DOLMABAHÇE", 7, (60, 60, 64, 255)), ("PALACE", 7, (60, 60, 64, 255))], True)
+    fns["signno"] = aframe([("GEÇMEK", 9, (30, 30, 34, 255)), ("YASAKTIR", 9, (30, 30, 34, 255)),
                             ("NO", 9, (30, 30, 34, 255)), ("ENTRANCE", 8, (30, 30, 34, 255))], False)
     S, B = atlas_rects.SLOT_PX, atlas_rects.PAD
     out = np.zeros((S, S, 4), np.uint8)

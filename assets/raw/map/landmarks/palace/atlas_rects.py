@@ -3,11 +3,11 @@
 SLOT_PX = 512
 PAD = 2             # free pixels round every picture (its edge colour is bled into them)
 SIZES = {
-    "leaf": (92, 232),         # one leaf of the white-and-gilt iron gates (inner edge right)
+    "leaf": (92, 232),         # one leaf of the white iron gates (inner edge right)
     "wing": (64, 180),         # palace wing: one window bay, two storeys
     "spandrel": (128, 116),    # arch spandrel, left edge = keystone axis, bottom edge = springing
     "bay": (132, 100),         # street-wall bay: rusticated courses fanning round a rosette roundel
-    "pavface": (90, 110),     # corner pavilion, ground stage
+    "pavwin": (50, 116),       # corner pavilion: arched window, cut out round the head
     "pavtop": (68, 90),       # corner pavilion, carved upper stage
     "panel": (54, 148),        # Saltanat side panel: salmon marble, wreathed oval
     "crest": (132, 116),       # carved crest cut-out: volutes, shell, foliage, pine cone
@@ -37,20 +37,22 @@ SIZES = {
     "garland": (68, 22),
     "marble": (64, 64),        # plain veined marble
     "tugra": (100, 75),
-    "clock": (58, 58),
-    "palm": (66, 66),
-    "flag": (54, 36),
-    "sign150": (42, 54),
-    "signno": (42, 54),
+    "spray": (64, 48),        # garden-side oval of both gates: gilt laurel, no lettering
+    "gpanel": (120, 18),       # Hazine, garden side: gilt lines on green, unreadable on purpose
+    "frond": (100, 30),        # one palm frond, stem on the middle line, cut out
+    "setts": (46, 46),         # grey granite setts of the Hazine forecourt
+    "flag": (66, 44),
+    "sign150": (56, 72),
+    "signno": (56, 72),
     "inscription": (218, 32),
 }
 
 
-def pack():
-    """Max-rects, best short side fit, biggest first."""
+def pack(sizes=None):
+    """Max-rects, best short side fit, biggest first (dolmabahce packs its slot 6 with it too)."""
     free = [(0, 0, SLOT_PX, SLOT_PX)]
     out = {}
-    for k, (w, h) in sorted(SIZES.items(), key=lambda kv: (-max(kv[1]), -min(kv[1]), kv[0])):
+    for k, (w, h) in sorted((sizes or SIZES).items(), key=lambda kv: (-max(kv[1]), -min(kv[1]), kv[0])):
         W, H = w + 2 * PAD, h + 2 * PAD
         best = None
         for x, y, fw, fh in free:

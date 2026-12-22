@@ -48,6 +48,6 @@ Reference photos (Wikimedia Commons, 1600 px thumbnails). File page, licence, au
   https://commons.wikimedia.org/wiki/File:Dolmabah%C3%A7e_Clock_Tower_-_20250824.jpg
   licence: CC BY-SA 4.0 | author: mike
 
-tughra_abdulhamid_ii_500.png | tughra of Abdülhamid II (vector, 500 px render): used in gold on the tower's sea and land faces (atlas slot 6)
+tughra_abdulhamid_ii_500.png | tughra of Abdülhamid II (vector, 500 px render): NOT used: photo 08 shows the crest's medallion empty, photo 10 shows the Ottoman arms over the door
   https://commons.wikimedia.org/wiki/File:Tughra_of_Abd%C3%BClhamid_II.svg
   licence: public domain | author: calligrapher Sami Efendi, vectorised by Fred the Oyster
