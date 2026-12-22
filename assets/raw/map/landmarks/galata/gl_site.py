@@ -8,8 +8,8 @@ import math
 
 import gl_atlas as GA
 from gl_geo import B, box3, closed_prism, h01, mul, norm2, open_prism, sphere
-from gl_houses import AWN, awning as street_awning, lm_quad
-from gl_kit import Face, leaf, stamp
+from gl_houses import AWN, RUBBLE, awning as street_awning, flat_window, lm_quad
+from gl_kit import Face, cards, leaf, masonry, no_foot, stamp, tiled
 
 CX, CY = -1043.0, -667.0
 ZS = 21.15                  # the square and the ring's sidewalks
@@ -84,7 +84,7 @@ def info_board(b, C):
     box3(b, (x, y), u, 0.62, 0.09, ZS, ZS + 2.15, "wood_dark", zr, (0.75, 0.55, 0.38), skip_bottom=True)
     box3(b, (x, y), u, 0.7, 0.13, ZS + 2.15, ZS + 2.25, "metal", zr, (0.7, 0.55, 0.35))
     for side in (1, -1):
-        cx, cy = x + nrm[0] * 0.095 * side, y + nrm[1] * 0.095 * side
+        cx, cy = x + nrm[0] * 0.115 * side, y + nrm[1] * 0.115 * side
         bl = (cx + u[0] * 0.55 * side, cy + u[1] * 0.55 * side, ZS + 0.55)
         br = (cx - u[0] * 0.55 * side, cy - u[1] * 0.55 * side, ZS + 0.55)
         b.quad_lm([bl, br, (br[0], br[1], ZS + 2.08), (bl[0], bl[1], ZS + 2.08)], GA.uv("stele"))
@@ -108,8 +108,8 @@ def floodlights(b, C):
 
 
 # The crowd stands south of the tower (azimuth 110-250) and Büyük Hendek looks in from 308: trees keep to the north and
-# east side, everything else to the west.
-TREES = ((3.0, 11.7, 1.5), (27.0, 11.9, 1.62), (61.0, 11.8, 1.55), (89.0, 11.8, 1.45))
+# east side, everything else to the west. The gap at 61 opens the tower's foot to the kule cutscene.
+TREES = ((3.0, 11.7, 1.5), (27.0, 11.9, 1.62), (89.0, 11.8, 1.45))
 
 
 def plane_trees(b, C):
@@ -119,7 +119,7 @@ def plane_trees(b, C):
         ring = lambda rr, z: [(x + rr * math.cos(math.pi * k / 4 + 0.39), y + rr * math.sin(math.pi * k / 4 + 0.39), z) for k in range(8)]
         open_prism(b, ring(1.15, ZS), ring(1.15, ZS + 0.4), "stone_light", zr, (0.92, 0.88, 0.82), top=True)
         b.face(ring(0.92, ZS + 0.42), "wood_dark", (0, 0, 1), zr, (0.8, 0.75, 0.7))
-        stamp(b, "K_tree", (x, y, ZS + 0.42), 1.3 * i, (sc, sc, sc * 1.05), (0.98, 1.0, 0.92), skip=(2,))
+        stamp(b, "K_tree", (x, y, ZS + 0.42), 1.3 * i, (sc, sc, sc * 1.05), (0.98, 1.0, 0.92), skip=(2,), keep=no_foot)
         C.box((x, y), (1.0, 0.0), 1.0, 1.0, ZS - 0.2, ZS + 2.5)
 
 
@@ -148,9 +148,22 @@ def bufe(b, C):
         lm_quad(b, F, L / 2 - ws / 2, L / 2 + ws / 2, z1 + 0.06, z1 + 0.06 + hs, 0.23, GA.uv("bufe"))
         if i in (0, 1):
             F.quad(b, 0.22, L - 0.22, ZS + 0.98, z1 - 0.28, 0.02, "trim", zr, (1, 1, 1))
-            lm_quad(b, F, 0.3, L - 0.3, ZS + 1.05, z1 - 0.35, 0.05, GA.uv("disp2"))
+            lm_quad(b, F, 0.3, L - 0.3, ZS + 1.05, z1 - 0.35, 0.05, GA.uv("goods"))
             F.box(b, 0.15, L - 0.15, ZS + 0.88, ZS + 0.97, 0.0, 0.34, "trim", zr, (1, 1, 1))
             street_awning(b, F, 0.1, L - 0.1, z1 - 0.06, 0.95, AWN[0], 0.42)
+        else:                                       # the back: staff door and a poster, a rolled-down shutter
+            s0, s1 = (1.25, L - 0.2) if i == 2 else (0.25, L - 0.25)
+            F.box(b, s0 - 0.07, s1 + 0.07, ZS + 0.95, z1 - 0.2, 0.0, 0.05, "trim", zr, (1, 1, 1))
+            for k in range(6):
+                za = ZS + 1.02 + k * (h - 1.29) / 6
+                F.quad(b, s0, s1, za, za + (h - 1.29) / 6, 0.07, "metal_light", zr, (0.9, 0.9, 0.92) if k % 2 else (0.72, 0.72, 0.75))
+            if i == 2:
+                F.box(b, 0.15, 1.05, ZS + 0.18, ZS + 2.2, 0.0, 0.05, "trim", zr, (1, 1, 1), bottom=False)
+                F.quad(b, 0.23, 0.97, ZS + 0.2, ZS + 2.12, 0.07, "wood_dark", zr, (1.1, 0.95, 0.9))
+                F.quad(b, 0.86, 0.92, ZS + 1.0, ZS + 1.22, 0.09, "yellow", zr, (0.9, 0.8, 0.6))
+                lm_quad(b, F, 1.65, 2.2, ZS + 1.15, ZS + 1.95, 0.09, GA.uv("stele"))
+                for l, z0, sw in ((1.7, 0.0, "wood_mid"), (2.25, 0.0, "wood_light"), (1.95, 0.32, "wood_light")):
+                    F.box(b, l - 0.25, l + 0.25, ZS + z0, ZS + z0 + 0.3, 0.06, 0.42, sw, zr, (1, 1, 1))
     F = faces[0][0]
     b.face([F.p(-0.2, 0.2, z1 + 0.62), F.p(w + 0.2, 0.2, z1 + 0.62), F.p(w + 0.2, -d - 0.2, z1 + 0.62), F.p(-0.2, -d - 0.2, z1 + 0.62)], "metal_light",
            (0, 0, 1), zr, (1, 1, 1))
@@ -229,8 +242,56 @@ def garland(b):
             leaf(b, [at(40.2 + 0.5 * (k % 2), s_ - 0.9, zt - 2.3), at(41.4, s_ + 0.9, zt - 2.3), at(41.4, s_ + 0.9, zt), at(40.2 + 0.5 * (k % 2), s_ - 0.9, zt)], "ivy", 0.95)
 
 
-# crates of vegetables and flower buckets that the street dressing scattered on the square's kerb
-CLUTTER = dict(poly=poly_circle(CX, CY, 18.2), kinds=["K_crate", "K_bucket_flowers"])
+def pocket(b, C):
+    """The gap in the houses left of Büyük Hendek, right beside the tower in the driver's view: the two bare slabs before
+    the set-back house get paving, a rubble wall with plants and a small tree; the yellow house's blank side a painted sign and ivy."""
+    g = lambda *q: [(x, -z) for x, z in q]
+    up, pale = (0, 0, 1), (1.0, 0.97, 0.92)
+    # the ground comes up through the second slab's far end: its paving climbs with it
+    z2 = lambda x, y: 20.13 + 0.15 * max(0.0, ((x + 1077.43) * 0.732 + (-y - 635.37) * 0.682) / 6.6)
+    for z, q in ((z2, g((-1077.43, 635.37), (-1072.60, 639.87), (-1070.56, 637.67), (-1075.39, 633.18))),
+                 (20.36, g((-1075.39, 633.18), (-1070.56, 637.67), (-1069.6, 636.65), (-1074.43, 632.1))),
+                 (19.23, g((-1083.64, 629.45), (-1078.89, 634.0), (-1076.80, 631.83), (-1081.58, 627.26))),
+                 (19.46, g((-1081.58, 627.26), (-1076.80, 631.83), (-1075.6, 630.6), (-1080.4, 626.0)))):
+        tiled(b, lambda x, y, z=z: (x, y, z(x, y) if callable(z) else z), q, "paver", 2.0, up, pale)
+    b.face([(x, -z, h) for x, z, h in ((-1072.6, 639.87, 20.28), (-1071.32, 641.01, 20.43), (-1069.05, 638.38, 20.51), (-1070.56, 637.67, 20.33))],
+           "stone_light", up, None, (0.95, 0.92, 0.86))
+    zw = 20.52
+    for o, e in (((-1077.43, -635.37), (-1072.60, -639.87)), ((-1074.7, -632.45), (-1077.43, -635.37))):
+        u, L = norm2((e[0] - o[0], e[1] - o[1])), math.dist(o, e)
+        F = Face(o, u, (u[1], -u[0]))
+        F = Face(F.p(0, 0.06, 0)[:2], F.u, F.n)
+        masonry(b, F, *RUBBLE, off=(0.0, zw))(0, L + 0.06, 19.2, zw)
+        F.quad(b, 0, L, 20.1, zw, -0.36, "stone", None, (0.8, 0.77, 0.7))
+        F.box(b, -0.05, L + 0.1, zw, zw + 0.09, -0.4, 0.06, "stone_light", None, (1.0, 0.97, 0.9))
+        C.box(F.p(L / 2, -0.17, 0)[:2], u, L / 2, 0.2, 19.0, zw + 0.3)
+        for k in range(round(L / 1.1)):
+            c = F.p(0.7 + 1.1 * k, -0.75, 20.12)
+            cards(b, c, 1.15 + 0.3 * h01(k, 3), 0.85 + 0.35 * h01(k, 4), n=2, yaw=h01(k, 5) * 3)
+    stamp(b, "K_tree", (-1072.3, -637.6, 20.12), 0.7, 0.85, (0.98, 1.0, 0.92), skip=(2,), keep=no_foot)
+    b.face([(-1072.3 + 0.55 * math.cos(math.pi * k / 4), -637.6 + 0.55 * math.sin(math.pi * k / 4), 20.31) for k in range(8)], "wood_dark", up, None, (0.8, 0.75, 0.7))
+    C.box((-1072.3, -637.6), (1.0, 0.0), 0.3, 0.3, 19.9, 22.6)
+    u = (-0.652, -0.758)                            # along the yellow wall towards the street corner
+    F = Face((-1068.71, -637.98), u, (u[1], -u[0]))
+    lm_quad(b, F, 0.35, 3.85, 23.6, 23.6 + 3.5 * 38 / 248, 0.05, GA.sign_uv("kahve"))
+    for l, z, d in ((2.9, 27.0, 0.12), (3.2, 29.6, 0.16), (2.75, 24.7, 0.08)):
+        leaf(b, [F.p(l - 0.8, d, z), F.p(l + 0.8, d, z), F.p(l + 0.8, d, z + 3.0), F.p(l - 0.8, d, z + 3.0)], "ivy", 0.95)
+    flat_window(b, F, 2.4, 21.75, 0.9, 1.35)
+
+
+def near_pt(x, z, r=0.5):
+    """Square of side 2 r round a placement at game (x, z)."""
+    return [[round(x + a * r, 2), round(-z + c * r, 2)] for a, c in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+# dress_clear: crates and buckets that the street dressing scattered on the square's kerb, the lamp on the door's axis, and
+# the overhead cables that cross the gallery and the cone from Büyük Hendek and from the kule cutscene's side
+CLUTTER = [dict(poly=poly_circle(CX, CY, 18.2), kinds=["K_crate", "K_bucket_flowers"]),
+           dict(poly=near_pt(-1052.77, 680.33), kinds=["K_lamp_street"])]
+CLUTTER += [dict(poly=near_pt(*p), kinds=["K_wire_span"]) for p in
+            ((-1082.32, 651.29), (-1079.93, 653.48), (-1094.91, 639.42), (-1097.57, 636.86), (-1006.9, 654.0), (-1000.53, 647.46), (-989.67, 635.37))]
+CLUTTER += [dict(poly=near_pt(-992.76, 638.89), kinds=["K_laundry_span"]),       # hung before the gallery in the kule cutscene
+            dict(poly=near_pt(-1082.3, 691.89), kinds=["K_tree"])]                 # grows through a hillside house
 
 
 # ---------------------------------------------------------------- the south terrace
@@ -266,12 +327,6 @@ def deck_outline():
     return front + back[::-1]
 
 
-def rubble_col(i, j):
-    v = 0.8 + 0.18 * h01(i, j, 5)
-    t = h01(i, j, 6)
-    return mul((1.04, 1.0, 0.92) if t > 0.4 else (0.94, 0.95, 1.0), v)
-
-
 def deck(b, C):
     zr = (Z_FOOT, ZD + 1.0)
     out = deck_outline()
@@ -290,22 +345,25 @@ def deck(b, C):
             b.face([(x, y, ZD + 0.02) for x, y in q], "stone_light", (0, 0, 1), zr, c)
     # retaining wall under the back edge and the open east side, with a coping and two buttresses
     wall_line = [front[0]] + back           # east side (behind house 1792's shallow lot) + back, east -> west
+    run = 0.0
+    nn = [outward(a, c, out) for a, c in zip(wall_line, wall_line[1:])]
+    lip = []                                # the coping's outer edge, mitred at the corners
+    for i, p in enumerate(wall_line):
+        n0, n1 = nn[max(0, i - 1)], nn[min(i, len(nn) - 1)]
+        k = 0.12 / (1.0 + n0[0] * n1[0] + n0[1] * n1[1])
+        lip.append((p[0] + (n0[0] + n1[0]) * k, p[1] + (n0[1] + n1[1]) * k))
     for i in range(len(wall_line) - 1):
         a, c = wall_line[i], wall_line[i + 1]
         L = math.dist(a, c)
         if L < 0.05:
             continue
-        rows = 7
-        for j in range(rows):
-            z0 = Z_FOOT - 0.5 + (ZD - Z_FOOT + 0.5) * j / rows
-            z1 = Z_FOOT - 0.5 + (ZD - Z_FOOT + 0.5) * (j + 1) / rows
-            col = rubble_col(i, j)
-            b.face([(a[0], a[1], z0), (c[0], c[1], z0), (c[0], c[1], z1), (a[0], a[1], z1)], "stone",
-                   outward(a, c, out), zr, [mul(col, 0.9), mul(col, 0.9), col, col])
-        nrm = outward(a, c, out)
-        # coping 0.12 proud
-        a2 = (a[0] + nrm[0] * 0.12, a[1] + nrm[1] * 0.12)
-        c2 = (c[0] + nrm[0] * 0.12, c[1] + nrm[1] * 0.12)
+        u = norm2((c[0] - a[0], c[1] - a[1]))
+        tiled(b, lambda l, z: (a[0] + u[0] * (l - run), a[1] + u[1] * (l - run), z), [(run, Z_FOOT - 0.5), (run + L, Z_FOOT - 0.5), (run + L, ZD - 0.2), (run, ZD - 0.2)],
+              RUBBLE[0], 5.0, outward(a, c, out), lambda l, z: mul(RUBBLE[2], 0.74 + 0.26 * min(1.0, (z - Z_FOOT + 0.5) / 9.0)), off=(0.0, ZD))
+        run += L
+        nrm, a2, c2 = nn[i], lip[i], lip[i + 1]
+        b.face([(a[0], a[1], ZD + 0.02), (a2[0], a2[1], ZD + 0.02), (c2[0], c2[1], ZD + 0.02), (c[0], c[1], ZD + 0.02)], "stone_light", (0, 0, 1), zr,
+               (0.95, 0.92, 0.86))
         b.face([(a2[0], a2[1], ZD - 0.25), (c2[0], c2[1], ZD - 0.25), (c2[0], c2[1], ZD + 0.02), (a2[0], a2[1], ZD + 0.02)],
                "stone_light", nrm, zr, (0.95, 0.92, 0.86))
         b.face([(a2[0], a2[1], ZD - 0.25), (a[0], a[1], ZD - 0.25), (c[0], c[1], ZD - 0.25), (c2[0], c2[1], ZD - 0.25)],
@@ -330,13 +388,13 @@ NOTCH = (6, 7)       # front segments (east -> west, ~3.1 deg each) where the st
 STAIR_D = 3.9        # the stair's run into the deck; the deck's first paving band has this depth everywhere
 
 
-def stair_clear_poly():
-    """city_courtyards' garden wall + hedge (20.5-23.05, r ~30.4) runs across the stair notch. Its faces are ~3.5 m
-    long and go by their centre, so the band takes the two that cross the notch whole (the rest of them is hidden
-    behind the deck's front wall anyway)."""
-    arc = [P(179.0 + 11.5 * k / 6, 29.8)[:2] for k in range(7)]
-    arc += [P(190.5 - 11.5 * k / 6, 31.3)[:2] for k in range(7)]
-    return [[round(x, 2), round(y, 2)] for x, y in arc]
+def court_clear():
+    """face_clear entries (poly, vertical). city_courtyards' garden wall + hedge (20.5-23.05, r ~30.4) runs across the stair
+    notch: its faces are ~3.5 m long and go by their centre, so the band takes the two that cross the notch whole (the rest
+    is hidden behind the deck's front wall). The flower bed behind house 1792 comes out through the deck's east wall."""
+    arc = [P(179.0 + 11.5 * k / 6, 29.8)[:2] for k in range(7)] + [P(190.5 - 11.5 * k / 6, 31.3)[:2] for k in range(7)]
+    bed = [(-1042.2, -695.4), (-1036.9, -695.4), (-1030.4, -702.6), (-1030.9, -704.2), (-1036.6, -701.5), (-1042.2, -698.4)]
+    return [([[round(x, 2), round(y, 2)] for x, y in q], False) for q in (arc, bed)]
 
 
 def terrace_stair(b, C, front, back):
@@ -453,10 +511,13 @@ def parapet(b, C, front):
             pc = (p[0] + n2[0] * 0.22, p[1] + n2[1] * 0.22)
             box3(b, pc, u, 0.7, 0.18, ZD + 0.58, ZD + 0.86, "wood_mid", zr, (1.0, 0.9, 0.8))
             fl = ["flower_red", "flower_pink", "flower_yel", "flower_red"][(i + k) % 4]
-            box3(b, pc, u, 0.64, 0.14, ZD + 0.86, ZD + 1.02, "plant", zr, (1.0, 1.0, 1.0))
+            at = lambda s_, t: (pc[0] + u[0] * s_ + n2[0] * t, pc[1] + u[1] * s_ + n2[1] * t)
             for f in range(3):
-                q = lerp2((pc[0] - u[0] * 0.45, pc[1] - u[1] * 0.45), (pc[0] + u[0] * 0.45, pc[1] + u[1] * 0.45), f / 2)
-                box3(b, q, u, 0.12, 0.1, ZD + 1.0, ZD + 1.12, fl, zr, (1.0, 1.0, 1.0))
+                h = h01(i, k, f)
+                cards(b, (*at(-0.42 + 0.42 * f, 0.0), ZD + 0.8), 0.62, 0.42 + 0.2 * h, "bush", 2, h * 3, 1.15)
+            for f in range(5):              # blossoms on both sides of the leaves
+                h = h01(i, k, f + 5)
+                sphere(b, (*at(-0.52 + 0.26 * f, 0.12 if f % 2 else -0.12), ZD + 1.0 + 0.14 * h), 0.075, 4, 2, fl, zr, (1.0, 1.0, 1.0))
         C.box(lerp2(m, cc, 0.5), u, L / 2 + 0.02, 0.3, ZS - 0.3, ZD + 0.6)
 
 
@@ -594,6 +655,7 @@ def build(C):
     queue(sq, C)
     cafes(sq, C)
     garland(sq)
+    pocket(sq, C)
     te = B()
     terrace(te, C)
     return [("lmx_galata_meydani", sq.g), ("lmx_galata_meydani_teras", te.g)]

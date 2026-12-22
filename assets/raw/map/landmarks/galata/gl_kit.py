@@ -206,6 +206,11 @@ def kit_faces(name):
     return _KIT[name]
 
 
+def no_foot(pts):
+    """stamp keep: K_tree without its kerb plate and earth, which lie 5 mm apart (flicker)."""
+    return max(q[2] for q in pts) > 0.05
+
+
 def stamp(b, name, pos, rz=0.0, scale=1.0, tint=(1, 1, 1), skip=(), keep=None, grow=None):
     """Copies a kit module's faces into the builder. skip = material slots left out (2 = contact blobs)."""
     c, s = math.cos(rz) , math.sin(rz)
@@ -214,5 +219,9 @@ def stamp(b, name, pos, rz=0.0, scale=1.0, tint=(1, 1, 1), skip=(), keep=None, g
         if slot in skip or (keep and not keep(pts)):
             continue
         q = [(p[0] * sc[0], p[1] * sc[1], p[2] * sc[2]) for p in pts]
+        if slot == 1:       # the kit's sign faces are 1 mm off their boards: 2 cm here, or they flicker
+            n = newell(q)
+            L = math.sqrt(dot(n, n))
+            q = [tuple(p[i] + 0.02 * n[i] / L for i in range(3)) for p in q]
         b.g._push([(pos[0] + c * x - s * y, pos[1] + s * x + c * y, pos[2] + z) for x, y, z in q], list(uv),
                   [(r * tint[0], g * tint[1], bl * tint[2], a) for r, g, bl, a in col], slot, sm)

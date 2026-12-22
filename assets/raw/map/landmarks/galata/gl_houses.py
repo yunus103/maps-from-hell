@@ -73,6 +73,7 @@ def hip_roof(b, H, zt, k, over=0.38, pitch=0.62, soffit=True):
     else:
         r0, r1 = (w / 2, half - e), (w / 2, d - half + e)
     c = [(-e, -e), (w + e, -e), (w + e, d + e), (-e, d + e)]
+    zt += 0.025 * (k % 5)      # neighbours of one height overlap at the eaves: keep their slopes apart
     z0, z1, zr = zt + 0.05, zt + 0.05 + rise, (zt - 0.6 * rise, zt + 1.1 * rise)
     E = [H.p(*q, z0) for q in c]
     R0, R1 = H.p(*r0, z1), H.p(*r1, z1)
@@ -200,7 +201,7 @@ def hill_house(b, H, zb, zf, floors, k, near=False, left=0.0, right=0.0, hidden=
         F = H.front
         l = H.w * (0.25 if h01(k, 7) < 0.5 else 0.75)
         F.quad(b, l - 0.48, l + 0.48, zf, zf + 2.2, 0.1, "wood_mid", None, (0.8, 0.8, 0.8))
-    window_grid(b, H.back, H.w, rows[-2:], k)          # the terrace above takes the lower floors
+    window_grid(b, H.back, H.w, rows[-1:], k)          # the terrace above takes the lower floors
     for F, nb in ((H.right, right), (H.left, left)):
         window_grid(b, F, H.d, [z for z in rows if z > nb + 0.3], k, pitch=3.4)
     if flat:

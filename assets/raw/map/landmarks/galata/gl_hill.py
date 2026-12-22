@@ -14,7 +14,12 @@ from gl_geo import B, box3, h01, mul, open_prism, point_in_poly
 from gl_houses import RUBBLE, House, hill_house, hill_top, tower_cap
 from gl_kit import tiled
 
-X_MIN, X_MAX = -1098.0, -976.0
+X_MIN, X_MAX = -1126.0, -976.0
+WEST_Z = 4.0                # floor of the lowest houses west of Kamondo: the courtyard rises to 3.95 m there
+# what stands west of gl_dress's mask (same rows): (kind, x, y, z, rz, sx, sy)
+WEST = [("hut", -1111.58, -710.97, 4.33, -0.681, 1.0, 0.55), ("hut", -1118.96, -705.18, 4.38, -0.704, 1.0, 0.55),
+        ("hut", -1118.82, -694.89, 5.76, -0.713, 1.0, 0.55), ("tree", -1113.67, -696.06, 6.39, -2.567, 1.3, 1.3), ("tree", -1103.46, -714.08, 4.71, 2.66, 1.23, 1.23)]
+PROPS = gl_dress.PROPS + WEST
 Z_BASE, STEP = 3.0, 2.5
 WALL_FOOT = 1.0
 
@@ -30,7 +35,7 @@ def hut_poly(x, y, rz, sx, sy, grow=0.0):
 def samples():
     """(x, y, z, weight) the height field passes through."""
     out = []
-    for kind, x, y, z, rz, sx, sy in gl_dress.PROPS:
+    for kind, x, y, z, rz, sx, sy in PROPS:
         if kind == "hut":
             p = hut_poly(x, y, rz, sx, sy)
             cx, cy = sum(q[0] for q in p) / 4, sum(q[1] for q in p) / 4
@@ -79,9 +84,16 @@ def excluded_polys():
     return polys
 
 
+def is_yard(i, j):
+    """Courtyard under mask cell (i, j); west of the snapshot it goes on between the kit houses (excluded_polys)."""
+    if not 0 <= j < len(gl_dress.MASK) or i >= len(gl_dress.MASK[0]):
+        return False
+    return gl_dress.MASK[j][i] == "#" if i >= 0 else j >= 25
+
+
 def in_mask(x, y):
     i, j = int((x - gl_dress.MASK_X0) // gl_dress.MASK_CELL), int((y - gl_dress.MASK_Y0) // gl_dress.MASK_CELL)
-    return X_MIN <= x <= X_MAX and 0 <= j < len(gl_dress.MASK) and 0 <= i < len(gl_dress.MASK[0]) and gl_dress.MASK[j][i] == "#"
+    return X_MIN <= x <= X_MAX and is_yard(i, j)
 
 
 def in_yuksek(x, y, grow=0.0):
@@ -124,7 +136,7 @@ def plan(level_of, polys):
     out = []
     for r in range(-3, 7):
         v = ROW_V + r * (ROW_D + LANE)
-        s, run = -62.0, 0
+        s, run = -72.0, 0
         while s < 112.0:
             k = r * 40 + int(s * 3)
             near = r == 0 and -13.0 < s < 9.0
@@ -137,6 +149,8 @@ def plan(level_of, polys):
             H = House(F.xy(s, v), F.n, w, d)
             mid = H.p(w / 2, 0.0, 0)
             zf = gl_kamondo.Z_T if near else level_of(mid[0], mid[1])
+            if mid[0] < -1096.0:
+                zf = max(zf, WEST_Z)
             floors = 3 + int(h01(k, 2) * 1.8)
             cap = tower_cap(H.corners)
             if math.dist(H.p(w / 2, d / 2, 0)[:2], cd) < 26.0:
@@ -152,11 +166,12 @@ def plan(level_of, polys):
 
 def props():
     """The old dressing inside the block: (sheds, everything else)."""
-    ps = [p for p in gl_dress.PROPS if in_mask(p[1], p[2])]
+    ps = [p for p in PROPS if in_mask(p[1], p[2])]
     return [p for p in ps if p[0] == "hut"], [p for p in ps if p[0] != "hut"]
 
 
 CLEAR = []       # dress_clear rules, filled by build()
+CUT = {(-976.5, -721.2), (-1082.3, -691.9), (-1103.5, -714.1)}      # old trees whose crowns grow through the new walls (lm_sweep)
 
 
 def clear_rules(houses):
@@ -167,7 +182,7 @@ def clear_rules(houses):
     for p in rest:
         x, y = p[1], p[2]
         g = 1.7 * p[5] if p[0] == "tree" else 0.9
-        if in_yuksek(x, y, g) or any(in_house(h[0], x, y, g) for h in houses):
+        if (round(x, 1), round(y, 1)) in CUT or in_yuksek(x, y, g) or any(in_house(h[0], x, y, g) for h in houses):
             rules.append(dict(poly=r([(x - 0.5, y - 0.5), (x + 0.5, y - 0.5), (x + 0.5, y + 0.5), (x - 0.5, y + 0.5)]),
                               kinds=["K_tree", "K_water_tank", "K_pot"]))
         else:
@@ -191,10 +206,10 @@ def build(C):
     caps = [(x, y, 1.6, z - 0.05) for kind, x, y, z, rz, sx, sy in kept]
     level = {}
     for j in range(NY):
-        for i in range(NX):
+        for i in range(int((X_MIN - X0) // CELL), NX):
             x0, y0 = X0 + CELL * i, Y0 + CELL * j
             cx, cy = x0 + CELL / 2, y0 + CELL / 2
-            if mask[j][i] != "#" or not (X_MIN <= cx <= X_MAX):
+            if not is_yard(i, j) or not (X_MIN <= cx <= X_MAX):
                 continue
             corners = [(x0, y0), (x0 + CELL, y0), (x0 + CELL, y0 + CELL), (x0, y0 + CELL), (cx, cy)]
             if any(point_in_poly(p, poly) for p in corners for poly in polys) or any(in_yuksek(*p) for p in corners):

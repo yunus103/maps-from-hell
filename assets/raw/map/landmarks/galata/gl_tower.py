@@ -1,8 +1,8 @@
 # Galata Kulesi for build_galata.py, reworked from assets/raw/map/karakoy/tower/build_galata_tower.py (same proportions,
-# more detail): rubble-stone shaft (the kit's cobble tile wrapped round it, 12 repeats) with put-log holes, two
-# double brick string courses and a brick frieze under the corbels; the refs' window pattern (12 small arched windows
-# with brick hoods under the cornice, 6 larger brick-hooded windows with round oculi between, slits); the corbel table
-# and bullnose cornice; the 16-arch arcade with brick half-domes, pilasters and impost capitals; the gallery with stone
+# more detail): rubble-stone shaft (the kit's cobble tile wrapped round it, 8 repeats of uneven heights) with put-log
+# holes and three thin faded brick courses; the refs' window pattern (12 small arched windows with brick hoods under the
+# cornice, 6 larger brick-hooded windows with round oculi between, slits); the smooth heavy cornice swelling out of the
+# shaft; the 16-arch arcade with brick half-domes, pilasters and impost capitals; the gallery with stone
 # piers + ball finials and the wrought-iron scroll railing (atlas cut-out) under a wooden handrail; the top drum's 16
 # doors; the dark lead eave, the lead cone with standing seams, 4 dormers, the gilded finial and lightning rod; the
 # marble entrance (fluted pilasters, festoon frieze, cornice, the baroque inscription panel) and a stone base plinth
@@ -23,24 +23,26 @@ NSEG = 48
 DPH = TAU / NSEG
 Z_FOOT = -1.5
 Z_BODY = 28.6
-Z_SOFFIT = 30.0
 Z_ARC0, Z_ARC1 = 31.6, 37.0
 Z_DECK = 37.6
-Z_DRUM1 = 41.0
+Z_DRUM, Z_DRUM1 = 40.45, 41.0       # top of the doors' wall; the plain band above it reaches the eave
 Z_CONE, Z_TIP = 41.95, 54.6      # refs/07 (tele, near-orthographic): the cone is 1.5 x as tall as its foot is wide
 R_ARC, R_DRUM, R_DECK, R_CONE = 6.55, 5.3, 7.02, 4.3
 PLINTH_R, PLINTH_H = 8.15, 0.45
 DOOR_W, DOOR_TOP = 1.3, 3.15
 
-WARM, COOL, PINK = (0.94, 0.96, 1.0), (0.82, 0.88, 1.0), (0.94, 0.9, 0.93)
+WARM, COOL, PINK = (0.92, 1.0, 0.98), (0.84, 0.96, 1.0), (0.92, 0.92, 0.94)     # against the tile's tan: pale grey-beige
 LEAD = (0.72, 0.74, 0.79)
 GOLD = (1.0, 0.86, 0.55)
 MARBLE = (1.1, 1.06, 0.98)
 BRICK = (1.0, 0.88, 0.8)
+TERRA = (0.86, 0.84, 0.8)        # the kit's flower-pot clay, under the arcade's vaults
+FADED = (0.72, 0.8, 0.84)        # the same clay weathered: the thin courses round the shaft
 
 
-CREAM = (1.06, 0.97, 0.82)      # the limestone crown over the grey rubble (refs/01, 07)
-FACETS, STONE_M = 4, 2.86       # the stone tile spans four facets; drawn lying and squeezed: flat, long stones (refs/04, 09)
+CREAM = (1.0, 0.96, 0.86)      # the limestone crown over the grey rubble (refs/01, 07)
+FACETS = 6                      # the stone tile spans six facets, every second one mirrored, drawn lying (refs/04, 09)
+TILE_Z = [-1.5, 2.4, 5.6, 9.2, 12.0, 15.8, 18.3, 20.9, 24.0, 27.25, 28.9]      # uneven tile heights: no row repeats another
 
 
 class TowerB(B):
@@ -63,15 +65,20 @@ class TowerB(B):
         k = int(am / DPH)
         poly = [(tuple(p), c) for p, c in zip(pts, cols)]
         z0, z1 = min(p[2] for p in pts), max(p[2] for p in pts)
-        for j in range(math.floor(z0 / STONE_M + 1e-6), math.ceil(z1 / STONE_M - 1e-6)):
-            q = cut(cut(poly, j * STONE_M, 1), (j + 1) * STONE_M, -1)
+        for j, (a, c) in enumerate(zip(TILE_Z, TILE_Z[1:])):
+            if z1 <= a + 1e-6 or z0 >= c - 1e-6:
+                continue
+            q = cut(cut(poly, a, 1), c, -1)
             if len(q) < 3:
                 continue
+            kk = (k + 2 * j) % NSEG                  # the columns shift from tile row to tile row
             uv = []
             for p, _ in q:
                 ph = math.atan2(p[0], p[1]) % TAU
                 f = min(1.0, max(0.0, ((ph - k * DPH + math.pi) % TAU - math.pi) / DPH))
-                uv.append(tile_uv("cobble", min(1.0, max(0.0, p[2] / STONE_M - j)), (k % FACETS + f) / FACETS))
+                v = (kk % FACETS + f) / FACETS
+                h = min(1.0, max(0.0, (p[2] - a) / (c - a)))
+                uv.append(tile_uv("cobble", 1.0 - h if j % 2 else h, 1.0 - v if kk // FACETS % 2 else v))
             s.g._push([p for p, _ in q], uv, [(c[0], c[1], c[2], 1.0) for _, c in q], 0, smooth)
 
 
@@ -105,8 +112,7 @@ def place(b):
 
 
 # ---------------------------------------------------------------- shaft levels and masonry
-BRICK_COURSES = [(10.6, 10.74), (10.88, 11.02), (16.2, 16.34), (16.48, 16.62), (27.25, 27.37), (27.85, 27.97)]
-FRIEZE = (27.37, 27.85)
+BRICK_COURSES = [(10.7, 10.82), (16.3, 16.42), (27.25, 27.35)]
 ROW_A = (25.1, 26.9)      # 12 small arched windows (2-facet cells)
 ROW_B = (20.9, 24.0)      # 6 larger windows
 ROW_O = (21.6, 23.2)      # 6 oculi
@@ -114,22 +120,18 @@ DOOR = (PLINTH_H, 4.0)
 
 
 def body_levels():
-    forced = sorted({Z_FOOT, -0.75, 0.0, PLINTH_H, DOOR[1], *[z for c in BRICK_COURSES for z in c], *FRIEZE,
-                     *ROW_A, *ROW_B, *ROW_O, Z_BODY, *(STONE_M * i for i in range(1, 10))})
-    lv = [forced[0]]
-    for a, b_ in zip(forced, forced[1:]):
-        n = max(1, round((b_ - a) / STONE_M))
-        lv += [round(a + (b_ - a) * (i + 1) / n, 4) for i in range(n)]
-    return lv
+    forced = sorted({Z_FOOT, -0.75, 0.0, PLINTH_H, DOOR[1], *[z for c in BRICK_COURSES for z in c],
+                     *ROW_A, *ROW_B, *ROW_O, *TILE_Z[1:-1], Z_BODY})
+    return forced
 
 
 def stone_col(k, j, z):
     """Tint of the rubble: patches of repaired, greyer or pinker stone, darker towards the foot and under the crown."""
-    v = 0.94 + 0.1 * h01(k // 2, j, 1)
+    v = 0.9 + 0.1 * h01(k // 2, j, 1)
     t = h01(k // 3, j, 2)
-    tn = COOL if t < 0.3 else (PINK if t < 0.45 else WARM)
-    foot = min(1.0, 0.72 + 0.28 * max(0.0, z) / 5.0)
-    crown = 1.0 - 0.22 * max(0.0, min(1.0, (z - 26.0) / 2.6))
+    tn = COOL if t < 0.4 else (PINK if t < 0.48 else WARM)
+    foot = min(1.0, 0.86 + 0.14 * max(0.0, z) / 5.0)
+    crown = 1.0 - 0.18 * max(0.0, min(1.0, (z - 27.0) / 1.6))
     return mul(tn, v * foot * crown)
 
 
@@ -185,7 +187,6 @@ def build_near():
         cell(b, W, k0, k1, levels[j0], levels[j1], levels, op, ZR_BODY,
              lambda a, z, k0=k0: ("rubble", stone_col(k0, int(z / 1.3) + 100, z)))
     brick_rows = {j for j in range(nb) for bz in BRICK_COURSES if abs(levels[j] - bz[0]) < 1e-3}
-    frieze_rows = {j for j in range(nb) if FRIEZE[0] - 1e-3 <= levels[j] < FRIEZE[1] - 1e-3}
     for j in range(nb):
         z0, z1 = levels[j], levels[j + 1]
         for k in range(NSEG):
@@ -194,11 +195,7 @@ def build_near():
             pts = [cyl(k * DPH, z0, r_body(z0)), cyl((k + 1) * DPH, z0, r_body(z0)),
                    cyl((k + 1) * DPH, z1, r_body(z1)), cyl(k * DPH, z1, r_body(z1))]
             if j in brick_rows:
-                c = mul(BRICK, 0.82 + 0.16 * h01(k, j, 3))
-                b.face(pts, "rust", radial((k + 0.5) * DPH), ZR_BODY, c, True)
-            elif j in frieze_rows:      # brick / stone chequer under the corbels
-                c = mul(BRICK, 0.9) if k % 2 else (1.02, 0.98, 0.9)
-                b.face(pts, "rust" if k % 2 else "stone_light", radial((k + 0.5) * DPH), ZR_BODY, c, True)
+                b.face(pts, "pot", radial((k + 0.5) * DPH), ZR_BODY, mul(FADED, 0.88 + 0.12 * h01(k, j, 3)), True)
             else:
                 c0, c1 = stone_col(k, j, z0), stone_col(k, j, z1)
                 b.face(pts, "rubble", radial((k + 0.5) * DPH), ZR_BODY, [c0, c0, c1, c1], True)
@@ -218,38 +215,24 @@ def build_near():
         b.face([(cx - t[0] * hw, cy - t[1] * hw, z - hh), (cx + t[0] * hw, cy + t[1] * hw, z - hh),
                 (cx + t[0] * hw, cy + t[1] * hw, z + hh), (cx - t[0] * hw, cy - t[1] * hw, z + hh)],
                "black", nrm, ZR_BODY, (0.55, 0.52, 0.5))
-    # bottom cap (underground)
-    b.face([cyl(k * DPH, Z_FOOT, r_body(Z_FOOT)) for k in range(NSEG)], "stone", (0, 0, -1), ZR_BODY, (0.6, 0.6, 0.6))
 
     entrance(b)
     plinth(b)
 
-    # corbel table: 48 wedge corbels under a soffit, then the bullnose cornice
-    for k in range(NSEG):
-        ph = (k + 0.5) * DPH
-        nn = radial(ph)
-        t = (math.cos(ph), -math.sin(ph))
-        r0, r1 = r_body(Z_BODY) - 0.05, 6.7
-        P = lambda r, s, z: (nn[0] * r + t[0] * s, nn[1] * r + t[1] * s, z)
-        ring0 = [P(r0, -0.16, Z_BODY - 0.25), P(r0 + 0.12, -0.16, Z_BODY - 0.25), P(r0 + 0.12, 0.16, Z_BODY - 0.25), P(r0, 0.16, Z_BODY - 0.25)]
-        ring1 = [P(r0, -0.16, Z_SOFFIT), P(r1, -0.16, Z_SOFFIT), P(r1, 0.16, Z_SOFFIT), P(r0, 0.16, Z_SOFFIT)]
-        open_prism(b, ring0, ring1, "stone_light", ZR_UP, (0.92, 0.9, 0.86), bottom=True, top=False)
-    rb = r_body(Z_BODY)
-    band = [(rb, Z_BODY), (rb - 0.02, Z_SOFFIT), (6.74, Z_SOFFIT), (6.74, 30.18), (6.86, 30.3), (6.94, 30.52),
-            (6.98, 30.82), (6.95, 31.12), (6.86, 31.32), (6.74, 31.44), (6.68, 31.52), (6.68, Z_ARC0), (R_ARC, Z_ARC0)]
-    band_sw = lambda j: "stone" if j == 0 else "stone_light"
-    band_col = lambda i, j: (mul(WARM, 0.55) if j == 0 else (0.6, 0.58, 0.56) if j == 1 else
-                             mul((1.0, 0.98, 0.94), 0.88 + 0.08 * math.sin(j * 1.3) + 0.04 * h01(i, j)))
-    lathe(b, band, NSEG, band_sw, ZR_UP, band_col)
+    # the cornice: one smooth heavy swelling out of the shaft, a roll and a flat top under the arcade (refs/01, 07)
+    band = [(r_body(Z_BODY), Z_BODY), (6.35, 29.0), (6.46, 29.4), (6.66, 29.8), (6.95, 30.12), (7.1, 30.42), (7.14, 30.72),
+            (6.98, 31.25), (6.72, 31.4), (6.68, Z_ARC0), (R_ARC, Z_ARC0)]
+    shade = (0.8, 0.8, 0.79, 0.78, 0.84, 0.96, 1.0, 0.98, 0.9, 0.9)
+    lathe(b, band, NSEG, lambda j: "stone_light", ZR_UP, lambda i, j: mul((1.0, 0.98, 0.94), shade[j] * (0.96 + 0.04 * h01(i // 2, j))))
 
     # arcade: 16 arches on stone piers, 0.95 m deep, brick vaults and brick half-domes over the round-headed windows
     AW = Wall(NSEG, lambda z: R_ARC)
-    CONCH = [(0.86, 0.6, 0.5), (0.68, 0.46, 0.38), (0.95, 0.7, 0.58), (0.62, 0.42, 0.36)]
+    CONCH = [mul(TERRA, k) for k in (0.95, 0.8, 1.0, 0.76)]
     for i in range(16):
-        op = dict(w=1.9, sill=32.05, spring=35.05, h=0.17, n=8, depth=0.95, hood_sw="stone_light", hood_col=(1.06, 1.04, 1.0),
-                  rev_sw="stone_light", rev_col=(0.74, 0.7, 0.64), rev_top_sw="rust", rev_top_col=(0.72, 0.5, 0.42),
-                  win=dict(w=1.12, sill=32.3, spring=34.35, depth=0.14, n=6, back_sw="stone_light",
-                           back_col=(0.74, 0.7, 0.64), back_top_sw="rust", back_top_col=(0.8, 0.58, 0.48),
+        op = dict(w=1.9, sill=32.05, spring=35.05, h=0.17, n=6, depth=0.95, hood_sw="stone_light", hood_col=(1.06, 1.04, 1.0),
+                  rev_sw="stone_light", rev_col=(0.74, 0.7, 0.64), rev_top_sw="pot", rev_top_col=mul(TERRA, 0.78),
+                  win=dict(w=1.12, sill=32.3, spring=34.35, depth=0.14, n=4, back_sw="stone_light",
+                           back_col=(0.74, 0.7, 0.64), back_top_sw="pot", back_top_col=mul(TERRA, 0.86),
                            conch=CONCH, glass_sw="glass", glass_col=mul(GLASS, 0.8), glass_zr=(31.6, 39.0)))
         cell(b, AW, 3 * i, 3 * (i + 1), Z_ARC0, Z_ARC1, [], op, ZR_UP,
              lambda a, z, i=i: ("stone_light", mul((1.0, 0.98, 0.95), 0.9 + 0.05 * h01(i, 1))))
@@ -276,10 +259,12 @@ def build_near():
     # top drum: 16 arched doors onto the gallery
     DW = Wall(NSEG, lambda z: R_DRUM)
     for i in range(16):
-        op = dict(w=0.9, sill=37.8, spring=39.7, h=0.12, n=4, depth=0.28, hood_sw="stone_light", hood_col=(1.05, 1.03, 0.98),
+        op = dict(w=0.9, sill=37.8, spring=39.6, h=0.12, n=4, depth=0.28, hood_sw="stone_light", hood_col=(1.05, 1.03, 0.98),
                   rev_sw="stone_light", rev_col=(0.8, 0.78, 0.75), back_sw="glass", back_col=mul(GLASS, 0.7))
-        cell(b, DW, 3 * i, 3 * (i + 1), Z_DECK, Z_DRUM1, [], op, ZR_UP,
+        cell(b, DW, 3 * i, 3 * (i + 1), Z_DECK, Z_DRUM, [], op, ZR_UP,
              lambda a, z, i=i: ("stone_light", mul((1.0, 0.98, 0.95), 0.94 + 0.05 * h01(i, 7))))
+    lathe(b, [(R_DRUM, Z_DRUM), (R_DRUM + 0.09, Z_DRUM + 0.03), (R_DRUM + 0.09, Z_DRUM1 - 0.12), (R_DRUM, Z_DRUM1 - 0.06), (R_DRUM, Z_DRUM1)], NSEG,
+          lambda j: "stone_light", ZR_UP, lambda i, j: mul((1.0, 0.98, 0.94), (0.8, 0.97, 0.9, 0.7)[j]))
     roof(b)
     return b
 
@@ -314,15 +299,15 @@ def entrance(b):
                      "stone_light", zr, MARBLE, 0.9)
         for f in range(3):
             fx = xa + 0.06 + f * 0.1
-            b.face([(fx, y0 + 0.365, PLINTH_H + 0.25), (fx + 0.04, y0 + 0.365, PLINTH_H + 0.25),
-                    (fx + 0.04, y0 + 0.365, DOOR_TOP - 0.15), (fx, y0 + 0.365, DOOR_TOP - 0.15)],
+            b.face([(fx, y0 + 0.38, PLINTH_H + 0.25), (fx + 0.04, y0 + 0.38, PLINTH_H + 0.25),
+                    (fx + 0.04, y0 + 0.38, DOOR_TOP - 0.15), (fx, y0 + 0.38, DOOR_TOP - 0.15)],
                    "stone_light", (0, 1, 0), zr, (0.74, 0.72, 0.68))
     xw = DOOR_W / 2 + 0.4
     closed_prism(b, [(-xw, y0, DOOR_TOP), (xw, y0, DOOR_TOP), (xw, y0 + 0.34, DOOR_TOP), (-xw, y0 + 0.34, DOOR_TOP)],
                  [(-xw, y0, DOOR_TOP + 0.48), (xw, y0, DOOR_TOP + 0.48), (xw, y0 + 0.34, DOOR_TOP + 0.48), (-xw, y0 + 0.34, DOOR_TOP + 0.48)],
                  "stone_light", zr, MARBLE, 0.9)
-    b.quad_lm([(xw - 0.02, y0 + 0.345, DOOR_TOP + 0.03), (-xw + 0.02, y0 + 0.345, DOOR_TOP + 0.03),
-               (-xw + 0.02, y0 + 0.345, DOOR_TOP + 0.45), (xw - 0.02, y0 + 0.345, DOOR_TOP + 0.45)], GA.uv("frieze"))
+    b.quad_lm([(xw - 0.02, y0 + 0.36, DOOR_TOP + 0.03), (-xw + 0.02, y0 + 0.36, DOOR_TOP + 0.03),
+               (-xw + 0.02, y0 + 0.36, DOOR_TOP + 0.45), (xw - 0.02, y0 + 0.36, DOOR_TOP + 0.45)], GA.uv("frieze"))
     zc = DOOR_TOP + 0.48
     xc = xw + 0.12
     closed_prism(b, [(-xc, y0, zc), (xc, y0, zc), (xc, y0 + 0.48, zc), (-xc, y0 + 0.48, zc)],
@@ -353,7 +338,7 @@ def entrance(b):
         mz = (ring0[i][2] + ring0[j][2]) / 2
         b.face(q, "stone_light", (mx, 0.0, mz - (zb + PH * 0.5)), zr, (0.86, 0.84, 0.8))
     b.face(list(reversed(ring1)), "stone_light", (0, 1, 0), zr, MARBLE)   # marble face under the drawing
-    b.quad_lm([(PW / 2, y0 + TH + 0.005, zb), (-PW / 2, y0 + TH + 0.005, zb), (-PW / 2, y0 + TH + 0.005, zb + PH), (PW / 2, y0 + TH + 0.005, zb + PH)],
+    b.quad_lm([(PW / 2, y0 + TH + 0.02, zb), (-PW / 2, y0 + TH + 0.02, zb), (-PW / 2, y0 + TH + 0.02, zb + PH), (PW / 2, y0 + TH + 0.02, zb + PH)],
               GA.uv("inscr"))
 
 
@@ -380,7 +365,7 @@ def plinth(b):
                (math.cos(a) * (1 if a > 0 else -1), -math.sin(a) * (1 if a > 0 else -1), 0), zr, (0.8, 0.78, 0.74))
     # steps and the landing in front of the door
     hw = r0 * math.sin(gap) - 0.04
-    for y_a, y_b, zt in ((r0 - 0.3, r1 - 0.62, PLINTH_H), (r1 - 0.62, r1 - 0.2, 0.3), (r1 - 0.2, r1 + 0.28, 0.15)):
+    for y_a, y_b, zt in ((r0 - 0.3, r1 - 0.62, PLINTH_H - 0.02), (r1 - 0.62, r1 - 0.2, 0.3), (r1 - 0.2, r1 + 0.28, 0.15)):
         closed_prism(b, [(-hw, y_a, -0.3), (hw, y_a, -0.3), (hw, y_b, -0.3), (-hw, y_b, -0.3)],
                      [(-hw, y_a, zt), (hw, y_a, zt), (hw, y_b, zt), (-hw, y_b, zt)], "stone_light", zr,
                      (0.95, 0.93, 0.9), 0.85)
@@ -417,14 +402,14 @@ def gallery(b, zr):
 def roof(b):
     ZR = (40.5, 54.0)
     # dark lead eave brim over the gallery, the flare and the cone
-    prof = [(R_DRUM, Z_DRUM1), (5.86, Z_DRUM1 + 0.02), (5.95, 41.07), (5.95, 41.17), (5.84, 41.22), (5.5, 41.32),
+    prof = [(R_DRUM, Z_DRUM1), (5.86, Z_DRUM1 + 0.02), (5.95, 41.07), (5.95, 41.17), (5.5, 41.32),
             (5.1, 41.45), (4.6, 41.7), (R_CONE, Z_CONE)]
-    CT = [0.0, 0.16, 0.38, 0.62, 0.84, 1.0]
+    CT = [0.0, 0.1, 0.22, 0.35, 0.49, 0.64, 0.82, 1.0]
     prof += [(R_CONE * (1 - t) ** 1.12, Z_CONE + t * (Z_TIP - Z_CONE)) for t in CT[1:]]
-    ne = 8   # profile rows up to the cone base
+    ne = 7   # profile rows up to the cone base
     lathe(b, prof, NSEG, lambda j: "steel", ZR,
           lambda i, j: ((1.2, 1.16, 1.05) if j == 0 else mul(LEAD, 0.45) if j < 4 else mul(LEAD, 0.62) if j < ne else
-                        mul(LEAD, (0.84 + 0.06 * (j % 2)) * (1.08 if i % 3 == 0 else 1.0))))
+                        mul(LEAD, (0.76 + 0.14 * (j % 2)) * (1.08 if i % 3 == 0 else 1.0))))
     # standing seams: 16 ribs up the cone
     for k in range(16):
         ph = k * TAU / 16 + TAU / 32
@@ -437,7 +422,7 @@ def roof(b):
             P = lambda rr, ss: (nn[0] * rr + tt[0] * ss, nn[1] * rr + tt[1] * ss, z)
             secs.append([P(r - 0.03, -s), P(r - 0.03, s), P(r + 0.05, 0.0)])
         for a, c in zip(secs, secs[1:]):
-            for i in range(3):
+            for i in (1, 2):               # the third side lies in the cone
                 j = (i + 1) % 3
                 pts = [a[i], a[j], c[j], c[i]]
                 mid = [sum(p[q] for p in pts) / 4 for q in range(3)]
@@ -455,15 +440,15 @@ def roof(b):
                    [P(ri, -0.34, zd + 0.8), P(rf, -0.34, zd + 0.8), P(rf, 0.34, zd + 0.8), P(ri, 0.34, zd + 0.8)],
                    "steel", ZR, mul(LEAD, 0.95), top=False)
         gab = lambda r: [P(r, -0.44, zd + 0.75), P(r, 0.44, zd + 0.75), P(r, 0.0, zd + 1.22)]
-        closed_prism(b, gab(ri), gab(rf + 0.1), "steel", ZR, mul(LEAD, 0.8))
+        closed_prism(b, gab(ri + 0.05), gab(rf + 0.1), "steel", ZR, mul(LEAD, 0.8))
         gl = lambda r: [P(r, -0.19, zd + 0.15), P(r, 0.19, zd + 0.15), P(r, 0.19, zd + 0.55), P(r, 0.0, zd + 0.66),
                         P(r, -0.19, zd + 0.55)]
         closed_prism(b, gl(rf - 0.04), gl(rf + 0.03), "black", ZR, (1.0, 1.0, 1.2))
     # gilded finial (refs/01, 07): neck, big ball, a spindle swelling at its foot, a small ball and the long rod
-    fin = finial([(0.0, -0.3), (0.34, -0.2), (0.3, 0.05), (0.15, 0.2), (0.15, 0.36), *ball(0.56, 0.9, 8), (0.14, 1.44), (0.14, 1.6),
-                  (0.3, 1.78), (0.34, 2.0), (0.27, 2.5), (0.19, 3.1), (0.11, 3.5), (0.1, 3.6), *ball(0.17, 3.76, 4), (0.06, 3.96), (0.05, 5.2),
-                  (0.0, 5.3)])
-    lathe(b, fin, 12, lambda j: "yellow", (Z_TIP - 1.0, Z_TIP + 6.0), lambda i, j: mul(GOLD, 0.86 + 0.14 * (i % 2)))
+    fin = finial([(0.0, -0.3), (0.34, -0.2), (0.3, 0.05), (0.25, 0.2), (0.25, 0.36), *ball(0.56, 0.9, 6), (0.14, 1.44), (0.14, 1.6),
+                  (0.3, 1.78), (0.34, 2.0), (0.27, 2.5), (0.19, 3.1), (0.11, 3.5), (0.1, 3.6), *ball(0.17, 3.76, 4), (0.06, 3.96), (0.05, 5.8),
+                  (0.0, 5.9)])
+    lathe(b, fin, 8, lambda j: "yellow", (Z_TIP - 1.0, Z_TIP + 6.0), lambda i, j: mul(GOLD, 0.86 + 0.14 * (i % 2)))
 
 
 def ball(r, z, n):
@@ -485,12 +470,12 @@ def build_far():
     prof = [  # (r, z, swatch, colour of the band above this row)
         (5.5, Z_FOOT, "stone", st),
         (5.45, Z_BODY, "stone_light", (0.62, 0.6, 0.58)),
-        (5.65, Z_SOFFIT - 0.05, "stone_light", (0.62, 0.6, 0.58)),
-        (6.15, Z_SOFFIT + 0.3, "stone_light", (0.9, 0.88, 0.84)),
-        (6.3, 30.75, "stone_light", (0.88, 0.86, 0.82)),
-        (5.25, 31.3, "stone", (0.6, 0.58, 0.56)),
-        (4.8, Z_ARC0 + 0.05, "stone", (0.62, 0.58, 0.56)),
-        (4.8, Z_ARC1 + 0.1, "stone_light", (0.84, 0.82, 0.78)),
+        (5.65, 29.4, "stone_light", (0.62, 0.6, 0.58)),
+        (6.2, 30.3, "stone_light", (0.9, 0.88, 0.84)),
+        (6.35, 30.85, "stone_light", (0.88, 0.86, 0.82)),
+        (5.0, 31.3, "stone", (0.6, 0.58, 0.56)),
+        (4.9, Z_ARC0 + 0.05, "stone", (0.62, 0.58, 0.56)),
+        (4.9, Z_ARC1 + 0.1, "stone_light", (0.84, 0.82, 0.78)),
         (6.3, 37.46, "stone_light", LT),
         (4.35, 37.54, "stone_light", LT),
         (4.35, Z_DRUM1 - 0.05, "steel", mul(LEAD, 0.45)),

@@ -1,13 +1,13 @@
 # Yüksek Kaldırım for build_galata.py (Kamondo Merdivenleri: gl_kamondo.py): the steep street from Kemeraltı up to
-# Lüleci Hendek after refs/yuksek_kaldirim/01: long flat steps on the west side, a cobbled ramp beside them, ball-top
-# bollards on the kerb between, tall narrow houses with instrument shops shoulder to shoulder on both sides. The first
-# houses turn a second shop front to Kemeraltı.
+# Lüleci Hendek after refs/yuksek_kaldirim/01: flights of long pale steps with landings on the west side, a cobbled ramp
+# beside them, ball-top bollards on the kerb between, tall narrow houses with instrument shops shoulder to shoulder on
+# both sides. The first houses turn a second shop front to Kemeraltı; an arch with the street's name stands at the foot.
 import math
 
 import gl_atlas as GA
 import gl_dress
 from gl_geo import B, closed_prism, h01, mul, norm2, open_prism, point_in_poly, sphere
-from gl_houses import BODY, FH, RUBBLE, SHUTTERS, House, bay, blade, body, flat_roof, flat_window, hip_roof, kit_on, shopfront, tower_cap, window_grid
+from gl_houses import BODY, FH, RUBBLE, SHUTTERS, House, bay, blade, body, flat_roof, flat_window, hip_roof, kit_on, lm_quad, shopfront, tower_cap, window_grid
 from gl_kit import Face, masonry, plaster, tiled, wall, window
 
 
@@ -69,17 +69,24 @@ def smooth_curve(pts, v):
 YUK_O = (-992.0, -782.0)
 YUK_U = (-0.27472, 0.96152)
 YUK_SPOT = (-1002.0, -747.0)
-YZ0, YZ1 = 1.25, 20.0
+YZ0, YZ1 = 1.4, 20.0
 Y_A0 = 7.6                  # first step (the forecourt before it meets Kemeraltı's oblique sidewalk)
 Y_A1 = 72.8                 # top landing starts (then runs due north to Lüleci Hendek)
 Y_TOP_N = -703.7            # Lüleci Hendek's south sidewalk back at x -1012
-NSTEP = 108
-NLOT = 12                   # house lots per side
+NLOT = 12                   # house lots per side; one flight of steps and one landing each
+NRISE = 9                   # steps per flight
+LAND = 0.62                 # half a landing: it lies across the lot boundary
 HW = 3.25                   # half width between the house fronts
 KERB = (-0.35, -0.05)       # stone kerb between the steps (west) and the ramp (east)
 HOUSES = []                 # footprints of the shop houses built (gl_hill keeps clear of them)
-SHOPS = ["galata_muzik", "davul", "gitar", "saz_evi", "plak", "ney", "akustik", "galata_muzik", "hediyelik", "gitar", "saz_evi", "kahve"]
+SHOPS = ["davul", "gitar", "saz_evi", "plak", "ney", "akustik", "hediyelik", "kahve"]
+DISPLAY = {"davul": "disp1", "plak": "disp1", "ney": "disp1", "hediyelik": "disp2", "kahve": "disp2"}      # the others show disp0
 KIT_BLADES = ["K_blade_terzi", "K_blade_cay_ocagi", "K_blade_kirtasiye", "K_blade_kuafor", "K_blade_lokanta"]
+
+
+def luleci(x):
+    """Height of Lüleci Hendek's south sidewalk at x (it climbs to the west)."""
+    return 19.97 - 0.0675 * (x + 1012.0)
 
 
 def ywalk(a):
@@ -92,8 +99,16 @@ def kemeralti_back(la):
     return 5.33 + 0.845 * (la - 1.0)
 
 
+def forecourt(s, v):
+    """Paving height at the foot: a plane just over the courtyard ground there, running down to Kemeraltı's sidewalk."""
+    return 1.132 - 0.0138 * s + 0.0251 * v + 0.05 * min(1.0, max(0.1, v - kemeralti_back(s)))
+
+
 def blocked(F, s0, s1, a0, a1):
     polys = [pts for _, pts in gl_dress.BUILDINGS.values()]
+    lo, hi = min(s0, s1) - 0.15, max(s0, s1) + 0.15
+    if any(lo < l < hi and a0 - 0.15 < a < a1 + 0.15 for p in polys for l, a in (F.local(*q) for q in p)):
+        return True
     for i in range(int(abs(s1 - s0) / 0.5) + 2):
         for j in range(int((a1 - a0) / 0.5) + 2):
             ss = s0 + (s1 - s0) * min(1.0, i * 0.5 / max(1e-6, abs(s1 - s0)))
@@ -114,7 +129,7 @@ def lots(F):
             depth = next((d for d in (8.0, 7.0, 6.0, 5.0, 4.2, 3.4, 2.6)
                           if not blocked(F, side * (HW + 0.05), side * (HW + d), a0 + 0.05, a1 - 0.05)), 0.0)
             k = (c * 5 + (0 if side < 0 else 7)) % 12
-            zf = ywalk(a1 - 0.85) + 0.05
+            zf = ywalk(a1) + 0.03 if side < 0 else ywalk(a1 - 0.85) + 0.05      # west: doors open on the landings
             ups = 2 + int(h01(c, side, 33) * 2.4) + (1 if c < 3 else 0)
             if depth:
                 cap = tower_cap([F.xy(side * HW, a0), F.xy(side * HW, a1), F.xy(side * (HW + depth), a0), F.xy(side * (HW + depth), a1)])
@@ -142,8 +157,8 @@ def shop_house(b, F, h, below, above, first):
     body(b, H, zb, zf - 0.02, zt, k, flat, skip=("front",) + ((("left",) if side < 0 else ("right",)) if first else ()))
     fr = H.front
     masonry(b, fr, *RUBBLE, off=(0.0, zf))(0, w, zlo - 0.1, zf)
-    ztop = shopfront(b, fr, 0.0, w, zf, up_l(w - 1.4, w - 0.42), SHOPS[(h["c"] + (0 if side < 0 else 5)) % len(SHOPS)],
-                     "disp2" if SHOPS[(h["c"] + (0 if side < 0 else 5)) % len(SHOPS)] in ("hediyelik", "kahve") else f"disp{h['c'] % 2}", k)
+    shop = SHOPS[(h["c"] + (0 if side < 0 else 3)) % len(SHOPS)]
+    ztop = shopfront(b, fr, 0.0, w, zf, up_l(w - 1.4, w - 0.42), shop, DISPLAY.get(shop, "disp0"), k)
     # upper floors
     sw, col = BODY[k]
     has_bay = (h["c"] + (side > 0)) % 3 == 0 and ups >= 2
@@ -167,10 +182,10 @@ def shop_house(b, F, h, below, above, first):
     F_ = fr
     F_.box(b, -0.02, w + 0.02, ztop + 0.12, ztop + 0.24, 0.0, 0.1, "trim", None, (1, 1, 1))
     rows = [ztop + FH * f + 0.95 for f in range(ups)]
-    window_grid(b, H.back, w, rows[-2:], k)
+    window_grid(b, H.back, w, rows if first else rows[-2:], k)
     window_grid(b, high, depth, [z for z in rows if z > above + 0.3], k, pitch=3.0)
     if first:
-        gable_front(b, low, depth, side, zb, zf, zt + (0.55 if flat else 0.0), k, rows)
+        gable_front(b, low, depth, side, zb, max(forecourt(side * HW, a0), forecourt(side * (HW + depth), a0)) + 0.04, zt + (0.55 if flat else 0.0), k, rows)
     else:
         window_grid(b, low, depth, [z for z in rows if z > below + 0.3], k, pitch=3.0)
     if flat:
@@ -187,14 +202,14 @@ def shop_house(b, F, h, below, above, first):
         kit_on(b, fr, "K_lamp_wall", up_l(0.35, 0.35)[0], ztop + 0.1)
 
 
-def gable_front(b, G, depth, side, zb, zf, ztop, k, rows):
+def gable_front(b, G, depth, side, zb, zf0, ztop, k, rows):
     """The end wall on Kemeraltı: a shop at street level, recessed windows above it."""
     sw, col = BODY[k]
-    z0 = YZ0 + 0.05
+    z0 = zf0
     wsh = min(depth - 0.3, 5.0)
     l0, l1 = (depth - wsh, depth) if side < 0 else (0.0, wsh)
-    zs = shopfront(b, G, l0, l1, z0, (l0 + 0.4, l0 + 1.4) if side < 0 else (l1 - 1.4, l1 - 0.4), "saz_evi" if side < 0 else "galata_muzik",
-                   "disp0" if side < 0 else "disp1", 0 if side < 0 else 2)
+    zs = shopfront(b, G, l0, l1, z0, (l0 + 0.4, l0 + 1.4) if side < 0 else (l1 - 1.4, l1 - 0.4), "galata_muzik" if side < 0 else "akustik",
+                   "disp0", 0 if side < 0 else 2)
     if depth - wsh > 0.05:
         a, c = (0.0, l0) if side < 0 else (l1, depth)
         plaster(b, G, sw, None, col)(a, c, zb, zs)
@@ -202,12 +217,15 @@ def gable_front(b, G, depth, side, zb, zf, ztop, k, rows):
     holes = []
     for z in [r for r in rows if r > zs + 0.4] if rows[0] - zs > 0.4 else rows[1:]:
         for i in range(n):
-            c = depth * (i + 0.5) / n
+            c = depth * (i + 0.5) / n if n > 1 else depth - 0.85
             holes.append((c - 0.52, c + 0.52, z, z + 1.6))
     wall(b, G, 0, depth, zs, ztop, holes, plaster(b, G, sw, None, col))
     for h in holes:
-        window(b, G, *h, shutters=SHUTTERS[3], surround=0.1)
-    blade(b, G, l0 + 0.3 if side > 0 else l1 - 0.3, zs + 0.35, "blade1" if side < 0 else "blade0")
+        window(b, G, *h, shutters=SHUTTERS[3] if n > 1 else None, surround=0.1)
+    if n == 1:          # the narrow house: a tall painted board flat on the wall beside its windows
+        w, h = 0.87, 4.2
+        G.box(b, 0.12, 0.2 + w, zs + 0.52, zs + 0.68 + h, 0.0, 0.07, "wood_dark", None, (1, 1, 1))
+        lm_quad(b, G, 0.16, 0.16 + w, zs + 0.6, zs + 0.6 + h, 0.1, GA.uv("blade1"))
 
 
 def ball_bollard(b, x, y, z):
@@ -230,41 +248,68 @@ def terrace_wall(b, F, side, a0, a1):
     closed_prism(b, r0, r1, "stone_light", None, (0.98, 0.95, 0.9))
     e = Face(P0, (F.n[0] * side, F.n[1] * side), (-F.u[0], -F.u[1]))       # downhill end
     masonry(b, e, *RUBBLE)(0, 0.35, foot, ywalk(a0) + 0.8)
-    G0, G1 = Face(P0, F.u if side < 0 else (-F.u[0], -F.u[1]), (-F.n[0] * side, -F.n[1] * side)), \
-        Face(P1, F.u if side > 0 else (-F.u[0], -F.u[1]), (F.n[0] * side, F.n[1] * side))
+    G0 = Face(P0, F.u if side < 0 else (-F.u[0], -F.u[1]), (-F.n[0] * side, -F.n[1] * side))
     for i in range(int((a1 - a0) / 1.6)):
         a = 0.8 + 1.6 * i
-        for G, sg in ((G0, 1 if side < 0 else -1), (G1, 1 if side > 0 else -1)):
-            kit_on(b, G, "K_ivy", a * sg, ywalk(a0 + a) + 0.75, 0.06, 1.0 + 0.3 * h01(i, side, 9))
+        kit_on(b, G0, "K_ivy", -a * side, ywalk(a0 + a) + 0.75, 0.06, 1.0 + 0.3 * h01(i, side, 9))
 
 
 def street(b, F):
     """Steps, kerb and ramp from Kemeraltı's forecourt to the top landing."""
-    tr, rise = (Y_A1 - Y_A0) / NSTEP, (YZ1 - YZ0) / NSTEP
+    lot, rise = (Y_A1 - Y_A0) / NLOT, (YZ1 - YZ0) / (NLOT * NRISE)
+    tr = (lot - 2 * LAND) / (NRISE - 1)
     zr = (0.0, 24.0)
-    for k in range(NSTEP):
-        v0, v1, z0, z1 = Y_A0 + k * tr, Y_A0 + (k + 1) * tr, YZ0 + k * rise, YZ0 + (k + 1) * rise
-        c = 0.9 + 0.12 * h01(k, 3)
-        s0, s1 = -HW, KERB[0]
-        quad(b, F, [(s0, v0, z0), (s1, v0, z0), (s1, v0, z1), (s0, v0, z1)], "concrete", (0, -1, 0), zr, (0.56, 0.52, 0.5))
-        quad(b, F, [(s0, v0, z1), (s1, v0, z1), (s1, v0 + 0.09, z1), (s0, v0 + 0.09, z1)], "stone_light", (0, 0, 1), zr, (1.04, 1.0, 0.95))
-        quad(b, F, [(s0, v0 + 0.09, z1), (s1, v0 + 0.09, z1), (s1, v1, z1), (s0, v1, z1)], "concrete", (0, 0, 1), zr, (c * 0.94, c * 0.88, c * 0.82))
+    s0, s1 = -HW, KERB[0]
+    pave = lambda v0, v1, z: tiled(b, lambda s, v: F.p(s, v, z), [(s0, v0), (s1, v0), (s1, v1), (s0, v1)], "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84), off=(s0, v0))
+    pave(Y_A0, Y_A0 + LAND, YZ0 + 0.01)
+    for k in range(NLOT * NRISE):
+        i = k % NRISE
+        v0, z0, z1 = Y_A0 + lot * (k // NRISE) + LAND + i * tr, YZ0 + k * rise, YZ0 + (k + 1) * rise
+        ze = z1 - 0.05
+        lo, hi = (0.5, 0.47, 0.43), (0.76, 0.72, 0.67)       # each riser: shadow at its foot, a pale worn edge on top
+        quad(b, F, [(s0, v0, z0), (s1, v0, z0), (s1, v0, ze), (s0, v0, ze)], "concrete", (0, -1, 0), zr, [lo, lo, hi, hi])
+        quad(b, F, [(s0, v0, ze), (s1, v0, ze), (s1, v0, z1), (s0, v0, z1)], "stone_light", (0, -1, 0), zr, (1.04, 1.02, 0.98))
+        if i == NRISE - 1:
+            pave(v0, min(Y_A1, v0 + 2 * LAND), z1)
+        else:
+            c = 0.96 + 0.08 * h01(k, 3)
+            quad(b, F, [(s0, v0, z1), (s1, v0, z1), (s1, v0 + tr, z1), (s0, v0 + tr, z1)], "concrete", (0, 0, 1), zr,
+                 [(c * 1.02, c * 0.98, c * 0.92)] * 2 + [(c * 0.74, c * 0.7, c * 0.65)] * 2)
     top = lambda s, v, up: F.p(s, v, ywalk(v) + up)
     n = 6
     for i in range(n):
         v0, v1 = Y_A0 + (Y_A1 - Y_A0) * i / n, Y_A0 + (Y_A1 - Y_A0) * (i + 1) / n
         c = (1.0, 0.96, 0.9)
-        b.face([top(KERB[0], v0, 0.21), top(KERB[1], v0, 0.21), top(KERB[1], v1, 0.21), top(KERB[0], v1, 0.21)], "stone_light", (0, 0, 1), zr, c)
+        b.face([top(KERB[0], v0, 0.25), top(KERB[1], v0, 0.25), top(KERB[1], v1, 0.25), top(KERB[0], v1, 0.25)], "stone_light", (0, 0, 1), zr, c)
         for s, sg in ((KERB[0], -1), (KERB[1], 1)):
             nn = F.dirw(sg, 0)
-            b.face([top(s, v0, -0.1), top(s, v1, -0.1), top(s, v1, 0.21), top(s, v0, 0.21)], "stone_light", nn, zr, mul(c, 0.75))
-    quad(b, F, [(KERB[0], Y_A0, YZ0), (KERB[1], Y_A0, YZ0), (KERB[1], Y_A0, YZ0 + 0.21), (KERB[0], Y_A0, YZ0 + 0.21)], "stone_light", (0, -1, 0),
+            b.face([top(s, v0, -0.25), top(s, v1, -0.25), top(s, v1, 0.25), top(s, v0, 0.25)], "stone_light", nn, zr, mul(c, 0.75))
+    quad(b, F, [(KERB[0], Y_A0, YZ0), (KERB[1], Y_A0, YZ0), (KERB[1], Y_A0, YZ0 + 0.25), (KERB[0], Y_A0, YZ0 + 0.25)], "stone_light", (0, -1, 0),
          zr, (0.8, 0.77, 0.72))
     tiled(b, lambda s, v: top(s, v, 0.03), [(KERB[1], Y_A0 - 0.1), (HW, Y_A0 - 0.1), (HW, Y_A1), (KERB[1], Y_A1)], "cobble", 4.0, (0, 0, 1),
           (0.8, 0.77, 0.75), off=(KERB[1], Y_A0))
     for a in [Y_A0 + 1.2 + 3.0 * i for i in range(9)] + [Y_A0 + 31.2 + 6.0 * i for i in range(6)]:
         x, y = F.xy((KERB[0] + KERB[1]) / 2, a)
-        ball_bollard(b, x, y, ywalk(a) + 0.2)
+        ball_bollard(b, x, y, ywalk(a) + 0.24)
+
+
+def gate(b, F):
+    """Arch at the foot with the street's name, and a tall MÜZİK board on its corner mast that stands out over Kemeraltı's
+    sidewalk: the drivers' only sight of the street before they are abreast of it."""
+    v, zr, iron = Y_A0 - 0.15, (YZ0, YZ0 + 9.0), (1.0, 1.0, 1.0)
+    for s, h in ((-3.08, 5.15), (3.08, 8.5)):
+        lbox(b, F, s - 0.07, s + 0.07, v - 0.07, v + 0.07, YZ0 - 0.1, YZ0 + h, "green_dark", zr, iron)
+        lbox(b, F, s - 0.14, s + 0.14, v - 0.14, v + 0.14, YZ0 - 0.1, YZ0 + 0.55, "green_dark", zr, iron)
+    w = 5.7
+    h = w * 38 / 248
+    lbox(b, F, -3.01, 3.01, v - 0.05, v + 0.05, YZ0 + 3.9, YZ0 + 4.04 + h, "green_dark", zr, iron, bottom=True)
+    lbox(b, F, -3.01, 3.01, v - 0.04, v + 0.04, YZ0 + 5.02, YZ0 + 5.1, "green_dark", zr, iron, bottom=True)
+    for sg in (-1, 1):
+        q = [F.p(sg * w / 2 * k, v + sg * 0.08, YZ0 + 3.97 + d) for k, d in ((1, 0), (-1, 0), (-1, h), (1, h))]
+        b.quad_lm(q, GA.sign_uv("yuksek_plate"))
+    o = F.xy(3.08, v)
+    G = Face(o, norm2(F.dirw(0.764, 0.645)[:2]), norm2(F.dirw(0.645, -0.764)[:2]))      # u along Kemeraltı, n towards it
+    blade(b, G, 0.0, YZ0 + 4.5, "blade0", h=3.9)
 
 
 def build_yuksek(C):
@@ -273,21 +318,36 @@ def build_yuksek(C):
     zr = (0.0, 24.0)
     # forecourt: the corner between Kemeraltı's sidewalk, the first houses and the first step
     kb = kemeralti_back
-    P = lambda s, v: F.p(s, v, YZ0 + 0.03)
-    for poly in ([(-HW, kb(-HW)), (HW, kb(HW)), (HW, Y_A0), (-HW, Y_A0)], [(-8.6, kb(-8.6)), (-HW, kb(-HW)), (-HW, Y_A0), (-8.6, Y_A0)],
-                 [(HW, kb(HW)), (9.4, kb(9.4)), (9.4, Y_A0 + 5.6), (HW, Y_A0 + 5.6)]):
+    P = lambda s, v: F.p(s, v, forecourt(s, v))
+    for poly in ([(-HW, kb(-HW)), (HW, kb(HW)), (HW, Y_A0), (-HW, Y_A0)], [(-4.7, kb(-4.7)), (-HW, kb(-HW)), (-HW, Y_A0 + 0.1), (-10.6, Y_A0 + 0.1)],
+                 [(HW, kb(HW)), (10.2, kb(10.2)), (HW, kb(10.2))], [(10.2, kb(10.2)), (11.25, kb(11.25)), (5.8, 20.3), (5.8, kb(10.2))]):
         tiled(b, P, poly, "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
     street(b, F)
-    # top landing: from the end of the last flight due north to Lüleci Hendek's sidewalk
-    tx, ty = F.xy(0.0, Y_A1)
-    top = [(tx - HW, ty), (tx + HW, ty), (tx + HW, Y_TOP_N), (tx - HW, Y_TOP_N)]
+    gate(b, F)
+    # top landing: between the two old corner houses from the last step to Lüleci Hendek's sidewalk, sloping with it
     e0, e1 = F.xy(-HW, Y_A1), F.xy(HW, Y_A1)
-    T = lambda x, y: (x, y, YZ1)
-    tiled(b, T, [e0, e1, top[1], top[0]], "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
-    tiled(b, T, top, "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
-    for p, q, nn in ((top[0], top[3], (-1, 0)), (top[2], top[1], (1, 0)), (e0, top[0], (-1, 0)), (top[1], e1, (1, 0))):
-        G = Face(p, norm2((q[0] - p[0], q[1] - p[1])), nn)
-        masonry(b, G, *RUBBLE)(0, math.dist(p, q), 2.3, YZ1)
+    wall_w, wall_e = (lambda y: -1016.42 + 0.045 * (y + 704.0)), (lambda y: -1008.1 - 0.203 * (y + 703.5))      # the houses' sides
+    ym = -709.5
+    def T(x, y):
+        z = luleci(x)
+        if y > ym:
+            return (x, y, z - 0.02)
+        ye = e0[1] + (e1[1] - e0[1]) * min(1.0, max(0.0, (x - e0[0]) / (e1[0] - e0[0])))
+        return (x, y, lerp(z - 0.02, YZ1, min(1.0, (ym - y) / (ym - ye))))
+    ws, es = wall_w(e0[1]), wall_e(e1[1])
+    for poly in ([(wall_w(-704.0), -704.0), (wall_w(ym), ym), (wall_e(ym), ym), (wall_e(-703.45), -703.45)],
+                 [(wall_w(ym), ym), (ws, e0[1]), e0, e1, (e1[0], ym)], [(e1[0], ym), e1, (es, e1[1]), (wall_e(ym), ym)]):
+        tiled(b, T, poly, "paver", 2.0, (0, 0, 1), (0.95, 0.9, 0.84))
+    for p, q in ((e0, (ws, e0[1])), ((es, e1[1]), e1)):       # parapets closing the drops beside the street's head
+        G = Face(p, norm2((q[0] - p[0], q[1] - p[1])), (0.0, 1.0))
+        l, z = math.dist(p, q), YZ1 + 0.95
+        masonry(b, G, *RUBBLE)(0, l, YZ1 - 0.3, z)
+        G2 = Face((q[0], q[1] - 0.35), (-G.u[0], -G.u[1]), (0.0, -1.0))
+        masonry(b, G2, *RUBBLE)(0, l, 14.0, z)
+        G2.quad(b, 0, l, 2.3, 14.0, 0.0, "stone", (0, 20), mul(RUBBLE[2], 0.9))
+        x0, x1 = sorted((p[0], q[0]))
+        c = [(x0, p[1] + 0.06), (x1, p[1] + 0.06), (x1, p[1] - 0.41), (x0, p[1] - 0.41)]
+        closed_prism(b, [(*k, z) for k in c], [(*k, z + 0.13) for k in c], "stone_light", None, (0.98, 0.95, 0.9))
 
     L = lots(F)
     done = 0
@@ -321,39 +381,31 @@ def build_yuksek(C):
     # bollards: along Kemeraltı's sidewalk back and across the top at Lüleci Hendek; collision bars behind them
     for k in range(5):
         s = -HW + 0.35 + (2 * HW - 0.7) * k / 4
-        ball_bollard(b, *F.xy(s, kb(s) + 0.45), YZ0)
+        ball_bollard(b, *F.xy(s, kb(s) + 0.45), forecourt(s, kb(s) + 0.45) - 0.01)
     C.prism([F.xy(-HW - 0.3, kb(-HW - 0.3) + 0.3), F.xy(HW + 0.3, kb(HW + 0.3) + 0.3),
              F.xy(HW + 0.3, kb(HW + 0.3) + 0.6), F.xy(-HW - 0.3, kb(-HW - 0.3) + 0.6)], YZ0 - 0.4, YZ0 + 1.0)
-    for k in range(5):
-        ball_bollard(b, tx - HW + 0.35 + (2 * HW - 0.7) * k / 4, Y_TOP_N - 0.45, YZ1)
-    C.prism([(tx - HW - 0.4, Y_TOP_N - 0.6), (tx + HW + 0.4, Y_TOP_N - 0.6), (tx + HW + 0.4, Y_TOP_N - 0.3),
-             (tx - HW - 0.4, Y_TOP_N - 0.3)], YZ1 - 0.4, YZ1 + 1.0)
-    # street plates at both ends (on posts)
-    for flip in (False, True):
-        if flip:
-            x, y, z = tx + HW - 0.2, Y_TOP_N - 1.2, YZ1
-        else:
-            (x, y), z = F.xy(-HW + 0.1, kb(-HW) + 0.55), YZ0
-        b.g.cyl(x, y, z, z + 2.7, 0.05, 6, "metal", smooth_=False)
-        dw = 1.6
-        hs = dw * 38 / 248
-        if flip:   # faces north (towards Lüleci Hendek)
-            q0, q1 = (x + dw / 2, y + 0.06, z + 2.2), (x - dw / 2, y + 0.06, z + 2.2)
-        else:      # faces down the axis towards Kemeraltı
-            o = F.dirw(dw / 2, 0)
-            d = F.dirw(0, -0.06)
-            q0, q1 = (x - o[0] + d[0], y - o[1] + d[1], z + 2.2), (x + o[0] + d[0], y + o[1] + d[1], z + 2.2)
-        b.quad_lm([q0, q1, (q1[0], q1[1], q1[2] + hs), (q0[0], q0[1], q0[2] + hs)], GA.sign_uv("yuksek_plate"), two_sided=True)
+    for k in range(6):
+        x, y = -1016.0 + 1.54 * k, -704.65 + 0.1 * k
+        ball_bollard(b, x, y, luleci(x) - 0.03)
+    C.prism([(-1016.4, -704.8), (-1008.0, -704.3), (-1008.0, -704.0), (-1016.4, -704.5)], YZ1 - 0.6, YZ1 + 1.1)
+    # street plate at the top, on a post beside the bollards
+    x, y = -1015.2, -705.3
+    z = luleci(x)
+    b.g.cyl(x, y, z - 0.03, z + 2.7, 0.05, 6, "metal", smooth_=False)
+    dw = 1.6
+    hs = dw * 38 / 248
+    b.quad_lm([(x + dw / 2, y + 0.06, z + 2.2), (x - dw / 2, y + 0.06, z + 2.2), (x - dw / 2, y + 0.06, z + 2.2 + hs), (x + dw / 2, y + 0.06, z + 2.2 + hs)],
+              GA.sign_uv("yuksek_plate"), two_sided=True)
     return [("lmx_yuksek_kaldirim", b.g)]
 
 
-def court_wall_clear():
-    """city_courtyards closes every street edge of the block with a 2 m garden wall (stone + hedge, one-sided, facing
-    the street). Across the street's foot and top it stands in the way: these polygons mark the wall faces that have to
-    go (patch face_clear, vertical only)."""
-    Fy = Frame(YUK_O, YUK_U)
-    tx, ty = Fy.xy(0.0, Y_A1)
+def court_clear():
+    """What city_courtyards has across the street's foot and top: the block edge's garden wall (walls only: the ground
+    strips under it stay) and the flower beds behind it (every face; they are small)."""
+    F = Frame(YUK_O, YUK_U)
     r = lambda pts: [[round(x, 2), round(y, 2)] for x, y in pts]
     kb = kemeralti_back
-    return [r([Fy.xy(-5.0, kb(-5.0) - 1.5), Fy.xy(9.4, kb(9.4) - 1.5), Fy.xy(9.4, kb(9.4) + 1.5), Fy.xy(-5.0, kb(-5.0) + 1.5)]),
-            r([(tx - 3.6, Y_TOP_N - 3.0), (tx + 3.6, Y_TOP_N - 3.0), (tx + 3.6, Y_TOP_N + 0.6), (tx - 3.6, Y_TOP_N + 0.6)])]
+    return [(r([F.xy(-5.0, kb(-5.0) - 1.5), F.xy(12.3, kb(12.3) - 1.5), F.xy(12.3, kb(12.3) + 1.5), F.xy(-5.0, kb(-5.0) + 1.5)]), True),
+            (r([(-1018.3, -706.0), (-1006.9, -706.0), (-1006.9, -703.1), (-1018.3, -703.1)]), True),
+            (r([F.xy(3.8, kb(3.8) + 0.6), F.xy(12.6, kb(12.6) + 0.6), F.xy(12.6, kb(12.6) + 2.4), F.xy(3.8, kb(3.8) + 2.4)]), False),
+            (r([(-1018.3, -705.7), (-1006.9, -705.7), (-1006.9, -704.3), (-1018.3, -704.3)]), False)]

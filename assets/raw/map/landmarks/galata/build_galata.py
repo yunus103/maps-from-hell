@@ -62,10 +62,10 @@ def main():
         "bld_clear": [gl_site.BLD_CLEAR],
         "col_clear": gl_site.COL_CLEAR,
         "far_clear": gl_site.FAR_CLEAR,
-        # city_courtyards' 2 m garden wall closes the block edge across both stair feet and Yüksek Kaldırım's top
-        "face_clear": [{"object": "city_courtyards", "poly": p, "vertical": True} for p in [gl_kamondo.court_wall(), *gl_stairs.court_wall_clear()]] +
-                      [{"object": "city_courtyards", "poly": gl_site.stair_clear_poly(), "vertical": False}],
-        "dress_clear": [{"poly": gl_kamondo.street_clear(), "kinds": gl_kamondo.STREET_KINDS}, gl_site.CLUTTER, *gl_hill.CLEAR],
+        # city_courtyards' 2 m garden wall and flower beds close the block edge across both stair feet and Yüksek Kaldırım's top
+        "face_clear": [{"object": "city_courtyards", "poly": p, "vertical": v} for p, v in
+                       [*gl_kamondo.court_clear(), *gl_stairs.court_clear(), *gl_site.court_clear()]],
+        "dress_clear": [{"poly": gl_kamondo.street_clear(), "kinds": gl_kamondo.STREET_KINDS}, gl_kamondo.back_clear(), *gl_site.CLUTTER, *gl_hill.CLEAR],
         "spots": {"galata_kulesi": [gl_tower.CX, gl_tower.CY], "kamondo": list(gl_kamondo.KAM_SPOT),
                   "yuksek_kaldirim": list(gl_stairs.YUK_SPOT)},
     }
