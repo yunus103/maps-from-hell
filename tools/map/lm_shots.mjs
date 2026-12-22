@@ -28,6 +28,8 @@ const statsFile = opt('stats', null);
 const [specFile, outDir] = argv;
 const shots = JSON.parse(readFileSync(specFile, 'utf8')).filter((s) => !only.length || only.includes(s.id));
 mkdirSync(outDir, { recursive: true });
+// loadTileSet() only takes a manifest served as json; without it the game falls back to the monolithic city.glb
+const TYPES = { json: 'application/json', glb: 'model/gltf-binary', webp: 'image/webp', png: 'image/png' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const mutex = createServer();
@@ -50,10 +52,11 @@ let ws;
 const errors = [];
 try {
   let target;
-  for (let i = 0; i < 60 && !target; i++) {
+  for (let i = 0; i < 160 && !target; i++) {
     await sleep(250);
     target = await fetch('http://127.0.0.1:9333/json').then((r) => r.json()).then((l) => l.find((t) => t.type === 'page')).catch(() => null);
   }
+  if (!target) throw new Error('headless Chrome did not start');
   ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => (ws.onopen = r));
   let id = 0;
@@ -77,7 +80,8 @@ try {
       const path = decodeURIComponent(new URL(d.params.request.url).pathname);
       const file = path.endsWith('/map/lm_atlas.webp') ? atlas : mapDir && join(resolve(mapDir), path.split('/map/besiktas/')[1] ?? '?');
       if (file && existsSync(file)) {
-        send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200, body: readFileSync(file).toString('base64') });
+        send('Fetch.fulfillRequest', { requestId: d.params.requestId, responseCode: 200,
+          responseHeaders: [{ name: 'Content-Type', value: TYPES[file.split('.').pop()] ?? 'application/octet-stream' }], body: readFileSync(file).toString('base64') });
       } else send('Fetch.continueRequest', { requestId: d.params.requestId });
     }
   };
@@ -97,6 +101,7 @@ try {
     if (i > 240) throw new Error('the game did not start');
   }
   await sleep(4000);
+  if (!(await js('!!window.__stream'))) throw new Error('the map tiles are not streaming (fallback city)');
   // Only the 3D canvas: the HUD, dev panel and menus go.
   await js(`(() => { const s = document.createElement('style'); s.id = 'lmshots';
     s.textContent = 'body *:not(canvas):not(:has(canvas)) { visibility: hidden !important }'; document.head.append(s);
