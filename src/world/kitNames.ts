@@ -11,6 +11,14 @@ const KIND: [string, string][] = [
   ['P_prop_tup', 'K_tup_cart'], ['P_prop_simit', 'K_simit_cart'],
 ];
 
+// Balconies of the kit's fronts: where a figure stands, x along the module and floor height (cutscenes that lower a
+// basket). The K_ ones clear of their flower boxes; of the painted fronts the first-floor ones (uppers.py SPEC, B).
+export const BALCONIES: Record<string, [number, number][]> = {
+  K_balcony_w3_a: [[0.55, 0]], K_balcony_w3_b: [[0.8, 0]], K_balcony_w4_c: [[-0.5, 0]],
+  P_up_w4_f2_b: [[2, 3.6]], P_up_w4_f4_b: [[2, 3.6]], P_up_w6_f2_c: [[3, 3.6]], P_up_w6_f2_d: [[4.35, 3.6]], P_up_w6_f3_e: [[4.3, 3.6]],
+  P_up_w6_f4_e: [[1.78, 3.6]], P_up_w8_f3_e: [[4, 3.6]], P_up_w8_f4_e: [[1.7, 3.6], [6.3, 3.6]],
+};
+
 export function kitKind(name: string) {
   const kind = name.startsWith('P_') && KIND.find(([p]) => name.startsWith(p));
   return kind ? kind[1] + name.slice(kind[0].length) : name;

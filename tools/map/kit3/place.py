@@ -31,7 +31,7 @@ from lib import DEPTH, FH, GF, SKIRT
 sys.path.insert(0, str(lib.HERE.parent))
 import street_rules
 from core import srgb
-from touch_lib import ROOT, City
+from touch_lib import ROOT, City, Glb
 
 CELL = .05
 UNIT = [1, 1, 1]
@@ -113,6 +113,7 @@ class Kit:
         import street
         import uppers
         s.doors, s.sockets, s.trade_of, s.styles = grounds.DOORS, shops.SOCKETS, shops.TRADE_OF, uppers.STYLES
+        s.balcony = {f'P_up_{k}': any(q['t'] == 'b' for q in v['st'][0]) for k, v in uppers.SPEC.items()}      # on the first floor
         s.trades, s.names = list(shops.T), defaultdict(list)
         s.wood = {f'P_sh_w{w}_{t}_{v}': srgb((q | (shops.B.get(t, {}) if v == 'b' else {}))['wood']) for t, q in shops.T.items() for w in lib.WIDTHS for v in 'ab'}
         for n, t in s.trade_of.items():
@@ -544,6 +545,7 @@ class Placer:
         s.streets, s.roads = Streets(city.city), street_rules.Roads(city.city)
         s.under = surfaces(city)
         s.homes = set(homes)
+        s.baskets = [(a['door'][0], a['door'][2]) for t in city.tiles.values() for a in t['anchors'] if a.get('balcony')]     # doors with a figure on a balcony
         s.by_b = {h.b: h for h in s.houses}
         for i, p in enumerate(city.city['places']):
             f = p.get('front')
@@ -749,12 +751,15 @@ class Placer:
         flush = lambda f: any(not KIT.shape[m].boxes for m in KIT.of(f'P_up_w{f.W}_f{f.f}_'))
         for f in sorted(fronts, key=lambda f: (flush(f), f.kind != 'main', f.p[0] + f.p[2])):       # those with a flat variant can give way
             cost, place = {}, s.by_b[f.b].place if f.kind == 'main' else None
+            basket = any(0 < f.local(q)[0] < f.w and abs(f.local(q)[1]) < 1.5 for q in s.baskets)
             next_door = [q for q in s.beside(f)[:2] if q.up]
             near = [q.up for q in next_door]
             far = [q.up for q in s.beside(f)[2:] if q.up]
             for m in KIT.of(f'P_up_w{f.W}_f{f.f}_'):
                 c = -math.log(max(1e-9, rnd('upper', *f.p, m))) / STYLE[f.d or 'mahalle'][KIT.styles[m]]
                 c += 100 * s.clashes(f, f.stands_out(KIT, m)) + 40 * near.count(m) + 1.5 * far.count(m) + sum(s.crowd(f, m, q) for q in next_door)
+                if basket and KIT.balcony[m]:
+                    c -= 60
                 if place and place[1]['kind'] == 'shop':
                     a, b, _ = SIGN['board']
                     half = min(f.w - .9, 4) / 2
@@ -1277,6 +1282,9 @@ def write(placer, dest):
     city.touched, city.relayout = set(city.tiles), True
     city.save(dest)
     (Path(dest) / 'tiles/far.json').write_bytes(json.dumps(city.far, separators=(',', ':'), ensure_ascii=False).encode('utf8'))
+    kit = Glb(ROOT / 'public/map/kit.glb')      # the map's own copy, with only what stands in it
+    kit.drop(lambda n: n not in names)
+    kit.save(Path(dest) / 'kit.glb')
 
 
 def main():

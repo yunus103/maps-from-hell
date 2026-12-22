@@ -64,6 +64,7 @@ import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
 import { bootDone, bootProgress } from './ui/boot';
 import { createCutscenePlayer, type StageProbe } from './ui/cutscene';
+import { BALCONIES } from './world/kitNames';
 import { propSolids, type PropSolid } from './world/pedCast';
 import { mapPlacements } from './world/tiles/tileData';
 import { createDoorFigure } from './fx/doorFigure';
@@ -387,18 +388,17 @@ let propSolidList: PropSolid[] = [];
 let balconyList: { x: number; y: number; z: number; sx: number; sz: number }[] = [];
 const BALCONY_NEAR = 6; // m along the facade from the door
 const BALCONY_PLANE = 1.5; // m off the facade plane
-// Where a figure stands on each balcony module, along its local X: clear of its flower box (build_kit.py
-// balcony(): geraniums at x −0.68 on _a and +1.12 on _c, a planter at the middle of _b), so the face is not behind it.
-const BALCONY_SIDE: Record<string, number> = { K_balcony_w3_a: 0.55, K_balcony_w3_b: 0.8, K_balcony_w4_c: -0.5 };
 mapPlacements()
   .then((l) => {
     propSolidList = propSolids(l);
-    balconyList = l.instances.filter((i) => /^K_balcony_/.test(l.modules[i.m])).map((i) => {
+    balconyList = l.instances.flatMap((i) => (BALCONIES[l.modules[i.m]] ?? []).map(([along, up]) => {
       const [qx, qy, qz, qw] = i.r ?? [0, 0, 0, 1];
-      const side = BALCONY_SIDE[l.modules[i.m]] ?? 0;
+      const a = along * (i.s?.[0] ?? 1);
       // local +X rotated by the quaternion (as in propSolids)
-      return { x: i.p[0], y: i.p[1], z: i.p[2], sx: i.p[0] + (1 - 2 * (qy * qy + qz * qz)) * side, sz: i.p[2] + 2 * (qx * qz - qw * qy) * side };
-    });
+      const x = i.p[0] + (1 - 2 * (qy * qy + qz * qz)) * a;
+      const z = i.p[2] + 2 * (qx * qz - qw * qy) * a;
+      return { x, y: i.p[1] + up * (i.s?.[1] ?? 1), z, sx: x, sz: z };
+    }));
   })
   .catch(() => undefined);
 const inProp = (x: number, y: number, z: number) =>
@@ -628,13 +628,7 @@ const CLIP_PHASES: GamePhase[] = [...DRIVE_PHASES, 'paused'];
 const clipUi = createClipUi(touchUi.corner, clip, () => !game || CLIP_PHASES.includes(game.shift.state.phase));
 if (game) {
   const start = async () => {
-    const view = params.get('luleci');
-    if (MAP_ID === 'besiktas' && (view === 'city' || view === 'before' || view === 'after')) {
-      // Matched free-drive previews on the downhill segment from node 117 to 118.
-      const spawn = { x: -978, z: 676, heading: Math.atan2(8.172, -5.435) };
-      await cityStream.placeAt(spawn.x, spawn.z);
-      game.shift.startFree(spawn);
-    } else if (MAP_ID === 'besiktas' && params.has('pilot')) {
+    if (MAP_ID === 'besiktas' && params.has('pilot')) {
       // The top of the pilot street (pilotStreet.ts); ?pilot=before starts at the same place in today's street.
       const spawn = { x: -1157.7, z: 627.6, heading: Math.atan2(-8, 5.7) };
       await cityStream.placeAt(spawn.x, spawn.z);

@@ -272,7 +272,7 @@ export function createCutscenePlayer(
         // The anchor's balcony data predates the dressed facades: the figure stands on the real balcony module nearest
         // the door on that facade and the basket hangs from its rail. Without one the basket comes down alone from
         // the anchor's height and the voice comes from above (never a figure in the air or in the wall).
-        const found = probe?.balcony(dx, dz, ox, oz, dy + 2.5);
+        const found = probe?.balcony(dx, dz, ox, oz, dy + 2.2);
         const real = found && found.y - dy <= BALCONY_MAX ? found : null; // a top-floor figure is a speck
         let rx = b.basket[0], rz = b.basket[2];
         basketTop = b.basket[1] + b.height;
