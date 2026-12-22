@@ -2,7 +2,7 @@
 paving UVs (a star of flickering wedges), and the stepped streets carry a hidden twin 2 mm under every tread.
 
 Per tile, over all opaque meshes: an upward face that others cover completely from at most COVER above goes; where two
-lie at the same height (within SAME) the later one loses the shared part. Landmark (lmx_) faces only ever win.
+lie at the same height (within SAME), touch or cross, one loses the shared part. Landmark (lmx_) faces only ever win.
 """
 from collections import Counter, defaultdict
 from multiprocessing import Pool
@@ -16,6 +16,7 @@ COVER = .0085
 UNDER = .003  # the loser keeps this much under the winner's edge: no pinholes along the cut
 WIDTH = .01  # m: narrower overlaps don't show (and are what UNDER leaves)
 CELL = 3.
+ROUNDS = 5  # trimming can uncover a new pair; most tiles are done after two
 
 
 def cross(o, a, b):
@@ -57,8 +58,8 @@ def subtract(poly, tri, inset=UNDER):
     return pieces
 
 
-def pairs(P, free):
-    """Index pairs (i < j) of triangles, at least one of them free, that overlap in (x, z) by more than a sliver at
+def pairs(P, free, fresh):
+    """Index pairs (i < j) of triangles, at least one of them free and one fresh, that overlap in (x, z) by more than a sliver at
     about one height."""
     lo, hi = P[:, :, [0, 2]].min(1), P[:, :, [0, 2]].max(1)
     top, low = P[:, :, 1].max(1), P[:, :, 1].min(1)
@@ -73,11 +74,11 @@ def pairs(P, free):
     found = []
     for ids in cells.values():
         ids = np.array(ids)
-        own = ids[free[ids]]
+        own = ids[fresh[ids]]
         if not len(own):
             continue
         gap = np.minimum(hi[own, None], hi[None, ids]) - np.maximum(lo[own, None], lo[None, ids])
-        i, j = np.nonzero((gap[..., 0] > .01) & (gap[..., 1] > .01) & (own[:, None] != ids[None]) &
+        i, j = np.nonzero((gap[..., 0] > .01) & (gap[..., 1] > .01) & (own[:, None] != ids[None]) & (free[own, None] | free[None, ids]) &
                           (np.minimum(top[own, None], top[None, ids]) - np.maximum(low[own, None], low[None, ids]) > -COVER))
         i, j = own[i], ids[j]
         # Both planes at the middle of the shared box: too far apart even with their slopes' difference across it?
@@ -108,6 +109,12 @@ def height(tri, x, z):
     return a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1])
 
 
+def alike(a, b, poly):
+    """Do two faces look the same over the shared polygon (texture spot, tint)? Then their fight can't be seen."""
+    d = [np.array([height(np.c_[t[:, 0], t[:, k], t[:, 2]], x, z) for t in (a, b)]) for x, _, z in poly[:, :3] for k in range(6, 12)]
+    return max(abs(u - v) for u, v in d) < .004
+
+
 def common(a, b):
     """The shared (x, z) polygon of two triangles."""
     tri = b[:, [0, 2]]
@@ -121,27 +128,30 @@ def common(a, b):
     return poly
 
 
-def fix(glb, stats):
-    refs, soups, up, owner, local = [], [], [], [], []
-    for name, node in glb.nodes():
-        if name == 'city_ground':  # the far terrain: kilometre faces, nothing lies on it
-            continue
-        for prim in glb.prims(node):
-            if glb.material(prim) not in ('M_kit', 'M_kit2'):
-                continue
-            s = glb.read(prim).soup()
-            n = np.cross(s[:, 1, :3] - s[:, 0, :3], s[:, 2, :3] - s[:, 0, :3])
-            size = np.linalg.norm(n, axis=1)
-            at = np.nonzero((size > 4e-4) & (n[:, 1] > .7 * size))[0]
-            refs.append((prim, s, not name.startswith(('lmx_', 'touch_')), name))
-            soups.append(s[at])
-            owner += [len(refs) - 1] * len(at)
-            local += at.tolist()
-    if not refs:
+def load(glb):
+    """[primitive, triangles, may lose, node name, which triangles are new] per opaque mesh."""
+    return [[prim, soup, not name.startswith(('lmx_', 'touch_')), name, np.ones(len(soup), bool)]
+            for name, node in glb.nodes() if name != 'city_ground'  # the far terrain: kilometre faces, nothing lies on it
+            for prim in glb.prims(node) if glb.material(prim) in ('M_kit', 'M_kit2')
+            for soup in [glb.read(prim).soup()]]
+
+
+def fix(refs, stats):
+    """One round over the meshes, looking only at pairs with a triangle that is new; returns the indices edited."""
+    soups, owner, local, new = [], [], [], []
+    for o, (_, s, _, _, fresh) in enumerate(refs):
+        n = np.cross(s[:, 1, :3] - s[:, 0, :3], s[:, 2, :3] - s[:, 0, :3])
+        size = np.linalg.norm(n, axis=1)
+        at = np.nonzero((size > 4e-4) & (n[:, 1] > .7 * size))[0]
+        soups.append(s[at])
+        owner += [o] * len(at)
+        local += at.tolist()
+        new.append(fresh[at])
+    if not owner:
         return set()
     T = np.concatenate(soups)
     losers = defaultdict(list)  # face -> winners at its height / just above
-    for i, j in pairs(T[:, :, :3], np.array([refs[o][2] for o in owner])):
+    for i, j in pairs(T[:, :, :3], np.array([refs[o][2] for o in owner]), np.concatenate(new)):
         i, j = int(i), int(j)
         shared = common(T[i][:, :3], T[j][:, :3])
         if shared is None or 2 * area(shared) < WIDTH * np.hypot(*(np.roll(shared, -1, 0) - shared)[:, [0, 2]].T).sum():
@@ -149,14 +159,15 @@ def fix(glb, stats):
         gap = np.array([height(T[j][:, :3], x, z) - height(T[i][:, :3], x, z) for x, _, z in shared])
         free = refs[owner[i]][2], refs[owner[j]][2]
         if np.abs(gap).max() < SAME:
-            if free[1]:
-                losers[j].append((i, True))
-            elif free[0]:
-                losers[i].append((j, True))
-        elif gap.min() >= 0 and gap.max() < COVER and free[0]:
+            loser, winner = (j, i) if free[1] else (i, j)
+            losers[loser].append((winner, not alike(T[i], T[j], shared)))
+        elif gap.min() >= SAME and gap.max() < COVER and free[0]:
             losers[i].append((j, False))
-        elif gap.max() <= 0 and gap.min() > -COVER and free[1]:
+        elif gap.max() <= -SAME and gap.min() > -COVER and free[1]:
             losers[j].append((i, False))
+        elif np.abs(gap).max() < COVER and (free[0] or free[1]):  # they touch or cross: the higher one on the whole stays
+            loser, winner = (i, j) if free[0] and (gap.mean() > 0 or not free[1]) else (j, i)
+            losers[loser].append((winner, True))
     edits = defaultdict(dict)
     gone = set()
     for f in sorted(losers):
@@ -176,27 +187,35 @@ def fix(glb, stats):
             continue
         edits[owner[f]][local[f]] = whole
     for o, faces in edits.items():
-        prim, s, _, _ = refs[o]
+        s = refs[o][1]
         keep = np.ones(len(s), bool)
         keep[list(faces)] = False
-        new = [np.stack([p[0], p[k], p[k + 1]]) for f in sorted(faces) for p in faces[f] if area(p) > 4e-6 for k in range(1, len(p) - 1)]
-        new = [t for t in new if area(t) > 1e-6]
-        if new:
-            q = np.array(new)
-            q[:, :, 3:6] /= np.linalg.norm(q[:, :, 3:6], axis=2, keepdims=True)
-        rows = np.concatenate([s[keep], q]) if new else s[keep]
+        cut = [np.stack([p[0], p[k], p[k + 1]]) for f in sorted(faces) for p in faces[f] if area(p) > 4e-6 for k in range(1, len(p) - 1)]
+        cut = np.array([t for t in cut if area(t) > 1e-6]).reshape(-1, 3, 12)
+        if len(cut):
+            cut[:, :, 3:6] /= np.linalg.norm(cut[:, :, 3:6], axis=2, keepdims=True)
         stats['faces removed'] += sum(not v for v in faces.values())
         stats['faces trimmed'] += sum(bool(v) for v in faces.values())
-        stats['triangles'] += len(rows) - len(s)
-        glb.write_prim(prim, Mesh.of_soup(rows, glb.material(prim)))
-    return {refs[o][3] for o in edits}
+        stats['triangles'] += int(keep.sum()) + len(cut) - len(s)
+        refs[o][1] = np.concatenate([s[keep], cut])
+        refs[o][4] = np.r_[np.zeros(keep.sum(), bool), np.ones(len(cut), bool)]
+    for o in set(range(len(refs))) - set(edits):
+        refs[o][4][:] = False
+    return set(edits)
 
 
 def job(args):
     key, glb = args
-    stats = Counter()
-    names = fix(glb, stats)
-    return key, glb if names else None, stats, names
+    stats, refs, edited = Counter(), load(glb), set()
+    for _ in range(ROUNDS):
+        now = fix(refs, stats)
+        edited |= now
+        if not now:
+            break
+    for o in edited:
+        prim, rows = refs[o][:2]
+        glb.write_prim(prim, Mesh.of_soup(rows, glb.material(prim)))
+    return key, glb if edited else None, stats, {refs[o][3] for o in edited}
 
 
 def run(city, stats):

@@ -2,10 +2,11 @@
 
 Glb reads and rewrites single primitives of a glTF file through Blender's Draco codec (a plain DLL, no Blender process);
 every untouched primitive keeps its compressed bytes. City holds one copy of public/map/besiktas and keeps the streamed
-tiles, city_layout.json and city.glb in step. Needs numpy and an installed Blender (or BLENDER_DRACO=path to the DLL).
+tiles, city_layout.json and city.glb in step. Needs numpy, Pillow and an installed Blender (or BLENDER_DRACO=path to the DLL).
 """
 import ctypes as ct
 import glob
+import io
 import json
 import math
 import os
@@ -13,6 +14,7 @@ import struct
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 DRACO = 'KHR_draco_mesh_compression'
@@ -202,6 +204,17 @@ class Glb:
         s.doc['nodes'].append({'mesh': len(s.doc['meshes']) - 1, 'name': name})
         s.doc['scenes'][s.doc.get('scene', 0)]['nodes'].append(len(s.doc['nodes']) - 1)
 
+    def image(s, name):
+        """A texture of the file as a PIL image."""
+        im = next(i for i in s.doc['images'] if i['name'] == name)
+        return Image.open(io.BytesIO(s.views[im['bufferView']]))
+
+    def set_image(s, name, image, quality=90):
+        im, buf = next(i for i in s.doc['images'] if i['name'] == name), io.BytesIO()
+        image.save(buf, 'WEBP', quality=quality, method=6)
+        s.views[im['bufferView']] = buf.getvalue()
+        s.dirty = True
+
     def drop(s, test):
         sc = s.doc['scenes'][s.doc.get('scene', 0)]
         keep = [i for i in sc['nodes'] if not test(s.doc['nodes'][i].get('name') or '')]
@@ -349,13 +362,19 @@ class City:
         s.relayout |= hits > 0
         return n
 
+    def drop_own(s):
+        """Takes out what an earlier run added."""
+        s.edit(lambda rec, _: False if 'touch' in rec else None)
+        for k in [*s.visual(), 'city']:
+            s.glb(k).drop(lambda name: name.startswith(MARK))
+
     def place(s, name, p, yaw=0., scale=None, q=None, **more):
-        """A loose kit placement (no building) in the tile of its position."""
+        """A loose kit placement (no building) in the tile of its position; `touch` marks it as this pass's own."""
         r = [0., math.sin(yaw / 2), 0., math.cos(yaw / 2)] if q is None else q
         rec = {'m': s.module(name), 'p': [round(float(v), 3) for v in p], 'r': [round(float(v), 5) + 0. for v in r]}
         if scale:
             rec['s'] = [round(float(v), 3) for v in scale]
-        rec.update(more)
+        rec.update(more, touch=1)
         k = s.key(rec['p'][0], rec['p'][2])
         assert k in s.tiles, (name, p, 'outside the tiled map')
         s.tiles[k]['placements'].append(rec)
