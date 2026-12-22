@@ -20,15 +20,19 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from touch_lib import ROOT, City, Glb  # noqa: E402
 
-PASSES = ['coplanar']
+PASSES = ['coplanar', 'signs']
 KIT_BASE = '5b9560f:public/map/kit.glb'
 
 
-def kit(modules):
+def base_kit():
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp) / 'kit.glb'
         base.write_bytes(subprocess.run(['git', 'show', KIT_BASE], cwd=ROOT, check=True, capture_output=True).stdout)
-        glb = Glb(base)
+        return Glb(base)
+
+
+def kit(modules):
+    glb = base_kit()
     before = glb.tris()
     for m in modules:
         if hasattr(m, 'kit'):
