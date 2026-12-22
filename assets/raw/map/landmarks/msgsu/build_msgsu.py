@@ -1,7 +1,8 @@
 # Mimar Sinan Güzel Sanatlar Üniversitesi, Fındıklı: the historic seafront palace (Cemile Sultan Sarayı, one of the
-# Çifte Saraylar, later the Ottoman parliament) on the quay, its garden on the land side behind a stone-and-iron fence
-# along Meclis-i Mebusan Caddesi, the marble name wall at the main gate, the modern entrance portico with the logo
-# and name, flags, sculptures and students. Replaces the old plain block lm_msgsu.
+# Çifte Saraylar, later the Ottoman parliament) on the quay with its three white penthouses, the lower second palace to
+# the north-east joined by the white glazed link that carries the university's lettering, the garden on the land side
+# behind a stone-and-iron fence along Meclis-i Mebusan Caddesi, and the main gate: two marble name walls splayed so
+# that each one faces a driving direction. Replaces the old plain block lm_msgsu.
 #   blender -b --factory-startup --python-exit-code 1 -P assets/raw/map/landmarks/msgsu/build_msgsu.py
 # Writes msgsu.blend (LM_VIS / LM_COL / LM_FAR) and patch.json. The atlas (slot 9) comes from make_atlas.py.
 #
@@ -9,6 +10,7 @@
 # front follows the 13-part rhythm of the real facade (refs/msgsu/01_sea_facade.jpg): four pavilions with pediment
 # hoods on their centre windows, three triplets of tall arched windows, two-window links between them, a
 # semi-basement on the quay, two tall storeys, a frieze, a cornice and a terracotta hip roof with pavilion hips.
+# The land side follows refs/msgsu/06 and 09: pavilions stepping well forward, windows in grey stone strips.
 import json
 import math
 import os
@@ -22,45 +24,106 @@ from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools", "map"))
-import lm_lib  # noqa: E402
-from lm_lib import G  # noqa: E402
+import lm_lib  # noqa: E402  (also puts the kit folder on the path)
+import kit_lib  # noqa: E402
 from kit_lib import Fr  # noqa: E402
 import kit_modules as KM  # noqa: E402
 import kit_modules2 as KM2  # noqa: E402
+import kit_modules3 as KM3  # noqa: E402
 
 GROUP, SLOT = "msgsu", 9
-RECT = {"logo": (4, 4, 248, 162), "flag": (260, 4, 246, 164), "rail": (4, 174, 252, 156),
-        "fulllogo": (260, 174, 248, 104), "durak": (4, 338, 250, 150)}
+RECT = {"logo": (4, 4, 248, 162), "flag": (260, 4, 126, 84), "uniflag": (390, 4, 118, 79), "rail": (4, 174, 252, 156),
+        "durak": (4, 338, 250, 150), "banner_w": (260, 92, 118, 354), "banner_n": (384, 92, 118, 354),
+        "history": (260, 452, 248, 56)}
 SERIF = "C:/Windows/Fonts/timesbd.ttf"
 SANS = "C:/Windows/Fonts/segoeuib.ttf"
-rng = random.Random(1926)
+NAVY = "screen"
+
+# Building colours: (kit swatch, vertex tint). Pale lemon render, blue-grey stone grid, white marble (refs 03, 06, 07).
+PAINT = {
+    "m_wall": ("trim", (1.0, 0.94, 0.76)),
+    "m_plinth": ("trim", (0.88, 0.83, 0.73)),
+    "m_grid": ("metal_light", (0.70, 0.765, 0.86)),
+    "m_grid_l": ("metal_light", (0.84, 0.88, 0.95)),
+    "m_marble": ("metal_light", (1.0, 1.0, 1.0)),
+    "m_post": ("metal_light", (0.80, 0.80, 0.78)),
+    "m_roof": ("roof", (0.80, 0.72, 0.70)),
+    "m_ridge": ("roof", (0.95, 0.90, 0.88)),
+    "m_slat": ("wood_dark", (1.15, 0.80, 0.78)),
+    "m_bronze": ("steel", (0.40, 0.44, 0.47)),
+    "m_navy": ("screen", (0.42, 0.42, 1.0)),
+    "glass": ("glass", (0.66, 0.76, 0.94)),
+    "glassLit": ("glassLit", (0.66, 0.76, 0.94)),
+    "glassLit2": ("glassLit2", (0.60, 0.72, 0.92)),
+    "glassLit3": ("glassLit3", (0.70, 0.78, 0.94)),
+    "shopGlass": ("shopGlass", (0.72, 0.84, 0.98)),
+}
+
+
+class G(kit_lib.G):
+    """kit_lib.G with the building colours above usable as swatch names."""
+
+    def face(s, pts, sw, *a, **k):
+        if sw in PAINT:
+            sw, tint = PAINT[sw]
+            old, s.tint = s.tint, tint
+            super().face(pts, sw, *a, **k)
+            s.tint = old
+        else:
+            super().face(pts, sw, *a, **k)
+
 
 # ---------------------------------------------------------------- frame
 C0 = Vector((-500.2, -548.0))
 US = Vector((-0.8272, -0.5620))          # along the quay, toward Tophane
 NI = Vector((-0.5620, 0.8272))           # inland
-SECS_K = ["P", "C", "A", "C", "P", "C", "A", "C", "P", "C", "A", "C", "P"]
 NAX = {"P": 3, "C": 2, "A": 3}
 PITCH, PIL = 2.3, 0.45
-SECS = []
-_a = 0.0
-for _k in SECS_K:
-    _w = NAX[_k] * PITCH + 2 * PIL
-    SECS.append((_k, _a, _a + _w))
-    _a += _w
-L = _a                                   # 87.6 m
-S_MID = 50.0
-S0, S1 = S_MID - L / 2, S_MID + L / 2
-T0, T1 = 7.0, 29.0                       # sea face (link walls), land face
-D = T1 - T0
-PROJ = {"sea": {"P": 1.0, "A": 0.35, "C": 0.0}, "land": {"P": 0.8, "A": 0.3, "C": 0.0}}
-WALL, GRID, ROOF = "stone", "steel", "roof_dark"   # cream-beige render, grey-blue pilaster grid, deep terracotta
+WALL, GRID, ROOF = "m_wall", "m_grid", "m_roof"
 SKIRT = -0.9
 # storey heights above the floor datum Z0
 Z_PL, Z_B1, Z_F1, Z_M0, Z_M1, Z_F2, Z_FR, Z_C0, Z_C1, Z_EAVE = 3.0, 3.3, 3.85, 7.75, 8.3, 8.95, 12.55, 13.55, 13.8, 14.2
 WIN_W, WIN_H = 1.3, 3.0
 EAVE_O = 0.85
 PITCH_R = math.radians(21.0)
+
+
+class Block:
+    """One wing: sections along the quay from s0, plan depth t0..t1, k = vertical scale of the storey heights."""
+
+    def __init__(b, s0, t0, t1, kinds, proj, k=1.0, plain=False):
+        b.s0, b.t0, b.t1, b.k, b.proj, b.plain = s0, t0, t1, k, proj, plain
+        b.secs, a = [], 0.0
+        for kd in kinds:
+            w = NAX[kd] * PITCH + 2 * PIL
+            b.secs.append((kd, a, a + w))
+            a += w
+        b.L, b.s1, b.D = a, s0 + a, t1 - t0
+
+    def eave(b):
+        return Z_EAVE * b.k
+
+
+S_MID = 50.0
+_L = sum(NAX[k] * PITCH + 2 * PIL for k in "PCACPCACPCACP")
+MAIN = Block(S_MID - _L / 2, 7.0, 29.0, "PCACPCACPCACP",
+             {"sea": {"P": 1.0, "A": 0.35, "C": 0.0}, "land": {"P": 2.6, "A": 0.24, "C": 0.0}})
+S0, S1, T0, T1, D = MAIN.s0, MAIN.s1, MAIN.t0, MAIN.t1, MAIN.D
+NE_L = 3 * (3 * PITCH + 2 * PIL) + 2 * (2 * PITCH + 2 * PIL)
+LINK_W = 9.8
+ANNEX = Block(S0 - LINK_W - NE_L, 13.0, 27.0, "PCPCP",
+              {"sea": {"P": 0.7, "C": 0.0}, "land": {"P": 1.4, "C": 0.0}}, k=0.88, plain=True)
+
+
+class FrZ(Fr):
+    """Wall frame whose heights are scaled by k (the lower wing reuses the palace's storey heights)."""
+
+    def __init__(s, origin, u, k=1.0):
+        super().__init__(origin, u)
+        s.k = k
+
+    def p(s, a, z, o=0.0):
+        return super().p(a, z * s.k, o)
 
 
 def W(s, t, z=0.0):
@@ -124,7 +187,7 @@ def obox(g, c, u, hx, hy, z0, z1, sw, shade=1.0, bottom=False, top=True, zr=None
 
 
 def shifted(F, o):
-    return Fr(F.p(0, 0, o), F.u)
+    return FrZ(F.p(0, 0, o), F.u, getattr(F, "k", 1.0))
 
 
 def quad(g, F, a0, a1, z0, z1, o, sw, shade=1.0, nrm=None):
@@ -173,47 +236,68 @@ def lit(i):
     return ("glass", "glass", "glassLit", "glass", "glassLit2", "glass", "glassLit3")[i % 7]
 
 
-def win_rect(g, F, a, z0, w, h, idx, hood=None, frame="white", grille=False):
-    a0, a1, z1 = a - w / 2, a + w / 2, z0 + h
-    KM.reveal(g, F, a0, a1, z0, z1, 0.24, WALL)
-    KM.glass(g, F, a0, a1, z0, z1, -0.24, lit(idx))
+def sash(g, F, a0, a1, z0, z1, o, cross=0.68):
     t = 0.05
-    am, zt = (a0 + a1) / 2, z0 + h * 0.68
-    quad(g, F, am - t, am + t, z0, z1, -0.2, "white")                       # mullion
-    quad(g, F, a0, a1, zt - t, zt + t, -0.2, "white")                       # transom
-    if grille:
-        for k in (0.25, 0.75):
-            ax = a0 + w * k
-            quad(g, F, ax - 0.025, ax + 0.025, z0, z1, -0.08, "metal")
-    fw = 0.13
-    quad(g, F, a0 - fw, a0, z0, z1 + fw, 0.035, frame)                    # frame
-    quad(g, F, a1, a1 + fw, z0, z1 + fw, 0.035, frame)
-    quad(g, F, a0, a1, z1, z1 + fw, 0.035, frame)
-    front_box(g, F, a0 - 0.17, a1 + 0.17, z0 - 0.12, z0, 0.0, 0.15, frame, sides=False)   # sill
+    am, zt = (a0 + a1) / 2, z0 + (z1 - z0) * cross
+    quad(g, F, am - t, am + t, z0, z1, o, "white")                       # mullion
+    quad(g, F, a0, a1, zt - t, zt + t, o, "white")                       # transom
+    quad(g, F, a0, a0 + 0.07, z0, z1, o, "white")
+    quad(g, F, a1 - 0.07, a1, z0, z1, o, "white")
+
+
+def win_rect(g, F, a, z0, w, h, idx, hood=None, frame="m_grid_l", ac=False):
+    """Seafront window: moulded surround, sill, optional cornice or pediment hood."""
+    a0, a1, z1 = a - w / 2, a + w / 2, z0 + h
+    KM.reveal(g, F, a0, a1, z0, z1, 0.3, WALL)
+    KM.glass(g, F, a0, a1, z0, z1, -0.3, lit(idx))
+    sash(g, F, a0, a1, z0, z1, -0.25)
+    fw = 0.15
+    quad(g, F, a0 - fw, a0, z0, z1 + fw, 0.04, frame)                    # frame
+    quad(g, F, a1, a1 + fw, z0, z1 + fw, 0.04, frame)
+    quad(g, F, a0, a1, z1, z1 + fw, 0.04, frame)
+    front_box(g, F, a0 - 0.17, a1 + 0.17, z0 - 0.12, z0, 0.0, 0.17, frame, bottom=True)   # sill
     if hood in ("cornice", "pediment"):
-        front_box(g, F, a0 - 0.3, a1 + 0.3, z1 + 0.2, z1 + 0.34, 0.0, 0.34 if hood == "pediment" else 0.22, frame,
-                  sides=True)
+        front_box(g, F, a0 - 0.3, a1 + 0.3, z1 + 0.2, z1 + 0.34, 0.0, 0.36 if hood == "pediment" else 0.24, frame,
+                  bottom=True)
     if hood == "pediment":
         zb = z1 + 0.34
         tri0 = [F.p(a0 - 0.34, zb, 0.0), F.p(a1 + 0.34, zb, 0.0), F.p(a, zb + 0.78, 0.0)]
-        tri1 = [F.p(a0 - 0.34, zb, 0.32), F.p(a1 + 0.34, zb, 0.32), F.p(a, zb + 0.78, 0.32)]
+        tri1 = [F.p(a0 - 0.34, zb, 0.36), F.p(a1 + 0.34, zb, 0.36), F.p(a, zb + 0.78, 0.36)]
         g.face(tri1, frame, tuple(F.n))
         g.face([tri0[0], tri0[2], tri1[2], tri1[0]], frame, tuple(Vector(F.n) * 0.2 + Vector((0, 0, 1)) - F.u * 0.5), shade=1.05)
         g.face([tri0[2], tri0[1], tri1[1], tri1[2]], frame, tuple(Vector(F.n) * 0.2 + Vector((0, 0, 1)) + F.u * 0.5), shade=1.05)
-        g.face([F.p(a - 0.42, zb + 0.1, 0.325), F.p(a + 0.42, zb + 0.1, 0.325), F.p(a, zb + 0.5, 0.325)], WALL, tuple(F.n), shade=0.85)
+        g.face([F.p(a - 0.42, zb + 0.1, 0.385), F.p(a + 0.42, zb + 0.1, 0.385), F.p(a, zb + 0.5, 0.385)], WALL, tuple(F.n), shade=0.85)
+    if ac:      # the split units under the real building's windows
+        g.fbox(F, a - 0.36, a + 0.36, z0 - 0.78, z0 - 0.22, 0.02, 0.32, "white", skip=("back",), shade=0.92)
+        quad(g, F, a - 0.3, a + 0.12, z0 - 0.72, z0 - 0.28, 0.34, "steel", 0.7)
+
+
+def win_strip(g, F, a, z0, w, h, zbot, ztop, idx, side=0.3):
+    """Land-side window (refs 06, 09): the opening sits in a raised strip of grey stone running from string course to
+    string course, with a sunk apron under the sill."""
+    a0, a1, z1 = a - w / 2, a + w / 2, z0 + h
+    o = 0.09
+    KM.reveal(g, shifted(F, o), a0, a1, z0, z1, 0.36, GRID)
+    KM.glass(g, F, a0, a1, z0, z1, -0.27, lit(idx))
+    sash(g, F, a0, a1, z0, z1, -0.22, 0.55)
+    for b0, b1, c0, c1 in ((a0 - side, a0, zbot, ztop), (a1, a1 + side, zbot, ztop), (a0, a1, z1, ztop), (a0, a1, zbot, z0)):
+        quad(g, F, b0, b1, c0, c1, o, GRID, 1.0 if c1 != z0 else 0.94)
+    for at, s in ((a0 - side, -1), (a1 + side, 1)):
+        g.face([F.p(at, zbot, 0), F.p(at, zbot, o), F.p(at, ztop, o), F.p(at, ztop, 0)], GRID, tuple(F.u * s), shade=0.85)
+    g.face([F.p(a0 - side, ztop, 0), F.p(a1 + side, ztop, 0), F.p(a1 + side, ztop, o), F.p(a0 - side, ztop, o)], GRID, (0, 0, 1))
+    front_box(g, F, a0 - 0.06, a1 + 0.06, z0 - 0.1, z0, o, o + 0.13, "m_grid_l", bottom=True)
 
 
 def arch_pts(a, zs, r, n=6):
     return [(a - r * math.cos(math.pi * i / n), zs + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
 
 
-def win_arch(g, F, a, z0, w, zs, idx, frame="white"):
+def win_arch(g, F, a, z0, w, zs, idx, frame="m_grid_l"):
     """Tall round-arched window: straight jambs to the springing zs, semicircular head (radius w / 2)."""
     r = w / 2
     a0, a1 = a - r, a + r
     arc = arch_pts(a, zs, r)
-    dep = 0.26
-    # reveal: jambs, sill, soffit segments
+    dep = 0.32
     g.face([F.p(a0, z0, 0), F.p(a0, z0, -dep), F.p(a0, zs, -dep), F.p(a0, zs, 0)], WALL, tuple(F.u), shade=0.78)
     g.face([F.p(a1, z0, 0), F.p(a1, z0, -dep), F.p(a1, zs, -dep), F.p(a1, zs, 0)], WALL, tuple(-F.u), shade=0.78)
     g.face([F.p(a0, z0, 0), F.p(a1, z0, 0), F.p(a1, z0, -dep), F.p(a0, z0, -dep)], WALL, (0, 0, 1), shade=0.9)
@@ -221,25 +305,22 @@ def win_arch(g, F, a, z0, w, zs, idx, frame="white"):
         mx, my = (x0 + x1) / 2 - a, (y0 + y1) / 2 - zs
         nrm = Vector(F.u) * (-mx) + Vector((0, 0, -my))
         g.face([F.p(x0, y0, 0), F.p(x1, y1, 0), F.p(x1, y1, -dep), F.p(x0, y0, -dep)], WALL, tuple(nrm), shade=0.68)
-    # glass: rectangle + fan
     gl = lit(idx)
     zr = (F.o.z + z0, F.o.z + zs + r)
     g.face([F.p(a0, z0, -dep), F.p(a1, z0, -dep), F.p(a1, zs, -dep), F.p(a0, zs, -dep)], gl, tuple(F.n), zr=zr)
     g.face([F.p(x, y, -dep) for x, y in arc], gl, tuple(F.n), zr=zr)
     t = 0.05
-    quad(g, F, a - t, a + t, z0, zs + r, -dep + 0.04, "white")
-    quad(g, F, a0, a1, zs - t, zs + t, -dep + 0.04, "white")
-    quad(g, F, a0, a1, z0 + (zs - z0) * 0.45 - t, z0 + (zs - z0) * 0.45 + t, -dep + 0.04, "white")
-    # moulded surround: jamb strips + arch band
-    fw = 0.14
-    quad(g, F, a0 - fw, a0, z0, zs, 0.035, frame)
-    quad(g, F, a1, a1 + fw, z0, zs, 0.035, frame)
+    quad(g, F, a - t, a + t, z0, zs + r - 0.03, -dep + 0.05, "white")
+    quad(g, F, a0, a1, zs - t, zs + t, -dep + 0.05, "white")
+    quad(g, F, a0, a1, z0 + (zs - z0) * 0.45 - t, z0 + (zs - z0) * 0.45 + t, -dep + 0.05, "white")
+    fw = 0.16
+    quad(g, F, a0 - fw, a0, z0, zs, 0.04, frame)
+    quad(g, F, a1, a1 + fw, z0, zs, 0.04, frame)
     outer = arch_pts(a, zs, r + fw)
     for (x0, y0), (x1, y1), (u0, v0), (u1, v1) in zip(arc[:-1], arc[1:], outer[:-1], outer[1:]):
-        g.face([F.p(x0, y0, 0.035), F.p(u0, v0, 0.035), F.p(u1, v1, 0.035), F.p(x1, y1, 0.035)], frame, tuple(F.n))
-    quad(g, F, a - 0.13, a + 0.13, zs + r - 0.05, zs + r + 0.3, 0.07, frame, 1.05)          # keystone
-    front_box(g, F, a0 - 0.17, a1 + 0.17, z0 - 0.12, z0, 0.0, 0.15, frame, sides=False)
-    return arc
+        g.face([F.p(x0, y0, 0.04), F.p(u0, v0, 0.04), F.p(u1, v1, 0.04), F.p(x1, y1, 0.04)], frame, tuple(F.n))
+    front_box(g, F, a - 0.13, a + 0.13, zs + r - 0.05, zs + r + 0.3, 0.0, 0.1, frame, 1.05, bottom=True)          # keystone
+    front_box(g, F, a0 - 0.17, a1 + 0.17, z0 - 0.12, z0, 0.0, 0.17, frame, bottom=True)
 
 
 def spandrels(g, F, a, zs, r, ztop, sw):
@@ -252,228 +333,479 @@ def spandrels(g, F, a, zs, r, ztop, sw):
     g.face([F.p(a, ztop)] + [F.p(x, y) for x, y in right] + [F.p(a + r, ztop)], sw, tuple(F.n))
 
 
-# ---------------------------------------------------------------- the palace
-def facade(g, F, side):
-    """One long facade, a from 0 to L on frame F (origin on the link-wall line at floor datum)."""
-    pr_of = PROJ[side]
-    n_sec = len(SECS)
-    for i, (kind, a0, a1) in enumerate(SECS):
+# ---------------------------------------------------------------- the wings
+BANDS = ((Z_PL, Z_B1, 0.16, GRID, 1.0), (Z_M0, Z_M0 + 0.18, 0.1, GRID, 0.95), (Z_M0 + 0.18, Z_M1, 0.2, GRID, 1.04),
+         (Z_FR - 0.02, Z_FR + 0.12, 0.12, GRID, 0.98), (Z_C0, Z_C1, 0.26, GRID, 0.96), (Z_C1, Z_EAVE, 0.55, "m_grid_l", 1.0))
+
+
+def bands(g, F, a0, a1, e0, e1, dz=0.0):
+    """String courses and cornice along a wall, e0 / e1: extend past the corner by the band's own projection."""
+    for z0, z1, bp, sw, sh in BANDS:
+        g.fbox(F, a0 - (bp if e0 else 0), a1 + (bp if e1 else 0), z0 + dz, z1 + dz, 0.0, bp, sw, skip=("back",), shade=sh)
+
+
+def occlusion(b, z0):
+    """Per-vertex soft shade under the string course and the cornice, darker foot (kit_lib.G.grime)."""
+    marks = ((z0 + Z_C0 * b.k, 0.72), (z0 + Z_M0 * b.k, 0.86), (z0 + Z_PL * b.k, 0.92), (z0 + SKIRT * b.k, 0.7))
+
+    def fn(p, fc):
+        for z, k in marks:
+            if abs(p[2] - z) < 0.03 and fc[2] < z + 0.05 or (z == marks[3][0] and abs(p[2] - z) < 0.03):
+                return k
+        return 1.0
+    return fn
+
+
+def facade(g, F, b, side):
+    """One long facade of block b, a from 0 to L on frame F (origin on the link-wall line at floor datum)."""
+    pr_of = b.proj[side]
+    n_sec = len(b.secs)
+    for i, (kind, a0, a1) in enumerate(b.secs):
         pr = pr_of[kind]
         Fs = shifted(F, pr)
         axes = [a0 + PIL + PITCH * (j + 0.5) for j in range(NAX[kind])]
         arched = side == "sea" and kind == "A"
-        centre = i == n_sec // 2
+        centre = i == n_sec // 2 and not b.plain
+        door = centre and side == "land"
         holes_pl, holes_up = [], []
         # ---- plinth storey
-        for j, ax in enumerate(axes):
+        for ax in axes:
             if side == "sea":
-                if centre:
-                    holes_pl.append((ax - 0.75, ax + 0.75, 0.0, 2.75))
-                else:
-                    holes_pl.append((ax - 0.45, ax + 0.45, 1.05, 1.95))
-            else:
-                if centre:
-                    continue
-                holes_pl.append((ax - 0.55, ax + 0.55, 0.75, 2.55))
-        if side == "land" and centre:
+                holes_pl.append((ax - 0.75, ax + 0.75, 0.0, 2.75) if centre else (ax - 0.45, ax + 0.45, 1.05, 1.95))
+            elif not centre:
+                holes_pl.append((ax - 0.5, ax + 0.5, 1.0, 2.2))
+        if door:
             holes_pl.append((a0 + 0.55, a1 - 0.55, 0.0, Z_PL))
-        KM.wall_holes(g, Fs, a0, a1, SKIRT, Z_PL, holes_pl, "stone_light", shade=0.93)
+        KM.wall_holes(g, Fs, a0, a1, SKIRT, Z_PL, holes_pl, "m_plinth", shade=0.97)
         for (h0, h1, z0, z1) in holes_pl:
             if side == "sea" and centre:      # glass doors to the quay
-                KM.reveal(g, Fs, h0, h1, z0, z1, 0.25, "stone_light")
+                KM.reveal(g, Fs, h0, h1, z0, z1, 0.25, "m_plinth")
                 KM.glass(g, Fs, h0, h1, z0, z1, -0.25, "shopGlass")
-                quad(g, Fs, (h0 + h1) / 2 - 0.04, (h0 + h1) / 2 + 0.04, z0, z1, -0.2, "metal_light")
-                quad(g, Fs, h0, h1, 2.05, 2.13, -0.2, "metal_light")
-            elif side == "land" and centre:
-                KM.reveal(g, Fs, h0, h1, z0, z1, 0.3, "stone_light")
+                quad(g, Fs, (h0 + h1) / 2 - 0.04, (h0 + h1) / 2 + 0.04, z0, z1, -0.2, "white")
+                quad(g, Fs, h0, h1, 2.05, 2.13, -0.2, "white")
+            elif door:
+                KM.reveal(g, Fs, h0, h1, z0, z1, 0.5, GRID)
             else:
-                KM.reveal(g, Fs, h0, h1, z0, z1, 0.22, "stone_light")
-                KM.glass(g, Fs, h0, h1, z0, z1, -0.22, "glass")
+                KM.reveal(g, Fs, h0, h1, z0, z1, 0.26, "m_plinth")
+                KM.glass(g, Fs, h0, h1, z0, z1, -0.26, "glass")
+                for q0, q1, r0, r1 in ((h0 - 0.12, h0, z0 - 0.12, z1 + 0.12), (h1, h1 + 0.12, z0 - 0.12, z1 + 0.12),
+                                       (h0, h1, z1, z1 + 0.12), (h0, h1, z0 - 0.12, z0)):
+                    quad(g, Fs, q0, q1, r0, r1, 0.035, GRID)
                 for k in (0.3, 0.7):
                     ax = h0 + (h1 - h0) * k
-                    quad(g, Fs, ax - 0.025, ax + 0.025, z0, z1, -0.06, "metal")
-        # rusticated joints on the plinth
-        KM.grooves(g, Fs, a0, a1, [0.55, 1.1, 1.65, 2.2, 2.75] if side == "sea" else [0.5, 2.9],
-                   [h for h in holes_pl], "stone_light")
+                    quad(g, Fs, ax - 0.03, ax + 0.03, z0, z1, -0.08, "metal")
+        if side == "sea":
+            for zg in (0.55, 2.45):      # rusticated lines, a small real step so they hold from a distance
+                x = a0
+                for c0, c1 in sorted((h[0] - 0.12, h[1] + 0.12) for h in holes_pl if h[2] - 0.1 < zg < h[3] + 0.15) + [(a1, a1)]:
+                    if c0 > x + 0.05:
+                        quad(g, Fs, x, c0, zg - 0.03, zg + 0.03, 0.025, "m_plinth", 0.78)
+                    x = max(x, c1)
         # ---- the two main storeys
-        for fl, zb in ((0, Z_F1), (1, Z_F2)):
-            for j, ax in enumerate(axes):
-                if side == "land" and centre and fl == 0:
-                    continue
-                if arched:
-                    holes_up.append((ax - WIN_W / 2, ax + WIN_W / 2, zb, zb + WIN_H + 0.55))
-                else:
-                    holes_up.append((ax - WIN_W / 2, ax + WIN_W / 2, zb, zb + WIN_H))
-        if side == "land" and centre:
+        rows = ((0, Z_F1, Z_B1, Z_M0), (1, Z_F2, Z_M1, Z_FR))
+        for fl, zb, zbot, ztop in rows:
+            if door and fl == 0:
+                continue
+            for ax in axes:
+                holes_up.append((ax - WIN_W / 2, ax + WIN_W / 2, zb, zb + WIN_H + (0.55 if arched else 0.0)))
+        if door:
             holes_up.append((a0 + 0.55, a1 - 0.55, Z_PL, Z_M0))
         KM.wall_holes(g, Fs, a0, a1, Z_PL, Z_C0, holes_up, WALL)
-        for fl, zb in ((0, Z_F1), (1, Z_F2)):
+        for fl, zb, zbot, ztop in rows:
+            if door and fl == 0:
+                continue
             for j, ax in enumerate(axes):
-                if side == "land" and centre and fl == 0:
-                    continue
                 idx = int(a0 * 7 + j * 3 + fl * 5)
                 if arched:
                     zs = zb + WIN_H + 0.55 - WIN_W / 2
                     win_arch(g, Fs, ax, zb, WIN_W, zs, idx)
                     spandrels(g, Fs, ax, zs, WIN_W / 2, zb + WIN_H + 0.55, WALL)
+                elif side == "land":
+                    win_strip(g, Fs, ax, zb, WIN_W, WIN_H, zbot, ztop, idx)
                 else:
-                    hood = None
+                    hood = "cornice" if kind == "C" and fl == 0 else None
                     if kind == "P":
                         hood = "pediment" if j == 1 else "cornice"
-                    elif side == "land" or kind == "C":
-                        hood = "cornice" if fl == 0 else None
-                    win_rect(g, Fs, ax, zb, WIN_W, WIN_H, idx, hood=hood)
+                    win_rect(g, Fs, ax, zb, WIN_W, WIN_H, idx, hood=None if b.plain else hood,
+                             ac=kind == "C" and (i * 3 + j + fl) % 4 == 0)
                 if fl == 1:      # frieze panel over the upper window
-                    quad(g, Fs, ax - 0.55, ax + 0.55, Z_FR + 0.15, Z_C0 - 0.22, 0.025, "stone_light", 0.86)
-        # ---- pilasters (per storey) and string courses
+                    quad(g, Fs, ax - 0.62, ax + 0.62, Z_FR + 0.26, Z_C0 - 0.24, 0.035, "m_plinth" if side == "sea" else GRID, 0.95)
+        # ---- pilasters (per storey), giant corner pilasters on the pavilions
         pil = []
-        if kind == "P":       # giant-order corner pilasters, one piece over both storeys, proud of the bands
+        if kind == "P":
             for p0, p1 in ((a0, a0 + PIL + 0.2), (a1 - PIL - 0.2, a1)):
-                front_box(g, Fs, p0, p1, Z_B1, Z_FR, 0.0, 0.24, GRID, 1.06, top=False)
-                front_box(g, Fs, p0 - 0.05, p1 + 0.05, Z_FR - 0.22, Z_FR, 0.0, 0.3, GRID, 1.1)
+                front_box(g, Fs, p0, p1, Z_B1, Z_FR, 0.0, 0.26, GRID, 1.06, top=False)
+                front_box(g, Fs, p0 - 0.05, p1 + 0.05, Z_FR - 0.22, Z_FR, 0.0, 0.32, "m_grid_l", 1.05, bottom=True)
         else:
             pil = [(a0, a0 + PIL), (a1 - PIL, a1)]
-        if kind == "A":
+        if kind == "A" and side == "sea":
             pil += [(a0 + PIL + PITCH * j - 0.17, a0 + PIL + PITCH * j + 0.17) for j in (1, 2)]
         for p0, p1 in pil:
-            front_box(g, Fs, p0, p1, Z_B1, Z_M0, 0.0, 0.11, GRID, top=False)
-            front_box(g, Fs, p0, p1, Z_M1, Z_FR, 0.0, 0.11, GRID, top=False)
-            front_box(g, Fs, p0 - 0.04, p1 + 0.04, Z_FR - 0.18, Z_FR, 0.0, 0.16, GRID, 1.04)   # capital
-        ext0 = 0.6 if i == 0 else 0.0
-        ext1 = 0.6 if i == n_sec - 1 else 0.0
-        for z0, z1, bp, sw, sh in ((Z_PL, Z_B1, 0.16, GRID, 1.0), (Z_M0, Z_M0 + 0.18, 0.1, GRID, 0.95),
-                                   (Z_M0 + 0.18, Z_M1, 0.2, GRID, 1.02), (Z_FR - 0.02, Z_FR + 0.12, 0.12, GRID, 0.98),
-                                   (Z_C0, Z_C1, 0.24, GRID, 1.0), (Z_C1, Z_EAVE, 0.55, "trim", 1.0)):
-            g.fbox(Fs, a0 - ext0 * 0 - (bp if i == 0 else 0), a1 + (bp if i == n_sec - 1 else 0), z0, z1, 0.0, bp, sw,
-                   skip=("back",), shade=sh)
-        # ---- returns where this section stands proud of its neighbours
-        for nb, at in ((i - 1, a0), (i + 1, a1)):
-            prn = pr_of[SECS[nb][0]] if 0 <= nb < n_sec else None
+            if not door:
+                front_box(g, Fs, p0, p1, Z_B1, Z_M0, 0.0, 0.14, GRID, top=False)
+            front_box(g, Fs, p0, p1, Z_M1, Z_FR, 0.0, 0.14, GRID, top=False)
+            front_box(g, Fs, p0 - 0.04, p1 + 0.04, Z_FR - 0.18, Z_FR, 0.0, 0.19, "m_grid_l", 1.04, bottom=True)   # capital
+        # ---- string courses; returns where this section stands proud of its neighbours
+        prl = pr_of[b.secs[i - 1][0]] if i else None
+        prr = pr_of[b.secs[i + 1][0]] if i < n_sec - 1 else None
+        bands(g, Fs, a0, a1, i == 0 or prl < pr, i == n_sec - 1 or prr < pr)
+        for prn, at, left in ((prl, a0, True), (prr, a1, False)):
             if prn is None or prn >= pr:
                 continue
-            nrm = -F.u if at == a0 else F.u
-            g.face([F.p(at, SKIRT, prn), F.p(at, SKIRT, pr), F.p(at, Z_EAVE, pr), F.p(at, Z_EAVE, prn)], WALL,
-                   tuple(nrm), shade=0.9)
+            dep = pr - prn
+            Fr_ = FrZ(F.p(at, 0, prn if left else pr), F.n if left else -F.n, b.k)
+            cen = dep / 2
+            win = dep > 2.0
+            hp = [(cen - 0.4, cen + 0.4, 1.0, 2.2)] if win else []
+            hu = [(cen - 0.5, cen + 0.5, zb, zb + WIN_H) for zb in (Z_F1, Z_F2)] if win else []
+            KM.wall_holes(g, Fr_, 0.0, dep, SKIRT, Z_PL, hp, "m_plinth", shade=0.92)
+            KM.wall_holes(g, Fr_, 0.0, dep, Z_PL, Z_C0, hu, WALL, shade=0.95)
+            for h0, h1, z0, z1 in hp:
+                KM.reveal(g, Fr_, h0, h1, z0, z1, 0.26, "m_plinth")
+                KM.glass(g, Fr_, h0, h1, z0, z1, -0.26, "glass")
+            if win:
+                win_strip(g, Fr_, cen, Z_F1, 1.0, WIN_H, Z_B1, Z_M0, i, 0.24)
+                win_strip(g, Fr_, cen, Z_F2, 1.0, WIN_H, Z_M1, Z_FR, i + 2, 0.24)
+                c0, c1 = (dep - 0.5, dep) if left else (0.0, 0.5)
+                front_box(g, Fr_, c0, c1, Z_B1, Z_FR, 0.0, 0.26, GRID, 1.0, top=False)
+            for z0, z1, bp, sw, sh in BANDS:
+                g.fbox(Fr_, 0.0, dep, z0 + 0.004, z1 - 0.004, 0.0, bp, sw, skip=("back", "left", "right"), shade=sh)
         # long Turkish flags hung from the cornice on the sea front (refs/msgsu/04_night_flags.jpg)
-        if side == "sea" and kind == "C" and i in (1, 5, 7, 11):
-            am = (a0 + a1) / 2
-            o = pr + 0.08
-            zt = Z_C0 - 0.1
+        if side == "sea" and not b.plain and i in (1, 5, 7, 11):
+            am, o, zt = (a0 + a1) / 2, 0.36, Z_C0 - 0.1
             atlas_quad(g, [Fs.p(am - 0.75, zt - 3.0, o), Fs.p(am + 0.75, zt - 3.0, o), Fs.p(am + 0.75, zt, o),
-                           Fs.p(am - 0.75, zt, o)], "flag", rot=3)
-            quad(g, Fs, am - 0.85, am + 0.85, zt - 0.02, zt + 0.06, o + 0.02, "metal")
+                           Fs.p(am - 0.75, zt, o)], "flag", rot=3, two_sided=True)
+            g.fbox(Fs, am - 0.85, am + 0.85, zt - 0.03, zt + 0.05, 0.0, o + 0.03, "metal", skip=("back",))
 
 
-def end_facade(g, F, a_lo, a_hi):
-    axes = [2.6 + 3.36 * j for j in range(6)]
+def end_facade(g, F, b, a_lo, a_hi, mode):
+    """Short end wall. mode: 'windows' (six axes), 'blank' (hidden behind the link up to its roof), 'sign' (lower
+    windows, the university's name above the string course)."""
+    axes = [a_lo + (a_hi - a_lo) * (j + 0.5) / 6 for j in range(6)] if mode == "windows" else []
+    if mode == "sign":
+        axes = [a_lo + (a_hi - a_lo) * (j + 0.5) / 4 for j in range(4)]
     holes_pl = [(ax - 0.45, ax + 0.45, 1.05, 1.95) for ax in axes]
-    KM.wall_holes(g, F, a_lo, a_hi, SKIRT, Z_PL, holes_pl, "stone_light", shade=0.93)
+    KM.wall_holes(g, F, a_lo, a_hi, SKIRT, Z_PL, holes_pl, "m_plinth", shade=0.93)
     for h0, h1, z0, z1 in holes_pl:
-        KM.reveal(g, F, h0, h1, z0, z1, 0.22, "stone_light")
+        KM.reveal(g, F, h0, h1, z0, z1, 0.22, "m_plinth")
         KM.glass(g, F, h0, h1, z0, z1, -0.22, "glass")
-    KM.grooves(g, F, a_lo, a_hi, [0.55, 1.1, 1.65, 2.2, 2.75], holes_pl, "stone_light")
-    holes = [(ax - WIN_W / 2, ax + WIN_W / 2, zb, zb + WIN_H) for zb in (Z_F1, Z_F2) for ax in axes]
+    rows = [(Z_F1, Z_B1, Z_M0)] + ([(Z_F2, Z_M1, Z_FR)] if mode == "windows" else [])
+    holes = [(ax - WIN_W / 2, ax + WIN_W / 2, r[0], r[0] + WIN_H) for r in rows for ax in axes]
     KM.wall_holes(g, F, a_lo, a_hi, Z_PL, Z_C0, holes, WALL)
-    for k, (h0, h1, z0, z1) in enumerate(holes):
-        win_rect(g, F, (h0 + h1) / 2, z0, WIN_W, WIN_H, k * 3, hood="cornice" if z0 < 5 else None)
-        if z0 > 5:
-            quad(g, F, h0 + 0.1, h1 - 0.1, Z_FR + 0.15, Z_C0 - 0.22, 0.025, "stone_light", 0.86)
-    for p0, p1 in ((a_lo, a_lo + PIL), (a_hi - PIL, a_hi), (11.0 - 0.2, 11.0 + 0.2)):
-        front_box(g, F, p0, p1, Z_B1, Z_M0, 0.0, 0.11, GRID, top=False)
-        front_box(g, F, p0, p1, Z_M1, Z_FR, 0.0, 0.11, GRID, top=False)
-    for z0, z1, bp, sw in ((Z_PL, Z_B1, 0.16, GRID), (Z_M0, Z_M0 + 0.18, 0.1, GRID),
-                           (Z_M0 + 0.18, Z_M1, 0.2, GRID), (Z_FR - 0.02, Z_FR + 0.12, 0.12, GRID),
-                           (Z_C0, Z_C1, 0.24, GRID), (Z_C1, Z_EAVE, 0.55, "trim")):
-        g.fbox(F, a_lo - 0.7, a_hi + 0.7, z0 + 0.003, z1 + 0.003, 0.0, bp, sw, skip=("back",))
+    for zb, zbot, ztop in rows:
+        for j, ax in enumerate(axes):
+            win_strip(g, F, ax, zb, WIN_W, WIN_H, zbot, ztop, j * 3 + int(zb))
+    mid = (a_lo + a_hi) / 2
+    for p0, p1 in ((a_lo, a_lo + 0.65), (a_hi - 0.65, a_hi)) + (((mid - 0.22, mid + 0.22),) if mode == "windows" else ()):
+        front_box(g, F, p0, p1, Z_B1, Z_FR, 0.0, 0.24, GRID, top=False)
+    for z0, z1, bp, sw, sh in BANDS:
+        g.fbox(F, a_lo - 0.02, a_hi + 0.02, z0 + 0.003, z1 + 0.003, 0.0, bp, sw, skip=("back",), shade=sh)
+    if mode == "sign":
+        quad(g, F, a_lo + 1.0, a_hi - 1.0, Z_M1 + 0.25, Z_FR - 0.3, 0.05, "m_marble", 0.98)
+        for q0, q1, r0, r1 in ((a_lo + 0.85, a_hi - 0.85, Z_M1 + 0.1, Z_M1 + 0.25), (a_lo + 0.85, a_hi - 0.85, Z_FR - 0.3, Z_FR - 0.15),
+                               (a_lo + 0.85, a_lo + 1.0, Z_M1 + 0.25, Z_FR - 0.3), (a_hi - 1.0, a_hi - 0.85, Z_M1 + 0.25, Z_FR - 0.3)):
+            front_box(g, F, q0, q1, r0, r1, 0.0, 0.12, GRID, bottom=True)
 
 
-def roof(g, z_e):
-    """Hip roof over the whole block + a hipped bump over every pavilion (same pitch, so valleys meet cleanly)."""
+def name_sign(g, F, am, z_mid, o, owl_w, cap, font=SANS, w_max=99.0, depth=0.0):
+    """The university's lock-up: owl left, the name in three lines, navy."""
+    lines = ("MİMAR SİNAN", "GÜZEL SANATLAR", "ÜNİVERSİTESİ")
+    tw = min(w_max, cap * 11.6)
+    gap = owl_w * 0.16
+    x0 = am - (owl_w + gap + tw) / 2
+    oh = owl_w / 1.53
+    atlas_quad(g, [F.p(x0, z_mid - oh / 2, o + 0.03), F.p(x0 + owl_w, z_mid - oh / 2, o + 0.03),
+                   F.p(x0 + owl_w, z_mid + oh / 2, o + 0.03), F.p(x0, z_mid + oh / 2, o + 0.03)], "logo")
+    for k, t in enumerate(lines):
+        # the glyph box includes the dots of İ / Ü: 1.28 x the cap height
+        letters(g, t, F, x0 + owl_w + gap, z_mid + (1 - k) * cap * 1.55 + 0.1 * cap, o, cap * 1.28, tw, font, depth)
+
+
+def simplify(pts, eps):
+    """Douglas-Peucker on a closed contour."""
+    def dp(q):
+        if len(q) < 3:
+            return q
+        a, b = q[0], q[-1]
+        d = b - a
+        ln = max(1e-9, d.length)
+        dist = [abs(d.x * (r.y - a.y) - d.y * (r.x - a.x)) / ln if ln > 1e-6 else (r - a).length for r in q[1:-1]]
+        k = max(range(len(dist)), key=dist.__getitem__)
+        return [a, b] if dist[k] < eps else dp(q[:k + 2])[:-1] + dp(q[k + 1:])
+    far = max(range(len(pts)), key=lambda i: (pts[i] - pts[0]).length)
+    return dp(pts[:far + 1])[:-1] + dp(pts[far:] + pts[:1])[:-1]
+
+
+GLYPHS = {}
+
+
+def text_mesh(text, font, eps=0.012):
+    """Lettering as a light flat mesh (em units, centred): font outlines with their curves thinned out.
+    Returns verts, triangles, contour edges (outward side on the right of a -> b)."""
+    key = (text, font, eps)
+    if key in GLYPHS:
+        return GLYPHS[key]
+    cu = bpy.data.curves.new("txt", "FONT")
+    cu.body = text
+    cu.font = bpy.data.fonts.load(font, check_existing=True)
+    cu.align_x, cu.align_y = "CENTER", "CENTER"
+    ob = bpy.data.objects.new("txt", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    dg = bpy.context.evaluated_depsgraph_get()
+    src = ob.evaluated_get(dg).to_curve(dg)
+    flat = bpy.data.curves.new("txt_flat", "CURVE")
+    flat.dimensions, flat.fill_mode = "2D", "BOTH"
+    for sp in src.splines:
+        pts = []
+        bz = sp.bezier_points
+        for i, p in enumerate(bz):
+            q = bz[(i + 1) % len(bz)]
+            for k in range(4):
+                t = k / 4
+                c = p.co * (1 - t) ** 3 + p.handle_right * 3 * t * (1 - t) ** 2 + q.handle_left * 3 * t * t * (1 - t) + q.co * t ** 3
+                pts.append(Vector((c.x, c.y)))
+        clean = [p for i, p in enumerate(pts) if (p - pts[i - 1]).length > 1e-5]
+        pts = simplify(clean, eps)
+        if len(pts) < 3:
+            continue
+        ns = flat.splines.new("POLY")
+        ns.points.add(len(pts) - 1)
+        for i, p in enumerate(pts):
+            ns.points[i].co = (p.x, p.y, 0, 1)
+        ns.use_cyclic_u = True
+    ob.evaluated_get(dg).to_curve_clear()
+    of = bpy.data.objects.new("txt_flat", flat)
+    bpy.context.scene.collection.objects.link(of)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = of.evaluated_get(dg).to_mesh()
+    vs = [Vector((v.co.x, v.co.y)) for v in me.vertices]
+    tris, count = [], {}
+    for p in me.polygons:
+        q = list(p.vertices)
+        if sum(vs[q[i]].cross(vs[q[(i + 1) % len(q)]]) for i in range(len(q))) < 0:
+            q.reverse()
+        tris.append(q)
+        for i in range(len(q)):
+            e = (q[i], q[(i + 1) % len(q)])
+            count[e] = 1
+    edges = [e for e in count if (e[1], e[0]) not in count]
+    of.evaluated_get(dg).to_mesh_clear()
+    for o, d in ((ob, cu), (of, flat)):
+        bpy.data.objects.remove(o)
+        bpy.data.curves.remove(d)
+    GLYPHS[key] = (vs, tris, edges)
+    return GLYPHS[key]
+
+
+def letters(g, text, F, a_left, z, o, height, w_max, font, depth=0.05, sw="m_navy", shade=1.0):
+    """Left-aligned lettering on frame F, height = glyph box height, depth > 0: raised letters with sides, depth 0:
+    painted on, 2.5 cm off the wall."""
+    vs, tris, edges = text_mesh(text, font)
+    x0, x1 = min(v.x for v in vs), max(v.x for v in vs)
+    y0, y1 = min(v.y for v in vs), max(v.y for v in vs)
+    k = min(height / (y1 - y0), w_max / (x1 - x0))
+    P = lambda i, d: F.p(a_left + (vs[i].x - x0) * k, z + (vs[i].y - (y0 + y1) / 2) * k, o + d)
+    top = depth if depth > 0 else 0.025
+    for q in tris:
+        g.face([P(i, top) for i in q], sw, tuple(F.n), shade=shade)
+    if depth > 0:
+        for i, j in edges:
+            e = vs[j] - vs[i]
+            g.face([P(i, 0.0), P(j, 0.0), P(j, depth), P(i, depth)], sw, tuple(F.u * e.y + Vector((0, 0, -e.x))), shade=shade * 0.8)
+    return k * (x1 - x0)
+
+
+def tiled_slope(g, p0, p1, q1, q0, rows, cols, sw, nrm, seed, shade=1.0):
+    """Roof slope (eave p0 -> p1, ridge q0 -> q1) in courses of slightly different tone: a painted tile roof."""
+    r_ = random.Random(seed)
+    p0, p1, q0, q1 = (Vector(v) for v in (p0, p1, q0, q1))
+    at = lambda i, j: tuple(p0.lerp(p1, i / cols).lerp(q0.lerp(q1, i / cols), j / rows))
+    for j in range(rows):
+        for i in range(cols):
+            k = shade * (0.93 + 0.11 * (j % 2) + r_.uniform(-0.045, 0.045))
+            pts = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
+            if (Vector(pts[2]) - Vector(pts[3])).length < 1e-6:
+                pts = pts[:3]
+            g.face(pts, sw, nrm, shade=k)
+
+
+def roof(g, b, z_e):
+    """Hip roof over a wing + a hipped bump over every pavilion (same main pitch, so valleys meet cleanly)."""
     tp = math.tan(PITCH_R)
-    s_lo, s_hi = S0 - EAVE_O, S1 + EAVE_O
-    t_lo, t_hi = T0 - EAVE_O, T1 + EAVE_O
+    s_lo, s_hi = b.s0 - EAVE_O, b.s1 + EAVE_O
+    t_lo, t_hi = b.t0 - EAVE_O, b.t1 + EAVE_O
     run = (t_hi - t_lo) / 2
     zr = z_e + run * tp
     tm = (t_lo + t_hi) / 2
     r_lo, r_hi = s_lo + run, s_hi - run
     E = lambda s, t, z=z_e: W(s, t, z)
-    g.face([E(s_lo, t_lo), E(s_hi, t_lo), E(r_hi, tm, zr), E(r_lo, tm, zr)], ROOF, (NI.x * -1, NI.y * -1, 1.5))
-    g.face([E(s_hi, t_hi), E(s_lo, t_hi), E(r_lo, tm, zr), E(r_hi, tm, zr)], ROOF, (NI.x, NI.y, 1.5), shade=0.93)
-    g.face([E(s_lo, t_hi), E(s_lo, t_lo), E(r_lo, tm, zr)], ROOF, (-US.x, -US.y, 1.5), shade=0.96)
-    g.face([E(s_hi, t_lo), E(s_hi, t_hi), E(r_hi, tm, zr)], ROOF, (US.x, US.y, 1.5), shade=0.9)
+    rows = max(5, int(run / 1.25))
+    cols = int((s_hi - s_lo) / 5.0)
+    tiled_slope(g, E(s_lo, t_lo), E(s_hi, t_lo), E(r_hi, tm, zr), E(r_lo, tm, zr), rows, cols, ROOF, (-NI.x, -NI.y, 1.5), 1)
+    tiled_slope(g, E(s_hi, t_hi), E(s_lo, t_hi), E(r_lo, tm, zr), E(r_hi, tm, zr), rows, cols, ROOF, (NI.x, NI.y, 1.5), 2, 0.97)
+    tiled_slope(g, E(s_lo, t_hi), E(s_lo, t_lo), E(r_lo, tm, zr), E(r_lo, tm, zr), rows, 4, ROOF, (-US.x, -US.y, 1.5), 3, 0.98)
+    tiled_slope(g, E(s_hi, t_lo), E(s_hi, t_hi), E(r_hi, tm, zr), E(r_hi, tm, zr), rows, 4, ROOF, (US.x, US.y, 1.5), 4, 0.95)
+    cap = lambda p, q: g.beam(p, q, 0.34, 0.2, "m_ridge")
+    cap(E(r_lo, tm, zr), E(r_hi, tm, zr))
+    # corner pavilions carry the hips outward: the corner hip starts at the back of their own ridge
+    hc = {sd: (b.secs[0][2] - b.secs[0][1] + 2 * EAVE_O) / 2 for sd in ("sea", "land")}
+    for s, t, ds, dt, rr in ((s_lo, t_lo, 1, 1, r_lo), (s_lo, t_hi, 1, -1, r_lo), (s_hi, t_lo, -1, 1, r_hi), (s_hi, t_hi, -1, -1, r_hi)):
+        h = hc["sea"]
+        cap(E(s + ds * h, t + dt * h, z_e + h * tp), E(rr, tm, zr))
     # soffit and fascia
-    g.face([E(s_lo, t_lo), E(s_hi, t_lo), E(s_hi, t_hi), E(s_lo, t_hi)], "stone_light", (0, 0, -1), shade=0.7)
+    g.face([E(s_lo, t_lo), E(s_hi, t_lo), E(s_hi, t_hi), E(s_lo, t_hi)], "stone_light", (0, 0, -1), shade=0.62)
     ring = [(s_lo, t_lo), (s_hi, t_lo), (s_hi, t_hi), (s_lo, t_hi)]
     for (sa, ta), (sb, tb) in zip(ring, ring[1:] + ring[:1]):
-        mid = Vector(W2((sa + sb) / 2, (ta + tb) / 2)) - Vector(W2(S_MID, (T0 + T1) / 2))
-        g.face([E(sa, ta, z_e - 0.22), E(sb, tb, z_e - 0.22), E(sb, tb, z_e + 0.02), E(sa, ta, z_e + 0.02)], "trim",
-               (mid.x, mid.y, 0), shade=0.95)
+        mid = Vector(W2((sa + sb) / 2, (ta + tb) / 2)) - Vector(W2((s_lo + s_hi) / 2, tm))
+        g.face([E(sa, ta, z_e - 0.24), E(sb, tb, z_e - 0.24), E(sb, tb, z_e + 0.02), E(sa, ta, z_e + 0.02)], "m_ridge",
+               (mid.x, mid.y, 0), shade=0.7)
     # pavilion hips
-    for side, sgn, t_wall in (("sea", -1, T0), ("land", 1, T1)):
-        for kind, a0, a1 in SECS:
+    for side, sgn, t_wall in (("sea", -1, b.t0), ("land", 1, b.t1)):
+        for i, (kind, a0, a1) in enumerate(b.secs):
             if kind != "P":
                 continue
-            pr = PROJ[side][kind]
-            if side == "sea":
-                sa, sb = S1 - a0, S1 - a1      # sea facade runs from S1 (a = 0) toward S0
-            else:
-                sa, sb = S0 + a0, S0 + a1
+            corner = i in (0, len(b.secs) - 1)
+            pr = b.proj[side][kind]
+            sa, sb = (b.s1 - a0, b.s1 - a1) if side == "sea" else (b.s0 + a0, b.s0 + a1)
             s_l, s_r = min(sa, sb) - EAVE_O, max(sa, sb) + EAVE_O
             hw = (s_r - s_l) / 2
             sm = (s_l + s_r) / 2
             t_e = t_wall + sgn * (pr + EAVE_O)       # bump eave line
             t_me = t_wall + sgn * EAVE_O              # main eave line
-            rise = hw * math.tan(math.radians(36.0))
+            # at the corners the main pitch, so the outer slope runs on into the end hip without a step
+            rise = hw * tp if corner else min(hw * math.tan(math.radians(36.0)), (zr - z_e) * 0.82)
             t_apex = t_e - sgn * hw
             t_back = t_me - sgn * (rise / tp)
             out = (NI.x * sgn, NI.y * sgn)
-            g.face([E(s_l, t_e), E(s_r, t_e), E(sm, t_apex, z_e + rise)], ROOF, (out[0], out[1], 1.5),
-                   shade=1.0 if side == "sea" else 0.93)
-            g.face([E(s_l, t_e), E(sm, t_apex, z_e + rise), E(sm, t_back, z_e + rise), E(s_l, t_me)], ROOF,
-                   (US.x, US.y, 1.5), shade=0.92)
-            g.face([E(s_r, t_e), E(s_r, t_me), E(sm, t_back, z_e + rise), E(sm, t_apex, z_e + rise)], ROOF,
-                   (-US.x, -US.y, 1.5), shade=0.97)
-            g.face([E(s_l, t_e), E(s_r, t_e), E(s_r, t_me), E(s_l, t_me)], "stone_light", (0, 0, -1), shade=0.7)
-            for (pa, pb, nn) in (((s_l, t_e), (s_r, t_e), out), ((s_l, t_me), (s_l, t_e), (US.x, US.y)), ((s_r, t_e), (s_r, t_me), (-US.x, -US.y))):
-                g.face([E(*pa, z_e - 0.22), E(*pb, z_e - 0.22), E(*pb, z_e + 0.02), E(*pa, z_e + 0.02)], "trim", (nn[0], nn[1], 0), shade=0.95)
-    # chimneys
-    for s, t in ((S0 + 14, T0 + 6), (S0 + 30, T1 - 5), (S1 - 30, T0 + 6), (S1 - 14, T1 - 5), (S_MID - 4, T0 + 8), (S_MID + 4, T1 - 7)):
-        x, y, _ = W(s, t)
-        z = z_e + (min(t - t_lo, t_hi - t, s - s_lo, s_hi - s)) * tp
-        obox(g, (x, y), US, 0.35, 0.35, z - 1.0, z + 1.1, "stone_light", 0.95)
-        obox(g, (x, y), US, 0.45, 0.45, z + 1.1, z + 1.25, "stone_light", 1.0)
+            top, bk = E(sm, t_apex, z_e + rise), E(sm, t_back, z_e + rise)
+            tiled_slope(g, E(s_l, t_e), E(s_r, t_e), top, top, 4, 2, ROOF, (out[0], out[1], 1.5), 5, 1.02)
+            g.face([E(s_l, t_e), top, bk, E(s_l, t_me)], ROOF, (US.x, US.y, 1.5) if US.dot(Vector(W2(s_l, 0)) - Vector(W2(sm, 0))) > 0
+                   else (-US.x, -US.y, 1.5), shade=0.94)
+            g.face([E(s_r, t_e), E(s_r, t_me), bk, top], ROOF, (US.x, US.y, 1.5) if US.dot(Vector(W2(s_r, 0)) - Vector(W2(sm, 0))) > 0
+                   else (-US.x, -US.y, 1.5), shade=0.99)
+            cap(top, bk)
+            cap(E(s_l, t_e), top)
+            cap(E(s_r, t_e), top)
+            if pr < 0.05:        # flush with the wing: the main eave already carries the soffit and the fascia
+                continue
+            g.face([E(s_l, t_e), E(s_r, t_e), E(s_r, t_me), E(s_l, t_me)], "stone_light", (0, 0, -1), shade=0.62)
+            for (pa, pb, nn) in (((s_l, t_e), (s_r, t_e), out), ((s_l, t_me), (s_l, t_e), (-US.x, -US.y)), ((s_r, t_e), (s_r, t_me), (US.x, US.y))):
+                g.face([E(*pa, z_e - 0.24), E(*pb, z_e - 0.24), E(*pb, z_e + 0.02), E(*pa, z_e + 0.02)], "m_ridge", (nn[0], nn[1], 0), shade=0.7)
+    return zr
+
+
+def roof_z(b, z_e, s, t):
+    """Height of the main slopes at plan point (s, t)."""
+    m = min(t - b.t0 + EAVE_O, b.t1 + EAVE_O - t, s - b.s0 + EAVE_O, b.s1 + EAVE_O - s)
+    return z_e + m * math.tan(PITCH_R)
+
+
+def penthouses(g, z_e, zr):
+    """The three white boxes on the ridge (refs 01, 03): 24-37 %, 44-57 % and 64-77 % of the front from the Tophane
+    end, a row of windows to the sea and to the land, the last one with the sloped glazed top."""
+    tm = (T0 + T1) / 2
+    for i, (f0, f1) in enumerate(((0.24, 0.37), (0.44, 0.57), (0.64, 0.77))):
+        sa, sb = S1 - MAIN.L * f1, S1 - MAIN.L * f0
+        ta, tb = tm - 5.6, tm + 5.6
+        zb = roof_z(MAIN, z_e, (sa + sb) / 2, ta) - 0.5
+        zt = zr + 1.55
+        fr = (Fr(W(sb, ta, zb), (-US.x, -US.y, 0)), Fr(W(sa, tb, zb), (US.x, US.y, 0)))
+        h = zt - zb
+        w = sb - sa
+        for F in fr:
+            holes = [(w * (0.12 + 0.2 * j), w * (0.12 + 0.2 * j) + w * 0.155, h - 1.75, h - 0.5) for j in range(4)]
+            KM.wall_holes(g, F, 0, w, 0, h, holes, "m_marble", 0.98)
+            for a0, a1, z0, z1 in holes:
+                KM.reveal(g, F, a0, a1, z0, z1, 0.16, "m_marble")
+                KM.glass(g, F, a0, a1, z0, z1, -0.16, "glass")
+                quad(g, F, (a0 + a1) / 2 - 0.05, (a0 + a1) / 2 + 0.05, z0, z1, -0.12, "white")
+        for F in (Fr(W(sa, ta, zb), (NI.x, NI.y, 0)), Fr(W(sb, tb, zb), (-NI.x, -NI.y, 0))):
+            quad(g, F, 0, tb - ta, 0, h, 0, "m_marble", 0.9)
+        cx, cy = W2((sa + sb) / 2, tm)
+        obox(g, (cx, cy), US, w / 2 + 0.35, 5.95, zt, zt + 0.22, "m_grid_l", 1.0, bottom=True)
+        if i == 2:       # sloped glazing with white bars
+            r0 = [W(sa + 0.6, tm - 4.6, zt + 0.22), W(sb - 0.6, tm - 4.6, zt + 0.22), W(sb - 0.6, tm + 4.6, zt + 0.22), W(sa + 0.6, tm + 4.6, zt + 0.22)]
+            r1 = [W(sa + 2.6, tm - 1.4, zt + 1.9), W(sb - 2.6, tm - 1.4, zt + 1.9), W(sb - 2.6, tm + 1.4, zt + 1.9), W(sa + 2.6, tm + 1.4, zt + 1.9)]
+            g.prism(r0, r1, "shopGlass", True)
+            for k in range(4):
+                j = (k + 1) % 4
+                for m in range(6 if k % 2 == 0 else 5):
+                    f = m / (6 if k % 2 == 0 else 5)
+                    a, c = Vector(r0[k]).lerp(Vector(r0[j]), f), Vector(r1[k]).lerp(Vector(r1[j]), f)
+                    g.beam(tuple(a), tuple(c), 0.09, 0.09, "white")
+
+
+def link(g, col, z0):
+    """The white glazed link between the two palaces: tall narrow windows between fins on two storeys, the entrance
+    of the painting-and-sculpture side, and the attic panel with owl + name to the quay and to the street (ref 03)."""
+    sa, sb, ta, tb = S0 - LINK_W, S0, 8.2, 28.6
+    h1, h2, hp = 4.0, 8.0, 11.35
+    for side, F in (("sea", Fr(W(sb, ta, z0), (-US.x, -US.y, 0))), ("land", Fr(W(sa, tb, z0), (US.x, US.y, 0)))):
+        w = sb - sa
+        KM.glass(g, F, 0, w, 0.0, h1 - 0.3, -0.35, "shopGlass")
+        KM.glass(g, F, 0, w, h1 + 0.35, h2 - 0.3, -0.35, "glass")
+        n = 8
+        for k in range(n + 1):
+            am = 0.2 + (w - 0.4) * k / n
+            g.fbox(F, am - 0.17, am + 0.17, SKIRT, h2 - 0.3, -0.35, 0.0, "m_marble", skip=("back", "bottom", "top"))
+            if k < n:
+                a0, a1 = am + 0.17, 0.2 + (w - 0.4) * (k + 1) / n - 0.17
+                for z in ((1.0, 2.6) if k not in (3, 4) else (2.6,)) + (h1 + 1.6, h1 + 2.9):
+                    quad(g, F, a0, a1, z - 0.045, z + 0.045, -0.3, "white")
+        g.fbox(F, 0, w, h1 - 0.3, h1 + 0.35, -0.35, 0.16, "m_grid_l", skip=("back",))
+        g.fbox(F, 0, w, h2 - 0.3, hp, -0.35, 0.1, "m_marble", skip=("back",), shade=1.0)
+        g.fbox(F, -0.0, w, hp, hp + 0.2, -0.5, 0.28, "m_grid_l", skip=("back",))
+        name_sign(g, F, w / 2, (h2 - 0.3 + hp) / 2 + 0.02, 0.1, 2.7, 0.5, w_max=5.9)
+        g.fbox(F, 0.0, w, SKIRT, 0.02, -0.35, 1.4 if side == "land" else 0.6, "m_grid_l", skip=("back", "bottom"))
+        # door canopy
+        g.fbox(F, w / 2 - 1.8, w / 2 + 1.8, 2.75, 2.95, 0.0, 1.3, "metal", skip=("back",))
+    g.face([W(sa, ta, z0 + hp - 0.05), W(sb, ta, z0 + hp - 0.05), W(sb, tb, z0 + hp - 0.05), W(sa, tb, z0 + hp - 0.05)], "concrete", (0, 0, 1))
+    pts = [W2(sa - 0.2, ta), W2(sb + 0.2, ta), W2(sb + 0.2, tb), W2(sa - 0.2, tb)]
+    col.prism(pts, z0 - 1.0, z0 + hp)
 
 
 def portico(g, F, z0):
-    """Modern entrance on the land side, centre section (refs/msgsu/06_entrance_portico_sign.jpg): two square piers,
-    a flat canopy whose fascia carries the logo and the university's name, a two-storey glazed entrance, steps."""
-    kind, a0, a1 = SECS[len(SECS) // 2]
-    pr = PROJ["land"][kind]
+    """Modern entrance on the land side, centre section (refs/msgsu/06_entrance_portico_sign.jpg): a pale grey concrete
+    frame, dark slatted soffit, the fascia with owl + name, a two-storey glazed entrance, the faculty band."""
+    kind, a0, a1 = MAIN.secs[len(MAIN.secs) // 2]
+    pr = MAIN.proj["land"][kind]
     Fs = shifted(F, pr)
     g0, g1 = a0 + 0.55, a1 - 0.55
-    # glazed entrance in the opening
-    KM.glass(g, Fs, g0, g1, 0.0, Z_M0, -0.3, "shopGlass")
-    for k in range(6):
-        ax = g0 + (g1 - g0) * k / 5
-        quad(g, Fs, ax - 0.05, ax + 0.05, 0.0, Z_M0, -0.26, "metal_light")
-    for z in (2.7, 5.2):
-        quad(g, Fs, g0, g1, z - 0.06, z + 0.06, -0.26, "metal_light")
-    # canopy
-    c0, c1, dep, zc0, zc1 = a0 - 1.6, a1 + 1.6, 4.4, 7.35, 8.15
-    g.fbox(Fs, c0, c1, zc0, zc1, 0.0, dep, "white", skip=("back",), shade=1.0)
-    g.fbox(Fs, c0 + 0.1, c1 - 0.1, zc1, zc1 + 0.06, 0.0, dep - 0.1, "metal_light", skip=("back", "bottom"))
-    for px in (c0 + 0.6, c1 - 0.6):
-        g.fbox(Fs, px - 0.38, px + 0.38, SKIRT, zc0, dep - 1.0, dep - 0.24, "white", skip=("top",), shade=0.97)
-    # fascia: logo + name (dark navy letters, as on the real canopy)
-    of = dep + 0.004
-    cm = (c0 + c1) / 2
-    lh = 0.36
-    atlas_quad(g, [Fs.p(c0 + 0.35, zc0 + 0.1, of), Fs.p(c0 + 1.25, zc0 + 0.1, of), Fs.p(c0 + 1.25, zc0 + 0.69, of),
-                   Fs.p(c0 + 0.35, zc0 + 0.69, of)], "logo")
-    lm_lib.text_faces(g, "MİMAR SİNAN GÜZEL SANATLAR ÜNİVERSİTESİ", Fs.p(cm + 0.55, (zc0 + zc1) / 2, of), Fs.u,
-                      (0, 0, 1), lh, "blue", depth=0.0, size_w=(c1 - c0) - 1.9, font=SANS, shade=0.55)
-    # entrance platform (granite)
-    g.fbox(Fs, g0 - 0.6, g1 + 0.6, SKIRT, 0.0, 0.0, 1.6, "concrete", skip=("back",))
+    KM.glass(g, Fs, g0, g1, 0.0, Z_M0, -0.5, "shopGlass")
+    for k in range(4):          # grey stone fins split the opening into three tall lights
+        ax = g0 + (g1 - g0) * k / 3
+        g.fbox(Fs, max(g0, ax - 0.2), min(g1, ax + 0.2), 0.0, Z_M0, -0.5, -0.05, GRID, skip=("back", "bottom", "top"))
+    for k in range(3):
+        b0 = g0 + (g1 - g0) * k / 3 + (0.2 if k else 0.2)
+        b1 = g0 + (g1 - g0) * (k + 1) / 3 - 0.2
+        quad(g, Fs, (b0 + b1) / 2 - 0.04, (b0 + b1) / 2 + 0.04, 0.0, Z_M0, -0.45, "white")
+        for z in (1.1, 4.4, 5.9):
+            quad(g, Fs, b0, b1, z - 0.04, z + 0.04, -0.45, "white")
+    g.fbox(Fs, g0, g1, 2.55, 2.95, -0.5, 0.02, "m_slat", skip=("back", "left", "right"))
+    letters(g, "GÜZEL SANATLAR FAKÜLTESİ", Fs, (g0 + g1) / 2 - 2.15, 2.75, 0.03, 0.27, 4.3, SANS, 0.0, "white")
+    # canopy frame
+    c0, c1, dep, zc0, zc1 = a0 - 2.7, a1 + 2.7, 5.2, 7.0, 8.1
+    g.fbox(Fs, c0, c1, zc0 + 0.28, zc1, 0.0, dep, "m_grid_l", skip=("back",))
+    g.fbox(Fs, c0, c1, zc0, zc0 + 0.28, dep - 0.4, dep, "m_grid_l", skip=())
+    for e0, e1 in ((c0, c0 + 0.4), (c1 - 0.4, c1)):
+        g.fbox(Fs, e0, e1, zc0, zc0 + 0.28, 0.0, dep - 0.4, "m_grid_l", skip=("back", "front"))
+    n = 9
+    for k in range(n):
+        o = 0.15 + (dep - 0.75) * k / n
+        g.fbox(Fs, c0 + 0.4, c1 - 0.4, zc0 + 0.1, zc0 + 0.22, o, o + 0.34, "m_slat", skip=("left", "right"), shade=0.9)
+    g.fbox(Fs, c0 - 0.12, c1 + 0.12, zc1, zc1 + 0.12, 0.0, dep + 0.12, "metal_light", skip=("back",), shade=0.9)
+    for px in (c0 + 0.48, c1 - 0.48):
+        g.fbox(Fs, px - 0.48, px + 0.48, SKIRT, zc0 + 0.001, dep - 0.98, dep - 0.02, "m_grid_l", skip=("top", "bottom"), shade=0.97)
+    lw = 1.25
+    zm = (zc0 + zc1) / 2 + 0.02
+    x = c0 + 0.7
+    atlas_quad(g, [Fs.p(x, zm - lw / 3.06, dep + 0.03), Fs.p(x + lw, zm - lw / 3.06, dep + 0.03),
+                   Fs.p(x + lw, zm + lw / 3.06, dep + 0.03), Fs.p(x, zm + lw / 3.06, dep + 0.03)], "logo")
+    letters(g, "MİMAR SİNAN GÜZEL SANATLAR ÜNİVERSİTESİ", Fs, x + lw + 0.2, zm, dep, 0.5, c1 - c0 - lw - 1.5, SANS, 0.0)
+    # marble platform with the blue mat
+    g.fbox(Fs, c0 + 0.1, c1 - 0.1, SKIRT, 0.0, 0.0, dep, "m_marble", skip=("back", "bottom"))
+    g.face([Fs.p(a, 0.03, o) for a, o in (((a0 + a1) / 2 - 1.1, 0.4), ((a0 + a1) / 2 + 1.1, 0.4), ((a0 + a1) / 2 + 1.1, dep - 0.3), ((a0 + a1) / 2 - 1.1, dep - 0.3))],
+           "blue", (0, 0, 1), shade=0.8)
     return Fs, c0, c1, dep
 
 
@@ -601,7 +933,7 @@ def road_line():
             continue
         for p in e["pts"]:
             q = (p[0], -p[2])
-            if -680 < q[0] < -470 and -600 < q[1] < -460:
+            if -680 < q[0] < -400 and -600 < q[1] < -410:
                 pts.append(q)
     pts = sorted(set(pts), key=lambda q: -q[0])
     out = [pts[0]]
@@ -695,157 +1027,493 @@ def fence_run(g, col, pts, inward):
         obox(g, p, d, 0.28, 0.28, z + 2.3, z + 2.42, "stone_light", 1.08)
 
 
+
+
+# ---------------------------------------------------------------- kit pieces, garden parts
+KIT = {}
+
+
+def kit_piece(name):
+    """A kit piece (assets/raw/map/kit/kit.blend, read-only) as G faces: same UVs, vertex colours, material slots."""
+    if name in KIT:
+        return KIT[name]
+    with bpy.data.libraries.load(os.path.join(lm_lib.KIT_DIR, "kit.blend"), link=False) as (src, dst):
+        dst.objects = [name]
+    ob = dst.objects[0]
+    me = ob.data
+    slot_of = {"M_kit": 0, "M_signs": 1, "M_shadow": 2, "M_kit2": 3}
+    g = G()
+    uvl, ca = me.uv_layers[0].data, me.color_attributes["Col"]
+    for p in me.polygons:
+        pts = [tuple(me.vertices[me.loops[li].vertex_index].co) for li in p.loop_indices]
+        cols = [tuple(ca.data[li if ca.domain == "CORNER" else me.loops[li].vertex_index].color) for li in p.loop_indices]
+        g._push(pts, [tuple(uvl[li].uv) for li in p.loop_indices], cols,
+                slot_of[me.materials[p.material_index].name.split(".")[0]], p.use_smooth)
+    mats = list(me.materials)
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    for m in mats:
+        if m is not None and m.users == 0:
+            bpy.data.materials.remove(m)
+    KIT[name] = g
+    return g
+
+
+def place(g, sub, x, y, z, yaw=0.0, s=1.0, sz=None):
+    c, si = math.cos(yaw), math.sin(yaw)
+    sz = s if sz is None else sz
+    g.merge(sub, lambda v: Vector((x + (v.x * c - v.y * si) * s, y + (v.x * si + v.y * c) * s, z + v.z * sz)))
+
+
+def noise(x, y):
+    return (math.sin(x * 0.31 + 1.3 * math.sin(y * 0.23)) + math.sin(y * 0.41 + 0.9 * math.sin(x * 0.17 + 2.0))) * 0.5
+
+
+def lawn_cell(g, pts, sw="plant"):
+    """Grass quad with soft painted tone changes (same tone on shared corners)."""
+    for p in pts:
+        pass
+    uvs = [kit_lib.pal_uv(sw, (p[0], p[1], 0.35 + 0.1 * noise(p[0], p[1])), (0.0, 1.0)) for p in pts]
+    cols = []
+    for p in pts:
+        k = 0.90 + 0.13 * noise(p[0] * 1.7, p[1] * 1.7)
+        cols.append((k * 0.98, k, k * 0.86, 1.0))
+    if kit_lib.newell(pts)[2] < 0:
+        pts, uvs, cols = pts[::-1], uvs[::-1], cols[::-1]
+    g._push(pts, uvs, cols, 0, True)
+
+
+def strip_lawn(g, sa, sb, t_lo, t_hi, lift=0.06, step=2.6):
+    """Lawn between two functions of s (land side and sea side edge)."""
+    n = max(1, int(abs(sb - sa) / step))
+    for i in range(n):
+        a, b = sa + (sb - sa) * i / n, sa + (sb - sa) * (i + 1) / n
+        m = max(1, int(max(t_hi(a) - t_lo(a), t_hi(b) - t_lo(b)) / step))
+        P = lambda s, j: (lambda t: (*W2(s, t), ground(*W2(s, t)) + lift))(t_lo(s) + (t_hi(s) - t_lo(s)) * j / m)
+        for j in range(m):
+            lawn_cell(g, [P(a, j), P(b, j), P(b, j + 1), P(a, j + 1)])
+
+
+def cobbles(g, sa, sb, ta, tb, lift=0.03, tint=(0.80, 0.84, 0.90)):
+    """Granite setts (kit cobble tile, 4 m) on a rectangle of the s, t frame."""
+    s = sa
+    while s < sb - 1e-6:
+        se = min(sb, s + 4.0)
+        t = ta
+        while t < tb - 1e-6:
+            te = min(tb, t + 4.0)
+            q = [(s, t, 0, 0), (se, t, (se - s) / 4, 0), (se, te, (se - s) / 4, (te - t) / 4), (s, te, 0, (te - t) / 4)]
+            pts = [(*W2(a, b), ground(*W2(a, b)) + lift) for a, b, _, _ in q]
+            uvs = [kit_lib.tile_uv("cobble", u, v) for _, _, u, v in q]
+            if kit_lib.newell(pts)[2] < 0:
+                pts, uvs = pts[::-1], uvs[::-1]
+            g._push(pts, uvs, [(*tint, 1.0)] * 4, 0, False)
+            t = te
+        s = se
+
+
+def hedge(g, a, b, w=0.4, h=0.75):
+    """Clipped hedge between two (s, t) points: bevelled block in short pieces so the tone and height vary."""
+    a, b = Vector(a), Vector(b)
+    n = max(1, int((b - a).length / 3.2))
+    for i in range(n):
+        p, q = a.lerp(b, i / n), a.lerp(b, (i + 1) / n)
+        p2, q2 = Vector(W2(*p)), Vector(W2(*q))
+        c, u = (p2 + q2) / 2, (q2 - p2).normalized()
+        z = ground(*c)
+        k = 0.92 + 0.12 * noise(c.x * 2, c.y * 2)
+        hh = h * (1.0 + 0.05 * noise(c.y * 3, c.x))
+        nn = Vector((-u.y, u.x))
+        L = (q2 - p2).length / 2
+        ring = lambda e, zz, w_: [(c.x + u.x * x + nn.x * y, c.y + u.y * x + nn.y * y, zz) for x, y in ((-L, -w_), (L, -w_), (L, w_), (-L, w_))]
+        r0, r1, r2 = ring(0, z - 0.1, w), ring(0, z + hh * 0.8, w), ring(0, z + hh, w * 0.72)
+        for lo, hi, sh in ((r0, r1, 0.85), (r1, r2, 1.02)):
+            for e in range(4):
+                f = (e + 1) % 4
+                mid = [(lo[e][x] + lo[f][x]) / 2 - (c.x, c.y)[x] for x in (0, 1)]
+                g.face([lo[e], lo[f], hi[f], hi[e]], "plant_dark", (mid[0], mid[1], 0.2 if lo is r0 else 1.0), shade=sh * k)
+        g.face(r2, "plant_dark", (0, 0, 1), shade=1.12 * k)
+
+
+def cypress(g, x, y, z, h, r, seed):
+    """Dark cypress: stacked lumpy rings, pointed top."""
+    r_ = random.Random(seed)
+    g.cyl(x, y, z - 0.1, z + 0.9, 0.14, 6, "wood_dark", caps=False)
+    prof = ((0.0, 0.45), (0.10, 0.92), (0.30, 1.0), (0.55, 0.80), (0.78, 0.48), (0.93, 0.18), (1.0, 0.0))
+    rows, seg = [], 9
+    for f, k in prof:
+        rows.append([(x + r * k * r_.uniform(0.9, 1.1) * math.cos(2 * math.pi * i / seg), y + r * k * r_.uniform(0.9, 1.1) * math.sin(2 * math.pi * i / seg),
+                      z + 0.7 + (h - 0.7) * f) for i in range(seg)])
+    for j in range(len(rows) - 1):
+        for i in range(seg):
+            q = (i + 1) % seg
+            pts = [rows[j][i], rows[j][q], rows[j + 1][q], rows[j + 1][i]] if j < len(rows) - 2 else [rows[j][i], rows[j][q], rows[-1][0]]
+            a = 2 * math.pi * (i + 0.5) / seg
+            g.face(pts, "plant_dark", (math.cos(a), math.sin(a), 0.3), shade=(0.62 + 0.09 * j) * r_.uniform(0.92, 1.08), smooth_=True)
+    g.face(rows[0], "plant_dark", (0, 0, -1), shade=0.45)
+
+
+def flower_strip(g, a, b, w, seed, sw=("flower_red", "flower_red", "flower_yel")):
+    """Rose bed along a wall foot (ref 07): earth, low green mounds, red flowers. a, b are world xy."""
+    r_ = random.Random(seed)
+    a, b = Vector(a), Vector(b)
+    u = (b - a).normalized()
+    n = Vector((-u.y, u.x))
+    L = (b - a).length
+    c = (a + b) / 2
+    z = ground(*c)
+    obox(g, c, u, L / 2, w / 2, z - 0.1, z + 0.12, "m_post", 0.95)
+    obox(g, c, u, L / 2 - 0.08, w / 2 - 0.08, z, z + 0.16, "wood_dark", 0.9)
+    k = int(L / 0.8)
+    for i in range(k):
+        p = a + u * (L * (i + 0.5) / k) + n * r_.uniform(-0.12, 0.12) * w
+        g.sphere((p.x, p.y, z + 0.2), 0.34, 6, 3, "plant" if i % 3 else "plant_dark", sz=0.75)
+        if i % 4 != 3:
+            f = p + n * r_.uniform(-0.12, 0.12)
+            g.sphere((f.x, f.y, z + 0.41), 0.1, 5, 3, r_.choice(sw))
+
+
+def mast_banner(g, col, x, y, along, key, h=6.5):
+    """Lamp-post style mast with a tall cloth across the driving direction: read from both lanes."""
+    z = ground(x, y)
+    along = Vector(along).normalized()
+    out = Vector((-along.y, along.x))
+    if out.dot(NI) < 0:
+        out = -out
+    g.cyl(x, y, z - 0.2, z + h, 0.075, 7, "metal", r1=0.06)
+    g.cyl(x, y, z - 0.2, z + 0.35, 0.16, 7, "metal", r1=0.12)
+    g.sphere((x, y, z + h + 0.08), 0.12, 6, 3, "metal")
+    w, bh = 1.25, 3.75
+    zt = z + h - 0.25
+    o3 = Vector((out.x, out.y, 0))
+    for zz in (zt + 0.04, zt - bh - 0.04):
+        g.beam((x, y, zz), tuple(Vector((x, y, zz)) + o3 * (w + 0.22)), 0.05, 0.05, "metal")
+    p0 = Vector((x, y, zt - bh)) + o3 * 0.14
+    pts = [p0, p0 + o3 * w, p0 + o3 * w + Vector((0, 0, bh)), p0 + Vector((0, 0, bh))]
+    lmq(g, [tuple(p) for p in pts], RECT[key], two_sided=True)
+    col.box((x, y), tuple(along), 0.13, 0.13, z - 0.5, z + 2.6)
+
+
+def slab_sculpture(g, col, x, y, z):
+    """The slotted white marble slabs with the boulder at their foot, before the portico (ref 09)."""
+    for k in (-1, 1):
+        obox(g, Vector((x, y)) + US * 0.52 * k, US, 0.42, 0.22, z - 0.1, z + 4.3, "m_marble", 1.0 if k < 0 else 0.94)
+    lumpy(g, (x + NI.x * 0.55, y + NI.y * 0.55, z + 0.5), 0.62, 0.45, 0.62, 8, 5, "wood_mid", 0.2, 5)
+    col.box((x, y), tuple(US), 0.95, 0.9, z - 0.5, z + 2.6)
+
+
+def ring_sculpture(g, col, x, y, z):
+    """White marble table on two legs, the bead ring and the copper ball above it (ref 09)."""
+    c = Vector((x, y))
+    obox(g, c, US, 1.0, 0.6, z - 0.1, z + 0.16, "m_marble")
+    for k in (-1, 1):
+        obox(g, c + US * 0.42 * k, US, 0.2, 0.22, z + 0.16, z + 2.1, "m_marble", 0.95)
+    obox(g, c, US, 1.35, 0.42, z + 2.1, z + 2.36, "m_marble", 1.04, bottom=True)
+    for k in (-1, 1):
+        g.beam((x + US.x * 0.32 * k, y + US.y * 0.32 * k, z + 2.36), (x + US.x * 0.06 * k, y + US.y * 0.06 * k, z + 3.1), 0.14, 0.14, "m_marble")
+    zc = z + 3.55
+    for i in range(14):
+        a, b = 2 * math.pi * i / 14, 2 * math.pi * (i + 1) / 14
+        P = lambda t, r: (x + US.x * r * math.cos(t), y + US.y * r * math.cos(t), zc + r * math.sin(t))
+        g.beam(P(a, 1.0), P(b, 1.0), 0.05, 0.05, "metal")
+        g.sphere(P(a, 1.0), 0.1, 5, 3, "metal")
+    g.sphere((x, y, zc), 0.42, 9, 6, "rust")
+    col.box((x, y), tuple(US), 1.0, 0.6, z - 0.5, z + 2.4)
+
+
+def fish_sculpture(g, col, x, y, z, yaw):
+    """The big dark bronze fish on a post over the hedge (ref 10)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    P = lambda a, b, zz: (x + a * c - b * s, y + a * s + b * c, z + zz)
+    prof = ((-1.75, 0.16, 0.07), (-1.2, 0.44, 0.24), (-0.4, 0.78, 0.44), (0.5, 0.80, 0.46), (1.25, 0.52, 0.32), (1.75, 0.2, 0.14))
+    seg = 10
+    rows = [[P(a, w * math.sin(2 * math.pi * i / seg), 2.4 + h * math.cos(2 * math.pi * i / seg)) for i in range(seg)] for a, h, w in prof]
+    for r0, r1 in zip(rows, rows[1:]):
+        for i in range(seg):
+            j = (i + 1) % seg
+            m = 2 * math.pi * (i + 0.5) / seg
+            g.face([r0[i], r0[j], r1[j], r1[i]], "m_bronze", (-s * math.sin(m), c * math.sin(m), math.cos(m)),
+                   shade=1.05 + 0.3 * math.cos(m), smooth_=True)
+    g.face(rows[0], "m_bronze", (-c, -s, 0), shade=0.8)
+    g.face(rows[-1], "m_bronze", (c, s, 0), shade=0.8)
+
+    def fin(pts):
+        for d in (-1, 1):
+            g.face([P(a, 0.03 * d, zz) for a, zz in pts], "m_bronze", (-s * d, c * d, 0), shade=0.92)
+        for (a0, z0_), (a1, z1_) in zip(pts, pts[1:] + pts[:1]):
+            ca, cz = sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+            mx, mz = (a0 + a1) / 2 - ca, (z0_ + z1_) / 2 - cz
+            g.face([P(a0, -0.03, z0_), P(a1, -0.03, z1_), P(a1, 0.03, z1_), P(a0, 0.03, z0_)], "m_bronze", (c * mx, s * mx, mz))
+    fin([(-1.7, 2.45), (-2.55, 3.1), (-2.4, 2.4), (-2.55, 1.7), (-1.7, 2.35)])
+    fin([(-0.7, 3.02), (0.55, 3.1), (-0.35, 3.72), (-0.95, 3.66)])
+    for k in (-1, 1):
+        g.sphere(P(1.05, 0.33 * k, 2.6), 0.13, 7, 4, "m_marble")
+        g.sphere(P(1.09, 0.42 * k, 2.6), 0.07, 6, 3, "black")
+    g.cyl(x, y, z - 0.1, z + 1.75, 0.09, 6, "metal")
+    obox(g, (x, y), US, 0.5, 0.5, z - 0.1, z + 0.3, "m_post")
+    col.box((x, y), tuple(US), 0.5, 0.5, z - 0.5, z + 1.5)
+
+
+def beacon(g, col, x, y, z):
+    """The small green-and-white harbour light at the Tophane end of the quay (refs 03, 05)."""
+    r = lambda f: 0.62 - 0.22 * f
+    n = 7
+    for i in range(n):
+        f0, f1 = i / n, (i + 1) / n
+        g.cyl(x, y, z + 6.0 * f0, z + 6.0 * f1, r(f0), 12, "green" if i in (2, 4) else "white", r1=r(f1), caps=False, zr=(z - 1, z + 8))
+    g.cyl(x, y, z + 6.0, z + 6.15, 0.62, 12, "m_grid_l")
+    g.cyl(x, y, z + 6.15, z + 6.85, 0.26, 8, "green")
+    g.sphere((x, y, z + 6.95), 0.27, 8, 4, "green_dark")
+    col.box((x, y), tuple(US), 0.6, 0.6, z - 0.5, z + 3.0)
+
+
+def quay_cafe(g, col, sa, sb, ta, tb, z):
+    """Low glazed quay café with the grey standing-seam lean-to roof (refs 01, 03)."""
+    h = 2.7
+    for F, w in ((Fr(W(sb, ta, z), (-US.x, -US.y, 0)), sb - sa), (Fr(W(sa, tb, z), (US.x, US.y, 0)), sb - sa),
+                 (Fr(W(sa, ta, z), (NI.x, NI.y, 0)), tb - ta), (Fr(W(sb, tb, z), (-NI.x, -NI.y, 0)), tb - ta)):
+        KM.glass(g, F, 0, w, 0.55, h, 0.0, "shopGlass")
+        g.fbox(F, 0, w, -0.2, 0.55, 0.0, 0.06, "green_dark", skip=("back", "bottom"))
+        n = max(2, int(w / 1.7))
+        for k in range(n + 1):
+            a = w * k / n
+            g.fbox(F, max(0, a - 0.05), min(w, a + 0.05), 0.55, h, 0.0, 0.07, "white", skip=("back", "bottom", "top"))
+        g.fbox(F, -0.03, w + 0.03, h - 0.12, h + 0.1, 0.0, 0.1, "white", skip=("back",))
+    e = 0.7
+    lo, hi, th = z + h + 0.1, z + h + 1.15, 0.12
+    r0 = [W(sa - e, ta - e, lo), W(sb + e, ta - e, lo), W(sb + e, tb + e, hi), W(sa - e, tb + e, hi)]
+    g.prism(r0, [(p[0], p[1], p[2] + th) for p in r0], "steel", True)
+    n = 12
+    for k in range(n + 1):
+        s = sa - e + (sb - sa + 2 * e) * k / n
+        g.beam(W(s, ta - e, lo + th + 0.02), W(s, tb + e, hi + th + 0.02), 0.07, 0.07, "steel")
+    for F, w in ((Fr(W(sa, tb, z), (US.x, US.y, 0)), sb - sa),):
+        g.fbox(F, 0, w, h + 0.1, h + 1.02, -0.06, 0.0, "white", skip=("bottom", "left", "right"))
+    for s, d in ((sa, -1), (sb, 1)):
+        g.face([W(s, ta, z + h + 0.1), W(s, tb, z + h + 0.1), W(s, tb, z + h + 1.03)], "white", (US.x * d, US.y * d, 0), shade=0.9)
+    col.prism([W2(sa, ta), W2(sb, ta), W2(sb, tb), W2(sa, tb)], z - 0.5, z + h + 1.0)
+
+
+def cafe_table(g, x, y, z, seed):
+    r = random.Random(seed)
+    g.cyl(x, y, z, z + 0.72, 0.04, 5, "metal")
+    g.cyl(x, y, z + 0.72, z + 0.76, 0.4, 8, "wood_light")
+    for k in range(3):
+        ang = r.uniform(0, 1.0) + k * 2 * math.pi / 3
+        cx, cy = x + math.cos(ang) * 0.72, y + math.sin(ang) * 0.72
+        obox(g, (cx, cy), (math.cos(ang), math.sin(ang)), 0.2, 0.2, z + 0.42, z + 0.47, "wood_mid", bottom=True)
+        b = Vector((cx, cy)) + Vector((math.cos(ang), math.sin(ang))) * 0.19
+        obox(g, b, (math.cos(ang), math.sin(ang)), 0.02, 0.2, z + 0.47, z + 0.88, "wood_mid")
+        for q in (-0.16, 0.16):
+            g.beam((cx + q, cy + q, z), (cx + q, cy + q, z + 0.42), 0.04, 0.04, "metal")
+
+
+def gate_wall(g, col, inner, outer, face, seed, history):
+    """One marble name wall (ref 07): two tiers of slabs with open joints, the carved name, the owl, the history lines
+    below, roses at the foot. inner = gate pier end, outer = fence end (xy), face = outward normal (toward the road)."""
+    a, b = Vector(inner), Vector(outer)
+    face = Vector(face).normalized()
+    # frame seen from the road: u = viewer's right, u x Z = face
+    u3 = Vector((-face.y, face.x))
+    if Vector((u3.x, u3.y, 0)).cross(Vector((0, 0, 1))).dot(Vector((face.x, face.y, 0))) < 0:
+        u3 = -u3
+    left = a if (b - a).dot(u3) > 0 else b
+    L = (b - a).length
+    z = min(ground(*a), ground(*b), ground(*((a + b) / 2)))
+    F = Fr((left.x + face.x * 0.26, left.y + face.y * 0.26, z), (u3.x, u3.y, 0))
+    c = (a + b) / 2
+    obox(g, c, u3, L / 2, 0.36, z - 0.4, z + 0.2, "concrete", 0.85)
+    obox(g, c, u3, L / 2 - 0.04, 0.22, z + 0.2, z + 3.86, "m_post", 0.62)            # core seen in the joints
+    n, j = 7, 0.045
+    r_ = random.Random(seed)
+    for z0, z1 in ((0.2, 1.36), (1.44, 3.86)):
+        for k in range(n):
+            a0, a1 = L * k / n + (j / 2 if k else 0), L * (k + 1) / n - (j / 2 if k < n - 1 else 0)
+            sh = 1.0 + r_.uniform(-0.035, 0.02)
+            for o0, o1, skip in ((-0.06, 0.0, ("back",)), (-0.52, -0.46, ("front",))):
+                g.fbox(F, a0, a1, z0, z1, o0, o1, "m_marble", skip=skip, shade=sh)
+    obox(g, c, u3, L / 2 + 0.05, 0.36, z + 3.86, z + 4.0, "m_grid", 1.0, bottom=True)
+    name_sign(g, F, L / 2, 2.64, 0.0, 3.0, 0.52, SERIF, L - 5.0, depth=0.05)
+    if history:
+        hw = 4.6
+        atlas_quad(g, [F.p(L / 2 - hw / 2, 0.44, 0.03), F.p(L / 2 + hw / 2, 0.44, 0.03), F.p(L / 2 + hw / 2, 1.33, 0.03),
+                       F.p(L / 2 - hw / 2, 1.33, 0.03)], "history")
+    d = face * 0.95
+    e = (b - a).normalized() * 0.6
+    flower_strip(g, tuple(a + d + e), tuple(b + d - e), 0.9, seed)
+    col.box(tuple(c), tuple(u3), L / 2, 0.3, z - 0.5, z + 3.9)
+
+
+class Path2:
+    """Polyline with arc-length access."""
+
+    def __init__(s, pts):
+        s.pts = [Vector(p) for p in pts]
+        s.acc = [0.0]
+        for a, b in zip(s.pts, s.pts[1:]):
+            s.acc.append(s.acc[-1] + (b - a).length)
+        s.L = s.acc[-1]
+
+    def at(s, d):
+        d = max(0.0, min(s.L, d))
+        i = next(k for k in range(1, len(s.acc)) if s.acc[k] >= d - 1e-9)
+        ln = s.acc[i] - s.acc[i - 1]
+        return s.pts[i - 1].lerp(s.pts[i], (d - s.acc[i - 1]) / ln)
+
+    def tangent(s, d):
+        return (s.at(d + 0.5) - s.at(d - 0.5)).normalized()
+
+    def cut(s, d0, d1):
+        return [tuple(s.at(d0))] + [tuple(p) for p, a in zip(s.pts, s.acc) if d0 + 1e-6 < a < d1 - 1e-6] + [tuple(s.at(d1))]
+
+    def nearest(s, p):
+        p = Vector(p)
+        return min((s.L * k / 4000 for k in range(4001)), key=lambda d: (s.at(d) - p).length)
+
+
+def quay_t(s):
+    """Quay edge (rail line) as t over s."""
+    if s >= -1.0:
+        return 0.0
+    if s >= -52.0:
+        return 0.1 + (-1.0 - s) * 0.153
+    return 7.9 + (-52.0 - s) * 0.24
+
+
 def build():
     vis, colc, far = lm_lib.new_scene()
     GROUND.extend(load_ground())
     z0 = max(ground(*W2(s, t)) for s in (S0, S_MID, S1) for t in (T0, T1)) + 0.02
-    print("floor datum", round(z0, 3))
+    print("floor datum", round(z0, 3), "palace s", round(S0, 1), round(S1, 1), "annex s", round(ANNEX.s0, 1), round(ANNEX.s1, 1))
     g = G(glob=True, ao=True)
     col = lm_lib.Col()
-    # ---------------- palace
-    F_sea = Fr(W(S1, T0, z0), (-US.x, -US.y, 0))
-    F_land = Fr(W(S0, T1, z0), (US.x, US.y, 0))
-    facade(g, F_sea, "sea")
-    facade(g, F_land, "land")
-    F_ne = Fr(W(S0, T0, z0), (NI.x, NI.y, 0))
-    F_sw = Fr(W(S1, T1, z0), (-NI.x, -NI.y, 0))
-    end_facade(g, F_ne, -PROJ["sea"]["P"], D + PROJ["land"]["P"])
-    end_facade(g, F_sw, -PROJ["land"]["P"], D + PROJ["sea"]["P"])
-    roof(g, z0 + Z_EAVE)
-    Fs_p, c0, c1, dep = portico(g, F_land, z0)
-    # collision: main block + pavilions + arched groups + portico piers + steps
+    # ---------------- the two palaces and the link
+    for b in (MAIN, ANNEX):
+        g.grime = occlusion(b, z0)
+        facade(g, FrZ(W(b.s1, b.t0, z0), (-US.x, -US.y, 0), b.k), b, "sea")
+        facade(g, FrZ(W(b.s0, b.t1, z0), (US.x, US.y, 0), b.k), b, "land")
+        F_ne = FrZ(W(b.s0, b.t0, z0), (NI.x, NI.y, 0), b.k)
+        F_sw = FrZ(W(b.s1, b.t1, z0), (-NI.x, -NI.y, 0), b.k)
+        ps, pl = b.proj["sea"]["P"], b.proj["land"]["P"]
+        end_facade(g, F_ne, b, -ps, b.D + pl, "blank" if b is MAIN else "sign")
+        end_facade(g, F_sw, b, -pl, b.D + ps, "windows" if b is MAIN else "blank")
+        g.grime = None
+        zr = roof(g, b, z0 + b.eave())
+        if b is MAIN:
+            zr_main = zr
+            penthouses(g, z0 + b.eave(), zr)
+        else:
+            name_sign(g, F_ne, (b.D + pl - ps) / 2, (Z_M1 + Z_FR) / 2 - 0.02, 0.05, 3.5, 0.72, SANS, 8.6)
+    # chimneys on the palace
+    for s, t in ((S0 + 9, T0 + 5), (S0 + 12, T1 - 5), (S1 - 9, T0 + 5), (S1 - 12, T1 - 5), (ANNEX.s0 + 12, 24.0), (ANNEX.s0 + 24, 16.0)):
+        b = MAIN if s > S0 else ANNEX
+        x, y = W2(s, t)
+        z = roof_z(b, z0 + b.eave(), s, t)
+        obox(g, (x, y), US, 0.4, 0.4, z - 0.6, z + 1.3, "m_plinth", 0.95)
+        obox(g, (x, y), US, 0.5, 0.5, z + 1.3, z + 1.45, "m_grid_l", 1.0, bottom=True)
+    link(g, col, z0)
+    Fs_p, c0, c1, dep = portico(g, FrZ(W(S0, T1, z0), (US.x, US.y, 0)), z0)
+
+    # ---------------- building collision
     def col_rect(s_a, s_b, t_a, t_b, zz0, zz1):
-        pts = [W2(s_a, t_a), W2(s_b, t_a), W2(s_b, t_b), W2(s_a, t_b)]
-        col.prism(pts, zz0, zz1)
-    col_rect(S0, S1, T0, T1, z0 - 1.0, z0 + Z_EAVE)
-    for side, t_wall, sgn in (("sea", T0, -1), ("land", T1, 1)):
-        for kind, a0, a1 in SECS:
-            pr = PROJ[side][kind]
-            if pr <= 0:
-                continue
-            sa, sb = (S1 - a1, S1 - a0) if side == "sea" else (S0 + a0, S0 + a1)
-            ta, tb = sorted((t_wall, t_wall + sgn * pr))
-            col_rect(sa + 0.01, sb - 0.01, ta - 0.02 * sgn if sgn < 0 else ta, tb, z0 - 1.0, z0 + Z_C0)
-    kind, a0, a1 = SECS[len(SECS) // 2]
-    for px in (c0 + 0.6, c1 - 0.6):
-        p = Fs_p.p(px, 0, dep - 0.62)
-        col.box((p[0], p[1]), (US.x, US.y), 0.4, 0.4, z0 - 1.0, z0 + 7.3)
-    p = Fs_p.p((a0 + a1) / 2, 0, 0.7)
-    col.box((p[0], p[1]), (US.x, US.y), (a1 - a0) / 2 - 0.0, 0.72, z0 - 1.0, z0 + 0.0)
-    # ---------------- quay: sculptures, students, benches
+        col.prism([W2(s_a, t_a), W2(s_b, t_a), W2(s_b, t_b), W2(s_a, t_b)], zz0, zz1)
+    for b in (MAIN, ANNEX):
+        col_rect(b.s0, b.s1, b.t0, b.t1, z0 - 1.0, z0 + b.eave())
+        for side, t_wall, sgn in (("sea", b.t0, -1), ("land", b.t1, 1)):
+            for kind, a0, a1 in b.secs:
+                pr = b.proj[side][kind]
+                if pr <= 0:
+                    continue
+                sa, sb = (b.s1 - a1, b.s1 - a0) if side == "sea" else (b.s0 + a0, b.s0 + a1)
+                ta, tb = sorted((t_wall, t_wall + sgn * pr))
+                col_rect(sa + 0.01, sb - 0.01, ta, tb, z0 - 1.0, z0 + b.eave() - 0.5)
+    for px in (c0 + 0.48, c1 - 0.48):
+        p = Fs_p.p(px, 0, dep - 0.5)
+        col.box((p[0], p[1]), (US.x, US.y), 0.48, 0.48, z0 - 1.0, z0 + 7.0)
+    # ---------------- quay: sculptures, students, café terrace, harbour light
     q = G(ao=True)
-    sc_s = S_MID + 1.0
-    x, y = W2(sc_s, T0 - 3.3)
+    x, y = W2(S_MID + 1.0, T0 - 3.3)
     sculpture_white(q, x, y, ground(x, y), 11)
     col.box((x, y), (US.x, US.y), 0.72, 0.72, ground(x, y) - 0.5, ground(x, y) + 2.4)
+    para = KM3.p_parasol("fabric_blue")
+    for i, (s, t) in enumerate(((-9.0, 7.8), (-4.2, 5.6), (1.0, 5.4), (6.0, 4.9), (11.0, 4.6))):
+        x, y = W2(s, t)
+        place(q, para, x, y, ground(x, y), 0.3 * i, 1.15)
+        cafe_table(q, x + 0.3, y + 0.2, ground(x, y), i)
+    x, y = W2(96.6, 4.2)
+    beacon(q, col, x, y, ground(x, y))
+    quay_cafe(q, col, 101.5, 117.5, 4.6, 10.2, ground(*W2(109, 7)))
     for k, (s, t, yaw, pose, carry) in enumerate(((S_MID - 3.0, T0 - 2.2, 2.4, "stand", "bag"), (S_MID - 2.3, T0 - 2.6, -0.9, "stand", None),
                                                   (S_MID + 6.5, T0 - 4.0, 0.3, "walk", "portfolio"), (S_MID - 18, T0 - 3.0, 2.0, "walk", "bag"),
                                                   (S_MID + 22, T0 - 2.6, -2.2, "stand", None), (S_MID + 23.0, T0 - 2.0, 0.9, "stand", "bag"))):
         x, y = W2(s, t)
-        yaw_w = math.atan2(US.y, US.x) + yaw
-        person(q, x, y, ground(x, y), yaw_w, 100 + k, pose, carry)
-    # ---------------- garden + street front
-    road = road_line()
-    fence = offset_line(road, 11.0)
-    ne_pt, ne_i = ray_hit_line(W2(S0 + 0.3, T1 + 0.5), NI, fence)
+        person(q, x, y, ground(x, y), math.atan2(US.y, US.x) + yaw, 100 + k, pose, carry)
+    # ---------------- street front: fence, splayed name walls, gate
+    fence = offset_line(road_line(), 11.0)
+    ne_pt, ne_i = ray_hit_line(W2(ANNEX.s0 - 0.6, 29.0), NI, fence)
     sw_pt, sw_i = ray_hit_line(W2(S1 - 0.3, T1 + 0.5), NI, fence)
-    gate_c, gate_i = ray_hit_line(W2(S_MID, T1 + 4.0), NI, fence)
-    gate_c = Vector(gate_c)
-    line = sub_line(fence, ne_pt, ne_i, sw_pt, sw_i)
-    # split at the gate and the name wall (name wall NE of the gate)
-    def cut_at(poly, dist_from_start):
-        acc = 0.0
-        for i, (a, b) in enumerate(zip(poly, poly[1:])):
-            ln = math.dist(a, b)
-            if acc + ln >= dist_from_start:
-                p = tuple(Vector(a).lerp(Vector(b), (dist_from_start - acc) / ln))
-                return poly[:i + 1] + [p], [p] + poly[i + 1:]
-            acc += ln
-        return poly, [poly[-1]]
-    s_gate = 0.0
-    acc = 0.0
-    best = (1e9, 0)
-    for a, b in zip(line, line[1:]):
-        ln = math.dist(a, b)
-        for k in range(21):
-            p = Vector(a).lerp(Vector(b), k / 20)
-            dd = (p - gate_c).length
-            if dd < best[0]:
-                best = (dd, acc + ln * k / 20)
-        acc += ln
-    s_gate = best[1]
-    GATE_W, WALL_L = 7.0, 13.5
-    part_a, rest = cut_at(line, s_gate - GATE_W / 2 - WALL_L)
-    wall_part, rest2 = cut_at(rest, WALL_L)
-    gate_part, part_b = cut_at(rest2, GATE_W)
+    gate_c, _ = ray_hit_line(W2(S_MID, T1 + 4.0), NI, fence)
+    line = Path2(sub_line(fence, ne_pt, ne_i, sw_pt, sw_i))
+    dg = line.nearest(gate_c)
+    gc, gu = line.at(dg), line.tangent(dg)
+    rn = Vector((-gu.y, gu.x))
+    if rn.dot(NI) < 0:
+        rn = -rn
+    HALF, RUN, SET = 4.3, 13.2, 6.0
+    in_a, in_b = gc - gu * HALF - rn * SET, gc + gu * HALF - rn * SET
+    out_a, out_b = line.at(dg - HALF - RUN), line.at(dg + HALF + RUN)
     fg = G(ao=True)
+    part_a, part_b = line.cut(0.0, dg - HALF - RUN), line.cut(dg + HALF + RUN, line.L)
     inward = Vector((-NI.x, -NI.y))
-    fence_run(fg, col, resample(part_a, 2.9), inward)
-    fence_run(fg, col, resample(part_b, 2.9), inward)
-    # side fences (straight, from the building corners to the street fence)
-    for corner, hit in ((W2(S0 + 0.3, T1 + 0.5), ne_pt), (W2(S1 - 0.3, T1 + 0.5), sw_pt)):
-        fence_run(fg, col, resample([corner, hit], 2.9), US)
-    # ---- marble name wall (refs/msgsu/07_gate_marble_lettering.jpg)
-    wa, wb = Vector(wall_part[0]), Vector(wall_part[-1])
-    wu = (wb - wa).normalized()
-    wc = (wa + wb) / 2
-    zw = min(ground(*wa), ground(*wb), ground(*wc))
-    road_n = Vector((wu.y, -wu.x))
-    if road_n.dot(Vector((NI.x, NI.y))) < 0:
-        road_n = -road_n                       # outward = toward the road (inland)
-    WH = 3.0
-    obox(fg, wc, wu, WALL_L / 2, 0.35, zw - 0.4, zw + 0.25, "concrete", 0.9)
-    obox(fg, wc, wu, WALL_L / 2 - 0.05, 0.3, zw + 0.25, zw + WH, "white", 1.0)
-    obox(fg, wc, wu, WALL_L / 2 + 0.05, 0.36, zw + WH, zw + WH + 0.12, "stone_light", 1.08)
-    col.box(tuple(wc), tuple(wu), WALL_L / 2, 0.36, zw - 0.5, zw + WH)
-    of = 0.305
-    O = lambda a, z, o=of: (wc.x + wu.x * a + road_n.x * o, wc.y + wu.y * a + road_n.y * o, zw + z)
-    right = Vector((-road_n.y, road_n.x, 0))
-    if Vector((right.x, right.y, 0)).cross(Vector((0, 0, 1))).dot(Vector((road_n.x, road_n.y, 0))) < 0:
-        right = -right
-    lm_lib.text_faces(fg, "MİMAR SİNAN", O(0, 2.32), right, (0, 0, 1), 0.62, "metal", depth=0.0,
-                      size_w=WALL_L - 1.6, font=SERIF, shade=0.9)
-    lm_lib.text_faces(fg, "GÜZEL SANATLAR ÜNİVERSİTESİ", O(0, 1.5), right, (0, 0, 1), 0.52, "metal", depth=0.0,
-                      size_w=WALL_L - 1.0, font=SERIF, shade=0.9)
-    lp = Vector(O(0, 0.0))
-    lw, lh2 = 1.1, 1.1 / 1.53
-    rr = Vector(right)
-    atlas_quad(fg, [tuple(lp - rr * lw / 2 + Vector((0, 0, 0.35))), tuple(lp + rr * lw / 2 + Vector((0, 0, 0.35))),
-                    tuple(lp + rr * lw / 2 + Vector((0, 0, 0.35 + lh2))), tuple(lp - rr * lw / 2 + Vector((0, 0, 0.35 + lh2)))], "logo")
-    # ---- gate: marble piers, closed sliding iron gate, lanterns
-    ga, gb = Vector(gate_part[0]), Vector(gate_part[-1])
-    gu = (gb - ga).normalized()
-    zg = min(ground(*ga), ground(*gb))
-    for p in (ga, gb):
-        obox(fg, p, gu, 0.5, 0.5, zg - 0.4, zg + 3.3, "white", 0.98)
-        obox(fg, p, gu, 0.6, 0.6, zg + 3.3, zg + 3.45, "stone_light", 1.06)
-        col.box(tuple(p), tuple(gu), 0.5, 0.5, zg - 0.5, zg + 3.3)
-        KM.lantern(fg, (p.x, p.y, zg + 3.95), 1.2)
-        fg.cyl(p.x, p.y, zg + 3.45, zg + 3.5, 0.06, 6, "metal")
-    p0, p1 = ga + gu * 0.5, gb - gu * 0.5
-    mid = (p0 + p1) / 2
-    for qa, qb in ((p0, mid), (mid, p1)):
-        atlas_quad(fg, [(qa.x, qa.y, zg + 0.08), (qb.x, qb.y, zg + 0.08), (qb.x, qb.y, zg + 2.15), (qa.x, qa.y, zg + 2.15)],
+    fence_run(fg, col, resample(part_a, 3.3), inward)
+    fence_run(fg, col, resample(part_b, 3.3), inward)
+    for corner, hit in ((W2(ANNEX.s0 - 0.6, ANNEX.t1 + 1.6), ne_pt), (W2(S1 - 0.3, T1 + 2.9), sw_pt)):
+        fence_run(fg, col, resample([corner, hit], 3.3), US)
+    for a, b, sd in ((in_a, out_a, 31), (in_b, out_b, 32)):
+        w = (b - a).normalized()
+        nrm = Vector((-w.y, w.x))
+        # the school's history is carved on the wall that meets the fence on the viewer's right (ref 07)
+        gate_wall(fg, col, tuple(a - w * -0.55), tuple(b), nrm if nrm.dot(rn) > 0 else -nrm, sd, (b - gc).dot(Vector((-rn.y, rn.x))) > 0)
+    zg = min(ground(*in_a), ground(*in_b))
+    for p in (in_a, in_b):
+        obox(fg, p, gu, 0.62, 0.62, zg - 0.4, zg + 4.4, "m_marble", 0.97)
+        obox(fg, p, gu, 0.76, 0.76, zg + 4.4, zg + 4.6, "m_grid", 1.0, bottom=True)
+        obox(fg, p, gu, 0.70, 0.70, zg - 0.1, zg + 0.45, "m_grid", 0.95)
+        col.box(tuple(p), tuple(gu), 0.62, 0.62, zg - 0.5, zg + 4.4)
+        KM.lantern(fg, (p.x, p.y, zg + 5.1), 1.5)
+        fg.cyl(p.x, p.y, zg + 4.6, zg + 4.7, 0.07, 6, "metal")
+    p0, p1 = in_a + gu * 0.62, in_b - gu * 0.62
+    for k in range(3):
+        qa, qb = p0.lerp(p1, k / 3), p0.lerp(p1, (k + 1) / 3)
+        atlas_quad(fg, [(qa.x, qa.y, zg + 0.1), (qb.x, qb.y, zg + 0.1), (qb.x, qb.y, zg + 2.3), (qa.x, qa.y, zg + 2.3)],
                    "rail", two_sided=True)
-    fg.beam((p0.x, p0.y, zg + 0.08), (p1.x, p1.y, zg + 0.08), 0.08, 0.08, "metal")
-    col.box(tuple((p0 + p1) / 2), tuple(gu), (p1 - p0).length / 2, 0.12, zg - 0.5, zg + 2.15)
-    # guard booth inside, SW of the gate
-    bc = gb + gu * 2.6 + Vector((NI.x, NI.y)) * -3.2
+    fg.beam((p0.x, p0.y, zg + 0.1), (p1.x, p1.y, zg + 0.1), 0.09, 0.09, "metal")
+    col.box(tuple((p0 + p1) / 2), tuple(gu), (p1 - p0).length / 2, 0.12, zg - 0.5, zg + 2.3)
+    # guard booth behind the gate, flags of the republic and of the university either side
+    bc = in_b + gu * 1.4 - rn * 3.2
     bz = ground(*bc)
-    obox(fg, bc, gu, 1.1, 1.1, bz - 0.2, bz + 2.5, "white")
-    obox(fg, bc, gu, 1.3, 1.3, bz + 2.5, bz + 2.7, "metal_light", 1.0)
-    Fb = Fr((bc.x - gu.x * 1.1 + road_n.x * 1.1, bc.y - gu.y * 1.1 + road_n.y * 1.1, bz), (gu.x, gu.y, 0))
-    if Vector(Fb.n).dot(Vector((road_n.x, road_n.y, 0))) < 0:
-        Fb = Fr((bc.x + gu.x * 1.1 + road_n.x * 1.1, bc.y + gu.y * 1.1 + road_n.y * 1.1, bz), (-gu.x, -gu.y, 0))
-    KM.glass(fg, Fb, 0.25, 1.95, 1.0, 2.1, 0.01, "glassLit")
-    # flag pole inside the gate (state university), and the İETT stop plate at the fence line
-    fp = ga - gu * 3.0 - road_n * 4.5
-    flagpole(fg, fp.x, fp.y, ground(*fp), 11.5, math.atan2(gu.y, gu.x) + 0.25)
-    dp = gb + gu * 9.0 + road_n * 1.9
+    obox(fg, bc, gu, 1.2, 1.2, bz - 0.2, bz + 1.0, "m_marble")
+    obox(fg, bc, gu, 1.12, 1.12, bz + 1.0, bz + 2.2, "glassLit", top=False)
+    for k1 in (-1, 1):
+        for k2 in (-1, 1):
+            obox(fg, bc + gu * 1.12 * k1 + rn * 1.12 * k2, gu, 0.08, 0.08, bz + 1.0, bz + 2.2, "white", top=False)
+    obox(fg, bc, gu, 1.45, 1.45, bz + 2.2, bz + 2.45, "m_grid_l", 1.0, bottom=True)
+    col.box(tuple(bc), tuple(gu), 1.2, 1.2, bz - 0.5, bz + 2.4)
+    for p, key, yaw in ((in_a - gu * 2.6 - rn * 2.4, "flag", 0.25), (in_b + gu * 5.2 - rn * 1.0, "uniflag", 0.25)):
+        flagpole(fg, p.x, p.y, ground(*p), 13.0, math.atan2(gu.y, gu.x) + yaw, key, 3.3)
+        col.box(tuple(p), tuple(gu), 0.3, 0.3, ground(*p) - 0.5, ground(*p) + 2.0)
+    # mast banners along the fence, across the driving direction
+    for i, s in enumerate((-33.0, -17.5, -2.0, 13.0, 27.0, 74.5, 88.0)):
+        p = Vector(ray_hit_line(W2(s, 34.0), NI, fence)[0])
+        d = line.nearest(p)
+        p = p - Vector((-line.tangent(d).y, line.tangent(d).x)) * (0.62 if Vector((-line.tangent(d).y, line.tangent(d).x)).dot(NI) > 0 else -0.62)
+        mast_banner(fg, col, p.x, p.y, line.tangent(d), "banner_n" if i % 2 else "banner_w")
+    # İETT stop plate on a dark red pole with two arms (refs/msgsu/08_street_bus_stop.jpg)
+    dd = dg + HALF + RUN + 4.5
+    dp = line.at(dd) + rn * 1.6
     dz = ground(*dp)
-    # IETT stop plate on a dark red pole with two arms (refs/msgsu/08_street_bus_stop.jpg), plate on the garden side
     fg.cyl(dp.x, dp.y, dz - 0.2, dz + 3.05, 0.055, 6, "oxblood")
-    du = Vector((-road_n.x, -road_n.y, 0))
+    du = Vector((-rn.x, -rn.y, 0))
     pw, ph = 0.95, 0.57
     base = Vector((dp.x, dp.y, dz + 2.3))
     for zz in (0.1, ph - 0.1):
@@ -853,130 +1521,146 @@ def build():
     q0 = base + du * 0.1
     atlas_quad(fg, [tuple(q0), tuple(q0 + du * pw), tuple(q0 + du * pw + Vector((0, 0, ph))), tuple(q0 + Vector((0, 0, ph)))],
                "durak", two_sided=True)
-    # ---- garden: path, lawns with clipped hedges, sculptures, benches, lamps, students
+    # ---------------- garden
     gg = G(ao=True)
-    portico_front = Vector(W2(S_MID, T1 + PROJ["land"]["A"] + dep))
-    pdir = (gate_c - portico_front).normalized()
-    plen = (gate_c - portico_front).length
-    pn = Vector((-pdir.y, pdir.x))
-    nseg = 8
-    for k in range(nseg):
-        a = portico_front + pdir * (plen * k / nseg)
-        b = portico_front + pdir * (plen * (k + 1) / nseg)
-        pts = [a - pn * 2.2, b - pn * 2.2, b + pn * 2.2, a + pn * 2.2]
-        gg.face([(p.x, p.y, ground(p.x, p.y) + 0.03) for p in pts], "stone_light", (0, 0, 1), shade=1.04)
-    # lawns: either side of the path, from the palace to 3 m short of the fence
-    def lawn(sa, sb, shade):
-        sl = sorted((sa, sb))
-        tl0 = T1 + 4.0
-        for k in range(6):
-            s_a = sl[0] + (sl[1] - sl[0]) * k / 6
-            s_b = sl[0] + (sl[1] - sl[0]) * (k + 1) / 6
-            ta = ray_hit_line(W2(s_a, tl0), NI, fence)[0]
-            tb = ray_hit_line(W2(s_b, tl0), NI, fence)[0]
-            t_a = st_of(*ta)[1] - 3.5
-            t_b = st_of(*tb)[1] - 3.5
-            m = 4
-            for j in range(m):
-                q = [(s_a, tl0 + (t_a - tl0) * j / m), (s_b, tl0 + (t_b - tl0) * j / m),
-                     (s_b, tl0 + (t_b - tl0) * (j + 1) / m), (s_a, tl0 + (t_a - tl0) * (j + 1) / m)]
-                gg.face([(*W2(s, t), ground(*W2(s, t)) + 0.06) for s, t in q], "plant", (0, 0, 1),
-                        shade=shade * (0.95 + 0.1 * ((k + j) % 2)))
-            # hedge along the path side and the palace side
-        return sl
-    for sa, sb in ((S0 + 6.0, S_MID - 4.5), (S_MID + 4.5, S1 - 6.0)):
-        lawn(sa, sb, 1.0)
-        for s_edge in (sa, sb):
-            ta = st_of(*ray_hit_line(W2(s_edge, T1 + 4.0), NI, fence)[0])[1] - 3.5
-            a = Vector(W2(s_edge, T1 + 4.5))
-            b = Vector(W2(s_edge, ta))
-            c = (a + b) / 2
-            hz = ground(*c)
-            obox(gg, c, (b - a).normalized(), (b - a).length / 2, 0.35, hz - 0.1, hz + 0.6, "plant_dark", 0.9)
-        a = Vector(W2(sa, T1 + 4.0))
-        b = Vector(W2(sb, T1 + 4.0))
-        c = (a + b) / 2
-        obox(gg, c, (b - a).normalized(), (b - a).length / 2, 0.35, ground(*c) - 0.1, ground(*c) + 0.6, "plant_dark", 0.9)
-    # sculptures on the lawns (fine-arts school): bronze figure and a white abstract stone
-    x, y = W2(S_MID - 13.0, T1 + 9.0)
-    sculpture_bronze(gg, x, y, ground(x, y), math.atan2(-NI.y, -NI.x) * 0 + math.atan2(NI.y, NI.x), 7)
-    x, y = W2(S_MID + 14.0, T1 + 10.0)
-    sculpture_white(gg, x, y, ground(x, y), 23)
-    # benches along the path + students
-    for k, (s, t, yaw) in enumerate(((S_MID - 3.4, T1 + 12, 0.0), (S_MID + 3.4, T1 + 12, math.pi), (S_MID - 3.4, T1 + 18, 0.0))):
+    edge = [tuple(p) for p in part_a] + [tuple(in_a), tuple(in_b)] + [tuple(p) for p in part_b]
+    lim = lambda s: st_of(*ray_hit_line(W2(s, 30.5), NI, edge)[0])[1]
+    cobbles(gg, ANNEX.s0 + 1.0, S1 - 0.8, T1 - 3.0, 33.6)
+    t_gate = max(lim(45.5), lim(54.5)) + 0.6
+    cobbles(gg, 44.6, 55.4, 33.6, t_gate)
+    for s in (44.6, 55.4, 48.2, 51.8):       # white stone lines in the setts (ref 06)
+        a, b = W2(s - 0.12, 34.8), W2(s + 0.12, 34.8)
+        c, d = W2(s + 0.12, t_gate - 0.8), W2(s - 0.12, t_gate - 0.8)
+        gg.face([(*p, ground(*p) + 0.06) for p in (a, b, c, d)], "m_marble", (0, 0, 1))
+    for sa, sb in ((ANNEX.s0 + 1.2, 43.6), (56.4, S1 - 1.4)):
+        strip_lawn(gg, sa, sb, lambda s: 34.3, lambda s: lim(s) - (1.4 if not 31 < s < 69 else 1.9))
+    hedge(gg, (ANNEX.s0 + 1.2, 34.1), (-0.8, 34.1))
+    hedge(gg, (3.4, 34.1), (43.6, 34.1))
+    hedge(gg, (56.4, 34.1), (S1 - 1.4, 34.1))
+    hedge(gg, (43.9, 34.5), (43.9, lim(44.0) - 1.6))
+    hedge(gg, (56.1, 34.5), (56.1, lim(56.0) - 1.6))
+    # sculptures of the fine-arts school (refs 09, 10)
+    for fn, s, t in ((slab_sculpture, 46.6, 37.4), (ring_sculpture, 53.0, 38.6)):
         x, y = W2(s, t)
-        yaw_w = math.atan2(US.y, US.x) + yaw + math.pi / 2
-        bench(gg, x, y, ground(x, y), yaw_w)
-    students = ((S_MID - 0.8, T1 + 8.0, 1.0, "walk", "portfolio"), (S_MID + 0.9, T1 + 13.5, -1.2, "walk", "bag"),
-                (S_MID + 0.4, T1 + 7.2, 2.6, "stand", "bag"), (S_MID - 0.2, T1 + 6.6, -0.7, "stand", None),
-                (S_MID - 3.0, T1 + 12.0, 0.0, "sit", None), (S_MID + 3.0, T1 + 12.0, math.pi, "sit", "bag"),
-                (S_MID - 9.0, T1 + 14.0, 0.6, "sit", None), (S_MID - 8.2, T1 + 14.6, 2.6, "sit", "portfolio"),
-                (S_MID + 10.0, T1 + 6.0, -2.0, "stand", "portfolio"), (S_MID + 10.7, T1 + 6.4, 1.3, "stand", None),
-                (S_MID - 1.5, T1 + 20.0, -1.6, "walk", "bag"))
+        fn(gg, col, x, y, ground(x, y) + 0.03)
+    x, y = W2(21.0, 43.6)
+    fish_sculpture(gg, col, x, y, ground(x, y) + 0.04, math.atan2(US.y, US.x) + 0.25)
+    x, y = W2(29.0, 39.5)
+    sculpture_bronze(gg, x, y, ground(x, y), math.atan2(NI.y, NI.x), 7)
+    x, y = W2(75.0, 42.0)
+    sculpture_white(gg, x, y, ground(x, y), 23)
+    # trees: planes at the ends of the garden and beside the link, cypresses by the entrance and behind the name walls
+    for i, (s, t, sc) in enumerate(((ANNEX.s0 + 5.0, 41.5, 1.0), (86.0, 46.5, 1.05))):
+        x, y = W2(s, t)
+        place(gg, kit_piece("K_tree_plane"), x, y, ground(x, y) + 0.04, 1.3 * i, sc)
+        col.box((x, y), tuple(US), 0.4, 0.4, ground(x, y) - 0.5, ground(x, y) + 3.0)
+    for i, (s, t, h, r) in enumerate(((40.2, 35.6, 8.6, 1.05), (59.8, 35.6, 8.6, 1.05), (34.6, 44.0, 7.6, 1.0), (31.4, 42.6, 6.4, 0.9),
+                                      (66.0, 45.6, 7.8, 1.0), (69.4, 45.0, 6.2, 0.9))):
+        x, y = W2(s, t)
+        cypress(gg, x, y, ground(x, y) + 0.03, h, r, 40 + i)
+        col.box((x, y), tuple(US), 0.5, 0.5, ground(x, y) - 0.5, ground(x, y) + 3.0)
+    for k, (s, t, yaw) in enumerate(((45.6, 41.5, 0.0), (54.4, 41.5, math.pi), (45.6, 44.6, 0.0))):
+        x, y = W2(s, t)
+        bench(gg, x, y, ground(x, y) + 0.03, math.atan2(US.y, US.x) + yaw + math.pi / 2)
+    students = ((49.4, 41.0, 1.0, "walk", "portfolio"), (50.9, 43.5, -1.2, "walk", "bag"), (48.6, 36.0, 2.6, "stand", "bag"),
+                (46.0, 41.5, 0.0, "sit", None), (54.0, 41.5, math.pi, "sit", "bag"),
+                (38.0, 40.0, 0.6, "sit", None), (38.9, 40.6, 2.6, "sit", "portfolio"), (62.0, 32.0, -2.0, "stand", "portfolio"),
+                (-1.0, 32.0, -0.4, "walk", "bag"))
     for k, (s, t, yaw, pose, carry) in enumerate(students):
         x, y = W2(s, t)
         yaw_w = math.atan2(US.y, US.x) + yaw
-        if pose == "sit" and k in (4, 5):
-            yaw_w = math.atan2(US.y, US.x) + (math.pi / 2 if k == 4 else -math.pi / 2)
-        person(gg, x, y, ground(x, y) + (0.0 if pose != "sit" or k > 5 else 0.0), yaw_w, 300 + k, pose, carry)
-    for s, t in ((S_MID - 6.0, T1 + 6.0), (S_MID + 6.0, T1 + 6.0)):
-        x, y = W2(s, t)
-        lamp(gg, x, y, ground(x, y), math.atan2(US.y, US.x))
+        if k in (3, 4):
+            yaw_w = math.atan2(US.y, US.x) + (math.pi / 2 if k == 3 else -math.pi / 2)
+        person(gg, x, y, ground(x, y) + 0.03, yaw_w, 300 + k, pose, carry)
+    # two students on the sidewalk before the name wall
+    for k, (dd_, yaw) in enumerate(((dg - 9.0, 0.3), (dg + 12.0, 3.4))):
+        p = line.at(dd_) + rn * 1.2
+        person(gg, p.x, p.y, ground(*p), math.atan2(gu.y, gu.x) + yaw, 380 + k, "walk", ("bag", "portfolio")[k])
+    # ---------------- Fındıklı Parkı (north-east) and the green toward Tophane: lawns with stone edging, paths between
+    pk = G(ao=True)
+    road_t = lambda s: st_of(*ray_hit_line(W2(s, 20.0), NI, fence)[0])[1]
+
+    def patch_lawn(sa, sb, t_lo, t_hi):
+        strip_lawn(pk, sa, sb, t_lo, t_hi, 0.055, 3.4)
+        n = max(2, int((sb - sa) / 6.0))
+        ring = [(sa + (sb - sa) * i / n, t_lo) for i in range(n + 1)] + [(sa + (sb - sa) * i / n, t_hi) for i in range(n, -1, -1)]
+        ring = [(s, f(s)) for s, f in ring]
+        for p, r in zip(ring, ring[1:] + ring[:1]):
+            a, b = Vector(W2(*p)), Vector(W2(*r))
+            c = (a + b) / 2
+            obox(pk, c, b - a, (b - a).length / 2 + 0.1, 0.13, ground(*c) - 0.1, ground(*c) + 0.12, "m_post", 1.0)
+    for sa, sb in ((-83.0, -62.5), (-58.5, -41.5)):
+        patch_lawn(sa, sb, lambda s: quay_t(s) + 8.5, lambda s: 29.5)
+        patch_lawn(sa, sb, lambda s: 33.5, lambda s: road_t(s) - 1.4)
+    patch_lawn(98.5, 121.0, lambda s: 15.0, lambda s: 31.0)
+    patch_lawn(98.5, 121.0, lambda s: 35.0, lambda s: road_t(s) - 1.6)
     # ---------------- meshes
-    parts = (("lmx_msgsu", g), ("lmx_msgsu_quay", q), ("lmx_msgsu_front", fg), ("lmx_msgsu_garden", gg))
+    parts = (("lmx_msgsu", g), ("lmx_msgsu_quay", q), ("lmx_msgsu_front", fg), ("lmx_msgsu_garden", gg), ("lmx_msgsu_park", pk))
     tris = 0
     for name, gx in parts:
         lm_lib.add_mesh(vis, name, lm_lib.to_mesh(gx, name))
         tris += gx.tris()
         print("mesh", name, gx.tris())
     lm_lib.add_mesh(colc, "COL_landmarks_msgsu", col.mesh("COL_landmarks_msgsu"))
-    print("LM_VIS triangles", lm_lib.stats(vis), "collision pieces verts", len(col.v))
+    # far stand-in: plain bodies well inside the walls, roofs under the near roofs
+    fr = G(glob=True)
+    INS = 0.8
+    for b in (MAIN, ANNEX):
+        ze = z0 + b.eave() - 0.35
+        pts = [(b.s0 + INS, b.t0 + INS), (b.s1 - INS, b.t0 + INS), (b.s1 - INS, b.t1 - INS), (b.s0 + INS, b.t1 - INS)]
+        fr.prism([W(*p, z0) for p in pts], [W(*p, ze) for p in pts], "m_wall", False)
+        tm, run = (b.t0 + b.t1) / 2, (b.t1 - b.t0) / 2 - INS
+        zz = ze + run * math.tan(PITCH_R)
+        r0, r1 = W(b.s0 + INS + run, tm, zz), W(b.s1 - INS - run, tm, zz)
+        c = [W(*p, ze) for p in pts]
+        for f, n in (([c[0], c[1], r1, r0], (-NI.x, -NI.y, 1)), ([c[2], c[3], r0, r1], (NI.x, NI.y, 1)),
+                     ([c[3], c[0], r0], (-US.x, -US.y, 1)), ([c[1], c[2], r1], (US.x, US.y, 1))):
+            fr.face(f, "m_roof", n)
+    a, b = S0 - LINK_W, S0
+    pts = [(a, 9.0), (b, 9.0), (b, 27.8), (a, 27.8)]
+    fr.prism([W(*p, z0) for p in pts], [W(*p, z0 + 11.0) for p in pts], "m_marble", True)
+    lm_lib.add_mesh(far, "lmf_msgsu", lm_lib.to_mesh(fr, "lmf_msgsu"))
+    print("LM_VIS triangles", lm_lib.stats(vis), "LM_FAR", lm_lib.stats(far), "collision pieces verts", len(col.v))
     # ---------------- patch
     foot = [W2(S0 - 1.5, T0 - 1.5), W2(S1 + 1.5, T0 - 1.5), W2(S1 + 1.5, T1 + 5.5), W2(S0 - 1.5, T1 + 5.5)]
-    old_poly = [tuple(p) for p in offset_line(road_line(), 12.0) if -598 < p[0] < -515] + \
-               [tuple(p) for p in reversed(offset_line(road_line(), 29.0)) if -600 < p[0] < -512]
-    strip = [tuple(p) for p in offset_line(line, 0.9)] + [tuple(p) for p in reversed(offset_line(line, -0.9))]
-    on_fence = loose_inside(strip)
-    print("loose placements on the fence line:", on_fence)
-    kinds = sorted({m for _, m, _, _ in on_fence if not m.startswith("K_tree")})
+    road = road_line()
+    old_poly = [tuple(p) for p in offset_line(road, 12.0) if -598 < p[0] < -515] + \
+               [tuple(p) for p in reversed(offset_line(road, 29.0)) if -600 < p[0] < -512]
+    A0 = ANNEX.s0 - 1.6
+    campus = [W2(A0, 11.6), W2(-4.8, 11.6), W2(-4.8, 7.0), W2(S0 - 0.5, 7.0), W2(S0 - 0.5, 5.2), W2(S1 + 1.6, 5.2)] + \
+             [tuple(p + rn * 0.8) for p in reversed([Vector(p) for p in line.cut(0, line.L)])]
+    # the forecourt between the splayed walls and the sidewalk edge is inside the fence line already
+    sq = lambda sa, sb, ta, tb: [list(W2(sa, ta)), list(W2(sb, ta)), list(W2(sb, tb)), list(W2(sa, tb))]
     patch = {
         "replace": ["lm_msgsu"],
         "col_clear": [[list(p) for p in old_poly]],
         "far_clear": [[list(p) for p in old_poly]],
         "bld_clear": [[list(p) for p in foot]],
         "spots": {"msgsu": list(W2(S_MID, (T0 + T1) / 2))},
+        "dress_clear": [
+            {"poly": [list(p) for p in campus], "kinds": ["K_"]},
+            # sidewalk trees (with the pots at their feet) and lamps between the lanes and the name walls / facades
+            {"poly": sq(-3.5, 1.5, 49.0, 52.5), "kinds": ["K_tree", "K_pot"]},
+            {"poly": sq(23.0, 28.0, 50.0, 54.0), "kinds": ["K_tree", "K_pot"]},
+            {"poly": sq(36.0, 40.0, 52.0, 55.0), "kinds": ["K_lamp_street"]},
+            {"poly": sq(49.5, 54.0, 53.0, 56.6), "kinds": ["K_tree", "K_pot"]},
+            {"poly": sq(62.5, 66.0, 56.0, 59.0), "kinds": ["K_lamp_street"]},
+            {"poly": sq(75.5, 80.5, 58.0, 61.8), "kinds": ["K_tree", "K_pot", "K_bucket"]},
+            {"poly": sq(94.5, 109.5, 50.0, 59.0), "kinds": ["K_tree"]},
+            # park trees whose planting beds cut the new lawn edging (tools/map/lm_sweep.py)
+            {"poly": sq(119.3, 122.3, 31.1, 34.1), "kinds": ["K_tree"]},
+            {"poly": sq(116.6, 119.6, 39.5, 42.5), "kinds": ["K_tree"]},
+            {"poly": sq(-53.1, -50.1, 15.0, 18.0), "kinds": ["K_tree"]},
+            {"poly": sq(-62.5, -59.5, 16.5, 19.5), "kinds": ["K_tree"]},
+            # quay: trees against the second palace's sea front, the café's site
+            {"poly": sq(A0, -4.0, 6.5, 12.5), "kinds": ["K_tree"]},
+            # park trees against the name on the second palace's end wall
+            {"poly": sq(-50.0, A0, 9.0, 31.0), "kinds": ["K_tree"]},
+            {"poly": sq(96.0, 119.5, 3.8, 13.0), "kinds": ["K_tree", "K_lamp"]},
+        ],
     }
-    # the sidewalk lamp standing right in front of the marble name wall (it hid the lettering)
-    lx, ly = -561.57, -525.02
-    patch["dress_clear"] = [{"poly": [[lx - 1.0, ly - 1.0], [lx + 1.0, ly - 1.0], [lx + 1.0, ly + 1.0], [lx - 1.0, ly + 1.0]],
-                             "kinds": ["K_lamp_street"]}]
-    if kinds:
-        patch["dress_clear"].append({"poly": [list(p) for p in strip], "kinds": kinds})
     lm_lib.save(GROUP, patch)
     print("SAVED", GROUP, "tris", tris)
-
-
-def loose_inside(poly):
-    lay = json.load(open(os.path.join(ROOT, "public", "map", "besiktas", "city_layout.json"), encoding="utf-8"))
-    out = []
-    for i, ins in enumerate(lay["instances"]):
-        if "b" in ins:
-            continue
-        x, y = ins["p"][0], -ins["p"][2]
-        if not (-650 < x < -480 and -640 < y < -490):
-            continue
-        if point_in_poly((x, y), poly):
-            out.append([i, lay["modules"][ins["m"]], round(x, 2), round(y, 2)])
-    return out
-
-
-def point_in_poly(p, poly):
-    x, y = p
-    inside = False
-    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
-        if (y0 > y) != (y1 > y) and x < x0 + (y - y0) * (x1 - x0) / (y1 - y0):
-            inside = not inside
-    return inside
 
 
 build()
