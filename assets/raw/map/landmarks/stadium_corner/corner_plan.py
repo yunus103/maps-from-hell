@@ -123,7 +123,7 @@ def kerb_a(s):
 
 
 # Parking bay: the game parks a car on the avenue here (lane slot at s 130, r 4.5-6.3), so the strip steps back behind it.
-BAY = (127.0, 133.2)
+BAY = (126.2, 134.2)
 BAY_R, BAY_B = 6.42, 7.0
 
 
@@ -138,7 +138,7 @@ def wall_a(s):
 
 def kerb_b(s):
     """Edge towards the return leg (r): 5 m off its centreline, at least 1.75 m of strip."""
-    bay = smooth(124.5, 127.0, s) * (1 - smooth(133.2, 135.7, s))
+    bay = smooth(BAY[0] - 2.5, BAY[0], s) * (1 - smooth(BAY[1], BAY[1] + 2.5, s))
     return max(e18_r(s, -5.0), kerb_a(s) + 1.75, BAY_B * bay)
 
 
@@ -196,11 +196,20 @@ def island_outline():
     return av, nose, tip, back
 
 
+def z18(p):
+    """Bayıldım's height at p, blended over the whole bend: beside the island's tip the nearest station jumps from the
+    climbing to the returning leg."""
+    if not (p[0] < -362 and p[1] > -8):
+        return E18.project(p)[2]
+    w = [(1.0 / (0.05 + math.dist(p, E18.pos(s)[:2])) ** 6, E18.pos(s)[2]) for s in range(4, 49)]
+    return sum(a * z for a, z in w) / sum(a for a, _ in w)
+
+
 def island_z(p):
     """Height of the island's pavement: kerb height over the return leg along the strip, blended to the avenue's kerb
     where both edges are kerbs."""
     s, r = SR(p)
-    zb = E18.project(p)[2] + CURB
+    zb = z18(p) + CURB
     if s < S_WALL:
         return zb
     za = z17(min(s, E17.L)) + CURB
@@ -240,6 +249,26 @@ def _round(pts):
     for p, q in zip(pts, pts[1:]):
         out += [(lerp(p[0], q[0], t), lerp(p[1], q[1], t)) for t in (0.25, 0.75)]
     return out + [pts[-1]]
+
+
+# ---------------------------------------------------------------- the corner where the two streets part (south tip)
+# Building lines of both streets, taken from the neighbours that stay (553 on Kadırgalar, 550 on Bayıldım); T0 is where
+# they meet, d runs from T0 back between the houses, f across from Bayıldım to Kadırgalar.
+AV0, LG0 = (-337.0, -58.84), (-335.14, -52.9)
+_av, _lg = (-0.5775, 0.8164), (-0.9551, 0.2962)
+T0 = _isect(AV0, _av, LG0, _lg)
+_m = math.hypot(_av[0] + _lg[0], _av[1] + _lg[1])
+TE = ((_av[0] + _lg[0]) / _m, (_av[1] + _lg[1]) / _m)
+TF = (-TE[1], TE[0])
+
+
+def TIP(d, f):
+    return (T0[0] - TE[0] * d + TF[0] * f, T0[1] - TE[1] * d + TF[1] * f)
+
+
+def tip_df(p):
+    v = (p[0] - T0[0], p[1] - T0[1])
+    return -(v[0] * TE[0] + v[1] * TE[1]), v[0] * TF[0] + v[1] * TF[1]
 
 
 def planter_outlines():

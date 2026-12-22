@@ -68,12 +68,11 @@ def bend(w, h):
     g = (w / 2, (a[1] + b[1] + c[1]) / 3)
     k = 0.70
     d.polygon([(g[0] + (p[0] - g[0]) * k, g[1] + (p[1] - g[1]) * k) for p in (a, b, c)], fill=WHITE)
-    # hairpin arrow to the left
-    x, y, wd = w / 2, h, 11 * K
-    d.line([(x + 15 * K, y - 28 * K), (x + 15 * K, y - 66 * K)], fill=BLACK, width=wd)
-    d.arc((x - 15 * K - wd / 2, y - 84 * K, x + 15 * K + wd / 2, y - 84 * K + 30 * K + wd), 180, 360, fill=BLACK, width=wd)
-    d.line([(x - 15 * K, y - 66 * K), (x - 15 * K, y - 48 * K)], fill=BLACK, width=wd)
-    d.polygon([(x - 28 * K, y - 50 * K), (x - 2 * K, y - 50 * K), (x - 15 * K, y - 30 * K)], fill=BLACK)
+    # "dangerous bend to the left": a shaft that breaks to the left, arrow head at the end
+    x, y, wd = w / 2, h, 12 * K
+    p = [(x + 15 * K, y - 26 * K), (x + 15 * K, y - 56 * K), (x - 6 * K, y - 76 * K)]
+    d.line(p, fill=BLACK, width=wd, joint="curve")
+    d.polygon([(x - 20 * K, y - 90 * K), (x + 7 * K, y - 84 * K), (x - 14 * K, y - 62 * K)], fill=BLACK)
     return im
 
 
