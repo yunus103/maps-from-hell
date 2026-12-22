@@ -82,7 +82,8 @@ const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyone
   'K_bus_shelter', 'K_planter', 'K_pot_a', 'K_pot_b', 'K_pot_box', 'K_bucket_flowers', 'K_trash', 'K_simit_cart', 'K_tup_cart',
   'K_crate_stack', 'K_crate_stand', 'K_scooter', 'K_elecbox', 'K_freezer', 'K_tyre_stack', 'K_pallet_stack', 'K_chairs_plastic',
   'K_tea_table', 'K_tea_counter', 'K_engine_block', 'K_jerrycans', 'K_pot_fig', 'K_pot_lemon', 'K_pot_snake', 'K_playground',
-  'K_quay_rail'];
+  'K_quay_rail', 'K_festoon_pole', 'touch_core', 'touch_bed_red', 'touch_bed_mix', 'touch_hedge', 'touch_chess', 'touch_piece', 'touch_sedir', 'touch_gunes',
+  'touch_tabela', 'touch_boyaci', 'touch_stall', 'touch_bufe', 'touch_gazete', 'touch_cay', 'touch_balik', 'touch_cicek', 'touch_piyango'];
 const POST_HEIGHT = 3;
 
 const enum Cat {
@@ -100,7 +101,8 @@ const CATEGORY: [string, Cat][] = [
   ...['K_cat', 'K_crate', 'K_simit', 'K_tea', 'K_stool', 'K_trash', 'K_bucket', 'K_bollard',
     'K_elecbox', 'K_dish', 'K_antenna', 'K_drainpipe', 'K_pot', 'K_freezer', 'K_rail', 'K_quay_rail', 'K_bench', 'K_fisherman',
     'K_tyre', 'K_pallet', 'K_oil', 'K_jerrycans', 'K_engine', 'K_sacks', 'K_bait', 'K_scooter', 'K_chairs', 'K_tup', 'K_planter',
-    'K_bus_stop'].map((p): [string, Cat] => [p, Cat.Prop]),
+    'K_bus_stop', 'touch_core', 'touch_hedge', 'touch_grate', 'touch_chess', 'touch_piece', 'touch_nargile', 'touch_sedir', 'touch_gunes',
+    'touch_tabela', 'touch_boyaci', 'touch_pigeons'].map((p): [string, Cat] => [p, Cat.Prop]),
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
@@ -163,6 +165,7 @@ function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial): Mats {
     mats.plaster = plaster;
   }
   if (FADE) for (const [cls, m] of Object.entries(mats)) fadeShader(m, cls);
+  if (FADE) for (const m of [mats.kit, mats.plaster]) if (m) thinParts(m);
   return mats;
 }
 
@@ -182,7 +185,7 @@ function fadeShader(m: THREE.Material, cls: string) {
         '#include <color_vertex>',
         THREE.ShaderChunk.color_vertex.replace(
           'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
-          'vec4 cityBatch = getBatchingColor( getIndirectIndex( gl_DrawID ) );\n\tvColor.rgb *= cityBatch.rgb;\n\tvCityFade = cityBatch.a;',
+          'vec4 cityBatch = getBatchingColor( getIndirectIndex( gl_DrawID ) );\n\tvColor.rgb *= cityBatch.rgb;\n\tvCityFade = cityBatch.a;\n\tvColor.a = 1.0;',
         ),
       );
     shader.fragmentShader = shader.fragmentShader
@@ -198,6 +201,32 @@ function fadeShader(m: THREE.Material, cls: string) {
   };
   const key = m.customProgramCacheKey.bind(m);
   m.customProgramCacheKey = () => `${key()}|city-fade-${cls}`;
+}
+
+// Grille bars, glazing bars, railings and pipes on buildings carry their width in the vertex alpha
+// (tools/map/touch_thin.py; 1 = ordinary surface). Two MSAA samples can't hold a part about a pixel wide: it breaks into
+// dashes that sparkle with every camera move. So it dissolves between THIN_KEEP and THIN_DROP pixels (measured against
+// widening it to a pixel instead: that sparkles as much as before). Poles and wires are not marked.
+const THIN_FULL = 0.5; // m at alpha 1, as FULL in touch_thin.py
+const THIN_KEEP = 1.2; // px
+const THIN_DROP = 0.6;
+const thinPx = { value: 1 }; // drawing buffer height / 2, set per frame
+
+function thinParts(m: THREE.Material) {
+  const prev = m.onBeforeCompile.bind(m);
+  m.onBeforeCompile = (shader, renderer) => {
+    prev(shader, renderer);
+    shader.uniforms.thinPx = thinPx;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nuniform float thinPx;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (color.a < 0.999) {
+          float thinWide = color.a * ${THIN_FULL.toFixed(2)} * projectionMatrix[1][1] * thinPx / max(-mvPosition.z, 1e-3);
+          vCityFade *= clamp((thinWide - ${THIN_DROP.toFixed(2)}) / ${(THIN_KEEP - THIN_DROP).toFixed(2)}, 0.0, 1.0);
+        }`);
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => `${key()}|thin`;
 }
 
 type Cutout = (u: number, v: number) => boolean;
@@ -1114,7 +1143,10 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       if (material?.name !== 'M_Luleci' || mats.plaster) return;
       material.vertexColors = true;
       if (material.map) material.map.anisotropy = QUALITY.anisotropy;
-      if (FADE) fadeShader(material, 'plaster');
+      if (FADE) {
+        fadeShader(material, 'plaster');
+        thinParts(material);
+      }
       mats.plaster = material;
     });
   }
@@ -1287,6 +1319,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const cam = { x: 0, z: 0, vx: 0, vz: 0, t: 0 };
     let frame: CSSNumberish | null = null;
     scene.onBeforeRender = (renderer, _s, camera) => {
+      thinPx.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / 2;
       const now = document.timeline.currentTime;
       const t = performance.now();
       if (now !== frame || t - cam.t > 8) {
@@ -1323,6 +1356,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     drain(render.bespoke(all, city.scene));
     render.show(all);
     scene.onBeforeRender = (renderer, _s, camera) => {
+      thinPx.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / 2;
       render.cull(camera);
       render.flush(renderer);
     };
