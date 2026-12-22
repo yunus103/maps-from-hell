@@ -634,6 +634,11 @@ if (game) {
       const spawn = { x: -978, z: 676, heading: Math.atan2(8.172, -5.435) };
       await cityStream.placeAt(spawn.x, spawn.z);
       game.shift.startFree(spawn);
+    } else if (MAP_ID === 'besiktas' && params.has('pilot')) {
+      // The top of the pilot street (pilotStreet.ts); ?pilot=before starts at the same place in today's street.
+      const spawn = { x: -1157.7, z: 627.6, heading: Math.atan2(-8, 5.7) };
+      await cityStream.placeAt(spawn.x, spawn.z);
+      game.shift.startFree(spawn);
     } else if (params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue'))) await playIntro(needsFtue());
     else if (needsFtue()) game.shift.startFtue();
     else game.shift.toTitle();
