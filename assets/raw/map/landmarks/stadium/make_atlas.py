@@ -6,7 +6,8 @@
 #                  stripes, the two seat-lettering panels of the stands, seat textures.
 # atlas/slot2.png  the pitch (mown stripes + markings) and the Kartal Yuvası shop window display.
 # atlas/slot3.png  black bar fence panel, granite paving tile, ashlar tile (tower), the real "Tüpraş" and "Stadyumu"
-#                  letterforms cut from the official stadium logo (one-line sign), roof wordmark, ticket windows.
+#                  letterforms cut from the official stadium logo (one-line sign), roof wordmark, ticket windows,
+#                  four supporter scarves (held up by the fans, hung on the sellers' racks).
 # Rects used by build_stadium.py are in RECTS below (x, y, w, h from the slot's top-left).
 import os
 
@@ -36,6 +37,10 @@ RECTS = {
     "ticket": (348, 132, 160, 112),
     "stadyumu": (4, 248, 504, 112),
     "roof_tupras": (4, 364, 504, 64),
+    "scarf_0": (4, 434, 250, 36),
+    "scarf_1": (258, 434, 250, 36),
+    "scarf_2": (4, 474, 250, 34),
+    "scarf_3": (258, 474, 250, 34),
 }
 
 RED = (227, 10, 23)
@@ -266,6 +271,33 @@ def tile_blocks(im, rect, rows, base, joint, spread, rnd, speckle=0):
             px[x, y] = (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b * k)), a)
 
 
+def wrap_gutter(im, rect, left=4, right=4, top=4, bottom=4):
+    """Continues a repeating tile into the gap around its rect: without it the far mips pull the transparent gap in and
+    a dotted light line shows at every tile joint."""
+    x0, y0, w, h = rect
+    px = im.load()
+    for y in range(-top, h + bottom):
+        for x in range(-left, w + right):
+            if not (0 <= x < w and 0 <= y < h):
+                px[x0 + x, y0 + y] = px[x0 + x % w, y0 + y % h]
+
+
+def scarf(im, rect, text, ground, ink, ends):
+    """Knitted supporter scarf: striped ends, fringe, club word in the middle."""
+    x, y, w, h = rect
+    d = ImageDraw.Draw(im)
+    d.rectangle([x, y, x + w - 1, y + h - 1], fill=ground + (255,))
+    for side in (0, 1):
+        for k, c in enumerate(ends):
+            a = x + 6 + k * 7 if side == 0 else x + w - 6 - (k + 1) * 7
+            d.rectangle([a, y, a + 6, y + h - 1], fill=c + (255,))
+        a = x if side == 0 else x + w - 6
+        for yy in range(y, y + h, 4):
+            d.rectangle([a, yy, a + 5, yy + 1], fill=ink + (255,))
+    m = 8 + 7 * len(ends)
+    text_box(d, (x + m, y, w - 2 * m, h), text, FONTS + "ariblk.ttf", ink + (255,), pad=5)
+
+
 def slot3():
     import random
     im = Image.new("RGBA", (S, S), (255, 255, 255, 0))
@@ -287,6 +319,8 @@ def slot3():
     rnd = random.Random(1903)
     tile_blocks(im, RECTS["paving"], 4, (206, 200, 189), (160, 154, 146), (0.18, 0.34), rnd, speckle=900)
     tile_blocks(im, RECTS["ashlar"], 4, (217, 194, 168), (168, 148, 126), (0.30, 0.55), rnd, speckle=2200)
+    wrap_gutter(im, RECTS["paving"], left=2, right=2)
+    wrap_gutter(im, RECTS["ashlar"], left=2)
     meta = {}
     for key, rows in (("tupras", (802, 1265)), ("stadyumu", (1305, 1580))):
         word, (top, base, bot) = logo_word(rows)
@@ -298,17 +332,22 @@ def slot3():
         # cap top / baseline / bottom of the letters and their width, in slot pixels
         meta[key] = [ox, oy + top * k, oy + base * k, oy + bot * k, ox + c.width]
     text_box(d, RECTS["roof_tupras"], "TÜPRAŞ STADYUMU", FONTS + "FRAHV.TTF", (58, 58, 62, 255), pad=6)
-    # ticket hall front: dark panel, three lit windows with a counter and a speaking grille
+    # ticket hall front: dark panel, three windows with an attendant and a counter, kept dim: the white and red
+    # Beşiktaş JK letters stand in front of it for a northbound driver and must win
     x, y, w, h = RECTS["ticket"]
-    d.rectangle([x, y, x + w - 1, y + h - 1], fill=(44, 45, 50, 255))
+    d.rectangle([x, y, x + w - 1, y + h - 1], fill=(38, 39, 44, 255))
     for k in range(3):
         wx0 = x + 8 + k * (w - 16) / 3
         wx1 = wx0 + (w - 16) / 3 - 8
-        d.rectangle([wx0, y + 22, wx1, y + 80], fill=(246, 224, 176, 255))
-        d.rectangle([wx0 + 6, y + 40, wx1 - 6, y + 80], fill=(70, 74, 84, 255))       # attendant
-        d.ellipse([(wx0 + wx1) / 2 - 7, y + 28, (wx0 + wx1) / 2 + 7, y + 42], fill=(150, 104, 80, 255))
-        d.rectangle([wx0 - 2, y + 80, wx1 + 2, y + 88], fill=(196, 198, 200, 255))  # counter
-        d.rectangle([wx0, y + 8, wx1, y + 18], fill=(227, 10, 23, 255))
+        d.rectangle([wx0, y + 22, wx1, y + 80], fill=(112, 122, 128, 255))
+        d.rectangle([wx0 + 6, y + 46, wx1 - 6, y + 80], fill=(52, 55, 64, 255))      # attendant
+        d.ellipse([(wx0 + wx1) / 2 - 7, y + 32, (wx0 + wx1) / 2 + 7, y + 48], fill=(134, 98, 78, 255))
+        d.rectangle([wx0 - 2, y + 80, wx1 + 2, y + 87], fill=(150, 152, 154, 255))  # counter
+        text_box(d, (int(wx0), y + 4, int(wx1 - wx0), 16), f"GİŞE {k + 1}", FONTS + "arialbd.ttf", (214, 214, 208, 255), pad=1)
+    scarf(im, RECTS["scarf_0"], "BEŞİKTAŞ", BLACK, WHITE, (WHITE, BLACK, WHITE, BLACK))
+    scarf(im, RECTS["scarf_1"], "KARA KARTAL", WHITE, BLACK, (BLACK, WHITE, BLACK, WHITE))
+    scarf(im, RECTS["scarf_2"], "SİYAH BEYAZ", BLACK, WHITE, (RED, WHITE, RED, BLACK))
+    scarf(im, RECTS["scarf_3"], "1903 BJK 1903", WHITE, BLACK, (BLACK, RED, BLACK, WHITE))
     RECTS["_meta"] = meta
     return im
 

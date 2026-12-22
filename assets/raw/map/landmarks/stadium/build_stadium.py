@@ -350,7 +350,8 @@ def build_body(g):
         quad_n(g, [A(BACK, s1 + 0.5), B(BACK, s1 + 0.5), B(BACK, s2), A(BACK, s2)], "metal", nm, 0.75)
         quad_n(g, [A(BACK, s2), B(BACK, s2), B(BACK, s2 + 0.5), A(BACK, s2 + 0.5)], "concrete", nm, 0.75)
         quad_n(g, [A(BACK, s2 + 0.5), B(BACK, s2 + 0.5), B(BACK, Z_ENT0), A(BACK, Z_ENT0)], "metal", nm, 0.62)
-        quad_n(g, [A(0.0, ZPOD), B(0.0, ZPOD), B(BACK, ZPOD), A(BACK, ZPOD)], "stone_light", (0, 0, 1), 0.78)
+        zr0 = ZPOD - 0.02                                  # under the terrace strips that reach into the recess
+        quad_n(g, [A(0.0, zr0), B(0.0, zr0), B(BACK, zr0), A(BACK, zr0)], "stone_light", (0, 0, 1), 0.78)
         quad_n(g, [A(0.1, Z_ENT0), B(0.1, Z_ENT0), B(BACK, Z_ENT0), A(BACK, Z_ENT0)], "stone_light", (0, 0, -1), 0.7)
         # entablature: plain band, then a projecting cornice; its top is the gallery floor
         zr = (Z_ENT0, Z_ENT1)
@@ -391,7 +392,7 @@ def amp(f):
     return 0.85 * math.sin(math.pi * f) + 0.25 * f
 
 
-FLAT_COLS = set()
+PILLOW = {}      # roof column -> pillow height factor: the painted parts lie calm, so letters keep straight edges
 
 
 def roof_top(m, f):
@@ -400,8 +401,7 @@ def roof_top(m, f):
     ox, oy = F.pt(fr, 0.3)
     ix, iy = RI.pt(fr)
     z = ZPOD + 20.65 + (Z_IN_TOP - 20.65) * f
-    if m % NCOL not in FLAT_COLS:
-        z += amp(f) * bump(m)
+    z += amp(f) * bump(m) * PILLOW.get(m % NCOL, 1.0)
     return W3(ox + (ix - ox) * f, oy + (iy - oy) * f, z)
 
 
@@ -427,7 +427,7 @@ def build_roof(g):
                     on_m = min((q - Vector(a)).length, (q - Vector(d)).length) < 1e-3
                     if (m if on_m else m1) % 4 == 0:
                         cc = g.col[vi]
-                        g.col[vi] = (cc[0] * 0.9, cc[1] * 0.9, cc[2] * 0.92, cc[3])
+                        g.col[vi] = (cc[0] * 0.74, cc[1] * 0.75, cc[2] * 0.79, cc[3])   # welded seam between bays
         fr0, fr1 = col_frac(m), col_frac(m1)
         # inner fascia (scalloped top) and the underside back to the gutter
         it0, it1 = roof_top(m, 1.0), roof_top(m1, 1.0)
@@ -467,7 +467,7 @@ def roof_decal(g, m0, m1, fa, fb, slot, rect, outward_top=True, shade=1.0):
     for m in range(m0, m1):
         for fi in range(len(rows) - 1):
             f0, f1 = rows[fi], rows[fi + 1]
-            P = lambda mm, ff: tuple(Vector(roof_top(mm, ff)) + Vector((0, 0, 0.07)))
+            P = lambda mm, ff: tuple(Vector(roof_top(mm, ff)) + Vector((0, 0, 0.1)))
             xi = lambda mm: X + Wr * (m1 - mm) / (m1 - m0)
             yi = lambda ff: Y + Hr * (ff - fa) / (fb - fa)
             pts = [P(m + 1, f1), P(m, f1), P(m, f0), P(m + 1, f0)]
@@ -710,8 +710,7 @@ def build_entrance(g, col):
     for (a, b, nrm, sh) in (((tx1, ty0), (tx1, ty1), (1, 0), 1.0), ((tx1, ty1), (tx0, ty1), (0, 1), 0.92),
                             ((tx0, ty0), (tx1, ty0), (0, -1), 0.9)):
         ashlar_wall(g, a, b, gt, zt, nrm, sh)
-    quad_n(g, [W3(tx0, ty0, zt), W3(tx1, ty0, zt), W3(tx1, ty1, zt), W3(tx0, ty1, zt)], "stone", (0, 0, 1), 0.9)
-    # thin cornice and the coping
+    # thin cornice; its coping is the tower's only top face
     for (a, b, nrm) in (((tx1 + 0.25, ty0 - 0.25), (tx1 + 0.25, ty1 + 0.25), (1, 0)), ((tx1 + 0.25, ty1 + 0.25), (tx0, ty1 + 0.25), (0, 1)),
                         ((tx0, ty0 - 0.25), (tx1 + 0.25, ty0 - 0.25), (0, -1))):
         quad_n(g, [W3(*a, zt - 0.6), W3(*b, zt - 0.6), W3(*b, zt), W3(*a, zt)], "stone", Wd(*nrm), 1.08)
@@ -726,7 +725,8 @@ def build_entrance(g, col):
                    P(-s / 2 - 0.08, -s / 2, 0.04)], "stone", Wd(nx, ny), 1.05)
     for k in range(5):
         z = ZPOD + 1.8 + 2.45 * k
-        window((tx0 + (tx1 - tx0) * 0.55, ty1, z), (0, 1))
+        if k < 3:                                     # the crest takes the top of this face
+            window((tx0 + (tx1 - tx0) * 0.55, ty1, z), (0, 1))
         window((tx0 + (tx1 - tx0) * 0.55, ty0, z), (0, -1))
         window((tx1, ty0 + 1.05, z), (1, 0))
     yc = (ty0 + ty1) / 2
@@ -735,6 +735,8 @@ def build_entrance(g, col):
     quad_n(g, [W3(tx1 + 0.03, yc - 0.95, gd + 2.4), W3(tx1 + 0.03, yc + 0.95, gd + 2.4), W3(tx1 + 0.03, yc + 0.95, gd + 2.55), W3(tx1 + 0.03, yc - 0.95, gd + 2.55)], "black", Wd(1, 0), 1.0)
     # the big crest on the tower front, facing the clock tower square
     crest(g, W3(tx1 + 0.05, yc + 0.6, ZPOD + 10.3), Wd(0, 1), (0, 0, 1), 5.2, Wd(1, 0))
+    # and on the face a southbound driver sees
+    crest(g, W3((tx0 + tx1) / 2 + 0.3, ty1 + 0.05, ZPOD + 10.7), Wd(-1, 0), (0, 0, 1), 5.0, Wd(0, 1))
     col.prism([W(tx0 - 0.5, ty0 - 0.3), W(tx1 + 0.3, ty0 - 0.3), W(tx1 + 0.3, ty1 + 0.3), W(tx0 - 0.5, ty1 + 0.3)], gt - 0.5, zt)
     # club store "KARTAL YUVASI" under the terrace (left of the stair seen from the square)
     a, b = store
@@ -778,7 +780,11 @@ def build_entrance(g, col):
     quad_n(g, [W3(lt - 0.4, a, ga + 2.75), W3(lt - 0.4, b, ga + 2.75), W3(lt, b, ga + 2.75), W3(lt, a, ga + 2.75)], "stone", (0, 0, -1), 0.6)
     for yy, sg in ((a, 1), (b, -1)):
         quad_n(g, [W3(lt, yy, ga), W3(lt - 0.4, yy, ga), W3(lt - 0.4, yy, ga + 2.75), W3(lt, yy, ga + 2.75)], "stone", Wd(0, sg), 0.8)
-    g.sign(W3(lt + 0.03, (a + b) / 2, ga + 3.25), Wd(0, 1), 3.6, 0.45, kit_lib.word_rect("BİLET"))
+    zs0, zs1 = ga + 2.8, ga + 3.9
+    lbox(g, lt + 0.06, (a + b) / 2, 0, 1, (b - a) / 2 + 0.25, 0.08, zs0, zs1, "black", skip=("bottom", "xn"))
+    quad_n(g, [W3(fx + 0.01, a - 0.25, zs0 - 0.12), W3(fx + 0.01, b + 0.25, zs0 - 0.12), W3(fx + 0.01, b + 0.25, zs0), W3(fx + 0.01, a - 0.25, zs0)], "red", Wd(1, 0), 1.0)
+    lm_lib.text_faces(g, "BİLET GİŞESİ", W3(fx + 0.01, (a + b) / 2, (zs0 + zs1) / 2), Wd(0, 1), (0, 0, 1), 0.74, "white", 0.06,
+                      (b - a) - 0.5, FONT_STORE)
     # free-standing "Beşiktaş JK" letters on a black plinth in the square, turned 30 degrees towards the
     # northbound approach on Meclis-i Mebusan Cd (they still read from across the avenue)
     bjk_letters(g, col, (lt + 4.0, 12.0), -30.0)
@@ -880,56 +886,113 @@ def booth(g, col, lx, ly, ux, uy, word="BİLET"):
             (fx + n[0] * k + u[0] * 0.01, fy + n[1] * k + u[1] * 0.01, z + 2.15), (fx - n[0] * k + u[0] * 0.01, fy - n[1] * k + u[1] * 0.01, z + 2.15)],
         lm_uvs(3, RECT["ticket"]), (u[0], u[1], 0), 1.0)
     obox(g, (x + u[0] * 1.15, y + u[1] * 1.15), u, 0.15, 1.1, z + 0.95, z + 1.0, "steel", 1.0, skip=())
-    g.sign((x + u[0] * 1.32, y + u[1] * 1.32, z + 2.98), (n[0], n[1], 0), 2.4, 0.42, kit_lib.word_rect(word))
-    obox(g, (x + u[0] * 1.3, y + u[1] * 1.3), u, 0.03, 1.25, z + 2.75, z + 3.2, "black", 1.0, skip=("bottom",))
+    for sg in (1, -1):
+        c = (x + u[0] * 1.27 * sg, y + u[1] * 1.27 * sg)
+        obox(g, c, u, 0.03, 1.45, z + 2.75, z + 3.4, "black", 1.0, skip=("bottom",))
+        obox(g, (c[0] + u[0] * 0.02 * sg, c[1] + u[1] * 0.02 * sg), u, 0.03, 1.45, z + 2.75, z + 2.82, "red", 1.0, skip=("bottom",))
+        lm_lib.text_faces(g, word, (c[0] + u[0] * 0.045 * sg, c[1] + u[1] * 0.045 * sg, z + 3.11), (n[0] * sg, n[1] * sg, 0), (0, 0, 1),
+                          0.42, "white", 0.0, 2.5, FONT_STORE)
     g.shadow((x, y, z), (u[0] * 1.6, u[1] * 1.6, 0), (n[0] * 1.9, n[1] * 1.9, 0), 0.015, 0.8)
     col.prism([(x + u[0] * a - u[1] * b, y + u[1] * a + u[0] * b) for a, b in ((-1.0, -1.3), (1.0, -1.3), (1.0, 1.3), (-1.0, 1.3))], z - 0.5, z + 2.75)
 
 
-SKIN = ["skin_dark", "wood_light", "cream", "pink", "simit"]
+SKIN = ["skin_dark", "wood_light", "cream", "simit"]
 HAIR = ["black", "wood_dark", "wire", "wood_mid"]
 
 
-def fan(g, x, y, z, face, pose=None):
-    """A static low-poly supporter (about 70 tris): black / white / striped shirt, scarf round the neck or held up."""
+def loft(g, c, r, f, rings, seg, sw, zr, shade=1.0, cap=True, stripe=False):
+    """Body part round a vertical axis: rings (z, half width, half depth, side offset, forward offset), low to high."""
+    P = lambda ring, a: (c[0] + r.x * (ring[3] + ring[1] * math.cos(a)) + f.x * (ring[4] + ring[2] * math.sin(a)),
+                         c[1] + r.y * (ring[3] + ring[1] * math.cos(a)) + f.y * (ring[4] + ring[2] * math.sin(a)), ring[0])
+    for lo, hi in zip(rings, rings[1:]):
+        for i in range(seg):
+            a0, a1 = 2 * math.pi * (i + 0.5) / seg, 2 * math.pi * (i + 1.5) / seg
+            am = (a0 + a1) / 2
+            n = (r.x * math.cos(am) + f.x * math.sin(am), r.y * math.cos(am) + f.y * math.sin(am), 0.0)
+            pts = [P(lo, a0), P(lo, a1), P(hi, a1), P(hi, a0)]
+            if stripe:
+                x, y, w, h = RECT["stripes"]
+                lmq(g, pts, lm_uvs(1, (x + w * 0.2 * (i % 2), y + 4, w * 0.6, h - 8)), n, shade)
+            else:
+                g.face(pts, sw, n, zr, shade, True)
+    if cap:
+        top = rings[-1]
+        g.face([P(top, 2 * math.pi * (i + 0.5) / seg) for i in range(seg)], sw, (0, 0, 1), zr, shade, True)
+
+
+def limb(g, a, b, r0, r1, sw, zr):
+    """Three-sided tapered arm segment."""
+    a, b = Vector(a), Vector(b)
+    ax = (b - a).normalized()
+    ref = Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))
+    u = ax.cross(ref).normalized()
+    v = ax.cross(u)
+    ang = [2 * math.pi * k / 3 for k in range(3)]
+    for k in range(3):
+        t0, t1 = ang[k], ang[(k + 1) % 3]
+        d0, d1 = u * math.cos(t0) + v * math.sin(t0), u * math.cos(t1) + v * math.sin(t1)
+        g.face([tuple(a + d0 * r0), tuple(a + d1 * r0), tuple(b + d1 * r1), tuple(b + d0 * r1)], sw, tuple(d0 + d1), zr, 1.0, True)
+
+
+def scarf_quad(g, p, right, up, w, h, key, nrm, vertical=False):
+    """One readable side of a scarf, centred on p; vertical hangs it with the first letter on top."""
+    p, r, u = Vector(p), Vector(right).normalized() * w / 2, Vector(up).normalized() * h / 2
+    x, y, wr, hr = RECT[key]
+    uvs = lm_uvs(3, (x, y, wr, hr))
+    pts = [p - r - u, p + r - u, p + r + u, p - r + u]
+    if vertical:
+        uvs = [uvs[1], uvs[2], uvs[3], uvs[0]]
+    lmq(g, pts, uvs, nrm, 1.0)
+
+
+def fan(g, x, y, z, face, pose=None, shirt=None):
+    """A static low-poly supporter (about 130 tris): black / white / striped shirt, a scarf round the neck or held up."""
     f = Vector((face[0], face[1], 0)).normalized()
     r = Vector((f.y, -f.x, 0))
     rng = RNG
-    shirt = rng.choice(["black", "white", "stripe", "black", "white"])
+    shirt = shirt or rng.choice(["black", "white", "stripe", "stripe", "white"])
     sw = "white" if shirt == "stripe" else shirt
-    legs = rng.choice(["metal", "black", "fabric_blue", "black"])
+    legs = rng.choice(["metal", "black", "blue", "khaki"])
     skin = rng.choice(SKIN)
-    hair = rng.choice(HAIR)
-    pose = pose or rng.choice(["neck", "neck", "up", "neck"])
-    s = rng.uniform(0.92, 1.06)
-    u = (r.x, r.y)
-    P = lambda a, b: (x + r.x * a + f.x * b, y + r.y * a + f.y * b)
-    obox(g, (x, y), u, 0.17 * s, 0.11 * s, z, z + 0.86 * s, legs, skip=("bottom", "top"))
-    obox(g, P(0, 0.0), u, 0.21 * s, 0.12 * s, z + 0.86 * s, z + 1.45 * s, sw, skip=("bottom",))
-    if shirt == "stripe":
-        for a in (-0.1, 0.1):
-            c = P(a * s, 0.122 * s)
-            quad_n(g, [(c[0] - r.x * 0.035, c[1] - r.y * 0.035, z + 0.88 * s), (c[0] + r.x * 0.035, c[1] + r.y * 0.035, z + 0.88 * s),
-                       (c[0] + r.x * 0.035, c[1] + r.y * 0.035, z + 1.43 * s), (c[0] - r.x * 0.035, c[1] - r.y * 0.035, z + 1.43 * s)],
-                   "black", (f.x, f.y, 0), 1.0)
-    scarf = rng.choice(["black", "white"])
-    other = "white" if scarf == "black" else "black"
+    hair = rng.choice(HAIR + ["black", "white"])
+    pose = pose or rng.choice(["neck", "neck", "up", "wave"])
+    s = rng.uniform(0.93, 1.05)
+    c = (x, y)
+    zr = (z - 0.25, z + 1.8 * s)
+    Z = lambda h: z + h * s
+    P = lambda a, b, h: (x + r.x * a * s + f.x * b * s, y + r.y * a * s + f.y * b * s, Z(h))
+    for sg in (-1, 1):
+        loft(g, c, r, f, [(Z(0.05), 0.055 * s, 0.06 * s, sg * 0.1 * s, 0.0), (Z(0.88), 0.09 * s, 0.1 * s, sg * 0.085 * s, 0.0)], 4, legs, zr, cap=False)
+        o = P(sg * 0.105, 0.05, 0)
+        obox(g, o[:2], (f.x, f.y), 0.14 * s, 0.055 * s, z, Z(0.09), "white" if legs != "khaki" else "black", skip=("bottom", "xn"))
+    # torso: hem, chest, shoulders
+    loft(g, c, r, f, [(Z(0.8), 0.17 * s, 0.12 * s, 0, 0), (Z(1.2), 0.2 * s, 0.13 * s, 0, 0), (Z(1.41), 0.2 * s, 0.11 * s, 0, 0)], 6, sw, zr,
+         cap=False, stripe=shirt == "stripe")
+    loft(g, c, r, f, [(Z(1.41), 0.2 * s, 0.11 * s, 0, 0), (Z(1.49), 0.07 * s, 0.07 * s, 0, 0)], 6, sw, zr, cap=False)
+    # head and hair (or a black / white beanie)
+    loft(g, c, r, f, [(Z(1.45), 0.05 * s, 0.05 * s, 0, 0), (Z(1.55), 0.085 * s, 0.095 * s, 0, 0.01), (Z(1.72), 0.09 * s, 0.1 * s, 0, 0.01)], 6, skin,
+         (Z(1.2), Z(1.8)), cap=False)
+    loft(g, c, r, f, [(Z(1.66), 0.1 * s, 0.108 * s, 0, -0.012), (Z(1.76), 0.09 * s, 0.098 * s, 0, -0.012), (Z(1.81), 0.045 * s, 0.05 * s, 0, -0.012)], 6, hair,
+         (Z(1.4), Z(1.85)))
+    ups = {"up": (-1, 1), "wave": (1,)}.get(pose, ())
+    for sg in (-1, 1):
+        sh = P(sg * 0.2, 0.0, 1.38)
+        if sg in ups:
+            el, ha = P(sg * 0.36, 0.05, 1.52), P(sg * (0.36 if pose == "up" else 0.3), 0.08, 1.86)
+        else:
+            el, ha = P(sg * 0.27, -0.02, 1.12), P(sg * 0.23, 0.08, 0.88)
+        limb(g, sh, el, 0.065 * s, 0.05 * s, sw, zr)
+        limb(g, el, ha, 0.048 * s, 0.04 * s, skin, zr)
+    key = f"scarf_{rng.randrange(4)}"
+    up = Vector((0, 0, 1))
     if pose == "up":
-        for a in (-1, 1):
-            sh = Vector((*P(a * 0.27 * s, 0.0), z + 1.4 * s))
-            hand = Vector((*P(a * 0.38 * s, 0.05), z + 2.0 * s))
-            g.beam(tuple(sh), tuple(hand), 0.1 * s, 0.1 * s, sw)
-        for k in range(4):
-            a0, a1 = (-0.5 + k * 0.25) * s, (-0.25 + k * 0.25) * s
-            c = P((a0 + a1) / 2, 0.05)
-            obox(g, c, u, 0.125 * s, 0.025, z + 1.92 * s, z + 2.14 * s, scarf if k % 2 == 0 else other, skip=("bottom",))
+        p = Vector(P(0, 0.08, 1.9))
+        scarf_quad(g, p + f * 0.02, -r, up, 1.12 * s, 0.17 * s, key, f)
+        scarf_quad(g, p, r, up, 1.12 * s, 0.17 * s, key, -f)
     else:
-        for a in (-1, 1):
-            obox(g, P(a * 0.27 * s, 0.0), u, 0.055 * s, 0.065 * s, z + 0.88 * s, z + 1.42 * s, sw, skip=("bottom",))
-        obox(g, P(0, 0.0), u, 0.14 * s, 0.1 * s, z + 1.38 * s, z + 1.5 * s, scarf, skip=("bottom",))
-        obox(g, P(0.07 * s, 0.13 * s), u, 0.045 * s, 0.02, z + 1.02 * s, z + 1.42 * s, other, skip=("bottom", "top"))
-    cyl(g, (x, y), z + 1.47 * s, z + 1.72 * s, 0.105 * s, 5, skin, caps=(False, False))
-    cyl(g, (x - f.x * 0.01, y - f.y * 0.01), z + 1.66 * s, z + 1.79 * s, 0.112 * s, 5, hair, r1=0.08 * s)
+        dark = rng.random() < 0.5
+        loft(g, c, r, f, [(Z(1.4), 0.135 * s, 0.13 * s, 0, 0.005), (Z(1.52), 0.095 * s, 0.1 * s, 0, 0.005)], 6, "black" if dark else "red", zr, cap=False)
+        scarf_quad(g, Vector(P(0.08, 0.15, 1.2)), -r, up, 0.09 * s, 0.42 * s, "scarf_0" if dark else "scarf_2", f, vertical=True)
     g.shadow((x, y, z), (r.x * 0.35, r.y * 0.35, 0), (f.x * 0.3, f.y * 0.3, 0), 0.015, 0.7)
 
 
@@ -938,11 +1001,184 @@ def fan_group(g, lx, ly, n, face_l, spread=1.6, zfix=None):
         a = RNG.uniform(0, 2 * math.pi)
         rr = spread * math.sqrt(RNG.random())
         px, py = lx + math.cos(a) * rr, ly + math.sin(a) * rr
-        z = zfix if zfix is not None else gzl(px, py)
+        z = zfix if zfix is not None else gzl(px, py) + 0.06
         fl = Vector((face_l[0], face_l[1])).normalized()
         jit = RNG.uniform(-0.6, 0.6)
         fx, fy = fl.x * math.cos(jit) - fl.y * math.sin(jit), fl.x * math.sin(jit) + fl.y * math.cos(jit)
         fan(g, *W(px, py), z, Wd(fx, fy)[:2])
+
+
+def stand_frame(lx, ly, face_l, z=None):
+    """Frame of a street stand: P(a, b, h) with a to the viewer's right, b towards the customer, h above the ground."""
+    d = Vector(Wd(*face_l)).normalized()
+    r = Vector((-d.y, d.x, 0.0))
+    x, y = W(lx, ly)
+    z = gzl(lx, ly) + 0.06 if z is None else z
+    return (lambda a, b, h: (x + r.x * a + d.x * b, y + r.y * a + d.y * b, z + h)), d, r, (d.x, d.y), z
+
+
+def stand_box(g, P, u, a, b, ha, hb, z, h0, h1, sw, shade=1.0, skip=("bottom",)):
+    obox(g, P(a, b, 0)[:2], u, hb, ha, z + h0, z + h1, sw, shade, skip=skip)
+
+
+def scarf_stall(g, col, lx, ly, face_l):
+    """Match-day scarf seller: a table with a striped cloth, a rack of scarves, a black and white umbrella."""
+    P, d, r, u, z = stand_frame(lx, ly, face_l)
+    up = Vector((0, 0, 1))
+    stand_box(g, P, u, 0, 0, 1.2, 0.4, z, 0.0, 0.8, "black")
+    x, y, w, h = RECT["stripes"]
+    for k in range(3):
+        a0, a1 = -1.2 + 0.8 * k, -0.4 + 0.8 * k
+        lmq(g, [P(a0, 0.415, 0.04), P(a1, 0.415, 0.04), P(a1, 0.415, 0.8), P(a0, 0.415, 0.8)], lm_uvs(1, (x, y + 4, w, h - 8)), d, 1.0)
+    stand_box(g, P, u, 0, 0, 1.26, 0.46, z, 0.8, 0.85, "white")
+    for k, sw in enumerate(("black", "white", "red", "white", "black", "red", "black", "white")):
+        stand_box(g, P, u, -1.0 + 0.285 * k, 0.12 * (-1) ** k, 0.11, 0.15, z, 0.85, 0.93 + 0.04 * (k % 3), sw)
+    # rack
+    for a in (-1.25, 1.25):
+        stand_box(g, P, u, a, -0.75, 0.03, 0.03, z, 0.0, 2.1, "steel")
+    stand_box(g, P, u, 0, -0.75, 1.3, 0.025, z, 2.06, 2.11, "steel", skip=())
+    for k in range(9):
+        p = Vector(P(-1.08 + 0.27 * k, -0.71, 1.42))
+        scarf_quad(g, p, r, up, 0.21, 1.24, f"scarf_{(k * 3) % 4}", d, vertical=True)
+        scarf_quad(g, p - d * 0.08, -r, up, 0.21, 1.24, f"scarf_{(k * 3) % 4}", -d, vertical=True)
+    # umbrella
+    stand_box(g, P, u, 1.36, 0.1, 0.03, 0.03, z, 0.0, 2.95, "steel")
+    c, n = P(0.35, 0.05, 0.0), 8
+    rim = [(c[0] + 1.75 * math.cos(2 * math.pi * k / n), c[1] + 1.75 * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    apex = (c[0], c[1], z + 3.05)
+    for k in range(n):
+        q0, q1 = rim[k], rim[(k + 1) % n]
+        sw = "black" if k % 2 == 0 else "white"
+        am = 2 * math.pi * (k + 0.5) / n
+        out = (math.cos(am), math.sin(am), 0.0)
+        g.face([(*q0, z + 2.45), (*q1, z + 2.45), apex], sw, (out[0], out[1], 3.0), None, 1.0)
+        g.face([(*q0, z + 2.42), (*q1, z + 2.42), (apex[0], apex[1], apex[2] - 0.05)], sw, (0, 0, -1), None, 0.7)
+        g.face([(*q0, z + 2.24), (*q1, z + 2.24), (*q1, z + 2.45), (*q0, z + 2.45)], sw, out, None, 1.0)
+        i0, i1 = ((q[0] - out[0] * 0.02, q[1] - out[1] * 0.02) for q in (q0, q1))
+        g.face([(*i0, z + 2.24), (*i1, z + 2.24), (*i1, z + 2.45), (*i0, z + 2.45)], sw, (-out[0], -out[1], 0), None, 0.7)
+    # the pole of the umbrella runs up to the crown
+    g.beam(P(1.36, 0.1, 2.9), (apex[0], apex[1], apex[2] - 0.02), 0.05, 0.05, "steel")
+    fan(g, *P(-0.5, -0.45, 0)[:2], z, u, "wave", "black")
+    for a, b in ((-0.9, 1.15), (0.5, 1.25)):
+        q = P(a, b, 0)
+        fan(g, *q[:2], z, (-u[0], -u[1]), "neck")
+    g.shadow(P(0, -0.1, 0), r * 1.7, d * 1.3, 0.015, 0.8)
+    col.prism([P(a, b, 0)[:2] for a, b in ((-1.35, -0.85), (1.45, -0.85), (1.45, 0.45), (-1.35, 0.45))], z - 0.4, z + 2.2)
+
+
+def disc_wheel(g, c, axis, r, th, sw="black"):
+    v = Vector((0, 0, 1))
+    ax = Vector(axis).normalized()
+    s = v.cross(ax)
+    ring = lambda k, rr: [tuple(Vector(c) + ax * k + s * rr * math.cos(2 * math.pi * i / 10) + v * rr * math.sin(2 * math.pi * i / 10)) for i in range(10)]
+    g.prism(ring(-th, r), ring(th, r), sw)
+    g.face(ring(th + 0.01, r * 0.55), "steel", tuple(ax), None, 1.0)
+    g.face(ring(-th - 0.01, r * 0.55), "steel", tuple(-ax), None, 1.0)
+
+
+def kofte_cart(g, col, lx, ly, face_l):
+    """The köfte-ekmek cart of every match day: red body, grill with a chimney, striped awning, the word on top."""
+    P, d, r, u, z = stand_frame(lx, ly, face_l)
+    B = lambda *q, **kw: stand_box(g, P, u, q[0], q[1], q[2], q[3], z, *q[4:], **kw)
+    B(0, 0, 1.2, 0.5, 0.38, 1.0, "red", skip=())
+    B(0, 0, 1.23, 0.53, 0.62, 0.72, "white")
+    B(0, 0.02, 1.3, 0.62, 1.0, 1.07, "steel", skip=())
+    for a in (-0.8, 0.8):
+        for b in (-0.52, 0.52):
+            disc_wheel(g, P(a, b, 0.34), d, 0.34, 0.05)
+    # grill with patties, bread, tomatoes and peppers behind a low glass
+    B(-0.6, -0.05, 0.5, 0.33, 1.07, 1.2, "black")
+    for k in range(8):
+        B(-0.95 + 0.23 * (k % 4), -0.17 + 0.25 * (k // 4), 0.075, 0.075, 1.2, 1.24, "wood_dark")
+    for k in range(3):
+        B(0.2 + 0.26 * k, -0.12, 0.1, 0.24, 1.07, 1.2, "bread")
+    B(0.98, 0.0, 0.12, 0.12, 1.07, 1.17, "red")
+    B(0.98, -0.3, 0.12, 0.12, 1.07, 1.17, "green")
+    B(0.0, 0.52, 1.15, 0.012, 1.07, 1.36, "glass")
+    g.cyl(*P(-1.24, -0.2, 0)[:2], z + 1.0, z + 3.15, 0.08, 6, "steel")
+    g.cyl(*P(-1.24, -0.2, 0)[:2], z + 3.15, z + 3.25, 0.14, 6, "metal", r1=0.03)
+    # posts and awning
+    for a in (-1.15, 1.15):
+        for b in (-0.45, 0.45):
+            B(a, b, 0.03, 0.03, 1.0, 2.3, "white")
+    n = 8
+    for k in range(n):
+        a0, a1 = -1.4 + 2.8 * k / n, -1.4 + 2.8 * (k + 1) / n
+        sw = "red" if k % 2 == 0 else "awn_white"
+        g.face([P(a0, 0.95, 2.22), P(a1, 0.95, 2.22), P(a1, -0.6, 2.5), P(a0, -0.6, 2.5)], sw, (0, 0, 1), None, 1.0)
+        for b, nn in ((0.95, 1), (0.93, -1)):
+            g.face([P(a0, b, 1.98), P(a1, b, 1.98), P(a1, b, 2.22), P(a0, b, 2.22)], sw, tuple(d * nn), None, 1.0 if nn > 0 else 0.7)
+    g.face([P(-1.4, 0.95, 2.19), P(1.4, 0.95, 2.19), P(1.4, -0.6, 2.47), P(-1.4, -0.6, 2.47)], "awn_white", (0, 0, -1), None, 0.7)
+    for sg in (-1, 1):
+        g.face([P(1.4 * sg, 0.95, 1.98), P(1.4 * sg, -0.6, 2.26), P(1.4 * sg, -0.6, 2.5), P(1.4 * sg, 0.95, 2.22)], "red", tuple(r * sg), None, 0.95)
+        g.face([P(1.38 * sg, 0.95, 1.98), P(1.38 * sg, -0.6, 2.26), P(1.38 * sg, -0.6, 2.5), P(1.38 * sg, 0.95, 2.22)], "red", tuple(r * -sg), None, 0.7)
+    # the word on both sides of the board
+    B(0, 0.3, 1.35, 0.03, 2.36, 2.92, "red", skip=("bottom",))
+    for sg in (1, -1):
+        lm_lib.text_faces(g, "KÖFTE EKMEK", P(0, 0.3 + 0.04 * sg, 2.66), tuple(r * sg), (0, 0, 1), 0.36, "white", 0.0, 2.45, FONT_STORE)
+    fan(g, *P(0.1, -0.95, 0)[:2], z, u, "neck", "white")
+    for a, b in ((-0.7, 1.45), (0.25, 1.6), (0.9, 1.35)):
+        fan(g, *P(a, b, 0)[:2], z, (-u[0], -u[1]), "neck")
+    g.shadow(P(0, 0.1, 0), r * 1.7, d * 1.2, 0.015, 0.8)
+    col.prism([P(a, b, 0)[:2] for a, b in ((-1.35, -0.65), (1.35, -0.65), (1.35, 0.65), (-1.35, 0.65))], z - 0.4, z + 2.3)
+
+
+def barrier(g, a, b, za, zb):
+    """Steel crowd barrier between two local points."""
+    A, B = Vector(W3(*a, za)), Vector(W3(*b, zb))
+    H = lambda t, h: tuple(A.lerp(B, t) + Vector((0, 0, h)))
+    for h in (0.22, 1.05):
+        g.beam(H(0, h), H(1, h), 0.05, 0.05, "steel")
+    for t in (0.0, 1.0):
+        g.beam(H(t, 0.0), H(t, 1.07), 0.05, 0.05, "steel")
+    dv = (B - A).normalized()
+    nv = Vector((dv.y, -dv.x, 0.0))
+    for k in range(1, 9):
+        p = A.lerp(B, k / 9)
+        for sg in (1, -1):
+            q = [p - dv * 0.014, p + dv * 0.014]
+            g.face([tuple(q[0] + Vector((0, 0, 0.22))), tuple(q[1] + Vector((0, 0, 0.22))), tuple(q[1] + Vector((0, 0, 1.05))), tuple(q[0] + Vector((0, 0, 1.05)))],
+                   "steel", tuple(nv * sg), None, 0.95)
+
+
+def bench(g, lx, ly, face_l):
+    P, d, r, u, z = stand_frame(lx, ly, face_l)
+    for a in (-0.7, 0.7):
+        stand_box(g, P, u, a, 0, 0.08, 0.2, z, 0.0, 0.4, "concrete")
+    stand_box(g, P, u, 0, 0, 0.95, 0.23, z, 0.4, 0.47, "wood_mid", skip=())
+
+
+def guide_board(g, sign, rows):
+    """Fills the bare steel back of a landmark sign of the game (city.json signs): crest + gate directions."""
+    n = Vector((math.sin(sign["heading"]), -math.cos(sign["heading"]), 0.0))   # the sign's own face, Blender xy
+    m = -n                                                                      # the board looks the other way
+    r = Vector((-m.y, m.x, 0.0))
+    c = Vector((sign["x"], -sign["z"], 0.0)) + m * 0.2
+    mid = c - m * 0.07
+    h = 0.6 * len(sign["lines"])
+    z0 = sign["y"] + 2.2 - 0.05
+    z1 = z0 + h + 0.1
+    obox(g, (mid.x, mid.y), (m.x, m.y), 0.1, 1.06, z0, z1, "black", 1.0, skip=())     # from the sign's back over its post
+    F = lambda a, z, o: tuple(c + r * a + m * (0.03 + o) + Vector((0, 0, z)))
+    for a0, a1, b0, b1 in ((-1.03, 1.03, z0 + 0.03, z0 + 0.06), (-1.03, 1.03, z1 - 0.06, z1 - 0.03),
+                           (-1.03, -1.0, z0 + 0.06, z1 - 0.06), (1.0, 1.03, z0 + 0.06, z1 - 0.06)):
+        g.face([F(a0, b0, 0.02), F(a1, b0, 0.02), F(a1, b1, 0.02), F(a0, b1, 0.02)], "white", tuple(m), None, 1.0)
+    crest(g, F(-0.62, (z0 + z1) / 2, 0.045), r, (0, 0, 1), 0.86, tuple(m))
+    for k, (arrow, text) in enumerate(rows):
+        zc = z1 - 0.05 - h * (k + 0.5) / len(rows)
+        lm_lib.text_faces(g, text, F(0.5, zc, 0.045), tuple(r), (0, 0, 1), 0.27, "white", 0.0, 0.92, FONT_STORE)
+        s = 0.15
+        q = [(0, s), (0.9 * s, 0), (0.35 * s, 0), (0.35 * s, -s), (-0.35 * s, -s), (-0.35 * s, 0), (-0.9 * s, 0)]
+        if arrow == "left":
+            q = [(-b, a) for a, b in q]
+        for part in ((q[0], q[1], q[6]), (q[2], q[3], q[4], q[5])):
+            g.face([F(-0.12 + a, zc + b, 0.065) for a, b in part], "white", tuple(m), None, 1.0)
+
+
+def landmark_signs():
+    """The game's own landmark signs round the block: {local (lx, ly): sign}."""
+    data = json.load(open(lm_lib.CITY_JSON, encoding="utf-8"))
+    return {loc(q["x"], -q["z"]): q for q in data["signs"] if q["kind"] == "landmark"}
 
 
 def turnstiles(g, i):
@@ -967,8 +1203,9 @@ def gate_sign(g, i, text):
     c = Vector(FW(fm, 0.06, max(ZPOD, gz(*FW(fm, 0.5, 0)[:2])) + 4.6))
     t = Vector(FT(fm))
     n = FN(fm)
-    obox(g, (c.x, c.y), (t.x, t.y), 1.25, 0.05, c.z - 0.32, c.z + 0.32, "black", skip=())
-    lm_lib.text_faces(g, text, tuple(c + Vector(n) * 0.06), tuple(t), (0, 0, 1), 0.38, "white", 0.0, 2.2, FONT_STORE)
+    obox(g, (c.x, c.y), (t.x, t.y), 1.6, 0.07, c.z - 0.5, c.z + 0.5, "black", skip=())
+    obox(g, (c.x, c.y), (t.x, t.y), 1.6, 0.085, c.z - 0.6, c.z - 0.5, "red", skip=())
+    lm_lib.text_faces(g, text, tuple(c + Vector(n) * 0.08), tuple(t), (0, 0, 1), 0.62, "white", 0.0, 2.9, FONT_STORE)
 
 
 def banner(g, i, side):
@@ -1133,9 +1370,14 @@ def fence(g, a, b, z0, z1, tint=None, dz_b=0.0):
         lmq(g, [(p.x, p.y, zp), (q.x, q.y, zq), (q.x, q.y, zq + z1 - z0), (p.x, p.y, zp + z1 - z0)], uvs, tuple(n), 1.0, True, tint)
 
 
+def inset(rect, k=1):
+    x, y, w, h = rect
+    return x + k, y + k, w - 2 * k, h - 2 * k
+
+
 def ashlar_wall(g, a, b, z0, z1, nrm_l, shade=1.0, cell=2.4):
     """Rough limestone blocks (slot 3 tile, 2.4 m) on a vertical wall between local points a, b."""
-    x, y, w, h = RECT["ashlar"]
+    x, y, w, h = inset(RECT["ashlar"])
     L = math.dist(a, b)
     nu, nv = int(math.ceil(L / cell - 1e-6)), int(math.ceil((z1 - z0) / cell - 1e-6))
     for i in range(nu):
@@ -1150,9 +1392,10 @@ def ashlar_wall(g, a, b, z0, z1, nrm_l, shade=1.0, cell=2.4):
             lmq(g, [W3(*pa, v0), W3(*pb, v0), W3(*pb, v1), W3(*pa, v1)], uvs, Wd(*nrm_l), shade)
 
 
-def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=False):
+def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=False, rim=None):
     """Channel letters like lm_lib.text_faces, but one flat palette colour per character (colours[i]) and optional
-    back faces for free-standing letters. o = bottom centre of the lettering."""
+    back faces for free-standing letters. o = bottom centre of the lettering. rim = (width in font units, the scale a
+    former call returned): the same letters grown by the width, faces only (a dark edge round the letters)."""
     import bmesh
     sws = sorted(set(colours))
     cu = bpy.data.curves.new("txt", "FONT")
@@ -1160,7 +1403,8 @@ def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=
     cu.font = bpy.data.fonts.load(font, check_existing=True)
     cu.align_x = "CENTER"
     cu.size = 1.0
-    cu.resolution_u = 3
+    cu.resolution_u = 2 if rim else 3
+    cu.offset = rim[0] if rim else 0.0
     mats = [bpy.data.materials.new(f"txt_{k}") for k in range(len(sws))]
     for m in mats:
         cu.materials.append(m)
@@ -1173,6 +1417,8 @@ def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=
     xs, ys = [v.co.x for v in me.vertices], [v.co.y for v in me.vertices]
     k = min(height / (max(ys) - min(ys)), size_w / (max(xs) - min(xs)))
     xm, y0 = (max(xs) + min(xs)) / 2, min(ys)
+    if rim:
+        k, xm, y0 = rim[1]
     o, r, u = Vector(o), Vector(right).normalized(), Vector(up).normalized()
     n = r.cross(u)
     P = lambda co, d: tuple(o + r * ((co.x - xm) * k) + u * ((co.y - y0) * k) + n * d)
@@ -1191,7 +1437,7 @@ def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=
     bm = bmesh.new()
     bm.from_mesh(me)
     for e in bm.edges:
-        if len(e.link_faces) == 1:
+        if len(e.link_faces) == 1 and not rim:
             f = e.link_faces[0]
             a, b = e.verts
             loop = next(l for l in f.loops if l.edge == e)
@@ -1206,9 +1452,20 @@ def text_flat(g, text, o, right, up, height, depth, size_w, font, colours, back=
     bpy.data.curves.remove(cu)
     for m in mats:
         bpy.data.materials.remove(m)
+    return k, xm, y0
 
 
-DRESS_CLEAR = [(72.6, 12.4), (76.0, 12.4), (76.0, 16.6), (72.6, 16.6)]
+# loose kit pieces that stand between a driver and the letters, the crest, the lettering or a gate (local polygon, kinds)
+DRESS_CLEAR = [
+    ([(72.6, -14.0), (78.2, -14.0), (78.2, 16.6), (72.6, 16.6)], ["K_tree", "K_pot_", "K_lamp_street", "K_aframe_", "K_scooter_"]),
+    ([(72.0, 25.6), (74.4, 25.6), (74.4, 29.6), (72.0, 29.6)], ["K_lamp_street", "K_trash"]),          # ticket hall
+    ([(70.4, 38.6), (72.6, 38.6), (72.6, 42.0), (70.4, 42.0)], ["K_tree", "K_pot_"]),                 # tower crest, southbound
+    ([(12.0, 56.4), (14.0, 56.4), (14.0, 58.4), (12.0, 58.4)], ["K_lamp_street"]),                    # KAPI 1
+    ([(-14.0, 58.1), (-12.0, 58.1), (-12.0, 60.1), (-14.0, 60.1)], ["K_lamp_street"]),                # KAPI 2
+    ([(10.4, -61.4), (15.0, -61.4), (15.0, -59.0), (10.4, -59.0)], ["K_tree", "K_pot_", "K_bucket_", "K_aframe_"]),  # KAPI 3
+    ([(-28.6, -49.7), (-24.6, -49.7), (-24.6, -45.7), (-28.6, -45.7)], ["K_tree", "K_pot_"]),         # in the booth's roof
+    ([(31.0, -53.2), (34.4, -53.2), (34.4, -50.8), (31.0, -50.8)], ["K_tree", "K_pot_"]),             # long-side lettering
+]
 
 
 def bjk_letters(g, col, c_l, ang):
@@ -1221,7 +1478,10 @@ def bjk_letters(g, col, c_l, ang):
     obox(g, W(*c_l), Wd(*r_l)[:2], ln / 2 + 0.5, 0.6, gl - 0.3, zt, "black", skip=("bottom",))
     colours = ["red" if i in (6, 7, 10) else "white" for i in range(len("Beşiktaş JK"))]
     o = Vector(W3(c_l[0], c_l[1], zt)) - Vector(Wd(*n_l)) * 0.2
-    text_flat(g, "Beşiktaş JK", o, Wd(*r_l), (0, 0, 1), height, depth, ln, FONT_LETTERS, colours, back=True)
+    fit = text_flat(g, "Beşiktaş JK", o, Wd(*r_l), (0, 0, 1), height, depth, ln, FONT_LETTERS, colours, back=True)
+    # a thin black rim half way in the letters' depth: the white J and the red words keep their shape on any background
+    text_flat(g, "Beşiktaş JK", o + Vector(Wd(*n_l)) * (depth / 2 - 0.015), Wd(*r_l), (0, 0, 1), height, 0.03, ln, FONT_LETTERS,
+              ["black"] * len(colours), back=True, rim=(0.03, fit))
     ring = [W(c_l[0] + r_l[0] * s1 * (ln / 2 + 0.5) + n_l[0] * s2 * 0.6, c_l[1] + r_l[1] * s1 * (ln / 2 + 0.5) + n_l[1] * s2 * 0.6)
             for s1, s2 in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     col.prism(ring, gl - 0.5, zt + height)
@@ -1230,19 +1490,44 @@ def bjk_letters(g, col, c_l, ang):
 # the block's edge = the base map's COL_block_cores outline (an invisible barrier for cars), clockwise, local frame
 BLOCK_L = [(-95.6, -6.3), (-90.0, 25.0), (-75.9, 60.1), (67.7, 50.8), (76.5, -32.4), (-18.1, -69.5)]
 # old courtyard wall faces the game files drop (patch face_clear), slightly larger than the block
-BLOCK_WALL = [(-80.0, 63.5), (68.5, 54.0), (77.5, -32.0), (-20.0, -71.0), (-100.0, -6.0)]
+# (the notches leave the front-garden beds of the houses in the west corner their kerbs: without them the flowers float)
+BLOCK_WALL = [(-80.0, 63.5), (68.5, 54.0), (77.5, -32.0),
+              (-5.9, -65.36), (-5.9, -64.3), (-7.1, -64.3), (-7.1, -65.84),
+              (-13.4, -68.36), (-13.4, -67.4), (-15.4, -67.4), (-15.4, -69.16),
+              (-17.6, -70.04), (-17.6, -66.3), (-21.8, -66.3), (-21.8, -69.54),
+              (-100.0, -6.0), (-96.5, 6.1), (-91.3, 6.1), (-91.3, 16.1), (-93.6, 16.1)]
 # edge, treatment, openings (local point, half width), part of the edge used (t0, t1)
 PERIM = [
-    (0, "hedge", [], (0.585, 1.0)),
+    (0, "hedge", [], (0.717, 1.0)),                # from the end of the red house's flower bed
     (1, "hedge", [], (0.0, 1.0)),
     (2, "fence", [((-12.0, 55.0), 4.5), ((14.0, 54.0), 4.5), ((57.0, 52.0), 4.0)], (0.0, 1.0)),
     (3, "hedge", [((72.2, 9.5), 16.5)], (0.0, 1.0)),
-    (4, "fence", [((6.0, -60.0), 4.5), ((68.0, -36.0), 4.0)], (0.0, 1.0)),
-    (5, "fence", [((-29.5, -60.5), 4.5)], (0.0, 0.257)),
+    (4, "fence", [((6.0, -60.0), 4.5), ((68.0, -36.0), 4.0)], (0.0, 0.862)),   # up to the lokanta's wall
 ]
-# context houses and garage sheds in the block's west corner: no paving there
-KEEP_OUT = [(-100.0, 11.0), (-84.0, 11.5), (-70.0, 10.0), (-61.0, 8.0), (-58.0, -8.0), (-57.0, -21.0), (-47.0, -31.0),
-            (-38.0, -49.0), (-28.0, -62.0), (-24.0, -75.0), (-100.0, -75.0)]
+# context houses and garage sheds in the block's west corner (convex, counter-clockwise): paving and dressing end at
+# their back walls
+HOUSES = [
+    [(-86.3, -15.8), (-24.0, -66.2), (-17.9, -58.0), (-79.8, -7.9)],                                   # sheds, containers
+    [(-24.0, -68.5), (-12.0, -71.0), (-4.0, -66.3), (-9.9, -56.0), (-21.0, -57.5)],                    # corner: büfe, lokanta
+    [(-97.7, -8.3), (-92.0, -11.2), (-83.6, -12.4), (-82.0, -9.9), (-84.7, 4.8), (-95.2, 6.9)],        # red house
+    [(-93.9, 6.2), (-91.3, 6.2), (-91.3, 16.1), (-93.9, 16.1)],                                        # its flower bed
+]
+# back-yard huts of the old block: one stands in the facade beside KAPI 4, one on the forecourt, one before KAPI 5
+HUTS = [
+    [(-36.2, -42.0), (-31.0, -46.4), (-27.0, -40.5), (-31.0, -37.0)],
+    [(-19.0, -51.7), (-14.2, -49.4), (-10.6, -55.4), (-16.8, -58.4)],
+    [(-77.2, -8.2), (-72.2, -12.6), (-68.2, -6.6), (-72.1, -3.2)],
+]
+
+
+def free_of_houses(pt, r):
+    """Is a circle round the local point clear of the context houses?"""
+    for hull in HOUSES:
+        d = max(((pt[0] - a[0]) * (b[1] - a[1]) - (pt[1] - a[1]) * (b[0] - a[0])) / math.dist(a, b)
+                for a, b in zip(hull, hull[1:] + hull[:1]))
+        if d < r:
+            return False
+    return True
 
 
 def in_poly(pt, poly):
@@ -1311,7 +1596,7 @@ def build_perimeter(g):
                 p = P(sx, 0.3)
                 z = gzl(*p)
                 obox(g, W(*p), Wd(*dh)[:2], 0.1, 0.1, z - 0.2, z + 0.8, "black", 1.0)
-                obox(g, W(*p), Wd(*dh)[:2], 0.105, 0.105, z + 0.62, z + 0.7, "white", 1.0, skip=("bottom", "top"))
+                obox(g, W(*p), Wd(*dh)[:2], 0.12, 0.12, z + 0.62, z + 0.7, "white", 1.0)
 
 
 def clip_half(poly, a, nrm, keep_pos=True):
@@ -1348,7 +1633,7 @@ def minus_convex(poly, hull):
 def build_paving(g):
     """Granite paving (slot 3 tile, 3 m) over the stadium's own plaza: block edge to the podium / terrace / tower."""
     T = 3.0
-    x, y, w, h = RECT["paving"]
+    x, y, w, h = inset(RECT["paving"])
     hull_body = []
     for k in range(160):
         f = k / 160
@@ -1374,20 +1659,20 @@ def build_paving(g):
                 cell = clip_half(cell, a, nrm)
                 if not cell:
                     break
-            for hull in (hull_body, hull_terr, hull_tower):
+            for hull in (hull_body, hull_terr, hull_tower, *HOUSES):
                 if cell:
                     cell = minus_convex(cell, hull)
             if len(cell) < 3:
-                continue
-            c = (sum(p[0] for p in cell) / len(cell), sum(p[1] for p in cell) / len(cell))
-            if in_poly(c, KEEP_OUT):
                 continue
             area = 0.5 * abs(sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(cell, cell[1:] + cell[:1])))
             if area < 0.05:
                 continue
             pts = [W3(px, py, gzl(px, py) + 0.06) for px, py in cell]
             uvs = [lm_lib.lm_uv(3, x + w * (px - x0) / T, y + h * (1 - (py - y0) / T)) for px, py in cell]
-            lmq(g, pts, uvs, (0, 0, 1), 1.0)
+            # darker granite bands from the street to the facade every 12 m, a slight tone change per slab field
+            band = ix % 4 == 0
+            k = (0.7 if band else 1.0) * (1.0 - 0.05 * ((ix * 7 + iy * 13) % 5) / 4)
+            lmq(g, pts, uvs, (0, 0, 1), k, tint=(1.0, 0.97, 0.92))
             n_cells += 1
     return n_cells
 
@@ -1465,14 +1750,15 @@ def main():
     m_sw = int(round(0.75 * NCOL - 1))
     m_ne = int(round(0.25 * NCOL - 1))
     m_crest, m_drop = m_sw + 21, m_ne + 27
-    FLAT_COLS.update(range(m_crest - 5, m_crest + 6))
-    FLAT_COLS.update(range(m_drop - 4, m_drop + 5))
+    for c0, c1, k in ((m_sw - 24, m_sw + 17, 0.2), (m_ne - 24, m_ne + 24, 0.2), (m_crest - 5, m_crest + 5, 0.0), (m_drop - 4, m_drop + 4, 0.0)):
+        for m in range(c0, c1 + 1):
+            PILLOW[m % NCOL] = k
     build_roof(roof)
     roof_decal(roof, m_sw - 22, m_sw + 15, 0.2, 0.8, 1, RECT["roof_word"])
     roof_decal(roof, m_ne - 22, m_ne + 22, 0.4, 0.8, 3, RECT["roof_tupras"])
     for m_, size, uv in ((m_crest, 10.5, CREST_UV), (m_drop, 8.0, lm_uvs(1, RECT["drop"]))):
         fr = col_frac(m_)
-        c = Vector(roof_top(m_, 0.5)) + Vector((0, 0, 0.12))
+        c = Vector(roof_top(m_, 0.5)) + Vector((0, 0, 0.14))
         out = Vector(FW(fr, 0.3, 0)) - Vector(W3(*RI.pt(fr), 0))
         out.z = 0
         out.normalize()
@@ -1515,9 +1801,8 @@ def main():
     patch = {"replace": ["lm_stadium", "lm_stadium_shell", "lm_stadium_apron"], "far_clear": [poly], "col_clear": [poly],
              "face_clear": [{"object": "city_courtyards", "vertical": True,
                              "poly": [[round(v, 2) for v in W(*q)] for q in BLOCK_WALL]}],
-             # the kit street tree and its pots stand right in front of the Beşiktaş JK letters on the hero approach
-             "dress_clear": [{"poly": [[round(v, 2) for v in W(*q)] for q in DRESS_CLEAR],
-                              "kinds": ["K_tree", "K_pot_"]}],
+             "dress_clear": [{"poly": [[round(v, 2) for v in W(*q)] for q in poly_], "kinds": kinds} for poly_, kinds in DRESS_CLEAR],
+             "bld_clear": [[[round(v, 2) for v in W(*q)] for q in poly_] for poly_ in HUTS],
              "spots": {"stadium": [CX, CY]}}
     tris = lm_lib.stats(vis)
     print("STADIUM tris LM_VIS", tris, "LM_FAR", lm_lib.stats(farc), "COL pieces", len(col.f) // 6,
@@ -1528,10 +1813,10 @@ def main():
 def dress_plazas(g, col, gates, top_lx):
     lt = TERR_LX
     # south-east square: a row of flags along the kerb side, lamps, ticket booths, supporters
-    for k, (lx, ly) in enumerate([(70.5, -30), (70.5, -21), (70.5, -12), (67.5, 25), (66.0, 33)]):
+    for k, (lx, ly) in enumerate([(70.5, -30), (70.5, -21), (70.5, -12), (63.0, 46.5), (60.5, 37.5)]):
         x, y = W(lx, ly)
         flag(g, col, x, y, gzl(lx, ly), "bjk" if k % 2 == 0 else "tr", phase=k * 0.9)
-    for ly in (-26.0, 26.0):
+    for ly in (-26.0, 34.0):
         x, y = W(lt + 6.0, ly)
         lamp(g, col, x, y, gzl(lt + 6.0, ly), Wd(-1, 0)[:2])
     booth(g, col, lt + 3.0, -31.0, 1, 0.25)
@@ -1541,7 +1826,9 @@ def dress_plazas(g, col, gates, top_lx):
         planter(g, col, lt - 1.2, ly, 0, 1, 4.0, 1.0, z=ZPOD)
     fan_group(g, lt + 2.5, -15.0, 6, (1, 0.2))           # at the store window
     fan_group(g, lt + 3.0, -2.5, 4, (-1, 0.1))           # at the foot of the stair
-    fan_group(g, 68.0, 21.0, 5, (1, -0.6), 1.2)          # beside the letters, facing the square
+    for ly in (18.0, 20.4, 22.8):                        # queue at the ticket windows
+        for k in range(2):
+            fan(g, *W(lt + 1.0 + 0.9 * k, ly + RNG.uniform(-0.15, 0.15)), gzl(lt + 1.0 + 0.9 * k, ly) + 0.06, Wd(-1, RNG.uniform(-0.2, 0.2))[:2], "neck")
     # supporters on the grand stair, each on a tread
     gb = gzl(lt + 0.5, 0.0)
     nst = int(math.ceil((ZPOD - gb) / 0.17))
@@ -1551,18 +1838,25 @@ def dress_plazas(g, col, gates, top_lx):
         lx, ly = lt - 0.34 * (k + 0.5), RNG.uniform(-4.2, 4.2)
         fan(g, *W(lx, ly), gb + hst * (k + 1), Wd(1, RNG.uniform(-0.3, 0.3))[:2])
     fan_group(g, top_lx - 0.8, 0.0, 5, (1, 0.0), 1.4, ZPOD)   # on the landing
-    fan_group(g, lt - 2.0, 3.5 + 9.0, 3, (1, 0.3), 0.9, ZPOD)  # terrace by the tower
+    fan_group(g, lt - 3.0, 18.3, 3, (1, 0.3), 0.9, ZPOD)      # terrace beside the tower, over the ticket hall
     # gates on the long sides and the ends: a group in front of each
     for name, i in gates:
         f, f1 = PF[i], PF[(i + 1) % NP]
         fm = (f + (f1 - f) % 1.0 / 2) % 1.0
-        x, y = F.pt(fm, LEDGE + 0.9)
-        nx, ny = F.at(fm)[4:6]
+        x, y = F.pt(fm, LEDGE + 2.3)                       # clear of the gate stair
+        tx, ty, nx, ny = F.at(fm)[2:6]
         if name in ("KAPI 1", "KAPI 2"):
-            # the north-east forecourt is the game's crowd area: the groups stand on the ledge beside the gate
-            for along in (-3.6, 3.6):
-                p = F.pt(fm, 1.0, along)
-                fan_group(g, *p, 4, (nx, ny), 0.7, max(ZPOD, gzl(*p)))
+            # the game's crowd walks the forecourt from 5 m off the facade outwards: supporters and the queue barriers
+            # stay in the strip along the podium (the way from the bollards to the gate is free)
+            for sg in (-1, 1):
+                q0, q1 = F.pt(fm, LEDGE + 0.35, sg * 1.75), F.pt(fm, LEDGE + 2.25, sg * 1.75)
+                barrier(g, q0, q1, gzl(*q0) + 0.06, gzl(*q1) + 0.06)
+                for along, off, pose in ((2.5, 1.0, "neck"), (3.2, 1.5, "up"), (4.1, 0.9, "wave"), (4.9, 1.4, "neck")):
+                    p = F.pt(fm, LEDGE + off, sg * along)
+                    look = (nx, ny) if pose == "up" else (-tx * sg - nx * 0.2 * sg, -ty * sg - ny * 0.2 * sg)
+                    fan(g, *W(*p), gzl(*p) + 0.06, Wd(*look)[:2], pose)
+            p = F.pt(fm, LEDGE + 1.3, 0.35)
+            fan(g, *W(*p), gzl(*p) + 0.06, Wd(-nx, -ny)[:2], "neck")
             continue
         fan_group(g, x, y, 7, (-nx, -ny), 1.8)
     # flags on the north-east podium ledge (between the facade and the crowd area)
@@ -1571,27 +1865,55 @@ def dress_plazas(g, col, gates, top_lx):
         p = F.pt(fr, LEDGE - 0.5)
         z = max(ZPOD, gzl(*p))
         flag(g, col, *W(*p), z, "bjk" if k % 2 == 0 else "tr", h=8.0, phase=k * 1.3)
+    # north-east plaza, clear of the crowd area (|lx| < 32): trees in planters along the fence, benches, the sellers
+    a, b = Vector(BLOCK_L[2]), Vector(BLOCK_L[3])
+    dh = (b - a).normalized()
+    n_in = Vector((dh.y, -dh.x))
+    on_edge = lambda lx, o: a + dh * ((lx - a.x) / dh.x) + n_in * o
+    for lx in (35.5, 42.5, -36.0, -44.0, -52.0, -60.0):
+        p = on_edge(lx, 2.6)
+        planter(g, col, p.x, p.y, dh.x, dh.y, 4.4, 1.4, trees=0 if lx in (42.5, -36.0) else 1)   # the stalls stay in view
+        q = on_edge(lx, 4.2)
+        bench(g, q.x, q.y, tuple(n_in))
+    kofte_cart(g, col, 52.0, 41.5, (0.75, 0.66))
+    scarf_stall(g, col, 43.0, 43.6, (0.55, 0.84))
+    scarf_stall(g, col, -38.0, 47.0, (-0.25, 0.97))
+    for lx in (-46.0, -58.0):
+        p = on_edge(lx, 12.0)
+        flag(g, col, *W(p.x, p.y), gzl(p.x, p.y), "bjk" if lx > -50 else "tr", phase=lx)
+    for lx in (-28.0, 28.0):
+        p = on_edge(lx, 1.6)
+        lamp(g, col, *W(p.x, p.y), gzl(p.x, p.y), Wd(n_in.x, n_in.y)[:2])
+    signs = landmark_signs()
+    for at, rows in (((72.7, 25.2), (("left", "BİLET"), ("up", "KAPI 1-2"))), ((14.2, 56.6), (("left", "KAPI 1"), ("up", "KAPI 2")))):
+        guide_board(g, min(signs.items(), key=lambda kv: math.dist(kv[0], at))[1], rows)
     # south-west square: planters with trees, lamps, flags, a booth, benches
     for k, lx in enumerate(range(-36, 46, 12)):
         fr = frac_near(lx, -43.0)
         p = F.pt(fr, LEDGE + 7.5)
-        if lx < 40:
+        if lx < 40 and free_of_houses(p, 3.0):
             planter(g, col, p[0], p[1], *F.at(fr)[2:4], 5.0, 1.4, trees=1)
         q = F.pt(fr, LEDGE + 3.2)
         x, y = W(*q)
+        if not free_of_houses(q, 1.2):
+            continue
         if k % 2 == 0:
             flag(g, col, x, y, gzl(*q), "bjk" if (k // 2) % 2 == 0 else "tr", phase=k * 0.7)
         else:
             lamp(g, col, x, y, gzl(*q), Wd(*[-v for v in F.at(fr)[4:6]])[:2])
-    booth(g, col, -24.0, -50.0, -0.2, -1)
+    booth(g, col, -23.0, -49.6, 1.0, 0.35)          # its windows look at the way to KAPI 4
     # north-west end: trees, flags, lamps on the high ground
     for k, ly in enumerate((-30, -18, 18, 30)):
         fr = frac_near(-50.0, ly)
         p = F.pt(fr, 6.0)
-        x, y = W(*p)
-        flag(g, col, x, y, gzl(*p), "bjk" if k % 2 == 0 else "tr", phase=k)
+        if free_of_houses(p, 1.2):
+            flag(g, col, *W(*p), gzl(*p), "bjk" if k % 2 == 0 else "tr", phase=k)
         q = F.pt(fr, 12.0)
-        tree(g, *W(*q), gzl(*q), RNG.uniform(6, 8), RNG.uniform(2.0, 2.6))
+        if free_of_houses(q, 3.2):
+            tree(g, *W(*q), gzl(*q), RNG.uniform(6, 8), RNG.uniform(2.0, 2.6))
+    for lx, ly in ((-76.0, -6.2), (-66.5, -13.9)):         # along the back walls of the sheds
+        planter(g, col, lx, ly, 0.777, -0.629, 5.0, 1.4, trees=1)
+        bench(g, lx + 0.629 * 1.6, ly + 0.777 * 1.6, (0.629, 0.777))
     for ly in (-8.0, 8.0):
         fr = frac_near(-56.0, ly)
         p = F.pt(fr, 6.0)

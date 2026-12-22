@@ -151,19 +151,15 @@ def drop_block_wall():
     print("BLOCK WALL faces dropped (patch face_clear)", n, "world polygon", [tuple(round(v, 1) for v in W(*q)) for q in BLOCK])
 
 
-DRESS_CLEAR = [(72.6, 12.4), (76.0, 12.4), (76.0, 16.6), (72.6, 16.6)]
-
-
 def drop_dressing():
-    """Mirror of patch.json dress_clear: hide the kit tree and pots in front of the letters."""
+    """Mirror of patch.json dress_clear / bld_clear: hide the loose kit pieces the patch removes."""
+    patch = json.load(open(os.path.join(HERE, "patch.json"), encoding="utf-8"))
+    rules = patch["dress_clear"] + [{"poly": p, "kinds": [""]} for p in patch["bld_clear"]]
     gone = []
     for ob in bpy.data.objects:
         mod = ob.name.split("_", 1)[-1]
-        if ob.type != "EMPTY" or not mod.startswith(("K_tree", "K_pot_")):
-            continue
         t = ob.location  # no parent; matrix_world is stale until a depsgraph update
-        dx, dy = t.x - CX, t.y - CY
-        if inside((dx * CA + dy * SA, -dx * SA + dy * CA), DRESS_CLEAR):
+        if ob.type == "EMPTY" and any(mod.startswith(tuple(r["kinds"])) and inside((t.x, t.y), r["poly"]) for r in rules):
             ob.hide_render = ob.hide_viewport = True
             gone.append(ob.name)
     print("DRESS cleared (patch dress_clear)", gone)
