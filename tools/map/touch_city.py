@@ -6,7 +6,8 @@ python tools/map/touch_city.py --kit                                            
 Each pass is a module touch_<pass>.py with run(city, stats), kit(glb) or both. The map run reads the shipped files, drops
 what an earlier run added (touch_ meshes, placements marked `touch`) and applies the passes in order; only changed files
 are written. Nothing is added inside the landmark groups' footprints (assets/raw/map/landmarks/*/patch.json) and their
-lmx_ geometry stays as it is, but for faces that roads lifts or trims where they lie too close to another; squares needs
+lmx_ geometry stays as it is, but for faces that roads lifts or trims where they lie too close to another, and the old shop
+windows that windows cuts out; squares needs
 landmarks/footprint/patch.json (tools/map/lm_footprint.py). Road graph and anchors are never written; collision only by
 roads, which takes out the stairs it turns into slopes. The kit run always starts from the Blender export in KIT_BASE, so
 running it again changes nothing.
@@ -22,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from touch_lib import ROOT, City, Glb  # noqa: E402
 
-PASSES = ['coplanar', 'stairs', 'squares', 'signs', 'walls', 'roads', 'thin']  # thin last: it marks what the others made
+PASSES = ['coplanar', 'stairs', 'squares', 'signs', 'walls', 'roads', 'windows', 'thin']  # thin last: it marks what the others made
 KIT_BASE = '5b9560f:public/map/kit.glb'
 
 

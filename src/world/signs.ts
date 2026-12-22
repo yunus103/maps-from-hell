@@ -37,8 +37,8 @@ const ASPECT = CELL_W / CELL_H;
 const FONT = '"Georgia", "Cambria", "Times New Roman", serif';
 
 // Storefront sign sizes (m), heights above the sidewalk at the facade.
-const BOARD = { y: 3.8, maxW: 4.0, margin: 0.45, off: 0.17 }; // over the fascia cap and the facade string course (to 3.75, 0.14 out)
-const BLADE = { x: 0.24, y: 3.8, len: 2.0, off: 0.2 }; // vertical, on two brackets; clear of floor-1 cumbas
+const BOARD = { y: 2.77, maxW: 3.0, margin: 0.45, off: 0.12 }; // on the shopfront's empty name field (tools/map/kit3/shops.py SOCKETS)
+const BLADE = { x: 0.12, y: 3.8, len: 2.0, off: 0.2 }; // vertical, on two brackets; cumbas keep .25 m from a front's ends
 const SHED = { y: 4.25, w: 3.4, off: 0.12 }; // on the corrugated sign band
 const PLATE = { y: 2.86, w: 1.5, off: 0.07 }; // over the door's trim (kit door + trim top 2.79)
 // Free-standing storefronts (front.side = depth): the name painted big on both side walls, which face the traffic.

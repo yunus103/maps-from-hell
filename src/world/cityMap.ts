@@ -478,7 +478,7 @@ function tierOf(kit: KitInfo, name: string, inst: Placement, b: number, standIn:
   if (isMidSkin(name)) return TIER.mid;
   return inst.k || MID_KEEP.some((pre) => name.startsWith(pre)) ? TIER.near | TIER.mid : TIER.near;
 }
-const isMidSkin = (name: string) => name.startsWith('K_lodm') || name.startsWith('K_lodu') || name.startsWith('P_up');
+const isMidSkin = (name: string) => name.startsWith('K_lodm') || name.startsWith('K_lodu') || name.startsWith('P_up') || name.startsWith('P_corner');
 
 // Buildings with a mid stand-in (any K_lodm / K_lodu placement).
 function midOf(list: Iterable<Placement>, names: string[], hasLod: boolean[]) {
