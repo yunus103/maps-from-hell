@@ -18,6 +18,22 @@ Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 v
 
 Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmadan pahalı veya görüntüyü etkileyen deneyleri varsayılan yapma. Masaüstü tarayıcıdaki mobil profil, gerçek telefon doğrulamasının yerini tutmaz.
 
+## Güncel durum ve devam sırası • 24 Aralık 2026
+
+Mobil veride sayfanın tamamen kaybolduğu bildirimleri üzerine ilk 7 adımdan sonra açılış güvenilirliğine öncelik verildi. Dal yerel, henüz yayınlanmadı.
+
+1. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52`. Test ayrıntıları aşağıda.
+2. **Sıradaki tek dalga** — Mobil ağda dosya bazında takılma, kopma ve tekrar deneme. `src/net/files.ts` içindeki ortak sessizlik sayacını, tek dosya dururken diğerleri akmaya devam ettiği durumda ölç. Kısmi yanıt, 404 ve sunucu hatası senaryolarını yerel üretim paketinde yeniden üret.
+3. Eşzamanlı indirmeleri, ilk kareye kadar gereken kaynakları ve geçici bellek zirvesini ölç. Yükleme ve görüntü kalitesini önceki dalgayla karşılaştır.
+4. Ayrı test yayını için kullanıcı onayıyla ilerle. Gerçek mobil veri, Wi-Fi ve uzun sürüş sonuçlarına göre 7. adımın kalan kısmına ve 8–11'e dön.
+
+### İkinci dalga • Oturumu koruma
+
+- Eski `31adc95` paketinde Chrome çevrimdışıyken ana grafik bağlamının kaybı tetiklendiğinde yaklaşık 4 saniye sonra otomatik yenileme ve `ERR_INTERNET_DISCONNECTED` gözlendi. Bu, bildirilen sorunu üretebilen bir yol. Telefonlardaki asıl neden henüz bilinmiyor.
+- Yeni sürüm grafik bağlamı kaybolduğunda çizimi ve simülasyonu bekletiyor. Bağlam geri gelirken şehir çizimindeki eski GPU kaynakları yeni bağlamda kullanılmıyor. İntro devam ediyor, sürüş güvenlik için duraklatılmış kalıyor. Dört saniye sonra oyuncu isterse yeniden başlatabiliyor. Bu işlem mevcut sürüşü sonlandırıyor.
+- Kritik açılış hatalarında sayfa kendiliğinden yenilenmiyor. Kullanıcı yeniden denediğinde veya grafik seviyesi değiştirdiğinde sayfadan ayrılmadan önce oyun belgesi kontrol ediliyor. Kontrol başarısızsa kullanıcı aynı ekranda kalıyor. Kontrolden sonraki bağlantı kopmasını, tarayıcının sekmeyi kapatmasını veya ilk HTML'in hiç ulaşmamasını sayfa içindeki kod önleyemez.
+- `npm run build` sonrasında Playwright ve Chrome bulunan ortamda `node tools/check_recovery.mjs` çalıştır. Test yalnızca yerel üretim paketini açıyor. Eksik ana dosya, çevrimdışı tekrar deneme, oyun yerine gelen farklı HTML, bağlantı dönünce tekrar deneme, grafik seçimi, introda bağlam kaybı, gecikmiş yanıt, eğitimde duraklatma ve yeniden başlatma geçti. Düşük ve Orta profillerde geri dönen görüntü ayrıca kontrol edildi. `node tools/map/check_city_batches.mjs` geçti. M14/M22, Honor 400 ve iPhone doğrulaması bekliyor.
+
 ## İlk uygulama dalgası • 24 Aralık 2026
 
 - **1–3** Tavan kasası açılışta hazırlanıyor. İlk Düşük tanıtımında standart sedanla başlandığında dört aracın gerçek garajdan alınmış sabit görüntüleri kullanılıyor. Kısa tanıtımda araçlar dönmüyor. Görsel eksikse canlı garaj devreye giriyor. Tekrar izleme ve gerçek garaj 3B. Durağan sıralama sayfasında dünya çizimi duruyor. Açılış saati örtü altında bekliyor.
