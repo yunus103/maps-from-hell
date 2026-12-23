@@ -98,6 +98,14 @@ const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyone
   'touch_tabela', 'touch_boyaci', 'touch_stall', 'touch_bufe', 'touch_gazete', 'touch_cay', 'touch_balik', 'touch_cicek', 'touch_piyango'];
 const POST_HEIGHT = 3;
 
+// Classify a kit once, not every placement on every visit to a streamed tile.
+function postKinds(names: string[]) {
+  return names.map((name) => {
+    const kind = kitKind(name);
+    return POSTS.some((prefix) => kind.startsWith(prefix)) ? kind : null;
+  });
+}
+
 const enum Cat {
   Building,
   Detail,
@@ -896,15 +904,19 @@ function colMeshes(root: THREE.Object3D): ColMesh[] {
 
 function* buildColliders(world: RAPIER.World, meshes: ColMesh[], out: RAPIER.Collider[], shapes: Shape[] = []): Generator<number, void> {
   for (let i = 0; ; i++) {
-    let hulls = 0;
+    let pending = 0;
     for (const { pos, index, seams, thin, friction } of shapes) {
       const desc = index ? RAPIER.ColliderDesc.trimesh(pos, index, seams ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined) : RAPIER.ColliderDesc.convexHull(pos)!;
       if (friction !== undefined) desc.setFriction(friction);
       if (thin) desc.setCollisionGroups(THIN_GROUPS);
       out.push(world.createCollider(desc));
-      if (index) yield 1;
-      else if (++hulls % 16 === 0) yield 16;
+      pending++;
+      if (index || pending === 8) {
+        yield pending;
+        pending = 0;
+      }
     }
+    if (pending) yield pending;
     if (i === meshes.length) return;
     shapes = [];
     yield* colShapes(meshes[i], shapes);
@@ -912,13 +924,18 @@ function* buildColliders(world: RAPIER.World, meshes: ColMesh[], out: RAPIER.Col
 }
 
 // Post colliders of the placements' street clutter (POSTS).
-function* posts(world: RAPIER.World, kit: KitInfo, list: Placement[], out: RAPIER.Collider[]): Generator<number, void> {
-  let n = 0;
+function* posts(world: RAPIER.World, kit: KitInfo, kinds: (string | null)[], list: Placement[], out: RAPIER.Collider[]): Generator<number, void> {
+  let n = 0, scanned = 0;
   for (const inst of list) {
-    const name = kit.names[inst.m];
-    const kind = kitKind(name);
-    if (!POSTS.some((pre) => kind.startsWith(pre))) continue;
-    const parts = kit.module(name);
+    // Give the streamer a deadline check even in dense blocks with very few actual obstacles.
+    if (scanned === 128 || n === 16) {
+      yield n;
+      scanned = n = 0;
+    }
+    scanned++;
+    const kind = kinds[inst.m];
+    if (!kind) continue;
+    const parts = kit.module(kit.names[inst.m]);
     if (!parts.length) continue;
     const matrix = placementMatrix(inst);
     // Grounded pieces may lean with a hill. The three-metre obstruction
@@ -928,10 +945,12 @@ function* posts(world: RAPIER.World, kit: KitInfo, list: Placement[], out: RAPIE
       matrix.compose(scratch.p, scratch.q, scratch.s);
     }
     const c = post(world, parts, matrix, scratch.q, scratch.s, kind === 'K_tea_table');
-    if (c) out.push(c);
-    if (++n % 32 === 0) yield 32;
+    if (c) {
+      out.push(c);
+      n++;
+    }
   }
-  if (n % 32) yield n % 32;
+  if (n) yield n;
 }
 
 function drain<T>(g: Generator<unknown, T>): T {
@@ -1259,6 +1278,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   async function streamCity(set: TileSet) {
     const { manifest, far } = set;
     const names = manifest.modules;
+    const kinds = postKinds(names);
     const hasLod = far.buildings.map((b) => b.lod !== null);
     const placements = function* () {
       for (const t of set.tiles.values()) yield* t.placements;
@@ -1324,7 +1344,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
         const out: RAPIER.Collider[] = [];
         cols.set(key, out);
         yield* buildColliders(world, d.cols, out, d.built?.shapes);
-        yield* posts(world, kit, d.tile.placements, out);
+        yield* posts(world, kit, kinds, d.tile.placements, out);
       },
       dropColliders(key) {
         for (const c of cols.get(key) ?? []) world.removeCollider(c, false);
@@ -1434,7 +1454,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       render.flush(renderer);
     };
     drain(buildColliders(world, colMeshes(col.scene), []));
-    drain(posts(world, kit, layout.instances, []));
+    drain(posts(world, kit, postKinds(kit.names), layout.instances, []));
     addLamps(layout.modules, layout.instances);
   }
 
