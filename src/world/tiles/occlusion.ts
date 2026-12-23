@@ -10,10 +10,12 @@ import { CityBatch } from './batchPool';
 // Each question asks for where the camera will be while the answer is in use, give or take `r`; whenever the camera is
 // not there after all (a cut, a hitch), everything in the frustum is drawn until an answer fits again. Only the painted
 // houses hide anything: closed boxes under a closed roof (houseBox).
-// Phones only on High: a slow one's main thread pays more for writing the answers (3-8 ms a frame) than its GPU gets
-// back. ?occl=1 / 0 (or occlusion.on at runtime) forces it, for A/B.
+// Low: test whole buildings and street clusters instead of every window and prop. A partially visible
+// cluster stays in the frustum list. ?occl=1 / 0 keeps the full and disabled paths available for A/B.
 const FORCED = new URLSearchParams(location.search).get('occl');
-export const occlusion = { on: FORCED ? FORCED !== '0' : !MOBILE || TIER === 'high', ms: 0 /* in the worker */, late: 0 /* frames without a fitting answer */, frames: 0, r: 0 };
+const grouped = FORCED === 'groups' || (!FORCED && MOBILE && TIER === 'low');
+export const occlusion = { on: FORCED ? FORCED !== '0' : grouped || !MOBILE || TIER === 'high', grouped,
+  ms: 0 /* worker */, applyMs: 0, late: 0 /* frames without a fitting answer */, frames: 0, r: 0 };
 
 // A painted house in plan: its middle, the direction of its width, half its width and depth, up to its eaves. A body
 // lacks its front, which comes with its upper storeys (depth 0): both together are closed.
@@ -30,7 +32,7 @@ export type PackMessage = {
   hidden: Uint8Array; // per part
   houses: Float64Array; // x, z, direction, half width, half depth, top each
 };
-export type Pack = { key: number; id: Int32Array; batch: CityBatch[] };
+export type Pack = { key: number; id: Int32Array; batch: CityBatch[]; groups?: Group[] };
 // at: looked from, valid within r of it. cone: where the see-through cone leads (chaseCamera.ts CUT), null = there is none.
 export type Ask = { at: [number, number, number]; r: number; reach: number; cone: [number, number, number] | null };
 
@@ -41,13 +43,18 @@ const E = 1e-3; // more than the rounding to 32 bits
 
 export function pack(all: Group[], houses: House[]): Pack {
   const groups = all.filter((g) => g.members.length);
-  const parts = groups.reduce((n, g) => n + g.members.length, 0);
-  const p: Pack = { key: ++keys, id: new Int32Array(parts), batch: [] };
-  const m: PackMessage = { key: p.key, box: new Float32Array(groups.length * 5), first: new Int32Array(groups.length + 1), part: new Float32Array(parts * 5), hidden: new Uint8Array(parts), houses: closed(houses) };
+  const parts = grouped ? 0 : groups.reduce((n, g) => n + g.members.length, 0);
+  const p: Pack = { key: ++keys, id: new Int32Array(parts), batch: [], groups: grouped ? groups : undefined };
+  const m: PackMessage = { key: p.key, box: new Float32Array(groups.length * 5), first: new Int32Array(groups.length + 1), part: new Float32Array(parts * 5), hidden: new Uint8Array(grouped ? groups.length : parts), houses: closed(houses) };
   let k = 0;
   for (let i = 0; i < groups.length; i++) {
     const { bounds: { min, max }, members } = groups[i];
     put(m.box, i, min.x - E, min.z - E, max.x + E, max.z + E, max.y + E);
+    // A one-entry span already takes the worker's whole-box path. No per-part data crosses threads.
+    if (grouped) {
+      m.first[i + 1] = i + 1;
+      continue;
+    }
     for (const { batch, id } of members) {
       const sp = batch.spheres, ext = batch.extents, x = sp[id * 4], z = sp[id * 4 + 2], hx = ext[id * 3] + E, hz = ext[id * 3 + 2] + E;
       put(m.part, k, x - hx, z - hz, x + hx, z + hz, sp[id * 4 + 1] + ext[id * 3 + 1] + E);
@@ -83,9 +90,10 @@ function closed(houses: House[]) {
   return Float64Array.from(out);
 }
 
-// Its instances are about to change; what is hidden stays so until the next answer.
+// A grouped reply addresses the live membership. Invalidate it before a streamed tile reuses any ids.
 export function unpack(p: Pack) {
   live.delete(p.key);
+  if (p.groups) for (const g of p.groups) for (const { batch, id } of g.members) batch.reveal(id);
   const queued = add.findIndex((m) => m.key === p.key);
   if (queued >= 0) add.splice(queued, 1);
   else drop.push(p.key);
@@ -110,12 +118,19 @@ function start() {
     occlusion.on = false; // drawn as if there were no houses
   };
   worker.onmessage = ({ data: { changes, ms } }: MessageEvent<{ changes: Int32Array; ms: number }>) => {
+    const start = performance.now();
     for (let i = 0; i < changes.length; ) {
       const p = live.get(changes[i]), end = i + 2 + changes[i + 1];
       if (p) {
         for (let k = i + 2; k < end; k++) {
           const part = changes[k] >> 1;
-          if (changes[k] & 1) p.batch[part].hide(p.id[part]);
+          if (p.groups) {
+            const hide = changes[k] & 1;
+            for (const { batch, id } of p.groups[part].members) {
+              if (hide) batch.hide(id);
+              else batch.reveal(id);
+            }
+          } else if (changes[k] & 1) p.batch[part].hide(p.id[part]);
           else p.batch[part].reveal(p.id[part]);
         }
       }
@@ -124,6 +139,7 @@ function start() {
     held = asked;
     asked = null;
     answeredAt = performance.now();
+    occlusion.applyMs = answeredAt - start;
     occlusion.ms = ms;
   };
 }

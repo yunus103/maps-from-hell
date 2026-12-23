@@ -18,10 +18,47 @@ try {
   checkRunDraws(CityBatch);
   checkSlots(CityBatch);
   await checkStreaming(createStreamer);
+  await checkOcclusion(CityBatch);
 } finally {
   await server.close();
 }
 process.exit(0); // The streamer's browser scheduler (pause.ts) leaves its MessageChannel open in Node.
+
+async function checkOcclusion(CityBatch) {
+  // Use the worker's actual horizon code and delay delivery until the test advances the camera.
+  location.search = '?occl=groups';
+  let worker, reply;
+  globalThis.self = { postMessage(data) { reply = data; } };
+  globalThis.Worker = class {
+    constructor() { worker = this; }
+    postMessage(data) { self.onmessage({ data }); }
+  };
+  await server.ssrLoadModule('/src/world/tiles/horizon.worker.ts');
+  const { pack, unpack, lookBehind, occlusion } = await server.ssrLoadModule('/src/world/tiles/occlusion.ts');
+  assert.equal(occlusion.grouped, true);
+  const hidden = new Set();
+  const batch = { hide: id => hidden.add(id), reveal: id => hidden.delete(id) };
+  const group = (x, ...ids) => ({
+    bounds: new THREE.Box3(new THREE.Vector3(-1, 0, 34), new THREE.Vector3(x, 4, 38)),
+    members: ids.map(id => ({ id, batch })),
+  });
+  const p = pack([group(1, 1, 2), group(42, 3, 4)], [
+    { x: 0, z: 16, ux: 1, uz: 0, hw: 8, hd: 3, top: 12, closed: true },
+  ]);
+  const eye = new THREE.Vector3(0, 2, 0);
+  assert.equal(lookBehind(eye, null, 100), false);
+  const old = reply;
+  worker.onmessage({ data: old });
+  assert.deepEqual(hidden, new Set([1, 2])); // the wider group peeks out and must stay intact
+  assert.equal(lookBehind(eye, null, 100), true);
+  assert.equal(lookBehind(new THREE.Vector3(50, 2, 0), null, 100), false);
+  assert.equal(CityBatch.skipHidden, false);
+  unpack(p);
+  assert.equal(hidden.size, 0);
+  worker.onmessage({ data: old }); // a late reply after a tile has returned its ids
+  assert.equal(hidden.size, 0);
+  console.log('Group visibility, camera cuts and stale worker replies verified');
+}
 
 function checkList(CityBatch, instanced) {
   CityBatch.instanced = instanced;

@@ -213,7 +213,10 @@ function raise([ax, az, bx, bz, nx, nz, top]: Wall) {
   }
 }
 
-const distance = (b: Float32Array, o: number) => Math.hypot(Math.max(b[o] - ex, 0, ex - b[o + 2]), Math.max(b[o + 1] - ez, 0, ez - b[o + 3]));
+const distance = (b: Float32Array, o: number) => {
+  const x = Math.max(b[o] - ex, 0, ex - b[o + 2]), z = Math.max(b[o + 1] - ez, 0, ez - b[o + 3]);
+  return Math.sqrt(x * x + z * z);
+};
 
 // Whether the box at b[o] (x0, z0, x1, z1, top) is under the horizon over its whole width.
 function under(b: Float32Array, o: number) {
