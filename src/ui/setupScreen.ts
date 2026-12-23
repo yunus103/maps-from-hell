@@ -1,6 +1,6 @@
 import { getLang, onLangChange, setLang, tx } from '../game/lang';
 import { saveSettings, settings } from '../settings';
-import { applyDraft, buildGraphicsOptions, currentDraft, GO } from './graphicsOptions';
+import { applyDraft, buildGraphicsOptions, checkTierChange, currentDraft, GO } from './graphicsOptions';
 import { el } from './hud';
 
 // First launch (settings.graphics === null): a one-time overlay over whatever the game is doing. It swallows keys
@@ -27,8 +27,8 @@ export function createSetupScreen(root: HTMLElement) {
     sc.textContent = '';
     const panel = el('div', 'panel setup-panel', sc);
     el('h2', 'scr-title', panel, tx(GO.title));
-    el('p', 'scr-sub', panel, tx(GO.sub));
-    buildGraphicsOptions(panel, draft, false, () => {});
+    const note = el('p', 'scr-sub', panel, tx(GO.sub));
+    buildGraphicsOptions(panel, draft, false, () => { note.textContent = tx(GO.sub); });
     const lang = el('div', 'lang setup-lang', panel);
     for (const l of ['tr', 'en'] as const) {
       const b = el('button', 'lang-btn', lang, l.toUpperCase());
@@ -39,7 +39,7 @@ export function createSetupScreen(root: HTMLElement) {
     const go = el('button', 'btn btn-primary setup-go', panel);
     go.type = 'button';
     el('span', 'btn-label', go, tx(GO.start));
-    go.onclick = () => {
+    go.onclick = () => checkTierChange(draft, go, note, () => {
       const reload = applyDraft(draft);
       saveSettings();
       removeEventListener('keydown', swallow, true);
@@ -50,7 +50,7 @@ export function createSetupScreen(root: HTMLElement) {
         sc.remove();
         open = false;
       }
-    };
+    });
   };
   build();
   onLangChange(() => sc.isConnected && build());

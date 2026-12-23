@@ -234,6 +234,25 @@ function bound(geo: THREE.BufferGeometry) {
 }
 
 export class CityBatch {
+  private static readonly byMesh = new WeakMap<THREE.Object3D, CityBatch>();
+
+  // Three rebuilds its GPU cache on restore. Detach the previous cache's disposal handlers
+  // while its context is lost, before a resize of the view list tries to delete stale textures.
+  static releaseGpu(scene: THREE.Scene) {
+    scene.traverse((object) => {
+      const b = CityBatch.byMesh.get(object);
+      if (!b) return;
+      b.mesh.geometry.dispose();
+      for (const tex of [b.main.indirect, b.view.indirect, b.shadow.indirect, b.bm._matricesTexture, b.bm._colorsTexture!]) {
+        tex.dispose();
+        tex.clearUpdateRanges();
+        tex.needsUpdate = true;
+      }
+      b.viewStale = true;
+      b.shadowPos.set(Infinity, 0, 0);
+    });
+  }
+
   static skipHidden = false; // hiddenIds holds for the camera drawn next (occlusion.ts lookBehind)
   private static culledIn = -1; // the last frame a batch culled in
   // ?viewcull=0 (or CityBatch.viewCull = false at runtime): the main pass draws the whole main list, for A/B.
@@ -289,6 +308,7 @@ export class CityBatch {
     const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
     mesh.matrixAutoUpdate = false;
     this.bm = mesh as unknown as Internals;
+    CityBatch.byMesh.set(mesh, this);
     // Every batch has a colours texture: its alpha carries the LOD fade (cityMap.ts fadeShader). It exists from the
     // start because it changes the program (USE_BATCHING_COLOR), so no later tile recompiles the shader.
     this.bm._initColorsTexture();

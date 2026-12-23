@@ -1,9 +1,10 @@
 // The boot screen from index.html: a bar that fills by load stage and by what has been downloaded, gone once the first
 // frame is on screen. index.html's guard watches it (bar and text) to tell a slow load from a dead one.
-type BootFailure = 'webgl' | 'gpu' | 'load' | 'slow'; // slow: only until something moves again
+type BootFailure = 'webgl' | 'load' | 'slow'; // slow: only until something moves again
 declare global {
   interface Window {
     __bootFail?: (kind: BootFailure) => void; // index.html
+    __checkGamePage(done: (ok: boolean) => void): void;
   }
 }
 

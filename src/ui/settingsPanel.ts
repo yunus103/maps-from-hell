@@ -5,7 +5,7 @@ import { RADIO_NAMES, stepRadio } from '../audio';
 import { onSettingsChange, saveSettings, settings, type Channel, type ControlSize } from '../settings';
 import { el } from './hud';
 import { S } from './strings';
-import { applyDraft, buildGraphicsOptions, currentDraft, GO } from './graphicsOptions';
+import { applyDraft, buildGraphicsOptions, checkTierChange, currentDraft, GO } from './graphicsOptions';
 import { TIER } from '../quality';
 import { dialogTabs, openDialog } from './dialog';
 
@@ -187,17 +187,17 @@ function graphicsTab(box: HTMLElement) {
     syncReload();
   });
   const reloadRow = el('div', 'set-reload', box);
-  el('span', 'set-sub', reloadRow, tx(GO.reload_note));
+  const note = el('span', 'set-sub', reloadRow, tx(GO.reload_note));
   const apply = el('button', 'btn btn-primary set-apply', reloadRow);
   apply.type = 'button';
   el('span', 'btn-label', apply, tx(GO.apply));
   const syncReload = () => (reloadRow.hidden = draft.graphics === TIER);
   syncReload();
-  apply.onclick = () => {
+  apply.onclick = () => checkTierChange(draft, apply, note, () => {
     applyDraft(draft);
     saveSettings();
     location.reload();
-  };
+  });
   return () => {};
 }
 

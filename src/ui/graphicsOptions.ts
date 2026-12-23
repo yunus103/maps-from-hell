@@ -35,6 +35,26 @@ export const GO = {
 
 export type Draft = { graphics: GraphicsTier; clip: boolean; fpsCap: FpsCap };
 
+// A tier change navigates away. Don't save it or start the game until the page is reachable.
+export function checkTierChange(draft: Draft, button: HTMLButtonElement, note: HTMLElement, apply: () => void) {
+  const requested = draft.graphics;
+  if (requested === TIER) return apply();
+  button.disabled = true;
+  const previous = note.textContent;
+  note.textContent = tx({ tr: 'Bağlantı kontrol ediliyor…', en: 'Checking connection…' });
+  window.__checkGamePage((ok) => {
+    if (!button.isConnected) return;
+    button.disabled = false;
+    note.textContent = previous;
+    if (document.hidden || requested !== draft.graphics || document.getElementById('graphics-recovery')) return;
+    if (ok) apply();
+    else note.textContent = tx({
+      tr: 'Oyun sunucusuna ulaşılamadı. Bağlantını kontrol edip tekrar dene.',
+      en: 'Could not reach the game. Check your connection and try again.',
+    });
+  });
+}
+
 export const defaultClip = () => !MOBILE;
 export const currentDraft = (): Draft => ({
   graphics: settings.graphics ?? guessTier(),

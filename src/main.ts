@@ -41,7 +41,7 @@ import { createNpcVoice } from './world/npcVoice';
 import type { MapData } from './world/mapData';
 import { LEGACY, loadMap, type WorldGraph } from './world/roadGraph';
 import { cityStream, createCityMap } from './world/cityMap';
-import { skipEmptyDraws } from './world/tiles/batchPool';
+import { CityBatch, skipEmptyDraws } from './world/tiles/batchPool';
 import { MAP_ID } from './world/mapSelect';
 import { createDriftScore } from './game/drift';
 import { createMechanic } from './game/mechanic';
@@ -69,6 +69,7 @@ import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
 import { bootDone, bootFailed, bootProgress, breathe } from './ui/boot';
+import { watchGraphics } from './ui/graphicsRecovery';
 import { createCutscenePlayer, type StageProbe } from './ui/cutscene';
 import { BALCONIES } from './world/kitNames';
 import { propSolids, type PropSolid } from './world/pedCast';
@@ -191,23 +192,27 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = QUALITY.softShadows ? THREE.PCFShadowMap : THREE.BasicShadowMap;
 document.body.appendChild(renderer.domElement);
 let booted = false; // the first frame is on screen
-// three already calls preventDefault on a lost context, so the browser may hand it back and three rebuilds its GL
-// state (iOS drops it when backgrounded or short on memory). If no restore comes while the page is visible, the
-// frame would stay broken for good: reload instead (the wallet and progress are saved; a running shift is lost).
-// While loading, a reload would only lose it again: the boot screen says so and leaves the retry to the player.
-const RESTORE_WAIT_MS = 4000;
-let restoreTimer = 0;
-function awaitRestore() {
-  clearTimeout(restoreTimer);
-  if (!renderer.getContext().isContextLost() || document.hidden) return;
-  restoreTimer = window.setTimeout(() => {
-    if (!renderer.getContext().isContextLost()) return;
-    if (booted) location.reload();
-    else bootFailed('gpu');
-  }, RESTORE_WAIT_MS);
-}
-renderer.domElement.addEventListener('webglcontextlost', awaitRestore);
-document.addEventListener('visibilitychange', awaitRestore);
+// Context loss can happen while the modules below are still being initialised. Only touch a running
+// game after the first frame. Drives stay paused after recovery, just as on return from another app.
+const graphicsLost = watchGraphics(renderer.domElement, () => {
+  if (!booted) return;
+  intro?.setPaused(true);
+  game?.shift.setPaused(true);
+  game?.voice.setPaused(true);
+  touchUi.setVisible(false);
+  hornUp();
+  setAudioPaused(true);
+  frameMeter?.(0, false);
+}, () => {
+  if (!booted) return;
+  lastTime = null;
+  lastPacedFrame = 0;
+  quality.hold(QUALITY_HOLD);
+  if (intro) intro.setPaused(preparingIntro || document.hidden || touchUi.isPortrait());
+  else game?.voice.setPaused(game.shift.state.phase === 'paused');
+  setAudioPaused(!intro && !!game && !DRIVE_PHASES.includes(game.shift.state.phase));
+  redraw();
+});
 {
   // Hybrid laptops often run the browser on the integrated GPU; bug reports need to show which one it was.
   // Chrome masks RENDERER and needs the debug extension; Firefox returns the real (sanitised) string directly.
@@ -221,6 +226,7 @@ document.addEventListener('visibilitychange', awaitRestore);
 }
 
 const scene = new THREE.Scene();
+renderer.domElement.addEventListener('webglcontextlost', () => CityBatch.releaseGpu(scene));
 // Every frame, so without what is hidden (it catches up when shown) and the scene's own identity matrix.
 scene.updateMatrixWorld = (force) => {
   for (const o of scene.children) if (o.visible) o.updateMatrixWorld(force);
@@ -443,7 +449,6 @@ document.addEventListener('webkitfullscreenchange', refit);
 new ResizeObserver(refit).observe(renderer.domElement);
 
 renderer.domElement.addEventListener('webglcontextrestored', () => {
-  clearTimeout(restoreTimer);
   viewW = viewH = 0; // the size may have changed while lost
   refit();
 });
@@ -775,7 +780,7 @@ async function playIntro(trial: boolean) {
       preparingIntro = false;
     }
     if (!intro) return;
-    intro.setPaused(document.hidden || touchUi.isPortrait());
+    intro.setPaused(graphicsLost() || document.hidden || touchUi.isPortrait());
     cover.cover(false);
     // A full intro gives us time to fetch in the background. Skip/abort resumes immediately instead.
     if (resumeStreetVoices) setTimeout(resumeStreetVoices, 12000);
@@ -878,7 +883,7 @@ addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
-  if (!touchUi.isPortrait()) intro?.setPaused(preparingIntro || document.hidden);
+  if (!touchUi.isPortrait()) intro?.setPaused(graphicsLost() || preparingIntro || document.hidden);
 });
 
 if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls, ambience } });
@@ -1344,6 +1349,7 @@ onArrival(() => {
 });
 
 renderer.setAnimationLoop((time) => {
+  if (graphicsLost()) return;
   // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
   if (game && touchUi.isPortrait()) {
     // A drive starting upright (board pick, free drive, continue) keeps the rotate card over the pause screen.

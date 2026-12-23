@@ -34,17 +34,13 @@
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="map/kit3.glb" />
     <link rel="preload" as="fetch" crossorigin fetchpriority="low" href="map/besiktas/tiles/base.glb" />
     <script>
-      // Boot failure guard. main.ts loads the map and models with top-level awaits; one failed request (often a
-      // cold edge right after a deploy) used to leave the boot screen up forever with no message. An uncaught error
-      // that is followed by no progress for 5 s (15 s once the bar has moved again), or the game missing a file it needs (main.ts), reloads once; a second
-      // one, or no progress for 90 s, says what is wrong and offers a retry. Old syntax and guarded storage on purpose: this has to run in whatever browser opens the
-      // page (in-app WebViews included). sessionStorage, not the storage module: it only remembers the last reload.
+      // Keep the retry UI in this document even when the game bundle or the connection is gone.
+      // Old syntax on purpose: this must work before any module loads.
       // src/ui/boot.ts fills the bar and calls __bootFail for what only the game can notice.
       (function () {
         var TEXT = {
           old: ['Bu tarayıcı oyunu açamıyor. Chrome ya da Safari’nin güncel sürümüyle dene.', 'This browser can’t run the game. Try an up-to-date Chrome or Safari.'],
           webgl: ['3D grafik (WebGL 2) açılamadı. Tarayıcını güncelle ya da sayfayı Chrome veya Safari’de aç.', '3D graphics (WebGL 2) didn’t start. Update your browser, or open this page in Chrome or Safari.'],
-          gpu: ['Cihazın grafik belleği yetmedi. Açık uygulamaları kapatıp yeniden dene.', 'Your device ran out of graphics memory. Close other apps and try again.'],
           load: ['Oyun yüklenemedi.', 'The game couldn’t load.'],
           slow: ['Bağlantı çok yavaş ya da koptu.', 'The connection is very slow or lost.']
         };
@@ -55,16 +51,40 @@
         var limit = STALL_BUNDLE, kind = 'slow', box = null, shown = '', last = '', still = 0;
         function boot() { return document.getElementById('boot'); }
         function booting() { var b = boot(); return !b || !/\bdone\b/.test(b.className); }
-        // The host has the browser keep a 404 under /assets as long as the file itself, a year: reloading alone would
-        // find it again. So what the page is made of is looked up in the cache first, and what is missing there is
-        // asked for past it. For RELOAD_S at most; the reload happens either way.
-        function reload() {
+        // navigator.onLine can be true while the host is unreachable. Check the actual document
+        // (not a cached copy, captive portal or CDN error) before leaving the current page.
+        window.__checkGamePage = function (done) {
+          if (navigator.onLine === false || !window.fetch) return done(false);
+          var abort = window.AbortController && new AbortController();
+          var timer = setTimeout(function () {
+            finish(false);
+            if (abort) abort.abort();
+          }, 6000);
+          function finish(ok) {
+            if (!timer) return;
+            clearTimeout(timer);
+            timer = 0;
+            done(ok);
+          }
+          fetch(location.href, { cache: 'no-store', redirect: 'error', signal: abort ? abort.signal : undefined })
+            .then(function (r) { return r.ok && /text\/html/i.test(r.headers.get('content-type') || '') ? r.text() : ''; })
+            .then(function (text) { finish(text.indexOf('<div id="boot"') !== -1); }, function () { finish(false); });
+        };
+        // Refresh missing cached assets before a manual retry. Stop if the boot completed meanwhile.
+        function reload(btn) {
+          btn.disabled = true;
           var going = false, left = 1;
           function go() {
-            if (going) return;
+            if (going || !btn.isConnected || !booting()) return;
             going = true;
-            location.reload();
+            window.__checkGamePage(function (ok) {
+              if (!btn.isConnected || !booting()) return;
+              if (ok && !document.hidden && !document.getElementById('graphics-recovery')) return location.reload();
+              btn.disabled = false;
+              if (!ok) btn.textContent = tr ? 'Bağlantını kontrol edip tekrar dene' : 'Check your connection and retry';
+            });
           }
+          if (navigator.onLine === false) return go();
           function next() { if (!--left) go(); }
           function look(url) {
             left++;
@@ -79,16 +99,6 @@
             for (var i = 0; i < els.length; i++) look(els[i].src || els[i].href);
           } catch (e) { /* no fetch */ }
           next();
-        }
-        // Reload once by itself, never twice within two minutes; without storage there is no telling, so never.
-        function reloadOnce() {
-          if (navigator.onLine === false) return false; // it would leave the browser's own error page
-          try {
-            if (Date.now() - Number(sessionStorage.getItem('mfh.bootRetry') || 0) < 120000) return false;
-            sessionStorage.setItem('mfh.bootRetry', String(Date.now()));
-          } catch (e) { return false; }
-          reload();
-          return true;
         }
         function clear() {
           if (box && box.parentNode) box.parentNode.removeChild(box);
@@ -109,13 +119,15 @@
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.appendChild(document.createTextNode(tr ? 'Yeniden dene' : 'Try again'));
-          btn.onclick = function () { btn.disabled = true; reload(); };
+          btn.onclick = function () { reload(btn); };
           box.appendChild(btn);
           b.appendChild(box);
         }
-        window.__bootFail = function (k) {
-          if (k !== 'load' || !booting() || !reloadOnce()) fail(k);
-        };
+        window.__bootFail = fail;
+        // A key intended for the recovery dialog must not skip the intro or resume a drive.
+        window.addEventListener('keydown', function (e) {
+          if (document.getElementById('graphics-recovery')) e.stopImmediatePropagation();
+        }, true);
         function failed(k) {
           if (!booting()) return;
           kind = k;
@@ -143,7 +155,7 @@
             still = 0;
             limit = kind === 'slow' ? STALL : STALL_ERRED; // the bar also moves for downloads nobody waits for any more
             if (shown === 'slow') clear();
-          } else if (++still >= limit && !shown && !(kind !== 'slow' && reloadOnce())) fail(kind);
+          } else if (++still >= limit && !shown) fail(kind);
         }, 1000);
       })();
     </script>
@@ -171,11 +183,18 @@
       #boot .pct, #boot .msg { font: 600 max(13px, 1.9vh) system-ui, sans-serif; color: #f4ecd9; text-align: center; }
       #boot .pct { min-height: 1.3em; opacity: 0.75; font-variant-numeric: tabular-nums; }
       #boot .msg { max-width: 34em; padding: 0 1.2em; line-height: 1.4; }
-      #boot button {
+      #graphics-recovery {
+        position: fixed; inset: 0; margin: auto; z-index: 10000; width: min(28em, 84vw); box-sizing: border-box;
+        padding: 1.25em; color: #f4ecd9; background: #26221f; border: 3px solid #f4ecd9; border-radius: 1em;
+        font: 600 clamp(14px, 2.8vh, 18px)/1.45 system-ui, sans-serif; text-align: center;
+      }
+      #graphics-recovery::backdrop { background: rgba(38,34,31,.95); }
+      #graphics-recovery p { margin: 0; }
+      #boot button, #graphics-recovery button {
         display: block; margin: 1.6vh auto 0; padding: 1.2vh 2.4vh; min-height: 44px; font: inherit; color: #fff; cursor: pointer;
         background: #d9702e; border: 0.4vh solid #f4ecd9; border-radius: 99px;
       }
-      #boot button:disabled { opacity: 0.5; }
+      #boot button:disabled, #graphics-recovery button:disabled { opacity: 0.5; }
       #boot img { width: min(62vw, 46vh); width: min(62svw, 46svh); height: auto; filter: drop-shadow(0 0.6vh 0 #000); }
       #boot .bar {
         flex: none; /* ui.css's generic .bar has flex: 1, which stretched this to the screen height */
