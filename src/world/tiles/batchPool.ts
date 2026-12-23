@@ -3,8 +3,8 @@ import * as THREE from 'three';
 // One BatchedMesh of the city whose capacity is reused as tiles stream in and out:
 // - removed instances are only hidden and their ids kept on our own stack for the next add: BatchedMesh's own free
 //   list sorts itself on every addInstance, which with thousands of freed ids cost ~0.1 ms per insert;
-// - kit module geometry is added once and kept; a tile's own (bespoke) geometry goes into slots rounded up to a
-//   power of two, rewritten in place with setGeometryAt when a later tile needs a slot of that size, so the
+// - kit module geometry is added once and kept; a tile's own (bespoke) geometry goes into reusable size classes,
+//   rewritten in place with setGeometryAt when a later tile needs a slot of that size, so the
 //   vertex buffers never need optimize() (a full copy + upload);
 // - when there is no free id or slot the batch grows by GROW (setInstanceCount / setGeometrySize: a reallocation
 //   and full upload of that buffer, so rare: the spawn ring sizes it, reserve() adds streaming headroom once);
@@ -190,7 +190,12 @@ function visCapacity(n: number) {
   runFill = new Int32Array(n);
 }
 
-const slotSize = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(n, MIN_SLOT)));
+// Smaller slots mean less padding and fewer bytes to zero and upload on reuse. Each extra size also fragments
+// the free list, so use intermediate sizes only for batches with a measured reserve for that distribution.
+function slotSize(n: number, intermediate: boolean) {
+  const size = 2 ** Math.ceil(Math.log2(Math.max(n, MIN_SLOT)));
+  return intermediate && size > MIN_SLOT && n <= size * 0.75 ? size * 0.75 : size;
+}
 
 // `geo` with its normals in 4 bytes instead of 12 (off by up to 0.4 degrees).
 function packed(geo: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -277,9 +282,10 @@ export class CityBatch {
   private readonly sortedAt = new THREE.Vector3(Infinity, 0, 0);
 
   // tints: per-instance colours apply (else every instance stays white). round: bespoke geometry into reusable
-  // power-of-two slots (streaming); false = exact sizes (one-shot build).
+  // slots (streaming); false = exact sizes (one-shot build). slotReserve bounds preallocation for finer slots.
   constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean,
-              private readonly capacity?: { vertices: number; indices: number }) {
+              private readonly capacity?: { vertices: number; indices: number },
+              private readonly slotReserve?: { vertices: number; indices: number }) {
     const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
     mesh.matrixAutoUpdate = false;
     this.bm = mesh as unknown as Internals;
@@ -778,8 +784,8 @@ export class CityBatch {
 
   // A bespoke geometry id: a free slot of its size, else a new one.
   bespoke(geo: THREE.BufferGeometry): number {
-    const v = this.round ? slotSize(geo.attributes.position.count) : geo.attributes.position.count;
-    const i = this.round ? slotSize(geo.index!.count) : geo.index!.count;
+    const v = this.round ? slotSize(geo.attributes.position.count, !!this.slotReserve) : geo.attributes.position.count;
+    const i = this.round ? slotSize(geo.index!.count, !!this.slotReserve) : geo.index!.count;
     const key = `${v}:${i}`;
     const id = this.free.get(key)?.pop();
     if (id !== undefined) return this.mesh.setGeometryAt(id, packed(geo));
@@ -859,12 +865,15 @@ export class CityBatch {
     if (m.instanceCount * GROW > m.maxInstanceCount) this.growInstances(Math.ceil(m.instanceCount * GROW));
     const usedV = this.bm._nextVertexStart;
     const usedI = this.bm._nextIndexStart;
-    const target = (used: number, kit: number, current: number, all?: number) =>
-      Math.ceil(all === undefined ? Math.max(current, used * RESERVE) : Math.max(all, kit) + (used - kit) * RESERVE);
+    const target = (used: number, kit: number, current: number, all?: number, limit = Infinity) => {
+      const wanted = all === undefined ? Math.max(current, used * RESERVE) : Math.max(all, kit) + (used - kit) * RESERVE;
+      // Only limit the initial reservation. Never truncate occupied slots, and fit() can still grow on demand.
+      return Math.max(used, Math.min(Math.ceil(wanted), limit));
+    };
     const maxV = usedV + m.unusedVertexCount;
     const maxI = usedI + m.unusedIndexCount;
-    const v = target(usedV, this.kitVertices, maxV, this.capacity?.vertices);
-    const i = target(usedI, this.kitIndices, maxI, this.capacity?.indices);
+    const v = target(usedV, this.kitVertices, maxV, this.capacity?.vertices, this.slotReserve?.vertices);
+    const i = target(usedI, this.kitIndices, maxI, this.capacity?.indices, this.slotReserve?.indices);
     if (v !== maxV || i !== maxI) {
       m.setGeometrySize(v, i);
       this.grows++;

@@ -10,7 +10,7 @@ import { MAP_DIR } from './mapSelect';
 import { THIN_GROUPS } from '../block';
 import { MeshBuilder } from '../meshBuilder';
 import { swatchUV, worldMaterial } from '../palette';
-import { QUALITY } from '../quality';
+import { MOBILE, QUALITY } from '../quality';
 import { lightHooks } from '../lighting';
 import { staticCastersChanged } from '../shadowCache';
 import { FTUE_SEED, createRoadGraph, roadSpot, type WorldGraph } from './roadGraph';
@@ -456,6 +456,16 @@ function placementMatrix(inst: Placement, out = scratch.m) {
   return out.compose(scratch.p, scratch.q, scratch.s);
 }
 
+// Beşiktaş, including base.glb, with intermediate slot sizes (batchPool.ts). Summing the per-size peaks
+// across road edges with 436 m keep rings at the car and 250 m ahead gave 772,096 / 1,215,232 for ground.
+// For landmarks and leaves even the entire map fits (241,664 / 324,192 and 45,600 / 62,592). The mixed
+// kit batch needs its original headroom. These are preallocation limits, not limits on what can be drawn.
+const MOBILE_SLOTS: Partial<Record<Cls, Capacity>> = {
+  ground: { vertices: 820_000, indices: 1_310_000 },
+  lm: { vertices: 250_000, indices: 340_000 },
+  leaf: { vertices: 50_000, indices: 66_000 },
+};
+
 // The city's BatchedMeshes and their culling. Instances are grouped in CHUNK cells; each frame the cells near the
 // camera (and any still shown) are shown or hidden per category by view direction and distance, and buildings near
 // enough to leave the far tier pick theirs. Streamed tiles insert into and delete from the same batches.
@@ -463,7 +473,8 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   const groups = GROUPS.slice();
   if (mats.plaster) groups.push(['plaster', true]);
   const batches = groups.map(([cls, cast]) => {
-    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed, cast ? kit.capacity[cls] : undefined);
+    const slots = MOBILE && streamed && MAP_DIR === 'map/besiktas/' ? MOBILE_SLOTS[cls] : undefined;
+    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed, cast ? kit.capacity[cls] : undefined, slots);
     const m = b.mesh;
     m.name = `city-${cls}${cast || cls === 'leaf' ? '' : '-nocast'}`;
     m.castShadow = cast;

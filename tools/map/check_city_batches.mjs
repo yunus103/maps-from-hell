@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createServer } from 'vite';
 
 const server = await createServer({
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   optimizeDeps: { noDiscovery: true },
   appType: 'custom',
   logLevel: 'error',
@@ -16,17 +16,19 @@ try {
   const { createStreamer } = await server.ssrLoadModule('/src/world/tiles/streamer.ts');
   for (const instanced of [true, false]) checkList(CityBatch, instanced);
   checkRunDraws(CityBatch);
+  checkSlots(CityBatch);
   await checkStreaming(createStreamer);
 } finally {
   await server.close();
 }
+process.exit(0); // The streamer's browser scheduler (pause.ts) leaves its MessageChannel open in Node.
 
 function checkList(CityBatch, instanced) {
   CityBatch.instanced = instanced;
   let seed = 21;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const ext = { multiDrawElementsWEBGL() {} };
-  const renderer = { extensions: { has: () => instanced, get: () => ext } };
+  const renderer = { extensions: { has: () => instanced, get: () => ext }, info: { render: { frame: 0 } } };
   const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true);
   const m = batch.mesh;
   const cube = new THREE.BoxGeometry();
@@ -50,6 +52,7 @@ function checkList(CityBatch, instanced) {
   const frustum = new THREE.Frustum();
   let checked = 0;
   function frame() {
+    renderer.info.render.frame++;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     m.onBeforeRender(renderer, null, camera);
@@ -128,7 +131,7 @@ function checkRunDraws(CityBatch) {
     renderBufferDirect(camera, scene, geometry, material, mesh) { prepared.push(mesh._multiDrawCount); },
     getContext: () => gl,
     properties: { get: () => ({ currentProgram: { getUniforms: () => uniforms } }) },
-    info: { update(...args) { stats.push(args); } },
+    info: { render: { frame: 1 }, update(...args) { stats.push(args); } },
   };
   const camera = new THREE.PerspectiveCamera(55, 1.78, .1, 310);
   const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true);
@@ -150,6 +153,34 @@ function checkRunDraws(CityBatch) {
   console.log('WebGL 2 draws, instance counts, unrelated batches and extension restoration verified');
 }
 
+function checkSlots(CityBatch) {
+  const make = limit => new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, limit);
+  const road = new THREE.PlaneGeometry(1, 1, 8, 8); // 81 vertices, 384 indices
+  const normal = make();
+  const compact = make({ vertices: 192, indices: 768 });
+  const slot = batch => batch.mesh.getGeometryRangeAt(batch.bespoke(road));
+  const old = slot(normal);
+  assert.deepEqual([old.reservedVertexCount, old.reservedIndexCount], [128, 512]);
+  const id = compact.bespoke(road);
+  const mesh = compact.mesh;
+  const first = mesh.getGeometryRangeAt(id);
+  assert.deepEqual([first.reservedVertexCount, first.reservedIndexCount], [96, 384]);
+  compact.reserve();
+  assert.deepEqual([mesh.unusedVertexCount, mesh.unusedIndexCount], [96, 384]);
+  compact.release(id);
+  const shorter = new THREE.PlaneGeometry(1, 1, 7, 8);
+  assert.equal(compact.bespoke(shorter), id);
+  const before = compact.grows;
+  slot(compact);
+  assert.equal(compact.grows, before);
+  slot(compact); // past the reserve: grow, then check that the first slot survived intact
+  assert(compact.grows > before);
+  compact.reserve();
+  assert.equal(mesh.getGeometryRangeAt(id).indexCount, shorter.index.count);
+  assert.deepEqual(mesh.geometry.index.array.slice(0, shorter.index.count), shorter.index.array);
+  console.log('Bespoke slot padding, reuse, reserve and growth verified');
+}
+
 async function checkStreaming(createStreamer) {
   const live = new Set(), ground = new Set(), calls = [];
   let resolveDestination;
@@ -169,7 +200,7 @@ async function checkStreaming(createStreamer) {
   }, () => ({ load: 40, keep: 58, ahead: 1, col: 32, colAhead: 1, colKeep: 20 }));
   await stream.prime(64, 64);
   await stream.prime(192, 64);
-  const pending = stream.prime(1344, 64, true);
+  const pending = stream.prime(1344, 64, { replace: true });
   assert.deepEqual(live, new Set(['0_0', '1_0']));
   assert.deepEqual(ground, live);
   resolveDestination({});
