@@ -80,7 +80,8 @@ export const isTaxiSlot = (slot: number) => slotVariant('car', slot) === 'taxi';
 const models = new Map<string, THREE.Object3D>();
 const pending: VariantInstancedMesh[] = [];
 let modelsReady = false; // all of them; after a failure some may still arrive
-export const trafficModelsReady: Promise<void> = Promise.all(
+// The Node voice packer also imports this module. Only start the relative GLB requests in the game.
+export const trafficModelsReady: Promise<void> = typeof document === 'undefined' ? Promise.resolve() : Promise.all(
   Object.values(POOLS).flat().map((name) =>
     gltfLoader.loadAsync(`${import.meta.env.BASE_URL}models/traffic/${name}.glb`).then((g) => models.set(name, g.scene)),
   ),

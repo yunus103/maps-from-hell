@@ -790,6 +790,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     setPaused(on) {
       if (on === paused || ended) return;
       paused = on;
+      lastAt = performance.now();
       voice.setPaused(on);
     },
     skip,

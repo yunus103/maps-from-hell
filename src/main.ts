@@ -632,6 +632,7 @@ trackPedMeshes();
 // HUD and the screens itself. trial: a new player's run, ending where the FTUE starts; else back to the title.
 const introGate = game ? createIntroGate(document.getElementById('ui')!) : null;
 let intro: Intro | null = null;
+let preparingIntro = false;
 const INTRO_LOAD_MS = 20000; // the black cover is up meanwhile
 // Behind the title only the car's own block of the city stands, the rest is being built (cityStream.fill): a drive
 // starts once all it can meet does.
@@ -692,10 +693,13 @@ function onceBuilt({ x, z, heading }: WorldGraph['spawn'], go: () => void) {
 const CALM_FRAME_MS = 100;
 const CALM_MAX_MS = 2500;
 const START_CALM_MS = 500; // of a drive
-async function calmFrames(max = CALM_MAX_MS) {
+async function calmFrames(max = CALM_MAX_MS, waitForDraw = false) {
   const start = performance.now();
-  for (let calm = 0, last = start; (calm < 3 && last - start < max) || (level.traps?.building() && last - start < CALM_MAX_MS); ) {
+  let calm = 0, last = start, frame = renderer.info.render.frame;
+  while ((calm < 3 && performance.now() - start < max) || (level.traps?.building() && performance.now() - start < CALM_MAX_MS)) {
     await within(new Promise(requestAnimationFrame), max); // a hidden tab has no frames
+    if (waitForDraw && frame === renderer.info.render.frame) continue; // the menu pacer may skip this tick
+    frame = renderer.info.render.frame;
     const now = performance.now();
     calm = now - last < CALM_FRAME_MS ? calm + 1 : 0;
     last = now;
@@ -761,9 +765,16 @@ async function playIntro(trial: boolean) {
     cover.keys((code) => {
       if (code === 'Escape' || code === 'Enter' || code === 'Space') intro?.skip();
     });
+    // Orientation and visibility handlers must not start the clock while the first shot is covered.
+    preparingIntro = true;
     intro.setPaused(true);
-    await calmFrames();
-    intro.setPaused(document.hidden);
+    try {
+      await calmFrames(CALM_MAX_MS, true);
+    } finally {
+      preparingIntro = false;
+    }
+    if (!intro) return;
+    intro.setPaused(document.hidden || touchUi.isPortrait());
     cover.cover(false);
     // A full intro gives us time to fetch in the background. Skip/abort resumes immediately instead.
     if (resumeStreetVoices) setTimeout(resumeStreetVoices, 12000);
@@ -866,7 +877,7 @@ addEventListener('keydown', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
-  if (!touchUi.isPortrait()) intro?.setPaused(document.hidden);
+  if (!touchUi.isPortrait()) intro?.setPaused(preparingIntro || document.hidden);
 });
 
 if (DEV) Object.assign(window, { __mfh: { game, car, clip, renderer, graph, lighting, post, scene, camera, controls, ambience } });
@@ -1341,7 +1352,7 @@ renderer.setAnimationLoop((time) => {
   if (intro && !document.hidden) {
     const upright = touchUi.isPortrait();
     if (upright) holdForRotate();
-    intro.setPaused(upright);
+    intro.setPaused(preparingIntro || upright);
   }
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase));
