@@ -16,6 +16,43 @@ import { inputOverride, queueReset, type DriveInput } from './input';
 
 const UPDATE_INTERVAL = 0.25;
 
+// ?fps: a readout for phones without a console. Only accepted animation-loop ticks count.
+// No GPU readbacks or timer queries. Nothing is stored or sent.
+export function createFrameMeter(renderer: THREE.WebGLRenderer) {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;bottom:env(safe-area-inset-bottom,0px);left:50%;transform:translateX(-50%);' +
+    'background:#000b;color:white;padding:2px 5px;white-space:nowrap;font:11px monospace;pointer-events:none;z-index:9999';
+  el.hidden = true;
+  document.body.appendChild(el);
+  const samples = new Float32Array(1024);
+  let previous = NaN, elapsed = 0, n = 0, hitches = 0;
+  function reset() {
+    el.hidden = true;
+    previous = NaN;
+    n = elapsed = hitches = 0;
+  }
+  document.addEventListener('visibilitychange', reset);
+  return (time: number, active: boolean) => {
+    if (!active || document.hidden) {
+      if (Number.isFinite(previous)) reset();
+      return;
+    }
+    const dt = time - previous;
+    previous = time;
+    if (!(dt > 0)) return;
+    samples[n++] = dt;
+    elapsed += dt;
+    if (dt > 100) hitches++;
+    if (elapsed < 3000 && n < samples.length) return;
+    const p95 = samples.subarray(0, n).sort()[Math.ceil(n * .95) - 1];
+    const { width, height } = renderer.domElement;
+    const path = renderer.extensions.has('WEBGL_multi_draw') ? 'MD' : 'GL';
+    el.textContent = `${(1000 * n / elapsed).toFixed(1)} FPS  p95 ${p95.toFixed(1)}ms  >100ms ${hitches}  ${width}×${height} ${path}`;
+    el.hidden = false;
+    n = elapsed = hitches = 0;
+  };
+}
+
 export function createDebugOverlay(renderer: THREE.WebGLRenderer) {
   const el = document.createElement('div');
   el.style.cssText =

@@ -3,7 +3,7 @@ import './bootAssets';
 import { chunk, joinLater, lateArrivals, onArrival, prefetch, within } from './net/files'; // first: modules below start loading as they are imported
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { createDebugOverlay, installPerf, PERF } from './debug';
+import { createDebugOverlay, createFrameMeter, installPerf, PERF } from './debug';
 import { readInput } from './input';
 import { Car, carParams } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
@@ -352,6 +352,7 @@ addEventListener('keydown', (e) => {
 });
 
 const debug = createDebugOverlay(renderer);
+const frameMeter = params.has('fps') ? createFrameMeter(renderer) : null;
 if (PERF) installPerf({ renderer, scene, camera, world, car, post, graph });
 let devVisible = DEV;
 function showDev(v: boolean) {
@@ -1368,6 +1369,7 @@ renderer.setAnimationLoop((time) => {
   wasSimulating = simulate;
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
+  frameMeter?.(time, booted && simulate && !covered && !building && !game?.garage.isOpen());
   if (covered && booted) { // the city waits for the boot's first frame (`titled`)
     if (covered === 'draw' && time - coverDrawn > COVER_FRAME_MS) {
       covered = 'drawn';

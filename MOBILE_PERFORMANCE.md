@@ -17,3 +17,32 @@ Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 v
 11. Ölçülen darboğaza göre adaptif kalite ve tekrar testleri.
 
 Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmadan pahalı veya görüntüyü etkileyen deneyleri varsayılan yapma. Masaüstü tarayıcıdaki mobil profil, gerçek telefon doğrulamasının yerini tutmaz.
+
+## İlk uygulama dalgası • 24 Aralık 2026
+
+- **1–3** Tavan kasası açılışta hazırlanıyor. İlk Düşük tanıtımında standart sedanla başlandığında dört aracın gerçek garajdan alınmış sabit görüntüleri kullanılıyor. Kısa tanıtımda araçlar dönmüyor. Görsel eksikse canlı garaj devreye giriyor. Tekrar izleme ve gerçek garaj 3B. Durağan sıralama sayfasında dünya çizimi duruyor. Açılış saati örtü altında bekliyor.
+- **4–5** Mobil Beşiktaş için zemin, önemli yapılar ve bitki tamponları daha küçük aralıklarla ayrılıyor. Gerektiğinde büyüme yolu açık. İlk Düşük introda ikincil ses paketleri ertelendi. Tekil ses isteği beklemiyor. Uzak fizik dosyalarını indirme sırası henüz değişmedi.
+- **6** Mobil Düşük artık bina ve sokak nesnesi gruplarını bir bütün olarak test ediyor. Bir bölümü görünen gruplar korunuyor. Kamera yanıtın geçerli olduğu alanın dışındaysa normal çizim yapılıyor. Gölge listesi bağımsız. Orta ve Yüksek varsayılanları değişmedi.
+- **7** Sokak engeli sınıflandırması her yerleşim için tekrarlanmıyor. Yeni bölgelerde 8 dışbükey gövde, 16 engel veya 128 yerleşim taramasından sonra süre bütçesi tekrar kontrol edilebiliyor. Aracın altındaki acil çarpışmalar bekletilmiyor. Tek büyük üçgen ağının Rapier içinde hazırlanması hâlâ kesintisiz.
+
+### Ölçüm kaydı
+
+Yerel üretim paketi, masaüstü Chrome, dokunmatik profil, 844 × 390 CSS piksel, DPR 2. Masaüstü sonuçlarından Samsung FPS tahmini yapılmamalı.
+
+| Deney | Bulgular |
+| --- | --- |
+| Türkçe intro, 4× CPU yavaşlatma | Aynı yerel makinede önce `31adc95`, sonra yeni paket. Örtü kalkana dek yaklaşık 24,2 → 19,8 sn. İlk 9 saniyede ana çizim 37,6 → 41,0 FPS, p95 44,8 → 42,3 ms, ortalama üçgen 581.013 → 298.269. Sonradan oluşan program 1 → 0. 100 ms üzeri aralık 6 → 4, en uzunu 201 → 192 ms. Her paket bir kez ölçüldü. Yeni pakette 5,8 ve 6,4 sn civarındaki sıçramalar araştırılmalı. |
+| Akış kontrolleri | Düşük profilde intro atlama, eğitim, duraklatma, Orta profilde serbest sürüş ve duraklatma geçti. Chrome'da `WEBGL_multi_draw` gizlenmişken de Düşük intro, atlama ve eğitimde WebGL hatası ya da bağlam kaybı olmadı. Bu kısa kontrol o yoldaki yoğun sürüş maliyetini ölçmüyor. |
+| İlk açılış | İzlenen WebGL tampon ve doku tahsisleri yaklaşık 497 → 370 MiB. Önceki İngilizce ve sonraki Türkçe kayıtlar farklı koşular. Sürücünün fiziksel bellek tüketimi ölçülmedi. İlk araç tanıtımından eğitime tek WebGL bağlamı, gerçek garaj açıldığında ikinci bağlam. |
+| Harita rezervi | Üç grupta intro 63,75 → 40,60 MiB, normal başlangıç 60,89 → 40,60 MiB, eğitim 65,77 → 40,60 MiB. Bu değerler geometri tamponları. Yukarıdaki kazanca eklenmemeli. Harita yeniden üretilirse tekrar ölçülmeli. |
+| Gündüz sürüşü | `?mobile&dev&perf&tier=low&q=0`, F3 ile panel kapalı, serbest sürüş, `__perf.run([24,26,14],30)`. Aynı oturumda `__stream.occlusion.on` sırasıyla kapalı, açık, açık, kapalı. Ortalama gönderilen üçgenler 539.838 / 358.680 / 360.445 / 538.035. Yaklaşık %33 azalma. Bir açık koşuda 164 ms civarında tekil çizim sıçraması görüldü. Sebebi doğrulanmadı. |
+| Görsel karşılaştırma | Aynı kamera ve sabit sahnede eleme açık ve kapalı iki çizim. 1266 × 585 çözünürlükte 83 kare çiftinin 67’sinde kanal başına 10/255 üzeri fark yok. En yüksek fark sayısı tek karede 218 piksel. İkinci turda aynı ayarla tekrar çizilen kontrol karelerinde eşik üstü fark sıfır. Piksel eşitliği garantisi yok. |
+| Uzun rota | `__perf.black(true)` ve `__perf.bench('tour',32,false)` ile ilk gün batımı turunda 4.782 karenin 4’ünde karanlık satır uyarısı. Bu kontrol tek satırın %20’sini sınar. Tam ekran kararma kanıtı yok. Gün batımı tekrarında 0/4.787, gündüz 0/4.779, yoğun rotada 0/3.245. WebGL hatası saptanmadı. Hızlandırılmış test FPS kıyası için uygun değil. |
+
+### Telefon doğrulaması ve sıradaki işler
+
+1. Test sürümünde `?tier=low&fps` kullan. Aynı yolu `?tier=low&fps&occl=0` ile karşılaştır. Tanı ekranı aktif sürüş ve hareketli introda yaklaşık 3 saniyelik pencerelerde FPS, p95 kare aralığı, 100 ms üstü aralık sayısı, çözünürlük ve çoklu çizim desteğini gösterir. MD uzantının bulunduğunu, GL yedek yolu gösterir. Ekran dışarıya veri göndermez. Normal URL'de kapalıdır.
+2. M14 ve M22’de soğuk açılış, erken atlama, eğitim, yoğun sokak, sahil, görev ara sahnesi, garaja girip çıkma, arka plandan dönüş ve en az 15 dakika sonunda gün batımını kaydet. Honor 400 ve Mi 17T’de görünüm ve akıcılığı kontrol et. Hedef hareketli bölümlerde ısınmış halde 30+ FPS, p95 yaklaşık 33,3 ms ve tekrarlayan 100 ms üstü takılma olmaması.
+3. **8–11** Cephe ve mağaza ışık dokularında RGB kanalları farklı. Griye çevrilmemeli. Tek kanallı 512² yapı maskesinde olası tasarruf yaklaşık 1 MiB. Büyük atlas sıkıştırması, çoklu çizim desteği olmayan cihazlara özel maliyet, akşam aydınlatması ve adaptif eşikler ayrı denenecek. Görüş mesafesi, trafik, çözünürlük basamakları ve gölgeler bu dalgada düşürülmedi.
+
+Yerel doğrulama için `npm run build` ve `node tools/map/check_city_batches.mjs` çalıştırılır. Araç modelleri değişirse güncel üretim paketiyle ve Playwright kurulu ortamda `node tools/models/bake_intro_showroom.mjs` çalıştırılıp görseller kontrol edilir, ardından paket yeniden oluşturulur.
