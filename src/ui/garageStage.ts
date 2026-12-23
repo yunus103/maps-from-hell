@@ -539,6 +539,7 @@ let running = false;
 
 function loop(p: Stage) {
   let last = performance.now();
+  let paced = 0;
   let t = 0;
   running = true;
   const tick = (now: number) => {
@@ -547,6 +548,12 @@ function loop(p: Stage) {
       return;
     }
     requestAnimationFrame(tick);
+    // Let direct manipulation and camera flights use every frame. Pace the idle mobile turntable only.
+    const interval = 1000 / 30;
+    if (MOBILE && !grabbing && flight < 0 && p.controls.autoRotate) {
+      if (now - paced < interval - 1) return;
+      paced = Math.max(paced + interval, now - interval);
+    } else paced = now;
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
     t += dt;

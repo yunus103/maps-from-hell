@@ -3,6 +3,7 @@
 // instead of ~1000 small ones). Without packs (dev server, or a clip newer than the build) a clip is its own file.
 import { audioUrl } from './audio';
 import type { Lang } from './game/types';
+import { getLang, onLangChange } from './game/lang';
 
 export interface VoiceManifest {
   labels: Record<string, string>; // speaker label (en) -> speaker key
@@ -21,6 +22,7 @@ let manifestAt = -Infinity;
 let index: PackIndex | null = null;
 const packOf = new Map<string, VoicePack>(); // "tr/yoldas/<hash>" -> pack
 const packBytes = new Map<VoicePack, Promise<ArrayBuffer | null>>();
+const languages = new Map<VoicePack, Set<string>>();
 
 // The build's pack index; null on the dev server (Vite answers a missing file with index.html).
 const indexP: Promise<PackIndex | null> = fetch(audioUrl('voice/packs.json'))
@@ -28,7 +30,14 @@ const indexP: Promise<PackIndex | null> = fetch(audioUrl('voice/packs.json'))
   .catch(() => null)
   .then((ix) => {
     index = ix;
-    if (ix) for (const [name, p] of Object.entries(ix.packs)) for (const k of Object.keys(p.clips)) packOf.set(k, name as VoicePack);
+    if (ix) for (const [name, p] of Object.entries(ix.packs)) {
+      const langs = new Set<string>();
+      for (const k of Object.keys(p.clips)) {
+        packOf.set(k, name as VoicePack);
+        langs.add(k.split('/', 1)[0]);
+      }
+      languages.set(name as VoicePack, langs);
+    }
     return ix;
   });
 
@@ -65,9 +74,24 @@ function loadPack(name: VoicePack): Promise<ArrayBuffer | null> {
 // Fetches the packs one after another (the first is needed soonest), across callers too: YOLDAŞ asks first, at the
 // gesture that unlocks audio, the NPCs a frame later.
 let queue: Promise<unknown> = Promise.resolve();
+// Only speculative requests wait. clipBytes can always bypass the queue for a line being spoken.
+let streets: Promise<void> = Promise.resolve();
+export function deferStreetVoices() {
+  let resume!: () => void;
+  streets = new Promise<void>((resolve) => (resume = resolve));
+  return resume;
+}
+const requested = new Set<VoicePack>();
+onLangChange(() => {
+  if (requested.size) void loadVoicePacks([...requested]);
+});
 export function loadVoicePacks(names: VoicePack[]): Promise<unknown> {
-  for (const n of names) queue = queue.then(() => loadPack(n));
-  return queue;
+  return Promise.all(names.map(async (n) => {
+    requested.add(n);
+    if (n !== 'core') await streets;
+    if (languages.get(n)?.has(getLang())) queue = queue.then(() => loadPack(n));
+    return queue;
+  }));
 }
 
 // A clip's compressed bytes (a fresh copy: decodeAudioData detaches what it gets). A clip in a pack waits for

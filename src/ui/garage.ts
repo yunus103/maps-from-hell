@@ -93,6 +93,7 @@ export type GarageOpts = {
   onRoad?: boolean; // opened from a place mid-shift
   order?: ItemDef | null; // the running order's item: vehicles that can't carry it can't be picked
   ahead?: boolean; // false: only the vehicles shown are made ready, not their neighbours (the intro)
+  views?: ReadonlyMap<VehicleId, HTMLImageElement>; // non-interactive intro only
 };
 
 export function createGarage(root: HTMLElement) {
@@ -128,11 +129,13 @@ export function createGarage(root: HTMLElement) {
   function close() {
     if (!open) return;
     open = false;
-    unmountStage();
+    if (!opts.views) unmountStage();
     wrap.classList.remove('show');
     wrap.textContent = '';
     dom = null;
-    opts.onClose?.();
+    const closed = opts.onClose;
+    opts = {};
+    closed?.();
   }
 
   // ---------- state ----------
@@ -387,12 +390,22 @@ export function createGarage(root: HTMLElement) {
 
   function renderStage() {
     if (noStage) return;
+    if (opts.views) {
+      const view = opts.views.get(veh);
+      if (view) dom!.hole.replaceChildren(view);
+      return;
+    }
     dressStage(shownVehicle(), look(), opts.ahead);
     focusStage(cat === 'dealer' ? null : cat);
   }
 
   function update() {
     if (!open || !dom) return;
+    if (opts.views) {
+      renderPanel();
+      renderStage();
+      return;
+    }
     renderTop();
     renderRail();
     renderStrip();
@@ -445,6 +458,13 @@ export function createGarage(root: HTMLElement) {
       renderTop();
       renderStage();
       wrap.classList.add('show');
+      if (opts.views) {
+        // Keep the normal layout and translated stats. Navigation and purchasing are hidden in this shot.
+        renderRail();
+        renderStrip();
+        renderPanel();
+        return;
+      }
       // The rest a frame apart: one layout of it all is a long stop on a slow phone. The stage comes last, it is
       // framed by the finished page.
       const rest = [

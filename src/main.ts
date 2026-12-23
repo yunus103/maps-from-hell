@@ -22,6 +22,7 @@ import type { CarSample, CityEvent, GamePhase, Place, ScreenActions, Traps } fro
 import { getLang, onLangChange, setLang, tx } from './game/lang';
 import { S } from './ui/strings';
 import { createVoice } from './game/voice';
+import { deferStreetVoices } from './voiceClips';
 import { crashLine } from './game/lines';
 import { createNavigator } from './game/navigator';
 import { createShift, needsFtue } from './game/shift';
@@ -616,6 +617,10 @@ function createGame(graph: WorldGraph) {
     hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast, cutscene, doorFigure, discovery,
   };
 }
+// The title can receive a gesture well before playIntro starts. Keep its audio unlock from also
+// downloading the reaction and street packs while the opening district is being assembled.
+const resumeStreetVoices = graph && QUALITY.direct && needsFtue() && !introSeen() &&
+  !params.has('ftue') && !params.has('pilot') ? deferStreetVoices() : undefined;
 const game = graph ? createGame(graph) : null;
 let pedMeshes = 0;
 function trackPedMeshes() {
@@ -703,6 +708,7 @@ async function playIntro(trial: boolean) {
   cover.cover(true, () => cityStream.leave());
   let back: CarSample | null = null;
   const done = (played = false) => {
+    resumeStreetVoices?.();
     intro = null;
     markIntroSeen();
     // Watched to the end by a new player: the last shot already stands where the tutorial starts, so no cut.
@@ -724,6 +730,7 @@ async function playIntro(trial: boolean) {
     level.traps?.reroll(0); // the streets the intro drives into are the FTUE layout's fakes
     // The tutorial needs these streets too, however long they take. Unless the player goes to the title instead.
     if (!(await cityStream.placeAt(mid.x, mid.z, cover.progress))) {
+      resumeStreetVoices?.();
       cover.keys(null);
       cover.cover(false);
       return shift.toTitle();
@@ -735,7 +742,7 @@ async function playIntro(trial: boolean) {
     if (!ready) throw new Error('took too long to load');
     const [{ createIntro, warmIntro }] = ready;
     back = sampleCar(0);
-    await warmIntro(document.getElementById('ui')!, garage);
+    const showroom = await warmIntro(document.getElementById('ui')!, garage, trial);
     await cover.gesture();
     setAudioPaused(false);
     void playMusic('title');
@@ -750,7 +757,7 @@ async function playIntro(trial: boolean) {
       fakeHit: fakeHitFx,
       clearFx: () => juice.clear(),
       poof: () => juice.failed(),
-    }, { trial, from, done });
+    }, { trial, from, done, showroom });
     cover.keys((code) => {
       if (code === 'Escape' || code === 'Enter' || code === 'Space') intro?.skip();
     });
@@ -758,6 +765,8 @@ async function playIntro(trial: boolean) {
     await calmFrames();
     intro.setPaused(document.hidden);
     cover.cover(false);
+    // A full intro gives us time to fetch in the background. Skip/abort resumes immediately instead.
+    if (resumeStreetVoices) setTimeout(resumeStreetVoices, 12000);
   } catch (err) {
     // Never between a player and the game: a chunk that fails to load skips the intro this once.
     console.warn('intro failed', err);
@@ -1217,6 +1226,8 @@ async function warmUpShaders() {
     await lateArrivals(LATE_MS);
     trackPedMeshes();
     await lateArrivals(LATE_MS);
+    // The first heavy package would otherwise compile its flat-shaded material during the opening shot.
+    if (game && !game.load.preview.parent) scene.add(game.load.preview);
     // See agentMesh's batchedDepth: the city's batched casters share it too (alpha-tested ones get their own anyway).
     scene.traverse((o) => {
       const b = o as THREE.BatchedMesh;
@@ -1299,6 +1310,7 @@ async function warmUpShaders() {
       o.layers.mask = layers;
     }
     target?.dispose();
+    if (game) scene.remove(game.load.preview);
     lighting.apply();
     renderer.setRenderTarget(null);
     renderer.setScissorTest(false);
@@ -1426,6 +1438,9 @@ renderer.setAnimationLoop((time) => {
   }
   if (intro) intro.update(dt, impact);
   else updateGame(dt, impact);
+
+  // The rank pages have a fixed backdrop. Keep the voice, captions, skip input and resize handling live.
+  if (intro?.still() && !freeCam && !devVisible && performance.now() > redrawUntil) return;
 
   lighting.setBraking(simulate && input.brake > 0 && car.stats.vLong > 1);
   juice.update(frozen ? 0 : dt, game?.drift.view().chain ?? 1, input.handbrake, simulate);

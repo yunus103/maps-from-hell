@@ -24,6 +24,8 @@ const WOBBLE_K = 160; // spring
 const WOBBLE_D = 7; // damping
 
 export interface Load {
+  /** The detached roof load can participate in the boot draw without changing the car's load or livery. */
+  readonly preview: THREE.Group;
   setLoad(kind: PackageKind | null): void;
   step(body: RAPIER.RigidBody, stats: CarStats, input: DriveInput, dt: number): void;
   update(dt: number, impact: number): void;
@@ -118,5 +120,5 @@ export function createLoad(model: CarModel): Load {
     pivot.rotation.set(pitch, 0, roll);
   }
 
-  return { setLoad, step, update };
+  return { preview: pivot, setLoad, step, update };
 }

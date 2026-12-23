@@ -15,7 +15,8 @@ import {
 } from '../game/intro/stage';
 import { clockText } from '../game/shift';
 import { RANKS, UNLOCKS } from '../game/progression';
-import { VEHICLES } from '../game/vehicles';
+import { VEHICLES, activeVehicle } from '../game/vehicles';
+import { QUALITY } from '../quality';
 import { loadVehicleModel } from '../carModel';
 import { getLang, tx } from '../game/lang';
 import { playSfx } from '../sfx';
@@ -77,12 +78,29 @@ export interface Intro {
   camera(dt: number): boolean; // true: the intro placed the camera this frame, the chase camera stays off
   input(): DriveInput;
   driving(): boolean; // the physics runs
+  still(): boolean;
   setPaused(on: boolean): void;
   skip(): void;
 }
 
-// Behind the cover: the garage builds its scene and shaders and each vehicle it will show, so the beat has no hitch.
-export async function warmIntro(root: HTMLElement, garage: IntroDeps['garage']) {
+type Showroom = Map<VehicleId, HTMLImageElement>;
+
+// The first Low drive starts in the stock sedan. Its short, non-interactive dealer sequence can use the
+// garage's own baked views without creating a second GL context. Do not delay the opening for these images.
+export async function warmIntro(root: HTMLElement, garage: IntroDeps['garage'], trial: boolean) {
+  if (QUALITY.direct && trial && activeVehicle().id === 'sedan') {
+    const views: Showroom = new Map();
+    for (const id of ['sedan' as const, ...SHOWROOM]) {
+      const img = new Image();
+      img.alt = '';
+      img.className = 'intro-vehicle';
+      img.fetchPriority = 'low';
+      img.src = `${import.meta.env.BASE_URL}ui/garage/intro/${id}.webp`;
+      img.decode().then(() => views.set(id, img), () => {}); // missing or delayed: use the live dealer
+    }
+    return views;
+  }
+  // Replays with equipped cosmetics and the other tiers keep the live, rotating showroom.
   const models = SHOWROOM.map((id) => VEHICLES[id].model).filter((m) => m !== null);
   await Promise.race([Promise.all(models.map(loadVehicleModel)), new Promise((r) => setTimeout(r, WARM_MS))]);
   root.classList.add('intro-hide-garage');
@@ -114,7 +132,7 @@ const COAST: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false, r
 const STAND: DriveInput = { ...COAST, handbrake: true };
 const BRAKE: DriveInput = { ...COAST, brake: 1 };
 
-export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; done(played: boolean): void }): Intro {
+export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; done(played: boolean): void; showroom?: Showroom }): Intro {
   const { root, camera, car, graph, chase, voice, hud, screens, garage } = d;
   const list = INTRO.filter((b) => opts.trial || b.id !== 'go');
   const offers = introOffers(graph);
@@ -566,7 +584,10 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       },
       cues: [
         [0.8, () => ring('.slip-row.wallet')], // the slip has unrolled
-        [1.3, () => garage.open('vehicles', { ahead: false })], // loads its stage behind the slip
+        [1.3, () => {
+          const views = opts.showroom;
+          garage.open('vehicles', { ahead: false, views: views?.size === SHOWROOM.length + 1 ? views : undefined });
+        }],
         [2.6, () => ring('.slip-row.neg')],
         [4.5, () => {
           ring(null);
@@ -584,6 +605,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     ranks: {
       start() {
         garage.close();
+        opts.showroom?.clear();
         panel.textContent = '';
         mode('intro-still', true); // the same slip again, not a new one printing
         ring('.rank-panel');
@@ -704,6 +726,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
 
   d.city.setDensity(0);
   voice.hold(true);
+  const ranks = () => QUALITY.direct && (beat.id === 'ranks' || beat.id === 'top');
   next();
 
   return {
@@ -740,7 +763,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       const p = car.model.group.position;
       nav.car = { x: p.x, z: p.z, heading: heading() };
       const v = car.body.linvel();
-      d.city.update(step, {
+      if (!ranks() && !garage.isOpen()) d.city.update(step, {
         x: p.x, z: p.z, vx: v.x, vz: v.z, heading: nav.car.heading, speed: car.stats.speed, impact: 0, drifting: false, beta: 0, driftTime: 0,
       }, false);
       d.damage.update(step, 0, shift.health);
@@ -762,7 +785,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       const p = car.body.translation();
       return driver.drive(driveT, { x: p.x, z: p.z, heading: heading(), speed: car.stats.speed });
     },
-    driving: () => !paused && !ended,
+    driving: () => !paused && !ended && !garage.isOpen() && !ranks(),
+    still: () => ranks() && (beat.id === 'top' || t > 0.8),
     setPaused(on) {
       if (on === paused || ended) return;
       paused = on;
