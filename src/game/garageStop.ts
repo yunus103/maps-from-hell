@@ -1,6 +1,7 @@
 // Garage and dealer places on the map: drive into the ring and stop, and the garage screen opens (main pauses the
 // shift). Like the mechanic, but the interaction is a menu. Works for any map that has 'garage'/'dealer' places.
 import * as THREE from 'three';
+import { ADDS_LIGHT } from '../direct';
 import { splitTwoSided, twoSidedPair } from '../twoSided';
 import type { CarSample, HudFx, L10n, Place, RoadGraph, ShiftState } from './types';
 
@@ -64,6 +65,7 @@ function buildMarker(scene: THREE.Scene, p: StopPlace) {
   const color = COLOR[p.kind];
   const common = { color, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide };
   const beamMat = new THREE.MeshBasicMaterial({ ...common, opacity: 0.22, blending: THREE.AdditiveBlending });
+  beamMat.defines = ADDS_LIGHT;
   const group = new THREE.Group();
   group.position.set(p.x, p.y, p.z);
   group.visible = false;

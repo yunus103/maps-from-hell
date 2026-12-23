@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { textureSoon } from '../bootAssets';
 import { lightHooks } from '../lighting';
 import { QUALITY } from '../quality';
 
@@ -9,7 +10,6 @@ import { QUALITY } from '../quality';
 // share of the building's wall paint, which the batch colour carries: colour = vertex + share * (paint - 1).
 // An instance without paint has a white batch colour, which leaves the vertex colour as it is.
 export type PaintCls = 'p' | 'pleaf' | 'pglass' | 'pshop';
-export const PAINT_MATERIALS: Record<string, PaintCls> = { P_a: 'p', P_leaf: 'pleaf', P_glass: 'pglass', P_shop: 'pshop' };
 
 const PAINT_MIN = 0.55;
 const THIN_MAX = 0.45;
@@ -26,6 +26,8 @@ export function paintedLight(m: THREE.Material, sun: string, shade: string, vivi
   const prev = m.onBeforeCompile.bind(m);
   m.onBeforeCompile = (sh, renderer) => {
     prev(sh, renderer);
+    // lighting.ts skips lights behind the surface, unless the material wraps its light round (cityMap.ts leaves).
+    if (!sh.fragmentShader.includes('directDiffuse += saturate(')) sh.fragmentShader = `#define ONE_SIDED_LIGHT\n${sh.fragmentShader}`;
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
       `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= ${sun};\nreflectedLight.indirectDiffuse *= ${shade};${vivid ? VIVID : ''}`);
   };
@@ -33,15 +35,14 @@ export function paintedLight(m: THREE.Material, sun: string, shade: string, vivi
   m.customProgramCacheKey = () => `${key()}|painted`;
 }
 
-export async function paintMaterials(base: string): Promise<Record<PaintCls, THREE.MeshStandardMaterial>> {
-  const tex = async (file: string) => {
-    const t = await new THREE.TextureLoader().loadAsync(base + file);
+export function paintMaterials(base: string): Record<PaintCls, THREE.MeshStandardMaterial> {
+  const tex = (file: string) => {
+    const t = textureSoon(base + file, file.includes('glow') ? '#000' : '#d8c8b4');
     t.colorSpace = THREE.SRGBColorSpace;
-    t.flipY = false;
     t.anisotropy = QUALITY.anisotropy;
     return t;
   };
-  const [atlas, glow, shop, shopGlow] = await Promise.all(['map/pilot/atlas.webp', 'map/pilot/atlas_glow.webp', 'map/kit3_shop.webp', 'map/kit3_shop_glow.webp'].map(tex));
+  const [atlas, glow, shop, shopGlow] = ['map/pilot/atlas.webp', 'map/pilot/atlas_glow.webp', 'map/kit3_shop.webp', 'map/kit3_shop_glow.webp'].map(tex);
   const night = { emissive: 0xffd6a0, emissiveIntensity: 0 };
   const mats: Record<PaintCls, THREE.MeshStandardMaterial> = {
     // Houses are open at the back: both sides cast, or the sun shines through them.

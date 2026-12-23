@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from '../gltf';
 import { QUALITY } from '../quality';
+import { CrowdBatch } from './agentMesh';
 import { ARCHETYPES, CLIPS, KID_SCALE, type Archetype, type Clip } from './pedCast';
+import { later, pause } from './tiles/pause';
 
-// Pedestrian rendering: GPU-skinned instancing. The people GLBs (assets/raw/people/build/build_people.py) hold one
+// Pedestrian rendering: GPU-skinned instancing. The people GLBs (assets/raw/people/build/build_people.py, then
+// tools/models/pack_people.py) hold one
 // skinned mesh per archetype on a shared rig plus every clip. On load each rig's clips are baked (30 samples/s) into
 // one float texture of bone matrices (both rigs stacked in one); every archetype is a geometry of a BatchedMesh whose
 // vertex shader skins from that texture. Per instance: two clip samples (crossfade) and six colour slots, in a small
@@ -96,6 +99,8 @@ const KID: Record<(typeof SLOTS)[number], number[]> = {
   bottom: [0x2b3f63, 0x3a3a40, 0x3e5a80], accent: [0xc0392b, 0xd9a63a, 0x2f9e9a, 0xe0694f, 0xd98a93], skin: SKIN, hair: HAIR_DARK,
 };
 
+const PERSON = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.6); // m, from the feet: a dive, the angler's rod
+
 const tmpColor = new THREE.Color();
 // Six linear colours (18 floats) for one person.
 export function pickLook(arch: Archetype, kid: boolean, rand: () => number, out: Float32Array = new Float32Array(18)): Float32Array {
@@ -114,36 +119,35 @@ export function pickLook(arch: Archetype, kid: boolean, rand: () => number, out:
 // ---------- baking ----------
 type ClipInfo = { row: number; frames: number; duration: number; loop: boolean };
 type Rig = { boneTex: THREE.DataTexture; clips: Record<Clip, ClipInfo>; geos: Map<string, THREE.BufferGeometry> }; // <arch>, <arch>_lod
+// pose: writes every frame of every clip into rows of `width` texels, from row y0 on.
+type Baked = Omit<Rig, 'boneTex'> & { width: number; rows: number; pose(data: Float32Array, width: number, y0: number): Promise<void> };
 let rigs: Promise<Record<'m' | 'f', Rig>> | null = null;
 // Meshes that join the scene once their GLBs arrive; main.ts waits for these before precompiling shaders, so their
 // first appearance on screen doesn't compile mid-drive.
 export const pendingPedMeshes: Promise<unknown>[] = [];
 
 function loadRigs() {
-  rigs ??= Promise.all((['m', 'f'] as const).map((k) => new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/people/people_${k}.glb`).then((g) => bake(g, HEIGHT[k]))))
+  rigs ??= Promise.all((['m', 'f'] as const).map((k) => gltfLoader.loadAsync(`${import.meta.env.BASE_URL}models/people/people_${k}.glb`).then((g) => bake(g, HEIGHT[k]))))
     .then(([m, f]) => {
       // Both rigs in one bone texture (f's rows below m's), so one draw can hold every archetype.
-      const [a, b] = [m.boneTex.image, f.boneTex.image];
-      const w = Math.max(a.width, b.width);
-      const data = new Float32Array(w * (a.height + b.height) * 4);
-      for (const [img, y0] of [[a, 0], [b, a.height]] as const) {
-        const src = img.data as Float32Array;
-        for (let y = 0; y < img.height; y++) data.set(src.subarray(y * img.width * 4, (y + 1) * img.width * 4), (y0 + y) * w * 4);
-      }
-      const boneTex = new THREE.DataTexture(data, w, a.height + b.height, THREE.RGBAFormat, THREE.FloatType);
+      const w = Math.max(m.width, f.width);
+      const data = new Float32Array(w * (m.rows + f.rows) * 4);
+      const boneTex = new THREE.DataTexture(data, w, m.rows + f.rows, THREE.RGBAFormat, THREE.FloatType);
       boneTex.needsUpdate = true;
-      for (const c of Object.values(f.clips)) c.row += a.height;
-      m.boneTex.dispose();
-      f.boneTex.dispose();
-      m.boneTex = f.boneTex = boneTex;
-      return { m, f };
+      for (const c of Object.values(f.clips)) c.row += m.rows;
+      later(async () => {
+        await m.pose(data, w, 0);
+        await f.pose(data, w, m.rows);
+        boneTex.needsUpdate = true;
+      });
+      return { m: { ...m, boneTex }, f: { ...f, boneTex } };
     });
   return rigs;
 }
 
 const isPart = (name: string) => (ARCHETYPES as readonly string[]).includes(name.replace(/_lod$/, ''));
 
-function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, height: number): Rig {
+function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, height: number): Baked {
   const root = gltf.scene;
   root.updateMatrixWorld(true);
   const skinned: THREE.SkinnedMesh[] = [];
@@ -164,7 +168,6 @@ function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, h
     clips[name] = { row: rows, frames, duration: c.duration, loop: LOOPED[name] };
     rows += frames;
   }
-  const data = new Float32Array(nb * 3 * 4 * rows);
   const m = new THREE.Matrix4();
   const norm = new THREE.Matrix4();
   // Normalise from the idle rest pose: feet on y = 0, standing `height` tall.
@@ -206,22 +209,46 @@ function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, h
     const s = height / (hi - lo);
     norm.makeScale(s, s, s).setPosition(0, -lo * s, 0);
   }
-  const e = new THREE.Matrix4();
-  for (const name of CLIPS) {
-    const info = clips[name];
-    for (let f = 0; f < info.frames; f++) {
-      const t = (f / (info.frames - 1)) * info.duration;
-      sample(name, t, (b, mat) => {
-        e.multiplyMatrices(norm, mat);
-        const o = ((info.row + f) * nb * 3 + b * 3) * 4;
-        const el = e.elements; // column-major; store rows 0..2
-        data.set([el[0], el[4], el[8], el[12], el[1], el[5], el[9], el[13], el[2], el[6], el[10], el[14]], o);
+  // As sample() for every frame, six times as fast: the tracks read straight and the bones multiplied by hand, without
+  // the mixer and the scene graph.
+  const pose = async (data: Float32Array, width: number, y0: number) => {
+    mixer.stopAllAction(); // back to rest, which holds where a clip has no track
+    const nodes: THREE.Object3D[] = []; // the bones and what they hang from, parents first
+    const add = (o: THREE.Object3D) => {
+      if (nodes.includes(o)) return;
+      if (o !== root) add(o.parent!);
+      nodes.push(o);
+    };
+    bones.forEach(add);
+    const above = nodes.map((o) => nodes.indexOf(o.parent!));
+    const at = bones.map((b) => nodes.indexOf(b));
+    const bind = skel.boneInverses.map((inv) => new THREE.Matrix4().multiplyMatrices(inv, bindMatrix));
+    const world = nodes.map(() => new THREE.Matrix4());
+    let row = y0;
+    for (const name of CLIPS) {
+      const { frames, duration } = clips[name];
+      const local = nodes.map((o) => ({ position: o.position.clone(), quaternion: o.quaternion.clone(), scale: o.scale.clone() }));
+      const tracks = byName.get(name)!.tracks.map((track) => {
+        const { nodeName, propertyName } = THREE.PropertyBinding.parseTrackName(track.name);
+        const node = local[nodes.findIndex((o) => o.name === nodeName)];
+        return { to: node?.[propertyName as keyof typeof node], from: (track as THREE.KeyframeTrack & { createInterpolant(): THREE.Interpolant }).createInterpolant() };
       });
+      for (let f = 0; f < frames; f++, row++) {
+        await pause();
+        const t = (f / (frames - 1)) * duration;
+        for (const { to, from } of tracks) to?.fromArray(from.evaluate(t));
+        for (let i = 0; i < nodes.length; i++) {
+          const { position, quaternion, scale } = local[i];
+          m.compose(position, quaternion, scale);
+          world[i].multiplyMatrices(above[i] < 0 ? norm : world[above[i]], m);
+        }
+        for (let b = 0; b < nb; b++) {
+          const el = m.multiplyMatrices(world[at[b]], bind[b]).elements; // column-major; store rows 0..2
+          for (let r = 0, o = (row * width + b * 3) * 4; r < 3; r++) for (let c = 0; c < 4; c++) data[o++] = el[c * 4 + r];
+        }
+      }
     }
-  }
-  mixer.stopAllAction();
-  const boneTex = new THREE.DataTexture(data, nb * 3, rows, THREE.RGBAFormat, THREE.FloatType);
-  boneTex.needsUpdate = true;
+  };
 
   // One geometry per archetype: the primitives (one per material) merged, colour + slot per vertex, the two
   // strongest bone weights.
@@ -264,18 +291,25 @@ function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, h
         const k = vo + i;
         const [px, pz] = rod ? turn(P.getX(i), P.getZ(i), bx, bz) : [P.getX(i), P.getZ(i)];
         const [nx, nz] = rod ? turn(N.getX(i), N.getZ(i), 0, 0) : [N.getX(i), N.getZ(i)];
-        position.set([px, P.getY(i), pz], k * 3);
-        normal.set([nx, N.getY(i), nz], k * 3);
-        color.set(s ? [1, 1, 1] : [tmpColor.r, tmpColor.g, tmpColor.b], k * 3);
+        position[k * 3] = px;
+        position[k * 3 + 1] = P.getY(i);
+        position[k * 3 + 2] = pz;
+        normal[k * 3] = nx;
+        normal[k * 3 + 1] = N.getY(i);
+        normal[k * 3 + 2] = nz;
+        color[k * 3] = s ? 1 : tmpColor.r;
+        color[k * 3 + 1] = s ? 1 : tmpColor.g;
+        color[k * 3 + 2] = s ? 1 : tmpColor.b;
         slot[k] = s;
         // two strongest influences (the build limits to two already)
-        const ws = [W.getX(i), W.getY(i), W.getZ(i), W.getW(i)];
-        const js = [J.getX(i), J.getY(i), J.getZ(i), J.getW(i)];
-        const order = [0, 1, 2, 3].sort((a, b) => ws[b] - ws[a]);
-        const w0 = ws[order[0]];
-        const w1 = ws[order[1]];
-        bonesAttr[k * 2] = remap[js[order[0]]];
-        bonesAttr[k * 2 + 1] = remap[js[order[1]]];
+        let a = 0, b = -1, w0 = W.getX(i), w1 = -1;
+        for (let c = 1; c < 4; c++) {
+          const w = W.getComponent(i, c);
+          if (w > w0) [a, b, w0, w1] = [c, a, w, w0];
+          else if (w > w1) [b, w1] = [c, w];
+        }
+        bonesAttr[k * 2] = remap[J.getComponent(i, a)];
+        bonesAttr[k * 2 + 1] = remap[J.getComponent(i, b)];
         weight[k] = w0 + w1 > 0 ? w0 / (w0 + w1) : 1;
       }
       const I = g.index;
@@ -294,7 +328,7 @@ function bake(gltf: { scene: THREE.Group; animations: THREE.AnimationClip[] }, h
     geo.setIndex(new THREE.BufferAttribute(index, 1));
     geos.set(arch, geo);
   }
-  return { boneTex, clips, geos };
+  return { width: nb * 3, rows, pose, clips, geos };
 }
 
 // ---------- shader ----------
@@ -373,7 +407,7 @@ export function createPedCrowd(scene: THREE.Scene, capacity: number, shadows = Q
   // Two BatchedMeshes, `capacity` instances each: near (full meshes, shadows) and far (decimated, no shadow). Every
   // frame the first n instances of each get this frame's people; the rest are hidden.
   type Batch = {
-    mesh: THREE.BatchedMesh; inst: THREE.DataTexture; data: Float32Array;
+    mesh: CrowdBatch; inst: THREE.DataTexture; data: Float32Array;
     geo: Partial<Record<Archetype, number>>; geoAt: Int32Array; n: number; shown: number;
   };
   let near: Batch | null = null;
@@ -400,7 +434,7 @@ export function createPedCrowd(scene: THREE.Scene, capacity: number, shadows = Q
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
       mat.onBeforeCompile = (s) => inject(s, u, true);
       mat.customProgramCacheKey = () => 'ped-lit';
-      const mesh = new THREE.BatchedMesh(capacity, nv, ni, mat);
+      const mesh = new CrowdBatch(capacity, nv, ni, mat);
       const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
       depth.onBeforeCompile = (s) => inject(s, u, false);
       depth.customProgramCacheKey = () => 'ped-depth';
@@ -414,7 +448,8 @@ export function createPedCrowd(scene: THREE.Scene, capacity: number, shadows = Q
       const first = geo[geos[0][0]]!;
       for (let k = 0; k < capacity; k++) mesh.setVisibleAt(mesh.addInstance(first), false);
       mesh.frustumCulled = false; // instances roam the map; a stale bound would cull them
-      mesh.perObjectFrustumCulled = false; // bounds are the raw rig's, not the skinned, scaled person
+      // Each one is, by a sphere that holds a person in any pose: the geometry's own bounds are the raw rig's.
+      mesh.getBoundingSphereAt = (_, sphere) => sphere.set(PERSON.center, PERSON.radius);
       mesh.sortObjects = false;
       mesh.castShadow = shadows && !lod;
       mesh.receiveShadow = true;
@@ -493,7 +528,7 @@ export function createPedCrowd(scene: THREE.Scene, capacity: number, shadows = Q
 
 // Simit carts: a static prop, one InstancedMesh (fixed colours from the GLB's c_RRGGBB materials).
 export function createCartMesh(scene: THREE.Scene, spots: readonly { x: number; y: number; z: number; yaw: number }[]) {
-  const loaded = new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/people/simit_cart.glb`).then((g) => {
+  const loaded = gltfLoader.loadAsync(`${import.meta.env.BASE_URL}models/people/simit_cart.glb`).then((g) => {
     const parts: { geo: THREE.BufferGeometry; hex: number }[] = [];
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => {

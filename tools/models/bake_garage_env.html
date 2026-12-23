@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Bakes the garage's reflections, public/ui/garage/env.bin (read by src/ui/garageStage.ts): three's RoomEnvironment
+     through PMREMGenerator, which costs a phone over a second of shader compiling at run time. Only the levels rough
+     surfaces read are kept (faces of 32 px and less: roughness 0.2 and up), as half-float RGB, bit for bit.
+     Run `npm run dev`, open /tools/models/bake_garage_env.html and save the link. -->
+<a id="out">baking...</a>
+<script type="module">
+  import * as THREE from 'three';
+  import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+  const FACE = 32;
+  const W = 336; // 3 faces of 16 px on each of 7 levels
+  const renderer = new THREE.WebGLRenderer();
+  const target = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04);
+  const rows = FACE * 3; // 2 rows of 32 px faces, then 2 of 16 px
+  const px = new Uint16Array(W * rows * 4);
+  renderer.readRenderTargetPixels(target, 0, target.height - FACE * 4, W, rows, px);
+  const out = [];
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < (y < FACE * 2 ? FACE * 3 : W); x++) out.push(...px.subarray((y * W + x) * 4, (y * W + x) * 4 + 3));
+  const a = document.getElementById('out');
+  a.href = URL.createObjectURL(new Blob([new Uint16Array(out)]));
+  a.download = a.textContent = 'env.bin';
+  window.baked = out;
+</script>

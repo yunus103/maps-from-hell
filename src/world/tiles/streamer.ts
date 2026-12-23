@@ -1,5 +1,6 @@
 import type { TileKey, TileManifest } from './tileTypes';
 import { hyp } from '../../hyp';
+import { pause } from './pause';
 
 // Keeps the streamed city's tiles loaded around a focus (the car): a render ring that reaches past the fog, pushed
 // ahead along the velocity, and a smaller collider ring that grows with speed. Tiles leave a ring only past its
@@ -12,8 +13,9 @@ export type TileInfo = TileManifest['tiles'][number];
 
 export interface StreamHost<D> {
   fetch(key: TileKey): Promise<D>;
-  // Render build: yields the instance inserts done since its last yield.
-  build(key: TileKey, data: D): Generator<number, void>;
+  // Render build: yields the instance inserts done since its last yield, and 'outline' once all of it that shows from
+  // afar is up.
+  build(key: TileKey, data: D): Generator<number | 'outline', void>;
   show(key: TileKey): void; // fully built: visible from now
   unload(key: TileKey): void; // also mid-build
   colliders(key: TileKey, data: D): Generator<number, void>; // yields colliders created
@@ -52,7 +54,9 @@ const UNLOADS_PER_FRAME = 1;
 const EMERGENCY_PAD = 24; // m: a tile this close to the focus without colliders is built at once
 const MAX_AHEAD = 250; // m
 const RETRY_MS = 5000; // after a failed fetch
+const PRIME_RETRY_MS = 60000; // prime() waits for a tile once (net/files.ts has tried it three times by then); the frames ask again
 const RECENT = 120; // frames of msMax
+const PRIME_MS = 6; // of a tile between two chances for the page
 
 type State<D> = {
   info: TileInfo;
@@ -64,7 +68,8 @@ type State<D> = {
   fetching: Promise<void> | null;
   failed: number; // performance.now() of the last failed fetch
   render: 'none' | 'building' | 'live';
-  build: Generator<number, void> | null;
+  build: Generator<number | 'outline', void> | null;
+  outline: boolean;
   col: 'none' | 'building' | 'live';
   colGen: Generator<number, void> | null;
   wantR: boolean;
@@ -89,7 +94,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
       maxX: Math.max((info.ix + 1) * size, bx1),
       minZ: Math.min(info.iz * size, bz0),
       maxZ: Math.max((info.iz + 1) * size, bz1),
-      data: null, fetching: null, failed: -Infinity, render: 'none', build: null, col: 'none', colGen: null,
+      data: null, fetching: null, failed: -Infinity, render: 'none', build: null, outline: false, col: 'none', colGen: null,
       wantR: false, keepR: false, wantC: false, keepC: false, d: Infinity, stamp: 0,
     };
     grid.set(gridKey(info.ix, info.iz), s);
@@ -189,8 +194,9 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     ));
   }
 
-  // Steps one tile's render build; false when the budget ran out first.
-  function stepRender(s: State<D>, deadline: number, budget: { inserts: number }): boolean {
+  // Steps one tile's render build, to its end or (outline) until what shows from afar is up; false when the budget ran
+  // out first.
+  function stepRender(s: State<D>, deadline: number, budget: { inserts: number }, outline = false): boolean {
     if (s.render === 'none') {
       s.render = 'building';
       s.build = host.build(s.info.key, s.data!);
@@ -203,9 +209,15 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
       if (r.done) {
         s.render = 'live';
         s.build = null;
+        s.outline = true;
         host.show(s.info.key);
         stats.loads++;
         return true;
+      }
+      if (r.value === 'outline') {
+        s.outline = true;
+        if (outline) return true;
+        continue;
       }
       budget.inserts -= r.value;
       stats.inserts += r.value;
@@ -239,6 +251,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     slow(t, 'unload', s.info.key);
     s.render = 'none';
     s.build = null;
+    s.outline = false;
     stats.unloads++;
   }
 
@@ -248,25 +261,50 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     s.colGen = null;
   }
 
-  // Everything near (x, z) loaded and built now, no budget: the spawn ring behind the loading screen, or a teleport.
-  // The caller pauses update() meanwhile so the old focus can't drop a fetch.
-  // Keep both spawn rings at startup. On a teleport release the old district's
-  // slots only after fetching, just before building the destination into them.
-  async function prime(x: number, z: number, replace = false) {
-    for (let round = 0; round < 3; round++) {
-      evaluate(x, z, 0, 0);
-      todo.length = 0;
-      for (const s of active) if ((s.wantR || s.wantC) && !s.data) todo.push(s);
-      if (!todo.length) break;
-      await Promise.all(todo.map((s) => s.fetching ?? fetchTile(s)));
-    }
+  // Has the nearest `count` tiles loaded, for a prime() to come.
+  function ahead(x: number, z: number, count: number) {
     evaluate(x, z, 0, 0);
-    if (replace) releaseDistant(Infinity);
-    for (const s of active) {
-      if (!s.data) continue;
-      if (s.wantC && s.col !== 'live') stepColliders(s, Infinity);
-      if (s.wantR && s.render !== 'live') stepRender(s, Infinity, unbudgeted);
+    for (const s of [...active].filter((s) => s.wantC || s.wantR).sort(byDistance).slice(0, count)) if (!s.data && !s.fetching) void fetchTile(s);
+  }
+
+  // Everything near (x, z) loaded and built, nearest first, whatever the frame budget: the spawn ring behind the
+  // loading screen, or a teleport. It works in slices (pause), so the page keeps painting and answering meanwhile.
+  // The caller pauses update() so the old focus can't drop a fetch.
+  // reach: m around (x, z), what is further is left to update(). detail: past this only what shows from afar.
+  // progress: 0..1 of the tiles done. live: false = no longer needed.
+  // On a teleport (replace) the old district's slots go only after fetching, just before building the destination.
+  async function prime(x: number, z: number, { replace = false, reach = Infinity, detail = Infinity, progress = (_done: number) => {}, live = (): boolean => true } = {}) {
+    evaluate(x, z, 0, 0);
+    const list = [...active].filter((s) => (s.wantC || s.wantR) && s.d < reach).sort(byDistance);
+    const given = (s: State<D>) => performance.now() - s.failed < PRIME_RETRY_MS;
+    const fetched = list.map((s) => (s.data || given(s) ? null : (s.fetching ?? fetchTile(s))));
+    if (replace) {
+      await Promise.all(fetched);
+      if (!live()) return;
+      evaluate(x, z, 0, 0);
+      releaseDistant(Infinity);
     }
+    for (const [i, s] of list.entries()) {
+      await fetched[i];
+      if (!live()) return;
+      if (!s.data && (s.wantC || s.wantR) && !given(s)) await fetchTile(s); // dropped by the focus it was first loaded for: once more
+      if (s.data) {
+        while (live() && s.wantC && s.col !== 'live' && !stepColliders(s, performance.now() + PRIME_MS)) await pause();
+        const far = s.d >= detail;
+        while (live() && s.wantR && !(far ? s.outline : s.render === 'live') && !stepRender(s, performance.now() + PRIME_MS, unbudgeted, far)) await pause();
+      }
+      progress((i + 1) / list.length);
+      await pause();
+    }
+  }
+
+  // Whether a prime() of (x, z) would have nothing to do.
+  function stands(x: number, z: number, reach: number, detail: number): boolean {
+    const r = rings();
+    return all.every((s) => {
+      const d = dist(s, x, z);
+      return d >= reach || ((d >= r.load || (d >= detail ? s.outline : s.render === 'live')) && (d >= r.col || s.col === 'live'));
+    });
   }
 
   // Colliders around (x, z) right now from whatever data is in; false if a tile there has none. (New colliders reach
@@ -354,7 +392,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     stats.msMax = max;
   }
 
-  return { update, prime, ensureColliders, stats };
+  return { update, ahead, prime, stands, ensureColliders, stats };
 }
 
 export type Streamer = ReturnType<typeof createStreamer>;

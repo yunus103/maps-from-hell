@@ -143,7 +143,11 @@ export function createStartGate(parent: HTMLElement, onStart: () => void) {
     async () => {
       unlockAudio();
       // iOS only lets speech start from inside a gesture; an empty utterance unlocks it for later lines.
-      if (typeof speechSynthesis !== 'undefined') speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      try {
+        if (typeof speechSynthesis !== 'undefined') speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+      } catch (err) {
+        console.warn('no speech', err); // some in-app browsers have only half of it; the game starts all the same
+      }
       // Wait out the resize so it lands before the car is live, but never hang on a request that doesn't settle.
       await Promise.race([enterFullscreen(), new Promise((r) => setTimeout(r, 800))]);
       onStart();

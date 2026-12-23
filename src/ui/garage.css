@@ -109,6 +109,13 @@ html.is-touch .gar-cat { min-height: 44px; }
 
 /* ---- hole: the car's frame ---- */
 .gar-hole { grid-area: hole; position: relative; }
+/* The picked vehicle is still on its way: the stage is empty. A short wait shows nothing. */
+.gar-hole.is-loading::before {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 3.6em; height: 3.6em; margin: -1.8em;
+  border: 0.45em solid rgba(232, 220, 194, 0.25); border-top-color: var(--cream); border-radius: 50%;
+  opacity: 0; animation: spin 0.8s linear infinite, gar-late 0.2s 0.15s forwards;
+}
+@keyframes gar-late { to { opacity: 1; } }
 .gar-arrow {
   pointer-events: auto; cursor: pointer;
   position: absolute; top: 50%; translate: 0 -50%;

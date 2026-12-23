@@ -16,8 +16,9 @@ import { cosmeticRank, isCosmeticUnlocked, isGiftCosmetic, isVehicleUnlocked, on
 import { COSMETICS, SLOTS, SLOT_NAMES, type CosmeticDef } from '../game/cosmetics';
 import type { Look } from '../game/garageLook';
 import { hornDown, hornUp, playSfx } from '../sfx';
+import { later, pause } from '../world/tiles/pause';
 import { el, money, pic } from './hud';
-import { dressStage, focusStage, mountStage, unmountStage } from './garageStage';
+import { dressStage, focusStage, mountStage, stageReady, unmountStage } from './garageStage';
 
 const t = (en: string, tr: string): L10n => ({ en, tr });
 const G = {
@@ -51,6 +52,7 @@ const G = {
   inside: t('Inside view', 'İçeriden görünüş'),
   prev: t('Previous', 'Önceki'),
   next: t('Next', 'Sonraki'),
+  no_stage: t('The 3D view didn’t open. The rest works.', '3D görünüm açılmadı. Gerisi çalışıyor.'),
 } satisfies Record<string, L10n>;
 
 type Cat = 'dealer' | Slot;
@@ -67,23 +69,44 @@ const HORN_PREVIEW_MS = 450; // held horns sound this long in the preview; tunes
 // What the slot wears now: an id, or null for an empty optional slot.
 const equippedId = (slot: Slot): string | null => equipped(slot) ?? OPTIONS[slot][0]?.id ?? null;
 
+// Looking up a font for a symbol is the dear part of a first layout: all of the garage's at once stop a slow phone for
+// half a second. So each is laid out once behind the title, in its own size and weight (the lookup counts per font).
+async function warmSymbols(root: HTMLElement) {
+  const box = el('div', 'garage', root); // hidden, as long as it isn't .show
+  const ui = el('div', 'gar-ui', box);
+  const lay = async (outer: string, inner: string, s: string) => {
+    ui.textContent = '';
+    el('span', '', el('span', inner, el('button', outer, ui)), s);
+    ui.getBoundingClientRect();
+    await pause();
+  };
+  for (const s of Object.values(CAT_ICON)) await lay('gar-cat', 'gar-cat-ico', s);
+  for (const s of [...VEHICLE_ORDER.map((id) => VEHICLES[id].emoji), '∅']) await lay('gar-card', 'gar-card-art', s);
+  await lay('gar-card', 'gar-card-state num', '🔒₺');
+  box.remove();
+}
+
 type Cta = { label: string; act?: () => void; short?: boolean };
 
 export type GarageOpts = {
   onClose?: () => void;
   onRoad?: boolean; // opened from a place mid-shift
   order?: ItemDef | null; // the running order's item: vehicles that can't carry it can't be picked
+  ahead?: boolean; // false: only the vehicles shown are made ready, not their neighbours (the intro)
 };
 
 export function createGarage(root: HTMLElement) {
   const wrap = el('div', 'garage', root);
   let open = false;
+  let noStage = false; // this visit goes without the 3D view
   let opts: GarageOpts = {};
   let cat: Cat = 'dealer';
   let veh: VehicleId = 'sedan'; // shown in the dealer
   let sel: string | null = null; // selected option in a cosmetic category (tried on unless equipped)
   let cta: Cta | null = null;
   let scrollToSel = false;
+  let toStart = false; // another category: its strip starts at the left
+  let settling = 0;
   let dom: {
     back: HTMLButtonElement; titles: HTMLElement; wallet: HTMLElement; rail: HTMLElement; hole: HTMLElement;
     prev: HTMLButtonElement; next: HTMLButtonElement; badge: HTMLElement; hint: HTMLElement; panel: HTMLElement; strip: HTMLElement;
@@ -119,7 +142,7 @@ export function createGarage(root: HTMLElement) {
     veh = activeVehicle().id; // back to the equipped loadout
     sel = cat === 'dealer' ? null : equippedId(cat);
     scrollToSel = true;
-    if (dom) dom.strip.scrollLeft = 0;
+    toStart = true;
     update();
   }
 
@@ -256,8 +279,7 @@ export function createGarage(root: HTMLElement) {
   }
 
   function renderStrip() {
-    const strip = dom!.strip;
-    const left = strip.scrollLeft;
+    const { strip } = dom!;
     strip.textContent = '';
     const at = index();
     const items: (VehicleDef | CosmeticDef | null)[] = cat === 'dealer' ? VEHICLE_ORDER.map((id) => VEHICLES[id]) : OPTIONS[cat];
@@ -269,16 +291,29 @@ export function createGarage(root: HTMLElement) {
       el('span', 'gar-card-name', card, item ? tx(item.name) : tx(G.none));
       el('span', `gar-card-state num ${cls}`, card, state);
     });
-    strip.scrollLeft = left;
-    strip.dispatchEvent(new Event('scroll')); // new cards: refresh the edge fades
-    if (!scrollToSel) return;
-    scrollToSel = false;
-    const card = strip.children[at] as HTMLElement | undefined;
-    if (!card) return;
-    // Layout read on a selection change only, never per frame.
-    const sr = strip.getBoundingClientRect();
-    const cr = card.getBoundingClientRect();
-    strip.scrollTo({ left: strip.scrollLeft + cr.left - sr.left - (sr.width - cr.width) / 2, behavior: 'smooth' });
+    // The rest needs the layout: with the frame's own, not one of its own in the middle of the click.
+    cancelAnimationFrame(settling);
+    const settle = () => {
+      if (dom?.strip !== strip) return;
+      // Setting scrollLeft stops a glide that is under way, and until the next frame Chrome ignores a new one that
+      // ends where that did (often: the end of the strip). So only when needed, and the glide a frame later.
+      if (toStart) {
+        toStart = false;
+        strip.scrollLeft = 0;
+        settling = requestAnimationFrame(settle);
+        return;
+      }
+      strip.dispatchEvent(new Event('scroll')); // new cards: refresh the edge fades
+      if (!scrollToSel) return;
+      scrollToSel = false;
+      const card = strip.children[at] as HTMLElement | undefined;
+      if (!card) return;
+      // Layout read on a selection change only, never per frame.
+      const sr = strip.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      strip.scrollTo({ left: strip.scrollLeft + cr.left - sr.left - (sr.width - cr.width) / 2, behavior: 'smooth' });
+    };
+    settling = requestAnimationFrame(settle);
   }
 
   function replay() {
@@ -340,14 +375,20 @@ export function createGarage(root: HTMLElement) {
     d.prev.hidden = d.next.hidden = !dealer;
     d.prev.setAttribute('aria-label', tx(G.prev));
     d.next.setAttribute('aria-label', tx(G.next));
-    d.badge.hidden = cat === 'dealer' || sel === equippedId(cat);
-    d.badge.textContent = tx(G.try_on);
+    d.badge.hidden = !noStage && (cat === 'dealer' || sel === equippedId(cat));
+    d.badge.textContent = tx(noStage ? G.no_stage : G.try_on);
     d.hint.textContent = tx(G.drag);
-    d.hint.hidden = cat !== 'dealer' && cat !== 'paint'; // over the car in the close-ups
+    d.hint.hidden = noStage || (cat !== 'dealer' && cat !== 'paint'); // over the car in the close-ups
     // First word always; the rest only where the box is wide enough (container query), never an ellipsis.
     const [word, ...more] = tx(G.inside).split(' ');
     d.insetCap.textContent = word;
     el('span', 'gar-inset-more', d.insetCap, ` ${more.join(' ')}`);
+  }
+
+  function renderStage() {
+    if (noStage) return;
+    dressStage(shownVehicle(), look(), opts.ahead);
+    focusStage(cat === 'dealer' ? null : cat);
   }
 
   function update() {
@@ -357,8 +398,7 @@ export function createGarage(root: HTMLElement) {
     renderStrip();
     renderPanel();
     renderHole();
-    dressStage(shownVehicle(), look());
-    focusStage(cat === 'dealer' ? null : cat);
+    renderStage();
   }
 
   // Capture phase on window: runs before main's pause keys and the screens' menu keys, and keeps them from seeing it.
@@ -385,6 +425,7 @@ export function createGarage(root: HTMLElement) {
     },
     { capture: true },
   );
+  later(() => warmSymbols(root));
   onEconomyChange(update);
   onProgressChange(update);
   onLangChange(update);
@@ -392,16 +433,45 @@ export function createGarage(root: HTMLElement) {
   return {
     open(at: GarageTab, o: GarageOpts = {}) {
       opts = o;
+      noStage = false;
       cat = at === 'vehicles' ? 'dealer' : 'paint';
       veh = activeVehicle().id;
       sel = cat === 'dealer' ? null : equippedId(cat);
       scrollToSel = true;
       open = true;
+      cta = null;
       const stage = skeleton();
-      update();
-      mountStage(stage, dom!.hole, dom!.inset, dom!.panel, () => dom?.hint.classList.add('is-gone'));
+      const d = dom!;
+      renderTop();
+      renderStage();
       wrap.classList.add('show');
+      // The rest a frame apart: one layout of it all is a long stop on a slow phone. The stage comes last, it is
+      // framed by the finished page.
+      const rest = [
+        renderRail,
+        renderStrip,
+        () => {
+          renderPanel();
+          renderHole();
+        },
+        () => noStage || mountStage(stage, d.hole, d.inset, d.panel, () => d.hint.classList.add('is-gone')),
+      ];
+      // Some devices give no WebGL context to a second canvas. Buying and choosing work without the view.
+      stageReady().catch((err) => {
+        console.warn('garage: no 3D view', err);
+        if (dom !== d) return;
+        noStage = true;
+        d.hole.classList.remove('is-loading');
+        renderHole();
+      });
+      const fill = () => {
+        if (dom !== d) return;
+        rest.shift()!();
+        if (rest.length) requestAnimationFrame(fill);
+      };
+      requestAnimationFrame(fill);
     },
+    ready: stageReady,
     isOpen: () => open,
     close,
     show: (id: VehicleId) => pick(VEHICLE_ORDER.indexOf(id)), // turns the dealer to a vehicle (the intro)

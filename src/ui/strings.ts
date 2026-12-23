@@ -218,6 +218,8 @@ export const S = {
   rotate_title: { en: 'Turn your screen sideways', tr: 'Ekranı yan çevir' },
   rotate_body: { en: 'YOLDAŞ only navigates in landscape.', tr: 'YOLDAŞ sadece yatay ekranda yol tarif eder.' },
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
+  slow_line: { en: 'The connection is very slow or lost. It goes on by itself once it’s back.', tr: 'Bağlantı çok yavaş ya da koptu. Gelince kendiliğinden devam eder.' },
+  slow_start: { en: 'Slow connection: parts of the city are still on their way.', tr: 'Bağlantı yavaş: şehrin bir kısmı hâlâ yolda.' },
   gate_tap: { en: 'Tap to start', tr: 'Dokun ve başla' },
   install_title: { en: 'To play fullscreen', tr: 'Tam ekran için' },
   install_step1: { en: '1. Tap Share (in Safari it may be under the ··· menu).', tr: "1. Paylaş simgesine dokun (Safari'de ··· menüsünün içinde olabilir)." },

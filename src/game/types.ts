@@ -22,6 +22,7 @@ export type Turn = 'left' | 'right' | 'straight' | 'uturn';
 // Same seed → same layout (Daily Route). Edge ids and the open-road topology never change.
 export interface Traps {
   reroll(seed: number): void;
+  building(): boolean; // a set piece in sight of a drive's start is still on its way
 }
 
 // World coordinates everywhere: metres, Y up, heading 0 = +Z (three.js frame, not Blender's).

@@ -86,13 +86,21 @@ export async function warmIntro(root: HTMLElement, garage: IntroDeps['garage']) 
   const models = SHOWROOM.map((id) => VEHICLES[id].model).filter((m) => m !== null);
   await Promise.race([Promise.all(models.map(loadVehicleModel)), new Promise((r) => setTimeout(r, WARM_MS))]);
   root.classList.add('intro-hide-garage');
-  garage.open('vehicles');
-  for (const id of SHOWROOM) {
-    garage.show(id);
-    await new Promise((r) => setTimeout(r, 60));
+  let late = false;
+  const limit = new Promise((r) => setTimeout(r, WARM_MS)).then(() => (late = true));
+  const standing = () => Promise.race([garage.ready().catch(() => {}), limit]);
+  try {
+    garage.open('vehicles', { ahead: false });
+    await standing();
+    for (const id of SHOWROOM) {
+      if (late) break;
+      garage.show(id);
+      await standing();
+    }
+  } finally {
+    garage.close();
+    root.classList.remove('intro-hide-garage');
   }
-  garage.close();
-  root.classList.remove('intro-hide-garage');
 }
 
 interface Beat {
@@ -133,6 +141,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
   function ring(sel: string | null) {
     ringSel = sel;
   }
+  let ringAt = '';
   function placeRing() {
     const target = ringSel ? root.querySelector(ringSel) : null;
     const r = target?.getBoundingClientRect();
@@ -140,9 +149,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     if (!r || r.width === 0) return;
     const o = root.getBoundingClientRect();
     const pad = ringSel!.includes('slip-row') ? ROW_PAD : RING_PAD;
-    Object.assign(ringBox.style, {
-      left: `${r.left - o.left - RING_PAD}px`, top: `${r.top - o.top - pad}px`, width: `${r.width + 2 * RING_PAD}px`, height: `${r.height + 2 * pad}px`,
-    });
+    const at = `left:${r.left - o.left - RING_PAD}px;top:${r.top - o.top - pad}px;width:${r.width + 2 * RING_PAD}px;height:${r.height + 2 * pad}px`;
+    if (at !== ringAt) ringBox.style.cssText = ringAt = at;
   }
   function caption(text: L10n | null) {
     capBox.classList.remove('on');
@@ -558,7 +566,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       },
       cues: [
         [0.8, () => ring('.slip-row.wallet')], // the slip has unrolled
-        [1.3, () => garage.open('vehicles')], // loads its stage behind the slip
+        [1.3, () => garage.open('vehicles', { ahead: false })], // loads its stage behind the slip
         [2.6, () => ring('.slip-row.neg')],
         [4.5, () => {
           ring(null);
@@ -707,6 +715,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       age += dt;
       pollPad();
       if (ended) return;
+      placeRing(); // first: once this frame's texts are written, measuring would force a layout of its own
       if (!paused) {
         t += dt;
         driveT += step;
@@ -742,7 +751,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       screens.render(shift);
       subBox.classList.toggle('on', !!sub);
       if (sub && subText.textContent !== sub.text) subText.textContent = sub.text;
-      placeRing();
     },
     camera(dt) {
       if (!shot) return false;

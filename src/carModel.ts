@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { activeVehicle } from './game/vehicles';
 import { coatKey, shadeCoat } from './coat';
+import { gltfLoader } from './gltf';
+import { MOBILE } from './quality';
 import { splitTwoSided, twoSidedPair } from './twoSided';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
@@ -49,8 +49,10 @@ export type CarModel = {
   livery: Livery;
   root: THREE.Object3D | null; // the GLB clone or the code-built fallback
   file: string | null; // GLB under models/vehicles/ that `root` came from; null = code-built fallback
+  template: THREE.Group | null; // ... as it was loaded
   want: string | null; // GLB asked for, possibly still loading
   leans: boolean; // two-wheeler: garageLook leans `body` into corners
+  stage: boolean; // the garage's: full detail whatever the device
   respray: boolean; // a bought paint: the courier livery's odd-coloured door goes too
   dims: ModelDims;
 };
@@ -69,32 +71,98 @@ const FALLBACK_DIMS: ModelDims = {
   hood: { y: Y0 + H, z0: 0.9, z1: L / 2 },
 };
 
-// Player vehicle GLBs (assets/raw/vehicles/build_*.py, Draco). The sedan doubles as the placeholder for vehicles
-// without a model yet. Until it arrives, or if it fails, cars show the code-built box sedan below.
+// Player vehicle GLBs (tools/vehicles, then tools/models/pack_vehicles.py; phones get the set in m/, with smaller
+// textures). The sedan doubles as the placeholder for vehicles without a model yet. Until one arrives, or if it
+// fails, cars show the code-built box sedan below.
 export const DEFAULT_MODEL = 'sedan.glb';
-const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`));
+const DIR = `${import.meta.env.BASE_URL}models/vehicles/${MOBILE ? 'm/' : ''}`;
+const files = new THREE.FileLoader().setResponseType('arraybuffer');
+const bytes = new Map<string, Promise<ArrayBuffer>>();
 const loading = new Map<string, Promise<void>>();
 const loaded = new Map<string, THREE.Group | null>(); // null = failed
+
+// The download alone. The garage fetches every vehicle ahead and only parses the ones near the shown one: a parsed
+// vehicle holds its texture unpacked (16 MB on a phone, 64 MB on desktop), a fetched one its 1-3 MB file.
+export function fetchVehicleModel(file: string): Promise<ArrayBuffer> {
+  let p = bytes.get(file);
+  if (!p) {
+    p = files.loadAsync(DIR + file) as Promise<ArrayBuffer>;
+    bytes.set(file, p);
+    p.catch(() => bytes.delete(file));
+  }
+  return p;
+}
+
 export function loadVehicleModel(file: string): Promise<void> {
   let p = loading.get(file);
   if (!p) {
-    p = loader.loadAsync(`${import.meta.env.BASE_URL}models/vehicles/${file}`).then(
-      (gltf) => void loaded.set(file, gltf.scene),
+    p = fetchVehicleModel(file).then((b) => gltfLoader.parseAsync(b, '')).then(
+      (gltf) => {
+        mergeLods(gltf.scene);
+        loaded.set(file, gltf.scene);
+      },
       (err) => {
-        loaded.set(file, null);
         console.warn(`${file} failed to load`, err);
+        loaded.set(file, null);
+        loading.delete(file); // asked for again, it gets another try
+        return file === DEFAULT_MODEL ? undefined : loadVehicleModel(DEFAULT_MODEL); // stands in for it
       },
     );
     loading.set(file, p);
   }
   return p;
 }
-// The placeholder plus the vehicle the save starts in, so the first frame already shows the right one.
-const startModel = activeVehicle().model;
-export const carModelReady: Promise<void> = Promise.all([
-  loadVehicleModel(DEFAULT_MODEL),
-  startModel ? loadVehicleModel(startModel) : undefined,
-]).then(() => undefined);
+export const vehicleModelLoaded = (file: string) => !!loaded.get(file);
+
+// Frees every parsed vehicle but these.
+export function trimVehicleModels(keep: ReadonlySet<string>) {
+  for (const [file, scene] of loaded) {
+    if (keep.has(file) || !scene) continue;
+    loaded.delete(file);
+    loading.delete(file);
+    scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      const { map } = o.material as THREE.MeshStandardMaterial;
+      map?.dispose();
+      if (map?.image instanceof ImageBitmap) map.image.close();
+      sharedMats.get(o.material)?.dispose();
+      sharedMats.delete(o.material);
+    });
+  }
+}
+
+// Coarser versions of the body come as nodes of their own. They join its buffers as index ranges, picked per pass:
+// `shadow` (body, wheels and rider in one) for the shadow map, `chase` (phone set only) for the road.
+type Lods = { vertices: number; full: [number, number]; chase?: [number, number]; shadow?: [number, number] };
+const lodsOf = (g: THREE.BufferGeometry) => g.userData.lods as Lods | undefined;
+const IN_SHADOW_LOD = /^(wheel_|liners|rider)/;
+function mergeLods(scene: THREE.Group) {
+  const body = scene.getObjectByName('body');
+  if (!(body instanceof THREE.Mesh)) return;
+  const count = (g: THREE.BufferGeometry) => g.index!.count;
+  const lods: Lods = { vertices: body.geometry.attributes.position.count, full: [0, count(body.geometry)] };
+  const parts: THREE.BufferGeometry[] = [body.geometry];
+  let start = lods.full[1];
+  for (const name of ['chase', 'shadow'] as const) {
+    const lod = scene.getObjectByName(name);
+    if (!(lod instanceof THREE.Mesh)) continue;
+    lods[name] = [start, count(lod.geometry)];
+    start += count(lod.geometry);
+    parts.push(lod.geometry);
+    lod.removeFromParent();
+  }
+  if (parts.length === 1) return;
+  body.geometry.computeBoundingBox();
+  const merged = mergeGeometries(parts)!;
+  merged.boundingBox = body.geometry.boundingBox;
+  merged.userData.lods = lods;
+  body.geometry = merged;
+}
+
+// The vehicle the save starts in, so the first frame already shows the right one.
+const startModel = activeVehicle().model ?? DEFAULT_MODEL;
+export const carModelReady: Promise<void> = loadVehicleModel(startModel);
 
 export const LIVERIES: Record<Livery, { paint: string; show: string[] }> = {
   courier: { paint: '#5a9be8', show: ['courier_box', 'roof_rack', 'sticker', 'door_alt'] },
@@ -213,7 +281,7 @@ function buildFallback(model: CarModel) {
   });
 }
 
-export function createCarModel(): CarModel {
+export function createCarModel(stage = false): CarModel {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
@@ -235,9 +303,10 @@ export function createCarModel(): CarModel {
     body.add(pivot);
     return { pivot, spin };
   });
-  const model: CarModel = { group, body, wheels, paint, livery: 'courier', root: null, file: null, want: null, leans: false, respray: false, dims: FALLBACK_DIMS };
-  if (!loaded.get(DEFAULT_MODEL)) buildFallback(model);
-  setVehicleModel(model, DEFAULT_MODEL);
+  const model: CarModel = { group, body, wheels, paint, livery: 'courier', root: null, file: null, template: null, want: null, leans: false, stage, respray: false, dims: FALLBACK_DIMS };
+  const start = activeVehicle().model ?? DEFAULT_MODEL;
+  if (!loaded.get(start)) buildFallback(model);
+  setVehicleModel(model, start);
   return model;
 }
 
@@ -245,17 +314,12 @@ export function createCarModel(): CarModel {
 // placeholder sedan. Cosmetics move over to the new model's sockets.
 export function setVehicleModel(model: CarModel, file: string) {
   model.want = file;
-  if (model.file === file) return;
-  const template = loaded.get(file);
-  if (template === undefined) {
-    void loadVehicleModel(file).then(() => model.want === file && setVehicleModel(model, file));
-    return;
-  }
-  const t = template ?? loaded.get(DEFAULT_MODEL);
-  if (t) useModel(model, file, t);
+  const template = loaded.get(file) ?? (loaded.has(file) ? loaded.get(DEFAULT_MODEL) : undefined);
+  if (template === undefined) void loadVehicleModel(file).then(() => model.want === file && setVehicleModel(model, file));
+  else if (template && (model.file !== file || model.template !== template)) useModel(model, file, template);
 }
 
-const sharedMats = new Map<THREE.Material, THREE.Material>();
+const sharedMats = new WeakMap<THREE.Material, THREE.Material>();
 function swapMaterial(m: THREE.Material, paint: THREE.Material): THREE.Material {
   if (m.name === 'paint') return paint; // keeps vertex colours: AO/brightness × the paint colour
   // Anything else keeps the GLB's map (baked atlas) and vertex colours (AO on top), both set by GLTFLoader.
@@ -270,7 +334,7 @@ function swapMaterial(m: THREE.Material, paint: THREE.Material): THREE.Material 
   return out;
 }
 
-const glassPairs = new Map<THREE.Material, [THREE.Material, THREE.Material]>();
+const glassPairs = new WeakMap<THREE.Material, [THREE.Material, THREE.Material]>();
 function glassPair(m: THREE.Material) {
   let p = glassPairs.get(m);
   if (!p) glassPairs.set(m, (p = twoSidedPair(m)));
@@ -281,11 +345,20 @@ function glassPair(m: THREE.Material) {
 function useModel(model: CarModel, file: string, template: THREE.Group) {
   const root = template.clone(true);
   let paintMap: THREE.Texture | null = null;
+  const body = root.getObjectByName('body') as THREE.Mesh | undefined;
+  const lods = body?.geometry && lodsOf(body.geometry);
+  if (lods) {
+    const g = body.geometry;
+    const main = (!model.stage && lods.chase) || lods.full;
+    const shadow = (!model.stage && lods.shadow) || main;
+    body.onBeforeRender = () => g.setDrawRange(...main);
+    body.onBeforeShadow = () => g.setDrawRange(...shadow);
+  }
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     if (o.material.name === 'paint') paintMap ??= (o.material as THREE.MeshStandardMaterial).map;
     const m = swapMaterial(o.material, model.paint);
-    o.castShadow = m.name !== 'glass';
+    o.castShadow = m.name !== 'glass' && !(lods?.shadow && !model.stage && IN_SHADOW_LOD.test(o.name));
     o.receiveShadow = true;
     if (m.name === 'glass') splitTwoSided(o, glassPair(m));
     else o.material = m;
@@ -299,7 +372,9 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
     model.paint.needsUpdate = true;
   }
   model.leans = !root.getObjectByName('wheel_FR');
-  model.dims = measure(root, model.leans);
+  let dims = measured.get(template);
+  if (!dims) measured.set(template, (dims = measure(root, model.leans)));
+  model.dims = dims;
   const passenger = root.getObjectByName('passenger');
   if (passenger) passenger.visible = false;
 
@@ -322,11 +397,13 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
   model.body.add(root);
   model.root = root;
   model.file = file;
+  model.template = template;
   model.body.rotation.set(0, 0, 0);
   for (const c of cosmetics) socketOf(model, c.userData.socket).add(c);
   showLiveryParts(model);
 }
 
+const measured = new WeakMap<THREE.Group, ModelDims>(); // by template: every vertex is looked at
 const NOT_BODY = [...LIVERY_PARTS, 'passenger'];
 const _v = new THREE.Vector3();
 const _box = new THREE.Box3();
@@ -337,7 +414,7 @@ function measure(root: THREE.Object3D, leans: boolean): ModelDims {
   const skip = (o: THREE.Object3D | null): boolean => !!o && (NOT_BODY.includes(o.name) || o.name.startsWith('wheel_') || skip(o.parent));
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || skip(o)) return;
-    o.geometry.computeBoundingBox();
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     bounds.union(_box.copy(o.geometry.boundingBox!).applyMatrix4(o.matrixWorld));
     meshes.push(o);
   });
@@ -350,7 +427,7 @@ function measure(root: THREE.Object3D, leans: boolean): ModelDims {
     for (const m of meshes) {
       if ((m.material as THREE.Material).name !== 'paint') continue;
       const pos = m.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
+      for (let i = 0; i < (lodsOf(m.geometry)?.vertices ?? pos.count); i++) {
         _v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
         if (_v.z > z0 && _v.z < z1 && Math.abs(_v.x) < 0.35) y = Math.max(y, _v.y);
       }

@@ -82,6 +82,15 @@ export function inPoly(x: number, z: number, poly: readonly (readonly [number, n
 }
 
 export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
+  const steps = pedNavSteps(graph);
+  for (;;) {
+    const { done, value } = steps.next();
+    if (done) return value;
+  }
+}
+
+// As createPedNav, in steps of a few milliseconds.
+export function* pedNavSteps(graph: RoadGraph & { map: MapData }): Generator<void, PedNav> {
   const { nodes, edges } = graph;
   const sidewalk = graph.map.sidewalk;
   let ok: boolean[] = [];
@@ -91,9 +100,12 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
   let ranges: [number, number][] = [];
   let zebras: ([number, number] | null)[] = [];
   let islandOf: Int32Array = new Int32Array(0); // per corner
-  let sideBad = new Uint8Array(0); // per sideKey: the walking line runs through another street's carriageway
+  const sideBad = new Uint8Array(edges.length * 2); // per sideKey: the walking line runs through another street's carriageway
   let islands: { edge: number; side: Side }[][] = [];
   const cornerCache = new Map<string, [number, number][]>();
+  // The streets stay, a layout only closes some: what is worked out about their shape is kept from layout to layout.
+  const trimmed = new Map<number, [number, number]>(); // ranges and sideBad of an edge that was open once
+  const barred = new Map<string, boolean>(); // no way round between two corners that doesn't cut across a carriageway
   const key = (e: number, end: number, side: number) => `${e}:${end}:${side}`;
   const sideKey = (e: number, side: Side) => e * 2 + (side > 0 ? 1 : 0);
 
@@ -163,7 +175,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
     return projOut;
   }
 
-  function build() {
+  function* build(): Generator<void> {
     cornerCache.clear();
     ok = agentEdges(graph);
     okIds = edges.filter((e) => ok[e.id]).map((e) => e.id);
@@ -180,9 +192,14 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
       }
       return false;
     };
-    sideBad = new Uint8Array(edges.length * 2);
     for (const id of okIds) {
       const r = ranges[id];
+      const known = trimmed.get(id);
+      if (known) {
+        [r[0], r[1]] = known;
+        continue;
+      }
+      yield;
       while (r[1] - r[0] > 4 && inRoad(id, r[0])) r[0] += 0.5;
       while (r[1] - r[0] > 4 && inRoad(id, r[1])) r[1] -= 0.5;
       // streets drawn overlapping mid-block: that side is no sidewalk at all
@@ -192,6 +209,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
           if (roadDepth(q.x, q.z) > ROAD_TOL) sideBad[sideKey(id, side)] = 1;
         }
       }
+      trimmed.set(id, [r[0], r[1]]);
     }
     const bad = (c: number) => sideBad[sideKey(corners[c].edge, corners[c].side)] === 1;
     zebras = edges.map((e) => {
@@ -232,6 +250,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
     // Round the block corners: from each corner, the angularly next street on that side of the node, if walkable
     // (past a trap street's or the ramp's mouth would be across a road with no zebra).
     for (const n of nodes) {
+      yield;
       const here = n.edges.filter((id) => ok[id]);
       for (const id of here) {
         const e = edges[id];
@@ -269,7 +288,10 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
           const to = cornerIdx.get(key(best, end2, side2))!;
           if (corners[from].links.some((l) => l.to === to)) continue;
           // odd junctions: no way round that doesn't cut across a carriageway
-          if (roadCount(cornerPath(corners[from], corners[to])) || roadCount(cornerPath(corners[to], corners[from]))) continue;
+          const pair = `${key(id, end, side)}>${key(best, end2, side2)}`;
+          let bar = barred.get(pair);
+          if (bar === undefined) barred.set(pair, (bar = roadCount(cornerPath(corners[from], corners[to])) > 0 || roadCount(cornerPath(corners[to], corners[from])) > 0));
+          if (bar) continue;
           link(from, to, d2);
         }
       }
@@ -291,7 +313,7 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
       islands.push(sides);
     }
   }
-  build();
+  yield* build();
 
   // ---- open-ground grid ----
   const map = graph.map;
@@ -303,17 +325,16 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
   const nz = Math.ceil((Math.max(...zs) + 80 - z0) / GRID);
   const grid = new Uint8Array(nx * nz);
   const mark = (x: number, z: number, r: number) => {
-    const i0 = Math.floor((x - r - x0) / GRID), i1 = Math.floor((x + r - x0) / GRID);
     const j0 = Math.floor((z - r - z0) / GRID), j1 = Math.floor((z + r - z0) / GRID);
     for (let j = Math.max(0, j0); j <= Math.min(nz - 1, j1); j++) {
-      for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) {
-        const cx = x0 + (i + 0.5) * GRID;
-        const cz = z0 + (j + 0.5) * GRID;
-        if ((cx - x) ** 2 + (cz - z) ** 2 <= r * r) grid[j * nx + i] = 1;
-      }
+      const half = r * r - (z0 + (j + 0.5) * GRID - z) ** 2;
+      if (half < 0) continue;
+      const i0 = Math.ceil((x - Math.sqrt(half) - x0) / GRID - 0.5), i1 = Math.floor((x + Math.sqrt(half) - x0) / GRID - 0.5);
+      for (let i = Math.max(0, i0); i <= Math.min(nx - 1, i1); i++) grid[j * nx + i] = 1;
     }
   };
   for (const e of edges) {
+    yield;
     const r = e.width / 2 + sidewalk + 0.5;
     for (let s = 0; s <= e.length; s += 1) {
       const q = graph.sample(e.id, s / e.length);
@@ -324,16 +345,19 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
   const openPolys = [...map.water.map((w) => w.poly), ...map.districts.filter((d) => d.id === 'meydan').map((d) => d.poly)];
   // Scanline fill, same even-odd rule as inPoly at cell centres: testing every cell against the polygons took
   // minutes once the Karaköy shoreline (~3000 vertices) came in.
-  const xsRow: number[] = [];
-  for (let j = 0; j < nz; j++) {
-    const cz = z0 + (j + 0.5) * GRID;
-    for (const p of openPolys) {
-      xsRow.length = 0;
-      for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
-        const [xa, za] = p[a];
-        const [xb, zb] = p[b];
-        if (za > cz !== zb > cz) xsRow.push(((xb - xa) * (cz - za)) / (zb - za) + xa);
+  for (const p of openPolys) {
+    yield;
+    const rows: number[][] = Array.from({ length: nz }, () => []); // where the outline crosses each row
+    for (let a = 0, b = p.length - 1; a < p.length; b = a++) {
+      const [xa, za] = p[a];
+      const [xb, zb] = p[b];
+      const to = Math.min(nz - 1, Math.floor((Math.max(za, zb) - z0) / GRID));
+      for (let j = Math.max(0, Math.floor((Math.min(za, zb) - z0) / GRID) - 1); j <= to; j++) {
+        const cz = z0 + (j + 0.5) * GRID;
+        if (za > cz !== zb > cz) rows[j].push(((xb - xa) * (cz - za)) / (zb - za) + xa);
       }
+    }
+    for (const [j, xsRow] of rows.entries()) {
       xsRow.sort((u, v) => u - v);
       for (let k = 0; k + 1 < xsRow.length; k += 2) {
         const i0 = Math.max(0, Math.ceil((xsRow[k] - x0) / GRID - 0.5));
@@ -629,6 +653,9 @@ export function createPedNav(graph: RoadGraph & { map: MapData }): PedNav {
       }
       return true;
     },
-    refresh: build,
+    refresh() {
+      if (agentEdges(graph).every((open, id) => open === ok[id])) return;
+      for (const _ of build());
+    },
   };
 }

@@ -48,7 +48,7 @@ function clipHash(speaker: string, lang: Lang, text: string): string {
   h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
 }
-const spoken = (text: string) => text.replaceAll('*', '').replace(/(?<!\.)\.\.(?!\.)/g, '.').trim();
+const spoken = (text: string) => text.replaceAll('*', '').replace(/(^|[^.])\.\.(?!\.)/g, '$1.').trim(); // as tools/audio/lib.mjs, without its lookbehind (Safari before 16.4)
 
 // Traffic drivers' shouts, queued by world/traffic.ts and drained by the next update (city.drainBarks only
 // carries the pedestrians' barks).
@@ -190,13 +190,19 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
       })
       .catch(() => {});
   }
-  loadManifest();
-  // The owner's kadın sürücü clip (optional): a missing file just leaves the placeholder lines.
-  fetch(audioUrl(KADIN_CLIP))
-    .then((r) => (r.ok ? r.arrayBuffer() : null))
-    .then((b) => (b ? decodeBuffer(b) : null))
-    .then((buf) => (kadinClip = buf))
-    .catch(() => {});
+  // On the first update with audio unlocked: the pack is ~9 MB, and before that nothing can be heard anyway, while
+  // the map still wants the connection.
+  let loading = false;
+  function load() {
+    loading = true;
+    loadManifest();
+    // The owner's kadın sürücü clip (optional): a missing file just leaves the placeholder lines.
+    fetch(audioUrl(KADIN_CLIP))
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .then((b) => (b ? decodeBuffer(b) : null))
+      .then((buf) => (kadinClip = buf))
+      .catch(() => {});
+  }
 
   function distGain(d: number, caused: boolean) {
     const g = d <= NEAR_M ? 1 : d <= MID_M ? 1 - (0.5 * (d - NEAR_M)) / (MID_M - NEAR_M) : d <= FAR_M ? 0.5 * (1 - (d - MID_M) / (FAR_M - MID_M)) : 0;
@@ -278,6 +284,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
       lastX = carX;
       lastZ = carZ;
       setListener(carX, carZ, heading);
+      if (!loading && audioOut()) load();
       if (active) {
         const o = audioOut();
         if (now >= active.end || !o) {

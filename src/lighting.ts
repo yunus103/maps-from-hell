@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tailGlow } from './coat';
+import { ADDS_LIGHT, directScene } from './direct';
 import { worldMaterial } from './palette';
 import { MOBILE, QUALITY } from './quality';
 import { setLampPools } from './world/lampPools';
@@ -28,6 +29,23 @@ THREE.ShaderChunk.lights_pars_begin = THREE.ShaderChunk.lights_pars_begin.replac
 			return;
 		}`,
 );
+// A surface turned away from a light gets nothing from it: no lamp maths for it, and no shadow taps for the sun. Same
+// image. Only where a material asks (paintedLight in paintKit.ts): the leaves' wrapped light reaches further round.
+const facing = (info: string, light: string) => {
+  const call = `${info}, directLight );`;
+  THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+    call,
+    `#ifdef ONE_SIDED_LIGHT
+		directLight.visible = dot( geometryNormal, ${light} ) > 0.0;
+		if ( directLight.visible ) ${call}
+		#else
+		${call}
+		#endif`,
+  );
+};
+facing('getSpotLightInfo( spotLight, geometryPosition', 'spotLight.position - geometryPosition');
+facing('getPointLightInfo( pointLight, geometryPosition', 'pointLight.position - geometryPosition');
+facing('getDirectionalLightInfo( directionalLight', 'directionalLight.direction');
 // ?shadowcache=0: the sun's shadow map re-renders everything every frame (the old way), for A/B.
 const SHADOW_CACHE = new URLSearchParams(location.search).get('shadowcache') !== '0';
 // The static casters' shadow is cached (shadowCache.ts) in a box this much larger than the area that must be covered
@@ -39,11 +57,14 @@ const SHADOW_EXTENT = QUALITY.shadowExtent * SHADOW_GROW;
 const SHADOW_SLACK = SHADOW_EXTENT - QUALITY.shadowExtent; // m the focus may drift from the box centre
 // On a refresh for movement the box centre leads the focus along its drift by this share of the slack, so driving
 // straight on crosses nearly twice the slack before the next one.
-const SHADOW_LEAD = 0.8;
+const SHADOW_LEAD = 0.75;
+// The refresh starts this long before the slack runs out: it takes a few frames (shadowCache.ts).
+const SHADOW_EARLY = 1.5; // m
 // Shadow tip of a building this tall may jump at most SHADOW_POP when the sun's stepped direction catches up: every
 // few seconds by day, a few times a second near sunset, when shadows are long and the sun drops fastest.
 const SHADOW_POP_H = 20; // m
 const SHADOW_POP = 0.3; // m
+const SHADOW_JUMP = 1.5; // m: a leap of the clock, not its run; no waiting then
 // The city's 64 m cells far from the camera are drawn (and cast) only while in view (cityMap.ts): turning the view
 // this much re-renders the cached shadow so newly shown cells cast.
 const SHADOW_TURN = (15 * Math.PI) / 180;
@@ -175,6 +196,36 @@ const colorA = new THREE.Color();
 const colorB = new THREE.Color();
 const cloudTint = new THREE.Color();
 
+// Low phones read the cloud noise's random values from a texture (one filtered read instead of four sines). The
+// sampled noise stays within ±80 cells, so the repeat never shows.
+const LATTICE = 256;
+function cloudLattice() {
+  const f = Math.fround;
+  const data = new Uint8Array(LATTICE * LATTICE);
+  for (let k = 0; k < data.length; k++) {
+    const [x, y] = [k % LATTICE, Math.floor(k / LATTICE)].map((v) => (v < LATTICE / 2 ? v : v - LATTICE));
+    const h = f(Math.sin(f(f(x * f(127.1)) + f(y * f(311.7)))) * f(43758.5453));
+    data[k] = Math.round((h - Math.floor(h)) * 255);
+  }
+  const tex = new THREE.DataTexture(data, LATTICE, LATTICE, THREE.RedFormat);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+const NOISE = QUALITY.direct
+  ? `uniform sampler2D lattice;
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = p - i;
+      return texture2D(lattice, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${LATTICE}.0).r;
+    }`
+  : `float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+    }`;
+
 const skyMaterial = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
@@ -187,6 +238,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     cloudLit: { value: new THREE.Color() },
     cloudShade: { value: new THREE.Color() },
     daylight: { value: 0 },
+    ...(QUALITY.direct && { lattice: { value: cloudLattice() } }),
   },
   vertexShader: /* glsl */ `
     varying vec3 vDir;
@@ -199,12 +251,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     uniform vec3 top, horizon, sunColor, sunDir, cloudLit, cloudShade;
     uniform float daylight;
     varying vec3 vDir;
-    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float noise(vec2 p) {
-      vec2 i = floor(p), f = fract(p);
-      f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-    }
+    ${NOISE}
     float fbm(vec2 p) {
       float v = 0.0, a = 0.5;
       for (int k = 0; k < 4; k++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
@@ -237,6 +284,9 @@ const skyMaterial = new THREE.ShaderMaterial({
     }`,
 });
 
+const brightness = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+const BACKDROP = 0.11; // a mid-grey street (albedo 0.35) under that much light
+
 // `lamps` are street-lamp lens positions; `car` carries the headlight.
 // A trapezoid on the road ahead of the car with a soft texture: bright near the bumper, fading out and sideways.
 function headlightCone(): THREE.Mesh {
@@ -268,6 +318,7 @@ function headlightCone(): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
     map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, toneMapped: false,
   });
+  mat.defines = ADDS_LIGHT;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.renderOrder = 1;
   mesh.visible = false;
@@ -300,8 +351,9 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     far: SUN_DISTANCE + SHADOW_EXTENT * 2,
   });
   scene.add(hemi, sun, sun.target);
-  // The city batches are static casters; everything else that casts (car, traffic, people, props) renders every frame.
-  const shadowCache = SHADOW_CACHE ? createShadowCache(sun, (o) => o.name.startsWith('city-')) : null;
+  Object.assign(directScene, { sun, hemi });
+  // The city batches and the fake streets' set pieces are static casters; everything else that casts (car, traffic, people, props) renders every frame.
+  const shadowCache = SHADOW_CACHE ? createShadowCache(sun, (o) => /^(city-|sign-posts|ramp|trap-)/.test(o.name)) : null;
   if (shadowCache) {
     sky.onBeforeRender = (renderer) => {
       shadowCache.attach(renderer);
@@ -321,6 +373,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   const lampD = new Float32Array(lamps.length);
   let lampRefresh = -Infinity;
   function assignLamps(target: THREE.Vector3) {
+    if (!lampLights.length) return;
     lamps.forEach((p, i) => (lampD[i] = (p.x - target.x) ** 2 + (p.z - target.z) ** 2));
     byDistance.sort((a, b) => lampD[a] - lampD[b]);
     lampLights.forEach((l, k) => {
@@ -364,14 +417,17 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
       l.mat.color.copy(l.base).multiplyScalar(k);
     }
   }
-  const fill = new THREE.PointLight(CAR_FILL.color, 0, CAR_FILL.range, 2);
-  fill.position.set(0, CAR_FILL.y, CAR_FILL.z);
-  car.add(fill);
-  const switched: THREE.Light[] = [...lampLights, fill, ...(headlight ? [headlight] : [])];
+  const fill = QUALITY.direct ? null : new THREE.PointLight(CAR_FILL.color, 0, CAR_FILL.range, 2);
+  const fillAt = fill ?? directScene.fillAt;
+  fillAt.position.set(0, CAR_FILL.y, CAR_FILL.z);
+  car.add(fillAt);
+  // Low phones have only the fill left, which the materials work out themselves (direct.ts): nothing to switch, one setup.
+  const switched: THREE.Light[] = [...lampLights, fill, headlight].filter((l) => l !== null);
   function showLights(on: boolean) {
+    if (!switched.length) return;
     // The shadow pass's depth programs carry the light counts too: a switch renders the static casters again, so the
     // shader warm-up compiles theirs for both setups.
-    if (switched[0]?.visible !== on) shadowCache?.invalidate();
+    if (switched[0].visible !== on) shadowCache?.invalidate();
     for (const l of switched) l.visible = on;
   }
 
@@ -421,7 +477,11 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
       (cone.material as THREE.MeshBasicMaterial).opacity = CONE.opacity * Math.min(p.glow / 3, 1);
       cone.visible = p.glow > 0.05;
     }
-    fill.intensity = p.carFill;
+    if (fill) fill.intensity = p.carFill;
+    directScene.fill.set(CAR_FILL.color).multiplyScalar(p.carFill);
+    directScene.fillRange = CAR_FILL.range;
+    const sunlit = p.sunIntensity * Math.max(sunDir.y, 0) * brightness(sun.color) + p.hemiIntensity * brightness(hemi.color);
+    directScene.backdrop = BACKDROP * sunlit;
     showLights(p.lampIntensity > 0 || p.headlights > 0 || p.carFill > 0);
     applyLenses();
     for (const hook of lightHooks) hook(p, sunDir);
@@ -459,6 +519,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   const boxRotation = new THREE.Matrix4();
   const boxRotationInv = new THREE.Matrix4();
   const boxCentre = new THREE.Vector3();
+  const sunAt = new THREE.Vector3();
   let boxYaw = 0;
   let boxSet = false;
   const tipOf = (d: THREE.Vector3, out: THREE.Vector2) => out.set(d.x, d.z).divideScalar(Math.max(d.y, 0.05));
@@ -479,11 +540,14 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     shadowCache?.frame();
     const yaw = Math.atan2(ahead.x, ahead.z);
     let refresh = !shadowCache || !boxSet;
-    if (!refresh) {
+    let jump = refresh;
+    if (shadowCache && boxSet) {
       const turn = Math.abs(((yaw - boxYaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
       const pop = SHADOW_POP_H * tipOf(sunDir, tipA).distanceTo(tipOf(boxDir, tipB));
       drift.copy(focus).applyMatrix4(boxRotationInv).sub(boxCentre).setZ(0);
-      refresh = turn > SHADOW_TURN || pop > SHADOW_POP || Math.max(Math.abs(drift.x), Math.abs(drift.y)) > SHADOW_SLACK;
+      const off = Math.max(Math.abs(drift.x), Math.abs(drift.y));
+      jump = pop > SHADOW_JUMP || off > SHADOW_SLACK;
+      refresh = jump || (!shadowCache.busy && (turn > SHADOW_TURN || pop > SHADOW_POP || off > SHADOW_SLACK - SHADOW_EARLY));
       // Lead along the drift (taken in the old box's light space; the sun turns far less between refreshes).
       if (refresh && drift.length() > SHADOW_SLACK / 2) focus.addScaledVector(drift.normalize().applyMatrix4(boxRotation), SHADOW_LEAD * SHADOW_SLACK);
     }
@@ -498,9 +562,12 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     focus.y = Math.round(focus.y / shadowTexel) * shadowTexel;
     boxCentre.copy(focus);
     focus.applyMatrix4(sunRotation);
-    sun.target.position.copy(focus);
-    sun.position.copy(focus).addScaledVector(sunDir, SUN_DISTANCE);
-    shadowCache?.invalidate();
+    sunAt.copy(focus).addScaledVector(sunDir, SUN_DISTANCE);
+    if (shadowCache) shadowCache.move(sunAt, focus, jump);
+    else {
+      sun.target.position.copy(focus);
+      sun.position.copy(sunAt);
+    }
   }
 
   apply();
@@ -512,6 +579,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
 
   // Shader warm-up only: forces the lit or unlit light setup until the next apply().
   const warmLights = showLights;
+  const setups = switched.length ? [true, false] : [false];
 
-  return { apply, follow, setPreset, setTimeOfDay, setBraking, warmLights };
+  return { apply, follow, setPreset, setTimeOfDay, setBraking, warmLights, setups };
 }

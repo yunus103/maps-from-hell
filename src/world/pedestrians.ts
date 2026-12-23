@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import type { CarSample, CityEvent } from '../game/types';
 import { QUALITY } from '../quality';
 import { playSfxAt } from '../sfx';
+import { createPedNav, pedNavSteps, type PedNav } from './pedNav';
 import { createPedBrain, type CrossingClaim, type CrowdZone, type PedBark, type PedBrain, type PedCar, type PedView, type ShopDoor } from './pedBrain';
 import { dressingFromLayout, KID_SCALE, type PedDressing } from './pedCast';
-import { createCartMesh, createPedCrowd, pendingPedMeshes, pickLook, type PedPose } from './pedRig';
+import { createCartMesh, createPedCrowd, pickLook, type PedPose } from './pedRig';
 import { LEGACY, type WorldGraph } from './roadGraph';
+import { later, pause } from './tiles/pause';
 import { mapPlacements } from './tiles/tileData';
 import { anchorsByType } from './tiles/anchors';
 import { hyp } from '../hyp';
@@ -70,22 +72,38 @@ export function createPedestrians(
       seats: a.seats.map((s) => ({ x: s.p[0], y: s.p[1], z: s.p[2], yaw: s.heading })),
     }));
   const shopDoors = (): ShopDoor[] => anchorsByType('pickup').map((a) => ({ x: a.door[0], y: a.door[1], z: a.door[2], yaw: a.heading + Math.PI }));
-  const make = (dressing?: PedDressing) => {
-    brain = createPedBrain(graph, { pool, base, seated, dressing, crowds: crowds(), shopDoors: shopDoors() });
+  const make = (nav: PedNav, dressing?: PedDressing) => {
+    brain = createPedBrain(graph, { nav, pool, base, seated, dressing, crowds: crowds(), shopDoors: shopDoors() });
     brain.setDensity(density);
     if (brain.ownCarts) createCartMesh(scene, brain.carts);
-    const [x, z] = pendingReset ?? [graph.spawn.x, graph.spawn.z];
-    brain.reset(x, z, clock01());
   };
-  if (LEGACY) make();
-  else {
-    const dressed = mapPlacements()
-      .then((layout) => make(dressingFromLayout(layout)))
-      .catch((err) => {
+  const populate = () => {
+    const [x, z] = pendingReset ?? [graph.spawn.x, graph.spawn.z];
+    brain!.reset(x, z, clock01());
+  };
+  if (LEGACY) {
+    make(createPedNav(graph));
+    populate();
+  } else {
+    // The menus can do without people.
+    later(async () => {
+      const steps = pedNavSteps(graph);
+      let step = steps.next();
+      for (; !step.done; step = steps.next()) await pause();
+      const nav = step.value;
+      try {
+        const dressing = dressingFromLayout(await mapPlacements());
+        await pause();
+        nav.setDressing(dressing);
+        await pause();
+        make(nav, dressing);
+      } catch (err) {
         console.warn('pedestrians: no map dressing, sidewalks treated as empty', err);
-        make();
-      });
-    pendingPedMeshes.push(dressed); // make() adds the simit carts
+        make(nav);
+      }
+      await pause();
+      populate();
+    });
   }
 
   // Camera frustum, refreshed each update from the last rendered camera.

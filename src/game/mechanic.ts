@@ -1,5 +1,6 @@
 // Sanayi (mechanic) stops: drive into the blue ring, stop, and the car is repaired for money while the clock runs.
 import * as THREE from 'three';
+import { ADDS_LIGHT } from '../direct';
 import { splitTwoSided, twoSidedPair } from '../twoSided';
 import type { CarSample, HudFx, L10n, Mechanic, MechanicState, MechanicView, Place, RoadGraph, Shift, ShiftState, Speaker, Voice } from './types';
 import { playSfx } from '../sfx';
@@ -216,6 +217,7 @@ function buildMarker(scene: THREE.Scene, p: Place): Marker {
   };
   const common = { color: COLOR, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide };
   const beamMat = new THREE.MeshBasicMaterial({ ...common, opacity: BEAM_OPACITY, blending: THREE.AdditiveBlending });
+  beamMat.defines = ADDS_LIGHT;
   const ringMat = new THREE.MeshBasicMaterial({ ...common, opacity: RING_OPACITY });
   const fillMat = new THREE.MeshBasicMaterial({ ...common, opacity: FILL_OPACITY });
 

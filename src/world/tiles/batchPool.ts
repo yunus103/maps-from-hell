@@ -25,6 +25,8 @@ import * as THREE from 'three';
 // ~100 % busy on an RTX 4060 (5.1 ms/frame of WebGL commands, the renderer stalled waiting on it). Runs are ordered by
 // their first instance in the near-first main list, so the nearest geometry still draws first.
 const GROW = 1.5;
+const RESERVE = 2.5;
+const VIEW_MIN = 256; // instances (a square) the view list has room for at least
 const MIN_SLOT = 64;
 // The shadow list is culled against the shadow box grown by SHADOW_SLACK and kept until the box has moved half of
 // that: the box follows the camera every frame (and its depth along the sun is not texel-snapped), and a per-instance
@@ -132,6 +134,19 @@ function installRunDraws(renderer: THREE.WebGLRenderer) {
   };
 }
 
+// three sets up program, uniforms and textures before it finds there is nothing to draw. Only for after the warm-up,
+// which needs those empty draws to build their programs.
+export function skipEmptyDraws(renderer: THREE.WebGLRenderer) {
+  installRunDraws(renderer); // first: it draws by way of an emptied list itself
+  const direct = renderer.renderBufferDirect;
+  renderer.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+    const o = object as THREE.InstancedMesh & THREE.BatchedMesh;
+    const empty = o.isInstancedMesh ? o.count === 0 : o.isBatchedMesh && (object as unknown as Internals)._multiDrawCount === 0;
+    if (empty && (renderer.properties.get(material) as { currentProgram?: unknown }).currentProgram) return;
+    direct(camera, scene, geometry, material, object, group);
+  };
+}
+
 // Patch per extension object, not per context. A restored context hands
 // Three a fresh, unpatched one (renderer.extensions is rebuilt).
 const patched = new WeakSet<object>();
@@ -177,7 +192,45 @@ function visCapacity(n: number) {
 
 const slotSize = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(n, MIN_SLOT)));
 
+// `geo` with its normals in 4 bytes instead of 12 (off by up to 0.4 degrees).
+function packed(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (geo.attributes.normal.itemSize === 4) return geo; // came packed (tileGeometry.ts)
+  if (!geo.boundingSphere) bound(geo);
+  const from = geo.attributes.normal.array;
+  const n = from.length / 3;
+  const to = new Int8Array(n * 4);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) to[i * 4 + k] = Math.round(from[i * 3 + k] * 127);
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(geo.attributes)) out.setAttribute(name, name === 'normal' ? new THREE.BufferAttribute(to, 4, true) : geo.attributes[name]);
+  out.setIndex(geo.index);
+  out.boundingBox = geo.boundingBox;
+  out.boundingSphere = geo.boundingSphere;
+  return out;
+}
+
+// Its box and sphere, as the batch would work them out one getX at a time.
+function bound(geo: THREE.BufferGeometry) {
+  const p = geo.attributes.position.array;
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
+  let r = 0;
+  for (let i = 0; i < p.length; i += 3) r = Math.max(r, (p[i] - cx) ** 2 + (p[i + 1] - cy) ** 2 + (p[i + 2] - cz) ** 2);
+  geo.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(r));
+}
+
 export class CityBatch {
+  static skipHidden = false; // hiddenIds holds for the camera drawn next (occlusion.ts lookBehind)
+  private static culledIn = -1; // the last frame a batch culled in
   // ?viewcull=0 (or CityBatch.viewCull = false at runtime): the main pass draws the whole main list, for A/B.
   static viewCull = new URLSearchParams(location.search).get('viewcull') !== '0';
   // ?instdraw=0 (or CityBatch.instanced = false at runtime): one sub-draw per instance, in the same order, for A/B.
@@ -204,8 +257,12 @@ export class CityBatch {
   private viewRun = new Int32Array(0); // instance id → its run in the view list
   private readonly viewPl = new Float64Array(24); // the planes the view list was culled with
   private culled = false; // the main pass drew the view list last frame (the main list's texture may be behind)
-  private spheres = new Float32Array(0); // instance id → world bounding sphere (x, y, z, r)
-  private extents = new Float32Array(0); // half box around that centre, in world axes
+  hiddenIds = new Uint8Array(0); // instance id → 1 behind the houses (occlusion.ts): not for the view list
+  private viewSkips = false; // the view list was culled without them
+  private idle = 0; // hidden since then, still in it
+  private noShadow = new Uint8Array(0); // instance id → 1 it casts none
+  spheres = new Float32Array(0); // instance id → world bounding sphere (x, y, z, r)
+  extents = new Float32Array(0); // half box around that centre, in world axes
   private singles = 0; // incremental additions that have not joined their geometry's run
   private regroupAfter = 0;
   private readonly viewMark = new ViewMark(); // camera when the view list was culled
@@ -224,6 +281,7 @@ export class CityBatch {
   constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean,
               private readonly capacity?: { vertices: number; indices: number }) {
     const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
+    mesh.matrixAutoUpdate = false;
     this.bm = mesh as unknown as Internals;
     // Every batch has a colours texture: its alpha carries the LOD fade (cityMap.ts fadeShader). It exists from the
     // start because it changes the program (USE_BATCHING_COLOR), so no later tile recompiles the shader.
@@ -262,7 +320,11 @@ export class CityBatch {
       if (this.regroupAfter > 0) this.regroupAfter--;
       const fragmented = this.grouped && this.regroupAfter === 0 &&
         this.singles > Math.max(48, this.view.count * .12);
-      if (this.viewStale || fragmented || this.viewMark.moved(camera)) {
+      const used = this.viewMark.used(camera);
+      const frame = renderer.info.render.frame;
+      const early = used > CULL_EARLY && CityBatch.culledIn !== frame;
+      if (this.viewStale || fragmented || this.viewSkips !== CityBatch.skipHidden || (this.regroupAfter === 0 && this.idle > Math.max(16, this.view.count * .12)) || used > 1 || early) {
+        CityBatch.culledIn = frame;
         this.viewMark.mark(camera);
         this.cullView(camera);
       }
@@ -278,7 +340,7 @@ export class CityBatch {
         cam.position.distanceToSquared(this.shadowPos) > (SHADOW_SLACK / 2) ** 2 ||
         cam.quaternion.angleTo(this.shadowQuat) > 0.002 ||
         !cam.projectionMatrix.equals(this.shadowProj) ||
-        (viewCull ? this.shadowViewMark.moved(camera) : this.shadowViewMark.pos.x !== Infinity);
+        (viewCull ? this.shadowViewMark.used(camera) > 1 : this.shadowViewMark.pos.x !== Infinity);
       if (!moved && !(this.shadowDirty && this.shadowAge >= SHADOW_VIS_FRAMES)) return;
       this.shadowPos.copy(cam.position);
       this.shadowQuat.copy(cam.quaternion);
@@ -305,12 +367,21 @@ export class CityBatch {
         const d = s.indirect.image.data as Uint32Array;
         for (let i = bm._multiDrawCount - 1; i >= 0; i--) {
           d[s.half + i] = d[i];
+          s.inst[i] = this.noShadow[d[i]] ? 0 : 1;
           d[i] = s.half + i;
-          s.inst[i] = 1;
         }
       }
       this.shadowDirty = false;
     };
+  }
+
+  // Pieces that stay for good, one draw for all of them.
+  static fixed(material: THREE.Material, pieces: THREE.BufferGeometry[]): THREE.BatchedMesh {
+    const sum = (n: (g: THREE.BufferGeometry) => number) => pieces.reduce((t, g) => t + n(g), 0);
+    const b = new CityBatch(material, false, false, { vertices: sum((g) => g.attributes.position.count), indices: sum((g) => g.index!.count) });
+    for (const g of pieces) b.add(b.bespoke(g), scratchM.identity(), null);
+    b.bm._matricesTexture.needsUpdate = b.bm._colorsTexture!.needsUpdate = true;
+    return b.mesh;
   }
 
   // view = the main list's instances whose sphere (+ VIEW_PAD) touches the camera's frustum widened by VIEW_ANGLE, in
@@ -322,18 +393,21 @@ export class CityBatch {
     const cx = pl[8], cy = pl[9], cz = pl[10], cw = pl[11], dx = pl[12], dy = pl[13], dz = pl[14], dw = pl[15];
     const ex = pl[16], ey = pl[17], ez = pl[18], ew = pl[19], fx = pl[20], fy = pl[21], fz = pl[22], fw = pl[23];
     const main = this.main;
-    const view = this.view;
+    let view = this.view;
     const ids = main.indirect.image.data as Uint32Array;
     const vids = view.indirect.image.data as Uint32Array;
     const slot = this.viewSlot;
     for (let k = view.half; k < view.idEnd; k++) slot[vids[k]] = -1;
     const { starts, counts } = main;
     const sp = this.spheres;
+    const gone = this.hiddenIds;
+    const skip = (this.viewSkips = CityBatch.skipHidden);
     const count = main.count;
     visCapacity(count);
     let n = 0;
     for (let i = 0; i < count; i++) {
       const id = ids[i];
+      if (skip && gone[id]) continue;
       const o = id * 4;
       const x = sp[o], y = sp[o + 1], z = sp[o + 2], r = -sp[o + 3] - VIEW_PAD;
       if (
@@ -349,12 +423,18 @@ export class CityBatch {
       visStart[n] = starts[i];
       visCount[n++] = counts[i];
     }
+    // Sized by what is in view, with room for viewAdd: its texture goes up whole at every change.
+    if (n * 2 > view.half || (n * 16 < view.half && view.half > VIEW_MIN)) {
+      view.indirect.dispose();
+      this.view = view = runList(Math.max(VIEW_MIN, Math.ceil(Math.sqrt(n * 4)) ** 2));
+      this.viewUploaded = false;
+    }
     const changed = this.build(view, n, true);
     this.viewStale = false;
-    this.singles = 0;
+    this.singles = this.idle = 0;
     this.regroupAfter = 12;
     // Same instances in the same slots (maybe fewer runs): the texture is still right. Else the whole texture goes up:
-    // ≤ 200 kB, and three's row-range path costs more (it reads GL state back per texture).
+    // it is small, and three's row-range path costs more (it reads GL state back per texture).
     if (!changed && this.viewUploaded) return;
     view.indirect.needsUpdate = true;
     this.viewUploaded = true;
@@ -373,6 +453,25 @@ export class CityBatch {
       if (d < 0 && d + Math.abs(nx) * a + Math.abs(ny) * b + Math.abs(nz) * c < -.002) return true;
     }
     return false;
+  }
+
+  // Shown at all (its tile, tier and range), whatever hides it.
+  listed(id: number) {
+    return this.slotOf[id] >= 0;
+  }
+
+  // Behind the houses in front (occlusion.ts). It leaves the view list with the next cull; drawing it until then is
+  // cheaper than a change to the list. Back in sight it returns at once.
+  hide(id: number) {
+    this.hiddenIds[id] = 1;
+    if (this.viewSlot[id] >= 0) this.idle++;
+  }
+
+  reveal(id: number) {
+    if (!this.hiddenIds[id]) return;
+    this.hiddenIds[id] = 0;
+    const at = this.slotOf[id];
+    if (at >= 0 && !this.viewStale && this.viewSlot[id] < 0) this.viewAdd(id, this.main.starts[at], this.main.counts[at]);
   }
 
   // A main-list instance just shown: into the view list if it is in the frustum that list was culled with.
@@ -518,6 +617,7 @@ export class CityBatch {
     let n = 0;
     outer: for (let i = 0; i < main.count; i++) {
       const id = ids[i];
+      if (this.noShadow[id]) continue;
       const o = id * 4;
       const x = sp[o], y = sp[o + 1], z = sp[o + 2], r = sp[o + 3];
       for (let k = 0; k < 24; k += 4) if (boxPlanes[k] * x + boxPlanes[k + 1] * y + boxPlanes[k + 2] * z + boxPlanes[k + 3] < -r) continue outer;
@@ -586,7 +686,7 @@ export class CityBatch {
     this.slotOf[id] = n;
     if (this.current === list) this.bm._multiDrawCount = list.count;
     this.mainChanged = this.shadowDirty = true;
-    if (!this.viewStale) this.viewAdd(id, list.starts[n], list.counts[n]);
+    if (!this.viewStale && !(this.viewSkips && this.hiddenIds[id])) this.viewAdd(id, list.starts[n], list.counts[n]);
   }
 
   private listRemove(id: number) {
@@ -629,7 +729,7 @@ export class CityBatch {
     this.shadow?.indirect.dispose();
     this.shadow = runList(this.mesh.maxInstanceCount);
     this.view?.indirect.dispose();
-    this.view = runList(this.mesh.maxInstanceCount);
+    this.view = runList(VIEW_MIN);
     this.viewUploaded = false;
     this.viewSlot = new Int32Array(this.mesh.maxInstanceCount).fill(-1);
     this.viewRun = new Int32Array(this.mesh.maxInstanceCount);
@@ -640,6 +740,12 @@ export class CityBatch {
       const box = new Float32Array(this.mesh.maxInstanceCount * 3);
       box.set(this.extents);
       this.extents = box;
+      const gone = new Uint8Array(this.mesh.maxInstanceCount);
+      gone.set(this.hiddenIds);
+      this.hiddenIds = gone;
+      const lit = new Uint8Array(this.mesh.maxInstanceCount);
+      lit.set(this.noShadow);
+      this.noShadow = lit;
     }
     this.current = this.main;
     this.shadowDirty = true;
@@ -663,7 +769,7 @@ export class CityBatch {
     let id = this.kitIds.get(geo);
     if (id === undefined) {
       this.fit(geo.attributes.position.count, geo.index!.count);
-      this.kitIds.set(geo, (id = this.mesh.addGeometry(geo)));
+      this.kitIds.set(geo, (id = this.mesh.addGeometry(packed(geo))));
       this.kitVertices += geo.attributes.position.count;
       this.kitIndices += geo.index!.count;
     }
@@ -676,9 +782,9 @@ export class CityBatch {
     const i = this.round ? slotSize(geo.index!.count) : geo.index!.count;
     const key = `${v}:${i}`;
     const id = this.free.get(key)?.pop();
-    if (id !== undefined) return this.mesh.setGeometryAt(id, geo);
+    if (id !== undefined) return this.mesh.setGeometryAt(id, packed(geo));
     this.fit(v, i);
-    const nid = this.mesh.addGeometry(geo, v, i);
+    const nid = this.mesh.addGeometry(packed(geo), v, i);
     this.slotKey.set(nid, key);
     return nid;
   }
@@ -691,7 +797,7 @@ export class CityBatch {
     list.push(geometryId);
   }
 
-  add(geometryId: number, matrix: THREE.Matrix4, color: THREE.Color | null): number {
+  add(geometryId: number, matrix: THREE.Matrix4, color: THREE.Color | null, castsShadow = true): number {
     const mesh = this.mesh;
     mesh.getBoundingSphereAt(geometryId, scratchS)!.applyMatrix4(matrix); // before the view list sees the instance
     mesh.getBoundingBoxAt(geometryId, scratchBox)!.applyMatrix4(matrix);
@@ -711,10 +817,12 @@ export class CityBatch {
     this.rows.add(Math.floor((id * 4) / this.bm._matricesTexture.image.width));
     if (color && this.tints) mesh.setColorAt(id, color); // else a fresh id: addInstance wrote white
     this.setFade(id, 1); // a reused id may still hold a fade
+    this.noShadow[id] = castsShadow ? 0 : 1;
     return id;
   }
 
   private setSphere(id: number) {
+    this.hiddenIds[id] = 0; // drawn until found hidden
     const sp = this.spheres;
     sp[id * 4] = scratchS.center.x;
     sp[id * 4 + 1] = scratchS.center.y;
@@ -744,14 +852,15 @@ export class CityBatch {
   }
 
   // Keep streaming headroom for bespoke slots. Where the kit size is
-  // known, those permanent parts only need space for the remaining modules.
+  // known, those permanent parts only need space for the remaining modules. RESERVE: menus and driving fill up to twice
+  // what the ring a drive starts from needs.
   reserve() {
     const m = this.mesh;
     if (m.instanceCount * GROW > m.maxInstanceCount) this.growInstances(Math.ceil(m.instanceCount * GROW));
     const usedV = this.bm._nextVertexStart;
     const usedI = this.bm._nextIndexStart;
     const target = (used: number, kit: number, current: number, all?: number) =>
-      Math.ceil(all === undefined ? Math.max(current, used * GROW) : Math.max(all, kit) + (used - kit) * GROW);
+      Math.ceil(all === undefined ? Math.max(current, used * RESERVE) : Math.max(all, kit) + (used - kit) * RESERVE);
     const maxV = usedV + m.unusedVertexCount;
     const maxI = usedI + m.unusedIndexCount;
     const v = target(usedV, this.kitVertices, maxV, this.capacity?.vertices);
@@ -844,18 +953,20 @@ class ViewMark {
   readonly pos = new THREE.Vector3(Infinity, 0, 0);
   private readonly quat = new THREE.Quaternion();
   private readonly proj = new THREE.Matrix4();
-  moved(camera: THREE.Camera) {
+  // The part of the slack the camera has used up since; past 1 the list no longer holds.
+  used(camera: THREE.Camera) {
     const e = camera.matrixWorld.elements;
-    if (this.pos.distanceToSquared(scratchV.set(e[12], e[13], e[14])) > VIEW_PAD ** 2) return true;
+    const far = this.pos.distanceTo(scratchV.set(e[12], e[13], e[14])) / VIEW_PAD;
+    if (far > 1) return far;
     // A wider field of view (the chase camera's speed zoom changes it every frame) uses up the angle like a turn.
     const p = camera.projectionMatrix.elements, q = this.proj.elements;
     let grow = 0;
     for (let k = 0; k < 16; k++) {
       if (p[k] === q[k]) continue;
-      if ((k !== 0 && k !== 5) || p[11] !== -1) return true;
+      if ((k !== 0 && k !== 5) || p[11] !== -1) return Infinity;
       grow = Math.max(grow, Math.atan(1 / p[k]) - Math.atan(1 / q[k]));
     }
-    return this.quat.angleTo(scratchQ.setFromRotationMatrix(camera.matrixWorld)) + grow > VIEW_ANGLE / 2;
+    return Math.max(far, (this.quat.angleTo(scratchQ.setFromRotationMatrix(camera.matrixWorld)) + grow) / (VIEW_ANGLE / 2));
   }
   mark(camera: THREE.Camera) {
     const e = camera.matrixWorld.elements;
@@ -868,4 +979,6 @@ class ViewMark {
 // VIEW_PAD; redone once the camera has moved VIEW_PAD or turned (plus widened its fov) by half of VIEW_ANGLE (widening a
 // side by an angle tilts its plane by a bit less than that at the frustum's top and bottom, ~cos(half the fov) of it).
 const VIEW_ANGLE = (2.6 * Math.PI) / 180;
-const VIEW_PAD = 1.2; // m
+const VIEW_PAD = 2; // m
+// Past this much of the slack a batch may cull early if no other has this frame: else they all come due in the same one.
+const CULL_EARLY = 0.5;

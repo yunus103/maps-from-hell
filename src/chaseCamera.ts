@@ -83,12 +83,20 @@ export type Clearance = (from: THREE.Vector3, to: THREE.Vector3, radius: number,
 // need it: the cast keeps the camera out of them. Radius (m) at the camera end and at the car end; the cone stops
 // short of the car so the road under it stays.
 const CUT = { camR: 1.3, carR: 0.5, end: 0.92 };
-let cutUpdated = -Infinity;
 const cutUniforms = {
   uCutTarget: { value: new THREE.Vector3() }, // the car's look pivot in view space
-  // Off once the chase camera stops updating (free cam, menus with another camera).
-  uCutOn: { get value() { return performance.now() - cutUpdated < 200 ? 1 : 0; } },
+  uCutOn: { value: 0 },
 };
+// Off once the chase camera stops updating (free cam, menus with another camera).
+const CUT_STALE = 200; // ms
+let cutUpdated = -Infinity;
+let cutWatched = false;
+function watchCut() {
+  const left = cutUpdated + CUT_STALE - performance.now();
+  cutWatched = left > 0;
+  if (cutWatched) setTimeout(watchCut, left);
+  else cutUniforms.uCutOn.value = 0;
+}
 const CUT_VERT = 'varying vec3 vCutView;';
 const CUT_FRAG = `uniform vec3 uCutTarget;
 uniform float uCutOn;
@@ -254,7 +262,9 @@ export function createChaseCamera(camera: THREE.PerspectiveCamera, clearance: Cl
     lastFov = camera.fov;
     hasLast = true;
     cutUniforms.uCutTarget.value.copy(pivot).applyMatrix4(camera.matrixWorldInverse);
+    cutUniforms.uCutOn.value = 1;
     cutUpdated = performance.now();
+    if (!cutWatched) watchCut();
   }
 
   function poseValid() {

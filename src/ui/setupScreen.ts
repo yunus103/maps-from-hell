@@ -5,8 +5,13 @@ import { el } from './hud';
 
 // First launch (settings.graphics === null): a one-time overlay over whatever the game is doing. It swallows keys
 // so the FTUE running underneath can't be driven blind.
+let open = false;
+/** While it is up nothing behind it needs drawing: its background is all but opaque. */
+export const setupOpen = () => open;
+
 export function createSetupScreen(root: HTMLElement) {
   if (settings.graphics !== null) return;
+  open = true;
   const draft = currentDraft();
   const sc = el('div', 'setup-screen', root);
   // The boot loader sits above #ui: drop it under the setup so the choices can be made while the city loads.
@@ -41,7 +46,10 @@ export function createSetupScreen(root: HTMLElement) {
       removeEventListener('keyup', swallow, true);
       boot?.classList.remove('under-setup');
       if (reload) location.reload();
-      else sc.remove();
+      else {
+        sc.remove();
+        open = false;
+      }
     };
   };
   build();

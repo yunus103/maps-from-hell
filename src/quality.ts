@@ -7,8 +7,23 @@ const URL_PARAMS = typeof location !== 'undefined' ? new URLSearchParams(locatio
 export const MOBILE =
   typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || URL_PARAMS.has('mobile'));
 
+// Entry-level phone GPUs (Galaxy M14: Mali-G68 MP2, M22: Mali-G52 MC2). WebGL doesn't tell the core count, so a
+// stronger phone with the same GPU family starts on Low too; the player can raise it on the first-launch screen.
+const WEAK_GPU = /Mali-(4|T|G3|G5[127]|G68)|Adreno \(TM\) ([345]\d\d|6[01]\d)|PowerVR|SwiftShader|llvmpipe|Basic Render/i;
+
+function gpuName(): string {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  if (!gl) return '';
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext(); // phones allow few live contexts
+  return name;
+}
+
 // The player's graphics tier: the saved choice, else a device guess (also what the first-launch screen preselects).
 export function guessTier(): GraphicsTier {
+  if (typeof document === 'undefined') return 'high';
+  if (WEAK_GPU.test(gpuName())) return 'low';
   return MOBILE ? 'medium' : 'high';
 }
 // ?tier=low|medium|high: dev override for testing, not saved.
@@ -19,9 +34,11 @@ export const TIER: GraphicsTier =
 // pixelRatios: the tier's resolution and the steps adaptive quality may take under it (each capped at the
 // screen's DPR). ao/msaa: the tier's start; adaptive quality may turn them off, never on past the tier.
 // Desktop never shortens a draw distance between tiers: lower tiers save on resolution, AO, MSAA, lights and NPCs.
+// direct: the scene goes straight to the canvas (its own 4x MSAA, cheap on a phone's tile GPU) with tone mapping and
+// grade in the materials, instead of through post's float targets and passes (post.ts).
 // Phones: measured at 844×390, 16 lamp lights and N8AO were the two big per-pixel costs after resolution.
-const DESKTOP_BASE = { lampLights: 16, shadowMapSize: 2048, softShadows: true, ao: false, msaa: 2, bloom: true, traffic: 14, peds: 28, parked: 26, birds: 18, agentShadows: true, detailRange: 1, lodDistance: 60, midDistance: 240, anisotropy: 16, shadowExtent: 42 };
-const MOBILE_BASE = { lampLights: 4, shadowMapSize: 1024, softShadows: true, ao: false, msaa: 0, bloom: true, traffic: 6, peds: 10, parked: 12, birds: 6, agentShadows: false, detailRange: 0.55, lodDistance: 45, midDistance: 100, anisotropy: 8, shadowExtent: 34 };
+const DESKTOP_BASE = { direct: false, lampLights: 16, shadowMapSize: 2048, softShadows: true, ao: false, msaa: 2, bloom: true, traffic: 14, peds: 28, parked: 26, birds: 18, agentShadows: true, detailRange: 1, lodDistance: 60, midDistance: 240, anisotropy: 16, shadowExtent: 42 };
+const MOBILE_BASE = { direct: false, lampLights: 4, shadowMapSize: 1024, softShadows: true, ao: false, msaa: 0, bloom: true, traffic: 6, peds: 10, parked: 12, birds: 6, agentShadows: false, detailRange: 0.55, lodDistance: 45, midDistance: 100, anisotropy: 8, shadowExtent: 34 };
 const TABLE = {
   desktop: {
     low: { ...DESKTOP_BASE, pixelRatios: [1.25, 1], lampLights: 4, shadowMapSize: 1024, msaa: 0, traffic: 12, peds: 22, parked: 22, birds: 14, agentShadows: false },
@@ -30,9 +47,9 @@ const TABLE = {
   },
   mobile: {
     // Hard-edged shadows (no PCF taps); the lamps' ground pools stay, only the real spot lights go.
-    low: { ...MOBILE_BASE, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
+    low: { ...MOBILE_BASE, direct: true, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
     medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5, 1.25], lampLights: 2 },
-    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2] },
+    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2, 1.5] },
   },
 };
 
@@ -44,8 +61,8 @@ export type QualityLevel = { pixelRatio: number; ao: boolean; msaa: number };
 
 // iPhone/iPad WebKit (iPadOS reports a Mac UA, hence the touch check). iOS context-loses or reloads a page under
 // memory pressure well below the device's RAM, and every post target grows with the pixel ratio; past 2x a phone
-// screen shows no difference, so the tier's ratios are scaled down to start at 2 there (High: 2.5/2 -> 2/1.6, which
-// keeps its fallback step).
+// screen shows no difference, so the tier's ratios are scaled down to start at 2 there (High: 2.5/2/1.5 -> 2/1.6/1.2, which
+// keeps its fallback steps).
 const IOS =
   typeof navigator !== 'undefined' &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
@@ -86,7 +103,9 @@ const FAIL_DECAY = 300; // s of driving that forgive one fail per level
 // toggle: two slow windows in a row (one is enough when far too slow) and a doubled probe wait.
 const RES_SLOW_WINDOWS = 2;
 const VERY_SLOW = 1.4;
-const RES_WAIT_SCALE = 2;
+// Phones wait longer: one that heated up and clocked down doesn't recover, so an early probe back up only bounces.
+// FAIL_DECAY stretches along, or it would forgive each failed probe before the next.
+const RES_WAIT_SCALE = MOBILE ? 4 : 2;
 // Where frame times aren't capped by the display, a probe only goes up when the current frame time times that
 // step's cost would still hold the target. The cost is measured at every switch (the clean windows on both sides);
 // until then a resolution step is guessed by its pixel count and a toggle by this.
@@ -163,7 +182,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
 
   function verdict(mean: number) {
     decay += WINDOW;
-    if (decay >= FAIL_DECAY) {
+    if (decay >= FAIL_DECAY * RES_WAIT_SCALE) {
       decay = 0;
       for (let i = 0; i < fails.length; i++) {
         fails[i] = Math.max(0, fails[i] - 1);

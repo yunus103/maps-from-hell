@@ -394,7 +394,7 @@ export function createVoice(): Voice & VoiceHold {
   // Numbers are formatted for the language the line is spoken in ("37,2" in Turkish only).
   function fill(text: string, params: Record<string, string | number> | undefined, lang: Lang): string {
     if (params) for (const [k, v] of Object.entries(params)) text = text.replaceAll(`{${k}}`, typeof v === 'number' ? distText(v, lang) : v);
-    return text.replaceAll('*', '').replace(/(?<!\.)\.\.(?!\.)/g, '.');
+    return text.replaceAll('*', '').replace(/(^|[^.])\.\.(?!\.)/g, '$1.');
   }
 
   const live = (q: Request) => !q.valid || q.valid();

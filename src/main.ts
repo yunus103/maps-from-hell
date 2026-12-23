@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import './bootAssets';
+import { chunk, joinLater, lateArrivals, onArrival, prefetch, within } from './net/files'; // first: modules below start loading as they are imported
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, installPerf, PERF } from './debug';
@@ -10,7 +12,7 @@ import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } fro
 import { createTrack, type Track } from './track';
 import { CAMERA_QUERY_GROUPS, createBlock } from './block';
 import { createTuning } from './tuning';
-import { playMusic, playSting, setAudioPaused, setSceneDuck, startRadio, stopMusic, updateAudio } from './audio';
+import { openAudioDevice, playMusic, playSting, setAudioPaused, setSceneDuck, startRadio, stopMusic, updateAudio } from './audio';
 import { createAmbience } from './ambience';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
@@ -27,6 +29,7 @@ import { createDamage } from './game/damage';
 import { createMarkers } from './fx/markers';
 import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
+import { setupOpen } from './ui/setupScreen';
 import { createPauseMap } from './ui/pauseMap';
 import { PM } from './ui/pauseMapText';
 import { createDiscovery } from './game/discovery';
@@ -34,8 +37,10 @@ import { createTouchControls, holdForRotate, isTouch } from './ui/touch';
 import { createFullscreenButton, createStartGate } from './ui/fullscreen';
 import { createCity } from './world/city';
 import { createNpcVoice } from './world/npcVoice';
+import type { MapData } from './world/mapData';
 import { LEGACY, loadMap, type WorldGraph } from './world/roadGraph';
 import { cityStream, createCityMap } from './world/cityMap';
+import { skipEmptyDraws } from './world/tiles/batchPool';
 import { MAP_ID } from './world/mapSelect';
 import { createDriftScore } from './game/drift';
 import { createMechanic } from './game/mechanic';
@@ -62,11 +67,12 @@ import { activeVehicle } from './game/vehicles';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
-import { bootDone, bootProgress } from './ui/boot';
+import { bootDone, bootFailed, bootProgress, breathe } from './ui/boot';
 import { createCutscenePlayer, type StageProbe } from './ui/cutscene';
 import { BALCONIES } from './world/kitNames';
 import { propSolids, type PropSolid } from './world/pedCast';
-import { mapPlacements } from './world/tiles/tileData';
+import { coverUp, later, startLater } from './world/tiles/pause';
+import { loadTileSet, mapPlacements, tileUrl } from './world/tiles/tileData';
 import { createDoorFigure } from './fx/doorFigure';
 import { installS6Debug } from './debug';
 import './ui/safeDebug';
@@ -116,17 +122,57 @@ const CAMERA_AGENT_GROUPS = (CAMERA_QUERY_GROUPS | (AGENT_GROUPS >>> 16)) >>> 0;
 
 // Dev vehicle viewer: the game never boots on this page (the pending await parks the rest of this module).
 if (params.has('viewer')) {
-  await import('./viewer/vehicleViewer');
+  await chunk(() => import('./viewer/vehicleViewer'));
   await new Promise(() => {});
 }
 
-await RAPIER.init();
-bootProgress(0.1);
+bootProgress(0.05);
+// Without this the game can't start. The other downloads may still be moving the bar, so index.html has to be told.
+const needed = <T>(p: Promise<T>) =>
+  p.catch((err): never => {
+    bootFailed('load');
+    throw err;
+  });
+// Side by side: the physics' wasm and the map data are both on their way since index.html's preloads.
+const physicsReady = needed(RAPIER.init()).then(() => {
+  // The first step compiles the engine (0.6 s on a slow phone): better now, while the city downloads, than after it.
+  const warm = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const box = RAPIER.ColliderDesc.cuboid(1, 1, 1);
+  warm.createCollider(box);
+  warm.createCollider(box, warm.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0, 1.9, 0)));
+  warm.step();
+  warm.free();
+});
+const mapReady = params.has('track') ? null : needed(loadMap());
+if (mapReady && !LEGACY) void mapReady.then(preloadCity);
+
+// The city asks for its tiles only once the kit is in, and for the people last: their downloads start here instead.
+const PRELOAD_RING = 1; // m around where the car stands first; what cityMap builds before the title, so nothing extra is fetched
+// Where the car stands first (start(), below).
+const firstSpot = (map: MapData) =>
+  params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue')) ? map.nodes[INTRO_MIDDLE] : needsFtue() ? map.ftue.spawn : map.spawn;
+async function preloadCity(map: MapData) {
+  const set = await loadTileSet();
+  if (!set) return;
+  const { x, z } = firstSpot(map);
+  const near = set.manifest.tiles.filter(({ bounds: b }) => Math.hypot(Math.max(b[0] - x, 0, x - b[3]), Math.max(b[2] - z, 0, z - b[5])) < PRELOAD_RING);
+  const people = ['m', 'f'].map((k) => `${import.meta.env.BASE_URL}models/people/people_${k}.glb`);
+  prefetch([...near.flatMap((t) => [...(t.hasGlb ? [tileUrl(t.key, '.glb')] : []), ...(t.hasCol ? [tileUrl(t.key, '_col.glb')] : [])]), ...people]);
+}
 
 // Post renders into its own MSAA target and applies SMAA; a multisampled canvas only mattered with post off (a dev
 // toggle) and cost a 4x buffer plus a resolve every frame at full resolution.
 // No depth buffer either: every scene render goes into post's targets, the canvas only gets full-screen passes.
-const renderer = new THREE.WebGLRenderer({ antialias: false, depth: false });
+// Low phones are the exception: they draw the scene straight to the canvas (QUALITY.direct).
+function createRenderer() {
+  try {
+    return new THREE.WebGLRenderer({ antialias: QUALITY.direct, depth: QUALITY.direct });
+  } catch (err) {
+    bootFailed('webgl');
+    throw err;
+  }
+}
+const renderer = createRenderer();
 const ladder = qualityLadder(window.devicePixelRatio);
 // ?q=<level> pins a ladder level, ?pr=<ratio> renders at exactly that pixel ratio (whatever the tier and the screen's
 // DPR): both turn the adaptation off.
@@ -143,6 +189,24 @@ renderer.info.autoReset = false;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = QUALITY.softShadows ? THREE.PCFShadowMap : THREE.BasicShadowMap;
 document.body.appendChild(renderer.domElement);
+let booted = false; // the first frame is on screen
+// three already calls preventDefault on a lost context, so the browser may hand it back and three rebuilds its GL
+// state (iOS drops it when backgrounded or short on memory). If no restore comes while the page is visible, the
+// frame would stay broken for good: reload instead (the wallet and progress are saved; a running shift is lost).
+// While loading, a reload would only lose it again: the boot screen says so and leaves the retry to the player.
+const RESTORE_WAIT_MS = 4000;
+let restoreTimer = 0;
+function awaitRestore() {
+  clearTimeout(restoreTimer);
+  if (!renderer.getContext().isContextLost() || document.hidden) return;
+  restoreTimer = window.setTimeout(() => {
+    if (!renderer.getContext().isContextLost()) return;
+    if (booted) location.reload();
+    else bootFailed('gpu');
+  }, RESTORE_WAIT_MS);
+}
+renderer.domElement.addEventListener('webglcontextlost', awaitRestore);
+document.addEventListener('visibilitychange', awaitRestore);
 {
   // Hybrid laptops often run the browser on the integrated GPU; bug reports need to show which one it was.
   // Chrome masks RENDERER and needs the debug extension; Firefox returns the real (sanitised) string directly.
@@ -156,6 +220,10 @@ document.body.appendChild(renderer.domElement);
 }
 
 const scene = new THREE.Scene();
+// Every frame, so without what is hidden (it catches up when shown) and the scene's own identity matrix.
+scene.updateMatrixWorld = (force) => {
+  for (const o of scene.children) if (o.visible) o.updateMatrixWorld(force);
+};
 
 // Far enough for the Bosphorus skyline.
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2400);
@@ -168,6 +236,9 @@ const post = createPost(renderer, scene, camera);
 post.setAo(qualityLevel.ao);
 post.setMsaa(qualityLevel.msaa);
 
+const [mapData] = await Promise.all([mapReady, physicsReady]);
+bootProgress(0.1);
+openAudioDevice();
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 world.timestep = PHYSICS_DT;
 // rapier 0.21's World.step re-syncs its JS handle maps with every body and collider after each step: a JS callback
@@ -181,18 +252,27 @@ world.step = (eventQueue?: RAPIER.EventQueue, hooks?: RAPIER.PhysicsHooks) =>
     world.colliders, world.softBodies, world.impulseJoints, world.multibodyJoints, world.ccdSolver, eventQueue, hooks,
   );
 
-const mapData = params.has('track') ? null : await loadMap();
 const level: Track & { graph?: WorldGraph; traps?: Traps } = !mapData
   ? createTrack(scene, world)
   : LEGACY
     ? createBlock(scene, world, mapData)
-    : await createCityMap(scene, world, mapData);
+    : await needed(createCityMap(scene, world, mapData, firstSpot(mapData)));
 const ambience = mapData ? createAmbience(mapData) : null;
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
 bootProgress(0.6);
+// The one hole in the map the game can't start with; any other tile that didn't arrive is asked for again as it streams.
+const ground = ({ x, z }: { x: number; z: number }) => {
+  cityStream.placeNow(x, z);
+  return world.castRay(new RAPIER.Ray({ x, y: 200, z }, { x: 0, y: -1, z: 0 }), 400, true) !== null;
+};
+if (mapData && cityStream.stats() && !ground(firstSpot(mapData))) {
+  bootFailed('load');
+  throw new Error('no ground at the spawn');
+}
 // The hero GLB swaps in place if it loads late, but waiting avoids a visible swap; a failure keeps the box car.
-await Promise.all([carModelReady.catch(() => undefined), trafficModelsReady.catch(() => undefined)]);
+const LATE_MS = 5000; // how long the boot waits for what it can do without, once the rest is in
+await within(Promise.allSettled([carModelReady, trafficModelsReady]), LATE_MS);
 const car = new Car(world, scene);
 const SEAT_DEFAULT_COLOR = 0x8a5f3c;
 const lighting = createLighting(scene, level.lamps, car.model.group);
@@ -225,6 +305,7 @@ const CUTOUT_TYPES = new Set(['MeshStandardMaterial', 'MeshPhysicalMaterial', 'M
   });
   const cityMats = new Set<THREE.Material>();
   scene.traverse((o) => {
+    if (o.name === 'trap-warm') return; // stands in for the murals, which come after this
     const mat = (o as THREE.Mesh).material;
     for (const m of Array.isArray(mat) ? mat : mat ? [mat] : []) {
       const builtIn = CUTOUT_TYPES.has(m.type); // every built-in mesh material; custom shaders (sky, sea) excluded
@@ -301,6 +382,36 @@ onLangChange((l) => (document.documentElement.lang = l));
 // browser settles; unchanged sizes are skipped, since a resize reallocates every post target.
 let viewW = window.innerWidth;
 let viewH = window.innerHeight;
+
+// The canvas keeps its last picture for as long as nothing draws. Behind a menu a Low phone only draws while the
+// picture has something new: the camera moves, tiles are still arriving (the stream runs with the render), or
+// something changed within the last REDRAW_MS.
+const REDRAW_MS = 1000;
+const STILL_POS = 0.002; // m
+const STILL_ROT = 1e-7; // 1 - |cos(half angle)|
+let redrawUntil = 0;
+let filling = false; // the city behind the title is being built, which asks for a frame per tile
+let drawnPhase: GamePhase | undefined;
+const drawnPos = new THREE.Vector3();
+const drawnRot = new THREE.Quaternion();
+function redraw(ms = REDRAW_MS) {
+  redrawUntil = Math.max(redrawUntil, performance.now() + ms);
+}
+document.addEventListener('visibilitychange', () => redraw());
+function menuNeedsDraw(phase: GamePhase | undefined) {
+  if (!QUALITY.direct && phase !== 'title') return true; // the title's art covers the scene on every tier
+  if (phase !== drawnPhase) redraw();
+  drawnPhase = phase;
+  const stream = cityStream.stats();
+  const still =
+    performance.now() > redrawUntil && (filling || (!stream?.pending && !stream?.fetching)) &&
+    drawnPos.distanceTo(camera.position) < STILL_POS && 1 - Math.abs(drawnRot.dot(camera.quaternion)) < STILL_ROT;
+  if (still) return false;
+  drawnPos.copy(camera.position);
+  drawnRot.copy(camera.quaternion);
+  return true;
+}
+
 function fitCanvas() {
   const w = renderer.domElement.clientWidth;
   const h = renderer.domElement.clientHeight;
@@ -312,6 +423,7 @@ function fitCanvas() {
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
   post.setSize(w, h);
+  redraw(); // a resized canvas is blank
 }
 const SETTLE_MS = 300;
 let settleTimer = 0;
@@ -328,17 +440,6 @@ document.addEventListener('fullscreenchange', refit);
 document.addEventListener('webkitfullscreenchange', refit);
 new ResizeObserver(refit).observe(renderer.domElement);
 
-// three already calls preventDefault on a lost context, so the browser may hand it back and three rebuilds its GL
-// state (iOS drops it when backgrounded or short on memory). If no restore comes while the page is visible, the
-// frame would stay broken for good: reload instead (the wallet and progress are saved; a running shift is lost).
-const RESTORE_WAIT_MS = 4000;
-let restoreTimer = 0;
-function awaitRestore() {
-  clearTimeout(restoreTimer);
-  if (renderer.getContext().isContextLost() && !document.hidden) restoreTimer = window.setTimeout(() => location.reload(), RESTORE_WAIT_MS);
-}
-renderer.domElement.addEventListener('webglcontextlost', awaitRestore);
-document.addEventListener('visibilitychange', awaitRestore);
 renderer.domElement.addEventListener('webglcontextrestored', () => {
   clearTimeout(restoreTimer);
   viewW = viewH = 0; // the size may have changed while lost
@@ -359,6 +460,7 @@ const quality = createAdaptiveQuality(ladder, pinnedLevel ?? 0, settings.fpsCap,
 // Every settings save (volume, radio...) lands here; only a new cap may reset what the picker has learned.
 let fpsCap = settings.fpsCap;
 onSettingsChange(() => {
+  redraw();
   if (settings.fpsCap !== fpsCap) quality.setCap((fpsCap = settings.fpsCap));
 });
 // Background, refocus and resize frames are throttled or stalled: they must never count as a slow GPU.
@@ -388,7 +490,7 @@ let propSolidList: PropSolid[] = [];
 let balconyList: { x: number; y: number; z: number; sx: number; sz: number }[] = [];
 const BALCONY_NEAR = 6; // m along the facade from the door
 const BALCONY_PLANE = 1.5; // m off the facade plane
-mapPlacements()
+later(() => mapPlacements()
   .then((l) => {
     propSolidList = propSolids(l);
     balconyList = l.instances.flatMap((i) => (BALCONIES[l.modules[i.m]] ?? []).map(([along, up]) => {
@@ -400,7 +502,7 @@ mapPlacements()
       return { x, y: i.p[1] + up * (i.s?.[1] ?? 1), z, sx: x, sz: z };
     }));
   })
-  .catch(() => undefined);
+  .catch(() => undefined));
 const inProp = (x: number, y: number, z: number) =>
   propSolidList.some((s) => {
     if (Math.abs(s.y - y) > 1.2) return false;
@@ -467,9 +569,7 @@ function createGame(graph: WorldGraph) {
       shift.startShift();
     },
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
-    freeDrive: () => {
-      shift.startFree();
-    },
+    freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),
     pickOffer: (i) => shift.pickOffer(i),
     pickUpdate: (i) => shift.pickUpdate(i),
     continueShift: () => void showRewardedAd().then((ok) => ok && shift.acceptContinue()),
@@ -496,13 +596,14 @@ function createGame(graph: WorldGraph) {
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
     openGarage: (tab) => garage.open(tab),
-    pickCity: (id) => shift.pickCity(id),
+    pickCity: (id) => onceBuilt(graph.spawn, () => shift.pickCity(id)),
     replayIntro: () => void playIntro(false),
-    startDaily: () => {
-      voice.stop();
-      nav.reset();
-      shift.startDaily();
-    },
+    startDaily: () =>
+      onceBuilt(graph.spawn, () => {
+        voice.stop();
+        nav.reset();
+        shift.startDaily();
+      }),
   });
   const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
@@ -516,28 +617,103 @@ function createGame(graph: WorldGraph) {
   };
 }
 const game = graph ? createGame(graph) : null;
+let pedMeshes = 0;
+function trackPedMeshes() {
+  while (pedMeshes < pendingPedMeshes.length) joinLater(pendingPedMeshes[pedMeshes++], 'the pedestrians');
+}
+trackPedMeshes();
 
 // The intro (ui/intro.ts) runs before the first shift exists: the shift stays on the title while the intro feeds the
 // HUD and the screens itself. trial: a new player's run, ending where the FTUE starts; else back to the title.
 const introGate = game ? createIntroGate(document.getElementById('ui')!) : null;
 let intro: Intro | null = null;
+const INTRO_LOAD_MS = 20000; // the black cover is up meanwhile
+// Behind the title only the car's own block of the city stands, the rest is being built (cityStream.fill): a drive
+// starts once all it can meet does.
+let building = false;
+let covered: 'draw' | 'drawn' | null = null; // meanwhile, up to the first frame of the drive, no frame is but some that upload the new tiles
+let coverDrawn = 0;
+let undrawn = false; // the drive's first frame has enough to do without drawing
+const COVER_FRAME_MS = 400;
+function onceBuilt({ x, z, heading }: WorldGraph['spawn'], go: () => void) {
+  if (building) return;
+  // The first frame of a drive steps the car before the shift has placed it: left where it was, the city would stream
+  // around that spot for a frame.
+  const start = () => {
+    car.place(x, z, heading);
+    go();
+  };
+  if (cityStream.stands(x, z)) {
+    cityStream.settle();
+    return start();
+  }
+  building = true;
+  let left = false;
+  const back = () => {
+    left = true;
+    cityStream.leave();
+  };
+  introGate!.keys((code) => code === 'Escape' && back());
+  introGate!.cover(true, back);
+  covered = 'drawn';
+  coverUp(true);
+  const progress = (done: number) => {
+    introGate!.progress(done);
+    covered = 'draw';
+  };
+  void cityStream.placeAt(x, z, progress).finally(async () => {
+    covered = null;
+    coverUp(false);
+    if (left) {
+      building = false;
+      introGate!.keys(null);
+      introGate!.cover(false);
+      return void game!.shift.toTitle();
+    }
+    const whole = cityStream.stands(x, z);
+    // Without ground there is nothing to drive on: back to the menu, where another try asks for it again.
+    if (ground({ x, z })) start();
+    else game!.shift.toTitle();
+    undrawn = true;
+    introGate!.keys(null);
+    await calmFrames(START_CALM_MS);
+    building = false;
+    introGate!.cover(false);
+    if (!whole) game!.hud.event({ type: 'toast', text: S.slow_start, icon: '📶', tone: 'bad' });
+  });
+}
+// The first frames of the opening shot build what it shows (up to 1.5 s on a weak phone): they pass under the cover,
+// with the intro's clock stopped.
+const CALM_FRAME_MS = 100;
+const CALM_MAX_MS = 2500;
+const START_CALM_MS = 500; // of a drive
+async function calmFrames(max = CALM_MAX_MS) {
+  const start = performance.now();
+  for (let calm = 0, last = start; (calm < 3 && last - start < max) || (level.traps?.building() && last - start < CALM_MAX_MS); ) {
+    await within(new Promise(requestAnimationFrame), max); // a hidden tab has no frames
+    const now = performance.now();
+    calm = now - last < CALM_FRAME_MS ? calm + 1 : 0;
+    last = now;
+  }
+}
 async function playIntro(trial: boolean) {
   const { shift, voice, load, garage } = game!;
   const cover = introGate!;
-  cover.keys(() => undefined);
-  cover.cover(true);
+  cover.keys((code) => code === 'Escape' && cityStream.leave());
+  cover.cover(true, () => cityStream.leave());
   let back: CarSample | null = null;
   const done = (played = false) => {
     intro = null;
     markIntroSeen();
     // Watched to the end by a new player: the last shot already stands where the tutorial starts, so no cut.
     if (!played || !trial) cover.cover(true);
-    if (trial) shift.startFtue();
+    if (trial) played ? shift.startFtue() : onceBuilt(graph!.map.ftue.spawn, shift.startFtue);
     else {
       if (back) placeCar(back.x, back.z, back.heading);
       stopMusic();
       shift.toTitle();
     }
+    if (building) return;
     cover.keys(null);
     setTimeout(() => cover.cover(false), INTRO_FADE_MS);
   };
@@ -546,7 +722,18 @@ async function playIntro(trial: boolean) {
     const from = params.get('intro') ?? '';
     const mid = graph!.nodes[INTRO_MIDDLE];
     level.traps?.reroll(0); // the streets the intro drives into are the FTUE layout's fakes
-    const [{ createIntro, warmIntro }] = await Promise.all([import('./ui/intro'), cityStream.placeAt(mid.x, mid.z), carModelReady]);
+    // The tutorial needs these streets too, however long they take. Unless the player goes to the title instead.
+    if (!(await cityStream.placeAt(mid.x, mid.z, cover.progress))) {
+      cover.keys(null);
+      cover.cover(false);
+      return shift.toTitle();
+    }
+    cover.keys(() => undefined);
+    cover.cover(true);
+    cover.progress(1);
+    const ready = await within(Promise.all([chunk(() => import('./ui/intro')), carModelReady]), INTRO_LOAD_MS);
+    if (!ready) throw new Error('took too long to load');
+    const [{ createIntro, warmIntro }] = ready;
     back = sampleCar(0);
     await warmIntro(document.getElementById('ui')!, garage);
     await cover.gesture();
@@ -567,6 +754,8 @@ async function playIntro(trial: boolean) {
     cover.keys((code) => {
       if (code === 'Escape' || code === 'Enter' || code === 'Space') intro?.skip();
     });
+    intro.setPaused(true);
+    await calmFrames();
     intro.setPaused(document.hidden);
     cover.cover(false);
   } catch (err) {
@@ -634,7 +823,7 @@ if (game) {
       await cityStream.placeAt(spawn.x, spawn.z);
       game.shift.startFree(spawn);
     } else if (params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue'))) await playIntro(needsFtue());
-    else if (needsFtue()) game.shift.startFtue();
+    else if (needsFtue()) onceBuilt(graph!.map.ftue.spawn, game.shift.startFtue);
     else game.shift.toTitle();
   };
   // First launch: the graphics setup overlay comes first, so the FTUE doesn't run (and talk) behind it.
@@ -998,72 +1187,137 @@ function updateGame(dt: number, impact: number) {
   screens.render(shift.state);
 }
 
-// Every program compiled before the first frame: a first compile mid-drive cost 10-250 ms. compileAsync builds the
-// main-pass programs for both light setups (lit and unlit, see lighting.ts) in parallel where the browser can; a
-// real frame per setup with everything shown and unculled then builds what compile() skips (shadow-map depth, post).
-const WARMUP_TIMEOUT = 20000; // ms; a stuck fetch or compile must not keep the game from starting
+// Every program compiled and every buffer and texture on the GPU before the first frame: a first use mid-drive cost
+// 10-250 ms. All of it in small steps with a breather in between (boot.ts), or a phone's main thread stands still for
+// seconds: programs per object for both light setups (lit and unlit, see lighting.ts), in parallel where the browser
+// can; then the textures; then tiny frames with a few objects at a time, everything shown and unculled; and one real
+// frame per setup for what those skip (post, the shadow pass's own programs).
+const WARMUP_STUCK = 20; // s without a step; a stuck compile must not keep the game from starting
+const WARM_BATCH = 6; // objects per tiny frame
+type Compiled = { isReady(): boolean; getUniforms(): unknown }; // three's WebGLProgram; its types lack isReady
 async function warmUpShaders() {
   // After a timeout the unfinished work keeps running in the background; every step checks this first, so a late
   // tail can't touch the lights, the render target or visibility once the game owns them.
   let cancelled = false;
-  const saved: [THREE.Object3D, boolean, boolean][] = [];
-  // Scene programs are built for post's float target (no tone mapping, linear output), not for the canvas.
-  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  let watch = 0;
+  const saved: [THREE.Object3D, boolean, boolean, number][] = [];
+  // Scene programs are built for the target the scene is really drawn to: post's float target (no tone mapping, linear
+  // output), or the canvas itself (QUALITY.direct).
+  const target = QUALITY.direct ? null : new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const drawn: THREE.Object3D[] = [];
+  const HIDDEN = 0; // layer mask: unlike visible, it leaves the children alone
+  let step = 0;
+  let idle = 0; // ticks, not clock time: a slow phone's main thread may be busy for long
+  const progress = (of: number) => {
+    idle = 0;
+    bootProgress(0.75 + 0.2 * Math.min(++step / of, 1));
+  };
   const work = async () => {
-    // Late GLBs (pedestrians, simit carts) join the scene when they arrive; wait for them, and for what they bring.
-    for (let seen = 0; seen < pendingPedMeshes.length; ) {
-      const batch = pendingPedMeshes.slice(seen);
-      seen = pendingPedMeshes.length;
-      await Promise.allSettled(batch);
-      if (cancelled) return;
-    }
+    // What still joins the scene when it arrives (skyline, pedestrians, then their simit carts).
+    await lateArrivals(LATE_MS);
+    trackPedMeshes();
+    await lateArrivals(LATE_MS);
     // See agentMesh's batchedDepth: the city's batched casters share it too (alpha-tested ones get their own anyway).
     scene.traverse((o) => {
       const b = o as THREE.BatchedMesh;
       const m = b.material as THREE.MeshStandardMaterial;
       if (b.isBatchedMesh && b.castShadow && !b.customDepthMaterial && !(m.alphaTest > 0 && (m.map || m.alphaMap)) && !m.displacementMap) b.customDepthMaterial = batchedDepth;
     });
+    const textures = new Set<THREE.Texture>();
     scene.traverse((o) => {
-      saved.push([o, o.visible, o.frustumCulled]);
+      if ((o as THREE.Light).isLight) return; // showing a hidden light would build every program for one light too many
+      saved.push([o, o.visible, o.frustumCulled, o.layers.mask]);
       o.visible = true;
       o.frustumCulled = false;
+      const mat = (o as THREE.Mesh).material;
+      if (!mat) return;
+      drawn.push(o);
+      for (const m of Array.isArray(mat) ? mat : [mat])
+        for (const v of Object.values(m)) if (v instanceof THREE.Texture && v.image) textures.add(v);
     });
-    for (const lit of [true, false]) {
+    const steps = lighting.setups.length * (drawn.length + drawn.length / WARM_BATCH) + textures.size;
+    const programs = () => renderer.info.programs as unknown as Compiled[];
+    for (const lit of lighting.setups) {
       lighting.warmLights(lit);
-      renderer.setRenderTarget(target);
-      const done = renderer.compileAsync(scene, camera);
-      renderer.setRenderTarget(null);
-      await done;
+      for (const o of drawn) {
+        renderer.setRenderTarget(target);
+        renderer.compile(o, camera, scene);
+        renderer.setRenderTarget(null);
+        progress(steps);
+        await breathe();
+        if (cancelled) return;
+      }
+    }
+    for (const t of textures) {
+      renderer.initTexture(t);
+      progress(steps);
+      await breathe();
       if (cancelled) return;
     }
-    // The shadow-map depth programs carry the light counts too, so both setups get a real frame.
-    for (const lit of [true, false]) {
+    for (const p of [...programs()]) {
+      while (!p.isReady() && !cancelled) await new Promise((r) => setTimeout(r, 10));
+      idle = 0;
+      p.getUniforms(); // three's first-use work (link check, uniform and attribute lists), one program at a time
+      await breathe();
+      if (cancelled) return;
+    }
+    renderer.setScissor(0, 0, 1, 1);
+    for (const lit of lighting.setups) {
       lighting.warmLights(lit);
+      for (const o of drawn) o.layers.mask = HIDDEN;
+      for (let i = 0; i < drawn.length; i += WARM_BATCH) {
+        const batch = drawn.slice(i, i + WARM_BATCH);
+        for (const o of batch) o.layers.mask = 1;
+        renderer.setRenderTarget(target);
+        renderer.setScissorTest(true);
+        renderer.render(scene, camera);
+        renderer.setScissorTest(false);
+        renderer.setRenderTarget(null);
+        for (const o of batch) o.layers.mask = HIDDEN;
+        progress(steps);
+        await breathe();
+        if (cancelled) return;
+      }
+      for (const o of drawn) o.layers.mask = 1;
+      lighting.follow(car.model.group.position, camera); // or the shadow pass is skipped as already drawn, with its programs
       post.render(0);
+      await breathe();
+      if (cancelled) return;
     }
   };
   try {
-    await Promise.race([work(), new Promise((r) => setTimeout(r, WARMUP_TIMEOUT))]);
+    const stuck = new Promise<void>((r) => (watch = window.setInterval(() => ++idle > WARMUP_STUCK && r(), 1000)));
+    await Promise.race([work(), stuck]);
   } catch (err) {
     console.warn('shader warm-up failed; programs will compile on first sight', err);
   } finally {
+    clearInterval(watch);
     cancelled = true;
-    for (const [o, visible, culled] of saved) {
+    for (const [o, visible, culled, layers] of saved) {
       o.visible = visible;
       o.frustumCulled = culled;
+      o.layers.mask = layers;
     }
-    target.dispose();
+    target?.dispose();
     lighting.apply();
     renderer.setRenderTarget(null);
+    renderer.setScissorTest(false);
     renderer.clear(); // the warm-up frame showed everything at once
   }
 }
 const warmStart = performance.now();
+if (mapData) cityStream.ahead(firstSpot(mapData).x, firstSpot(mapData).z);
 await warmUpShaders();
+skipEmptyDraws(renderer);
 bootProgress(0.95);
-let booted = false;
 if (PERF) Object.assign(window, { __quality: { quality, ladder, tier: QUALITY, warmMs: Math.round(performance.now() - warmStart), progsAfterWarm: renderer.info.programs?.length, readyAt: Math.round(performance.now()) } });
 if (PERF) console.log(`[perf] warmUpShaders ${Math.round(performance.now() - warmStart)} ms, programs ${renderer.info.programs?.length}, quality level ${quality.level}/${ladder.length - 1}`);
+
+// What arrives from now on needs the current light, and a frame to be seen.
+onArrival(() => {
+  lighting.apply();
+  redraw();
+});
 
 renderer.setAnimationLoop((time) => {
   // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
@@ -1091,6 +1345,14 @@ renderer.setAnimationLoop((time) => {
   wasSimulating = simulate;
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
+  if (covered && booted) { // the city waits for the boot's first frame (`titled`)
+    if (covered === 'draw' && time - coverDrawn > COVER_FRAME_MS) {
+      covered = 'drawn';
+      coverDrawn = time;
+      post.render(0);
+    }
+    return;
+  }
 
   const cutscene = game?.cutscene;
   const input = readInput(dt);
@@ -1177,16 +1439,31 @@ renderer.setAnimationLoop((time) => {
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.
   if (simulate && ADAPTIVE) quality.sample(dt);
-  // The garage is an opaque full-screen 3D stage with its own renderer: the world behind it needn't draw.
-  if (game?.garage.isOpen()) return;
+  // The garage is an opaque full-screen 3D stage with its own renderer, and the first-launch settings cover
+  // everything too: the world behind them needn't draw.
+  if (game?.garage.isOpen() || (booted && setupOpen())) {
+    redraw(); // for the moment it closes
+    return;
+  }
+  const phase = game?.shift.state.phase;
+  if (booted && !simulate && !intro && !freeCam && !devVisible && !cutscene?.active() && !menuNeedsDraw(phase)) return;
+  if (undrawn) {
+    undrawn = false;
+    return;
+  }
   renderer.info.reset();
   post.render(dt);
   if (!booted) {
     booted = true;
     bootDone();
+    startLater();
+    // Every tile is drawn once as it comes in, so the uploads don't all fall on the first frame of the drive.
+    if (mapData && cityStream.stats()) {
+      filling = true;
+      void cityStream.fill(firstSpot(mapData).x, firstSpot(mapData).z, () => redraw(MENU_FRAME_MS)).finally(() => (filling = false));
+    }
     sessionStarted(performance.now(), careerShifts());
   }
-  const phase = game?.shift.state.phase;
   clip.setEnabled(clipWanted && !intro && (simulate || phase === 'paused'));
   const sub = game?.voice.current() ?? null;
   if (sub !== clipSubFor) {

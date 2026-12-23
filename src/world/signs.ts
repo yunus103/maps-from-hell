@@ -3,6 +3,8 @@ import type { MeshBuilder } from '../meshBuilder';
 import type { Place, ShopTag } from '../game/types';
 import { lightHooks } from '../lighting';
 import type { WorldGraph } from './roadGraph';
+import { fit, notepad, shade } from './signPaint';
+import { signTexture } from './signTexture';
 
 // Every place's name, painted like the kit's shop boards (dark timber frame, trade-coloured panel, cream serif
 // letters). The Blender city gives each place a storefront (city.json places[i].front, tools/map/export_city.py):
@@ -51,17 +53,13 @@ function styleOf(p: Place) {
 }
 
 function drawAtlas(ctx: CanvasRenderingContext2D, places: Place[]) {
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  places.forEach((p, k) => {
+  for (const [k, p] of places.entries()) {
     const s = styleOf(p);
     const x = (k % COLS) * CELL_W;
     const y = Math.floor(k / COLS) * CELL_H;
     ctx.fillStyle = FRAME;
     ctx.fillRect(x, y, CELL_W, CELL_H);
-    const g = ctx.createLinearGradient(0, y + 8, 0, y + CELL_H - 8);
-    g.addColorStop(0, s.bg);
-    g.addColorStop(1, s.bg2);
-    ctx.fillStyle = g;
+    shade(ctx, y + 8, y + CELL_H - 8, s.bg, s.bg2);
     ctx.fillRect(x + 8, y + 8, CELL_W - 16, CELL_H - 16);
     // soft painted highlight along the top and a thin inner line, like the kit's sign atlas
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -79,12 +77,7 @@ function drawAtlas(ctx: CanvasRenderingContext2D, places: Place[]) {
     // In-world signs are always Turkish, whatever the UI language (tr-TR casing: i -> İ, ı -> I).
     const name = p.name.tr.toLocaleUpperCase('tr-TR');
     const maxW = CELL_W - 100;
-    let size = 54;
-    ctx.font = `bold ${size}px ${FONT}`;
-    while (size > 22 && ctx.measureText(name).width > maxW) {
-      size -= 2;
-      ctx.font = `bold ${size}px ${FONT}`;
-    }
+    fit(ctx, name, maxW, 54, 22, FONT);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const cx = x + CELL_W / 2;
@@ -93,25 +86,15 @@ function drawAtlas(ctx: CanvasRenderingContext2D, places: Place[]) {
     ctx.fillText(name, cx + 2, cy + 3, maxW);
     ctx.fillStyle = s.ink;
     ctx.fillText(name, cx, cy, maxW);
-  });
+  }
 }
 
 export function buildSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Solid, graph: WorldGraph) {
   const places = graph.places;
   const rows = Math.ceil(places.length / COLS);
-  const canvas = document.createElement('canvas');
-  canvas.width = CELL_W * COLS;
-  canvas.height = CELL_H * rows;
-  const ctx = canvas.getContext('2d')!;
+  const { ctx, sheet } = notepad(CELL_W * COLS, CELL_H * rows);
   drawAtlas(ctx, places);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  // Web fonts / system fonts may settle after the first draw.
-  document.fonts?.ready.then(() => {
-    drawAtlas(ctx, places);
-    tex.needsUpdate = true;
-  });
+  const tex = signTexture(sheet, 8);
 
   const pos: number[] = [];
   const uv: number[] = [];
@@ -241,5 +224,6 @@ export function buildSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Solid, gr
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'place-signs';
   mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
   scene.add(mesh);
 }

@@ -19,7 +19,12 @@ export const BALCONIES: Record<string, [number, number][]> = {
   P_up_w6_f4_e: [[1.78, 3.6]], P_up_w8_f3_e: [[4, 3.6]], P_up_w8_f4_e: [[1.7, 3.6], [6.3, 3.6]],
 };
 
+const kinds = new Map<string, string>(); // asked once per placement of the city
 export function kitKind(name: string) {
-  const kind = name.startsWith('P_') && KIND.find(([p]) => name.startsWith(p));
-  return kind ? kind[1] + name.slice(kind[0].length) : name;
+  let kind = kinds.get(name);
+  if (kind === undefined) {
+    const k = name.startsWith('P_') && KIND.find(([p]) => name.startsWith(p));
+    kinds.set(name, (kind = k ? k[1] + name.slice(k[0].length) : name));
+  }
+  return kind;
 }

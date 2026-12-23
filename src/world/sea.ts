@@ -193,6 +193,8 @@ export function createSea(opts: SeaOptions): Sea {
 
   const group = new THREE.Group();
   group.name = 'sea';
+  // Drawn after the city (renderOrder 0), just before the sky: the water runs on under the land, and drawn first its
+  // shader ran for nearly every pixel below the horizon.
   const geos: THREE.BufferGeometry[] = [];
   let minY = Infinity;
   let cx = 0, cz = 0, n = 0;
@@ -203,7 +205,7 @@ export function createSea(opts: SeaOptions): Sea {
     g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, material);
     m.position.y = y;
-    m.renderOrder = -1;
+    m.renderOrder = 0.3;
     group.add(m);
     geos.push(g);
     minY = Math.min(minY, y);
@@ -216,7 +218,7 @@ export function createSea(opts: SeaOptions): Sea {
     g.rotateX(-Math.PI / 2);
     const m = new THREE.Mesh(g, material);
     m.position.set(cx / n, minY - 0.05, cz / n);
-    m.renderOrder = -2;
+    m.renderOrder = 0.4;
     group.add(m);
     geos.push(g);
   }

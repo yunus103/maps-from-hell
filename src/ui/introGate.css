@@ -8,9 +8,23 @@
   content: ""; grid-area: 1 / 1; width: 2.6em; height: 2.6em; border: 0.4em solid rgba(232, 220, 194, 0.2); border-top-color: var(--cream);
   border-radius: 50%; opacity: 0; animation: spin 0.8s linear infinite, intro-late 0.3s 1s forwards;
 }
-.intro-cover:not(.on)::after, .intro-cover:has(> span)::after { content: none; }
+.intro-cover:is(:not(.on), .counts)::after, .intro-cover:has(> span)::after { content: none; }
 @keyframes intro-late { to { opacity: 1; } }
 .intro-cover > span {
   padding: 0.6em 1.4em; border: var(--line); border-color: var(--cream); border-radius: 99px;
   font-size: 1.6em; font-weight: 900; color: var(--cream);
 }
+/* the city has stopped coming in */
+.intro-stuck { position: absolute; left: 0; right: 0; top: calc(50% + 3.4em); display: grid; justify-items: center; gap: 1em; padding: 0 1.5em; }
+.intro-stuck > p { margin: 0; max-width: 30em; color: var(--cream); font-size: max(13px, 1.4em); font-weight: 700; text-align: center; text-wrap: balance; }
+.intro-stuck > .btn { justify-content: center; }
+/* what is left to build of the city, as on the boot screen (index.html) */
+.intro-load { grid-area: 1 / 1; display: none; justify-items: center; gap: 0.7em; opacity: 0; animation: intro-late 0.3s 1s forwards; }
+.intro-cover.on.counts > .intro-load { display: grid; }
+.intro-cover:has(> span) > .intro-load { display: none; }
+.intro-bar { width: 17em; height: 1.1em; box-sizing: border-box; border: 0.22em solid var(--cream); border-radius: 99px; overflow: hidden; background: #504d4b; }
+.intro-bar > i {
+  display: block; height: 100%; background: var(--orange); border-radius: 99px; transform: translateX(-94%); transition: transform 0.4s ease-out;
+  background-image: repeating-linear-gradient(-45deg, transparent 0 0.4em, rgba(255, 255, 255, 0.18) 0.4em 0.8em);
+}
+.intro-load > b { color: var(--cream); opacity: 0.75; font-variant-numeric: tabular-nums; }

@@ -53,7 +53,7 @@ function loadPack(name: VoicePack): Promise<ArrayBuffer | null> {
   if (!p) {
     const file = index?.packs[name]?.file;
     p = file
-      ? fetch(audioUrl(`voice/packs/${file}`))
+      ? fetch(audioUrl(`voice/packs/${file}`), { priority: 'low' }) // the map's tiles come first
           .then((r) => (r.ok ? r.arrayBuffer() : null))
           .catch(() => null)
       : Promise.resolve(null);
@@ -62,9 +62,12 @@ function loadPack(name: VoicePack): Promise<ArrayBuffer | null> {
   return p;
 }
 
-// Fetches the packs one after another (the first is needed soonest).
-export async function loadVoicePacks(names: VoicePack[]): Promise<void> {
-  for (const n of names) await loadPack(n);
+// Fetches the packs one after another (the first is needed soonest), across callers too: YOLDAŞ asks first, at the
+// gesture that unlocks audio, the NPCs a frame later.
+let queue: Promise<unknown> = Promise.resolve();
+export function loadVoicePacks(names: VoicePack[]): Promise<unknown> {
+  for (const n of names) queue = queue.then(() => loadPack(n));
+  return queue;
 }
 
 // A clip's compressed bytes (a fresh copy: decodeAudioData detaches what it gets). A clip in a pack waits for

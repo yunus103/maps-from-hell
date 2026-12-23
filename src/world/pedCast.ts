@@ -48,10 +48,13 @@ const LONG: [RegExp, number, number][] = [
 ];
 export function propSolids(layout: { modules: string[]; instances: { m: number; p: [number, number, number]; r?: [number, number, number, number] }[] }): PropSolid[] {
   const out: PropSolid[] = [];
-  for (const i of layout.instances) {
-    const name = kitKind(layout.modules[i.m]);
+  const kinds = layout.modules.map((m) => {
+    const name = kitKind(m);
     const long = LONG.find(([re]) => re.test(name));
-    const r = long ? long[2] : OBSTACLE_R.find(([re]) => re.test(name))?.[1];
+    return { long, r: long ? long[2] : OBSTACLE_R.find(([re]) => re.test(name))?.[1] };
+  });
+  for (const i of layout.instances) {
+    const { long, r } = kinds[i.m];
     if (r === undefined) continue;
     const [qx, qy, qz, qw] = i.r ?? [0, 0, 0, 1];
     // local +X rotated by the quaternion, flattened
@@ -64,20 +67,27 @@ export function propSolids(layout: { modules: string[]; instances: { m: number; 
 
 // Sorts the layout's kit instances (module name + game-space position) into PedDressing.
 export function dressingFromLayout(layout: { modules: string[]; instances: { m: number; p: [number, number, number] }[] }): PedDressing {
-  const d: PedDressing = { obstacles: [], facades: [], simit: [], bus: [], stools: [], tables: [], counters: [], shops: [], market: [] };
+  type P = { x: number; y: number; z: number };
+  const obstacles: PedDressing['obstacles'] = [];
+  const facades: P[] = [], simit: P[] = [], bus: P[] = [], stools: P[] = [], tables: P[] = [], counters: P[] = [], shops: P[] = [], market: P[] = [];
+  const kinds = layout.modules.map((m) => {
+    const name = kitKind(m);
+    const to: P[][] = [];
+    if (/^K_(facade|shop|ground|dress_ground|corner)/.test(name)) to.push(facades);
+    if (/^K_simit_cart/.test(name)) to.push(simit);
+    if (/^K_bus_(stop|shelter)/.test(name)) to.push(bus);
+    if (/^K_stool/.test(name)) to.push(stools);
+    if (/^K_tea_counter/.test(name)) to.push(counters);
+    if (/^K_shop_/.test(name)) to.push(shops);
+    if (/^K_(crate|rail_(bags|carpets|lamps)|tup|awning|stall)/.test(name)) to.push(market);
+    if (/^K_tea_table/.test(name)) to.push(tables);
+    return { to, r: OBSTACLE_R.find(([re]) => re.test(name))?.[1] };
+  });
   for (const i of layout.instances) {
-    const name = kitKind(layout.modules[i.m]);
+    const { to, r } = kinds[i.m];
     const [x, y, z] = i.p;
-    if (/^K_(facade|shop|ground|dress_ground|corner)/.test(name)) d.facades.push({ x, z });
-    if (/^K_simit_cart/.test(name)) d.simit.push({ x, z });
-    if (/^K_bus_(stop|shelter)/.test(name)) d.bus.push({ x, z });
-    if (/^K_stool/.test(name)) d.stools.push({ x, y, z });
-    if (/^K_tea_counter/.test(name)) d.counters.push({ x, y, z });
-    if (/^K_shop_/.test(name)) d.shops.push({ x, z });
-    if (/^K_(crate|rail_(bags|carpets|lamps)|tup|awning|stall)/.test(name)) d.market.push({ x, z });
-    if (/^K_tea_table/.test(name)) d.tables.push({ x, z });
-    const r = OBSTACLE_R.find(([re]) => re.test(name));
-    if (r) d.obstacles.push({ x, z, r: r[1] });
+    for (const list of to) list.push({ x, y, z });
+    if (r !== undefined) obstacles.push({ x, z, r });
   }
-  return d;
+  return { obstacles, facades, simit, bus, stools, tables, counters, shops, market };
 }

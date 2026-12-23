@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { gltfLoader } from '../gltf';
 import type { MapData } from './mapData';
 import { MAP_DIR, MAP_ID } from './mapSelect';
 import { lightHooks } from '../lighting';
+import { streetShore } from './pilotStreet';
 import { createSea } from './sea';
 
 // The Bosphorus beyond the quay: the sea (sea.ts) on the map's water polygons, the skyline (far hill ribbons and a
-// mid layer of shore and peninsula, public/map/skyline*.glb, arc centre at the file origin) and a ferry crossing.
+// mid layer of shore and peninsula, public/map/skyline*.glb, arc centre at the file origin; packed by
+// tools/models/pack_skyline.py) and a ferry crossing.
 // Everything follows the lighting through lightHooks.
 
 const SKIRT = 2000; // sea skirt radius, inside the camera's far plane
@@ -94,10 +96,13 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
   scene.add(sea.group);
 
   const base = import.meta.env.BASE_URL;
-  const loader = new GLTFLoader();
   const [far, mid, ferry, sail, fishing] = await Promise.all(
     [`${MAP_DIR}skyline.glb`, `${MAP_DIR}skyline_mid.glb`, 'models/props/ferry.glb', 'models/props/boat_sail.glb', 'models/props/boat_fishing.glb'].map(
-      (f) => loader.loadAsync(`${base}${f}`),
+      // A file that doesn't arrive is just not there.
+      (f) => gltfLoader.loadAsync(`${base}${f}`).catch((err) => {
+        console.warn(`backdrop: ${f} failed to load`, err);
+        return { scene: new THREE.Group() };
+      }),
     ),
   );
 
@@ -112,17 +117,91 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
   const skyline = new THREE.Group();
   skyline.name = 'skyline';
   skyline.position.y = waterY;
+  const strips: THREE.Mesh[] = [];
   const lightMeshes: THREE.Mesh[] = [];
+  const cells: THREE.BufferGeometry[] = [];
   for (const [root, mat] of [[far.scene, farMat], [mid.scene, midMat]] as const) {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
+      if (/^mid_\d/.test(mesh.name)) return void cells.push(mesh.geometry);
       const lights = /lights/.test((mesh.material as THREE.Material).name);
       mesh.material = lights ? lightsMat : /^galata_far/.test(mesh.name) ? landmarkMat : mat;
       if (lights) lightMeshes.push(mesh);
+      else if (mat === farMat) strips.push(mesh);
     });
-    skyline.add(root);
+    skyline.add(...root.children.filter((o) => !/^mid_\d/.test(o.name)));
   }
+  const picks: ((street: boolean) => void)[] = []; // the shore as the painted street sees it, or the city's (streetShore)
+  // One draw each for the far strips and for the lights (far ones first, as they blend); all of them are fewer
+  // triangles than one near house, so nothing is lost with their culling.
+  for (const list of [strips, lightMeshes]) {
+    if (!list.length) continue;
+    const parts = list.map((o) => {
+      const g = new THREE.BufferGeometry().setIndex(o.geometry.index);
+      for (const name of ['position', 'color']) {
+        const from = o.geometry.attributes[name];
+        const to = new THREE.BufferAttribute(new Float32Array(from.count * from.itemSize), from.itemSize);
+        for (let i = 0; i < from.count; i++) for (let c = 0; c < from.itemSize; c++) to.setComponent(i, c, from.getComponent(i, c));
+        g.setAttribute(name, to);
+      }
+      o.updateWorldMatrix(true, false);
+      return g.applyMatrix4(o.matrixWorld);
+    });
+    const city = mergeGeometries(parts);
+    const street = mergeGeometries(parts.map((g, i) => {
+      const { name } = list[i];
+      return (/^(sky_west|mid_lights|skyline_lights_west)/.test(name) && streetShore(g, 0, name.startsWith('sky_west'))) || g;
+    }));
+    const merged = new THREE.Mesh(city, list[0].material);
+    picks.push((on) => (merged.geometry = on ? street : city));
+    merged.name = list === strips ? 'skyline-far' : 'skyline-lights';
+    merged.position.y = -skyline.position.y; // matrixWorld has it
+    for (const o of list.splice(0, list.length, merged)) o.removeFromParent();
+    skyline.add(merged);
+  }
+  // The shores all round come in cells: one draw, of the cells in view.
+  if (cells.length) {
+    const cut = cells.map((g) => streetShore(g, skyline.position.y, false));
+    const total = (count: (g: THREE.BufferGeometry) => number) => [...cells, ...cut].reduce((n, g) => n + (g ? count(g) : 0), 0);
+    const shores = new THREE.BatchedMesh(cells.length, total((g) => g.attributes.position.count), total((g) => g.index!.count), midMat);
+    shores.name = 'skyline-shores';
+    shores.frustumCulled = shores.sortObjects = shores.perObjectFrustumCulled = false;
+    const swaps: { cell: number; city: number; street: number }[] = []; // street: -1 = nothing left of the cell
+    const gone = new Set<number>();
+    const around = cells.map((g, cell) => {
+      const id = shores.addGeometry(g), street = cut[cell];
+      shores.addInstance(id);
+      if (street) swaps.push({ cell, city: id, street: street.index!.count ? shores.addGeometry(street) : -1 });
+      g.computeBoundingSphere();
+      return g.boundingSphere!.translate(skyline.position);
+    });
+    // three's own culling makes (and uploads) the list anew every frame.
+    const frustum = new THREE.Frustum();
+    const view = new THREE.Matrix4();
+    const inView = around.map(() => true);
+    shores.onBeforeRender = (renderer, s, camera, geometry, material, group) => {
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (let i = 0; i < around.length; i++) {
+        const seen = !gone.has(i) && frustum.intersectsSphere(around[i]);
+        if (seen !== inView[i]) shores.setVisibleAt(i, (inView[i] = seen));
+      }
+      THREE.BatchedMesh.prototype.onBeforeRender.call(shores, renderer, s, camera, geometry, material, group);
+    };
+    picks.push((on) => {
+      for (const { cell, city, street } of swaps) {
+        if (street >= 0) shores.setGeometryIdAt(cell, on ? street : city);
+        else if (on) gone.add(cell);
+        else gone.delete(cell);
+      }
+    });
+    skyline.add(shores);
+  }
+  skyline.traverse((o) => {
+    o.updateMatrix();
+    o.matrixAutoUpdate = false;
+  });
+  skyline.userData.fromStreet = (on: boolean) => picks.forEach((pick) => pick(on));
   scene.add(skyline);
 
   // Each boat becomes one mesh (material colours baked into vertex colours: one draw call per boat, all sharing
@@ -145,7 +224,7 @@ export async function createBackdrop(scene: THREE.Scene, map: MapData) {
       g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
       parts.push(g);
     });
-    return new THREE.Mesh(mergeGeometries(parts), boatMat);
+    return new THREE.Mesh(parts.length ? mergeGeometries(parts) : new THREE.BufferGeometry(), boatMat);
   };
   const frame = WATER_FRAME[MAP_ID] ?? WATER_FRAME.old;
   const water = new THREE.Group();

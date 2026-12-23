@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Track } from '../track';
 import type { Traps } from '../game/types';
 import type { MapData } from './mapData';
+import { gltfLoader } from '../gltf';
 import { MAP_DIR } from './mapSelect';
 import { THIN_GROUPS } from '../block';
 import { MeshBuilder } from '../meshBuilder';
@@ -20,11 +21,18 @@ import { buildStreetSigns } from './streetSigns';
 import { createLampPools } from './lampPools';
 import { createBackdrop } from './backdrop';
 import { CityBatch } from './tiles/batchPool';
-import { PAINT_MATERIALS, PAINT_THIN, SHADE, SUN, paintMaterials, paintedLight, type PaintCls } from './paintKit';
-import { createGroundSplit, groundMaterial, type GroundSplit } from './groundLook';
+import { houseBox, lookBehind, occlusion, pack, unpack, type Group, type House, type Pack } from './tiles/occlusion';
+import { PAINT_THIN, SHADE, SUN, paintMaterials, paintedLight, type PaintCls } from './paintKit';
+import { groundMaterial } from './groundLook';
+import { createGroundSplit, type GroundSplit } from './tiles/groundSplit';
+import { BESPOKE_TRIS, CHUNK, attr, cellKey, chunkCut, colMesh, colShapes, cutoutOf, meshParts, punch, rawMesh, tileParts, type Cls, type ColMesh, type Cutout, type Geo, type Palette, type RawMesh, type Shape, type TileBuild } from './tiles/tileGeometry';
+import { createTileWorkers } from './tiles/tileWorker';
 import { kitKind } from './kitNames';
-import { createPilotStreet } from './pilotStreet';
+import { createPilotStreet, PILOT_FILES } from './pilotStreet';
+import { joinLater, prefetch, within } from '../net/files';
 import { landmarkMaterial, loadLandmarkAtlas } from './landmarkAtlas';
+import { allLater, laterDone, laterShare, pause, titled } from './tiles/pause';
+import { bootProgress } from '../ui/boot';
 import { createStreamer, type Rings, type StreamHost, type Streamer } from './tiles/streamer';
 import { farCells, loadTileSet, tileFileUrl, tileUrl, type FarCell, type TileSet } from './tiles/tileData';
 import type { Placement, Tile, TileKey } from './tiles/tileTypes';
@@ -45,9 +53,10 @@ type Layout = {
   buildings?: { lod: number /* instance index of its stand-in, -1 = none */; c: [number, number] }[];
 };
 
-const CHUNK = 64;
 // Cells this close stay drawn whichever way the camera looks: their shadows can still fall into view.
 const NEAR_ALWAYS = 40;
+const NOOK = 16; // m: loose things this close together hide behind the houses as one
+const PACKS = 6; // cells told to the occlusion worker per frame
 const FRUSTUM_PAD = 20; // cells just outside the view still cast their shadows into it
 const HYSTERESIS = 1.1; // a shown category hides only this much past its range
 const LOD_HYSTERESIS = 0.08; // ± around each tier boundary, so a building on the line doesn't flicker
@@ -55,7 +64,7 @@ const LOD_VIEW_PAD = 8; // m around a building's bounds that count as in view: a
 // Tier and range changes in view cross-fade (screen-door dither, see fadeShader) over this long instead of popping.
 // Changes out of view (a cell turning out of the frustum, a building behind the car) stay instant.
 const FADE_S = 0.7;
-const HALF_RATE_TIERS = 150; // m: farther buildings get their tier checked every other frame (cull CPU)
+const LOOK_SLACK = 6; // m of camera movement until a cell in view is checked for having left it (keeping it drawn is harmless)
 const CUT = 15; // m of camera travel in one frame that count as a cut, not motion
 const FADE = new URLSearchParams(location.search).get('fade') !== '0'; // ?fade=0: hard switches, for A/B
 // Building parts that stay in the mid tier: silhouette, colour blocks and signage.
@@ -68,7 +77,6 @@ const PROP_RANGE = 80; // street props and details past these read as noise at c
 const DETAIL_RANGE = 150;
 const BUILDING_PAST_FOG = 30;
 const TINT = 0.08; // ± per-building brightness jitter from the layout's tint seed
-const TILE_TRIS = 2000; // bespoke meshes bigger than this are cut into CHUNK tiles so they cull per cell
 const SIGN_GLOW = 0.35; // the sign atlas is its own glow map
 const LM_GLOW = 0.3; // landmark lettering and logos at night (× lighting glow)
 // kit2_emit paints its signs at ~40 % of their colour (kit_palette_emit's windows are near full): doubled so the
@@ -113,7 +121,7 @@ const CATEGORY: [string, Cat][] = [
 ];
 const category = (name: string) => CATEGORY.find(([p]) => name.startsWith(p))?.[1] ?? Cat.Detail;
 
-type Cls = 'plaster' | 'kit' | 'leaf' | 'kit2' | 'signs' | 'shadow' | 'lm' | 'ground' | PaintCls;
+let cone: { [name: string]: THREE.IUniform } = {};
 
 type Mats = Record<Exclude<Cls, 'plaster'>, THREE.Material> & { plaster?: THREE.Material };
 function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial, paint: Record<PaintCls, THREE.MeshStandardMaterial>, ground: THREE.MeshStandardMaterial): Mats {
@@ -179,26 +187,36 @@ function materials(kit: THREE.Object3D, lm: THREE.MeshStandardMaterial, paint: R
   if (FADE) for (const [cls, m] of Object.entries(mats)) fadeShader(m, cls);
   if (FADE) for (const m of [mats.kit, mats.plaster]) if (m) thinParts(m);
   if (FADE) thinParts(mats.p, PAINT_THIN);
+  // main.ts wraps the city's materials in the see-through cone (chaseCamera.ts) later: its uniforms show up here.
+  const compile = mats.p.onBeforeCompile.bind(mats.p);
+  mats.p.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    cone = shader.uniforms;
+  };
   return mats;
 }
 
 // Per-instance LOD fade, read from the batch colour's alpha (CityBatch.setFade): 1 = opaque, f in (0, 1) = fading in,
-// -f = fading out. Fragments are discarded on a screen-space noise threshold (stays opaque: no sorting, no blending),
+// -f = fading out; from 2 up (in) and -2 down (out) it is the clock time the fade began at, so a running fade costs no
+// texture upload (they were 60 a frame). Fragments are discarded on a screen-space noise threshold (stays opaque: no sorting, no blending),
 // the fading-out side on the inverted threshold, so a building's two tiers cross-fading in step cover each pixel
 // exactly once. The colour's rgb still tints; its alpha no longer reaches diffuse alpha. Shadow maps use three's
 // depth material, which ignores the fade: during a swap both tiers cast, and as the depth map is binary their
 // near-identical silhouettes read as one shadow (swaps happen past ~45 m, mostly outside the 42 m shadow extent).
+const fadeClock = { value: 2 + FADE_S }; // s, stepped with the fades
 function fadeShader(m: THREE.Material, cls: string) {
   const prev = m.onBeforeCompile.bind(m);
   m.onBeforeCompile = (shader, renderer) => {
     prev(shader, renderer);
+    shader.uniforms.fadeClock = fadeClock;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nvarying float vCityFade;')
+      .replace('#include <color_pars_vertex>', '#include <color_pars_vertex>\nuniform float fadeClock;\nvarying float vCityFade;')
       .replace(
         '#include <color_vertex>',
         THREE.ShaderChunk.color_vertex.replace(
           'vColor *= getBatchingColor( getIndirectIndex( gl_DrawID ) );',
-          'vec4 cityBatch = getBatchingColor( getIndirectIndex( gl_DrawID ) );\n\tvColor.rgb *= cityBatch.rgb;\n\tvCityFade = cityBatch.a;\n\tvColor.a = 1.0;',
+          'vec4 cityBatch = getBatchingColor( getIndirectIndex( gl_DrawID ) );\n\tvColor.rgb *= cityBatch.rgb;\n\tvCityFade = cityBatch.a;\n\tvColor.a = 1.0;' +
+            `if (abs(vCityFade) >= 2.0) vCityFade = clamp((fadeClock - abs(vCityFade)) / ${FADE_S.toFixed(2)}, 0.0, 1.0) - (vCityFade < 0.0 ? 1.0 : 0.0);`,
         ),
       );
     shader.fragmentShader = shader.fragmentShader
@@ -279,52 +297,19 @@ function ownAsphalt(m: THREE.MeshStandardMaterial, palette: THREE.Texture) {
   m.customProgramCacheKey = () => 'city-kit';
 }
 
-type Cutout = (u: number, v: number) => boolean;
-
-// Whether the palette is see-through at (u, v), read from its alpha (glTF UVs, v = 0 at the top), so no atlas layout
-// is baked in here.
-function cutoutOf(tex: THREE.Texture): Cutout {
+// Where the palette is see-through, read from its alpha, so no atlas layout is baked in here.
+function paletteOf(tex: THREE.Texture): Palette {
   const img = tex.image as ImageBitmap;
-  const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d')!;
+  const canvas = document.createElement('canvas'); // not an OffscreenCanvas: Safari has had those only since 16.4
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d')!;
   ctx.drawImage(img, 0, 0);
   const { data, width, height } = ctx.getImageData(0, 0, img.width, img.height);
   // Only one bit of the atlas is needed after startup, even for streamed tiles.
   const mask = new Uint8Array(Math.ceil(width * height / 8));
   for (let i = 0; i < width * height; i++) if (data[i * 4 + 3] < 250) mask[i >> 3] |= 1 << (i & 7);
-  return (u, v) => {
-    const x = Math.min(Math.max(Math.floor(u * width), 0), width - 1);
-    const y = Math.min(Math.max(Math.floor(v * height), 0), height - 1);
-    const pixel = y * width + x;
-    return (mask[pixel >> 3] & (1 << (pixel & 7))) !== 0;
-  };
-}
-
-// Leaf cards (alpha-cut foliage) go to their own batch, split per triangle: modules arrive merged, so a facade with
-// one potted plant would otherwise go to the leaf batch whole. A triangle counts as a card if the palette is cut out
-// at its centre or partway towards any corner (corners themselves can sit on a neighbouring tile's edge).
-// A generator so a big streamed mesh splits over several frames: yields every SPLIT_TRIS triangles.
-const SPLIT_TRIS = 3000;
-const WELD_SLICE = 6000; // vertices per collider weld slice
-function* splitLeaves(g: THREE.BufferGeometry, cutout: Cutout): Generator<number, { kit: number[]; leaf: number[] }> {
-  const uv = g.attributes.uv;
-  const idx = g.index!.array;
-  const out = { kit: [] as number[], leaf: [] as number[] };
-  for (let t = 0; t < idx.length; t += 3) {
-    if (t && t % (SPLIT_TRIS * 3) === 0) yield SPLIT_TRIS / BESPOKE_TRIS;
-    let cu = 0;
-    let cv = 0;
-    for (let k = 0; k < 3; k++) {
-      cu += uv.getX(idx[t + k]) / 3;
-      cv += uv.getY(idx[t + k]) / 3;
-    }
-    let leaf = cutout(cu, cv);
-    for (let k = 0; k < 3 && !leaf; k++) leaf = cutout(cu + (uv.getX(idx[t + k]) - cu) * 0.75, cv + (uv.getY(idx[t + k]) - cv) * 0.75);
-    // Almost every mesh is entirely opaque. Only make the second copy of
-    // its indices once a card actually needs separating.
-    if (leaf && !out.leaf.length) for (let j = 0; j < t; j++) out.kit.push(idx[j]);
-    if (leaf || out.leaf.length) (leaf ? out.leaf : out.kit).push(idx[t], idx[t + 1], idx[t + 2]);
-  }
-  return out;
+  return { mask, width, height };
 }
 
 // Keep the exported UNORM16 RGBA and the original float positions, normals and UVs.
@@ -358,102 +343,40 @@ function standard(src: THREE.BufferGeometry, transform: THREE.Matrix4): THREE.Bu
   return move ? g.applyMatrix4(transform) : g;
 }
 
-// Splits a world-space geometry into CHUNK cells by triangle centroid; yields work units between slices.
-function* chunkCut(g: THREE.BufferGeometry): Generator<number, THREE.BufferGeometry[]> {
-  const pos = g.attributes.position;
-  const idx = g.index!.array;
-  const groups = new Map<string, number[]>();
-  for (let t = 0; t < idx.length; t += 3) {
-    if (t && t % (SPLIT_TRIS * 3) === 0) yield SPLIT_TRIS / BESPOKE_TRIS;
-    let cx = 0;
-    let cz = 0;
-    for (let k = 0; k < 3; k++) {
-      cx += pos.getX(idx[t + k]);
-      cz += pos.getZ(idx[t + k]);
-    }
-    const key = `${Math.floor(cx / 3 / CHUNK)},${Math.floor(cz / 3 / CHUNK)}`;
-    let list = groups.get(key);
-    if (!list) groups.set(key, (list = []));
-    list.push(idx[t], idx[t + 1], idx[t + 2]);
-  }
-  const out: THREE.BufferGeometry[] = [];
-  for (const list of groups.values()) {
-    out.push(subset(g, list));
-    yield list.length / 3 / BESPOKE_TRIS;
-  }
-  return out;
-}
-
-// A compact geometry of the triangles in `list` (indices into g's vertices).
-function subset(g: THREE.BufferGeometry, list: number[]): THREE.BufferGeometry {
-  const remap = new Map<number, number>();
-  const index = list.map((v) => {
-    let r = remap.get(v);
-    if (r === undefined) remap.set(v, (r = remap.size));
-    return r;
-  });
-  const out = new THREE.BufferGeometry();
-  for (const name of Object.keys(g.attributes)) {
-    const a = g.attributes[name] as THREE.BufferAttribute;
-    const ArrayType = a.array instanceof Uint16Array ? Uint16Array : Float32Array;
-    const arr = new ArrayType(remap.size * a.itemSize);
-    for (const [v, r] of remap) for (let k = 0; k < a.itemSize; k++) arr[r * a.itemSize + k] = a.array[v * a.itemSize + k];
-    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
-  }
-  out.setIndex(index);
-  return out;
+const geoOf = (g: THREE.BufferGeometry): Geo => ({
+  attrs: Object.fromEntries(Object.entries(g.attributes).map(([name, a]) => [name, attr(a.array as Float32Array, a.itemSize)])),
+  index: g.index!.array as Uint32Array,
+});
+function geometryOf({ attrs, index, box, sphere }: Geo): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const name of Object.keys(attrs)) g.setAttribute(name, new THREE.BufferAttribute(attrs[name].array, attrs[name].size, !(attrs[name].array instanceof Float32Array)));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  if (box) g.boundingBox = new THREE.Box3(new THREE.Vector3(box[0], box[1], box[2]), new THREE.Vector3(box[3], box[4], box[5]));
+  if (sphere) g.boundingSphere = new THREE.Sphere(new THREE.Vector3(sphere[0], sphere[1], sphere[2]), sphere[3]);
+  return g;
 }
 
 type Part = { cls: Cls; geo: THREE.BufferGeometry };
 
-// The meshes under `root`, in its frame, sorted by material class.
-function partsOf(root: THREE.Object3D, cutout: Cutout): Part[] {
+// The meshes under `root`, in its frame.
+function rawMeshes(root: THREE.Object3D): RawMesh[] {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
-  const parts: Part[] = [];
+  const out: RawMesh[] = [];
   root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) drain(meshParts(o as THREE.Mesh, inv, cutout, parts));
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = geoOf(standard(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld)));
+    out.push(rawMesh(mesh.name, (mesh.material as THREE.Material).name, geo));
   });
-  return parts;
+  return out;
 }
 
-// One mesh's parts in the frame `inv` maps world space into (matrixWorld up to date).
-// Yields work units (≈ inserts) between its steps.
-function* meshParts(mesh: THREE.Mesh, inv: THREE.Matrix4, cutout: Cutout, parts: Part[], ground?: GroundSplit): Generator<number, void> {
-  let geo = standard(mesh.geometry, new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld));
-  yield geo.index!.count / 3 / BESPOKE_TRIS;
-  const name = (mesh.material as THREE.Material).name;
-  if (name === 'M_Luleci') {
-    parts.push({ cls: 'plaster', geo });
-    return;
-  }
-  if (name in PAINT_MATERIALS) {
-    parts.push({ cls: PAINT_MATERIALS[name], geo });
-    return;
-  }
-  if (name === 'M_lm') {
-    parts.push({ cls: 'lm', geo });
-    return;
-  }
-  if (name === 'M_signs' || name === 'M_shadow' || name === 'M_kit2') {
-    parts.push({ cls: name === 'M_signs' ? 'signs' : name === 'M_shadow' ? 'shadow' : 'kit2', geo });
-    return;
-  }
-  if (ground) {
-    const split = yield* ground(geo, mesh.name);
-    if (split.ground) {
-      parts.push({ cls: 'ground', geo: split.ground });
-      if (!split.rest!.length) return;
-      geo = subset(geo, split.rest!);
-    }
-  }
-  const { kit, leaf } = yield* splitLeaves(geo, cutout);
-  if (!leaf.length) parts.push({ cls: 'kit', geo });
-  else {
-    if (kit.length) parts.push({ cls: 'kit', geo: subset(geo, kit) });
-    yield kit.length / 3 / BESPOKE_TRIS;
-    parts.push({ cls: 'leaf', geo: subset(geo, leaf) });
-  }
+// Those of a kit module, sorted by material class.
+function partsOf(root: THREE.Object3D, cutout: Cutout): Part[] {
+  const parts: { cls: Cls; geo: Geo }[] = [];
+  for (const mesh of rawMeshes(root)) drain(meshParts(mesh, cutout, parts));
+  return parts.map(({ cls, geo }) => ({ cls, geo: geometryOf(geo) }));
 }
 
 // ---------- Render ----------
@@ -461,17 +384,21 @@ function* meshParts(mesh: THREE.Mesh, inv: THREE.Matrix4, cutout: Cutout, parts:
 // slot: index in chunk.members[cat]; standIn: a building's K_lod stand-in (the far layer when streamed).
 // fade: drawn opacity 0..1 (0 = hidden), dir: +1 fading in, -1 fading out, 0 settled.
 type Entry = { batch: CityBatch; id: number; chunk: Chunk; cat: Cat; b: number; tier: number; tile: RTile; standIn: boolean; slot: number; fade: number; dir: number };
-type Chunk = { ix: number; iz: number; box: THREE.Box3; padded: THREE.Box3; shown: boolean[]; members: Entry[][]; stamp: number };
+// groups: what is hidden or shown behind the houses as one (occlusion.ts), around: all of their bounds.
+type Chunk = { ix: number; iz: number; box: THREE.Box3; padded: THREE.Box3; shown: boolean[]; members: Entry[][]; slack: number; reach: number; went: number; turned: number; groups: Loose[]; pack: Pack | null /* groups as occlusion.ts reads them, null = to make */ };
+// slack: how far things in it (at most `reach` from the camera) can move past the camera until what it shows could
+// change, since the camera had gone `went` metres and turned `turned` radians in all.
+type Loose = Group<Entry> & { nook: boolean; houses: House[]; home: Chunk | null /* that has it in its groups */ };
 // tile: the render tile holding its full / mid parts, null while not loaded (its stand-in then shows at every tier).
 // bounds: all its parts' boxes (any tier): tiers go by the distance to its nearest point, not its centre, so a long
 // block passing beside the camera keeps its detail. box: bounds + LOD_VIEW_PAD, for the in-view test.
-// slack: metres the camera can move from (sx, sz) before the tier could change, whichever way it looks (0 = check).
-type Building = { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */; members: Entry[]; tile: RTile | null; stamp: number; bounds: THREE.Box3; box: THREE.Box3; slack: number; sx: number; sz: number };
+// walls, farWalls (the stand-in's): what hides the city behind it, while no member is fading.
+type Building = Loose & { x: number; z: number; tier: number /* 0 near, 1 mid, 2 far */; tile: RTile | null; box: THREE.Box3; farHouses: House[]; far: Entry | null /* its stand-in */ };
 // The instances one streamed tile (or the whole monolithic city) inserted: hidden until the tile is live.
-type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number>; casters: THREE.Box3 };
+type RTile = { live: boolean; entries: Entry[]; slots: [CityBatch, number][]; buildings: Set<number>; loose: Set<Loose>; casters: THREE.Box3 };
 type Role = 'part' | 'standIn' | 'skip';
 type Capacity = { vertices: number; indices: number };
-type KitInfo = { names: string[]; module(name: string): Part[]; far(name: string): Part[] | null; cutout: Cutout; ground: GroundSplit; hasLod: boolean[]; hasMid: boolean[]; capacity: Partial<Record<Cls, Capacity>> };
+type KitInfo = { names: string[]; module(name: string): Part[]; far(name: string): Part[] | null; tools: () => { cutout: Cutout; ground: GroundSplit } /* tileGeometry.ts on this thread */; hasLod: boolean[]; hasMid: boolean[]; capacity: Partial<Record<Cls, Capacity>> };
 
 // One copy per module in the batch, however many streets use it. The cast
 // kit batch also streams unique meshes. Leaves and non-casters fit separately.
@@ -488,18 +415,17 @@ function indexKit(root: THREE.Object3D, nodes: Map<string, THREE.Object3D>, capa
 }
 
 // Batches in draw order. Only buildings (with their dressing), the bespoke city and tree leaves cast sun shadows.
-// Street props and details (pots, crates, lamps, wires, posters) get their own non-casting kit / kit2 batches: they
+// Street props and details (pots, crates, lamps, wires, posters) don't, though they share the batches (insert): they
 // already carry baked contact blobs, and in the shadow pass they were a large share of the triangles for shadows
 // nobody reads.
-const GROUPS: [Cls, boolean][] = [['kit', true], ['ground', false], ['kit', false], ['leaf', true], ['kit2', true], ['kit2', false], ['signs', false], ['shadow', false], ['lm', true],
-  ['p', true], ['p', false], ['pleaf', true], ['pglass', false], ['pshop', false]];
+const GROUPS: [Cls, boolean][] = [['kit', true], ['ground', false], ['leaf', true], ['kit2', true], ['signs', false], ['shadow', false], ['lm', true],
+  ['p', true], ['pleaf', true], ['pglass', false], ['pshop', false]];
+const DRESSED: Cls[] = ['kit', 'kit2', 'p']; // have such props in them
 const SLICE = 64; // placement inserts between budget checks
-const BESPOKE_TRIS = 100; // bespoke geometry work costs about one insert per this many triangles
 const IDENTITY = new THREE.Matrix4();
 const PAINT_SET: Partial<Record<Cls, true>> = { p: true, pleaf: true, pglass: true, pshop: true };
 const cell = (v: number) => Math.floor(v / CHUNK);
-const cellKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
-const newBuilding = (c: [number, number]): Building => ({ x: c[0], z: c[1], tier: 0, members: [], tile: null, stamp: 0, bounds: new THREE.Box3(), box: new THREE.Box3(), slack: 0, sx: 0, sz: 0 });
+const newBuilding = (c: [number, number]): Building => ({ x: c[0], z: c[1], tier: 0, members: [], tile: null, bounds: new THREE.Box3(), box: new THREE.Box3(), houses: [], farHouses: [], far: null, nook: true, home: null });
 
 
 // Which building tiers (TIER mask) a placement shows in.
@@ -546,34 +472,31 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     scene.add(m);
     return b;
   });
-  const batchOf = (cls: Cls, cat: Cat) => {
-    const split = cls === 'kit' || cls === 'kit2' || cls === 'p';
-    return batches[groups.findIndex(([c, cast]) => c === cls && (!split || cast === (cat === Cat.Building)))];
-  };
+  const batchOf = (cls: Cls) => batches[groups.findIndex(([c]) => c === cls)];
+  const dressed = new Set(DRESSED.map(batchOf));
 
   const chunks = new Map<number, Chunk>();
-  const wide = new Set<Chunk>(); // boxes reaching past their neighbour cells: visited every frame
-  const shown = new Set<Chunk>(); // any category shown: visited until hidden
-  const bcells = new Map<number, Building[]>();
-  for (const B of buildings) {
-    const key = cellKey(cell(B.x), cell(B.z));
-    let list = bcells.get(key);
-    if (!list) bcells.set(key, (list = []));
-    list.push(B);
-  }
-  const nonFar = new Set<Building>(buildings); // every building starts in full detail
+  const cells: Chunk[] = []; // the same, for the walk every frame
+  // Per building: the metres the camera can go before its tier could change, whichever way it looks (0 = check every
+  // frame), and from where (x, z).
+  const tierRoom = new Float64Array(buildings.length);
+  const tierFrom = new Float64Array(buildings.length * 2);
   const sphere = new THREE.Sphere();
   const box = new THREE.Box3();
   const color = new THREE.Color();
 
   // Shows or hides e as visible() says: smooth = a dithered fade over FADE_S (stepFades), else at once.
   const fading = new Set<Entry>();
+  function settle(e: Entry) {
+    if (e.dir === 0) return;
+    fading.delete(e);
+    e.dir = 0;
+  }
   function apply(e: Entry, smooth: boolean) {
     const v = visible(e);
     if (!smooth || !FADE || cut) {
       if (e.dir !== 0) {
-        fading.delete(e);
-        e.dir = 0;
+        settle(e);
         e.batch.setFade(e.id, 1);
       }
       e.fade = v ? 1 : 0;
@@ -584,24 +507,25 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     if (e.dir === dir || (e.dir === 0 && e.fade === (v ? 1 : 0))) return;
     if (e.fade === 0) e.batch.mesh.setVisibleAt(e.id, true);
     e.dir = dir;
+    e.batch.setFade(e.id, dir * (fadeClock.value - (v ? e.fade : 1 - e.fade) * FADE_S));
     fading.add(e);
   }
 
   function stepFades(dt: number) {
     const step = dt / FADE_S;
+    fadeClock.value += dt;
     for (const e of fading) {
       e.fade = Math.min(Math.max(e.fade + e.dir * step, 0), 1);
       if (e.fade === 1 || e.fade === 0) {
         if (e.fade === 0) {
           e.batch.mesh.setVisibleAt(e.id, false);
+          e.batch.setFade(e.id, 1);
           // A respawn can leave the fallback's solid shadow over the
           // detailed facade even after the screen-door transition ended.
           if (e.standIn && e.b >= 0 && buildings[e.b].tier === 0) staticCastersChanged(scene, buildings[e.b].bounds);
         }
-        e.batch.setFade(e.id, 1);
-        e.dir = 0;
-        fading.delete(e);
-      } else e.batch.setFade(e.id, e.dir * e.fade);
+        settle(e);
+      }
     }
   }
   const visible = (e: Entry) => {
@@ -617,38 +541,64 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     const ix = cell(x), iz = cell(z);
     const key = cellKey(ix, iz);
     let c = chunks.get(key);
-    if (!c) chunks.set(key, (c = { ix, iz, box: new THREE.Box3(), padded: new THREE.Box3(), shown: [false, false, false], members: [[], [], []], stamp: 0 }));
+    if (!c) {
+      c = { ix, iz, box: new THREE.Box3(), padded: new THREE.Box3(), shown: [false, false, false], members: [[], [], []], slack: 0, reach: 0, went: 0, turned: 0, groups: [], pack: null };
+      chunks.set(key, c);
+      cells.push(c);
+    }
     return c;
   }
 
-  function insert(tile: RTile, batch: CityBatch, geoId: number, geo: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: number | undefined, cat: Cat, b: number, tier: number, standIn: boolean, paint?: number) {
-    const id = batch.add(geoId, matrix, paint !== undefined ? color.setHex(paint) : tint === undefined ? null : color.setScalar(1 + (tint * 2 - 1) * TINT));
+  // Loose instances hide in groups of a NOOK, big ones (a stretch of road, a house of the map's edge) each on its own.
+  const nooks = new Map<number, Loose>();
+  function looseGroup(at: THREE.Box3, alone: boolean): Loose {
+    const x = (at.min.x + at.max.x) / 2, z = (at.min.z + at.max.z) / 2;
+    const nook = !alone && Math.max(at.max.x - at.min.x, at.max.z - at.min.z) <= NOOK;
+    const key = (Math.floor(x / NOOK) + 32768) * 65536 + Math.floor(z / NOOK) + 32768;
+    let g = nook ? nooks.get(key) : undefined;
+    if (!g) {
+      g = { bounds: new THREE.Box3(), members: [], houses: [], nook, home: chunkAt(x, z) };
+      if (nook) nooks.set(key, g);
+      g.home!.groups.push(g);
+    }
+    return g;
+  }
+
+  function insert(tile: RTile, batch: CityBatch, geoId: number, geo: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: number | undefined, cat: Cat, b: number, tier: number, standIn: boolean, paint?: number, alone = false) {
+    const cast = batch.mesh.castShadow && (cat === Cat.Building || !dressed.has(batch));
+    const id = batch.add(geoId, matrix, paint !== undefined ? color.setHex(paint) : tint === undefined ? null : color.setScalar(1 + (tint * 2 - 1) * TINT), cast);
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     sphere.copy(geo.boundingSphere!).applyMatrix4(matrix);
     const c = chunkAt(sphere.center.x, sphere.center.z);
     c.box.union(sphere.getBoundingBox(box));
-    if (batch.mesh.castShadow) tile.casters.union(box);
+    if (cast) tile.casters.union(box);
     c.padded.copy(c.box).expandByScalar(FRUSTUM_PAD);
-    const { min, max } = c.box;
-    if (min.x < (c.ix - 1) * CHUNK || max.x > (c.ix + 2) * CHUNK || min.z < (c.iz - 1) * CHUNK || max.z > (c.iz + 2) * CHUNK) wide.add(c);
+    c.slack = 0;
     const e: Entry = { batch, id, chunk: c, cat, b, tier, tile, standIn, slot: c.members[cat].length, fade: 0, dir: 0 };
     c.members[cat].push(e);
     tile.entries.push(e);
-    if (b >= 0) {
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    box.copy(geo.boundingBox!).applyMatrix4(matrix);
+    const g = b >= 0 ? buildings[b] : looseGroup(box, alone);
+    if (!g.home) (g.home = chunkAt(buildings[b].x, buildings[b].z)).groups.push(g);
+    g.bounds.union(box);
+    g.members.push(e);
+    if (b < 0) tile.loose.add(g);
+    else {
       const B = buildings[b];
-      if (!geo.boundingBox) geo.computeBoundingBox();
-      B.bounds.union(box.copy(geo.boundingBox!).applyMatrix4(matrix));
       B.box.copy(B.bounds).expandByScalar(LOD_VIEW_PAD);
-      B.slack = 0;
-      B.members.push(e);
+      tierRoom[b] = 0;
       // A stand-in's tile (a far-layer cell) lists its building too, so unloading the cell takes it out of members.
-      if (standIn) tile.buildings.add(b);
-      else if (B.tile !== tile) {
+      if (standIn) {
+        tile.buildings.add(b);
+        B.far = e;
+      } else if (B.tile !== tile) {
         B.tile = tile;
         tile.buildings.add(b);
       }
     }
     apply(e, false);
+    return g;
   }
 
   // Kit placements into `tile`; yields the inserts done.
@@ -666,13 +616,18 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       const cat = b >= 0 ? Cat.Building : category(name);
       const tier = tierOf(kit, name, inst, b, r === 'standIn');
       const far = r !== 'standIn' ? kit.far(name) : null;
+      const filler = b < 0 && name.startsWith('P_lod');
       const put = (part: Part, t: number, cat: Cat) => {
-        const batch = batchOf(part.cls, cat);
+        const batch = batchOf(part.cls);
         const painted = part.cls in PAINT_SET;
-        insert(tile, batch, batch.kit(part.geo), part.geo, matrix, painted ? undefined : inst.tint, cat, b, t, r === 'standIn', painted ? inst.c : undefined);
+        return insert(tile, batch, batch.kit(part.geo), part.geo, matrix, painted ? undefined : inst.tint, cat, b, t, r === 'standIn', painted ? inst.c : undefined, filler);
       };
-      for (const part of parts) put(part, far ? TIER.near : tier, far && b < 0 ? Cat.Prop : cat);
+      for (const [i, part] of parts.entries()) {
+        const g = put(part, far ? TIER.near : tier, far && b < 0 ? Cat.Prop : cat);
+        if (filler && i === 0) houseBox(name, matrix, g.houses);
+      }
       if (far) for (const part of far) put(part, TIER.mid, b >= 0 || /^P_(prop_(tree|lamp)|win)/.test(name) ? Cat.Building : Cat.Detail);
+      if (b >= 0) houseBox(name, matrix, r === 'standIn' ? buildings[b].farHouses : buildings[b].houses);
       n += parts.length + (far?.length ?? 0);
       if (n >= SLICE) {
         yield n;
@@ -682,46 +637,53 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     if (n) yield n;
   }
 
-  // Bespoke world-space geometry (city.glb / a tile's glb), one mesh per step; meshes bigger than TILE_TRIS are cut
-  // into CHUNK cells so they cull per cell.
-  function* bespoke(tile: RTile, root: THREE.Object3D): Generator<number, void> {
-    root.updateMatrixWorld(true);
-    const meshes: THREE.Mesh[] = [];
-    root.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-    });
-    const parts: Part[] = [];
-    for (const mesh of meshes) {
-      parts.length = 0;
-      yield* meshParts(mesh, IDENTITY, kit.cutout, parts, kit.ground);
+  // Bespoke world-space geometry (city.glb / a tile's glb): what the worker made of it, else made here, a mesh per step.
+  function* bespoke(tile: RTile, meshes: RawMesh[], parts: TileBuild['parts'] = []): Generator<number, void> {
+    for (let i = 0; ; i++) {
       for (const part of parts) {
-        const big = part.geo.index!.count / 3 > TILE_TRIS;
-        const geos = big ? yield* chunkCut(part.geo) : [part.geo];
-        for (const geo of geos) {
-          const batch = batchOf(part.cls, Cat.Building);
-          const g = batch.bespoke(geo);
-          tile.slots.push([batch, g]);
-          insert(tile, batch, g, geo, IDENTITY, undefined, Cat.Building, -1, TIER.near | TIER.mid | TIER.far, false);
-          yield 1 + geo.index!.count / 3 / BESPOKE_TRIS;
-        }
+        const geo = geometryOf(part.geo);
+        const batch = batchOf(part.cls);
+        const g = batch.bespoke(geo);
+        tile.slots.push([batch, g]);
+        insert(tile, batch, g, geo, IDENTITY, undefined, Cat.Building, -1, TIER.near | TIER.mid | TIER.far, false);
+        yield 1 + geo.index!.count / 3 / BESPOKE_TRIS;
       }
+      if (i === meshes.length) return;
+      parts = [];
+      yield* tileParts(meshes[i], kit.tools().cutout, kit.tools().ground, parts);
     }
   }
 
-  const tile = (): RTile => ({ live: false, entries: [], slots: [], buildings: new Set(), casters: new THREE.Box3() });
+  const tile = (): RTile => ({ live: false, entries: [], slots: [], buildings: new Set(), loose: new Set(), casters: new THREE.Box3() });
 
-  function show(t: RTile) {
+  // Its groups' members are about to change.
+  const changed = new Set<Chunk>(); // to pack
+  function repack(t: RTile) {
+    const stale = ({ home }: Loose) => {
+      if (!home) return;
+      if (home.pack) unpack(home.pack);
+      home.pack = null;
+      changed.add(home);
+    };
+    for (const b of t.buildings) stale(buildings[b]);
+    t.loose.forEach(stale);
+  }
+
+  // smooth: it comes in while the player looks on.
+  function show(t: RTile, smooth = false) {
     t.live = true;
+    repack(t);
     staticCastersChanged(scene, t.casters);
-    for (const e of t.entries) apply(e, false);
-    for (const b of t.buildings) for (const e of buildings[b].members) if (e.standIn) apply(e, false);
+    for (const e of t.entries) apply(e, smooth);
+    for (const b of t.buildings) for (const e of buildings[b].members) if (e.standIn) apply(e, smooth);
   }
 
   function unload(t: RTile) {
     if (t.live) staticCastersChanged(scene, t.casters);
     t.live = false;
+    repack(t);
     for (const e of t.entries) {
-      if (e.dir !== 0) fading.delete(e);
+      settle(e);
       const list = e.chunk.members[e.cat];
       const last = list.pop()!;
       if (last !== e) {
@@ -734,11 +696,25 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     for (const b of t.buildings) {
       const B = buildings[b];
       B.members = B.members.filter((e) => e.tile !== t);
-      if (B.tile === t) B.tile = null;
+      if (B.tile === t) {
+        B.tile = null;
+        B.houses = [];
+      }
+      if (B.far?.tile === t) {
+        B.far = null;
+        B.farHouses = [];
+      }
       for (const e of B.members) apply(e, false);
+    }
+    for (const g of t.loose) {
+      g.members = g.members.filter((e) => e.tile !== t);
+      if (g.nook || g.members.length) continue;
+      const list = g.home!.groups;
+      list.splice(list.indexOf(g), 1);
     }
     t.entries = [];
     t.slots = [];
+    t.loose.clear();
     t.buildings.clear();
   }
 
@@ -749,39 +725,47 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   let last = 0;
   let cut = false; // the camera jumped this frame (teleport, respawn): every change is instant
   const eye = new THREE.Vector3();
-  let stamp = 0;
+  // How far the camera has gone (m) and turned (rad) in all.
+  let went = 0;
+  let turned = 0;
+  const looked = new THREE.Quaternion();
+  const looks = new THREE.Quaternion();
+  let lens = 0; // its half view angles, both together
+  let fogFar = 0;
 
-  function setTier(B: Building) {
-    if (B.stamp === stamp) return;
-    B.stamp = stamp;
-    // The distance moves no more than the camera does: until it has gone `slack`, no band can be crossed.
-    if ((eye.x - B.sx) ** 2 + (eye.z - B.sz) ** 2 < B.slack * B.slack) return;
+  function setTier(b: number) {
+    const B = buildings[b];
     const { min, max } = B.bounds;
     const d = Math.hypot(Math.max(min.x - eye.x, 0, eye.x - max.x), Math.max(min.z - eye.z, 0, eye.z - max.z));
-    // Out there only the mid/far boundary (~220-260 m) is near: half of those buildings each frame is plenty.
-    if (d > HALF_RATE_TIERS && ((Math.floor(min.x + min.z) ^ stamp) & 1)) return;
     const inView = frustum.intersectsBox(B.box);
     const t = nextTier(B.tier, d, inView);
-    B.slack = Math.max(tierSlack(t, d), 0);
-    B.sx = eye.x;
-    B.sz = eye.z;
+    tierRoom[b] = Math.max(tierSlack(t, d), 0);
+    tierFrom[b * 2] = eye.x;
+    tierFrom[b * 2 + 1] = eye.z;
     if (t === B.tier) return;
     B.tier = t;
-    if (t === 2) nonFar.delete(B);
-    else nonFar.add(B);
     // Swaps in (padded) view fade, including one turning into view at a screen edge; out of view: instant.
     for (const e of B.members) apply(e, inView);
   }
 
+  // How far outside the frustum a box is (m), < 0 = not outside.
+  function outside(b: THREE.Box3) {
+    let most = -1;
+    for (const { normal: n, constant } of frustum.planes) {
+      most = Math.max(most, -(n.x * (n.x > 0 ? b.max.x : b.min.x) + n.y * (n.y > 0 ? b.max.y : b.min.y) + n.z * (n.z > 0 ? b.max.z : b.min.z) + constant));
+    }
+    return most;
+  }
+
   function setChunk(c: Chunk) {
-    if (c.stamp === stamp) return;
-    c.stamp = stamp;
     const d = c.box.distanceToPoint(eye);
-    const look = d < NEAR_ALWAYS || frustum.intersectsBox(c.padded);
-    let any = false;
+    const out = outside(c.padded);
+    const look = d < NEAR_ALWAYS || out < 0;
+    // Not looked at, it shows nothing; to show something it must also be in range.
+    let slack = look ? LOOK_SLACK : Math.max(Math.min(d - NEAR_ALWAYS, out), d - ranges[Cat.Building]);
     for (let cat = 0; cat < 3; cat++) {
       const want = look && d < ranges[cat] * (c.shown[cat] ? HYSTERESIS : 1);
-      any ||= want;
+      if (look) slack = Math.min(slack, Math.abs(d - ranges[cat] * (want ? HYSTERESIS : 1)));
       if (want === c.shown[cat]) continue;
       c.shown[cat] = want;
       // Changes in (padded) view fade; turning out of it is unseen, so instant.
@@ -789,41 +773,50 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       if (cat !== Cat.Prop) continue;
       for (const list of [c.members[Cat.Building], c.members[Cat.Detail]]) for (const e of list) if (e.b < 0 && e.tier === TIER.mid) apply(e, look);
     }
-    if (any) shown.add(c);
-    else shown.delete(c);
+    c.slack = slack;
+    c.reach = c.padded.distanceToPoint(eye) + c.padded.min.distanceTo(c.padded.max);
+    c.went = went;
+    c.turned = turned;
   }
 
   function cull(camera: THREE.Camera) {
-    stamp++;
     const now = performance.now();
-    const dt = Math.min((now - last) / 1000, 0.1);
+    const dt = Math.min(Math.max(now - last, 0) / 1000, 0.1);
     last = now;
-    cut = eye.distanceToSquared(camera.position) > CUT * CUT;
+    const step = eye.distanceTo(camera.position);
+    cut = step > CUT;
     eye.copy(camera.position);
     frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    // A far-tier building changes only inside the mid distance; the others are tracked until they are far again.
-    // (+ 2 cells: tiers go by a building's nearest point, its centre can be a cell further.)
-    const rt = QUALITY.midDistance * (1 + LOD_HYSTERESIS) + 2 * CHUNK;
-    for (let ix = cell(eye.x - rt); ix <= cell(eye.x + rt); ix++) {
-      for (let iz = cell(eye.z - rt); iz <= cell(eye.z + rt); iz++) {
-        const list = bcells.get(cellKey(ix, iz));
-        if (list) for (const B of list) setTier(B);
-      }
+    const fog = (scene.fog as THREE.Fog).far;
+    const p = camera.projectionMatrix.elements;
+    const wide = Math.atan(1 / p[0]) + Math.atan(1 / p[5]);
+    went += step + Math.abs(fog - fogFar);
+    turned += looked.angleTo(looks.setFromRotationMatrix(camera.matrixWorld)) + Math.abs(wide - lens);
+    looked.copy(looks);
+    lens = wide;
+    fogFar = fog;
+    const { x, z } = eye;
+    for (let b = 0; b < tierRoom.length; b++) {
+      const dx = x - tierFrom[b * 2], dz = z - tierFrom[b * 2 + 1];
+      if (dx * dx + dz * dz >= tierRoom[b] * tierRoom[b]) setTier(b);
     }
-    for (const B of nonFar) setTier(B);
-    ranges[Cat.Building] = (scene.fog as THREE.Fog).far + BUILDING_PAST_FOG;
-    // A chunk's box reaches at most a cell past its own unless it is in `wide`.
-    const rc = ranges[Cat.Building] * HYSTERESIS + 2 * CHUNK;
-    for (let ix = cell(eye.x - rc); ix <= cell(eye.x + rc); ix++) {
-      for (let iz = cell(eye.z - rc); iz <= cell(eye.z + rc); iz++) {
-        const c = chunks.get(cellKey(ix, iz));
-        if (c) setChunk(c);
-      }
-    }
-    for (const c of wide) setChunk(c);
-    for (const c of shown) setChunk(c);
+    ranges[Cat.Building] = fog + BUILDING_PAST_FOG;
+    for (const c of cells) if (cut || went - c.went + (turned - c.turned) * c.reach >= c.slack) setChunk(c);
     stepFades(dt);
+    let packs = 0;
+    if (occlusion.on) for (const c of changed) {
+      if (packs++ === PACKS) break;
+      changed.delete(c);
+      c.pack = pack(c.groups, c.groups.flatMap(housesOf));
+    }
+    lookBehind(eye, cone.uCutOn?.value > 0 ? target.copy(cone.uCutTarget.value).applyMatrix4(camera.matrixWorld) : null, ranges[Cat.Building] * HYSTERESIS + 2 * CHUNK);
   }
+  const target = new THREE.Vector3();
+  // Those that stand right now. One changes between its versions by a dither that leaves no holes.
+  const housesOf = (g: Loose) => {
+    const B = g as Building;
+    return !B.farHouses || B.tile?.live ? g.houses : B.far?.tile.live ? B.farHouses : [];
+  };
 
   return {
     tile,
@@ -836,7 +829,18 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       for (const b of batches) b.flush(renderer);
     },
     reserve: () => batches.forEach((b) => b.reserve()),
-    info: () => batches.map((b) => ({ name: b.mesh.name, instances: b.live, max: b.mesh.maxInstanceCount, grows: b.grows })),
+    // An empty batch would warm up another program than the one it needs later: each gets one module of its class.
+    *seed(): Generator<void> {
+      const empty = new Set(batches.flatMap((b, i) => (b.live ? [] : [i])));
+      for (const name of kit.names) {
+        if (!empty.size) return;
+        for (const { cls, geo } of kit.module(name)) {
+          for (const i of empty) if ((groups[i][0] === 'leaf' ? 'kit' : groups[i][0]) === cls && empty.delete(i)) batches[i].kit(geo);
+        }
+        yield;
+      }
+    },
+    info: () => batches.map((b) => ({ batch: b, name: b.mesh.name, instances: b.live, max: b.mesh.maxInstanceCount, grows: b.grows })),
   };
 }
 
@@ -866,85 +870,33 @@ function tierSlack(cur: number, d: number) {
 // ---------- Collision ----------
 // Generators so a streamed tile's colliders go in over several frames; each yields the colliders it created.
 
-function* trimesh(world: RAPIER.World, g: THREE.BufferGeometry, out: RAPIER.Collider[], friction?: number): Generator<number, void> {
-  const pos = g.attributes.position;
-  const vertices = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) vertices.set([pos.getX(i), pos.getY(i), pos.getZ(i)], i * 3);
-  const indices = g.index ? new Uint32Array(g.index.array) : new Uint32Array([...Array(pos.count).keys()]);
-  // Without the internal-edge fix the wheels catch on the seams between flat triangles.
-  const desc = RAPIER.ColliderDesc.trimesh(vertices, indices, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES);
-  if (friction !== undefined) desc.setFriction(friction);
-  out.push(world.createCollider(desc));
-  yield 1;
-}
-
-// Building boxes become solid convex hulls (no tunnelling through a one-sided wall at speed); any other shape in
-// the same mesh stays a trimesh.
-function* solids(world: RAPIER.World, g: THREE.BufferGeometry, groups: number, out: RAPIER.Collider[]): Generator<number, void> {
-  // Weld by position to the millimetre (as mergeVertices(…, 1e-3)), so a box's faces form one component. Sliced.
-  const src = g.attributes.position;
-  const remap = new Uint32Array(src.count);
-  const keys = new Map<string, number>();
-  const xyz: number[] = [];
-  for (let v = 0; v < src.count; v++) {
-    if (v && v % WELD_SLICE === 0) yield WELD_SLICE / BESPOKE_TRIS;
-    const x = src.getX(v), y = src.getY(v), z = src.getZ(v);
-    const key = `${Math.round(x * 1000)},${Math.round(y * 1000)},${Math.round(z * 1000)}`;
-    let id = keys.get(key);
-    if (id === undefined) {
-      keys.set(key, (id = keys.size));
-      xyz.push(x, y, z);
-    }
-    remap[v] = id;
-  }
-  const sidx = g.index ? g.index.array : null;
-  const idx = new Uint32Array(sidx ? sidx.length : src.count);
-  for (let i = 0; i < idx.length; i++) idx[i] = remap[sidx ? sidx[i] : i];
-  const parent = Uint32Array.from(Array(keys.size).keys());
-  const find = (v: number): number => (parent[v] === v ? v : (parent[v] = find(parent[v])));
-  for (let t = 0; t < idx.length; t += 3) {
-    parent[find(idx[t + 1])] = find(idx[t]);
-    parent[find(idx[t + 2])] = find(idx[t]);
-  }
-  yield idx.length / 3 / BESPOKE_TRIS;
-  const comps = new Map<number, { verts: Set<number>; tris: number[] }>();
-  for (let t = 0; t < idx.length; t += 3) {
-    const r = find(idx[t]);
-    let c = comps.get(r);
-    if (!c) comps.set(r, (c = { verts: new Set(), tris: [] }));
-    for (let k = 0; k < 3; k++) c.verts.add(idx[t + k]);
-    c.tris.push(idx[t], idx[t + 1], idx[t + 2]);
-  }
-  yield idx.length / 3 / BESPOKE_TRIS;
-  const rest: number[] = [];
-  let n = 0;
-  for (const c of comps.values()) {
-    const pts = new Float32Array([...c.verts].flatMap((v) => [xyz[v * 3], xyz[v * 3 + 1], xyz[v * 3 + 2]]));
-    const desc = c.verts.size <= 8 ? RAPIER.ColliderDesc.convexHull(pts) : null;
-    if (desc) {
-      out.push(world.createCollider(desc.setFriction(0.2).setCollisionGroups(groups)));
-      if (++n % 16 === 0) yield 16;
-    } else rest.push(...c.tris);
-  }
-  if (n % 16) yield n % 16;
-  if (!rest.length) return;
-  out.push(world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(xyz), new Uint32Array(rest)).setFriction(0.2).setCollisionGroups(groups)));
-  yield 1;
-}
-
-function* buildColliders(world: RAPIER.World, root: THREE.Object3D, out: RAPIER.Collider[]): Generator<number, void> {
+// The collision meshes under `root`.
+function colMeshes(root: THREE.Object3D): ColMesh[] {
   root.updateMatrixWorld(true);
-  const meshes: THREE.Mesh[] = [];
+  const out: ColMesh[] = [];
   root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const geo = geoOf(standard(mesh.geometry, mesh.matrixWorld));
+    out.push(colMesh(mesh.name, geo.attrs.position.array as Float32Array, geo.index));
   });
-  for (const mesh of meshes) {
-    const g = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
-    const name = mesh.name;
-    if (/^COL_(bld|block|landmarks)/.test(name)) yield* solids(world, g, 0xffffffff, out);
-    else if (name.startsWith('COL_arcade')) yield* solids(world, g, THIN_GROUPS, out);
-    // Walls the car slides along rather than sticks to.
-    else yield* trimesh(world, g, out, /^COL_(quay|roundabout|stairs)/.test(name) ? 0.2 : undefined);
+  return out;
+}
+
+function* buildColliders(world: RAPIER.World, meshes: ColMesh[], out: RAPIER.Collider[], shapes: Shape[] = []): Generator<number, void> {
+  for (let i = 0; ; i++) {
+    let hulls = 0;
+    for (const { pos, index, seams, thin, friction } of shapes) {
+      const desc = index ? RAPIER.ColliderDesc.trimesh(pos, index, seams ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined) : RAPIER.ColliderDesc.convexHull(pos)!;
+      if (friction !== undefined) desc.setFriction(friction);
+      if (thin) desc.setCollisionGroups(THIN_GROUPS);
+      out.push(world.createCollider(desc));
+      if (index) yield 1;
+      else if (++hulls % 16 === 0) yield 16;
+    }
+    if (i === meshes.length) return;
+    shapes = [];
+    yield* colShapes(meshes[i], shapes);
   }
 }
 
@@ -971,8 +923,15 @@ function* posts(world: RAPIER.World, kit: KitInfo, list: Placement[], out: RAPIE
   if (n % 32) yield n % 32;
 }
 
-function drain(g: Generator<unknown, void>) {
-  while (!g.next().done);
+function drain<T>(g: Generator<unknown, T>): T {
+  for (;;) {
+    const r = g.next();
+    if (r.done) return r.value;
+  }
+}
+// As drain, letting the page breathe between the steps.
+async function steps(g: Generator<unknown, void>) {
+  while (!g.next().done) await pause();
 }
 
 // The tabletop kicker on the map's ramp street (the Blender export has none): same profile as the legacy one,
@@ -1039,6 +998,12 @@ const RING_KEEP = 96;
 const RING_AHEAD = 3;
 const RING_SMALL = 80;
 const FAR_BUDGET = { ms: 1, inserts: 600 }; // per frame for far-layer cells
+const DETAIL_SPARE = 25; // m: what a car covers while the frames catch up with the detail
+const PRIME_PAST_FOG = 15; // m of the ring built before the first frame, past the fog
+const FIRST_REACH = 1; // m: the tile the car stands on, all that is built before the title
+const AHEAD = 12; // tiles: more hold the title up
+const PRIME_SHARE = 0.8; // of the wait for a drive: the tiles, the rest are the later() jobs
+const PRIME_FROM = 0.3, PRIME_TO = 0.58; // of the boot screen's bar
 // Collider ring: COL_RING m around the car plus a capsule COL_AHEAD s along its velocity; COL_KEEP hysteresis.
 const COL_RING = 48;
 const COL_AHEAD = 2.5;
@@ -1047,17 +1012,25 @@ const FOCUS_STALE = 500; // ms without cityStream.focus() before the stream foll
 const STALL_MS = 100; // no render this long (hidden or 0×0 window) while physics runs: focus() streams instead
 const QUERY_DT = 1e-9;
 
-type TileData = { tile: Tile; glb: THREE.Object3D | null; col: THREE.Object3D | null };
+// built: by a worker, null = the page does it, from the meshes.
+type TileData = { tile: Tile; meshes: RawMesh[]; cols: ColMesh[]; built: TileBuild | null };
 
 let streamer: Streamer | null = null;
 let primeStreet: ((x: number, z: number) => Promise<void>) | undefined; // the hand-built street's geometry (pilotStreet.ts)
+let reserve = () => {};
+let primeReach = () => 0; // m: how far around the car the city has to stand before a drive
+// Past the mid tier a building is its stand-in: the tiles there need only their outline (streamer.ts) for that.
+const primeDetail = () => QUALITY.midDistance * (1 + LOD_HYSTERESIS) + DETAIL_SPARE;
+let turn = 0; // of placeAt: a fill behind the menu ends when the drive wants the city elsewhere, or already has it
+let leaveNow = () => {};
 let farStreamer: Streamer | null = null; // the far layer's cells (tileData.ts farCells)
 let physics: RAPIER.World | null = null;
 let lastStream = 0; // performance.now() of the last stream update
 const focus = { x: 0, z: 0, vx: 0, vz: 0, at: -Infinity };
 // Keep the destination pinned through the asynchronous prime. The old
 // car still reports its position while a new district is downloading.
-const pin = { x: 0, z: 0, on: false, loading: 0 };
+const pin = { x: 0, z: 0, on: false, loading: 1 }; // nothing streams behind the boot screen
+void titled.then(() => pin.loading--);
 
 function streamAt(x: number, z: number, vx: number, vz: number) {
   // prime() is using the rings for its destination. Keep the current
@@ -1093,6 +1066,20 @@ function refreshQueries() {
   }
 }
 
+// Runs `work` with the stream standing still, until it is done or the next leave(): what it waits for may never come.
+// False in the second case.
+async function holding(work: (live: () => boolean) => Promise<unknown>): Promise<boolean> {
+  const mine = turn;
+  const live = () => turn === mine;
+  pin.loading++;
+  try {
+    await Promise.race([work(live), new Promise<void>((left) => (leaveNow = left))]);
+    return live();
+  } finally {
+    pin.loading--;
+  }
+}
+
 // The streamed city's hooks for main.ts; no-ops on the monolithic city.
 export const cityStream = {
   // The car's position and velocity, every physics frame; without it the stream follows the camera. Also streams
@@ -1116,17 +1103,50 @@ export const cityStream = {
     refreshQueries();
     return ok;
   },
+  // Whether everything a drive from (x, z) can meet is there; else await placeAt first.
+  stands: (x: number, z: number) => !streamer || (laterDone() && streamer.stands(x, z, primeReach(), primeDetail()) && farStreamer!.stands(x, z, primeReach(), Infinity)),
+  // Has the first tiles for fill() loaded and worked on while the boot still compiles its shaders.
+  ahead: (x: number, z: number) => streamer?.ahead(x, z, AHEAD),
+  // Builds what is still missing around (x, z) while a menu shows; built: after each tile.
+  async fill(x: number, z: number, built: () => void): Promise<void> {
+    const s = streamer;
+    if (!s) return;
+    await holding(async (live) => {
+      const reach = primeReach();
+      await Promise.all([farStreamer!.prime(x, z, { reach, live }), s.prime(x, z, { reach, detail: primeDetail(), progress: built, live }), primeStreet?.(x, z)]);
+      if (live()) reserve(); // from here on a drive may start
+      await s.prime(x, z, { reach, progress: built, live });
+    });
+  },
   // As placeNow, but loads and builds everything around (x, z) first, unbudgeted (behind a menu or fade).
-  async placeAt(x: number, z: number): Promise<void> {
-    if (!streamer) return;
-    pin.loading++;
-    try {
-      await Promise.all([streamer.prime(x, z, true), farStreamer!.prime(x, z), primeStreet?.(x, z)]);
-      Object.assign(pin, { x, z, on: true });
-      refreshQueries();
-    } finally {
-      pin.loading--;
-    }
+  // progress: 0..1.
+  // False if left (or asked for another place) before it was done.
+  async placeAt(x: number, z: number, progress = (_done: number) => {}): Promise<boolean> {
+    const s = streamer;
+    if (!s) return true;
+    let tiles = 0;
+    const tell = (done = tiles) => progress(PRIME_SHARE * (tiles = done) + (1 - PRIME_SHARE) * laterShare());
+    await titled; // the boot screen doesn't wait for it
+    cityStream.leave();
+    const reach = primeReach();
+    const there = await holding((live) =>
+      Promise.all([s.prime(x, z, { replace: true, reach, detail: primeDetail(), progress: tell, live }), farStreamer!.prime(x, z, { reach, live }), primeStreet?.(x, z), allLater()]),
+    );
+    if (!there) return false;
+    reserve();
+    Object.assign(pin, { x, z, on: true });
+    refreshQueries();
+    return true;
+  },
+  // Ends the placeAt or fill under way.
+  leave() {
+    turn++;
+    leaveNow();
+  },
+  // A drive starts from what stands: ends the fill under way, or the stream would not follow the car until it is done.
+  settle() {
+    cityStream.leave();
+    reserve();
   },
   // Old names, until main.ts / debug.ts move to placeNow / placeAt.
   ensure: (x: number, z: number) => cityStream.placeNow(x, z),
@@ -1134,38 +1154,62 @@ export const cityStream = {
   stats: () => streamer?.stats ?? null,
 };
 
+// Decoder workers that have died never answer: past DECODE_MS a tile goes to fresh ones, and so do all after it.
+const DECODE_MS = 20000;
+let tileLoader = gltfLoader;
+async function loadGltf(url: string): Promise<GLTF> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  const data = await r.arrayBuffer();
+  for (let i = 0; i < 2; i++) {
+    const loader = tileLoader;
+    const gltf = await within(loader.parseAsync(data, ''), DECODE_MS);
+    if (gltf) return gltf;
+    if (tileLoader === loader) tileLoader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`).setWorkerLimit(2));
+  }
+  throw new Error(`${url}: the decoder doesn't answer`);
+}
+
 // ---------- Level ----------
 
-export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map: MapData): Promise<Track & { graph: WorldGraph; traps: Traps }> {
+// start: where the car stands first. Only the tile there is built before this resolves, the rest by cityStream.fill.
+const BACKDROP_MS = 5000; // how long the skyline may keep the city waiting once the kit is in; later it just appears
+export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map: MapData, start: { x: number; z: number } = map.spawn): Promise<Track & { graph: WorldGraph; traps: Traps }> {
   const base = import.meta.env.BASE_URL;
-  const draco = new DRACOLoader().setDecoderPath(`${base}draco/`);
-  const loader = new GLTFLoader().setDRACOLoader(draco);
+  if (MAP_DIR === 'map/besiktas/') prefetch(PILOT_FILES.map((file) => base + file));
   const set = await loadTileSet();
+  const backdrop = createBackdrop(scene, map);
+  joinLater(backdrop, 'the skyline');
   const [kitGlb, paintGlb, paintMats, groundMat, mono, lmMat] = await Promise.all([
-    loader.loadAsync(`${base}${MAP_DIR}kit.glb`),
-    loader.loadAsync(`${base}map/kit3.glb`),
+    gltfLoader.loadAsync(`${base}${MAP_DIR}kit.glb`),
+    gltfLoader.loadAsync(`${base}map/kit3.glb`),
     paintMaterials(base),
     groundMaterial(base),
     set
       ? null
       : Promise.all([
-          loader.loadAsync(`${base}${MAP_DIR}city.glb`),
-          loader.loadAsync(`${base}${MAP_DIR}city_col.glb`),
+          gltfLoader.loadAsync(`${base}${MAP_DIR}city.glb`),
+          gltfLoader.loadAsync(`${base}${MAP_DIR}city_col.glb`),
           fetch(`${base}${MAP_DIR}city_layout.json`).then((r) => r.json() as Promise<Layout>),
         ]),
-    loadLandmarkAtlas(base, QUALITY.anisotropy).then(landmarkMaterial),
-    createBackdrop(scene, map),
+    landmarkMaterial(loadLandmarkAtlas(base, QUALITY.anisotropy)),
   ]);
-  if (!set) draco.dispose(); // streamed tiles keep decoding
+  await within(backdrop, BACKDROP_MS);
 
   const graph = createRoadGraph(map);
   const mats = materials(kitGlb.scene, lmMat, paintMats, groundMat);
   // ?pilot=before: the street under the hand-built one, for comparison.
   const remake = set && MAP_DIR === 'map/besiktas/' && new URLSearchParams(location.search).get('pilot') !== 'before'
-    ? await createPilotStreet(scene, loader, base, paintMats.pglass.map!, paintMats.pglass.emissiveMap!, (m) => FADE && fadeShader(m, 'pilot'))
+    ? await createPilotStreet(scene, gltfLoader, base, paintMats.pglass.map!, paintMats.pglass.emissiveMap!, (m) => FADE && fadeShader(m, 'pilot')).catch((err) => {
+        console.warn('pilot street: not loaded, the plain street stays', err);
+        return null;
+      })
     : null;
-  const ground = createGroundSplit(map);
-  const cutout = cutoutOf((mats.kit as THREE.MeshStandardMaterial).map!);
+  await pause();
+  const palette = paletteOf((mats.kit as THREE.MeshStandardMaterial).map!);
+  const cutout = cutoutOf(palette);
+  let ground: GroundSplit | undefined;
+  const tools = () => ({ cutout, ground: (ground ??= createGroundSplit(map)) });
   const modules = new Map<string, Part[]>();
   const nodes = new Map<string, THREE.Object3D>();
   const capacity: KitInfo['capacity'] = {};
@@ -1185,11 +1229,15 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const farOf = (name: string) => (name.startsWith('P_') && nodes.has(`${name}~`) ? module(`${name}~`) : null);
 
   const lamps: THREE.Vector3[] = [];
+  const lenses = new Map<string, THREE.Vector3 | null>(); // per module name, null = no street lamp
   const lampGround: number[] = [];
   const addLamps = (names: string[], list: Iterable<Placement>) => {
     for (const inst of list) {
-      if (!kitKind(names[inst.m]).startsWith('K_lamp_street')) continue;
-      lamps.push(lens(module(names[inst.m])).applyMatrix4(placementMatrix(inst)));
+      const name = names[inst.m];
+      let at = lenses.get(name);
+      if (at === undefined) lenses.set(name, (at = kitKind(name).startsWith('K_lamp_street') ? lens(module(name)) : null));
+      if (!at) continue;
+      lamps.push(at.clone().applyMatrix4(placementMatrix(inst)));
       lampGround.push(inst.p[1]);
     }
   };
@@ -1204,46 +1252,67 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const placements = function* () {
       for (const t of set.tiles.values()) yield* t.placements;
     };
-    const kit: KitInfo = { names, module, far: farOf, cutout, ground, capacity, hasLod, hasMid: midOf(placements(), names, hasLod) };
+    const kit: KitInfo = { names, module, far: farOf, tools, capacity, hasLod, hasMid: midOf(placements(), names, hasLod) };
     const render = createRender(scene, mats, far.buildings.map((b) => newBuilding(b.c)), kit, true);
+    const { nodes: crossings, edges } = map;
+    const streets = { nodes: crossings.map(({ x, z, radius }) => ({ x, z, radius })), edges: edges.map(({ a, b, pts, width }) => ({ a, b, pts, width })) };
+    const holes = remake?.holes ?? [];
+    const inWorker = createTileWorkers({ palette, map: streets, holes });
+    // glb, col: urls.
+    async function loadTile(glb: string | null, col: string | null) {
+      const built = await inWorker(glb, col);
+      if (built) return { built, meshes: [], cols: [] };
+      const [g, c] = await Promise.all([glb, col].map((url) => url && loadGltf(url)));
+      const meshes = g ? rawMeshes(g.scene) : [];
+      for (const m of meshes) punch(m, holes);
+      return { built, meshes, cols: c ? colMeshes(c.scene) : [] };
+    }
     const baseTile = render.tile();
-    if (manifest.base) drain(render.bespoke(baseTile, (await loader.loadAsync(tileFileUrl(manifest.base))).scene));
+    if (manifest.base) {
+      const { built, meshes } = await loadTile(tileFileUrl(manifest.base), null);
+      await steps(render.bespoke(baseTile, meshes, built?.parts));
+    }
     render.show(baseTile);
     addLamps(names, placements());
 
-    const rtiles = new Map<TileKey, RTile>();
+    const rtiles = new Map<TileKey, RTile[]>();
     const cols = new Map<TileKey, RAPIER.Collider[]>();
     const infos = new Map(manifest.tiles.map((t) => [t.key, t]));
     const host: StreamHost<TileData> = {
       async fetch(key) {
         const info = infos.get(key)!;
-        const [glb, col] = await Promise.all([
-          info.hasGlb ? loader.loadAsync(tileUrl(key, '.glb')).then((g) => g.scene) : null,
-          info.hasCol ? loader.loadAsync(tileUrl(key, '_col.glb')).then((g) => g.scene) : null,
-        ]);
-        return { tile: set.tiles.get(key)!, glb, col };
+        return { tile: set.tiles.get(key)!, ...(await loadTile(info.hasGlb ? tileUrl(key, '.glb') : null, info.hasCol ? tileUrl(key, '_col.glb') : null)) };
       },
       *build(key, d) {
-        const t = render.tile();
-        rtiles.set(key, t);
-        // The far layer already holds the stand-ins: skip a tile placement only if it repeats its building's own.
-        yield* render.place(t, d.tile.placements, (inst, _i, name) => (isFarLod(inst) || remake?.hides(name, inst) ? 'skip' : 'part'));
-        if (d.glb) {
-          remake?.cut(d.glb);
-          yield* render.bespoke(t, d.glb);
+        const [outline, full] = [render.tile(), render.tile()];
+        rtiles.set(key, [outline, full]);
+        // First what shows from afar: its own meshes and what stands on its own up to the fog. The rest shows closer by:
+        // until it is in, its buildings are the far layer's stand-ins, as they are past the mid tier anyway.
+        const first: Placement[] = [], rest: Placement[] = [];
+        for (const inst of d.tile.placements) {
+          const name = names[inst.m];
+          // The far layer already holds the stand-ins: skip a tile placement only if it repeats its building's own.
+          if (isFarLod(inst) || remake?.hides(name, inst)) continue;
+          const loose = inst.b === undefined || !hasLod[inst.b];
+          (loose && (category(name) === Cat.Building || farOf(name)) ? first : rest).push(inst);
         }
+        yield* render.bespoke(outline, d.meshes, d.built?.parts);
+        d.meshes = []; // copied into the batches; a tile that comes back is fetched again
+        if (d.built) d.built.parts = [];
+        yield* render.place(outline, first, () => 'part');
+        render.show(outline);
+        yield 'outline';
+        yield* render.place(full, rest, () => 'part');
       },
-      show: (key) => render.show(rtiles.get(key)!),
+      show: (key) => render.show(rtiles.get(key)![1], !pin.loading),
       unload(key) {
-        const t = rtiles.get(key);
-        if (!t) return;
-        render.unload(t);
+        rtiles.get(key)?.forEach(render.unload);
         rtiles.delete(key);
       },
       *colliders(key, d) {
         const out: RAPIER.Collider[] = [];
         cols.set(key, out);
-        if (d.col) yield* buildColliders(world, d.col, out);
+        yield* buildColliders(world, d.cols, out, d.built?.shapes);
         yield* posts(world, kit, d.tile.placements, out);
       },
       dropColliders(key) {
@@ -1292,12 +1361,19 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     // Cells load 400+ m out, unseen: a smaller budget beside the tiles'.
     const fs = (farStreamer = createStreamer(fc.manifest, farHost, farRings, FAR_BUDGET));
     primeStreet = remake?.prime;
-    await Promise.all([s.prime(map.spawn.x, map.spawn.z), fs.prime(map.spawn.x, map.spawn.z), remake?.prime(map.spawn.x, map.spawn.z)]);
-    await Promise.all([s.prime(map.ftue.spawn.x, map.ftue.spawn.z), fs.prime(map.ftue.spawn.x, map.ftue.spawn.z), remake?.prime(map.ftue.spawn.x, map.ftue.spawn.z)]);
-    render.reserve(); // streaming headroom, once, still behind the loading screen
+    // What stands past the fog comes in with the first frames.
+    primeReach = () => fogRing() - BUILDING_PAST_FOG - RING_LEAD + PRIME_PAST_FOG;
+    await s.prime(start.x, start.z, { reach: FIRST_REACH, progress: (f) => bootProgress(PRIME_FROM + (PRIME_TO - PRIME_FROM) * f) });
+    for (const _ of render.seed()) await pause();
+    // Streaming headroom, once the ring a drive starts from stands: a buffer that has to grow in the middle of a drive
+    // goes to the GPU whole (49 MB, half a second on a slow phone).
+    reserve = () => {
+      reserve = () => {};
+      render.reserve();
+    };
     s.stats.slowest = { ms: 0, what: '' };
 
-    (window as unknown as { __stream: unknown }).__stream = Object.assign(s.stats, { ring: small ? 'small' : 'normal', batches: render.info, far: fs.stats });
+    (window as unknown as { __stream: unknown }).__stream = Object.assign(s.stats, { ring: small ? 'small' : 'normal', batches: render.info, far: fs.stats, occlusion, stands: cityStream.stands });
 
     // Once per frame (post may render several passes): stream around the focus, upload the touched rows, then cull.
     // The ?perf bench drives frames from a MessageChannel, where the timeline time stands still: hence the wall clock.
@@ -1335,18 +1411,18 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const lb = layout.buildings ?? [];
     const hasLod = lb.map((b) => b.lod >= 0);
     const standIns = new Set(lb.map((b) => b.lod));
-    const kit: KitInfo = { names: layout.modules, module, far: farOf, cutout, ground, capacity, hasLod, hasMid: midOf(layout.instances, layout.modules, hasLod) };
+    const kit: KitInfo = { names: layout.modules, module, far: farOf, tools, capacity, hasLod, hasMid: midOf(layout.instances, layout.modules, hasLod) };
     const render = createRender(scene, mats, lb.map((b) => newBuilding(b.c)), kit, false);
     const all = render.tile();
     drain(render.place(all, layout.instances, (_inst, index) => (standIns.has(index) ? 'standIn' : 'part')));
-    drain(render.bespoke(all, city.scene));
+    drain(render.bespoke(all, rawMeshes(city.scene)));
     render.show(all);
     scene.onBeforeRender = (renderer, _s, camera) => {
       thinPx.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / 2;
       render.cull(camera);
       render.flush(renderer);
     };
-    drain(buildColliders(world, col.scene, []));
+    drain(buildColliders(world, colMeshes(col.scene), []));
     drain(posts(world, kit, layout.instances, []));
     addLamps(layout.modules, layout.instances);
   }
@@ -1363,6 +1439,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
   const waterY = Math.min(...map.water.map((w) => w.y));
   world.createCollider(RAPIER.ColliderDesc.cuboid(2000, 1, 2000).setTranslation(0, waterY - CATCH_FLOOR, 0));
 
+  await pause();
   buildRamp(scene, world, graph);
   const traps = createTraps(scene, world, graph);
   traps.reroll(FTUE_SEED); // the fixed layout until main rerolls for a shift
@@ -1376,11 +1453,16 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
         .setCollisionGroups(THIN_GROUPS),
     );
   buildSigns(scene, mb, solid, graph);
+  await pause();
   buildStreetSigns(scene, mb, solid, graph.map);
-  const signPosts = new THREE.Mesh(mb.build(), worldMaterial);
+  const postMat = worldMaterial.clone();
+  lightHooks.push((lp) => (postMat.emissiveIntensity = lp.glow));
+  const signPosts = CityBatch.fixed(postMat, drain(chunkCut(geoOf(mb.build()), 2 * CHUNK)).map(geometryOf));
+  signPosts.name = 'sign-posts';
   signPosts.castShadow = signPosts.receiveShadow = true;
   scene.add(signPosts);
   createLampPools(scene, lamps, (_p, i) => lampGround[i]);
+  await pause();
 
   return {
     nearest: (x, z) => roadSpot(graph, x, z, BLOCKER_CLEAR),

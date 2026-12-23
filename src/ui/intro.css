@@ -6,8 +6,11 @@
   position: absolute; box-sizing: border-box; border: 0.24em solid var(--gold); border-radius: 0.9em; opacity: 0;
   box-shadow: 0 0 0 0.16em var(--ink), 0 0 0 200vmax rgba(20, 15, 12, 0.22);
 }
-.intro-ring.on { opacity: 1; transition: opacity 0.15s; animation: intro-ring 1.1s ease-in-out infinite; }
-@keyframes intro-ring { 50% { border-color: var(--orange-hi); } }
+.intro-ring.on { opacity: 1; transition: opacity 0.15s; }
+/* the pulse is a second border fading over the first: animating the ring itself repaints its screen-wide shadow every frame */
+.intro-ring::after { content: ''; position: absolute; inset: -0.24em; border: inherit; border-color: var(--orange-hi); border-radius: inherit; opacity: 0; }
+.intro-ring.on::after { animation: intro-ring 1.1s ease-in-out infinite; }
+@keyframes intro-ring { 50% { opacity: 1; } }
 
 /* bottom column: caption over subtitle, both clear of the skip button's row on narrow screens */
 .intro-foot {

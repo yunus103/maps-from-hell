@@ -1,6 +1,7 @@
 # Cloudflare cache rules; keep in step with vercel.json.
-# Vite output and voice packs have content hashes in their names. A single voice clip is named by the hash of its
-# text, so it only changes if regenerated. Everything else (map, models, UI, manifests) is revalidated per visit.
+# Vite output, voice packs and the copies of the map and model files a build puts in /assets (vite.config.ts) have
+# content hashes in their names. A single voice clip is named by the hash of its text, so it only changes if
+# regenerated. Everything else (the plain files behind those copies, UI, manifests) is revalidated per visit.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 

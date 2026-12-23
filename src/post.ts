@@ -15,6 +15,7 @@ import {
   VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { setupDirect } from './direct';
 import { MOBILE, QUALITY } from './quality';
 
 export const postParams = {
@@ -110,7 +111,38 @@ function createPlain(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: 
   return plain;
 }
 
-export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+type Post = {
+  composer: EffectComposer; // ?perf per-pass GPU timing
+  apply(): void;
+  render(dt: number): void;
+  setSize(w: number, h: number): void;
+  setAo(on: boolean): void;
+  setMsaa(samples: number): void;
+};
+
+// Low phones: no passes, the grade is part of every material (direct.ts).
+function createDirect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): Post {
+  const direct = setupDirect(renderer);
+  const pass = {
+    name: 'Scene',
+    render() {
+      direct.frame();
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+    },
+  };
+  const composer = { passes: [pass], render: () => pass.render() } as unknown as EffectComposer;
+  function apply() {
+    const p = postParams;
+    const on = p.enabled ? 1 : 0;
+    direct.setGrade((p.saturation + NO_AO_SATURATION) * on, (p.contrast + NO_AO_CONTRAST) * on, p.splitTone * on, p.vignette);
+  }
+  apply();
+  return { composer, apply, render: () => composer.render(), setSize() {}, setAo() {}, setMsaa() {} };
+}
+
+export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): Post {
+  if (QUALITY.direct) return createDirect(renderer, scene, camera);
   // MSAA on the scene render: SMAA alone can't hold thin wires, railings and the roof rack together.
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: QUALITY.msaa });
   // Only the scene render needs MSAA. The composer gives its second ping-pong buffer the same samples, so AO's full-res
@@ -207,7 +239,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   apply();
   let plain: EffectComposer | null = null;
   return {
-    composer, // ?perf per-pass GPU timing
+    composer,
     apply,
     render(dt: number) {
       if (postParams.enabled) composer.render(dt);

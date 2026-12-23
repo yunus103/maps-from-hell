@@ -3,6 +3,8 @@ import type { MeshBuilder } from '../meshBuilder';
 import { lightHooks } from '../lighting';
 import { MOBILE, QUALITY } from '../quality';
 import type { MapData, MapSign } from './mapData';
+import { fit, notepad } from './signPaint';
+import { signTexture } from './signTexture';
 
 // Map-wide street signage, driven by city.json: blue Istanbul street-name plates generated at junctions from
 // edges[].name, plus the authored signs[] (direction boards, landmark boards, district welcome signs).
@@ -14,7 +16,7 @@ type Arrow = NonNullable<MapSign['arrows']>[number];
 type Face = { w: number; h: number; draw: (ctx: CanvasRenderingContext2D, pw: number, ph: number) => void };
 type Cell = { x: number; y: number; w: number; h: number };
 
-// Turkish glyphs (İ ı ş ğ ç ö ü) are in every face of this stack.
+// Turkish glyphs (İ ı ş ğ ç ö ü) are in every face of this stack; all of them are the system's, nothing to wait for.
 const FONT = '"Arial", "Helvetica", "Segoe UI", sans-serif';
 const NAVY = '#123a8a';
 const BROWN = '#6b3e1f';
@@ -30,15 +32,6 @@ const BACK = 0.05; // panel thickness (steel back, so a sign is never see-throug
 
 const up = new THREE.Vector3(0, 1, 0);
 const m4 = new THREE.Matrix4();
-
-function fit(ctx: CanvasRenderingContext2D, text: string, maxW: number, size: number, min: number) {
-  ctx.font = `bold ${size}px ${FONT}`;
-  while (size > min && ctx.measureText(text).width > maxW) {
-    size -= 1;
-    ctx.font = `bold ${size}px ${FONT}`;
-  }
-  return size;
-}
 
 function border(ctx: CanvasRenderingContext2D, pw: number, ph: number, inset: number, line: number) {
   ctx.strokeStyle = '#ffffff';
@@ -60,12 +53,12 @@ function drawPlate(name: string, mahalle: string | undefined): Face {
       const maxW = pw * 0.88;
       const label = name.toLocaleUpperCase('tr-TR');
       if (mahalle) {
-        fit(ctx, mahalle, maxW, ph * 0.17, 6);
+        fit(ctx, mahalle, maxW, ph * 0.17, 6, FONT);
         ctx.fillText(mahalle, pw / 2, ph * 0.25, maxW);
-        fit(ctx, label, maxW, ph * 0.38, 8);
+        fit(ctx, label, maxW, ph * 0.38, 8, FONT);
         ctx.fillText(label, pw / 2, ph * 0.65, maxW);
       } else {
-        fit(ctx, label, maxW, ph * 0.46, 8);
+        fit(ctx, label, maxW, ph * 0.46, 8, FONT);
         ctx.fillText(label, pw / 2, ph / 2, maxW);
       }
     },
@@ -117,7 +110,7 @@ function drawDirection(sign: MapSign, w: number): Face {
         const x0 = arrow !== 'none' && !onRight ? pad * 2 + s : pad;
         const x1 = arrow !== 'none' && onRight ? pw - pad * 2 - s : pw - pad;
         const text = line.toLocaleUpperCase('tr-TR');
-        fit(ctx, text, x1 - x0, rh * 0.5, 8);
+        fit(ctx, text, x1 - x0, rh * 0.5, 8, FONT);
         ctx.textAlign = 'left';
         ctx.fillText(text, x0, cy, x1 - x0);
       });
@@ -153,7 +146,7 @@ function drawLandmark(sign: MapSign): Face {
         ctx.fillRect(rh * 0.22 + sq * 0.3, y + (rh - sq) / 2 + sq * 0.3, sq * 0.4, sq * 0.4);
         ctx.fillStyle = '#ffffff';
         const text = line.toLocaleUpperCase('tr-TR');
-        fit(ctx, text, maxW, rh * 0.42, 8);
+        fit(ctx, text, maxW, rh * 0.42, 8, FONT);
         ctx.fillText(text, x0, y + rh / 2, maxW);
       });
     },
@@ -174,11 +167,11 @@ function drawDistrict(sign: MapSign): Face {
       const maxW = pw * 0.88;
       const [title, ...rest] = sign.lines;
       const titleY = rest.length ? ph * 0.32 : ph / 2;
-      fit(ctx, title ?? '', maxW, ph * 0.26, 10);
+      fit(ctx, title ?? '', maxW, ph * 0.26, 10, FONT);
       ctx.fillText(title ?? '', pw / 2, titleY, maxW);
       const rh = (ph * 0.58) / Math.max(1, rest.length);
       rest.forEach((line, i) => {
-        fit(ctx, line, maxW, Math.min(rh * 0.7, ph * 0.15), 8);
+        fit(ctx, line, maxW, Math.min(rh * 0.7, ph * 0.15), 8, FONT);
         ctx.fillText(line, pw / 2, ph * 0.5 + rh * (i + 0.5), maxW);
       });
     },
@@ -226,25 +219,27 @@ function mouthDir(pts: [number, number, number][], atStart: boolean): THREE.Vect
   return null;
 }
 
-// Distance from a point to the nearest kerb line of the streets at its height, negative on a carriageway.
-function kerbGap(map: MapData, x: number, z: number, y: number) {
-  let gap = Infinity;
-  for (const { pts, width } of map.edges) {
+// Whether a point keeps PLATE.clear to the kerb lines of every street at its height.
+function clearOfStreets(map: MapData, boxes: THREE.Box2[], x: number, z: number, y: number) {
+  for (const [e, { pts, width }] of map.edges.entries()) {
+    const { min, max } = boxes[e];
+    const reach = width / 2 + PLATE.clear;
+    if (x < min.x - reach || x > max.x + reach || z < min.y - reach || z > max.y + reach) continue;
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay, az] = pts[i - 1];
       const dx = pts[i][0] - ax;
       const dz = pts[i][2] - az;
       const t = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / Math.max(dx * dx + dz * dz, 1e-9), 0), 1);
       if (Math.abs(ay + (pts[i][1] - ay) * t - y) > 3) continue; // a street above or below
-      gap = Math.min(gap, Math.hypot(ax + dx * t - x, az + dz * t - z) - width / 2);
+      if (Math.hypot(ax + dx * t - x, az + dz * t - z) - width / 2 < PLATE.clear) return false;
     }
   }
-  return gap;
+  return true;
 }
 
 // The first free corner for a plate at a street's mouth: right of it, left of it, then further along; null if every one
 // is on a carriageway. tools/map/street_rules.py repeats this rule, and the map keeps props clear of the spots it gives.
-function plateSpot(map: MapData, node: MapData['nodes'][number], width: number, out: THREE.Vector3, right: THREE.Vector3) {
+function plateSpot(map: MapData, boxes: THREE.Box2[], node: MapData['nodes'][number], width: number, out: THREE.Vector3, right: THREE.Vector3) {
   const far = PLATE.w / 2 + PLATE.post + 0.01;
   for (const more of [0, 1.5, 3]) {
     for (const side of [1, -1]) {
@@ -252,7 +247,7 @@ function plateSpot(map: MapData, node: MapData['nodes'][number], width: number, 
       const off = side * (width / 2 + map.sidewalk * 0.45);
       const x = node.x + out.x * dist + right.x * off;
       const z = node.z + out.z * dist + right.z * off;
-      if ([-far, far].every((d) => kerbGap(map, x + right.x * d, z + right.z * d, node.y) >= PLATE.clear)) {
+      if ([-far, far].every((d) => clearOfStreets(map, boxes, x + right.x * d, z + right.z * d, node.y))) {
         // The plate reads from both sides, so the post stands beside it (kerb side, clear of corner walls), never
         // across the text.
         return { x, z, px: x - right.x * far * side, pz: z - right.z * far * side };
@@ -280,6 +275,7 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
     incident[e.a]?.push({ edge: i, atStart: true });
     incident[e.b]?.push({ edge: i, atStart: false });
   });
+  const boxes = map.edges.map((e) => new THREE.Box2().setFromPoints(e.pts.map(([x, , z]) => new THREE.Vector2(x, z))));
   map.nodes.forEach((node, ni) => {
     const inc = incident[ni];
     const names = new Set(inc.map((r) => map.edges[r.edge].name).filter(Boolean));
@@ -293,7 +289,7 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
       done.add(e.name);
       // Driving in, the travel direction is -out; the right-hand side is up × out.
       const right = new THREE.Vector3().crossVectors(up, out);
-      const spot = plateSpot(map, node, e.width, out, right);
+      const spot = plateSpot(map, boxes, node, e.width, out, right);
       if (!spot) continue;
       const { x, z, px, pz } = spot;
       const key = `${e.name}|${e.mahalle ?? ''}`;
@@ -371,30 +367,18 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
   for (let scale = 0.85; !cells && scale > 0.2; scale *= 0.85) cells = pack(faces, MAX_DIM, scale);
   if (!cells) return;
   const atlas = cells;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = dim;
-  const ctx = canvas.getContext('2d')!;
-  const paint = () => {
-    ctx.clearRect(0, 0, dim, dim);
-    faces.forEach((f, i) => {
-      const c = atlas[i];
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(c.x, c.y, c.w, c.h);
-      ctx.clip();
-      ctx.translate(c.x, c.y);
-      f.draw(ctx, c.w, c.h);
-      ctx.restore();
-    });
-  };
-  paint();
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = QUALITY.anisotropy;
-  document.fonts?.ready.then(() => {
-    paint();
-    tex.needsUpdate = true;
-  });
+  const { ctx, sheet } = notepad(dim, dim);
+  for (const [i, f] of faces.entries()) {
+    const c = atlas[i];
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(c.x, c.y, c.w, c.h);
+    ctx.clip();
+    ctx.translate(c.x, c.y);
+    f.draw(ctx, c.w, c.h);
+    ctx.restore();
+  }
+  const tex = signTexture(sheet, QUALITY.anisotropy);
 
   // --- face mesh: one quad per side, text reads left to right for a viewer on that side ---
   const pos: number[] = [];
@@ -440,5 +424,6 @@ export function buildStreetSigns(scene: THREE.Scene, mb: MeshBuilder, solid: Sol
   const mesh = new THREE.Mesh(g, mat);
   mesh.name = 'street-signs';
   mesh.receiveShadow = true;
+  mesh.matrixAutoUpdate = false;
   scene.add(mesh);
 }

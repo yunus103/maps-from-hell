@@ -143,6 +143,7 @@ async function loadVehicle(id: string): Promise<Entry | null> {
   if (have) return have;
   try {
     const gltf = await loader.loadAsync(`${import.meta.env.BASE_URL}models/vehicles/${id}.glb`);
+    gltf.scene.getObjectByName('shadow')?.removeFromParent(); // the game's coarse shadow caster
     const def = VEHICLES[id as keyof typeof VEHICLES];
     const entry: Entry = { id, root: gltf.scene, paint: def?.paint ?? null };
     prepare(entry);

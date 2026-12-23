@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { gltfLoader } from '../gltf';
 import { MeshBuilder } from '../meshBuilder';
 import { swatchUV, worldMaterial, type Swatch } from '../palette';
 import { QUALITY } from '../quality';
@@ -56,8 +55,8 @@ vColor.rgb *= color;
   return mat;
 }
 
-// GLB traffic variants (Draco). Colour comes from their baked COLOR_0 (greyscale on 'paint', the tinted body);
-// of the material names (palette swatches) only 'lamp' still matters, for the night glow. Vehicle pools spread their slots over the pool's variants (slot i -> variant i % n);
+// GLB traffic variants (tools/models/pack_traffic.py). Colour comes from their baked COLOR_0 (greyscale on 'paint', the
+// tinted body); of the other material names only 'lamp' matters, for the night glow. Vehicle pools spread their slots over the pool's variants (slot i -> variant i % n);
 // until the models load, or if any fails, the pool draws the box geometry below.
 const POOLS = { car: ['sedan', 'hatch', 'taxi', 'van'], dolmus: ['dolmus'], moto: ['moto'] } as const;
 type Pool = keyof typeof POOLS;
@@ -80,27 +79,29 @@ export const trafficLamps = (pool: Pool, slot: number) => LAMPS[slotVariant(pool
 export const isTaxiSlot = (slot: number) => slotVariant('car', slot) === 'taxi';
 const models = new Map<string, THREE.Object3D>();
 const pending: VariantInstancedMesh[] = [];
-// Draco-ready for the restyled traffic set (plain GLBs load through it too).
-const trafficLoader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`));
+let modelsReady = false; // all of them; after a failure some may still arrive
 export const trafficModelsReady: Promise<void> = Promise.all(
   Object.values(POOLS).flat().map((name) =>
-    trafficLoader.loadAsync(`${import.meta.env.BASE_URL}models/traffic/${name}.glb`).then((g) => models.set(name, g.scene)),
+    gltfLoader.loadAsync(`${import.meta.env.BASE_URL}models/traffic/${name}.glb`).then((g) => models.set(name, g.scene)),
   ),
 ).then(
-  () => pending.splice(0).forEach((m) => m.attachVariants()),
+  () => {
+    modelsReady = true;
+    pending.splice(0).forEach((m) => m.attachVariants());
+  },
   (err) => {
-    models.clear();
     console.warn('traffic models failed to load; keeping box cars', err);
   },
 );
 
 const variantCache = new Map<string, THREE.BufferGeometry>();
-// One geometry in the agent format (position, normal, palette uv, paint flag) from a variant's GLB.
-function variantGeometry(name: string, lights: boolean): THREE.BufferGeometry {
-  const key = `${name}:${lights}`;
+// One geometry in the agent format (position, normal, palette uv, paint flag) from a variant's GLB: the full car or one
+// of its LOD nodes.
+function variantGeometry(name: string, lod: number, lights: boolean): THREE.BufferGeometry {
+  const key = `${name}:${lod}:${lights}`;
   let geo = variantCache.get(key);
   if (geo) return geo;
-  const root = models.get(name)!;
+  const root = models.get(name)!.getObjectByName(lod ? `${name}_lod${lod}` : name)!;
   root.updateMatrixWorld(true);
   const parts: THREE.BufferGeometry[] = [];
   root.traverse((o) => {
@@ -139,8 +140,64 @@ const tmpColor = new THREE.Color();
 // Every vehicle pool (traffic cars, dolmuşes, motos, parked cars) that shares a material and shadow setting draws
 // from one BatchedMesh: one multi-draw for the main pass and one for the shadow pass, instead of a draw per
 // variant per pool (~30 draws, each ~20 µs of CPU in three + the browser).
-type AgentBatch = { mesh: THREE.BatchedMesh; geoIds: Map<THREE.BufferGeometry, number>; maxVerts: number; maxIndex: number };
+type AgentBatch = { mesh: VehicleBatch; geoIds: Map<THREE.BufferGeometry, number>; maxVerts: number; maxIndex: number };
 const agentBatches = new Map<string, AgentBatch>();
+const LOD_DIST = [26, 90]; // m from the camera to each coarser version: its error is under a pixel from there on
+const SHADOW_LOD = 1;
+
+// BatchedMesh whose list of drawn instances goes to the GPU only when it changed: three uploads it on every draw.
+export class CrowdBatch extends THREE.BatchedMesh {
+  private listed = new Uint32Array(0); // what the GPU has: count, then the ids
+  private holds: THREE.Texture | null = null; // in this texture
+
+  override onBeforeRender(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, geometry: THREE.BufferGeometry, material: THREE.Material, group: THREE.Group) {
+    const own = this as unknown as { _indirectTexture: THREE.DataTexture; _multiDrawCount: number };
+    const tex = own._indirectTexture;
+    const { version } = tex;
+    const sourceVersion = tex.source.version;
+    super.onBeforeRender(renderer, scene, camera, geometry, material, group);
+    if (tex.version === version) return;
+    let same = this.holds === tex;
+    if (!same) {
+      this.holds = tex; // resizing the batch makes a new one
+      this.listed = new Uint32Array(this.maxInstanceCount + 1);
+    }
+    const ids = tex.image.data as unknown as Uint32Array;
+    const n = own._multiDrawCount;
+    if (this.listed[0] !== n) same = false;
+    this.listed[0] = n;
+    for (let i = 0; i < n; i++) {
+      if (this.listed[i + 1] !== ids[i]) same = false;
+      this.listed[i + 1] = ids[i];
+    }
+    if (!same) return;
+    tex.version = version;
+    tex.source.version = sourceVersion;
+  }
+}
+
+// Draws only the vehicles in view, each at the detail its distance needs.
+class VehicleBatch extends CrowdBatch {
+  private readonly slots: { id: number; lods: number[]; matrices: THREE.InstancedBufferAttribute; at: number }[] = [];
+
+  addSlot(lods: number[], source: THREE.InstancedMesh, slot: number): number {
+    const id = this.addInstance(lods[0]);
+    this.slots.push({ id, lods, matrices: source.instanceMatrix, at: slot * 16 + 12 });
+    return id;
+  }
+
+  override onBeforeRender(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, geometry: THREE.BufferGeometry, material: THREE.Material, group: THREE.Group) {
+    const eye = camera.matrixWorld.elements;
+    const shadow = scene === null; // how BatchedMesh.onBeforeShadow calls it
+    for (const { id, lods, matrices, at } of this.slots) {
+      const m = matrices.array;
+      const d2 = (m[at] - eye[12]) ** 2 + (m[at + 1] - eye[13]) ** 2 + (m[at + 2] - eye[14]) ** 2;
+      const lod = shadow ? SHADOW_LOD : d2 < LOD_DIST[0] ** 2 ? 0 : d2 < LOD_DIST[1] ** 2 ? 1 : 2;
+      if (this.getGeometryIdAt(id) !== lods[lod]) this.setGeometryIdAt(id, lods[lod]);
+    }
+    super.onBeforeRender(renderer, scene, camera, geometry, material, group);
+  }
+}
 // Shadow pass: three's one shared depth material flips between its batched and plain program (a program lookup,
 // getParameters + cache key) every time the pass goes from a plain caster (the player car) to a BatchedMesh and
 // back. Batched casters get their own copy of it (main.ts gives the city batches the same one).
@@ -150,9 +207,8 @@ function agentBatch(mat: THREE.Material, castShadow: boolean, host: THREE.Object
   const key = `${mat.uuid}:${castShadow}`;
   let b = agentBatches.get(key);
   if (!b) {
-    const mesh = new THREE.BatchedMesh(1, 1, 1, mat);
-    mesh.frustumCulled = false; // instances roam the map, like the InstancedMeshes before
-    mesh.perObjectFrustumCulled = false;
+    const mesh = new VehicleBatch(1, 1, 1, mat);
+    mesh.frustumCulled = false; // instances roam the map; each one is culled on its own
     mesh.sortObjects = false; // opaque
     mesh.castShadow = castShadow;
     mesh.customDepthMaterial = batchedDepth;
@@ -182,7 +238,7 @@ function batchGeometry(b: AgentBatch, geo: THREE.BufferGeometry): number {
 // agent BatchedMesh (variant i % n). The parent stays the record of every slot so the batch can be filled whenever
 // the models arrive; once it is, the parent itself stops drawing (layers off; its children still render).
 class VariantInstancedMesh extends THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material> {
-  private batch?: THREE.BatchedMesh; // unset while the parent itself draws the box fallback
+  private batch?: VehicleBatch; // unset while the parent itself draws the box fallback
   private ids?: Int32Array; // slot -> batch instance
 
   constructor(
@@ -198,13 +254,13 @@ class VariantInstancedMesh extends THREE.InstancedMesh<THREE.BufferGeometry, THR
     const names = POOLS[this.data.pool];
     const slots = this.instanceMatrix.count;
     const b = agentBatch(this.material, this.castShadow, this);
-    const geoIds = names.map((name) => batchGeometry(b, variantGeometry(name, this.data.lights)));
+    const lods = names.map((name) => [0, 1, 2].map((lod) => batchGeometry(b, variantGeometry(name, lod, this.data.lights))));
     const mesh = b.mesh;
     const need = mesh.instanceCount + slots;
     if (need > mesh.maxInstanceCount) mesh.setInstanceCount(need);
     const ids = new Int32Array(slots);
     for (let i = 0; i < slots; i++) {
-      ids[i] = mesh.addInstance(geoIds[i % names.length]);
+      ids[i] = mesh.addSlot(lods[i % names.length], this, i);
       this.getMatrixAt(i, tmpMatrix);
       mesh.setMatrixAt(ids[i], tmpMatrix);
       mesh.setVisibleAt(ids[i], shown(tmpMatrix));
@@ -246,7 +302,7 @@ export function createInstanced(geo: THREE.BufferGeometry, mat: THREE.Material, 
   mesh.receiveShadow = true;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   if (mesh instanceof VariantInstancedMesh) {
-    if (models.size) mesh.attachVariants();
+    if (modelsReady) mesh.attachVariants();
     else pending.push(mesh);
   }
   return mesh;

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { BlockerKind, RoadEdge, RoadGraph, Traps } from '../game/types';
+import { textureSoon } from '../bootAssets';
 import { MeshBuilder } from '../meshBuilder';
 import { lightHooks, PRESETS } from '../lighting';
 import { worldMaterial } from '../palette';
+import { staticCastersChanged } from '../shadowCache';
 import { buildPiece, type SetPiece } from './blockers';
 import { MAP_DIR, MAP_ID } from './mapSelect';
 import { FTUE_SEED, setback as mouth, type WorldGraph } from './roadGraph';
@@ -42,7 +44,7 @@ lightHooks.push((p, sunDir) => {
 function muralMaterial(id: string) {
   let mat = muralMats.get(id);
   if (mat) return mat;
-  const tex = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}${MAP_DIR}murals/${id}.webp`);
+  const tex = textureSoon(`${import.meta.env.BASE_URL}${MAP_DIR}murals/${id}.webp`, 'transparent'); // the alpha test drops it
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   // The render has no tone mapping: the game's is the only one applied.
@@ -78,7 +80,7 @@ function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, 
     const base = pos.length / 3;
     const [u0, u1] = s < 0 ? [0.5, 0] : [0.5, 1]; // u at x = -half and at x = +half
     pos.push(-half, 0, z, half, 0, z, half, h, z, -half, h, z);
-    uv.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    uv.push(u0, 1, u1, 1, u1, 0, u0, 0); // v runs down the picture (bootAssets.ts)
     if (s > 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
@@ -230,8 +232,22 @@ function withMurals(graph: WorldGraph): Candidate[] {
 }
 
 // Set pieces are built the first time a layout uses them, at that layout's spot, and kept for later layouts.
-// reroll only flips visibility, colliders and edge fields once a piece exists.
+// reroll only flips visibility, colliders and edge fields once a piece exists. The new ones
+// near where a drive starts are built at once, the others one by one, nearest first.
+const SOON = 60; // m: seconds of driving, for the frames the others take
+const IN_SIGHT = 150; // m
+const EVERY = 3; // frames
 export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph): Traps {
+  // Never shown: the shader warm-up compiles the murals' program with it. The first real one is built as a drive starts.
+  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  blank.colorSpace = THREE.SRGBColorSpace;
+  blank.needsUpdate = true;
+  const warm = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), new THREE.MeshBasicMaterial({ map: blank, alphaTest: 0.5 }));
+  warm.visible = false;
+  warm.castShadow = true;
+  warm.name = 'trap-warm';
+  scene.add(warm);
+
   const traps = withMurals(graph).map((c) => {
     const edge = graph.edges[c.edge];
     return { c, edge, t: c.mural ? c.t : blockerT(graph, c, edge), built: new Map<BlockerKind, { t: number; piece: SetPiece }>() };
@@ -298,12 +314,18 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
     (window as unknown as { __mural: typeof api }).__mural = api;
   }
 
+  let turn = 0;
+  let missing: { d: number; build: () => void }[] = [];
+  const extent = new THREE.Box3();
+  const building = () => missing.length > 0 && missing[0].d < IN_SIGHT;
   return {
+    building,
     reroll(seed) {
+      const mine = ++turn;
+      missing = [];
       const ftue = seed === FTUE_SEED;
       pick(seed).forEach((v, i) => {
         const { c, edge, built } = traps[i];
-        let active: SetPiece | null = null;
         edge.fake = v >= 0;
         edge.blocker = null;
         edge.blockerT = 0.5;
@@ -311,17 +333,35 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
           // The FTUE layout keeps its authored spot and kind.
           edge.blocker = ftue ? c.kinds[v] : poolKind(c, edge, v);
           edge.blockerT = ftue ? c.t : traps[i].t;
-          active = piece(i, edge.blocker, edge.blockerT);
         }
         const at = graph.sample(edge.id, edge.blockerT);
         edge.blockerX = at.x;
         edge.blockerZ = at.z;
-        for (const { piece: p } of built.values()) {
-          p.mesh.visible = p === active;
-          p.collider.setEnabled(p === active);
-        }
+        const kind = edge.blocker, t = edge.blockerT;
+        const show = (active: SetPiece | null) => {
+          for (const { piece: p } of built.values()) {
+            if (p.mesh.visible !== (p === active)) staticCastersChanged(scene, extent.setFromObject(p.mesh));
+            p.mesh.visible = p === active;
+            p.collider.setEnabled(p === active);
+          }
+        };
+        const have = kind && built.get(kind);
+        show(have && have.t === t ? have.piece : null);
+        if (!kind || have?.t === t) return;
+        const d = Math.min(...[graph.map.spawn, graph.map.ftue.spawn].map((s) => Math.hypot(s.x - at.x, s.z - at.z)));
+        const build = () => show(piece(i, kind, t));
+        if (d < SOON) build();
+        else missing.push({ d, build });
       });
       graph.refresh();
+      missing.sort((a, b) => a.d - b.d);
+      let frame = 0;
+      const next = () => {
+        if (mine !== turn) return;
+        if (frame++ % EVERY === 0 || building()) missing.shift()?.build();
+        if (missing.length) requestAnimationFrame(next);
+      };
+      next();
     },
   };
 }

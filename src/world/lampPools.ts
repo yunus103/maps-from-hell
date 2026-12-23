@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ADDS_LIGHT } from '../direct';
 
 // Night light pools: an additive warm disc on the ground under every street lamp, all in one InstancedMesh (one
 // draw call, no lights). setLampPools(f) fades them with the lighting's night factor (0 = day, 1 = full night).
@@ -34,6 +35,7 @@ const material = new THREE.MeshBasicMaterial({
   depthWrite: false,
   fog: false,
 });
+material.defines = ADDS_LIGHT;
 let mesh: THREE.InstancedMesh | null = null;
 
 // One pool under each lamp lens position, on the ground height `ground` gives for it.
@@ -47,6 +49,7 @@ export function createLampPools(scene: THREE.Scene, lamps: THREE.Vector3[], grou
   mesh.name = 'lampPools';
   mesh.visible = false;
   mesh.renderOrder = 1;
+  mesh.matrixAutoUpdate = false;
   scene.add(mesh);
 }
 

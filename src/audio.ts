@@ -60,10 +60,24 @@ let screechBp: BiquadFilterNode;
 let readyResolve: (c: AudioContext) => void;
 const ready = new Promise<AudioContext>((r) => (readyResolve = r));
 
-// Browsers only allow audio after a user gesture, so the graph is built on the first key or click.
+// Opening the audio device blocks a slow phone for up to half a second: done during the boot, not on the first tap.
+let opened: AudioContext | null = null;
+export function openAudioDevice() {
+  try {
+    opened = new AudioContext();
+  } catch (err) {
+    console.warn('no audio device, trying again on the next tap', err);
+  }
+}
+
+// Browsers only allow audio after a user gesture, so the graph is built on the first key or click. Where the device
+// can't be opened the game stays silent; the next gesture tries again.
 function init() {
   if (ac) return;
-  ac = new AudioContext();
+  if (!opened) openAudioDevice();
+  if (!opened) return;
+  ac = opened;
+  resumeAudio();
   out = ac.createGain();
   out.gain.value = audioParams.volume;
   out.connect(ac.destination);
@@ -139,11 +153,16 @@ function init() {
 
 addEventListener('keydown', init);
 addEventListener('pointerdown', init);
+// On touch only the end of the tap counts as the gesture.
+addEventListener('pointerup', resumeAudio);
+function resumeAudio() {
+  if (ac && ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {});
+}
 
 // A touch pointerdown carries no user activation, so a context built there starts suspended; the start gate's tap resumes it.
 export function unlockAudio() {
   init();
-  ac!.resume();
+  resumeAudio();
 }
 document.addEventListener('visibilitychange', () => {
   if (!ac) return;

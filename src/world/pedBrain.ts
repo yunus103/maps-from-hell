@@ -272,10 +272,10 @@ export type ShopDoor = { x: number; y: number; z: number; yaw: number }; // faci
 
 export function createPedBrain(
   graph: RoadGraph & { map: MapData },
-  opt: { pool: number; base: number; seated?: number; rand?: () => number; dressing?: PedDressing; crowds?: CrowdZone[]; shopDoors?: ShopDoor[] },
+  opt: { pool: number; base: number; seated?: number; rand?: () => number; dressing?: PedDressing; crowds?: CrowdZone[]; shopDoors?: ShopDoor[]; nav?: PedNav }, // a nav given has its dressing
 ) {
   const rand = opt.rand ?? Math.random;
-  const nav: PedNav = createPedNav(graph);
+  const nav: PedNav = opt.nav ?? createPedNav(graph);
   const { edges } = graph;
   const CURB = graph.map.curbH;
   const pick = <T,>(a: readonly T[]) => a[Math.floor(rand() * a.length)];
@@ -315,7 +315,7 @@ export function createPedBrain(
   }
   const seats: Seat[] = [];
   const dressing = opt.dressing;
-  if (dressing) nav.setDressing(dressing);
+  if (dressing && !opt.nav) nav.setDressing(dressing);
   const ownCarts = !dressing?.simit.length;
   const addCart = (edge: number, side: Side, s: number, off: number) => {
     // the cart, its vendor and a full queue all on the pavement
