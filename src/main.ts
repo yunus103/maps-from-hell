@@ -151,8 +151,9 @@ if (mapReady && !LEGACY) void mapReady.then(preloadCity);
 // The city asks for its tiles only once the kit is in, and for the people last: their downloads start here instead.
 const PRELOAD_RING = 1; // m around where the car stands first; what cityMap builds before the title, so nothing extra is fetched
 // Where the car stands first (start(), below).
+const startsWithIntro = () => params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue'));
 const firstSpot = (map: MapData) =>
-  params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue')) ? map.nodes[INTRO_MIDDLE] : needsFtue() ? map.ftue.spawn : map.spawn;
+  startsWithIntro() ? map.nodes[INTRO_MIDDLE] : needsFtue() ? map.ftue.spawn : map.spawn;
 async function preloadCity(map: MapData) {
   const set = await loadTileSet();
   if (!set) return;
@@ -263,7 +264,7 @@ const level: Track & { graph?: WorldGraph; traps?: Traps } = !mapData
   ? createTrack(scene, world)
   : LEGACY
     ? createBlock(scene, world, mapData)
-    : await needed(createCityMap(scene, world, mapData, firstSpot(mapData)));
+    : await needed(createCityMap(scene, world, mapData, firstSpot(mapData), startsWithIntro()));
 const ambience = mapData ? createAmbience(mapData) : null;
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
@@ -737,6 +738,10 @@ async function playIntro(trial: boolean) {
     // ?intro=<beat> starts partway in (dev).
     const from = params.get('intro') ?? '';
     const mid = graph!.nodes[INTRO_MIDDLE];
+    // Fetch the intro code and CSS alongside the street. The player may leave
+    // before we await it, so handle an early rejection on this branch too.
+    const introModule = chunk(() => import('./ui/intro'));
+    introModule.catch(() => {});
     level.traps?.reroll(0); // the streets the intro drives into are the FTUE layout's fakes
     // The tutorial needs these streets too, however long they take. Unless the player goes to the title instead.
     if (!(await cityStream.placeAt(mid.x, mid.z, cover.progress))) {
@@ -748,7 +753,7 @@ async function playIntro(trial: boolean) {
     cover.keys(() => undefined);
     cover.cover(true);
     cover.progress(1);
-    const ready = await within(Promise.all([chunk(() => import('./ui/intro')), carModelReady]), INTRO_LOAD_MS);
+    const ready = await within(Promise.all([introModule, carModelReady]), INTRO_LOAD_MS);
     if (!ready) throw new Error('took too long to load');
     const [{ createIntro, warmIntro }] = ready;
     back = sampleCar(0);
@@ -848,7 +853,7 @@ if (game) {
       const spawn = { x: -1157.7, z: 627.6, heading: Math.atan2(-8, 5.7) };
       await cityStream.placeAt(spawn.x, spawn.z);
       game.shift.startFree(spawn);
-    } else if (params.has('intro') || (needsFtue() && !introSeen() && !params.has('ftue'))) await playIntro(needsFtue());
+    } else if (startsWithIntro()) await playIntro(needsFtue());
     else if (needsFtue()) onceBuilt(graph!.map.ftue.spawn, game.shift.startFtue);
     else game.shift.toTitle();
   };

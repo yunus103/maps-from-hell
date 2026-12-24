@@ -23,9 +23,34 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 Mobil veride sayfanın tamamen kaybolduğu bildirimleri üzerine ilk 7 adımdan sonra açılış güvenilirliğine öncelik verildi. Dal yerel, henüz yayınlanmadı.
 
 1. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52`. Test ayrıntıları aşağıda.
-2. **Tamamlandı** — Dosya bazında takılma, kopma ve tekrar deneme. Sonuçlar aşağıda.
-3. **Sıradaki tek dalga** — Eşzamanlı indirmeleri, ilk kareye kadar gereken kaynakları ve geçici bellek zirvesini ölç. Yükleme ve görüntü kalitesini önceki dalgayla karşılaştır.
-4. Ayrı test yayını için kullanıcı onayıyla ilerle. Gerçek mobil veri, Wi-Fi ve uzun sürüş sonuçlarına göre 7. adımın kalan kısmına ve 8–11'e dön.
+2. **Tamamlandı** — Dosya bazında takılma, kopma ve tekrar deneme, `756a5da`.
+3. **Tamamlandı** — Dördüncü dalgada mobil indirme sırası, intro hazırlığı ve geçici şehir tamponları ele alındı. Yerel ölçümler aşağıda.
+4. **Sıradaki adım** — Ayrı test yayını için kullanıcı onayıyla ilerle. Gerçek mobil veri, Wi-Fi ve uzun sürüş sonuçlarına göre 7. adımın kalan kısmına ve 8–11'e dön. Beşinci dalga başlatılmadı.
+
+### Dördüncü dalga • Açılışta kuyruk ve geçici bellek
+
+- Mobilde ilk hazırlık ve bölge geçişi sırasında bir kerede en çok 10 yakın harita parçası işleniyor. Her parçanın görsel modeli ve çarpışma dosyası ayrı gelebiliyor. Sınır tek hazırlık kuyruğu için geçerli. Önceki bölgenin devam eden istekleri ve diğer kaynaklar bu sayıya dahil değil. Aynı bölgedeki yarım yükleme tekrar kullanılıyor. Eski zemin kaldırılacaksa yeni bölgenin indirilmesi bekleniyor. İntro kodu ve stili artık haritayla birlikte isteniyor.
+- Sekiz parçalık ilk denemede intro ortalama 0,45 sn daha geç geldi. Ağır parçaları öne almak da yeterli olmadı. Son sürüm en yakından başlıyor. Kaldırılacak eski bölge yoksa hazır parçalar kalan indirmeler sürerken kuruluyor. Görüş mesafesi, çizim ayarları, fizik ve sürüşteki kare bütçesi korunuyor.
+- Düşük mobil Beşiktaş introsunda ilk zeminden sonra dört geometri tamponunun bir sonraki büyümesi ölçülen boyuta sıçrıyor. Normal büyüme ve sürüş rezervi korunuyor. Harita güncellenirse `INTRO_GROWTH` tekrar ölçülmeli. On parçalık ara sürümde `__stream.batches()` üzerinden `mesh.setGeometrySize` çağrıları izlendi. Başlangıç ekranından introya bu dört grupta 20 ara boyut ve 4 son rezerv vardı. Yeni sürümde her grupta tek ara boyut ve aynı son rezerv var. Zemin ilk büyümeyi başlangıç düğmesi görünmeden yapabiliyor. Ara tahsislerde toplam köşe kapasitesi 3,24 milyondan 1,34 milyona indi. Bu birikimli tahsistir, aynı anda tutulan bellek değildir.
+
+Yerel üretim paketi, masaüstü Chrome, her sürümde iki temiz oturum. Dokunmatik 844 × 390, DPR 2, Düşük, Türkçe, ilk açılış, `?perf&dev`. Yerel HTTP sunucusu JS, CSS, HTML, WASM, SVG ve JSON dosyalarını gzip ile sundu. Chrome ağ emülasyonu 10 Mbit/sn indirme, 100 ms gecikme. Başlangıç düğmesi görünür görünmez F3 ile panel kapatılıp düğmeye basıldı. İntro ölçütü `.intro` görünürken `.intro-cover.on` kalmaması. İstek sayıları Chrome ağ kaydında başlayıp henüz bitmeyen isteklerdir, tarayıcı kuyruğunu da içerir.
+
+| Ölçüm | Üçüncü dalga `756a5da` | Dördüncü dalga |
+| --- | --- | --- |
+| Başlangıç düğmesi (sn) | 17,21 / 16,51 | 17,45 / 16,42 |
+| Hareketli intro (sn) | 21,77 / 21,67 | 21,75 / 21,52 |
+| Düğmeye kadar başlatılan harita GLB istekleri | 57 / 57 | 37 / 35 |
+| İntroya kadar aynı anda bekleyen harita GLB istekleri, en yüksek | 36 / 39 | 19 / 19 |
+| Aynı kaynaktan bekleyen tüm istekler, en yüksek | 70 / 77 | 39 / 51 |
+| İntroya kadar tamamlanan aktarım | 23,69 MB | 23,69 MB |
+| Ana JS yığını zirvesi (MiB) | 68 / 70 | 71 / 77 |
+| Tamponlar dahil `backingStorageSize` zirvesi (MiB) | 244 / 281 | 271 / 258 |
+
+Bellek için ana sayfanın `Runtime.getHeapUsage` değerleri yaklaşık 150 ms aralıkla örneklendi. Çöp toplama zamanı değişiyor. Fiziksel RAM, worker ve GPU toplamı ölçülmedi. Açılış hızında veya toplam bellek zirvesinde güvenilir iyileşme iddiası yok. İlk açılışın büyük kalemleri hâlâ yaklaşık 5,7 MB kit, 1,46 MB sedan, 1,4 MB ışık atlası, 1,18 MB fizik ve 0,86 MB harita JSON paketi.
+
+Dört koşuda da introya kadar 65 harita GLB isteği, 57 hazır shader programı, başlangıç noktasında hazır şehir ve sıfır WebGL hatası görüldü. İntrodan yaklaşık 700 ms sonra alınan karelerde yol, araç, binalar, gölgeler ve arayüzde belirgin kayıp görülmedi. Hareketli karelerin kamera konumu biraz farklı. Gerçek telefonlarda 30 FPS, ısınma ve operatör bağlantısı ayrıca doğrulanmalı.
+
+Dördüncü dalganın son paketinde `npm run build`, `node tools/map/check_city_batches.mjs`, `node tools/check_downloads.mjs` ve `node tools/check_recovery.mjs` geçti. Şehir testi artık yavaş dosya varken kuyruğun ilerlemesini, yarıda bırakılan hazırlığın tekrar kullanımını, sıralı kurulumu, zeminin korunmasını ve tek seferlik tampon büyümesini de sınar.
 
 ### Üçüncü dalga • Mobil ağda dosya kurtarma
 

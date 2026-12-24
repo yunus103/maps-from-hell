@@ -18,6 +18,7 @@ try {
   checkRunDraws(CityBatch);
   checkSlots(CityBatch);
   await checkStreaming(createStreamer);
+  await checkPrimeQueue(createStreamer);
   await checkOcclusion(CityBatch);
 } finally {
   await server.close();
@@ -215,7 +216,68 @@ function checkSlots(CityBatch) {
   compact.reserve();
   assert.equal(mesh.getGeometryRangeAt(id).indexCount, shorter.index.count);
   assert.deepEqual(mesh.geometry.index.array.slice(0, shorter.index.count), shorter.index.array);
+  const planned = make();
+  planned.nextGrowth = { vertices: 12000, indices: 48000 };
+  const original = planned.bespoke(road);
+  assert.equal(planned.grows, 0); // no extra allocation on the first tile
+  for (let i = 0; i < 80; i++) planned.bespoke(road);
+  assert.equal(planned.grows, 1);
+  assert.equal(planned.nextGrowth, undefined);
+  assert.equal(planned.mesh.getGeometryRangeAt(original).indexCount, road.index.count);
+  assert.deepEqual(planned.mesh.geometry.index.array.slice(0, road.index.count), road.index.array);
+  planned.nextGrowth = { vertices: 50000, indices: 80000 };
+  planned.reserve();
+  assert.equal(planned.nextGrowth, undefined); // unused hint cannot affect later drives
   console.log('Bespoke slot padding, reuse, reserve and growth verified');
+}
+
+async function checkPrimeQueue(createStreamer) {
+  for (const replace of [false, true]) {
+    const calls = [], shown = [], pending = new Map();
+    let high = 0;
+    const tiles = Array.from({ length: 7 }, (_, ix) => ({
+      key: ix + '_0', ix, iz: 0, tris: ix, bounds: [ix * 128, 0, 0, (ix + 1) * 128, 2, 128],
+    }));
+    const stream = createStreamer({ size: 128, tiles }, {
+      fetch(key) {
+        calls.push(key);
+        return new Promise(resolve => {
+          pending.set(key, () => { pending.delete(key); resolve({}); });
+          high = Math.max(high, pending.size);
+        });
+      },
+      *build() { yield 1; },
+      show(key) { shown.push(key); },
+      unload() {},
+      *colliders() { yield 1; },
+      dropColliders() {},
+    }, () => ({ load: 1024, keep: 1120, ahead: 0, col: 48, colAhead: 0, colKeep: 20 }));
+    const tick = () => new Promise(resolve => setImmediate(resolve));
+    stream.ahead(64, 64, 2, replace ? 1024 : Infinity);
+    const expected = tiles.map(t => t.key);
+    let live = true;
+    const fill = stream.prime(64, 64, { parallel: 2, live: () => live });
+    assert.deepEqual(calls, expected.slice(0, 2));
+    pending.get(expected[1])(); // slow first request must not block the second slot
+    await tick();
+    assert.deepEqual(calls, expected.slice(0, 3));
+    live = false;
+    const drive = stream.prime(64, 64, { replace, parallel: 2 });
+    pending.get('0_0')();
+    await tick();
+    assert.deepEqual(calls, expected.slice(0, 4));
+    assert.equal(shown[0], '0_0'); // same destination can build before the last download
+    while (pending.size) {
+      pending.values().next().value();
+      await tick();
+    }
+    await Promise.all([drive, fill]);
+    assert.equal(high, 2);
+    assert.deepEqual(calls, expected);
+    assert.deepEqual(shown, expected);
+    assert.ok(stream.stands(64, 64, 1024, Infinity));
+  }
+  console.log('Bounded prime queue, interrupted fill, in-flight reuse and complete destination verified');
 }
 
 async function checkStreaming(createStreamer) {
@@ -237,7 +299,7 @@ async function checkStreaming(createStreamer) {
   }, () => ({ load: 40, keep: 58, ahead: 1, col: 32, colAhead: 1, colKeep: 20 }));
   await stream.prime(64, 64);
   await stream.prime(192, 64);
-  const pending = stream.prime(1344, 64, { replace: true });
+  const pending = stream.prime(1344, 64, { replace: true, parallel: 2 });
   assert.deepEqual(live, new Set(['0_0', '1_0']));
   assert.deepEqual(ground, live);
   resolveDestination({});

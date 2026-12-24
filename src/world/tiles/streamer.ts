@@ -262,9 +262,10 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   }
 
   // Has the nearest `count` tiles loaded, for a prime() to come.
-  function ahead(x: number, z: number, count: number) {
+  function ahead(x: number, z: number, count: number, reach = Infinity) {
     evaluate(x, z, 0, 0);
-    for (const s of [...active].filter((s) => s.wantC || s.wantR).sort(byDistance).slice(0, count)) if (!s.data && !s.fetching) void fetchTile(s);
+    const list = [...active].filter(s => (s.wantC || s.wantR) && s.d < reach);
+    for (const s of list.sort(byDistance).slice(0, count)) if (!s.data && !s.fetching) void fetchTile(s);
   }
 
   // Everything near (x, z) loaded and built, nearest first, whatever the frame budget: the spawn ring behind the
@@ -273,21 +274,46 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   // reach: m around (x, z), what is further is left to update(). detail: past this only what shows from afar.
   // progress: 0..1 of the tiles done. live: false = no longer needed.
   // On a teleport (replace) the old district's slots go only after fetching, just before building the destination.
-  async function prime(x: number, z: number, { replace = false, reach = Infinity, detail = Infinity, progress = (_done: number) => {}, live = (): boolean => true } = {}) {
+  async function prime(x: number, z: number, { replace = false, reach = Infinity, detail = Infinity, progress = (_done: number) => {}, live = (): boolean => true, parallel = Infinity } = {}) {
     evaluate(x, z, 0, 0);
     const list = [...active].filter((s) => (s.wantC || s.wantR) && s.d < reach).sort(byDistance);
     const given = (s: State<D>) => performance.now() - s.failed < PRIME_RETRY_MS;
-    const fetched = list.map((s) => (s.data || given(s) ? null : (s.fetching ?? fetchTile(s))));
-    if (replace) {
-      await Promise.all(fetched);
+    // Reuse requests from ahead() or an interrupted fill(). Start the next tile as
+    // soon as any slot is free, leaving room on mobile for UI, voices and other first-frame assets.
+    const queue = list.filter((s) => !s.data && !given(s));
+    if (Number.isFinite(parallel)) queue.sort((a, b) => Number(!!b.fetching) - Number(!!a.fetching));
+    // On mobile, when there is nothing to evict (e.g. leaving the title at the
+    // same spot), assemble ready tiles while the rest are still downloading.
+    const handoff = replace && (!Number.isFinite(parallel) || [...active].some(s =>
+      !s.keepR || (s.col !== 'none' && !s.keepC)));
+    const pending = new Map<State<D>, Promise<void>>();
+    const jobs = queue.map(s => {
+      let ready!: () => void;
+      pending.set(s, new Promise<void>(resolve => { ready = resolve; }));
+      return { s, ready };
+    });
+    let cursor = 0;
+    async function pull() {
+      while (cursor < jobs.length) {
+        const { s, ready } = jobs[cursor++];
+        if (live() && !s.data && !given(s)) await (s.fetching ?? fetchTile(s));
+        ready();
+      }
+    }
+    const workers = Array.from({ length: Math.min(jobs.length, Math.max(1, parallel)) }, pull);
+    if (handoff) {
+      await Promise.all(workers);
       if (!live()) return;
       evaluate(x, z, 0, 0);
       releaseDistant(Infinity);
     }
     for (const [i, s] of list.entries()) {
-      await fetched[i];
+      await pending.get(s);
       if (!live()) return;
-      if (!s.data && (s.wantC || s.wantR) && !given(s)) await fetchTile(s); // dropped by the focus it was first loaded for: once more
+      if (!s.data && (s.wantC || s.wantR) && !given(s)) {
+        await (s.fetching ?? fetchTile(s)); // dropped by the focus it was first loaded for: once more
+        if (!live()) return;
+      }
       if (s.data) {
         while (live() && s.wantC && s.col !== 'live' && !stepColliders(s, performance.now() + PRIME_MS)) await pause();
         const far = s.d >= detail;

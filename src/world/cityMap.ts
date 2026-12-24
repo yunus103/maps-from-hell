@@ -474,6 +474,15 @@ const MOBILE_SLOTS: Partial<Record<Cls, Capacity>> = {
   leaf: { vertices: 50_000, indices: 66_000 },
 };
 
+// Last sizes observed before reserve() during the mobile Beşiktaş intro, rounded up.
+// Skip intermediate copies only if the initial tile's buffer actually needs to grow.
+const INTRO_GROWTH: Partial<Record<Cls, Capacity>> = {
+  kit: { vertices: 570_000, indices: 1_100_000 },
+  ground: { vertices: 540_000, indices: 1_070_000 },
+  lm: { vertices: 200_000, indices: 250_000 },
+  leaf: { vertices: 34_000, indices: 63_000 },
+};
+
 // The city's BatchedMeshes and their culling. Instances are grouped in CHUNK cells; each frame the cells near the
 // camera (and any still shown) are shown or hidden per category by view direction and distance, and buildings near
 // enough to leave the far tier pick theirs. Streamed tiles insert into and delete from the same batches.
@@ -848,6 +857,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       for (const b of batches) b.flush(renderer);
     },
     reserve: () => batches.forEach((b) => b.reserve()),
+    planIntro: () => batches.forEach((b, i) => { b.nextGrowth = INTRO_GROWTH[groups[i][0]]; }),
     // An empty batch would warm up another program than the one it needs later: each gets one module of its class.
     *seed(): Generator<void> {
       const empty = new Set(batches.flatMap((b, i) => (b.live ? [] : [i])));
@@ -1031,7 +1041,8 @@ const FAR_BUDGET = { ms: 1, inserts: 600 }; // per frame for far-layer cells
 const DETAIL_SPARE = 25; // m: what a car covers while the frames catch up with the detail
 const PRIME_PAST_FOG = 15; // m of the ring built before the first frame, past the fog
 const FIRST_REACH = 1; // m: the tile the car stands on, all that is built before the title
-const AHEAD = 12; // tiles: more hold the title up
+const AHEAD = MOBILE ? 10 : 12; // tiles, each can start a mesh and a collision download
+const PRIME_FETCHES = MOBILE ? AHEAD : Infinity;
 const PRIME_SHARE = 0.8; // of the wait for a drive: the tiles, the rest are the later() jobs
 const PRIME_FROM = 0.3, PRIME_TO = 0.58; // of the boot screen's bar
 // Collider ring: COL_RING m around the car plus a capsule COL_AHEAD s along its velocity; COL_KEEP hysteresis.
@@ -1136,16 +1147,16 @@ export const cityStream = {
   // Whether everything a drive from (x, z) can meet is there; else await placeAt first.
   stands: (x: number, z: number) => !streamer || (laterDone() && streamer.stands(x, z, primeReach(), primeDetail()) && farStreamer!.stands(x, z, primeReach(), Infinity)),
   // Has the first tiles for fill() loaded and worked on while the boot still compiles its shaders.
-  ahead: (x: number, z: number) => streamer?.ahead(x, z, AHEAD),
+  ahead: (x: number, z: number) => streamer?.ahead(x, z, AHEAD, MOBILE ? primeReach() : Infinity),
   // Builds what is still missing around (x, z) while a menu shows; built: after each tile.
   async fill(x: number, z: number, built: () => void): Promise<void> {
     const s = streamer;
     if (!s) return;
     await holding(async (live) => {
       const reach = primeReach();
-      await Promise.all([farStreamer!.prime(x, z, { reach, live }), s.prime(x, z, { reach, detail: primeDetail(), progress: built, live }), primeStreet?.(x, z)]);
+      await Promise.all([farStreamer!.prime(x, z, { reach, live }), s.prime(x, z, { reach, detail: primeDetail(), progress: built, live, parallel: PRIME_FETCHES }), primeStreet?.(x, z)]);
       if (live()) reserve(); // from here on a drive may start
-      await s.prime(x, z, { reach, progress: built, live });
+      await s.prime(x, z, { reach, progress: built, live, parallel: PRIME_FETCHES });
     });
   },
   // As placeNow, but loads and builds everything around (x, z) first, unbudgeted (behind a menu or fade).
@@ -1160,7 +1171,7 @@ export const cityStream = {
     cityStream.leave();
     const reach = primeReach();
     const there = await holding((live) =>
-      Promise.all([s.prime(x, z, { replace: true, reach, detail: primeDetail(), progress: tell, live }), farStreamer!.prime(x, z, { reach, live }), primeStreet?.(x, z), allLater()]),
+      Promise.all([s.prime(x, z, { replace: true, reach, detail: primeDetail(), progress: tell, live, parallel: PRIME_FETCHES }), farStreamer!.prime(x, z, { reach, live }), primeStreet?.(x, z), allLater()]),
     );
     if (!there) return false;
     reserve();
@@ -1204,7 +1215,7 @@ async function loadGltf(url: string): Promise<GLTF> {
 
 // start: where the car stands first. Only the tile there is built before this resolves, the rest by cityStream.fill.
 const BACKDROP_MS = 5000; // how long the skyline may keep the city waiting once the kit is in; later it just appears
-export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map: MapData, start: { x: number; z: number } = map.spawn): Promise<Track & { graph: WorldGraph; traps: Traps }> {
+export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map: MapData, start: { x: number; z: number } = map.spawn, intro = false): Promise<Track & { graph: WorldGraph; traps: Traps }> {
   const base = import.meta.env.BASE_URL;
   if (MAP_DIR === 'map/besiktas/') prefetch(PILOT_FILES.map((file) => base + file));
   const set = await loadTileSet();
@@ -1396,6 +1407,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     primeReach = () => fogRing() - BUILDING_PAST_FOG - RING_LEAD + PRIME_PAST_FOG;
     await s.prime(start.x, start.z, { reach: FIRST_REACH, progress: (f) => bootProgress(PRIME_FROM + (PRIME_TO - PRIME_FROM) * f) });
     for (const _ of render.seed()) await pause();
+    if (intro && MOBILE && QUALITY.direct && !small && MAP_DIR === 'map/besiktas/') render.planIntro();
     // Streaming headroom, once the ring a drive starts from stands: a buffer that has to grow in the middle of a drive
     // goes to the GPU whole (49 MB, half a second on a slow phone).
     reserve = () => {

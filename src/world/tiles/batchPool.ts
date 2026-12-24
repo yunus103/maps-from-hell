@@ -261,6 +261,8 @@ export class CityBatch {
   static instanced = new URLSearchParams(location.search).get('instdraw') !== '0';
   readonly mesh: THREE.BatchedMesh;
   grows = 0;
+  // Optional one-shot floor for the next geometry resize during initial streaming.
+  nextGrowth?: { vertices: number; indices: number };
   private readonly bm: Internals;
   private readonly kitIds = new Map<THREE.BufferGeometry, number>();
   private kitVertices = 0;
@@ -881,6 +883,7 @@ export class CityBatch {
   // known, those permanent parts only need space for the remaining modules. RESERVE: menus and driving fill up to twice
   // what the ring a drive starts from needs.
   reserve() {
+    this.nextGrowth = undefined;
     const m = this.mesh;
     if (m.instanceCount * GROW > m.maxInstanceCount) this.growInstances(Math.ceil(m.instanceCount * GROW));
     const usedV = this.bm._nextVertexStart;
@@ -912,7 +915,11 @@ export class CityBatch {
     if (m.unusedVertexCount >= v && m.unusedIndexCount >= i) return;
     const maxV = this.bm._nextVertexStart + m.unusedVertexCount;
     const maxI = this.bm._nextIndexStart + m.unusedIndexCount;
-    m.setGeometrySize(Math.ceil(Math.max(maxV * GROW, this.bm._nextVertexStart + v)), Math.ceil(Math.max(maxI * GROW, this.bm._nextIndexStart + i)));
+    m.setGeometrySize(
+      Math.ceil(Math.max(maxV * GROW, this.bm._nextVertexStart + v, this.nextGrowth?.vertices ?? 0)),
+      Math.ceil(Math.max(maxI * GROW, this.bm._nextIndexStart + i, this.nextGrowth?.indices ?? 0)),
+    );
+    this.nextGrowth = undefined;
     this.grows++;
     this.rebuildMain(); // the index may have switched to 32 bit
   }
