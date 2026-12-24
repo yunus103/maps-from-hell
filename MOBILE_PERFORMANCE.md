@@ -23,9 +23,16 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 Mobil veride sayfanın tamamen kaybolduğu bildirimleri üzerine ilk 7 adımdan sonra açılış güvenilirliğine öncelik verildi. Dal yerel, henüz yayınlanmadı.
 
 1. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52`. Test ayrıntıları aşağıda.
-2. **Sıradaki tek dalga** — Mobil ağda dosya bazında takılma, kopma ve tekrar deneme. `src/net/files.ts` içindeki ortak sessizlik sayacını, tek dosya dururken diğerleri akmaya devam ettiği durumda ölç. Kısmi yanıt, 404 ve sunucu hatası senaryolarını yerel üretim paketinde yeniden üret.
-3. Eşzamanlı indirmeleri, ilk kareye kadar gereken kaynakları ve geçici bellek zirvesini ölç. Yükleme ve görüntü kalitesini önceki dalgayla karşılaştır.
+2. **Tamamlandı** — Dosya bazında takılma, kopma ve tekrar deneme. Sonuçlar aşağıda.
+3. **Sıradaki tek dalga** — Eşzamanlı indirmeleri, ilk kareye kadar gereken kaynakları ve geçici bellek zirvesini ölç. Yükleme ve görüntü kalitesini önceki dalgayla karşılaştır.
 4. Ayrı test yayını için kullanıcı onayıyla ilerle. Gerçek mobil veri, Wi-Fi ve uzun sürüş sonuçlarına göre 7. adımın kalan kısmına ve 8–11'e dön.
+
+### Üçüncü dalga • Mobil ağda dosya kurtarma
+
+- `tools/check_downloads.mjs` yerel HTTP sunucusundan üretim paketindeki ağ kodunu gerçek Chrome'a yüklüyor. Başka bir dosya 300 ms aralıklarla veri alırken eski sürümde ilk yanıtı hiç gelmeyen dosya ve yarıda duran dosya 35 saniye içinde ikinci kez istenmedi. Yeni sürümde veri akışı duran dosya yaklaşık 15, henüz yanıtı başlamayan dosya yaklaşık 30 saniyede kurtarıldı. Süreler toplam indirmeyi sınırlamıyor. Bağlantının tamamı durursa önceki 10 saniyelik eşik korunuyor.
+- Kesilen yanıtın daha önce aktarılan kısmı tekrar eklenmiyor. Sürüm etiketi veya değişiklik tarihi farklıysa iki sürüm birleştirilmiyor. Bu alanlar yoksa sunucudaki bir değişiklik her zaman saptanamaz. İstenmeden gelen HTTP 206 yeniden deneniyor. Gerçek aralık istekleri tarayıcıya bırakılıyor. Parçalı kopya eksikse bekleyen kardeş istekler iptal edilip asıl dosyaya geçiliyor.
+- `npm run build`, `node tools/check_downloads.mjs`, `node tools/check_recovery.mjs`, `node tools/map/check_city_batches.mjs` geçti. Yeni ağ testinde 503 sonrası kurtarma, 404, çevrimdışından dönüş, iptal ve eksik kopyadan asıl dosyaya geçiş de doğrulandı. Sürüm değişiminde beklenen akış hatası doğrudan okuyucuda sınandı.
+- Bu değişiklikler oyun sayfası yüklendikten sonra çalışır. Alan adı, ilk bağlantı ve gerçek operatör kaynaklı sorunlar için telefon doğrulaması hâlâ gerekli.
 
 ### İkinci dalga • Oturumu koruma
 

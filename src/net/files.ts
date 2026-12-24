@@ -1,8 +1,7 @@
 // Every file the game fetches goes through here: nobody downstream has to think about a connection that drops, stalls
 // or sits on an old deploy. index.html loads this ahead of the game, so three's loaders, rapier and the voice packs all
 // get this fetch without knowing.
-// - A request that fails, or during which the whole connection has been silent for STALL_S, is made again (with a pause
-//   that grows) as long as it gets further than before. Only then does the caller hear of it.
+// - Retry a failure or a stalled transfer with backoff. Other downloads cannot keep a stuck request alive.
 // - The host can't send the rest of a file (no Range on Cloudflare's static assets): every try starts at its first
 //   byte. So models come in parts of about 1 MB, which a line that keeps dropping still gets through.
 // - Models come gzipped (.z), which no host does by itself for them (kit3.glb 8.3 -> 5.7 MB), and are unpacked here.
@@ -18,6 +17,8 @@ declare const __HASHED__: Record<string, Copy>; // "map/kit3.glb" -> its copy; e
 const TRIES = 6; // in a row without a byte more; one less for a hashed copy, which has the plain file to go to
 const PAUSE_MS = [500, 2000, 4000]; // before the 2nd, the 3rd and every further one: they outlast a short outage
 const STALL_S = 10;
+const HEADER_WAIT_S = 30; // includes time queued by the browser behind higher priority requests
+const BODY_WAIT_S = 15; // time without a chunk once the response has started, even on an otherwise busy link
 const STALL_TRIES = 3; // what a silent try counts: it took long enough
 const OFFLINE_MS = 30000; // how long an offline browser is believed before asking the network again
 const REFRESH_MS = 5000;
@@ -30,12 +31,12 @@ const absolute = (url: string) => new URL(url, location.href).href;
 // Some hosts answer a missing file with the page itself.
 const missing = (r: Response) => r.status === 404 || (r.headers.get('content-type') ?? '').includes('text/html');
 
-// Silence is counted over all requests together: on a slow line one of them may well wait for minutes behind the
-// others. And in ticks, not in clock time: a long block of the main thread or a sleeping phone is not a silent line.
-const live = new Map<AbortController, number>(); // and the ticks since it was asked for: a new one has its STALL_S too
+// Count ticks, not elapsed wall time: a blocked main thread is not a stalled link. Keep the shorter
+// whole-link deadline as well as individual idle deadlines. Never time out a file for its total size.
+type Attempt = { idle: number; wait: number; timedOut: boolean };
+const live = new Map<AbortController, Attempt>();
 let silent = 0;
 let ticker = 0;
-class Stalled extends Error {}
 function tick() {
   if (!live.size) {
     clearInterval(ticker);
@@ -43,20 +44,28 @@ function tick() {
     return;
   }
   silent++;
-  for (const [a, age] of [...live]) {
-    live.set(a, age + 1);
-    if (Math.min(silent, age + 1) < STALL_S) continue;
-    bootFailed('slow'); // the boot screen says so until something moves again
-    a.abort(new Stalled(`no data for ${STALL_S} s`));
+  for (const [a, attempt] of live) {
+    if (++attempt.idle < (silent >= STALL_S ? STALL_S : attempt.wait)) continue;
+    live.delete(a);
+    attempt.timedOut = true;
+    if (silent >= STALL_S) bootFailed('slow');
+    a.abort();
   }
 }
 
-function untilRetry(tries: number): Promise<unknown> {
-  if (navigator.onLine) return new Promise((r) => setTimeout(r, PAUSE_MS[Math.min(Math.max(tries, 1), PAUSE_MS.length) - 1]));
-  bootFailed('slow');
-  return new Promise((r) => {
-    addEventListener('online', r, { once: true });
-    setTimeout(r, OFFLINE_MS);
+function untilRetry(tries: number, caller?: AbortSignal | null): Promise<void> {
+  const offline = !navigator.onLine;
+  if (offline) bootFailed('slow');
+  return new Promise((resolve) => {
+    const timer = setTimeout(finish, offline ? OFFLINE_MS : PAUSE_MS[Math.min(Math.max(tries, 1), PAUSE_MS.length) - 1]);
+    function finish() {
+      clearTimeout(timer);
+      removeEventListener('online', finish);
+      caller?.removeEventListener('abort', finish);
+      resolve();
+    }
+    if (offline) addEventListener('online', finish);
+    caller?.addEventListener('abort', finish, { once: true });
   });
 }
 
@@ -69,22 +78,33 @@ async function load(url: string, init: RequestInit, caller?: AbortSignal | null,
   let dropped = false; // by the reader
   let cache = init.cache;
   let abort!: AbortController;
-  const done = () => void live.delete(abort);
+  let attempt: Attempt;
+  const cancel = () => abort.abort();
+  function done() {
+    caller?.removeEventListener('abort', cancel);
+    live.delete(abort);
+  }
 
   async function connect(): Promise<Response> {
     for (;;) {
+      if (caller?.aborted || dropped) throw caller?.reason ?? new DOMException('Cancelled', 'AbortError');
       abort = new AbortController();
-      live.set(abort, 0);
+      caller?.addEventListener('abort', cancel, { once: true });
+      attempt = { idle: 0, wait: HEADER_WAIT_S, timedOut: false };
+      live.set(abort, attempt);
       ticker ||= window.setInterval(tick, 1000);
       try {
         const r = await native(url, { ...init, cache, signal: abort.signal });
-        silent = 0;
+        attempt.idle = silent = 0;
+        attempt.wait = BODY_WAIT_S;
         if (missing(r) && cache !== 'reload') {
+          abort.abort();
           done();
           cache = 'reload';
           continue;
         }
-        if (r.status >= 500 || r.status === 429) throw new Error(`HTTP ${r.status}`);
+        if (r.status >= 500 || r.status === 429 || r.status === 408 || r.status === 206) throw new Error(`HTTP ${r.status}`);
+        if (r.ok && missing(r)) throw new GaveUp('Expected a game file, received HTML');
         return r;
       } catch (err) {
         await again(err);
@@ -94,12 +114,15 @@ async function load(url: string, init: RequestInit, caller?: AbortSignal | null,
   // Waits for the next try, or gives up.
   async function again(err: unknown) {
     done();
-    if (navigator.onLine) tries += err instanceof Stalled ? STALL_TRIES : 1; // offline costs none: the player may just be in a tunnel
+    abort.abort(); // also stop the response body of a rejected HTTP status
+    if (err instanceof GaveUp) throw err;
+    if (attempt.timedOut) err = new Error(`no data for ${attempt.idle} s`);
+    if (navigator.onLine) tries += attempt.timedOut ? STALL_TRIES : 1; // offline costs none: the player may just be in a tunnel
     cache = 'reload'; // or the browser has this try wait for the answer to the last one, a preload's included
     if (caller?.aborted || dropped) throw err;
     if (tries >= maxTries) throw new GaveUp(`${url.slice(BASE.length)}: ${String(err)}`);
     console.warn(`[net] ${url.slice(BASE.length)}: ${String(err)}, trying again`);
-    await untilRetry(err instanceof Stalled ? 1 : tries); // after a silence it has waited enough
+    await untilRetry(attempt.timedOut ? 1 : tries, caller); // after a silence it has waited enough
     if (dropped) throw err;
   }
 
@@ -118,8 +141,11 @@ async function load(url: string, init: RequestInit, caller?: AbortSignal | null,
           const reader = res.body!.getReader();
           for (;;) {
             const { done: end, value } = await reader.read();
-            silent = 0;
-            if (end) break;
+            attempt.idle = silent = 0;
+            if (end) {
+              if (skip) throw new Error('Retry ended before the previously received bytes');
+              break;
+            }
             const fresh = skip < value.length ? value.subarray(skip) : null;
             skip -= Math.min(skip, value.length);
             if (!fresh || dropped) continue;
@@ -135,6 +161,13 @@ async function load(url: string, init: RequestInit, caller?: AbortSignal | null,
             await again(err);
             res = await connect();
             if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+            // Already handed-out bytes cannot be retracted. Never splice a new deployment
+            // onto a prefix from an old one. A failed hashed copy still has its plain fallback.
+            if (got && (first.headers.get('etag') !== res.headers.get('etag') ||
+              first.headers.get('last-modified') !== res.headers.get('last-modified'))) {
+              abort.abort();
+              throw new Error('Asset changed during retry');
+            }
             skip = got;
           } catch (last) {
             done();
@@ -157,11 +190,18 @@ async function load(url: string, init: RequestInit, caller?: AbortSignal | null,
 
 // The hashed copy of a file, whole and unpacked: only the end (gzip's checksum) tells that all of it is right.
 async function loadCopy(urls: string[], init: RequestInit, caller?: AbortSignal | null): Promise<Response> {
-  const asked = urls.map((url) => load(url, init, caller, TRIES - 1));
+  // A single missing part makes the entire copy unusable. Release stalled siblings immediately
+  // so they cannot block the plain fallback or keep retrying beside it.
+  const group = urls.length > 1 ? new AbortController() : null;
+  const stop = () => group?.abort();
+  if (caller?.aborted) throw caller.reason;
+  if (group) caller?.addEventListener('abort', stop, { once: true });
   try {
-    const parts = await Promise.all(asked);
-    const bad = parts.find((r) => !r.ok || !r.body || missing(r));
-    if (bad) throw new Error(`copy: HTTP ${bad.status}`);
+    const parts = await Promise.all(urls.map(async (url) => {
+      const r = await load(url, init, group?.signal ?? caller, TRIES - 1);
+      if (!r.ok || !r.body || missing(r)) throw new Error(`copy: HTTP ${r.status}`);
+      return r;
+    }));
     if (!urls[0].endsWith('.z')) return new Response(await parts[0].arrayBuffer(), { headers: { 'content-type': parts[0].headers.get('content-type') ?? '' } });
     const gunzip = new DecompressionStream('gzip');
     const all = new Response(gunzip.readable).arrayBuffer();
@@ -170,8 +210,10 @@ async function loadCopy(urls: string[], init: RequestInit, caller?: AbortSignal 
     await gunzip.writable.close();
     return new Response(await all, { headers: { 'content-type': 'model/gltf-binary' } });
   } catch (err) {
-    for (const p of asked) void p.then((r) => r.body?.cancel()).catch(() => {});
+    stop();
     throw err;
+  } finally {
+    if (group) caller?.removeEventListener('abort', stop);
   }
 }
 
@@ -233,9 +275,10 @@ window.fetch = (input, init) => {
   const href = absolute(req ? req.url : String(input));
   const method = init?.method ?? req?.method ?? 'GET';
   if (method !== 'GET' || !href.startsWith(BASE) || !FILE.test(href)) return native(input, init);
+  const opts: RequestInit = { credentials: req?.credentials, headers: req?.headers, ...init };
+  if (opts.headers && new Headers(opts.headers).has('range')) return native(input, init);
   const waiting = early.get(href);
   early.delete(href);
-  const opts: RequestInit = { credentials: req?.credentials, headers: req?.headers, ...init };
   return waiting ?? open(href, opts, init?.signal ?? req?.signal);
 };
 
