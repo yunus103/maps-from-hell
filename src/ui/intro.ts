@@ -74,6 +74,7 @@ export interface IntroDeps {
 }
 
 export interface Intro {
+  sceneId(): string;
   update(dt: number, impact: number): void; // after the physics step
   camera(dt: number): boolean; // true: the intro placed the camera this frame, the chase camera stays off
   input(): DriveInput;
@@ -785,6 +786,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       const p = car.body.translation();
       return driver.drive(driveT, { x: p.x, z: p.z, heading: heading(), speed: car.stats.speed });
     },
+    sceneId: () => beat.id,
     driving: () => !paused && !ended && !garage.isOpen() && !ranks(),
     still: () => ranks() && (beat.id === 'top' || t > 0.8),
     setPaused(on) {

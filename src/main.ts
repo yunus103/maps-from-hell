@@ -203,7 +203,7 @@ const graphicsLost = watchGraphics(renderer.domElement, () => {
   touchUi.setVisible(false);
   hornUp();
   setAudioPaused(true);
-  frameMeter?.(0, false);
+  frameMeter?.tick(0, false);
 }, () => {
   if (!booted) return;
   lastTime = null;
@@ -359,7 +359,7 @@ addEventListener('keydown', (e) => {
 });
 
 const debug = createDebugOverlay(renderer);
-const frameMeter = params.has('fps') ? createFrameMeter(renderer) : null;
+const frameMeter = params.has('fps') ? createFrameMeter(renderer, params.get('fps') === 'detail') : null;
 if (PERF) installPerf({ renderer, scene, camera, world, car, post, graph });
 let devVisible = DEV;
 function showDev(v: boolean) {
@@ -798,12 +798,15 @@ async function playIntro(trial: boolean) {
 }
 // The car stands at a new spot with nothing left over from the old one.
 function placeCar(x: number, z: number, heading: number) {
+  const details = frameMeter?.details;
+  const start = details ? performance.now() : 0;
   cityStream.placeNow(x, z);
   car.place(x, z, heading);
   car.syncVisual(1); // menus don't step the physics
   juice.clear();
   game!.city.reset(x, z);
   accumulator = 0;
+  details?.placed(performance.now() - start);
 }
 // The road's answer to a fake street: a frozen beat, a push-in, debris.
 function fakeHitFx() {
@@ -1380,7 +1383,10 @@ renderer.setAnimationLoop((time) => {
   wasSimulating = simulate;
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
-  frameMeter?.(time, booted && simulate && !covered && !building && !game?.garage.isOpen());
+  const measuring = frameMeter && booted && simulate && !covered && !building && !game?.garage.isOpen() && !document.hidden;
+  frameMeter?.tick(time, !!measuring);
+  const details = measuring ? frameMeter.details : null;
+  details?.begin();
   if (covered && booted) { // the city waits for the boot's first frame (`titled`)
     if (covered === 'draw' && time - coverDrawn > COVER_FRAME_MS) {
       covered = 'drawn';
@@ -1430,13 +1436,17 @@ renderer.setAnimationLoop((time) => {
       car.params.boostDuration = carParams.boostDuration * (spec.tune.boostDuration ?? 1) * m.boostTimeMul;
     }
     accumulator = Math.min(accumulator + dt, PHYSICS_DT * MAX_STEPS_PER_FRAME);
+    details?.physicsStart();
+    let steps = 0;
     while (accumulator >= PHYSICS_DT) {
       car.step(input, PHYSICS_DT);
       game?.load.step(car.body, car.stats, input, PHYSICS_DT);
       impact = Math.max(impact, car.stats.impact);
       world.step();
+      steps++;
       accumulator -= PHYSICS_DT;
     }
+    details?.physicsEnd(steps);
     car.syncVisual(accumulator / PHYSICS_DT);
     const cp = car.body.translation(), cv = car.body.linvel();
     cityStream.focus(cp.x, cp.z, cv.x, cv.z);
@@ -1491,7 +1501,9 @@ renderer.setAnimationLoop((time) => {
     return;
   }
   renderer.info.reset();
+  details?.drawStart();
   post.render(dt);
+  details?.drawEnd(intro?.sceneId() ?? phase ?? 'drive');
   if (!booted) {
     booted = true;
     bootDone();

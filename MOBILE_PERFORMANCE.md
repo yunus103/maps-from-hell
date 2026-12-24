@@ -2,7 +2,7 @@
 
 Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 ve M22'de Düşük ayarda ısındıktan sonra da en az 30 FPS hedefleniyor. Honor 400 ve Mi 17T'de mevcut görünüm ve akıcılık korunmalı. Kullanıcı kaliteye ve oyunun bozulmamasına öncelik veriyor. Yerel çalışmayı birleştirme ve canlı yayın ayrı kararlardır.
 
-## Uygulama sırası
+## İlk dalganın iş listesi (tarihsel)
 
 1. Eksik shader hazırlığı, önce tavandaki paket kasası.
 2. İntro araç tanıtımını gerçek garajın kaynaklarından ayırma.
@@ -22,10 +22,45 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 
 Mobil veride sayfanın tamamen kaybolduğu bildirimleri üzerine ilk 7 adımdan sonra açılış güvenilirliğine öncelik verildi. Dal yerel, henüz yayınlanmadı.
 
-1. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52`. Test ayrıntıları aşağıda.
-2. **Tamamlandı** — Dosya bazında takılma, kopma ve tekrar deneme, `756a5da`.
-3. **Tamamlandı** — Dördüncü dalgada mobil indirme sırası, intro hazırlığı ve geçici şehir tamponları ele alındı. Yerel ölçümler aşağıda.
-4. **Sıradaki adım** — Ayrı test yayını için kullanıcı onayıyla ilerle. Gerçek mobil veri, Wi-Fi ve uzun sürüş sonuçlarına göre 7. adımın kalan kısmına ve 8–11'e dön. Beşinci dalga başlatılmadı.
+1. **Tamamlandı** — İlk mobil iyileştirmeler ve FPS göstergesi, `4c26267` dahil.
+2. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52` ve `cb5efc5`.
+3. **Tamamlandı** — Dosya bazında takılma, kopma ve tekrar deneme, `756a5da`.
+4. **Tamamlandı** — Mobil indirme sırası, intro hazırlığı ve geçici şehir tamponları, `8bd2ceb`.
+5. **Ölçüm aracı hazır, M22 karşılaştırması bekleniyor** — Gerçek telefonda ana iş parçacığı, fizik ve GPU maliyetlerini ayır. Aynı sahnede farklı çözünürlükleri karşılaştır.
+6. İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar.
+7. Mobil çizim maliyeti, gölgeler, kenar yumuşatma ve materyaller.
+8. Çok Düşük grafik profili ve adaptif çözünürlük. Arayüzü net tut, Düşük ile karşılaştır.
+9. Doku sıkıştırması, bellek zirveleri ve **Android ile iOS'ta** açılış güvenilirliği.
+10. Trafik, yayalar, fizik ve işlemci maliyeti.
+11. Akşam geçişi, cihazın ısınması ve uzun oturum doğrulaması.
+
+Bu sıra M22 saha testi sonrası onaylandı. Her dalgayı ayrı doğrula ve kaydet. Test yayını için ayrıca onay al.
+
+### Cihaz bulguları • Dördüncü dalga sonrası
+
+M22, Düşük, 1070×480, MD. Kullanıcı ilk açılış ve introda iyileşme bildirdi. Sürüş genellikle 10–20 FPS. İki ekran görüntüsü yaklaşık üçer saniyelik örneklerdir.
+
+| Sahne | FPS | p95 kare aralığı | 100 ms üzeri |
+| --- | ---: | ---: | ---: |
+| İntro, güven çarpanı (`trust`) | 5,4 | 575,9 ms | 7 |
+| Eğitim, Usta Kebap | 23,7 | 121,9 ms | 6 |
+
+Canlı adreste bazen ilk sayfa bile gelmiyor, bazen intro veya menü sonrası kesiliyor. iPhone görüntüsünde sayfada birçok kez sorun oluştuğu yazıyor. Kullanıcı bazı Android cihazlarda da benzer veya aynı hatayı gördü. Kendi Honor 400'ünde bu açılmama hatası görülmedi. Önceki yavaş açılış bildirimi ayrı tutulmalı. Aynı sürümle Wi-Fi ve mobil veride etkilenen cihazları Honor 400 ile karşılaştır. İlk HTML yanıtı, kaynak indirme, WebGL kaybı ve sekmenin yeniden yüklenmesini ayrı kaydet. Platformların aynı sebeple etkilendiği, alan adı, operatör veya bellek kaynaklı olduğu doğrulanmadı.
+
+### Beşinci dalga • M22 ölçümü
+
+Kullanıcı C testinde (`pr=0.8`) belirgin kalite kaybı ve hâlâ zor oynanış bildirdi. Usta Kebap'a yaklaşırken 684×307 MD, 15,1 FPS, p95 121,8 ms ve 100 ms üzeri 7 aralık. 1070×480'e göre yaklaşık %59 daha az piksel çizildiği halde bu örnekte hedef tutmadı. Araç konumu ve çekim anı farklı. Çözünürlük düşüşünün FPS'yi azalttığı veya tek darboğazın CPU olduğu çıkarılamaz. **0,80 kalıcı profil veya adaptif alt basamak adayı değil.**
+
+Gerçek M22'de aynı tarayıcı ve yatay konumla aşağıdaki iki yerel bağlantının ilk üç satırlık sonucunu kaydet. İkisi de güven çarpanı sahnesinden başlar. `pr` sadece bu bağlantıda adaptif çözünürlüğü sabitler. Birinde anlık yükleme olursa sırayı tersine çevirerek kontrol et.
+
+- A `/?tier=low&fps=detail&intro=trust&pr=1.25`
+- B `/?tier=low&fps=detail&intro=trust&pr=1`
+
+İkinci satır çizilmiş karelerin ortalamasıdır. Ana, oyun döngüsünün ölçülen bölümünde geçen süredir ve sürücü beklemelerini de içerebilir. Fiz, fizik döngüsü ve parantez içinde kare başına adım sayısıdır. Çiz, çizim çağrılarının ana iş parçacığındaki süresidir. İkisi de Ana'ya dahildir. GPU, varsa WebGL zamanlayıcısıyla dört çizimde bir örneklenen çizim süresidir. GPU ve ana iş parçacığı aynı anda çalışabilir. Sonuç yoksa, uzantı desteklenmiyorsa veya `perf` sayacı kullanıyorsa GPU alanında çizgi görünür. Test ölçümü küçük ek maliyet getirebilir.
+
+Max satırı aynı pencerede ölçülen en uzun ana iş parçacığı bölümünün sahnesini, süresini ve o karedeki fizik, çizim ve araç yerleştirme (Yer) sürelerini verir. Kareler arasındaki tarayıcı beklemeleri ve çizim sonrası klip kaydı bu süreye dahil değildir. Tek başına p95 ile aynı kare anlamına gelmez. Doğrudan `trust` ile başlamak, önceki sahneden geçiş maliyetini ölçmez. Geçiş sorununu ayrıca tam intro veya `intro=fired` ile incele.
+
+`npm run build` ve `node tools/check_recovery.mjs` geçti. Masaüstü Chrome'da ayrıntılı ve sade gösterge, GPU zamanlayıcısı gizli durum, WebGL kaybı, dönüş ve yeniden başlatma kontrol edildi. Normal oyunda ölçüm kapalıdır. Gösterge ölçümleri dışarıya göndermez. Görüntü ayarları değişmedi. Altıncı dalga başlamadı.
 
 ### Dördüncü dalga • Açılışta kuyruk ve geçici bellek
 
@@ -91,6 +126,6 @@ Yerel üretim paketi, masaüstü Chrome, dokunmatik profil, 844 × 390 CSS pikse
 
 1. Test sürümünde `?tier=low&fps` kullan. Aynı yolu `?tier=low&fps&occl=0` ile karşılaştır. Tanı ekranı aktif sürüş ve hareketli introda yaklaşık 3 saniyelik pencerelerde FPS, p95 kare aralığı, 100 ms üstü aralık sayısı, çözünürlük ve çoklu çizim desteğini gösterir. MD uzantının bulunduğunu, GL yedek yolu gösterir. Ekran dışarıya veri göndermez. Normal URL'de kapalıdır.
 2. M14 ve M22’de soğuk açılış, erken atlama, eğitim, yoğun sokak, sahil, görev ara sahnesi, garaja girip çıkma, arka plandan dönüş ve en az 15 dakika sonunda gün batımını kaydet. Honor 400 ve Mi 17T’de görünüm ve akıcılığı kontrol et. Hedef hareketli bölümlerde ısınmış halde 30+ FPS, p95 yaklaşık 33,3 ms ve tekrarlayan 100 ms üstü takılma olmaması.
-3. **8–11** Cephe ve mağaza ışık dokularında RGB kanalları farklı. Griye çevrilmemeli. Tek kanallı 512² yapı maskesinde olası tasarruf yaklaşık 1 MiB. Büyük atlas sıkıştırması, çoklu çizim desteği olmayan cihazlara özel maliyet, akşam aydınlatması ve adaptif eşikler ayrı denenecek. Görüş mesafesi, trafik, çözünürlük basamakları ve gölgeler bu dalgada düşürülmedi.
+3. **İlk dalgadan kalan notlar** — Cephe ve mağaza ışık dokularında RGB kanalları farklı. Griye çevrilmemeli. Tek kanallı 512² yapı maskesinde olası tasarruf yaklaşık 1 MiB. Büyük atlas sıkıştırması, çoklu çizim desteği olmayan cihazlara özel maliyet, akşam aydınlatması ve adaptif eşikler ayrı denenecek. Görüş mesafesi, trafik, çözünürlük basamakları ve gölgeler ilk dalgada düşürülmedi.
 
 Yerel doğrulama için `npm run build` ve `node tools/map/check_city_batches.mjs` çalıştırılır. Araç modelleri değişirse güncel üretim paketiyle ve Playwright kurulu ortamda `node tools/models/bake_intro_showroom.mjs` çalıştırılıp görseller kontrol edilir, ardından paket yeniden oluşturulur.

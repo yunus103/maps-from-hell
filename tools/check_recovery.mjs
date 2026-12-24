@@ -66,7 +66,44 @@ async function boot() {
   console.log('Missing bundle, offline retry, captive portal, online retry and graphics setup passed');
 }
 
-async function graphics() {
+async function phoneMeter(mode, pr, hideTimer) {
+  const p = await page();
+  await p.addInitScript(hide => {
+    const proto = WebGL2RenderingContext.prototype;
+    const get = proto.getExtension;
+    const begin = proto.beginQuery;
+    window.samples = 0;
+    proto.getExtension = function(name) {
+      if (hide && name === 'EXT_disjoint_timer_query_webgl2') return null;
+      return get.call(this, name);
+    };
+    proto.beginQuery = function(...args) {
+      window.samples++;
+      return begin.apply(this, args);
+    };
+  }, hideTimer);
+  await p.goto(root + '?tier=low&intro=trust&fps=' + mode + '&pr=' + pr, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
+  await p.locator('.gate').click({ force: true });
+  const meter = p.locator('body > div').filter({ hasText: /FPS\s+p95/ });
+  await meter.waitFor();
+  const readout = await meter.textContent();
+  console.log('Mobile meter', readout);
+  assert.ok(readout.includes(Math.floor(844 * pr) + '×' + Math.floor(390 * pr)));
+  assert.doesNotMatch(readout, /NaN|Infinity|undefined/);
+  const samples = await p.evaluate(() => window.samples);
+  if (mode === 'detail') {
+    assert.match(readout, /Ana [\d.]+ +Fiz [\d.]+ .*Çiz [\d.]+ +GPU (—|[\d.]+)/);
+    assert.match(readout, /Max trust \d+ms +Fiz \d+ +Çiz \d+ +Yer \d+/);
+    if (hideTimer) assert.match(readout, /GPU —/);
+    const box = await meter.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= 844);
+  } else assert.doesNotMatch(readout, /Ana |GPU /);
+  if (hideTimer || mode !== 'detail') assert.equal(samples, 0);
+  await p.close();
+}
+
+async function graphics(url) {
   const p = await page();
   let navigations = 0;
   p.on('request', r => { if (r.isNavigationRequest()) navigations++; });
@@ -142,7 +179,11 @@ async function graphics() {
 
 try {
   await boot();
-  await graphics();
+  await graphics(url);
+  await phoneMeter('detail', 1.25, false);
+  await phoneMeter('detail', 1, true);
+  await phoneMeter('', 0.8, false);
+  await graphics(url + '&fps=detail');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
