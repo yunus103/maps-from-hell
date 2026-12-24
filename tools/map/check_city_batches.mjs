@@ -17,6 +17,7 @@ try {
   for (const instanced of [true, false]) {
     checkList(CityBatch, instanced);
     checkShadowList(CityBatch, instanced);
+    checkViewDepth(CityBatch, instanced);
   }
   checkRunDraws(CityBatch);
   checkSlots(CityBatch);
@@ -28,6 +29,31 @@ try {
   await server.close();
 }
 process.exit(0); // The streamer's browser scheduler (pause.ts) leaves its MessageChannel open in Node.
+
+function checkViewDepth(CityBatch, instanced) {
+  CityBatch.instanced = instanced;
+  const renderer = { extensions: { has: () => instanced, get: () => ({ multiDrawElementsWEBGL() {} }) }, info: { render: { frame: 1 } } };
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, undefined, false, 162);
+  const geo = batch.kit(new THREE.BoxGeometry(10, 10, 10));
+  const camera = new THREE.PerspectiveCamera(55, 2, .1, 500);
+  camera.position.set(70, 0, 50);
+  const add = (dx, dz) => batch.add(geo, new THREE.Matrix4().makeTranslation(70 + dx, 0, 50 + dz), null);
+  const near = add(0, -140), edge = add(0, -165), far = add(0, -200);
+  const render = () => {
+    renderer.info.render.frame++;
+    camera.updateMatrixWorld();
+    batch.mesh.onBeforeRender(renderer, null, camera);
+  };
+  render();
+  assert(batch.viewSlot[near] >= 0 && batch.viewSlot[edge] >= 0 && batch.viewSlot[far] < 0);
+  const side = add(100, 0), distant = add(200, 0), late = add(0, -190);
+  render();
+  assert(batch.viewSlot[late] < 0);
+  camera.lookAt(100, 0, 50);
+  render();
+  assert(batch.viewSlot[side] >= 0 && batch.viewSlot[distant] < 0 && batch.viewSlot[near] < 0);
+  assert.equal(camera.far, 500);
+}
 
 function checkShadowList(CityBatch, instanced) {
   CityBatch.instanced = instanced;

@@ -154,11 +154,14 @@ export function* meshParts({ name, cls, geo }: RawMesh, cutout: Cutout, parts: P
 }
 
 // One mesh of a tile as the batches take it: its parts, the big ones cut into cells, packed.
-export function* tileParts(mesh: RawMesh, cutout: Cutout, ground: GroundSplit, out: Part[]): Generator<number, void> {
+export function* tileParts(mesh: RawMesh, cutout: Cutout, ground: GroundSplit, out: Part[], compact = false): Generator<number, void> {
   const parts: Part[] = [];
   yield* meshParts(mesh, cutout, parts, ground);
   for (const { cls, geo } of parts) {
-    const geos = geo.index.length / 3 > TILE_TRIS ? yield* chunkCut(geo) : [geo];
+    // A long road can straddle the entire short view on Ultra. Split only
+    // render geometry, preserving triangles and the separate physics mesh.
+    const fine = compact && (cls === 'kit' || cls === 'ground');
+    const geos = geo.index.length / 3 > (fine ? 600 : TILE_TRIS) ? yield* chunkCut(geo, fine ? 24 : CHUNK) : [geo];
     for (const g of geos) {
       out.push({ cls, geo: packed(g) });
       yield g.index.length / 3 / BESPOKE_TRIS;

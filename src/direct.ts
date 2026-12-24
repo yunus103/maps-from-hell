@@ -129,6 +129,9 @@ const FAST_BRDF = /* glsl */ `
 void RE_Direct_Physical( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
 	float dotNL = saturate( dot( geometryNormal, directLight.direction ) );
 	vec3 irradiance = dotNL * directLight.color;
+#ifdef ULTRA_CITY
+	reflectedLight.directDiffuse += irradiance * ( RECIPROCAL_PI * 0.98 ) * material.diffuseContribution;
+#else
 	vec3 halfDir = normalize( directLight.direction + geometryViewDir );
 	float dotNV = saturate( dot( geometryNormal, geometryViewDir ) );
 	float x = 1.0 - saturate( dot( geometryViewDir, halfDir ) );
@@ -139,12 +142,17 @@ void RE_Direct_Physical( const in IncidentLight directLight, const in vec3 geome
 	float V = 0.5 / max( mix( 2.0 * dotNL * dotNV, dotNL + dotNV, alpha ), EPSILON );
 	reflectedLight.directSpecular += irradiance * ( D * V * 1.03 ) * ( material.specularColorBlended * ( 1.0 - schlick ) + schlick );
 	reflectedLight.directDiffuse += irradiance * ( RECIPROCAL_PI * 0.96 * ( 1.0 - schlick ) ) * material.diffuseContribution;
+#endif
 }
 void RE_IndirectDiffuse_Physical( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
+#ifdef ULTRA_CITY
+	reflectedLight.indirectDiffuse += irradiance * ( RECIPROCAL_PI * 0.97 ) * material.diffuseContribution;
+#else
 	float u = 1.0 - saturate( dot( geometryNormal, geometryViewDir ) );
 	float smooth1 = 1.0 - material.roughness;
 	float kept = 0.952 + 0.03 * material.roughness - u * u * u * ( 0.065 + 0.97 * smooth1 * smooth1 * smooth1 );
 	reflectedLight.indirectDiffuse += irradiance * ( RECIPROCAL_PI * kept ) * material.diffuseContribution;
+#endif
 }
 #define RE_IndirectSpecular_Physical( a, b, c, d, e, f, g, h, i )
 `;

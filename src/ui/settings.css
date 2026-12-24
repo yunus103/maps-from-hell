@@ -194,6 +194,11 @@ html.is-touch .go-opt { min-height: 44px; }
 /* control size: touch only (touch.ts reads it) */
 html:not(.is-touch) .set-ctl { display: none; }
 .go-opt-name, .go-opt-desc { overflow-wrap: anywhere; }
+.go-compact .go-opts:has([value="ultra"]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.go-compact .go-opts:has([value="ultra"]) .go-opt { font-size: max(11px, 0.85em); }
+@media (max-width: 560px) {
+  .go-compact .go-opts:has([value="ultra"]) { grid-template-columns: 1fr 1fr; }
+}
 
 .setup-screen {
   position: absolute; inset: 0; z-index: 12; overflow: auto; pointer-events: auto;
@@ -217,6 +222,15 @@ html:not(.is-touch) .set-ctl { display: none; }
 }
 .panel.setup-panel { display: flex; flex-direction: column; align-items: stretch; container-type: inline-size; }
 .setup-go { justify-content: center; }
+/* Keep Start visible alongside the language switch on short landscape phones. */
+@container app (min-width: 540px) and (max-height: 500px) {
+  .panel.setup-panel:has([value="ultra"]) {
+    display: grid; grid-template-columns: 1fr auto 1fr; width: min(68em, 100%);
+  }
+  .setup-panel :is(.scr-title, .scr-sub, .go-group) { grid-column: 1 / -1; }
+  .setup-panel .setup-lang { grid-area: 6 / 3; justify-self: end; align-self: center; }
+  .setup-panel .setup-go { grid-area: 6 / 2; }
+}
 /* narrow (upright phone): each option is a row, name on the left and its line on the right */
 @container (max-width: 42em) {
   .setup-panel .go-opts { flex-direction: column; }

@@ -13,7 +13,7 @@ import { CityBatch } from './batchPool';
 // Low: test whole buildings and street clusters instead of every window and prop. A partially visible
 // cluster stays in the frustum list. ?occl=1 / 0 keeps the full and disabled paths available for A/B.
 const FORCED = new URLSearchParams(location.search).get('occl');
-const grouped = FORCED === 'groups' || (!FORCED && MOBILE && TIER === 'low');
+const grouped = FORCED === 'groups' || (!FORCED && MOBILE && (TIER === 'low' || TIER === 'ultra'));
 export const occlusion = { on: FORCED ? FORCED !== '0' : grouped || !MOBILE || TIER === 'high', grouped,
   ms: 0 /* worker */, applyMs: 0, late: 0 /* frames without a fitting answer */, frames: 0, r: 0 };
 

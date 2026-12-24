@@ -307,7 +307,8 @@ export class CityBatch {
   constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean,
               private readonly capacity?: { vertices: number; indices: number },
               private readonly slotReserve?: { vertices: number; indices: number },
-              private readonly compactShadows = false) {
+              private readonly compactShadows = false,
+              private readonly viewDepth = Infinity) {
     const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
     mesh.matrixAutoUpdate = false;
     this.bm = mesh as unknown as Internals;
@@ -419,6 +420,12 @@ export class CityBatch {
   private cullView(camera: THREE.Camera) {
     const pl = this.viewPl;
     viewPlanes(camera, pl);
+    // Only the streamed city has a shortened fog range. Keep the main
+    // camera's far plane for the horizon, sky and navigation markers.
+    if ((camera as THREE.PerspectiveCamera).far > this.viewDepth) {
+      const e = camera.matrixWorld.elements;
+      pl[19] = this.viewDepth - (pl[16] * e[12] + pl[17] * e[13] + pl[18] * e[14]);
+    }
     const ax = pl[0], ay = pl[1], az = pl[2], aw = pl[3], bx = pl[4], by = pl[5], bz = pl[6], bw = pl[7];
     const cx = pl[8], cy = pl[9], cz = pl[10], cw = pl[11], dx = pl[12], dy = pl[13], dz = pl[14], dw = pl[15];
     const ex = pl[16], ey = pl[17], ez = pl[18], ew = pl[19], fx = pl[20], fy = pl[21], fz = pl[22], fw = pl[23];

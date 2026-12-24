@@ -7,8 +7,7 @@ const URL_PARAMS = typeof location !== 'undefined' ? new URLSearchParams(locatio
 export const MOBILE =
   typeof matchMedia !== 'undefined' && (matchMedia('(pointer: coarse)').matches || URL_PARAMS.has('mobile'));
 
-// Entry-level phone GPUs (Galaxy M14: Mali-G68 MP2, M22: Mali-G52 MC2). WebGL doesn't tell the core count, so a
-// stronger phone with the same GPU family starts on Low too; the player can raise it on the first-launch screen.
+// GPU families overlap across devices. Only use this as a first-run suggestion.
 const WEAK_GPU = /Mali-(4|T|G3|G5[127]|G68)|Adreno \(TM\) ([345]\d\d|6[01]\d)|PowerVR|SwiftShader|llvmpipe|Basic Render/i;
 
 function gpuName(): string {
@@ -21,15 +20,24 @@ function gpuName(): string {
 }
 
 // The player's graphics tier: the saved choice, else a device guess (also what the first-launch screen preselects).
+let recommendation: GraphicsTier | undefined;
 export function guessTier(): GraphicsTier {
+  if (recommendation) return recommendation;
   if (typeof document === 'undefined') return 'high';
-  if (WEAK_GPU.test(gpuName())) return 'low';
-  return MOBILE ? 'medium' : 'high';
+  const weak = WEAK_GPU.test(gpuName());
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  recommendation = weak ? (MOBILE && memory && memory <= 4 ? 'ultra' : 'low') : MOBILE ? 'medium' : 'high';
+  return recommendation;
 }
-// ?tier=low|medium|high: dev override for testing, not saved.
+// Ultra Performance is a phone profile. Switching input devices can turn a
+// touch laptop into a desktop on reload. Keep its original saved preference.
+export const GRAPHICS_TIERS: readonly GraphicsTier[] = MOBILE ? ['ultra', 'low', 'medium', 'high'] : ['low', 'medium', 'high'];
 const URL_TIER = URL_PARAMS.get('tier');
-export const TIER: GraphicsTier =
-  URL_TIER === 'low' || URL_TIER === 'medium' || URL_TIER === 'high' ? URL_TIER : (settings.graphics ?? guessTier());
+const saved = !MOBILE && settings.graphics === 'ultra' ? 'low' : settings.graphics;
+export const TIER = GRAPHICS_TIERS.find(t => t === URL_TIER)
+  ?? (saved && GRAPHICS_TIERS.includes(saved) ? saved : guessTier());
+export const ULTRA = TIER === 'ultra';
+export const ULTRA_FOG = 150;
 
 // pixelRatios: the tier's resolution and the steps adaptive quality may take under it (each capped at the
 // screen's DPR). ao/msaa: the tier's start; adaptive quality may turn them off, never on past the tier.
@@ -46,6 +54,8 @@ const TABLE = {
     high: { ...DESKTOP_BASE, pixelRatios: [2, 1.5], ao: true },
   },
   mobile: {
+    ultra: { ...MOBILE_BASE, direct: true, pixelRatios: [1.25, 1.125, 1.0625], lampLights: 0, softShadows: false,
+      bloom: false, traffic: 2, peds: 3, parked: 4, birds: 0, detailRange: 0.27, lodDistance: 17, midDistance: 45, anisotropy: 4 },
     // One filtered shadow read in direct.ts. Lamp pools stay, only the real spot lights go.
     low: { ...MOBILE_BASE, direct: true, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
     medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5, 1.25], lampLights: 2 },
@@ -53,11 +63,11 @@ const TABLE = {
   },
 };
 
-export const QUALITY = TABLE[MOBILE ? 'mobile' : 'desktop'][TIER];
+export const QUALITY = TIER === 'ultra' ? TABLE.mobile.ultra : TABLE[MOBILE ? 'mobile' : 'desktop'][TIER];
 
 // Independent, unsaved phone A/B tests. Keep both effects on in the normal Low preset.
 export const CANVAS_AA = QUALITY.direct && URL_PARAMS.get('aa') !== '0';
-export const SUN_SHADOW = !QUALITY.direct || URL_PARAMS.get('sunshadow') !== '0';
+export const SUN_SHADOW = !ULTRA && (!QUALITY.direct || URL_PARAMS.get('sunshadow') !== '0');
 
 // Runtime quality steps, best first. Each step changes one thing: AO off, then MSAA off, then the tier's
 // resolution steps last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).
@@ -91,7 +101,8 @@ export function qualityLadder(dpr: number): QualityLevel[] {
 // frames locked to one interval that dropping levels doesn't change: after LOCK_DROPS such drops that interval
 // becomes the target and the probes win the levels back. Learned while driving, not measured at startup, where
 // loading still owns the main thread.
-const capTarget = (fpsCap: FpsCap) => (fpsCap === 30 ? 1 / 30 : 1 / 60); // s; uncapped still aims at 60
+// Keep Ultra crisp if it sustains 30 FPS. The user's FPS cap still controls pacing.
+const capTarget = (fpsCap: FpsCap) => (ULTRA || fpsCap === 30 ? 1 / 30 : 1 / 60);
 const WINDOW = 2; // s of driving frames per verdict
 const SLOW = 1.12; // mean frame time over target × this (< ~54 fps) drops a level
 const OK = 1.05; // at or under this a window counts as holding the target
@@ -123,6 +134,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
   let target = capTarget(fpsCap);
   let level = start;
   let sum = 0;
+  let elapsed = 0;
   let frames = 0;
   let fastest = Infinity;
   let hitches = 0;
@@ -175,6 +187,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
 
   function clearWindow() {
     sum = 0;
+    elapsed = 0;
     frames = 0;
     fastest = Infinity;
     hitches = 0;
@@ -275,9 +288,12 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
         steadyFrames++;
       }
       sum += Math.min(dt, CLIP);
+      // At 10 FPS the clipped sum needs four seconds for one verdict. On
+      // Ultra keep the hitch filter for the mean but count actual driving time.
+      elapsed += dt;
       fastest = Math.min(fastest, dt);
       frames++;
-      if (sum < WINDOW) return;
+      if ((ULTRA ? elapsed : sum) < WINDOW) return;
       verdict(sum / frames);
       clearWindow();
     },

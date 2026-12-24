@@ -1,8 +1,8 @@
 # Maps From Hell • Mobil performans sırası
 
-Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 ve M22'de Düşük ayarda ısındıktan sonra da en az 30 FPS hedefleniyor. Honor 400 ve Mi 17T'de mevcut görünüm ve akıcılık korunmalı. Kullanıcı kaliteye ve oyunun bozulmamasına öncelik veriyor. Yerel çalışmayı birleştirme ve canlı yayın ayrı kararlardır.
+Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 ve M22'de Ultra Performans ile ısındıktan sonra da en az 30 FPS hedefleniyor. Honor 400 ve Mi 17T'de mevcut görünüm ve akıcılık korunmalı. Kullanıcı yalnızca en düşük mobil profilde görsel ödünleri kabul etti. Yerel çalışmayı birleştirme ve canlı yayın ayrı kararlardır.
 
-**Hızlı erişim** · [Güncel plan](#plan) · [Açılmama sorunu](#acilis) · [7. dalga ve testler](#dalga7) · [Telefon testi](#telefon)
+**Hızlı erişim** · [Güncel plan](#plan) · [Açılmama sorunu](#acilis) · [8. dalga](#dalga8) · [Telefon testi](#telefon8) · [Devralma notları](#devir) · [7. dalga](#dalga7)
 
 ## İlk dalganın iş listesi (tarihsel)
 
@@ -24,7 +24,7 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 
 ## Güncel durum ve devam sırası • 25 Aralık 2026
 
-İlk altı dalga `dfb71b9` ile `main` üzerinden [canlıya](https://mapsfromhell.com/) çıktı. 7. dalga yalnızca `codex/mobile-30fps` dalında. **M14 canlı sürümü açtı ancak kullanıcı hâlâ oynanamayacak kadar takılma bildirdi.** M14 ve M22 için ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
+İlk altı dalga `dfb71b9` ile `main` üzerinden [canlıya](https://mapsfromhell.com/) çıktı. 7 ve 8 yalnızca `codex/mobile-30fps` dalında. **M14 canlı sürümü açtı ancak kullanıcı hâlâ oynanamayacak kadar takılma bildirdi.** M14 ve M22 için ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
 
 1. **Tamamlandı** — İlk mobil iyileştirmeler ve FPS göstergesi, `4c26267` dahil.
 2. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52` ve `cb5efc5`.
@@ -32,9 +32,9 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 4. **Tamamlandı** — Mobil indirme sırası, intro hazırlığı ve geçici şehir tamponları, `8bd2ceb`.
 5. **Ölçüm aracı hazır, M22 karşılaştırması ertelendi** — Gerçek telefonda ana iş parçacığı, fizik ve GPU maliyetlerini ayır. Aynı sahnede farklı çözünürlükleri karşılaştır.
 6. **Yayında** — İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar.
-7. **Yerel** — Mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Gölge ve kenar yumuşatma için ayrı karşılaştırma seçenekleri. Cihaz testi bekliyor.
-8. **Sırada** — Çok Düşük grafik profili ve adaptif çözünürlük. Arayüzü ve yakını net tut. Önce gölgeleri ve uzak ayrıntıları karşılaştır. Önerilen adlar Ultra Performans, Performans, Dengeli, Kalite. İsimler henüz kesinleşmedi.
-9. Doku sıkıştırması, bellek zirveleri ve **Android ile iOS'ta** açılış güvenilirliği.
+7. **Yerel, sahada yetersiz** — `9ee80ef` mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Son telefon örneklerinde 10–16,9 FPS.
+8. **Yerel, telefon testi bekliyor** — Ultra Performans, daha az şehir geometrisi, güneş gölgesiz çizim, uyarlamalı çözünürlük ve mobil grafik adları.
+9. **Sırada** — Doku sıkıştırması, bellek zirveleri ve **Android ile iOS'ta** açılış güvenilirliği.
 10. Trafik, yayalar, fizik ve işlemci maliyeti.
 11. Akşam geçişi, cihazın ısınması ve uzun oturum doğrulaması.
 
@@ -55,6 +55,87 @@ Etkilenen bir telefonda önce normal bağlantıyı aç. Aynı tarayıcıyı, ekr
 | İntro veya menüden sonra sayfa yeniden başlıyor ya da tarayıcı hata sayfası açıyor | Aynı ağda ikinci cihazla karşılaştır. Sorunlu telefonda tarayıcıyı sabit tutarak güç tasarrufu kapalı ve açık dene. WebGL kurtarma ekranı, tam sayfa yenileme ve tarayıcının sekmeyi kapatmasını ayır. |
 
 Ülke, operatör, alan adı, Cloudflare, güç tasarrufu ve bellek olası etkenler. Farklı ülkelerdeki iki farklı cihaz tek başına ülke farkını göstermez. İlk belgeye erişim hatasını araştırmak için 9. dalgayı beklemek gerekmiyor.
+
+<a id="dalga8"></a>
+
+### Sekizinci dalga • Ultra Performans
+
+#### 7. dalgadan gelen telefon ölçümleri
+
+Kullanıcının dört ekran görüntüsü 1066×480 ve `MD`. Her satır yaklaşık üç saniye. Son seride cihaz modeli ve her fotoğrafın hangi gölge/AA birleşimine ait olduğu teyit edilmedi. `MD` çoklu çizim yolunu gösterir. GPU zamanlayıcısı sonuç vermedi.
+
+| Sahne | FPS | p95 ms | >100 ms kare | Ana ms | Fiz ms | Çiz ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Yalan, bariyer | 10,0 | 221,3 | 13 | 19,7 | 3,2 | 10,7 |
+| Dört ipucu, ilk kart | 16,9 | 133,2 | 5 | 12,8 | 1,5 | 7,4 |
+| Dört ipucu, dört kart | 11,3 | 344,2 | 6 | 20,7 | 2,4 | 10,6 |
+| Eğitim, ilk alış | 12,5 | 199,9 | 11 | 16,3 | 3,4 | 8,9 |
+
+Ana süresine Fiz ve Çiz dahil. Örneğin 10 FPS'de kare aralığı ortalama 100 ms, ölçülen döngü ise 19,7 ms. Farkı GPU süresi sayma. Tarayıcı, sürücü, ekran birleştirme ve döngü dışı beklemeler ayrıştırılmadı. Önceki M22 denemesinde 684×307 bulanıktı ve 15,1 FPS verdi. Kenar yumuşatma kapalı görünümü kullanıcı reddetti.
+
+#### Uygulanan değişiklikler
+
+- Grafik menüsü ve ilk kurulumda mobil sıra **Ultra Performans** (`ultra`), **Performans** (`low`), **Dengeli** (`medium`), **Kalite** (`high`). Son üçünün çizim profili ve masaüstü seçenekleri korundu. Kayıtlı tercihler otomatik değiştirilmez. İlk kez açanlarda zayıf GPU ailesi ve tarayıcının bildirdiği en fazla 4 GB bellek birlikte görülürse Ultra önerilir. Bu sinyaller her cihazda yok. Elle seçim mümkün. `src/quality.ts`, `src/settings.ts`, `src/ui/graphicsOptions.ts`, `src/ui/settings.css`.
+- Ultra doğrudan tuvale çizer. Güneş gölge haritası kapalı, tarayıcı destekliyorsa tuval kenar yumuşatması açık. Gömülü koyuluklar ve temas gölgeleri kalabilir. Mat şehir yüzeyleri daha basit ışık hesabı kullanır. Cam, vitrin ve araç aynı parlaklık hesaplarını kullanmaya devam eder. Doku filtreleme üst sınırı 8× → 4×. `src/direct.ts`, `src/lighting.ts`, `src/world/paintKit.ts`.
+- Bina ayrıntı eşikleri 45/100 m → 17/45 m, sokak ayrıntısı çarpanı 0,55 → 0,27. Sis 32–150 m. Şehir çiziminde 162 m arkasındaki parçalar elenir. Genel kamera, ufuk ve görev işaretleri için uzak düzlem değişmedi. Yakın çevre dışındaki nesneler daha belirgin değişebilir. 600 üçgeni aşan yol ve kit parçaları 24 m hücrelere bölünüyor. Worker ve ana iş parçacığı aynı kuralı kullanıyor. Fizik ve çarpışma verisi ayrı kaldı. Yükleme önceliği için eşzamanlı karo sayısı 10 → 6, tutma payı 96 → 64 m. `src/world/cityMap.ts`, `src/world/tiles/{batchPool,occlusion,tileGeometry,tile.worker}.ts`.
+- Trafik, yaya, park etmiş araç ve kuş bütçeleri sırasıyla 5/8/10/5 → 2/3/4/0. Oyun evresine göre zaten daha az olabilir. Örneğin eğitimde hareketli trafik kapalı.
+- 3B çözünürlük çarpanı 1,25 → 1,125 → 1,0625, ekran DPR'ı üst sınır. 856×384 görünümde 1070×480 → 963×432 → 909×408. En altta yaklaşık %28 daha az piksel çizilir. Arayüzün ölçeği sabit. Uyarlama 30 FPS'yi korumaya çalışır, oyuncunun FPS sınırı ayrı. Geçici takılmalar süzülür. Ultra'da pencere zamanı, 50 ms'ye kırpılmış ortalamadan ayrı sayılır. Kalıcı düşüşte basamak iner, toparlanmada hemen ileri geri geçmez.
+
+#### Yerel karşılaştırma ve sınırlar
+
+Masaüstü Chrome, dokunmatik 856×384, DPR 1,875. Aynı pakette, peş peşe, 1070×480 sabit ve her iki profilde 4 örnekli tuval kenar yumuşatması. Türkçe `trust` sahnesinin görünmesinden `tells` kartları başladıktan 2,7 saniye sonrasına kadar. Sonra Escape ile eğitime geçildi. Aşağıdakiler birer koşu, süreler telefon tahmini değildir.
+
+| Ölçüm | Performans | Ultra Performans |
+| --- | ---: | ---: |
+| Hareketli intro, ölçülen kare | 1.001 | 1.003 |
+| Kare başına ortalama üçgen | 303.013 | 150.505 |
+| Üçgen sayısı p95 | 434.007 | 176.383 |
+| Ortalama çizim çağrısı | 39,43 | 35,39 |
+| Ortalama çizim gönderimi | 1,76 ms | 1,56 ms |
+| Ortalama GPU | 2,89 ms | 2,43 ms |
+| GPU p95 | 4,99 ms | 5,15 ms |
+| Eğitim başlangıcı, ortalama üçgen | 284.562 | 169.645 |
+
+İntroda ortalama geometri yaklaşık %50, ortalama GPU süresi %16 azaldı. **GPU p95 iyileşmedi.** Daha küçük hücreler eklenmeden önce Ultra introda ortalama 169.622 üçgen vardı. Daha çok parça CPU ve bellek maliyeti doğurabilir. Özellikle çoklu çizim desteği olmayan `GL` cihazları ayrıca ölç. Alt basamakta 909×408 ve 4 örnek doğrulandı. Arayüz okunaklı kaldı, uzak binalar daha sisli, çizgiler daha yumuşak.
+
+Tam intro testinde 10 yerleştirme, ilkinden sonra sıfır acil yükleme, WebGL hatası yok, atlama sonrası eğitime geçiş başarılı. 100 ms üzerindeki 322 ve 103 ms aralıklar ilk görünür kareden önce, 127 ms aralık daha sonra görüldü. Takılmalar bitmiş sayılmaz. Yerel ağda 856×384 kurulum ekranında dört seçenek ve Başla aynı anda göründü. Performans bağlantısından Ultra seçilip yeniden yüklenince adres üzerindeki geçici tercih kalktı, kayıt ve ekrandaki `ULTRA` doğrulandı.
+
+Tekrar için önce `npm run build`. Tarayıcı betikleri Chrome ve Node tarafından bulunabilen Playwright gerektirir. Ölçüm betiklerini sırayla çalıştır. Son iki çizim betiğine isteğe bağlı PNG yolu verilebilir.
+
+```sh
+node tools/check_quality.mjs
+node tools/map/check_city_batches.mjs
+node tools/check_recovery.mjs
+node tools/check_intro_stream.mjs --ultra
+node tools/check_mobile_draw.mjs "tier=ultra&pr=1.0625"
+node tools/check_mobile_draw.mjs "tier=ultra&intro=trust"
+node tools/check_mobile_draw.mjs "tier=low&intro=trust"
+```
+
+Kalite testi sentetik 30/15/60 FPS dizileriyle basamak düşüşü, bekleme ve geri çıkışı denetler. Şehir testi dönen ve yer değiştiren kamerada sis sınırını, sınırı geçen geometriyi ve sonradan eklenen parçaları iki çizim yolunda kontrol eder. Bağlantı ve grafik kurtarma testi eski mobil Düşük profilinde yeniden çalıştırıldı.
+
+<a id="telefon8"></a>
+
+#### 8. dalgayı telefonda deneme
+
+Proje klasöründe `npm run build` ve `npm run preview -- --host <yerel-IPv4> --port 4173 --strictPort`. Güvenilir aynı Wi-Fi ağında verilen adrese sorguyu ekle. İlk kurulum çıkarsa Ultra Performans seçili kalsın, klip kapalı, FPS sınırı 60. Eski `aa=0`, `pr` ve `q` parametreleri normal denemeye taşınmasın. İlk kabul ekranı seçimi kaydeder. Daha önce kayıt varsa bağlantı tek başına onu değiştirmez.
+
+| Deneme | Adres sonu |
+| --- | --- |
+| Önce aynı intro, bariyer ve kartlar | `/?tier=ultra&fps=detail&ftue&intro=trust` |
+| Doğrudan eğitim sürüşü | `/?tier=ultra&fps=detail&ftue` |
+| İsteğe bağlı eşit çözünürlük | `/?tier=ultra&fps=detail&ftue&intro=trust&pr=1.25` ve aynı sorguda `tier=low` |
+
+Sayaçta `ULTRA` görünmeli. Aynı cihazda önce kartların olduğu anı, sonra ilk alış noktasını ve mümkünse birkaç dakika sonraki sürüşü kaydet. Model, tarayıcı, güç tasarrufu, çözünürlük, FPS, p95, >100 ms ve ikinci satır yararlı. 30 FPS için kare bütçesi 33,3 ms. Ortalama 30 olsa da tekrarlayan 100 ms üzeri kareler ve kontrol gecikmesi varsa sorun açık. Telefon aşırı ısınıyorsa dur. Yerel HTTP denemesi canlı alan adının erişilebilirliğini sınamaz.
+
+<a id="devir"></a>
+
+#### Sonraki geliştiriciye
+
+1. 8. dalga sonucunu aynı telefon ve rotada al. Hâlâ 10–20 FPS ise çözünürlüğü daha da düşürmeden önce Android'de USB üzerinden Chrome performans kaydı al. Animasyon karesi, ana iş parçacığı, tarayıcı çizimi ve GPU beklemesini ayır. GPU sütunu boşsa süre uydurma. `fps=detail` ve `perf` sayaçlarını aynı anda kullanma. `src/debug.ts`, `src/frameDetails.ts`, `src/main.ts`.
+2. 9. dalgada [açılış ayrımını](#acilis) uygula. Ağ yanıtı gelmişse açılış, intro, garaj ve eğitime geçişte eşzamanlı açılan atlasların ve GPU tamponlarının bellek zirvesini ölç. `src/bootAssets.ts`, `src/world/groundLook.ts`, `src/world/paintKit.ts` başlangıç noktaları. Önce en büyük dokulardan birinde cihaz destekli sıkıştırma dene. WebP yedeğini tut, görüntü ve açılış süresini karşılaştır. Bağlantı sorunu, sekme kapanması ve grafik bağlamı kaybını ayrı kaydet.
+3. 10. dalga için gerçek vardiyada aynı rotada trafik açık ve kapalı karşılaştır. Fizik adımlarını, çarpışma hazırlığını ve en kötü kareleri izle. Eski kayıtlarda yalnızca fizik maliyeti tüm farkı açıklamıyor.
+4. 11. dalgada gündüz ve akşamı aynı rota üzerinde karşılaştır. Oynanabilir cihazlarda 15 dakika sonunda tekrar ölç. M14/M22 yanında Honor 400 ve Mi 17T ile üst profil görünümünü doğrula. Ölçüm olmadan yeni kalite kaybı ekleme. Bu dalgada yayın yapılmadı.
 
 <a id="dalga7"></a>
 
@@ -88,7 +169,7 @@ Tekrar için `npm run build`, `node tools/map/check_city_batches.mjs`, `node too
 
 <a id="telefon"></a>
 
-#### Telefon karşılaştırması
+#### 7. dalga telefon karşılaştırması (tarihsel)
 
 Yerel telefon testi için aynı güvenilir Wi-Fi ağında, proje klasöründen `npm run preview -- --host <bilgisayarın-yerel-IP-adresi>` çalıştır. Yerel sunucunun gösterdiği adresin sonuna aşağıdaki sorguları ekle. Canlıdaki `dfb71b9` bu iki yeni anahtarı okumaz. Sorgular ayarlara kaydedilmez. Test sırasında aynı sahneyi, yatay yönü ve çözünürlüğü koru.
 

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { textureSoon } from '../bootAssets';
 import { lightHooks } from '../lighting';
-import { QUALITY } from '../quality';
+import { QUALITY, ULTRA } from '../quality';
 
 // The painted kit (public/map/kit3.glb, tools/map/kit3): the city's houses in the style bible's look. Three atlas
 // materials plus the shops' own atlas; cityMap.ts batches them like the other kit classes.
@@ -23,16 +23,19 @@ const VIVID = '\nreflectedLight.indirectDiffuse = max(mix(vec3(dot(reflectedLigh
 // Puts the painted light on a material: sun and shade are GLSL vec3 factors. Everything that stands next to the painted
 // houses gets it, or it would look lit by another sun.
 export function paintedLight(m: THREE.Material, sun: string, shade: string, vivid = false) {
+  // Match matte surfaces only. Glass, shop windows and vehicles keep highlights.
+  const matte = ULTRA && m instanceof THREE.MeshStandardMaterial && m.roughness >= 0.8 && m.side === THREE.FrontSide;
   const prev = m.onBeforeCompile.bind(m);
   m.onBeforeCompile = (sh, renderer) => {
     prev(sh, renderer);
+    if (matte) sh.fragmentShader = '#define ULTRA_CITY\n' + sh.fragmentShader;
     // lighting.ts skips lights behind the surface, unless the material wraps its light round (cityMap.ts leaves).
     if (!sh.fragmentShader.includes('directDiffuse += saturate(')) sh.fragmentShader = `#define ONE_SIDED_LIGHT\n${sh.fragmentShader}`;
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>',
       `#include <lights_fragment_end>\nreflectedLight.directDiffuse *= ${sun};\nreflectedLight.indirectDiffuse *= ${shade};${vivid ? VIVID : ''}`);
   };
   const key = m.customProgramCacheKey.bind(m);
-  m.customProgramCacheKey = () => `${key()}|painted`;
+  m.customProgramCacheKey = () => `${key()}|painted${matte ? '-matte' : ''}`;
 }
 
 export function paintMaterials(base: string): Record<PaintCls, THREE.MeshStandardMaterial> {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { tailGlow } from './coat';
 import { ADDS_LIGHT, directScene } from './direct';
 import { worldMaterial } from './palette';
-import { MOBILE, QUALITY, SUN_SHADOW } from './quality';
+import { MOBILE, QUALITY, SUN_SHADOW, ULTRA, ULTRA_FOG } from './quality';
 import { setLampPools } from './world/lampPools';
 import { createShadowCache } from './shadowCache';
 
@@ -466,8 +466,8 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     const fog = scene.fog as THREE.Fog;
     // Aerial perspective: distance fades towards a cooler blend of horizon and sky than the warm horizon itself.
     fog.color.set(p.skyHorizon).lerp(cloudTint.set(p.skyTop), FOG_BLUE + .16 * u.daylight.value);
-    fog.near = p.fogNear;
-    fog.far = p.fogFar;
+    fog.near = ULTRA ? 32 : p.fogNear;
+    fog.far = ULTRA ? ULTRA_FOG : p.fogFar;
 
     worldMaterial.emissiveIntensity = p.glow;
     setLampPools(Math.min(p.glow / 3, 1));

@@ -1,5 +1,5 @@
 // Touch-profile regression test. Run after npm run build with Playwright on NODE_PATH.
-// Keep the car at the tutorial start, so triangle and GPU samples see the same camera.
+// Optionally measure intro=trust through tells, then hold the tutorial start camera.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
@@ -21,10 +21,28 @@ try {
   p.setDefaultTimeout(60000);
   const options = new URLSearchParams(process.argv[2] ?? '');
   const tier = options.get('tier') ?? 'low';
-  await p.goto(root + '?mobile&dev&perf&ftue&pr=1.25&tier=' + tier + '&' + options, { waitUntil: 'domcontentloaded' });
+  const moving = options.get('intro') === 'trust';
+  if (!options.has('pr')) options.set('pr', '1.25');
+  await p.goto(root + '?mobile&dev&perf&ftue&tier=' + tier + '&' + options, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'));
   await p.keyboard.press('F3');
   await p.locator('.gate').click({ force: true });
+  if (moving) {
+    await p.waitForFunction(() => document.querySelector('.intro') && !document.querySelector('.intro-cover.on'));
+    await p.evaluate(() => window.__perf.start());
+    await p.locator('.intro-tells').waitFor();
+    await p.waitForTimeout(2700);
+    const result = await p.evaluate(() => {
+      const { gpuMs, renderSubmitMs, tris, calls, canvas } = window.__perf.stop();
+      const gl = window.__mfh.renderer.getContext();
+      return { canvas, gpuMs, renderSubmitMs, tris, calls, samples: gl.getParameter(gl.SAMPLES), glError: gl.getError() };
+    });
+    console.log(tier, result);
+    assert.equal(result.glError, 0);
+    assert(result.tris.p50 > 0);
+    if (process.argv[3]) await p.screenshot({ path: process.argv[3] });
+    await p.keyboard.press('Escape');
+  }
   await p.waitForFunction(() => window.__mfh.game.shift.state.phase === 'ftue');
   await p.waitForTimeout(3200);
   const info = await p.evaluate(async () => {
@@ -83,16 +101,20 @@ try {
   });
   console.log(info);
   assert.equal(info.glError, 0);
-  assert.match(info.canvas, /^1070x480 /);
+  const ratio = Number(options.get('pr'));
+  assert.equal(info.canvas.split(' ')[0], Math.floor(856 * ratio) + 'x' + Math.floor(384 * ratio));
   assert(info.tris.p50 > 0 && info.stats.length > 0);
-  if (tier === 'low' && options.get('aa') === '0') assert.equal(info.samples, 0);
-  const cache = options.get('shadowcache') !== '0' && !(tier === 'low' && options.get('sunshadow') === '0');
+  if (tier === 'low' || tier === 'ultra') {
+    if (options.get('aa') === '0') assert.equal(info.samples, 0);
+    else assert(info.samples > 0, 'expected canvas MSAA on the Chrome test host');
+  }
+  const cache = tier !== 'ultra' && options.get('shadowcache') !== '0' && !(tier === 'low' && options.get('sunshadow') === '0');
   assert.equal(info.cuts.length, cache ? 2 : 0);
   for (const cut of info.cuts) {
     assert(cut.passes > 0 && cut.triangles > 0);
     assert(cut.idBytes <= cut.fullBytes);
   }
-  if (process.argv[3]) await p.screenshot({ path: process.argv[3] });
+  if (process.argv[3] && !moving) await p.screenshot({ path: process.argv[3] });
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

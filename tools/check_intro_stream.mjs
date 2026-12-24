@@ -17,7 +17,8 @@ try {
     localStorage.setItem('mfh.lang', 'tr');
     localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true }));
   });
-  await p.goto(root + '?mobile&dev&tier=low&pr=1.25&fps=detail', { waitUntil: 'domcontentloaded' });
+  const tier = process.argv.includes('--ultra') ? 'ultra' : 'low';
+  await p.goto(root + '?mobile&dev&tier=' + tier + '&pr=1.25&fps=detail', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
   await p.keyboard.press('F3');
   if (process.argv.includes('--cpu4')) {

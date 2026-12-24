@@ -21,7 +21,7 @@ export const settings = {
   controlSize: 'medium' as ControlSize, // touch pedals and steering pad
 };
 
-export type GraphicsTier = 'low' | 'medium' | 'high';
+export type GraphicsTier = 'ultra' | 'low' | 'medium' | 'high';
 export type FpsCap = 0 | 30 | 60;
 export type ControlSize = 'small' | 'medium' | 'large';
 

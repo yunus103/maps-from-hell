@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Car } from './car';
 import type { createPost } from './post';
 import type { WorldGraph } from './world/roadGraph';
-import { QUALITY } from './quality';
+import { QUALITY, ULTRA } from './quality';
 import { cityStream } from './world/cityMap';
 import { anchorById, anchorsByType, anchorsNear } from './world/tiles/anchors';
 import type { CutscenePlayer } from './ui/cutscene';
@@ -50,7 +50,7 @@ export function createFrameMeter(renderer: THREE.WebGLRenderer, detailed = false
     if (elapsed < 3000 && n < samples.length) return;
     const p95 = samples.subarray(0, n).sort()[Math.ceil(n * .95) - 1];
     const { width, height } = renderer.domElement;
-    const path = renderer.extensions.has('WEBGL_multi_draw') ? 'MD' : 'GL';
+    const path = (renderer.extensions.has('WEBGL_multi_draw') ? 'MD' : 'GL') + (ULTRA ? ' ULTRA' : '');
     el.textContent = `${(1000 * n / elapsed).toFixed(1)} FPS  p95 ${p95.toFixed(1)}ms  >100ms ${hitches}  ${width}×${height} ${path}` + (details?.report() ?? '');
     el.hidden = false;
     n = elapsed = hitches = 0;

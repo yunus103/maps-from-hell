@@ -52,13 +52,13 @@ async function boot() {
   await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
   await p.locator('.gate').click({ force: true });
   await p.keyboard.press('F3');
-  await p.locator('.setup-panel .go-group').first().locator('.go-opt').nth(1).click();
+  await p.locator('.setup-panel .go-opt[value="medium"]').click();
   await p.context().setOffline(true);
   await p.locator('.setup-go').click();
   assert.match(await p.locator('.setup-panel .scr-sub').innerText(), /ulaşılamadı/);
   assert.equal(navigations, 2);
   await p.context().setOffline(false);
-  await p.locator('.setup-panel .go-group').first().locator('.go-opt').first().click();
+  await p.locator('.setup-panel .go-opt[value="low"]').click();
   await p.locator('.setup-go').click();
   await p.locator('.setup-go').waitFor({ state: 'detached' });
   assert.equal(navigations, 2);

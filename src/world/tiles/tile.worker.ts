@@ -4,7 +4,7 @@ import { attr, colMesh, colShapes, cutoutOf, punch, rawMesh, tileParts, type Att
 // A tile's two files, from the bytes to what the batches and rapier take (tileGeometry.ts), off the main thread. First
 // message: what every tile needs; then a job per tile, answered in order. A file it can't read is an error: the page
 // has three's loader for those.
-export type Setup = { palette: Palette; map: StreetMap; holes: Hole[]; draco: { js: string; wasm: ArrayBuffer } };
+export type Setup = { palette: Palette; map: StreetMap; holes: Hole[]; compact: boolean; draco: { js: string; wasm: ArrayBuffer } };
 export type Ask = { id: number; glb: ArrayBuffer | null; col: ArrayBuffer | null };
 export type Answer = { id: number; built?: TileBuild; error?: string };
 
@@ -12,15 +12,15 @@ export type Answer = { id: number; built?: TileBuild; error?: string };
 type Draco = any; // the emscripten module of public/draco
 
 const port = self as unknown as { onmessage: ((e: MessageEvent<Setup | Ask>) => void) | null; postMessage(m: Answer, t?: Transferable[]): void };
-let ready: Promise<{ draco: Draco; cutout: Cutout; ground: GroundSplit; holes: Hole[] }>;
+let ready: Promise<{ draco: Draco; cutout: Cutout; ground: GroundSplit; holes: Hole[]; compact: boolean }>;
 
-async function setUp({ palette, map, holes, draco: { js, wasm } }: Setup) {
+async function setUp({ palette, map, holes, compact, draco: { js, wasm } }: Setup) {
   // The wrapper is a classic script: a module worker can't import it.
   const factory = new Function(`${js}\nreturn DracoDecoderModule;`)();
   const draco = await new Promise<Draco>((done) => {
     factory({ wasmBinary: wasm, onModuleLoaded: (m: Draco) => done({ m }) }); // wrapped: the module has a then()
   });
-  return { draco: draco.m, cutout: cutoutOf(palette), ground: createGroundSplit(map), holes };
+  return { draco: draco.m, cutout: cutoutOf(palette), ground: createGroundSplit(map), holes, compact };
 }
 
 type Gltf = {
@@ -87,14 +87,14 @@ function decode(draco: Draco, data: Int8Array, ids: Record<string, number>): Geo
 }
 
 async function answer({ id, glb, col }: Ask) {
-  const { draco, cutout, ground, holes } = await ready;
+  const { draco, cutout, ground, holes, compact } = await ready;
   const built: TileBuild = { parts: [], shapes: [] };
   if (glb) {
     for (const { name, material, geo } of read(draco, glb)) {
       if (Object.keys(geo.attrs).length < 4) throw new Error(`${name}: an attribute is missing`);
       const mesh = rawMesh(name, material, geo);
       punch(mesh, holes);
-      for (const _ of tileParts(mesh, cutout, ground, built.parts));
+      for (const _ of tileParts(mesh, cutout, ground, built.parts, compact));
     }
   }
   if (col) for (const { name, geo } of read(draco, col)) for (const _ of colShapes(colMesh(name, geo.attrs.position.array as Float32Array, geo.index), built.shapes));

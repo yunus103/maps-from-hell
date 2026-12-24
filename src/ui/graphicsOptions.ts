@@ -1,6 +1,6 @@
 import type { L10n } from '../game/types';
 import { tx } from '../game/lang';
-import { MOBILE, TIER, guessTier } from '../quality';
+import { GRAPHICS_TIERS, MOBILE, TIER, guessTier } from '../quality';
 import { settings, type FpsCap, type GraphicsTier } from '../settings';
 import { el } from './hud';
 
@@ -9,11 +9,13 @@ export const GO = {
   title: { en: 'Set up your game', tr: 'Oyunu ayarla' },
   sub: { en: 'You can change all of this later in Settings.', tr: 'Bunların hepsini sonra Ayarlar\'dan değiştirebilirsin.' },
   graphics: { en: 'Graphics', tr: 'Grafik' },
-  low: { en: 'Low', tr: 'Düşük' },
-  medium: { en: 'Medium', tr: 'Orta' },
-  high: { en: 'High', tr: 'Yüksek' },
+  ultra: { en: 'Ultra Performance', tr: 'Ultra Performans' },
+  low: MOBILE ? { en: 'Performance', tr: 'Performans' } : { en: 'Low', tr: 'Düşük' },
+  medium: MOBILE ? { en: 'Balanced', tr: 'Dengeli' } : { en: 'Medium', tr: 'Orta' },
+  high: MOBILE ? { en: 'Quality', tr: 'Kalite' } : { en: 'High', tr: 'Yüksek' },
   recommended: { en: 'recommended', tr: 'önerilen' },
-  low_d: { en: 'Simpler lighting, fewer cars and people. For old laptops and weak phones.', tr: 'Sade ışık, az araba ve yaya. Eski laptop ve zayıf telefonlar için.' },
+  ultra_d: { en: 'No sun shadows, less distant detail and traffic.', tr: 'Güneş gölgeleri kapalı, uzak binalar daha sade, trafik seyrek.' },
+  low_d: MOBILE ? { en: 'Sun shadows and lighter traffic.', tr: 'Güneş gölgeleri açık, trafik daha sakin.' } : { en: 'Simpler lighting, fewer cars and people. For old laptops and weak phones.', tr: 'Sade ışık, az araba ve yaya. Eski laptop ve zayıf telefonlar için.' },
   medium_d: { en: 'Balanced look and speed. Fine for most phones and laptops.', tr: 'Dengeli görüntü ve hız. Çoğu telefon ve laptop için uygun.' },
   high_d: { en: 'Shadows, soft occlusion and a busy city. Needs a decent graphics card.', tr: 'Gölgeler, yumuşak karartma ve kalabalık şehir. İyi bir ekran kartı ister.' },
   clip: { en: 'Clip recording', tr: 'Klip kaydı' },
@@ -47,7 +49,15 @@ export function checkTierChange(draft: Draft, button: HTMLButtonElement, note: H
     button.disabled = false;
     note.textContent = previous;
     if (document.hidden || requested !== draft.graphics || document.getElementById('graphics-recovery')) return;
-    if (ok) apply();
+    if (ok) {
+      // An explicit choice should also work from a phone comparison link.
+      const url = new URL(location.href);
+      if (url.searchParams.has('tier')) {
+        url.searchParams.delete('tier');
+        history.replaceState(history.state, '', url);
+      }
+      apply();
+    }
     else note.textContent = tx({
       tr: 'Oyun sunucusuna ulaşılamadı. Bağlantını kontrol edip tekrar dene.',
       en: 'Could not reach the game. Check your connection and try again.',
@@ -57,7 +67,7 @@ export function checkTierChange(draft: Draft, button: HTMLButtonElement, note: H
 
 export const defaultClip = () => !MOBILE;
 export const currentDraft = (): Draft => ({
-  graphics: settings.graphics ?? guessTier(),
+  graphics: TIER,
   clip: settings.clip ?? defaultClip(),
   fpsCap: settings.fpsCap,
 });
@@ -73,7 +83,7 @@ export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, compact:
   const groups: Group[] = [
     {
       label: GO.graphics,
-      opts: (['low', 'medium', 'high'] as const).map((t) => ({ value: t, label: GO[t], desc: GO[`${t}_d`], tag: t === rec ? GO.recommended : undefined })),
+      opts: GRAPHICS_TIERS.map((t) => ({ value: t, label: GO[t], desc: GO[`${t}_d`], tag: t === rec ? GO.recommended : undefined })),
       get: () => draft.graphics,
       set: (v) => (draft.graphics = v as GraphicsTier),
     },
@@ -106,6 +116,7 @@ export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, compact:
     const btns = g.opts.map((o) => {
       const b = el('button', 'go-opt', row);
       b.type = 'button';
+      b.value = o.value;
       b.setAttribute('role', 'radio');
       const head = el('span', 'go-opt-name', b, tx(o.label));
       if (o.tag && !compact) el('span', 'go-tag', head, tx(o.tag));

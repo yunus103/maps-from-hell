@@ -10,7 +10,7 @@ import { MAP_DIR } from './mapSelect';
 import { THIN_GROUPS } from '../block';
 import { MeshBuilder } from '../meshBuilder';
 import { swatchUV, worldMaterial } from '../palette';
-import { MOBILE, QUALITY } from '../quality';
+import { MOBILE, QUALITY, ULTRA, ULTRA_FOG } from '../quality';
 import { lightHooks } from '../lighting';
 import { staticCastersChanged } from '../shadowCache';
 import { FTUE_SEED, createRoadGraph, roadSpot, type WorldGraph } from './roadGraph';
@@ -495,7 +495,8 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   if (mats.plaster) groups.push(['plaster', true]);
   const batches = groups.map(([cls, cast]) => {
     const slots = MOBILE && streamed && MAP_DIR === 'map/besiktas/' ? MOBILE_SLOTS[cls] : undefined;
-    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed, cast ? kit.capacity[cls] : undefined, slots, QUALITY.direct);
+    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed,
+      cast ? kit.capacity[cls] : undefined, slots, QUALITY.direct, ULTRA ? ULTRA_FOG + 12 : Infinity);
     const m = b.mesh;
     m.name = `city-${cls}${cast || cls === 'leaf' ? '' : '-nocast'}`;
     m.castShadow = cast;
@@ -688,7 +689,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       }
       if (i === meshes.length) return;
       parts = [];
-      yield* tileParts(meshes[i], kit.tools().cutout, kit.tools().ground, parts);
+      yield* tileParts(meshes[i], kit.tools().cutout, kit.tools().ground, parts, ULTRA);
     }
   }
 
@@ -1071,14 +1072,14 @@ function buildRamp(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph) {
 // RING_AHEAD s ahead along the velocity; they unload RING_KEEP further out. ?ring=small shrinks it to RING_SMALL so
 // load / unload shows on a city that otherwise fits in one ring. The far layer's stand-ins cover everything else.
 const RING_LEAD = 40;
-const RING_KEEP = 96;
+const RING_KEEP = ULTRA ? 64 : 96;
 const RING_AHEAD = 3;
 const RING_SMALL = 80;
 const FAR_BUDGET = { ms: 1, inserts: 600 }; // per frame for far-layer cells
 const DETAIL_SPARE = 25; // m: what a car covers while the frames catch up with the detail
 const PRIME_PAST_FOG = 15; // m of the ring built before the first frame, past the fog
 const FIRST_REACH = 1; // m: the tile the car stands on, all that is built before the title
-const AHEAD = MOBILE ? 10 : 12; // tiles, each can start a mesh and a collision download
+const AHEAD = ULTRA ? 6 : MOBILE ? 10 : 12; // tiles, each can start a mesh and a collision download
 const PRIME_FETCHES = MOBILE ? AHEAD : Infinity;
 const PRIME_SHARE = 0.8; // of the wait for a drive: the tiles, the rest are the later() jobs
 const PRIME_FROM = 0.3, PRIME_TO = 0.58; // of the boot screen's bar
@@ -1340,7 +1341,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     const { nodes: crossings, edges } = map;
     const streets = { nodes: crossings.map(({ x, z, radius }) => ({ x, z, radius })), edges: edges.map(({ a, b, pts, width }) => ({ a, b, pts, width })) };
     const holes = remake?.holes ?? [];
-    const inWorker = createTileWorkers({ palette, map: streets, holes });
+    const inWorker = createTileWorkers({ palette, map: streets, holes, compact: ULTRA });
     // glb, col: urls.
     async function loadTile(glb: string | null, col: string | null) {
       const built = await inWorker(glb, col);
