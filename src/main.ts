@@ -16,7 +16,7 @@ import { openAudioDevice, playMusic, playSting, setAudioPaused, setSceneDuck, st
 import { createAmbience } from './ambience';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
-import { QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
+import { MOBILE, QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
 import { onSettingsChange, settings } from './settings';
 import type { CarSample, CityEvent, GamePhase, Place, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
@@ -719,6 +719,7 @@ async function playIntro(trial: boolean) {
   cover.cover(true, () => cityStream.leave());
   let back: CarSample | null = null;
   const done = (played = false) => {
+    cityStream.prepareCut(null);
     resumeStreetVoices?.();
     intro = null;
     markIntroSeen();
@@ -763,6 +764,7 @@ async function playIntro(trial: boolean) {
     void playMusic('title');
     intro = createIntro({
       ...game!, root: document.getElementById('ui')!, camera, car, graph: graph!, chase, place: placeCar,
+      prepareCut: MOBILE && cityStream.stats() ? cityStream.prepareCut : undefined,
       timeOfDay(clock01) {
         clockLit = true;
         lighting.setTimeOfDay(clock01);

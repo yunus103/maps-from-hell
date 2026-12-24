@@ -65,6 +65,7 @@ export interface IntroDeps {
   city: City;
   damage: Damage;
   place(x: number, z: number, heading: number): void; // the car stands there, the world around it solid
+  prepareCut?(point: { x: number; z: number } | null): void;
   timeOfDay(clock01: number): void;
   setPackage(on: boolean): void;
   setPassenger(on: boolean): void;
@@ -208,10 +209,41 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     return Math.atan2(fwd.x, fwd.z);
   };
 
-  // A hard cut to a car already driving `route`; it reaches metre `at` of the route `inSec` seconds from now.
-  function drive(route: keyof typeof ROUTES, speed: number, atM: (nodeAt: number[]) => number, inSec: number) {
+  // The same path and speed plan drives the shot and predicts its first position.
+  // A translated line can change the starting point. Recompute the driver at
+  // the cut if the actual voice timing differs from the Turkish reference.
+  type Route = keyof typeof ROUTES;
+  const shots: Record<Route, [speed: number, at: (nodes: number[]) => number, sec: number, next: Route | null]> = {
+    hello: [10, n => n[1], 6.5, 'board'],
+    board: [11, n => n[1], 2.4, 'fired'],
+    fired: [11, n => n[1], 3.4, 'wreck'],
+    wreck: [14, n => n[1] + graph.edges[49].length / 2 - BUMPER, 1.1, 'trust'],
+    trust: [11, n => n[3], 4.3, 'lie'],
+    lie: [12, n => n[2] + graph.edges[80].length / 2 - BUMPER, 2.9, 'dodge'],
+    dodge: [12, n => n[2], 1.6, 'tells'],
+    tells: [9.5, n => n[1], 9, 'mood'],
+    mood: [11, n => n[1], 1.5, 'spite'],
+    spite: [10, n => n[2] + graph.edges[72].length / 2 - BUMPER, 2.3, null],
+  };
+  let upcoming: Route | null = opts.from === 'board' ? 'board' : null;
+  let prepared: { route: Route; driver: Driver } | null = null;
+  function prepare() {
+    if (!upcoming || !d.prepareCut) return;
+    const route = upcoming;
+    upcoming = null;
+    const [speed, at, sec] = shots[route];
     const path = buildPath(graph, ROUTES[route]);
-    driver = createDriver(path, speed, { s: atM(path.nodeAt), t: inSec * scale });
+    prepared = { route, driver: createDriver(path, speed, { s: at(path.nodeAt), t: sec }) };
+    d.prepareCut(prepared.driver.start);
+  }
+  function drive(route: Route) {
+    const [speed, at, sec, next] = shots[route];
+    const plan = prepared?.route === route ? prepared.driver : null;
+    const path = plan?.path ?? buildPath(graph, ROUTES[route]);
+    driver = plan && scale === 1 ? plan : createDriver(path, speed, { s: at(path.nodeAt), t: sec * scale });
+    prepared = null;
+    upcoming = next;
+    d.prepareCut?.(!next && opts.trial ? graph.ftue.spawn : null);
     const s = driver.start;
     d.place(s.x, s.z, s.heading);
     car.body.setLinvel({ x: Math.sin(s.heading) * s.speed, y: 0, z: Math.cos(s.heading) * s.speed }, true);
@@ -329,7 +361,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     hello: {
       start() {
         shift.clock01 = 0.08;
-        drive('hello', 10, (n) => n[1], 6.5);
+        drive('hello');
         ring('.hud-phone');
         caption(beat.captions[0]);
       },
@@ -375,7 +407,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
           shift.offers = [];
           shift.phase = 'driving';
           shift.order = introOrder(offers[0]);
-          drive('board', 11, (n) => n[1], 2.4);
+          drive('board');
           ring(null);
           caption(beat.captions[1]);
         }],
@@ -404,7 +436,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         clearHud();
         shift.clock01 = 0.3;
         shift.money = 180;
-        drive('fired', 11, (n) => n[1], 3.4);
+        drive('fired');
         ring('.st-rating');
         caption(beat.captions[0]);
       },
@@ -416,7 +448,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
           clearHud();
           shift.rating = 4.4;
           shift.health = 34;
-          drive('wreck', 14, (n) => n[1] + graph.edges[49].length / 2 - BUMPER, 1.1);
+          drive('wreck');
           onWall = () => {
             crash(0);
             d.fakeHit();
@@ -444,7 +476,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         shift.money = 240;
         shift.clock01 = 0.42;
         shift.order = introOrder(offers[1]);
-        drive('trust', 11, (n) => n[3], 4.3);
+        drive('trust');
         ring('.hud-phone');
         caption(beat.captions[0]);
       },
@@ -468,7 +500,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         clearHud();
         shift.multiplier = 2.25;
         shift.clock01 = 0.55;
-        drive('lie', 12, (n) => n[2] + graph.edges[80].length / 2 - BUMPER, 2.9);
+        drive('lie');
         onWall = () => trapped(80);
         ring('.hud-phone');
       },
@@ -483,7 +515,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         [4.7, () => { // the same street again, not taken this time
           clearHud();
           shift.clock01 = 0.6;
-          drive('dodge', 12, (n) => n[2], 1.6);
+          drive('dodge');
           passShot();
           ring('.hud-phone');
           caption(null);
@@ -506,7 +538,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         shift.clock01 = 0.68;
         shift.multiplier = 1.25;
         nav.glitch = false;
-        drive('tells', 9.5, (n) => n[1], 9);
+        drive('tells');
         mode('intro-phone', true);
         cards = tells();
         caption(beat.captions[0]);
@@ -533,7 +565,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         panel.textContent = '';
         shift.clock01 = 0.8;
         shift.multiplier = 1.5;
-        drive('mood', 11, (n) => n[1], 1.5);
+        drive('mood');
         ring('.hud-phone');
       },
       cues: [
@@ -552,7 +584,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         [4.1, () => mood(3)],
         [5.0, () => { // a wrong arrow with no tell, followed
           mode('intro-phone', false);
-          drive('spite', 10, (n) => n[2] + graph.edges[72].length / 2 - BUMPER, 2.3);
+          drive('spite');
           onWall = () => trapped(72);
           ring('.hud-phone');
           caption(beat.captions[1]);
@@ -741,6 +773,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       if (ended) return;
       placeRing(); // first: once this frame's texts are written, measuring would force a layout of its own
       if (!paused) {
+        // Plan on the tick after the cut, never in the middle of placing the car.
+        prepare();
         t += dt;
         driveT += step;
         if (driver && driveT < SETTLE) d.clearFx();

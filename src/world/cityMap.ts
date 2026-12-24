@@ -1067,7 +1067,7 @@ let leaveNow = () => {};
 let farStreamer: Streamer | null = null; // the far layer's cells (tileData.ts farCells)
 let physics: RAPIER.World | null = null;
 let lastStream = 0; // performance.now() of the last stream update
-const focus = { x: 0, z: 0, vx: 0, vz: 0, at: -Infinity };
+const focus = { x: 0, z: 0, vx: 0, vz: 0, at: -Infinity, streamed: false };
 // Keep the destination pinned through the asynchronous prime. The old
 // car still reports its position while a new district is downloading.
 const pin = { x: 0, z: 0, on: false, loading: 1 }; // nothing streams behind the boot screen
@@ -1123,6 +1123,9 @@ async function holding(work: (live: () => boolean) => Promise<unknown>): Promise
 
 // The streamed city's hooks for main.ts; no-ops on the monolithic city.
 export const cityStream = {
+  prepareCut(point: { x: number; z: number } | null) {
+    streamer?.prepareCut(point);
+  },
   // The car's position and velocity, every physics frame; without it the stream follows the camera. Also streams
   // when rendering has stalled, so colliders keep up with a car the physics still moves.
   focus(x: number, z: number, vx: number, vz: number) {
@@ -1132,7 +1135,8 @@ export const cityStream = {
     focus.vz = vz;
     focus.at = performance.now();
     pin.on = false;
-    if (streamer && focus.at - lastStream > STALL_MS) streamAt(x, z, vx, vz);
+    focus.streamed = !!streamer && !pin.loading && focus.at - lastStream > STALL_MS;
+    if (focus.streamed) streamAt(x, z, vx, vz);
   },
   // Before putting the car at (x, z) (and before any ray / shape test there): colliders around it from the data
   // already loaded, queryable now, and the stream held there until the next focus(). False if a tile there has no
@@ -1399,7 +1403,7 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
       dropColliders() {},
     };
     physics = world;
-    const s = (streamer = createStreamer(manifest, host, rings));
+    const s = (streamer = createStreamer(manifest, host, rings, MOBILE ? { colliderOps: 48 } : undefined));
     // Cells load 400+ m out, unseen: a smaller budget beside the tiles'.
     const fs = (farStreamer = createStreamer(fc.manifest, farHost, farRings, FAR_BUDGET));
     primeStreet = remake?.prime;
@@ -1438,8 +1442,11 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
         cam.x = x;
         cam.z = z;
         cam.t = t;
-        if (t - focus.at < FOCUS_STALE) streamAt(focus.x, focus.z, focus.vx, focus.vz);
-        else streamAt(x, z, cam.vx, cam.vz);
+        // At <10 FPS focus() may already have advanced the stream on this tick.
+        // A cut between physics and draw still needs the new pinned destination.
+        if (t - focus.at >= FOCUS_STALE) streamAt(x, z, cam.vx, cam.vz);
+        else if (!focus.streamed || pin.on) streamAt(focus.x, focus.z, focus.vx, focus.vz);
+        focus.streamed = false;
       }
       remake?.update(camera);
       render.cull(camera);

@@ -81,7 +81,8 @@ type State<D> = {
 };
 
 // limits: the per-frame work budget (the far layer's cells take a smaller one beside the tiles').
-export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, rings: () => Rings, limits = { ms: BUDGET_MS, inserts: BUDGET_INSERTS }) {
+export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, rings: () => Rings,
+  limits: { ms?: number; inserts?: number; colliderOps?: number } = {}) {
   const size = manifest.size;
   const gridKey = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
   const grid = new Map<number, State<D>>();
@@ -120,6 +121,12 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   // Reused every frame: the per-frame path allocates nothing while no tile is being worked on.
   const ready: State<D>[] = [];
   const todo: State<D>[] = [];
+  // One forthcoming intro cut. Reuse the render ring's data without moving
+  // the focus, fetching another district or taking time from the current car.
+  let cut: { x: number; z: number } | null = null;
+  function prepareCut(point: { x: number; z: number } | null) {
+    cut = point;
+  }
   const byDistance = (a: State<D>, b: State<D>) => a.d - b.d;
 
   const dist = (s: State<D>, x: number, z: number) =>
@@ -226,7 +233,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   const budget = { inserts: 0 };
   const unbudgeted = { inserts: Infinity };
 
-  function stepColliders(s: State<D>, deadline: number) {
+  function stepColliders(s: State<D>, deadline: number, maxOps = Infinity) {
     if (s.col === 'none') {
       s.col = 'building';
       s.colGen = host.colliders(s.info.key, s.data!);
@@ -242,6 +249,8 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
         return true;
       }
       stats.colliderOps += r.value;
+      maxOps -= r.value;
+      if (maxOps <= 0) return false;
     }
   }
 
@@ -354,8 +363,14 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
   }
 
   function releaseDistant(unloads: number) {
+    // Spread removal while the render tile stays resident. Never hold a
+    // discarded mesh's data alive just for a deferred collider removal.
+    let drops = unloads;
     for (const s of active) {
-      if (s.col !== 'none' && !s.keepC) dropCol(s);
+      if (s.col !== 'none' && !s.keepC && (drops > 0 || !s.keepR)) {
+        dropCol(s);
+        drops--;
+      }
       if (s.render !== 'none' && !s.keepR && unloads > 0) {
         unloadRender(s);
         unloads--;
@@ -373,12 +388,19 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     stats.colliderOps = 0;
     evaluate(x, z, vx, vz);
     startFetches();
+    let upcoming: State<D> | undefined;
+    if (cut) for (const s of active) {
+      if (!s.data || !s.wantR || s.wantC || dist(s, cut.x, cut.z) >= rs.col) continue;
+      s.keepC = true;
+      if (s.col !== 'live') upcoming ??= s;
+    }
     releaseDistant(UNLOADS_PER_FRAME);
 
     ready.length = 0;
     for (const s of active) if (s.data) ready.push(s);
     if (ready.length) ready.sort(byDistance);
-    const deadline = t0 + limits.ms;
+    const deadline = t0 + (limits.ms ?? BUDGET_MS);
+    const maxOps = limits.colliderOps ?? Infinity;
     // Colliders under the car can't wait for the budget: all of them first, whatever is ahead in the queue.
     for (const s of ready) {
       if (s.wantC && s.col !== 'live' && dist(s, x, z) < EMERGENCY_PAD) {
@@ -388,13 +410,21 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     }
     for (const s of ready) {
       if (!s.wantC || s.col === 'live') continue;
-      if (!stepColliders(s, deadline)) break;
+      // Creation may fit the time budget but the next physics step also
+      // has to insert each new shape into its spatial index.
+      if (stats.colliderOps >= maxOps || !stepColliders(s, deadline, maxOps - stats.colliderOps)) break;
     }
     // The tile under the car (only unbuilt after a jump) goes in whole; the rest share the budget.
-    budget.inserts = limits.inserts;
+    budget.inserts = limits.inserts ?? BUDGET_INSERTS;
     for (const s of ready) {
       if (!s.wantR || s.render === 'live') continue;
       if (!stepRender(s, dist(s, x, z) === 0 ? Infinity : deadline, dist(s, x, z) === 0 ? unbudgeted : budget)) break;
+    }
+
+    // Spend only spare time. At most one tile and a few generator batches per
+    // tick. ensureColliders still finishes any missing work at the actual cut.
+    if (upcoming && stats.colliderOps < maxOps && performance.now() < deadline) {
+      stepColliders(upcoming, deadline, Math.min(24, maxOps - stats.colliderOps));
     }
 
     let fetching = 0;
@@ -418,7 +448,7 @@ export function createStreamer<D>(manifest: TileManifest, host: StreamHost<D>, r
     stats.msMax = max;
   }
 
-  return { update, ahead, prime, stands, ensureColliders, stats };
+  return { update, ahead, prime, stands, ensureColliders, prepareCut, stats };
 }
 
 export type Streamer = ReturnType<typeof createStreamer>;

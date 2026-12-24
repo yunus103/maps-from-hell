@@ -18,6 +18,7 @@ try {
   checkRunDraws(CityBatch);
   checkSlots(CityBatch);
   await checkStreaming(createStreamer);
+  await checkCutPreparation(createStreamer);
   await checkPrimeQueue(createStreamer);
   await checkOcclusion(CityBatch);
 } finally {
@@ -278,6 +279,62 @@ async function checkPrimeQueue(createStreamer) {
     assert.ok(stream.stands(64, 64, 1024, Infinity));
   }
   console.log('Bounded prime queue, interrupted fill, in-flight reuse and complete destination verified');
+}
+
+async function checkCutPreparation(createStreamer) {
+  const ground = new Map(), fetched = [];
+  const limits = { ms: 1000, inserts: 100 };
+  const stream = createStreamer({
+    size: 128, tiles: [0, 1, 2, 10].map(ix => ({ key: ix + '_0', ix, iz: 0,
+      bounds: [ix*128, 0, 0, (ix+1)*128, 2, 128] })),
+  }, {
+    async fetch(key) { fetched.push(key); return {}; },
+    *build() { yield 1; },
+    show() {}, unload() {},
+    *colliders(key) {
+      assert.ok(!ground.has(key));
+      for (let n = 1; n <= 50; n++) { ground.set(key, n); yield 1; }
+    },
+    dropColliders(key) { assert.ok(ground.delete(key)); },
+  }, () => ({ load: 320, keep: 360, ahead: 0, col: 32, colAhead: 0, colKeep: 20 }), limits);
+  await stream.prime(64, 64);
+  const tick = () => stream.update(64, 64, 0, 0);
+  stream.prepareCut({ x: 1344, z: 64 });
+  tick();
+  assert.deepEqual(fetched, ['0_0', '1_0', '2_0']); // never download solely for a prediction
+  stream.prepareCut({ x: 192, z: 64 });
+  limits.ms = 0;
+  tick();
+  assert.equal(ground.size, 1);
+  limits.ms = 1000;
+  tick();
+  assert.equal(ground.get('1_0'), 24);
+  stream.prepareCut(null); // skip midway through a build
+  tick();
+  assert.deepEqual([...ground], [['0_0', 50]]);
+  stream.prepareCut({ x: 192, z: 64 });
+  tick(); tick(); tick();
+  assert.ok(stream.ensureColliders(192, 64));
+  assert.equal(stream.stats.emergency, 0);
+  assert.equal(ground.get('1_0'), 50);
+  stream.prepareCut({ x: 320, z: 64 });
+  tick();
+  assert.ok(stream.ensureColliders(320, 64)); // early cut finishes partial work synchronously
+  assert.equal(stream.stats.emergency, 1);
+  assert.equal(ground.get('2_0'), 50);
+  assert.equal(ground.get('0_0'), 50);
+  stream.prepareCut(null);
+  tick(); tick();
+  assert.deepEqual([...ground], [['0_0', 50]]);
+  limits.colliderOps = 12;
+  stream.update(100, 64, 0, 0); // 28 metres from tile 1: inside the ring but not urgent
+  assert.equal(stream.stats.colliderOps, 12);
+  assert.equal(ground.get('1_0'), 12);
+  stream.update(110, 64, 0, 0); // now inside the emergency pad
+  assert.equal(ground.get('1_0'), 50);
+  assert.equal(stream.stats.emergency, 2);
+  assert.equal(ground.get('0_0'), 50);
+  console.log('Cut preparation, budget, skip, current ground and early placement fallback verified');
 }
 
 async function checkStreaming(createStreamer) {
