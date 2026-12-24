@@ -34,7 +34,7 @@ export const TIER: GraphicsTier =
 // pixelRatios: the tier's resolution and the steps adaptive quality may take under it (each capped at the
 // screen's DPR). ao/msaa: the tier's start; adaptive quality may turn them off, never on past the tier.
 // Desktop never shortens a draw distance between tiers: lower tiers save on resolution, AO, MSAA, lights and NPCs.
-// direct: the scene goes straight to the canvas (its own 4x MSAA, cheap on a phone's tile GPU) with tone mapping and
+// direct: the scene goes straight to the canvas (MSAA if the browser provides it) with tone mapping and
 // grade in the materials, instead of through post's float targets and passes (post.ts).
 // Phones: measured at 844×390, 16 lamp lights and N8AO were the two big per-pixel costs after resolution.
 const DESKTOP_BASE = { direct: false, lampLights: 16, shadowMapSize: 2048, softShadows: true, ao: false, msaa: 2, bloom: true, traffic: 14, peds: 28, parked: 26, birds: 18, agentShadows: true, detailRange: 1, lodDistance: 60, midDistance: 240, anisotropy: 16, shadowExtent: 42 };
@@ -46,7 +46,7 @@ const TABLE = {
     high: { ...DESKTOP_BASE, pixelRatios: [2, 1.5], ao: true },
   },
   mobile: {
-    // Hard-edged shadows (no PCF taps); the lamps' ground pools stay, only the real spot lights go.
+    // One filtered shadow read in direct.ts. Lamp pools stay, only the real spot lights go.
     low: { ...MOBILE_BASE, direct: true, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
     medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5, 1.25], lampLights: 2 },
     high: { ...MOBILE_BASE, pixelRatios: [2.5, 2, 1.5] },
@@ -54,6 +54,10 @@ const TABLE = {
 };
 
 export const QUALITY = TABLE[MOBILE ? 'mobile' : 'desktop'][TIER];
+
+// Independent, unsaved phone A/B tests. Keep both effects on in the normal Low preset.
+export const CANVAS_AA = QUALITY.direct && URL_PARAMS.get('aa') !== '0';
+export const SUN_SHADOW = !QUALITY.direct || URL_PARAMS.get('sunshadow') !== '0';
 
 // Runtime quality steps, best first. Each step changes one thing: AO off, then MSAA off, then the tier's
 // resolution steps last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).

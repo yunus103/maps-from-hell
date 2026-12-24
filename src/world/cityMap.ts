@@ -75,6 +75,10 @@ const TIER = { near: 1, mid: 2, far: 4 }; // Entry.tier: bit mask of the buildin
 // With the LOD fade (2026-12 A7) at 80 / 150: was 60 / 120 (perf round 10: 80 / 160).
 const PROP_RANGE = 80; // street props and details past these read as noise at chase cam
 const DETAIL_RANGE = 150;
+// Low's 44 m prop range is shorter than one 64 m city cell. Large road meshes
+// can keep the whole cell at full detail. Group loose props by placement instead,
+// keeping all pieces and both LODs together. Buildings and occlusion keep their grid.
+const PROP_CELL = 16;
 const BUILDING_PAST_FOG = 30;
 const TINT = 0.08; // ± per-building brightness jitter from the layout's tint seed
 const SIGN_GLOW = 0.35; // the sign atlas is its own glow map
@@ -491,7 +495,7 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   if (mats.plaster) groups.push(['plaster', true]);
   const batches = groups.map(([cls, cast]) => {
     const slots = MOBILE && streamed && MAP_DIR === 'map/besiktas/' ? MOBILE_SLOTS[cls] : undefined;
-    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed, cast ? kit.capacity[cls] : undefined, slots);
+    const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed, cast ? kit.capacity[cls] : undefined, slots, QUALITY.direct);
     const m = b.mesh;
     m.name = `city-${cls}${cast || cls === 'leaf' ? '' : '-nocast'}`;
     m.castShadow = cast;
@@ -504,7 +508,9 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   const dressed = new Set(DRESSED.map(batchOf));
 
   const chunks = new Map<number, Chunk>();
-  const cells: Chunk[] = []; // the same, for the walk every frame
+  const propCells = new Map<number, Chunk>();
+  let propRoom = 0, propReach = 0, propWent = 0, propTurned = 0;
+  const cells: Chunk[] = []; // main grid, for the walk every frame
   // Per building: the metres the camera can go before its tier could change, whichever way it looks (0 = check every
   // frame), and from where (x, z).
   const tierRoom = new Float64Array(buildings.length);
@@ -565,14 +571,15 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     return (e.tier & (1 << B.tier)) !== 0;
   };
 
-  function chunkAt(x: number, z: number) {
-    const ix = cell(x), iz = cell(z);
+  function chunkAt(x: number, z: number, prop = false) {
+    const grid = prop ? propCells : chunks;
+    const ix = prop ? Math.floor(x / PROP_CELL) : cell(x), iz = prop ? Math.floor(z / PROP_CELL) : cell(z);
     const key = cellKey(ix, iz);
-    let c = chunks.get(key);
+    let c = grid.get(key);
     if (!c) {
       c = { ix, iz, box: new THREE.Box3(), padded: new THREE.Box3(), shown: [false, false, false], members: [[], [], []], slack: 0, reach: 0, went: 0, turned: 0, groups: [], pack: null };
-      chunks.set(key, c);
-      cells.push(c);
+      grid.set(key, c);
+      if (!prop) cells.push(c);
     }
     return c;
   }
@@ -592,16 +599,17 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     return g;
   }
 
-  function insert(tile: RTile, batch: CityBatch, geoId: number, geo: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: number | undefined, cat: Cat, b: number, tier: number, standIn: boolean, paint?: number, alone = false) {
+  function insert(tile: RTile, batch: CityBatch, geoId: number, geo: THREE.BufferGeometry, matrix: THREE.Matrix4, tint: number | undefined, cat: Cat, b: number, tier: number, standIn: boolean, paint?: number, alone = false, propCell?: Chunk) {
     const cast = batch.mesh.castShadow && (cat === Cat.Building || !dressed.has(batch));
     const id = batch.add(geoId, matrix, paint !== undefined ? color.setHex(paint) : tint === undefined ? null : color.setScalar(1 + (tint * 2 - 1) * TINT), cast);
     if (!geo.boundingSphere) geo.computeBoundingSphere();
     sphere.copy(geo.boundingSphere!).applyMatrix4(matrix);
-    const c = chunkAt(sphere.center.x, sphere.center.z);
+    const c = propCell ?? chunkAt(sphere.center.x, sphere.center.z);
     c.box.union(sphere.getBoundingBox(box));
     if (cast) tile.casters.union(box);
     c.padded.copy(c.box).expandByScalar(FRUSTUM_PAD);
     c.slack = 0;
+    if (propCell) propRoom = 0;
     const e: Entry = { batch, id, chunk: c, cat, b, tier, tile, standIn, slot: c.members[cat].length, fade: 0, dir: 0 };
     c.members[cat].push(e);
     tile.entries.push(e);
@@ -645,10 +653,12 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       const tier = tierOf(kit, name, inst, b, r === 'standIn');
       const far = r !== 'standIn' ? kit.far(name) : null;
       const filler = b < 0 && name.startsWith('P_lod');
+      const propCell = QUALITY.direct && b < 0 && (cat !== Cat.Building || far) && parts.length > 0
+        ? chunkAt(inst.p[0], inst.p[2], true) : undefined;
       const put = (part: Part, t: number, cat: Cat) => {
         const batch = batchOf(part.cls);
         const painted = part.cls in PAINT_SET;
-        return insert(tile, batch, batch.kit(part.geo), part.geo, matrix, painted ? undefined : inst.tint, cat, b, t, r === 'standIn', painted ? inst.c : undefined, filler);
+        return insert(tile, batch, batch.kit(part.geo), part.geo, matrix, painted ? undefined : inst.tint, cat, b, t, r === 'standIn', painted ? inst.c : undefined, filler, propCell);
       };
       for (const [i, part] of parts.entries()) {
         const g = put(part, far ? TIER.near : tier, far && b < 0 ? Cat.Prop : cat);
@@ -714,6 +724,10 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       settle(e);
       const list = e.chunk.members[e.cat];
       const last = list.pop()!;
+      if (QUALITY.direct && !list.length && e.chunk.members.every(a => !a.length)) {
+        const key = cellKey(e.chunk.ix, e.chunk.iz);
+        if (propCells.get(key) === e.chunk) propCells.delete(key);
+      }
       if (last !== e) {
         list[e.slot] = last;
         last.slot = e.slot;
@@ -786,6 +800,12 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   }
 
   function setChunk(c: Chunk) {
+    // A cell can now host just the occlusion groups of nearby prop cells.
+    // Its empty bounds can't provide a finite reach. insert() resets slack.
+    if (c.box.isEmpty()) {
+      c.slack = Infinity;
+      return;
+    }
     const d = c.box.distanceToPoint(eye);
     const out = outside(c.padded);
     const look = d < NEAR_ALWAYS || out < 0;
@@ -830,6 +850,23 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     }
     ranges[Cat.Building] = fog + BUILDING_PAST_FOG;
     for (const c of cells) if (cut || went - c.went + (turned - c.turned) * c.reach >= c.slack) setChunk(c);
+    // Avoid scanning the finer grid while stationary. The smallest remaining
+    // slack and largest reach bound every cell's motion until the next scan.
+    if (propCells.size && (cut || went - propWent + (turned - propTurned) * propReach >= propRoom)) {
+      propRoom = Infinity;
+      propReach = 0;
+      for (const c of propCells.values()) {
+        let room = c.slack - (went - c.went + (turned - c.turned) * c.reach);
+        if (cut || room <= 0) {
+          setChunk(c);
+          room = c.slack;
+        }
+        propRoom = Math.min(propRoom, room);
+        propReach = Math.max(propReach, c.reach);
+      }
+      propWent = went;
+      propTurned = turned;
+    }
     stepFades(dt);
     let packs = 0;
     if (occlusion.on) for (const c of changed) {

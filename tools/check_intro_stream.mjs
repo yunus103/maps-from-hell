@@ -26,7 +26,7 @@ try {
   }
   await p.evaluate(() => {
     const s = window.__stream;
-    const { car } = window.__mfh;
+    const { car, scene, post } = window.__mfh;
     const cuts = window.cuts = [];
     const place = car.place.bind(car);
     let last = 0;
@@ -37,6 +37,21 @@ try {
       return place(x, z, heading);
     };
     const samples = window.samples = [];
+    // Split long intervals into scene preparation and total draw submission.
+    // The latter includes the former and any time waiting for the driver.
+    let prepareMs = 0, drawMs = 0;
+    const prepare = scene.onBeforeRender;
+    scene.onBeforeRender = function (...args) {
+      const start = performance.now();
+      prepare.apply(this, args);
+      prepareMs += performance.now() - start;
+    };
+    const render = post.render;
+    post.render = function (dt) {
+      const start = performance.now();
+      render.call(this, dt);
+      drawMs += performance.now() - start;
+    };
     window.longFrames = [];
     if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) {
       new PerformanceObserver(list => {
@@ -50,7 +65,9 @@ try {
     }
     let prev = 0;
     function sample(t) {
-      if (prev && cuts.length) samples.push([Math.round(t - prev), s.ms, s.colliderOps, Math.round(t), cuts.length]);
+      if (prev && cuts.length) samples.push([Math.round(t - prev), s.ms, s.colliderOps, Math.round(t), cuts.length,
+        Math.round(prepareMs), Math.round(drawMs)]);
+      prepareMs = drawMs = 0;
       prev = t;
       requestAnimationFrame(sample);
     }
@@ -64,7 +81,7 @@ try {
     const s = window.__stream;
     const peak = i => Math.max(...window.samples.map(a => a[i]));
     return { cuts: window.cuts, forced: s.emergency, maxFrame: peak(0), visible, over100: window.samples.filter(a => a[0] > 100).slice(0, 12),
-      longFrames: window.longFrames.slice(0, 12), maxStream: peak(1), maxOps: peak(2),
+      longFrames: window.longFrames.slice(0, 12), maxStream: peak(1), maxOps: peak(2), maxPrepare: peak(5), maxDraw: peak(6),
       slowest: s.slowest, gl: window.__mfh.renderer.getContext().getError() };
   }, visible);
   console.log(out);

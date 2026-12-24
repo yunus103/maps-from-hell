@@ -14,7 +14,10 @@ globalThis.location = new URL('http://localhost/');
 try {
   const { CityBatch } = await server.ssrLoadModule('/src/world/tiles/batchPool.ts');
   const { createStreamer } = await server.ssrLoadModule('/src/world/tiles/streamer.ts');
-  for (const instanced of [true, false]) checkList(CityBatch, instanced);
+  for (const instanced of [true, false]) {
+    checkList(CityBatch, instanced);
+    checkShadowList(CityBatch, instanced);
+  }
   checkRunDraws(CityBatch);
   checkSlots(CityBatch);
   await checkStreaming(createStreamer);
@@ -25,6 +28,61 @@ try {
   await server.close();
 }
 process.exit(0); // The streamer's browser scheduler (pause.ts) leaves its MessageChannel open in Node.
+
+function checkShadowList(CityBatch, instanced) {
+  CityBatch.instanced = instanced;
+  const ext = { multiDrawElementsWEBGL() {} };
+  const renderer = { extensions: { has: () => instanced, get: () => ext }, info: { render: { frame: 0 } } };
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, undefined, true);
+  const mesh = batch.mesh;
+  const geo = batch.kit(new THREE.BoxGeometry(.2, 12, .2));
+  const eye = new THREE.PerspectiveCamera(100, 1, .1, 300);
+  eye.position.z = 70;
+  eye.updateMatrixWorld();
+  const box = new THREE.OrthographicCamera(-2, 2, 10, -10, .1, 200);
+  box.position.z = 50;
+  box.updateMatrixWorld();
+  // The culler expands the light box by 12 m. A tall post 17 m away
+  // overlaps the expanded box with its sphere but not with its bounds.
+  const expected = new Set();
+  function add(count) {
+    for (let i = 0; i < count; i++) {
+      const caster = i % 7 !== 0, inside = i % 9 !== 0;
+      const id = batch.add(geo, new THREE.Matrix4().makeTranslation(inside ? 0 : 17, 0, 0), null, caster);
+      if (inside && caster) expected.add(id);
+    }
+  }
+  function check() {
+    renderer.info.render.frame++;
+    eye.position.z += 3;
+    eye.updateMatrixWorld();
+    mesh.onBeforeShadow(renderer, null, eye, box);
+    const s = batch.shadow, data = s.indirect.image.data;
+    assert.equal(mesh._indirectTexture, s.indirect);
+    assert.equal(mesh._multiDrawCount, s.count);
+    assert.deepEqual(new Set(data.subarray(s.half, s.idEnd)), expected);
+    assert.equal(s.idEnd - s.half, expected.size);
+    mesh.onBeforeRender(renderer, null, eye);
+  }
+  add(20);
+  check();
+  assert(batch.shadow.starts.length < mesh.maxInstanceCount);
+  add(480);
+  check(); // the compact list must grow even though the main list did not
+  add(1100);
+  check(); // regrown main list
+  const id = expected.values().next().value;
+  batch.remove(id);
+  expected.delete(id);
+  check();
+  // The uncached orthographic path writes one entry per visible object.
+  // It needs the full capacity even after a small perspective shadow pass.
+  mesh.onBeforeShadow(renderer, null, box, box, mesh.geometry, mesh.material);
+  assert.equal(batch.shadow.starts.length, mesh.maxInstanceCount);
+  assert(mesh._multiDrawCount >= expected.size);
+  check();
+  console.log('Compact shadow list, bounds, resizing and removal verified', { instanced });
+}
 
 async function checkOcclusion(CityBatch) {
   // Use the worker's actual horizon code and delay delivery until the test advances the camera.

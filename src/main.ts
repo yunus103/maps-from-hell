@@ -16,7 +16,7 @@ import { openAudioDevice, playMusic, playSting, setAudioPaused, setSceneDuck, st
 import { createAmbience } from './ambience';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
-import { MOBILE, QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
+import { CANVAS_AA, MOBILE, QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
 import { onSettingsChange, settings } from './settings';
 import type { CarSample, CityEvent, GamePhase, Place, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
@@ -169,7 +169,7 @@ async function preloadCity(map: MapData) {
 // Low phones are the exception: they draw the scene straight to the canvas (QUALITY.direct).
 function createRenderer() {
   try {
-    return new THREE.WebGLRenderer({ antialias: QUALITY.direct, depth: QUALITY.direct });
+    return new THREE.WebGLRenderer({ antialias: CANVAS_AA, depth: QUALITY.direct });
   } catch (err) {
     bootFailed('webgl');
     throw err;

@@ -306,7 +306,8 @@ export class CityBatch {
   // slots (streaming); false = exact sizes (one-shot build). slotReserve bounds preallocation for finer slots.
   constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean,
               private readonly capacity?: { vertices: number; indices: number },
-              private readonly slotReserve?: { vertices: number; indices: number }) {
+              private readonly slotReserve?: { vertices: number; indices: number },
+              private readonly compactShadows = false) {
     const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
     mesh.matrixAutoUpdate = false;
     this.bm = mesh as unknown as Internals;
@@ -386,6 +387,7 @@ export class CityBatch {
         this.cullShadow(cullCam, camera);
       } else {
         this.shadowViewMark.pos.set(Infinity, 0, 0);
+        this.ensureShadowCapacity(mesh.maxInstanceCount);
         mesh.perObjectFrustumCulled = true;
         bm._visibilityChanged = true;
         proto.onBeforeRender.call(mesh, renderer, null as unknown as THREE.Scene, cullCam, geometry, depthMaterial, group);
@@ -627,6 +629,18 @@ export class CityBatch {
     this.shadowPos.set(Infinity, 0, 0);
   }
 
+  // The ID texture uploads in full on a changed strip. On Low, grow it to
+  // cover the actual casters, not every tile held for the next few streets.
+  // Called with the old shadow list bound, before writing its replacement.
+  private ensureShadowCapacity(n: number) {
+    const prev = this.shadow;
+    if (n <= prev.starts.length) return;
+    const next = runList(Math.min(this.mesh.maxInstanceCount, Math.max(n * 2, prev.starts.length * 2)));
+    this.use(next);
+    this.shadow = next;
+    prev.indirect.dispose();
+  }
+
   // The shadow list: main-list instances inside the shadow box `box` whose shadow can land in view. A caster's sphere
   // swept along the light through the box's whole depth (+ VIEW_PAD) misses the camera's widened frustum if it starts
   // and ends outside the same plane; its shadow then falls only where the camera doesn't look.
@@ -638,7 +652,6 @@ export class CityBatch {
     const reach = box.far - box.near;
     for (let k = 0; k < 6; k++) sweep[k] = (-(planes[k * 4] * me[8] + planes[k * 4 + 1] * me[9] + planes[k * 4 + 2] * me[10]) / len) * reach;
     const main = this.main;
-    const shadow = this.shadow;
     const ids = main.indirect.image.data as Uint32Array;
     const sp = this.spheres;
     visCapacity(main.count);
@@ -648,7 +661,15 @@ export class CityBatch {
       if (this.noShadow[id]) continue;
       const o = id * 4;
       const x = sp[o], y = sp[o + 1], z = sp[o + 2], r = sp[o + 3];
-      for (let k = 0; k < 24; k += 4) if (boxPlanes[k] * x + boxPlanes[k + 1] * y + boxPlanes[k + 2] * z + boxPlanes[k + 3] < -r) continue outer;
+      for (let k = 0; k < 24; k += 4) {
+        const nx = boxPlanes[k], ny = boxPlanes[k + 1], nz = boxPlanes[k + 2];
+        const d = nx * x + ny * y + nz * z + boxPlanes[k + 3];
+        if (d < -r) continue outer;
+        if (this.compactShadows && d < 0) {
+          const e = this.extents, j = id * 3;
+          if (d + Math.abs(nx) * e[j] + Math.abs(ny) * e[j + 1] + Math.abs(nz) * e[j + 2] < -.002) continue outer;
+        }
+      }
       const rv = -r - VIEW_PAD;
       for (let k = 0; k < 6; k++) {
         const d = planes[k * 4] * x + planes[k * 4 + 1] * y + planes[k * 4 + 2] * z + planes[k * 4 + 3];
@@ -658,6 +679,8 @@ export class CityBatch {
       visStart[n] = main.starts[i];
       visCount[n++] = main.counts[i];
     }
+    this.ensureShadowCapacity(n);
+    const shadow = this.shadow;
     if (this.build(shadow, n, false)) shadow.indirect.needsUpdate = true;
     this.bm._multiDrawCount = shadow.count;
   }
@@ -750,12 +773,12 @@ export class CityBatch {
     this.sortedAt.set(Infinity, 0, 0);
   }
 
-  // The main list is BatchedMesh's own; the shadow and view lists run lists of the same capacity (new after a regrow).
+  // The main list is BatchedMesh's own. Run lists grow independently after a regrow.
   private lists() {
     const bm = this.bm;
     this.main = { starts: bm._multiDrawStarts, counts: bm._multiDrawCounts, count: bm._multiDrawCount, indirect: bm._indirectTexture };
     this.shadow?.indirect.dispose();
-    this.shadow = runList(this.mesh.maxInstanceCount);
+    this.shadow = runList(this.compactShadows ? VIEW_MIN : this.mesh.maxInstanceCount);
     this.view?.indirect.dispose();
     this.view = runList(VIEW_MIN);
     this.viewUploaded = false;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MOBILE } from './quality';
+import { MOBILE, QUALITY } from './quality';
 
 // The sun's shadow map in two layers. The static casters (the city batches, see isStatic) render only when lighting.ts
 // asks for it or a tile enters/leaves the cached volume, a strip of the map per frame (STRIPS) into `back`, which then
@@ -126,7 +126,10 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
       cachedVolume.setFromProjectionMatrix(scratch.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       tileListeners.set(scene, onTile);
     } else renderer.clear = () => {};
-    const width = (right - left) / STRIPS;
+    // On a cut all strips would render in this frame anyway. One full pass avoids
+    // repeating both the cull and the geometry straddling the strip boundaries.
+    const slices = now && QUALITY.direct ? 1 : STRIPS;
+    const width = (right - left) / slices;
     cam.left = left + strip * width;
     cam.right = cam.left + width;
     cam.updateProjectionMatrix();
@@ -135,7 +138,7 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
     cam.right -= CULL_SLACK;
     cam.bottom += CULL_SLACK;
     cam.top -= CULL_SLACK;
-    shadow.getViewport(0).set(strip / STRIPS, 0, 1 / STRIPS, 1);
+    shadow.getViewport(0).set(strip / slices, 0, 1 / slices, 1);
     shadow.map = back;
     root.children = statics; // read-only use: three only walks .children, the parents stay as they are
     shadow.needsUpdate = true;
@@ -149,7 +152,7 @@ export function createShadowCache(sun: THREE.DirectionalLight, isStatic: (o: THR
       renderer.clear = clear;
       place(box);
     }
-    strip++;
+    strip += STRIPS / slices;
   }
 
   // One step a frame: a strip, or the swap once all are there.

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { tailGlow } from './coat';
 import { ADDS_LIGHT, directScene } from './direct';
 import { worldMaterial } from './palette';
-import { MOBILE, QUALITY } from './quality';
+import { MOBILE, QUALITY, SUN_SHADOW } from './quality';
 import { setLampPools } from './world/lampPools';
 import { createShadowCache } from './shadowCache';
 
@@ -336,7 +336,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
 
   const hemi = new THREE.HemisphereLight();
   const sun = new THREE.DirectionalLight();
-  sun.castShadow = true;
+  sun.castShadow = SUN_SHADOW;
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
@@ -353,7 +353,7 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   scene.add(hemi, sun, sun.target);
   Object.assign(directScene, { sun, hemi });
   // The city batches and the fake streets' set pieces are static casters; everything else that casts (car, traffic, people, props) renders every frame.
-  const shadowCache = SHADOW_CACHE ? createShadowCache(sun, (o) => /^(city-|sign-posts|ramp|trap-)/.test(o.name)) : null;
+  const shadowCache = SHADOW_CACHE && SUN_SHADOW ? createShadowCache(sun, (o) => /^(city-|sign-posts|ramp|trap-)/.test(o.name)) : null;
   if (shadowCache) {
     sky.onBeforeRender = (renderer) => {
       shadowCache.attach(renderer);

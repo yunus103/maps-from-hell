@@ -44,6 +44,11 @@ export function groundMaterial(base: string): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.ground = { value: tex };
+    // Only tileParts() emits ground. Those vertices are already in world space
+    // (cityMap.bespoke inserts them with IDENTITY). Keep the per-tile fade but
+    // skip the four matrix texel reads and normal transform on Low phones.
+    if (QUALITY.direct) sh.vertexShader = sh.vertexShader.replace('#include <batching_vertex>',
+      '#ifdef USE_BATCHING\nmat4 batchingMatrix = mat4(1.0);\n#endif');
     sh.vertexShader = sh.vertexShader
       .replace('#include <uv_pars_vertex>', '#include <uv_pars_vertex>\nvarying vec2 vGround;\nflat varying int vLayer;')
       .replace('#include <uv_vertex>', `#include <uv_vertex>

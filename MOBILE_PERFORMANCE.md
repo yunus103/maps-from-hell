@@ -2,6 +2,8 @@
 
 Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 ve M22'de Düşük ayarda ısındıktan sonra da en az 30 FPS hedefleniyor. Honor 400 ve Mi 17T'de mevcut görünüm ve akıcılık korunmalı. Kullanıcı kaliteye ve oyunun bozulmamasına öncelik veriyor. Yerel çalışmayı birleştirme ve canlı yayın ayrı kararlardır.
 
+**Hızlı erişim** · [Güncel plan](#plan) · [Açılmama sorunu](#acilis) · [7. dalga ve testler](#dalga7) · [Telefon testi](#telefon)
+
 ## İlk dalganın iş listesi (tarihsel)
 
 1. Eksik shader hazırlığı, önce tavandaki paket kasası.
@@ -18,23 +20,86 @@ Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 v
 
 Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmadan pahalı veya görüntüyü etkileyen deneyleri varsayılan yapma. Masaüstü tarayıcıdaki mobil profil, gerçek telefon doğrulamasının yerini tutmaz.
 
-## Güncel durum ve devam sırası • 24 Aralık 2026
+<a id="plan"></a>
 
-Mobil veride sayfanın tamamen kaybolduğu bildirimleri üzerine ilk 7 adımdan sonra açılış güvenilirliğine öncelik verildi. Dal yerel, henüz yayınlanmadı.
+## Güncel durum ve devam sırası • 25 Aralık 2026
+
+İlk altı dalga `dfb71b9` ile `main` üzerinden [canlıya](https://mapsfromhell.com/) çıktı. 7. dalga yalnızca `codex/mobile-30fps` dalında. **M14 canlı sürümü açtı ancak kullanıcı hâlâ oynanamayacak kadar takılma bildirdi.** M14 ve M22 için ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
 
 1. **Tamamlandı** — İlk mobil iyileştirmeler ve FPS göstergesi, `4c26267` dahil.
 2. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52` ve `cb5efc5`.
 3. **Tamamlandı** — Dosya bazında takılma, kopma ve tekrar deneme, `756a5da`.
 4. **Tamamlandı** — Mobil indirme sırası, intro hazırlığı ve geçici şehir tamponları, `8bd2ceb`.
 5. **Ölçüm aracı hazır, M22 karşılaştırması ertelendi** — Gerçek telefonda ana iş parçacığı, fizik ve GPU maliyetlerini ayır. Aynı sahnede farklı çözünürlükleri karşılaştır.
-6. **Yerelde doğrulandı** — İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar. Cihaz testi bekleniyor.
-7. Mobil çizim maliyeti, gölgeler, kenar yumuşatma ve materyaller.
-8. Çok Düşük grafik profili ve adaptif çözünürlük. Arayüzü net tut, Düşük ile karşılaştır.
+6. **Yayında** — İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar.
+7. **Yerel** — Mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Gölge ve kenar yumuşatma için ayrı karşılaştırma seçenekleri. Cihaz testi bekliyor.
+8. **Sırada** — Çok Düşük grafik profili ve adaptif çözünürlük. Arayüzü ve yakını net tut. Önce gölgeleri ve uzak ayrıntıları karşılaştır. Önerilen adlar Ultra Performans, Performans, Dengeli, Kalite. İsimler henüz kesinleşmedi.
 9. Doku sıkıştırması, bellek zirveleri ve **Android ile iOS'ta** açılış güvenilirliği.
 10. Trafik, yayalar, fizik ve işlemci maliyeti.
 11. Akşam geçişi, cihazın ısınması ve uzun oturum doğrulaması.
 
 Bu sıra M22 saha testi sonrası onaylandı. Her dalgayı ayrı doğrula ve kaydet. Test yayını için ayrıca onay al.
+
+<a id="acilis"></a>
+
+### Açılmama sorunu • Devam ediyor
+
+25 Aralık kontrolünde mevcut ağdan ana belge ve `/assets/index-jUq4MHW5.js` HTTP 200 döndü. Pakette `dfb71b9` ve grafik kurtarma kodu var. Daha önceki yayında Chrome dokunmatik profili çevrimdışıyken WebGL kaybı tetiklendiğinde yeni sürüm sayfada kaldı ve grafikler geri geldiğinde eğitime geçebildi. Bu, gerçek telefondaki hatayı açıklamıyor. İlk HTML hiç ulaşmazsa veya tarayıcı sekme işlemini kapatırsa oyun içindeki kurtarma kodu çalışamayabilir.
+
+Etkilenen bir telefonda önce normal bağlantıyı aç. Aynı tarayıcıyı, ekran yönünü ve önbellek koşulunu koru. Her seferinde tek koşulu değiştir. Cihaz zorlanıyor veya aşırı ısınıyorsa denemeyi durdur.
+
+| Gözlem | Ayrıştırma adımı |
+| --- | --- |
+| Hiç oyun ekranı gelmiyor | Tam adres, yerel saat ve saat dilimi, ülke, tarayıcı hata metni, varsa HTTP kodu ve Cloudflare Ray ID kaydet. Aynı telefon ve güç ayarıyla Wi-Fi ve mobil veriyi karşılaştır. |
+| Yükleme başladı, belli bir yerde kaldı | Son yüzdeyi, sahneyi ve varsa oyun içi uyarıyı kaydet. Ağ kaydı alınabiliyorsa ilk başarısız dosyanın yanıtına bak. |
+| İntro veya menüden sonra sayfa yeniden başlıyor ya da tarayıcı hata sayfası açıyor | Aynı ağda ikinci cihazla karşılaştır. Sorunlu telefonda tarayıcıyı sabit tutarak güç tasarrufu kapalı ve açık dene. WebGL kurtarma ekranı, tam sayfa yenileme ve tarayıcının sekmeyi kapatmasını ayır. |
+
+Ülke, operatör, alan adı, Cloudflare, güç tasarrufu ve bellek olası etkenler. Farklı ülkelerdeki iki farklı cihaz tek başına ülke farkını göstermez. İlk belgeye erişim hatasını araştırmak için 9. dalgayı beklemek gerekmiyor.
+
+<a id="dalga7"></a>
+
+### Yedinci dalga • Mobil Düşük çizim yükü
+
+- Şehirde bağımsız sokak eşyaları ve küçük ayrıntılar için 64 m yerine 16 m hücreler kullanılıyor. Önceden geniş bir yol parçası uzaktaki nesneleri de yüksek ayrıntıda tutabiliyordu. Aynı nesnenin yakın ve uzak modelleri birlikte geçiş yapıyor. Kamera, sis ve görüş açısındaki değişim hiçbir hücreyi etkileyemeyecek kadar küçükse tarama atlanıyor. Yeni nesne eklenince tekrar kontrol ediliyor. Binaların ayrıntı eşikleri, fizik ve görevler korunuyor.
+- Ani kamera veya güneş sıçramasında aynı kareye sıkışan dört gölge şeridi tek geçişte çiziliyor. Normal hareket sırasında güncellemeler yine dört kareye yayılıyor. Işık kutusunun tamamen dışında kalan uzun parçalar eleniyor. Gölge listesi tüm yüklü şehir kapasitesine göre ayrılmak yerine gerektiğinde büyüyor.
+- Zemin zaten dünya koordinatlarında. Mobil Düşük zemin materyali her köşe için aynı birim matrisi dokudan dört kez okumuyor. Renk, doku ve geçişler korunuyor.
+- Düşük ayarın varsayılan çözünürlüğü, gölge çözünürlüğü ve kenar yumuşatması aynı. Uzak küçük nesneler daha erken sadeleşebilir. Orta, Yüksek ve masaüstü için kalite değişikliği yok. Ultra Performans eklenmedi.
+
+#### Yerel ölçüm ve sınırlar
+
+Masaüstü Chrome, dokunmatik 856×384, DPR 1,875, sabit 1070×480, Türkçe eğitim başlangıcı. `tools/check_mobile_draw.mjs` duran araçta kareleri örnekler. Sonra saati önce 0,8 ve ardından 0,1 konumuna atlatır. Son iki satır yalnızca bu yapay sıçramalarda şehir gölgesine gönderilen geometriyi sayar. Çizim çağrıları malzeme grupları bazında sayıldı.
+
+| Ölçüm | Önce · dfb71b9 | 7. dalga |
+| --- | ---: | ---: |
+| Normal görünümde koşu başına ortalama üçgen, üçer koşunun aralığı | 327.408–328.906 | 294.953–316.154 |
+| Üç koşunun ortanca üçgen sayısı | 328.276 | 301.889 |
+| Çizim komutlarını hazırlama süresi, koşu ortalamaları | 1,27–1,31 ms | 1,26–1,30 ms |
+| GPU süresi, koşu ortalamaları | 1,08–1,13 ms | 0,97–1,13 ms |
+| Ani geçiş başına şehir gölgesi çizim çağrısı | 17 | 5 |
+| İki geçişin şehir gölgesi üçgenleri | 281.203 / 271.376 | 163.675 / 158.493 |
+
+Ani geçişlerde gölge geometrisi yaklaşık %42 azaldı. Bir geçişte çizilen beş grubun gölge kimlik dokuları toplam 15.392 bayt tuttu. Aynı grupların tam kapasite hesabı 325.832 bayt. Bu, yalnızca bu listelerin boyutu. Tüm oyunun belleği veya aktarım hızı ölçülmedi.
+
+İlk denemede çizim komutlarının ana iş parçacığındaki ortalama süresi 1,48–1,59 ms'ye çıktı. Hücreleri gereksiz yere taramayı önleyen son değişiklikten sonraki değerler tabloda. Kamera sabitken ortanca üçgen sayısı yaklaşık %8 azaldı. Oyun içi trafik ve görünürlük farklılıkları var. Süre aralıkları örtüşüyor. **Telefonda FPS artışı kanıtlanmadı.** Hareketli rotada işlemci maliyetini ayrıca izle.
+
+İntroda ilk on yerleşim eşleşti, ilkinden sonra acil çarpışma kurulumu olmadı. Bir koşuda sekizinci yerleşimden sonra 619 ms aralık görüldü. Sahne hazırlama ve çizim sürelerini de toplayan tekrarda bu sıçrama görülmedi. Örtü kalkmadan 322 ms, kalktıktan sonra ikinci yerleşimde 134 ms ölçüldü. Son aralıkta çizim komutları yaklaşık 2 ms tuttu. 619 ms kaydının nedeni bilinmiyor. Önceki altıncı dalga kaydından daha fazla uzun aralık var. Takılma sorunu açık kalıyor. Sabit kamera görüntülerinde yakın araç, zemin, yazılar ve bina gölgeleri benzer. Gölgeler kapatıldığında sokak aydınlanıyor, kenar yumuşatma kapatıldığında ince çizgiler basamaklanıyor.
+
+Tekrar için `npm run build`, `node tools/map/check_city_batches.mjs`, `node tools/check_recovery.mjs`, `node tools/check_intro_stream.mjs` ve `node tools/check_mobile_draw.mjs` çalıştır. Tarayıcı kontrolleri Playwright ve Chrome kullanıyor. Çizim betiğinin ilk argümanı sorgu, ikincisi isteğe bağlı PNG yoludur. Örnek komut `node tools/check_mobile_draw.mjs "aa=0&sunshadow=0" deneme.png`. Ölçüm sırasında diğer tarayıcı testlerini kapat.
+
+<a id="telefon"></a>
+
+#### Telefon karşılaştırması
+
+Yerel telefon testi için aynı güvenilir Wi-Fi ağında, proje klasöründen `npm run preview -- --host <bilgisayarın-yerel-IP-adresi>` çalıştır. Yerel sunucunun gösterdiği adresin sonuna aşağıdaki sorguları ekle. Canlıdaki `dfb71b9` bu iki yeni anahtarı okumaz. Sorgular ayarlara kaydedilmez. Test sırasında aynı sahneyi, yatay yönü ve çözünürlüğü koru.
+
+| Deneme | Adres sonu |
+| --- | --- |
+| A · Mobil Düşük, normal görünüm | `/?tier=low&fps=detail&intro=trust&pr=1.25` |
+| B · Sadece güneş gölgeleri kapalı | `/?tier=low&fps=detail&intro=trust&pr=1.25&sunshadow=0` |
+| C · Sadece kenar yumuşatma kapalı | `/?tier=low&fps=detail&intro=trust&pr=1.25&aa=0` |
+| D · İkisi de kapalı | `/?tier=low&fps=detail&intro=trust&pr=1.25&sunshadow=0&aa=0` |
+
+Önce A ve D, fark belirginse B ve C. Aynı sahnede FPS, p95, 100 ms üzeri kare sayısı, Ana, Fiz, Çiz ve varsa GPU sürelerini karşılaştır. Sürüş için `intro=trust` yerine `ftue` kullan. 5. dalgadaki A/B/C farklı çözünürlük deneyiydi. Burada çözünürlük sabit.
 
 ### Cihaz bulguları • Dördüncü dalga sonrası
 
@@ -53,7 +118,7 @@ Canlı adreste bazen ilk sayfa bile gelmiyor, bazen intro veya menü sonrası ke
 - Mobilde acil olmayan çarpışma işleri için 48 işlem civarında duruluyor. Bu yumuşak sınır, çalışmakta olan adımı yarıda kesmiyor. Aracın altı için geçerli değil. Fizik alanı dışında kalan çarpışmalar, çizim verisi hâlâ tutuluyorsa güncelleme başına bir parça halinde kaldırılıyor. Uzun bir karede fizik zaten şehir akışını güncellediyse çizim aynı işi tekrarlamıyor. Bu arada araç taşınırsa yeni konum yine işleniyor.
 - Masaüstü Chrome izinde sipariş kartları ve mesai fişi açılırken uzun tarayıcı çizim işlemleri görüldü. İntro kartlarının hareketi korunuyor, seçilen kartın gölgesi artık tek adımda değişiyor. Fişin tırtıklı kenarlarında tüm yüzeyi kaplayan iki konik desen yerine küçük üçgenler tekrarlanıyor. Karşılaştırmada yazılar ve yerleşim korundu, kenar yumuşatmasında küçük farklar var. Normal menü, 3B sahne kalitesi ve çözünürlük basamakları değiştirilmedi.
 
-Yerel üretim paketini `node tools/check_intro_stream.mjs` ile dene. Playwright ve masaüstü Chrome, Türkçe, dokunmatik 856×384, DPR 1,875, Düşük, sabit 1070×480. Araç yerleştirmelerindeki sayaç farkları iki konum arasındaki acil kurulumları da kapsar. İlk 10 yerleştirmeden sonra intro atlanıp eğitime geçilir. `over100` satırları sırasıyla kare aralığı, son şehir güncelleme süresi, çarpışma işi, zaman ve yerleştirme sayısıdır. İlk 12 uzun aralık gösterilir. `longFrames` destekleniyorsa başlangıç, süre, betik süresi ve ekranı verir.
+Yerel üretim paketini `node tools/check_intro_stream.mjs` ile dene. Playwright ve masaüstü Chrome, Türkçe, dokunmatik 856×384, DPR 1,875, Düşük, sabit 1070×480. Araç yerleştirmelerindeki sayaç farkları iki konum arasındaki acil kurulumları da kapsar. İlk 10 yerleştirmeden sonra intro atlanıp eğitime geçilir. `over100` satırları sırasıyla kare aralığı, son şehir güncelleme süresi, çarpışma işi, zaman ve yerleştirme sayısıyla başlar. 7. dalgadan itibaren son iki sütun sahne hazırlama ve onu da içeren toplam çizim komutu süresini ms cinsinden gösterir. Bu iki süre toplanmamalı. İlk 12 uzun aralık gösterilir. `longFrames` destekleniyorsa başlangıç, süre, betik süresi ve ekranı verir.
 
 | Yerel Türkçe intro | Önce (`85e204a`) | Altıncı dalga |
 | --- | ---: | ---: |
@@ -69,7 +134,7 @@ Yerel üretim paketini `node tools/check_intro_stream.mjs` ile dene. Playwright 
 
 Ek stres kontrolü `node tools/check_intro_stream.mjs --cpu4` geçti. Başlangıç ekranından sonra 4× CPU yavaşlatmada da ilk yerleştirmeden sonra acil kurulum yoktu. Buna rağmen görünür karelerde 100 ms üstü aralıklar tekrarlandı. Pano civarında 170 ms aralık, `-1_0` parçasında 61,7 ms tek çarpışma adımı kaydedildi. Bunlar ayrı ölçümler. Bir adımın kendi süresi hâlâ bütçeyi aşabilir. Zemin birleşimlerinde tekerlek takılması riski nedeniyle fizik ağını bölmedik. Önceki sürümle aynı koşulda 4× karşılaştırma yapılmadı.
 
-Sıradaki çalışma 7. dalga. M22 ölçümü için aşağıdaki A/B bağlantılarına ek olarak `/?tier=low&fps=detail&intro&pr=1.25` ile baştan izle. Ayrıntılı gösterge altyazı üstüne gelebilir. Temiz görünüm için `fps` parametresini kaldır. Masaüstü sonuçları telefon FPS'si olarak yorumlanmamalı.
+M22 ölçümü için aşağıdaki A/B bağlantılarına ek olarak `/?tier=low&fps=detail&intro&pr=1.25` ile baştan izle. Ayrıntılı gösterge altyazı üstüne gelebilir. Temiz görünüm için `fps` parametresini kaldır. Masaüstü sonuçları telefon FPS'si olarak yorumlanmamalı.
 
 ### Beşinci dalga • M22 ölçümü
 
