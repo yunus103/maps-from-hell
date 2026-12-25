@@ -201,7 +201,7 @@ html:not(.is-touch) .set-ctl { display: none; }
 }
 
 .setup-screen {
-  position: absolute; inset: 0; z-index: 12; overflow: auto; pointer-events: auto;
+  position: absolute; inset: 0; z-index: 16; /* over the start gate */ overflow: auto; pointer-events: auto;
   display: flex; align-items: center; justify-content: center;
   padding: calc(var(--inset-t) + 1em) calc(var(--inset-r) + 1.5em) calc(var(--inset-b) + 1em) calc(var(--inset-l) + 1.5em);
   background: radial-gradient(ellipse at 50% 40%, rgba(38, 34, 31, 0.9), rgba(26, 23, 21, 0.97) 80%);

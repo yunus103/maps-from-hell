@@ -49,6 +49,8 @@ export function createSetupScreen(root: HTMLElement) {
       else {
         sc.remove();
         open = false;
+        // This tap serves as the start gate's as well. While the game still loads it would come too early.
+        if (!document.getElementById('boot')) document.querySelector<HTMLElement>('.gate')?.click();
       }
     });
   };
