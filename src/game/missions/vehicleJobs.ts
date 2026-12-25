@@ -347,13 +347,13 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   const g = ctx.graph;
   const tuning = districtTuning();
   const free = (p: Place) => !used.has(p.id);
-  const homes = g.places.filter((p) => p.kind === 'home' && free(p));
+  const homes = g.openPlaces.filter((p) => p.kind === 'home' && free(p));
   const rider = v.rider;
-  const pickups = rider || !v.item.shop ? homes : g.places.filter((p) => p.kind === 'shop' && p.shop === v.item.shop && free(p));
+  const pickups = rider || !v.item.shop ? homes : g.openPlaces.filter((p) => p.kind === 'shop' && p.shop === v.item.shop && free(p));
   if (pickups.length === 0) return null;
   const pickup = pickups[Math.floor(ctx.rand() * pickups.length)];
 
-  let targets = (v.to ? g.places.filter((p) => p.kind === 'shop' && p.shop === v.to) : rider ? g.places.filter((p) => p.kind !== 'mechanic') : homes)
+  let targets = (v.to ? g.openPlaces.filter((p) => p.kind === 'shop' && p.shop === v.to) : rider ? g.openPlaces.filter((p) => p.kind !== 'mechanic') : homes)
     .filter((p) => p !== pickup && free(p));
   if (j.id === 'vapur') {
     const pier = targets.filter((p) => /iskele|vapur/i.test(`${p.name.en} ${p.name.tr}`));

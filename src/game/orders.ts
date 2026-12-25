@@ -336,7 +336,7 @@ export function buildMissionOffer(
 // No shop or home appears twice on a board, recent pickup shops are avoided, and pickups come from the shops nearest
 // along the given route. "Long haul" goes to whichever offer has the longest full route afterwards.
 export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers): OrderOffer[] {
-  const homes = graph.places.filter((p) => p.kind === 'home');
+  const homes = graph.openPlaces.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
   const tuning = districtTuning();
   const vehicle = activeVehicle();
@@ -345,7 +345,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   const offers: OrderOffer[] = [];
   const free = (p: Place) => !usedPlaces.has(p.id);
 
-  const shopsFor = (i: ItemDef) => graph.places.filter((p) => p.kind === 'shop' && p.shop === i.shop && free(p));
+  const shopsFor = (i: ItemDef) => graph.openPlaces.filter((p) => p.kind === 'shop' && p.shop === i.shop && free(p));
   const usable = (i: ItemDef) =>
     carries(vehicle, i) && !onBoard.has(i.id) && (i.package === 'passenger' ? homes.filter(free).length > 1 : shopsFor(i).length > 0);
 
@@ -379,7 +379,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
     onBoard.add(item.id);
     const ride = item.package === 'passenger';
     const pickup = pickPickup(ride ? homes.filter(free) : shopsFor(item));
-    const targets = (ride ? graph.places.filter((p) => p.kind !== 'mechanic') : homes).filter((p) => p !== pickup && free(p));
+    const targets = (ride ? graph.openPlaces.filter((p) => p.kind !== 'mechanic') : homes).filter((p) => p !== pickup && free(p));
     const minDist = ride ? PASSENGER_MIN_DIST : tuning.minDropoff;
     const reachable = targets
       .map((h) => ({ h, d: graph.placeDist(pickup, h) }))
@@ -439,12 +439,12 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
     const slot = plain.splice(Math.floor(rand() * plain.length), 1)[0];
     const old = offers[slot];
     const used = new Set(offers.filter((_, i) => i !== slot).flatMap((o) => [o.pickup.id, o.dropoff.id]));
-    const pickups = graph.places
+    const pickups = graph.openPlaces
       .filter((p) => p.kind === 'shop' && p.shop === old.item.shop && inside(p, here.id) && !used.has(p.id))
       .map((p) => ({ p, lead: routeLeg(graph, from, p).length }))
       .sort((a, b) => a.lead - b.lead)
       .slice(0, CROSS_PICKUPS);
-    const homes = graph.places.filter((p) => p.kind === 'home' && inside(p, there.id) && !used.has(p.id));
+    const homes = graph.openPlaces.filter((p) => p.kind === 'home' && inside(p, there.id) && !used.has(p.id));
     const pairs = pickups.flatMap(({ p, lead }) =>
       homes.filter((h) => { const total = lead + graph.placeDist(p, h); return total >= CROSS_MIN && total <= CROSS_MAX; }).map((h) => ({ p, h })),
     );

@@ -343,7 +343,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function exTwist(order: ActiveOrder) {
     const o = order.offer;
-    const homes = graph.places
+    const homes = graph.openPlaces
       .filter((p) => p.kind === 'home' && p !== o.dropoff && p !== o.pickup)
       .filter((p) => {
         const d = routeLeg(graph, here(), p).length;
@@ -359,7 +359,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // Sponsored Route: a shop just off the way from the pickup to the dropoff.
   function sponsorFor(o: OrderOffer): { place: Place; extra: number } | null {
     const direct = graph.placeDist(o.pickup, o.dropoff);
-    const options = graph.places
+    const options = graph.openPlaces
       .filter((p) => p.kind === 'shop' && p !== o.pickup && p !== o.dropoff)
       .map((p) => ({ place: p, extra: graph.placeDist(o.pickup, p) + graph.placeDist(p, o.dropoff) - direct }))
       .filter((c) => c.extra >= SPONSOR_MIN_EXTRA && c.extra <= SPONSOR_MAX_EXTRA)

@@ -184,7 +184,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     const d = offer.dropoff;
     let best: Place | undefined;
     let bestD = NEIGHBOUR_MAX;
-    for (const p of graph.places) {
+    for (const p of graph.openPlaces) {
       if (p.kind !== 'home' || p === d || p === offer.pickup) continue;
       const dist = Math.hypot(p.x - d.x, p.z - d.z);
       if (dist <= bestD) [best, bestD] = [p, dist];
@@ -195,7 +195,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function breadStop(offer: OrderOffer): { place: Place; extra: number } | null {
     const direct = graph.placeDist(offer.pickup, offer.dropoff);
     let best: { place: Place; extra: number } | null = null;
-    for (const p of graph.places) {
+    for (const p of graph.openPlaces) {
       if (p.kind !== 'shop' || !p.shop || !BREAD_SHOPS.has(p.shop) || p === offer.pickup) continue;
       const extra = graph.placeDist(offer.pickup, p) + graph.placeDist(p, offer.dropoff) - direct;
       if (extra <= EKMEK_MAX_EXTRA && (!best || extra < best.extra)) best = { place: p, extra };

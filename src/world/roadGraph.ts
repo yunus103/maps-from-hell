@@ -192,6 +192,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
     for (const t of trees.values()) spare.push(t);
     trees.clear();
     mru = -1;
+    graph.openPlaces = places.filter((p) => !edges[p.edge].fake);
   }
 
   // Uniform XZ grid over the junction discs (+ sidewalk), edge bounds and node centres, so locate() and
@@ -261,6 +262,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
     nodes,
     edges,
     places,
+    openPlaces: places,
     spawn: map.spawn,
     ftue: { ...map.ftue },
     sample,

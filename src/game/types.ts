@@ -109,6 +109,7 @@ export interface RoadGraph {
   nodes: RoadNode[];
   edges: RoadEdge[];
   places: Place[];
+  openPlaces: Place[]; // those the honest route reaches in the current layout: a mural's street can hold a shop
   spawn: Spawn; // shift start
   ftue: FtueSetup;
   locate(x: number, z: number): RoadPos; // node if inside a junction disc (+ sidewalk), else nearest edge within width/2 + sidewalk

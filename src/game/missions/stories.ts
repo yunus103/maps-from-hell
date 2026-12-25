@@ -562,7 +562,7 @@ function pending(rank: number): Unlocked[] {
 }
 
 // ---------- Places ----------
-const placeById = (g: RoadGraph, id: number): Place | undefined => g.places.find((p) => p.id === id);
+const placeById = (g: RoadGraph, id: number): Place | undefined => g.openPlaces.find((p) => p.id === id);
 
 function regularPlace(g: RoadGraph, r: RegularDef): Place | undefined {
   const slot = r.slot && anchorsByType('regular').find((a) => a.slot === r.slot);
@@ -579,7 +579,7 @@ function spotPlace(g: RoadGraph, anchorId: string): Place | undefined {
   if (!a) return undefined;
   let best: Place | undefined;
   let bestD = Infinity;
-  for (const p of g.places) {
+  for (const p of g.openPlaces) {
     if (p.kind !== 'home' && p.kind !== 'shop') continue;
     const d = Math.hypot(p.x - a.p[0], p.z - a.p[2]);
     if (d < bestD) [best, bestD] = [p, d];
@@ -593,7 +593,7 @@ function legFrom(
   g: RoadGraph, from: Place, kind: 'home' | 'shop', tag: string | null, used: Set<number>, rand: () => number, ok: (p: Place) => boolean = () => true,
 ): Place | undefined {
   const t = districtTuning();
-  const list = g.places
+  const list = g.openPlaces
     .filter((p) => p.kind === kind && (!tag || p.shop === tag) && p !== from && !used.has(p.id) && ok(p))
     .map((p) => ({ p, d: g.placeDist(from, p) }))
     .sort((a, b) => a.d - b.d);

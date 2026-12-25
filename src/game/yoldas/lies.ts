@@ -192,7 +192,7 @@ export function pickDecoy(graph: RoadGraph, real: Place, rnd: () => number): Pla
     const p = graph.sample(real.edge, at / e.length, (real.side * e.width) / 4);
     return { ...real, id: -1, t: at / e.length, x: p.x, y: p.y, z: p.z };
   }
-  const near = graph.places.filter((p) => {
+  const near = graph.openPlaces.filter((p) => {
     if (p.edge === real.edge || (p.kind !== 'shop' && p.kind !== 'home')) return false;
     const d = graph.placeDist(real, p);
     return d >= DOOR_MIN && d <= DOOR_MAX;
