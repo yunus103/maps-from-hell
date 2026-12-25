@@ -695,7 +695,7 @@ export function createPassengers(
       comfort = order.packageHealth;
       if (r.aboard) figure.hide();
       else showFigure(order.offer.pickup, r.def.color, r.id);
-      figure.update(dt);
+      figure.update(dt, cs);
       if (phase !== 'driving') return;
       clock += dt;
 

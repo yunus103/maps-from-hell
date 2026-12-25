@@ -63,6 +63,14 @@ const CHAT_R = 0.5;
 const CHAT_OFF = 1.6;
 const PED_R = 0.24;
 const STEP_BACK = 0.8; // m a startled pedestrian steps back from a car
+// Raised hands (the startle and angry clips) are for real scares. A car that keeps to its lane scares nobody on the
+// pavement: its flank has to be over the kerb, or its line has to run right into them, moments away.
+const ON_KERB = 0.9; // m the car's centre lies inside the carriageway with its flank on the curb line
+const KERB_LEAD = 0.5; // s: also when it is about to be there
+const SCARE_PAD = 0.35; // m beyond the car's side
+const SCARE_T = 1.1; // s
+const ANGRY_CD = 3; // s between two people shaking a fist at the player (whoever was hit always does)
+const ANGRY_SLOW = 0.35; // chance after a scare from a slow car
 const SIT_FWD = 0.4;
 const PLAZA_R = 95; // m: terrace seats this close to the player are kept occupied
 const PLAZA_FILL = 0.6;
@@ -533,6 +541,8 @@ export function createPedBrain(
   let vendorT = 0;
   let nearCd = 0;
   let honkCd = 0;
+  let angryT = 0; // nobody new shakes a fist before this time
+  let playerOnKerb = false; // the player's car is over a curb line, or off the streets
   let hornBarkT = 0;
   let filmCd = 0;
   let passT = 0;
@@ -1457,7 +1467,9 @@ export function createPedBrain(
     const onZebra = !!cl && p.leadT <= 0;
     // a child out in the street with its adult keeps up with them (stepFollower) rather than freeze there
     const kidOut = () => p.leader >= 0 && nav.roadDepth(p.x, p.z) > ROAD_OK;
-    if (Math.abs(perp) < corridor && ahead < sp * 2.6 + 4 && tta < 2.6) {
+    const mounting = isPlayer && playerOnKerb;
+    const scares = onZebra || mounting || (Math.abs(perp) < c.halfW + SCARE_PAD && tta < SCARE_T);
+    if (scares && Math.abs(perp) < corridor && ahead < sp * 2.6 + 4 && tta < 2.6) {
       if (onZebra) {
         // out on the zebra: run for the nearer curb (stepNav)
         if (!p.hurry) stats.scatters++;
@@ -1470,16 +1482,13 @@ export function createPedBrain(
       if (isPlayer || p.off < 0.5) return startle(p, c, sp, isPlayer);
     }
     if (onZebra) return;
-    if (isPlayer && p.react === 'none' && d2 < LOOK_RANGE * LOOK_RANGE && ahead > 0 && sp > 0.8 && !kidOut()) {
-      const carOff = offAt(p, c.x, c.z).off;
-      if (carOff > -1.6) {
-        // A car creeping along the curb or onto the sidewalk: stop, look, step back towards the wall.
-        const [tx, tz] = clampTarget(p, p.x + (p.x - c.x) * 0.15, p.z + (p.z - c.z) * 0.15, 0);
-        startReact(p, 'look', 1.2);
-        reachTo(p, tx, tz, 0.6);
-        stats.looks++;
-        setClip(p, 'startle');
-      }
+    if (mounting && p.react === 'none' && d2 < LOOK_RANGE * LOOK_RANGE && ahead > 0 && sp > 0.8 && !kidOut()) {
+      // A car creeping onto the sidewalk: stop, look, step back towards the wall.
+      const [tx, tz] = clampTarget(p, p.x + (p.x - c.x) * 0.15, p.z + (p.z - c.z) * 0.15, 0);
+      startReact(p, 'look', 1.2);
+      reachTo(p, tx, tz, 0.6);
+      stats.looks++;
+      setClip(p, 'startle');
     }
   }
 
@@ -1575,8 +1584,16 @@ export function createPedBrain(
         p.oz = p.fromZ + (p.toZ - p.fromZ) * ease;
         trackGap(p);
         if (u >= 1) {
-          if (p.scared) faceAngry(p);
-          else endReact(p);
+          if (p.scared && time > angryT && (p.carFast || rand() < ANGRY_SLOW)) {
+            angryT = time + ANGRY_CD;
+            faceAngry(p);
+          } else if (p.scared) {
+            // hands down, stays clear and watches the car go before walking on
+            p.scared = false;
+            startReact(p, 'look', ANGRY_T);
+            [p.toX, p.toZ] = [p.ox, p.oz];
+            setClip(p, 'idle');
+          } else endReact(p);
         }
         break;
       }
@@ -1757,8 +1774,8 @@ export function createPedBrain(
       p.cue = k ? 1.35 : 0.1; // one after the other
     });
   }
-  // The player's horn: people ahead within HONK_R turn round, about half glare, someone close steps back; one
-  // grumbles. Holding or spamming the horn: one reaction per HONK_CD, per person HONK_PED_CD.
+  // The player's horn: people ahead within HONK_R turn round to look, someone close steps back, and now and then the
+  // nearest shakes a fist and grumbles. Holding or spamming the horn: one reaction per HONK_CD, per person HONK_PED_CD.
   function honk(x: number, z: number, heading: number) {
     if (time < honkCd) return;
     honkCd = time + HONK_CD;
@@ -1782,21 +1799,18 @@ export function createPedBrain(
         p.toZ = p.oz;
         continue;
       }
-      if (rand() < 0.5 && !p.kid) {
-        startReact(p, 'angry', ANGRY_T);
-        setClip(p, 'angry');
-        if (d < bd) [barker, bd] = [p, d];
-      } else {
-        startReact(p, 'look', 1.3);
-        setClip(p, 'startle');
-        // close to the car: a step back, away from it
-        if (d < 6) reachTo(p, ...(clampTarget(p, p.x + (dx / (d || 1)) * 0.7, p.z + (dz / (d || 1)) * 0.7, 0) as [number, number]), 0.7);
-        else [p.toX, p.toZ] = [p.ox, p.oz];
-      }
+      if (!p.kid && d < bd) [barker, bd] = [p, d];
+      startReact(p, 'look', 1.3);
+      setClip(p, 'idle');
+      // close to the car: a step back, away from it
+      if (d < 6) reachTo(p, ...(clampTarget(p, p.x + (dx / (d || 1)) * 0.7, p.z + (dz / (d || 1)) * 0.7, 0) as [number, number]), 0.7);
+      else [p.toX, p.toZ] = [p.ox, p.oz];
     }
     if (barker && time > hornBarkT) {
       hornBarkT = time + HORN_BARK_CD;
       bark('grumble', barker, 'horn');
+      startReact(barker, 'angry', ANGRY_T);
+      setClip(barker, 'angry');
     }
   }
   // Now and then someone (an esnaf first) has a word for a player driving slowly by.
@@ -2716,6 +2730,7 @@ export function createPedBrain(
     me.vx = car.vx;
     me.vz = car.vz;
     me.heading = car.heading;
+    playerOnKerb = nav.roadDepth(car.x, car.z) < ON_KERB || nav.roadDepth(car.x + car.vx * KERB_LEAD, car.z + car.vz * KERB_LEAD) < ON_KERB;
     holds(dt);
     for (const b of buckets.values()) b.n = 0;
     for (const p of peds) {
