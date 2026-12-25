@@ -4,7 +4,9 @@ import { tx } from '../game/lang';
 import { openCardGuide } from './cardGuide';
 import { openDialog } from './dialog';
 import { createTitleFullscreenButtons } from './fullscreen';
+import { FB, openFeedback } from './feedbackForm';
 import { el } from './hud';
+import { privacyLink } from './pauseMenu';
 import { openSettings, SS } from './settingsPanel';
 import { S } from './strings';
 
@@ -40,9 +42,11 @@ export function openMoreMenu(o: {
   item(S.guide_btn, () => openCardGuide(o.root));
   item(S.replay_intro, o.replayIntro);
   item(SS.settings, () => openSettings(o.host, o.opener));
+  item(FB.title, () => openFeedback(o.host, o.opener));
   const row = el('div', 'more-row', d.body);
   o.langToggle(row);
   createTitleFullscreenButtons(row);
+  privacyLink(row);
   o.records(d.body);
   return d;
 }

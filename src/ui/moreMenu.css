@@ -5,7 +5,7 @@
 .dlg-more .lang .kbd-ghost { min-width: 1.8em; border: 0.12em solid rgba(232, 220, 194, 0.5); }
 .more-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em; }
 .more-btns .btn { min-width: 0; width: 100%; }
-.more-btns .btn:last-child { grid-column: 1 / -1; }
+.more-btns .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .more-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em 1.2em; }
 .dlg-more .best-chips { flex-wrap: wrap; justify-content: flex-start; }
 /* narrow enough to stay centred without meeting a tablet's corner buttons */

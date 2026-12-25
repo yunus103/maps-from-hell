@@ -102,6 +102,7 @@ export default defineConfig(({ command }) => {
     // rapier is served as is, through rapierWasm() above.
     optimizeDeps: { entries: ['index.html'], exclude: ['@dimforge/rapier3d-compat'] },
     build: {
+      license: { fileName: 'licenses.txt' }, // the bundled libraries' licence texts; public/privacy.html links it
       // Vite's defaults, but Safari 16.4: iPhones that stay on iOS 15 or 16.0 can't parse three's static blocks.
       target: ['chrome111', 'edge111', 'firefox114', 'safari15.4', 'ios15.4'],
       // Its own chunk, so that it runs before the shared chunks that load models as they are imported.
