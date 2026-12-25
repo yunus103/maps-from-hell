@@ -179,6 +179,15 @@ function createRenderer() {
   }
 }
 const renderer = createRenderer();
+// WebGL gives a `flat` varying the value of a triangle's last corner, Metal that of its first. To bridge that, Safari 27.2
+// copies the index buffer for every sub-draw and keeps the copies: iPhones killed the page at 2 GB. Our `flat`
+// varyings (the city's ground layer and asphalt test) come out the same from any corner, so the first one will do.
+function useFirstCorner() {
+  const ext = renderer.getContext().getExtension('WEBGL_provoking_vertex');
+  ext?.provokingVertexWEBGL(ext.FIRST_VERTEX_CONVENTION_WEBGL);
+}
+useFirstCorner();
+renderer.domElement.addEventListener('webglcontextrestored', useFirstCorner);
 setupTextures(renderer);
 const ladder = qualityLadder(window.devicePixelRatio);
 // ?q=<level> pins a ladder level, ?pr=<ratio> renders at exactly that pixel ratio (whatever the tier and the screen's
