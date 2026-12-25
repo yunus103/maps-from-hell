@@ -24,7 +24,7 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 
 ## Güncel durum ve devam sırası • 25 Aralık 2026
 
-İlk altı dalga `dfb71b9` ile `main` üzerinden [canlıya](https://mapsfromhell.com/) çıktı. 7 ve 8 yalnızca `codex/mobile-30fps` dalında. **M14 canlı sürümü açtı ancak kullanıcı hâlâ oynanamayacak kadar takılma bildirdi.** M14 ve M22 için ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
+İlk sekiz dalga `main` üzerinden [canlıda](https://mapsfromhell.com/). **Kullanıcı Ultra Performans ile M14'ü oynanabilir buldu.** Ölçüm kaydı alınmadı. M22 denenmedi, ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
 
 1. **Tamamlandı** — İlk mobil iyileştirmeler ve FPS göstergesi, `4c26267` dahil.
 2. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52` ve `cb5efc5`.
@@ -32,8 +32,8 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 4. **Tamamlandı** — Mobil indirme sırası, intro hazırlığı ve geçici şehir tamponları, `8bd2ceb`.
 5. **Ölçüm aracı hazır, M22 karşılaştırması ertelendi** — Gerçek telefonda ana iş parçacığı, fizik ve GPU maliyetlerini ayır. Aynı sahnede farklı çözünürlükleri karşılaştır.
 6. **Yayında** — İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar.
-7. **Yerel, sahada yetersiz** — `9ee80ef` mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Son telefon örneklerinde 10–16,9 FPS.
-8. **Yerel, telefon testi bekliyor** — Ultra Performans, daha az şehir geometrisi, güneş gölgesiz çizim, uyarlamalı çözünürlük ve mobil grafik adları.
+7. **Yayında, tek başına yetersiz** — `9ee80ef` mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Son telefon örneklerinde 10–16,9 FPS.
+8. **Yayında, M14'te oynanabilir** — Ultra Performans, daha az şehir geometrisi, güneş gölgesiz çizim, uyarlamalı çözünürlük ve mobil grafik adları.
 9. **Sırada** — Doku sıkıştırması, bellek zirveleri ve **Android ile iOS'ta** açılış güvenilirliği.
 10. Trafik, yayalar, fizik ve işlemci maliyeti.
 11. Akşam geçişi, cihazın ısınması ve uzun oturum doğrulaması.
@@ -45,6 +45,10 @@ Bu sıra M22 saha testi sonrası onaylandı. Her dalgayı ayrı doğrula ve kayd
 ### Açılmama sorunu • Devam ediyor
 
 25 Aralık kontrolünde mevcut ağdan ana belge ve `/assets/index-jUq4MHW5.js` HTTP 200 döndü. Pakette `dfb71b9` ve grafik kurtarma kodu var. Daha önceki yayında Chrome dokunmatik profili çevrimdışıyken WebGL kaybı tetiklendiğinde yeni sürüm sayfada kaldı ve grafikler geri geldiğinde eğitime geçebildi. Bu, gerçek telefondaki hatayı açıklamıyor. İlk HTML hiç ulaşmazsa veya tarayıcı sekme işlemini kapatırsa oyun içindeki kurtarma kodu çalışamayabilir.
+
+Etkilenen iPhone'un ekran görüntüsünde Safari'nin “sayfasında birçok kez sorun oluştu” iletisi var ve telefon Wi-Fi'da. O telefonda sayfa açılıyor, sonra tarayıcı sayfayı üst üste kapatıyor. En güçlü şüpheli bellek, gerçek telefonda kanıtlanmadı. Bilgisayarda iPhone kimliğiyle Dengeli profil intro öncesinde Chrome'un çizim ve sayfa işlemlerinde toplam yaklaşık 2,0 GB tuttu. İntronun ikinci garaj sahnesi açılmadığında yaklaşık 280 MB, yüklenmiş resimlerin kopyaları bırakıldığında yaklaşık 150 MB daha az. Bu iki değişiklik henüz yapılmadı.
+
+Oyun artık bulunduğu ekranı sayfa öndeyken kaydediyor (`src/net/crashMark.ts`). Tarayıcı sayfayı kapatırsa kayıt silinmeden kalır ve sonraki açılışta `page_crashed` olayı olarak bildirilir. Telefonda `/?safe` kutusundaki `crash` satırı son çökmenin ekranını, grafik seviyesini ve saatini gösterir. Aynı telefonda `/?safe` ile `/?safe&tier=ultra` karşılaştırması belleğin payını sınar.
 
 Etkilenen bir telefonda önce normal bağlantıyı aç. Aynı tarayıcıyı, ekran yönünü ve önbellek koşulunu koru. Her seferinde tek koşulu değiştir. Cihaz zorlanıyor veya aşırı ısınıyorsa denemeyi durdur.
 

@@ -16,7 +16,7 @@ import { openAudioDevice, playMusic, playSting, setAudioPaused, setSceneDuck, st
 import { createAmbience } from './ambience';
 import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
-import { CANVAS_AA, MOBILE, QUALITY, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
+import { CANVAS_AA, MOBILE, QUALITY, TIER, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
 import { onSettingsChange, settings } from './settings';
 import type { CarSample, CityEvent, GamePhase, Place, ScreenActions, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
@@ -68,7 +68,7 @@ import { activeVehicle } from './game/vehicles';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
-import { bootDone, bootFailed, bootProgress, breathe } from './ui/boot';
+import { bootDone, bootFailed, bootProgress, breathe, onBootProgress } from './ui/boot';
 import { watchGraphics } from './ui/graphicsRecovery';
 import { createCutscenePlayer, type StageProbe } from './ui/cutscene';
 import { BALCONIES } from './world/kitNames';
@@ -80,10 +80,13 @@ import { installS6Debug } from './debug';
 import './ui/safeDebug';
 import { createSpeechBubbles } from './ui/speechBubbles';
 import { initAnalytics } from './net/analytics';
+import { watchCrashes } from './net/crashMark';
 import { sessionStarted } from './game/telemetry';
 import { careerShifts } from './game/progression';
 
 initAnalytics(); // before the first await, so a boot that fails is counted too
+const atStage = watchCrashes(TIER);
+onBootProgress((pct) => atStage(`boot ${pct}%`));
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -1360,6 +1363,9 @@ onArrival(() => {
 
 renderer.setAnimationLoop((time) => {
   if (graphicsLost()) return;
+  if (booted) {
+    atStage(intro ? `intro ${intro.sceneId()}` : covered ? 'loading' : game?.garage.isOpen() ? 'garage' : game?.shift.state.phase ?? 'drive');
+  }
   // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
   if (game && touchUi.isPortrait()) {
     // A drive starting upright (board pick, free drive, continue) keeps the rotate card over the pause screen.

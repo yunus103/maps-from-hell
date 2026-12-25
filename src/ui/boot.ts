@@ -27,10 +27,14 @@ function show() {
   if (text) text.textContent = `${pct}% · ${(bytes / 1e6).toFixed(1)} MB`;
 }
 
+let onProgress = (_pct: number) => {};
+export const onBootProgress = (cb: (pct: number) => void) => void (onProgress = cb);
+
 // 0..1 of the loading done; the bar never goes back.
 export function bootProgress(f: number) {
   done = Math.max(done, Math.min(f, 1));
   show();
+  onProgress(Math.round(100 * done));
 }
 
 export function bootBytes(n: number) {

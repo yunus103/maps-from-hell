@@ -1,7 +1,8 @@
 // ?safe — a small readout of what the device reports, for checking a real iPhone in Safari, landscape with the bars,
 // and from the home screen: the raw env() safe areas, window / visual viewport / screen sizes, pixel ratio, display
-// mode, the game canvas's box, and what the layout system (viewport.ts) made of it. Re-measured on resize / rotation
+// mode, the game canvas's box, what the layout system (viewport.ts) made of it, and where the last visit crashed, if it did. Re-measured on resize / rotation
 // only. ?notch (fake insets on desktop) lives in viewport.ts.
+import { lastCrash } from '../net/crashMark';
 import { onViewportChange, viewport } from './viewport';
 
 if (new URLSearchParams(location.search).has('safe')) {
@@ -35,6 +36,7 @@ if (new URLSearchParams(location.search).has('safe')) {
       `app   ${v.x},${v.y} ${v.w}×${v.h}  safe ${v.safe.t}/${v.safe.r}/${v.safe.b}/${v.safe.l}${v.keyboard ? `  kb ${v.keyboard}` : ''}`,
       `#ui   ${ui ? `${r(ui.left)},${r(ui.top)} ${r(ui.width)}×${r(ui.height)}` : '—'}  font ${getComputedStyle(document.getElementById('ui') ?? document.body).fontSize}`,
       `mode  ${v.standalone ? 'home screen' : 'browser'}${v.fullscreen ? ' fullscreen' : ''}  ${v.portrait ? 'portrait' : 'landscape'}`,
+      `crash ${lastCrash ? `${lastCrash.stage}  ${lastCrash.graphics}  ${lastCrash.build}  ${new Date(lastCrash.at).toLocaleTimeString()}` : '—'}`,
     ].join('\n');
   };
   onViewportChange(() => setTimeout(measure, 0));

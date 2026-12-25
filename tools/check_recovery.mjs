@@ -177,7 +177,40 @@ async function graphics(url) {
   console.log('Repeated loss, paused driving, resume and explicit restart passed');
 }
 
+// A killed page runs none of our code: the next load has to find out by itself. A foreign script that doesn't
+// arrive (ad blockers) is no failed boot.
+async function crash() {
+  const c = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, deviceScaleFactor: 2 });
+  await c.addInitScript(() => localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true })));
+  await c.route('**/*', r => r.request().url().startsWith(root) ? r.continue() : r.abort());
+  await c.route(url + '&safe', async r => {
+    const page = await r.fetch();
+    await r.fulfill({ response: page, body: (await page.text()).replace('</body>', '<script src="https://foreign.invalid/x.js"></script></body>') });
+  });
+  const open = async () => {
+    const p = await c.newPage();
+    await p.goto(url + '&safe', { waitUntil: 'domcontentloaded' });
+    await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
+    return p;
+  };
+  const last = p => p.evaluate(() => /crash (.*)/.exec([...document.querySelectorAll('pre')].map(e => e.textContent).join())[1]);
+  const p = await open();
+  assert.equal(await last(p), '—');
+  await p.reload({ waitUntil: 'domcontentloaded' }); // leaving normally is no crash, not even halfway through a boot
+  await p.waitForFunction(() => /crash/.test(document.querySelector('pre')?.textContent));
+  assert.equal(await last(p), '—');
+  await p.waitForFunction(() => /boot/.test(localStorage.getItem('mfh.alive')));
+  const crashed = p.waitForEvent('crash');
+  (await c.newCDPSession(p)).send('Page.crash').catch(() => {});
+  await crashed;
+  const again = await open();
+  assert.match(await last(again), /^boot \d+% +low/);
+  await c.close();
+  console.log('Crash note, normal reload and blocked foreign script passed');
+}
+
 try {
+  await crash();
   await boot();
   await graphics(url);
   await phoneMeter('detail', 1.25, false);
