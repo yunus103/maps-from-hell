@@ -270,9 +270,10 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   const rotCopy = app ? el('button', 'btn btn-primary rotate-copy', rotate) : null;
   if (rotCopy) {
     rotCopy.type = 'button';
-    rotCopy.onclick = (e) => {
+    rotCopy.onclick = async (e) => {
       e.stopPropagation(); // the card itself is the fullscreen button
-      void navigator.clipboard?.writeText(`${location.origin}/?utm_source=${app}`).then(() => (rotCopy.textContent = tx(S.copied)), () => {});
+      const ok = await navigator.clipboard?.writeText(`${location.origin}/?utm_source=${app}`).then(() => true, () => false);
+      rotCopy.textContent = ok ? tx(S.copied) : location.host; // these browsers often refuse: show what to type
     };
   }
   const relabelRotate = () => {

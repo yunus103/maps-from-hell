@@ -93,7 +93,7 @@ type Active = { gain: GainNode; x: number; z: number; caused: boolean; end: numb
 export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   const dev = new URLSearchParams(location.search).has('dev');
   const picker = createNpcBarkPicker();
-  const bytes = new Map<string, ArrayBuffer | null>(); // url -> compressed clip (null = failed)
+  const bytes = new Map<string, ArrayBuffer>(); // url -> compressed clip; a failed one is fetched again next time
   const fetching = new Map<string, Promise<ArrayBuffer | null>>();
   const decoded = new Map<string, AudioBuffer>(); // LRU: most recent last
   const decoding = new Map<string, Promise<AudioBuffer | null>>();
@@ -117,7 +117,7 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
     let p = fetching.get(url);
     if (!p) {
       p = clipBytes(url).then((b) => {
-        bytes.set(url, b);
+        if (b) bytes.set(url, b);
         fetching.delete(url);
         return b;
       });

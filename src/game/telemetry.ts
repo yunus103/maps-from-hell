@@ -33,7 +33,13 @@ const localDay = (t = Date.now()): number => Math.floor((t - new Date(t).getTime
 let stats: Stats | null = readJSON<Stats | null>(KEY, null);
 let sink: Sink | null = null;
 const held: [string, EventProps][] = [];
-const save = () => stats && writeJSON(KEY, stats);
+// Changes what is stored, not this page's copy: another tab may have counted in the meantime.
+function count(change: (s: Stats) => void) {
+  if (!stats) return;
+  stats = readJSON<Stats | null>(KEY, null) ?? stats;
+  change(stats);
+  writeJSON(KEY, stats);
+}
 
 function context(): EventProps {
   if (!stats) return { days_since_first_play: 0, session_number: 0, shifts_completed: 0, legacy_save: false };
@@ -68,16 +74,24 @@ export function sessionStarted(loadMs: number, priorShifts: number) {
       returned: false, legacy: priorShifts > 0,
     };
   }
-  const s = stats;
-  s.sessionsToday = s.lastDay === today ? s.sessionsToday + 1 : 1;
-  s.lastDay = today;
-  s.sessions++;
-  const firstReturn = !s.returned && today > s.firstDay;
-  if (firstReturn) s.returned = true;
-  save();
-  if (isNew && !s.legacy) track('first_launch');
-  // first_of_day + days_since_first_play give next-day / 7-day return; first_return counts each returning player once.
-  track('boot_ok', { load_ms: Math.round(loadMs), first_of_day: s.sessionsToday === 1, first_return: firstReturn });
+  const back = countSession();
+  if (isNew && !stats.legacy) track('first_launch');
+  track('boot_ok', { load_ms: Math.round(loadMs), ...back });
+}
+
+// first_of_day + days_since_first_play give next-day / 7-day return; first_return counts each returning player once.
+function countSession() {
+  const today = localDay();
+  const back = { first_of_day: false, first_return: false };
+  count((s) => {
+    back.first_of_day = s.lastDay !== today || s.sessions === 0;
+    back.first_return = !s.returned && today > s.firstDay;
+    s.sessionsToday = back.first_of_day ? 1 : s.sessionsToday + 1;
+    s.lastDay = today;
+    s.sessions++;
+    if (back.first_return) s.returned = true;
+  });
+  return back;
 }
 
 export function tutorialDone() {
@@ -89,8 +103,7 @@ export function tutorialDone() {
 // finished shift had them before this counter existed.
 export function firstTime(step: 'tutorial_start' | 'first_delivery') {
   if (!stats || stats.shiftsCompleted || stats.steps?.includes(step)) return;
-  (stats.steps ??= []).push(step);
-  save();
+  count((s) => (s.steps ??= []).push(step));
   track(step);
 }
 
@@ -103,8 +116,10 @@ export function introEnded(outcome: 'watched' | 'skipped' | 'failed', beat: stri
 // running total of this page load, and the last part's `stage` is where the player left.
 const PLAY_EVERY = 120; // s of play between two parts
 const SLOW_FRAME = 0.05; // s
+const AWAY_MS = 30 * 60_000; // phones keep a page for days: play after this long a break is a new session
 const part = { seconds: 0, drive: 0, frames: 0, slow: 0 };
 let sessionSeconds = 0;
+let lastPlayed = 0; // ms
 let stage = '';
 let drove = false; // since the last look
 
@@ -112,6 +127,11 @@ let drove = false; // since the last look
 export function played(seconds: number, now: string, used: boolean) {
   if (!used && !drove && !now.startsWith('intro')) return;
   drove = false;
+  if (lastPlayed && Date.now() - lastPlayed > AWAY_MS) {
+    sessionSeconds = 0;
+    track('session_resumed', countSession());
+  }
+  lastPlayed = Date.now();
   part.seconds += seconds;
   sessionSeconds += seconds;
   stage = now;
@@ -128,12 +148,10 @@ export function droveFrame(dt: number) {
 
 export function reportPlay() {
   if (part.seconds < 1) return;
-  if (stats) {
-    stats.played = (stats.played ?? 0) + part.seconds;
-    save();
-  }
+  count((s) => (s.played = (s.played ?? 0) + part.seconds));
   track('play_time', {
-    seconds: Math.round(part.seconds), session_seconds: Math.round(sessionSeconds), drive_seconds: Math.round(part.drive), stage,
+    seconds: Math.round(part.seconds), session_seconds: Math.round(sessionSeconds),
+    drive_seconds: Math.round(Math.min(part.drive, part.seconds)), stage,
     fps: part.drive > 5 ? Math.round(part.frames / part.drive) : null,
     slow_frames_pct: part.drive > 5 ? Math.round((1000 * part.slow) / part.frames) / 10 : null,
   });
@@ -159,10 +177,7 @@ function abandon(via: 'title' | 'restart' | 'closed') {
 export function shiftStarted(info: { daily: boolean; city: string; vehicle: string }, progress: () => { deliveries: number; earnings: number }) {
   abandon('restart');
   running = { started: Date.now(), daily: info.daily, progress };
-  if (stats) {
-    stats.shiftsStarted++;
-    save();
-  }
+  count((s) => s.shiftsStarted++);
   const n = stats?.shiftsStarted ?? 1;
   track('shift_start', { shift_number: n, ...info });
   if (n === 2) track('second_shift_started');
@@ -174,10 +189,7 @@ export function shiftEnded(info: {
 }) {
   const seconds = running ? Math.round((Date.now() - running.started) / 1000) : null;
   running = null;
-  if (stats) {
-    stats.shiftsCompleted++;
-    save();
-  }
+  count((s) => s.shiftsCompleted++);
   track('shift_end', {
     outcome: 'completed', reason: info.reason, daily: info.daily, unranked: info.unranked, earnings: Math.round(info.earnings),
     deliveries: info.deliveries, lies_caught: info.liesCaught, lies_followed: info.liesFollowed,

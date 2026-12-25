@@ -1507,7 +1507,7 @@ renderer.setAnimationLoop((time) => {
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.
   if (simulate && ADAPTIVE) quality.sample(dt);
-  if (simulate && car.stats.speed > 1) droveFrame(dt);
+  if (simulate && !intro && car.stats.speed > 1) droveFrame(dt);
   // The garage is an opaque full-screen 3D stage with its own renderer, and the first-launch settings cover
   // everything too: the world behind them needn't draw.
   if (game?.garage.isOpen() || (booted && setupOpen())) {

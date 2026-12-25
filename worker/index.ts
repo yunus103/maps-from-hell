@@ -80,6 +80,8 @@ async function feedback(request: Request, env: Env): Promise<Response> {
   ).first<{ n: number }>();
   if ((recent?.n ?? 0) >= HOURLY_CAP) return reply(429, { error: 'rate' });
 
+  // public/privacy.html: kept for at most two years.
+  await env.DB.prepare("DELETE FROM feedback WHERE created_at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-2 years')").run();
   await env.DB.prepare('INSERT INTO feedback (text, contact, build, lang, device, page) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(text, contact || null, label(body.build, 40), label(body.lang, 8), device, label(body.page, 200))
     .run();

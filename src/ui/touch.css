@@ -125,4 +125,5 @@ html.is-touch .corner.drive .cbtn-pause { order: 3; margin-left: 0.5em; }
 @keyframes rotate-hint { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
 .rotate-title { font-size: 1.8em; font-weight: 900; text-wrap: balance; }
 .rotate-body { max-width: 24em; font-size: 1.1em; opacity: 0.8; text-wrap: balance; }
+.rotate-copy { justify-content: center; }
 .rotate-tap { margin-top: 0.6em; padding: 0.4em 1em; border: 0.14em solid var(--orange); border-radius: 99px; color: var(--orange-hi); }

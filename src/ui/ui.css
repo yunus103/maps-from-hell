@@ -340,7 +340,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 /* wide screens: beside the payout slip, not over its last lines and buttons */
 @container app (orientation: landscape) and (min-height: 501px) {
-  .hud[data-phase="shiftEnd"] .hud-sub { left: 17cqw; bottom: calc(var(--inset-b) + 2em); max-width: 30cqw; }
+  .hud[data-phase="shiftEnd"] .hud-sub { left: 17cqw; bottom: calc(var(--inset-b) + 2em); max-width: min(30cqw, 66cqw - 456px); }
 }
 .sub-who {
   flex: none; padding: 0.1em 0.45em; border-radius: 0.4em;
@@ -791,9 +791,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .slip-sub { margin: 0; font-size: max(12px, 0.9em); line-height: 1.35; opacity: 0.8; }
 .slip-rows { display: flex; flex-direction: column; gap: 0.3em; padding: 0.8em 0; }
 .slip-row { display: flex; align-items: baseline; gap: 0.4em; font-size: max(11px, 0.98em); }
-.slip-label { flex: none; white-space: nowrap; }
+.slip-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slip-dots { flex: 1; border-bottom: 0.14em dotted rgba(38, 34, 31, 0.45); transform: translateY(-0.25em); }
-.slip-val { min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a long item name gives way first, an amount never does */
+.slip-val { flex: 0 1000 auto; min-width: 5ch; text-align: right; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slip-row.neg .slip-val { color: var(--red); }
 .slip-row.total { margin-top: 0.3em; padding-top: 0.45em; border-top: 0.2em double var(--ink); font-size: 1.45em; font-weight: 900; }
 .slip-row.total .slip-dots { border-bottom: none; }
@@ -989,8 +990,11 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
     font-size: max(12px, 0.95em); bottom: calc(0.4 * var(--inset-b)); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
   }
-  /* the slip and its buttons fill the screen: over the slip's title rather than its last lines */
-  .hud[data-phase="shiftEnd"] .hud-sub { top: calc(var(--inset-t) + 0.4em); bottom: auto; left: 38cqw; max-width: 60cqw; }
+  /* the slip and its buttons fill the screen, but for the corner under the buttons */
+  .hud[data-phase="shiftEnd"] .hud-sub {
+    left: auto; right: calc(var(--inset-r) + 0.6em); max-width: min(14em, 24cqw); transform: none;
+    flex-direction: column; align-items: flex-start; gap: 0.2em; line-height: 1.2;
+  }
   /* bottom: two stacked toasts (the short-screen cap) end under the dest pointer (y ≥ 80) */
   .hud-toasts { font-size: max(11px, 0.75em); bottom: calc(58% + 0.4em); max-width: max(20em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 20em: a short toast stays on one line, still clear of the phone card */
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
@@ -1002,6 +1006,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
   .scr-board .scr-sub { display: none; }
+  .screen.scr-board:has(.trust-tip) { gap: 0.3em; } /* the tip ends above the subtitle */
   /* the trust tip as one paragraph across the width: two lines instead of four */
   .trust-tip { max-width: 100%; padding: 0.35em 0.8em; gap: 0.6em; }
   .trust-tip-ico { width: 1.6em; height: 1.6em; }
@@ -1072,7 +1077,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   /* a column beside the slip, starting under the corner's sound and fullscreen buttons */
   .end-btns {
     grid-template-columns: minmax(0, 1fr); width: auto; align-self: flex-start; margin-top: calc(var(--inset-t) + max(44px, 2.6em) + 1.1em);
-    position: static; padding: 0; background: none; box-shadow: none;
+    position: sticky; top: calc(var(--inset-t) + max(44px, 2.6em) + 1.1em); bottom: auto; padding: 0; background: none; box-shadow: none;
   }
   .end-btns .btn { min-width: 11em; }
   .stamp-unranked { font-size: max(11px, 0.95em); top: 52%; right: 6%; } /* the empty foot of the right column */

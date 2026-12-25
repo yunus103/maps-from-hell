@@ -1589,7 +1589,7 @@ export function createPedBrain(
             faceAngry(p);
           } else if (p.scared) {
             // hands down, stays clear and watches the car go before walking on
-            p.scared = false;
+            p.scared = p.carFast = false;
             startReact(p, 'look', ANGRY_T);
             [p.toX, p.toZ] = [p.ox, p.oz];
             setClip(p, 'idle');

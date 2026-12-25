@@ -57,7 +57,7 @@
         <h2>Cihazında kalanlar</h2>
         <p>
           Oyun kaydın (kasa, araçlar, kozmetikler, rütbe, rekorlar) ve ayarların (ses, dil, grafik, küfür filtresi)
-          tarayıcının yerel deposunda (localStorage) durur; bize gönderilmez. Aynı yerde ilk oynadığın gün, kaç kez ve
+          tarayıcının yerel deposunda (localStorage) durur; aşağıda Analitik başlığında sayılan birkaç değer dışında bize gönderilmez. Aynı yerde ilk oynadığın gün, kaç kez ve
           toplam kaç dakika oynadığını, kaç mesai bitirdiğini sayan küçük sayaçlar da var; bunlar aşağıdaki analitik
           olaylarla birlikte gönderilir. Hepsini silmek için tarayıcında bu sitenin verilerini temizlemen yeter. Çerez kullanmıyoruz.
         </p>
@@ -65,14 +65,15 @@
         <h2>Analitik (PostHog)</h2>
         <p>
           Oyunu iyileştirmek için PostHog'un Avrupa Birliği'ndeki sunucularına kısa olay kayıtları gönderiyoruz:
-          oyun açıldı ya da açılamadı, oyunda bir hata oluştu ya da tarayıcı oyunu beklenmedik şekilde kapattı (o sırada
-          hangi ekranda olduğu), ilk açılış, giriş sahnesi izlendi ya da geçildi, eğitim başladı ve bitti, ilk teslimat,
-          mesai başladı ve bitti (kazanç, teslimat sayısı, yakalanan ve inanılan yalanlar), ne kadar süre oynandığı ve
+          oyun açıldı ya da açılamadı, oyunda bir hata oluştu (teknik hata metni) ya da tarayıcı oyunu beklenmedik şekilde
+          kapattı (o sırada hangi ekranda olduğu), ilk açılış, uzun aradan sonra oyuna dönüş, giriş sahnesi izlendi ya da geçildi, eğitim başladı ve bitti, ilk teslimat,
+          mesai başladı ve bitti (şehir, araç, kazanç, puan, bitiş nedeni, teslimat sayısı, yakalanan ve inanılan yalanlar), ne kadar süre oynandığı ve
           oyunun ne kadar akıcı çalıştığı, araç satın alındı, sonuç ya da klip paylaşıldı, bazı ayarlar değişti (küfür
           filtresi, grafik kalitesi), geri bildirim gönderildi. Her olayın yanında şunlar gider: ilk oynayıştan bu yana
           geçen gün, kaçıncı oturum, bitirilen mesai sayısı, toplam oynama süresi, dil, cihaz türü (telefon, tablet,
           bilgisayar), grafik ayarı, oyun sürümü ve oyuna nereden geldiğin (yalnızca “instagram”, “google” ya da
-          “doğrudan” gibi tek bir kelime; geldiğin adres değil).
+          “doğrudan” gibi tek bir kelime; geldiğin adres değil), sayfanın bir uygulamanın içinde açılıp açılmadığı ve kaydının bu
+          sayaçlardan eski olup olmadığı.
         </p>
         <ul>
           <li>Seni tanıyan bir kimlik yok: her sayfa açılışında rastgele bir oturum numarası üretilir, hiçbir yere kaydedilmez. Kullanıcı profili oluşturulmaz.</li>
@@ -116,7 +117,7 @@
           <li>Bu bir demo. Ücretsiz ve olduğu gibi sunuluyor: hatalar, kesintiler olabilir; güncellemeler oyun kaydını değiştirebilir ya da sıfırlayabilir.</li>
           <li>Oyundaki kişiler, olaylar ve konuşmalar kurgudur; YOLDAŞ'ın söyledikleri mizahtır, kimseyi hedef almaz.</li>
           <li>Şehir, İstanbul'dan esinlenen bir oyun haritasıdır; birebir değildir, yol tarifi için kullanılmaz. Oyunda görünen gerçek yer, kurum ve kulüplerin adları ve işaretleri sahiplerine aittir. Hiçbiriyle ortaklığımız ya da onların desteği yok; yalnızca şehri tanınır kılmak için yer alıyorlar. Bir hak sahibiysen ve sorun görüyorsan bize yaz, düzeltelim.</li>
-          <li>Oyunda argo ve küfür var; Ayarlar'daki Küfür filtresi hepsini bipler. Oyun 16 yaş ve üzeri için düşünüldü.</li>
+          <li>Oyunda argo ve küfür var. Ayarlar'daki Küfür filtresi küfürleri bipler, argo kalır. Oyun 16 yaş ve üzeri için düşünüldü.</li>
           <li>Oyundaki sürüşü gerçek trafikte deneme, araç kullanırken oynama.</li>
           <li>Oyundan kayıt alıp paylaşabilir, yayın yapabilirsin. Oyunun kendisini, modellerini ve seslerini kopyalayıp yeniden yayınlamak için önce bize sor.</li>
         </ul>
@@ -125,7 +126,7 @@
         <ul>
           <li>Sokakların planı OpenStreetMap verisinden yola çıkılarak çizildi: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap katkıcıları</a> (ODbL).</li>
           <li>Yayaların temel modelleri: Quaternius (CC0).</li>
-          <li>Karakter seslerinde ve bazı müzik, görsel ve modellerde yapay zekâ araçlarından yararlanıldı. Gerçek bir kişinin sesi taklit edilmedi.</li>
+          <li>Karakter seslerinde ve bazı müzik, görsel ve modellerde yapay zekâ araçlarından yararlanıldı.</li>
           <li>three.js, Rapier, postprocessing, N8AO ve diğer açık kaynak yazılımlar: <a href="./licenses.txt">lisanslar</a>.</li>
         </ul>
       </section>
@@ -151,7 +152,7 @@
         <h2>What stays on your device</h2>
         <p>
           Your save (wallet, vehicles, cosmetics, rank, records) and settings (audio, language, graphics, swear filter)
-          live in your browser's local storage (localStorage) and are not sent to us. Next to them are small counters for
+          live in your browser's local storage (localStorage) and are not sent to us, except the few values listed under Analytics. Next to them are small counters for
           the day you first played, how many times and for how many minutes in total you played, and how many shifts you
           finished; those are sent with the analytics events below. Clear this site's data in your browser to delete all of it. We use no cookies.
         </p>
@@ -159,13 +160,14 @@
         <h2>Analytics (PostHog)</h2>
         <p>
           To improve the game we send short event records to PostHog's servers in the European Union: the game loaded
-          or failed to load, an error happened or the browser closed the game unexpectedly (and on which screen), first
-          launch, the opening scene was watched or skipped, the tutorial started and ended, the first delivery, a shift
-          started and ended (earnings, deliveries, lies caught and believed), how long you played and how smoothly the
+          or failed to load, an error happened (its technical message) or the browser closed the game unexpectedly (and on
+          which screen), first launch, coming back after a long break, the opening scene was watched or skipped, the tutorial started and ended, the first delivery, a shift
+          started and ended (city, vehicle, earnings, rating, why it ended, deliveries, lies caught and believed), how long you played and how smoothly the
           game ran, a vehicle was bought, a result or clip was shared, some settings changed (swear filter, graphics
           quality), feedback was sent. Each event carries: days since you first played, session number, shifts finished,
           total play time, language, device type (phone, tablet, computer), graphics setting, game version and where you
-          came from (one word such as “instagram”, “google” or “direct”, never the address).
+          came from (one word such as “instagram”, “google” or “direct”, never the address), whether the page is open inside an
+          app, and whether your save is older than these counters.
         </p>
         <ul>
           <li>No identifier that knows you: each page load makes a random session number that is never stored. No user profiles are created.</li>
@@ -208,7 +210,7 @@
           <li>This is a demo, free and provided as is: expect bugs and downtime, and updates may change or reset your save.</li>
           <li>The people, events and dialogue are fictional; what YOLDAŞ says is a joke and targets nobody.</li>
           <li>The city is a game map inspired by Istanbul. It is not exact and must not be used for navigation. The names and marks of real places, institutions and clubs seen in the game belong to their owners. We are not affiliated with or endorsed by any of them; they appear only to make the city recognisable. If you own one and see a problem, write to us and we will fix it.</li>
-          <li>The game contains slang and swearing; the swear filter in Settings bleeps all of it. The game is meant for ages 16 and up.</li>
+          <li>The game contains slang and swearing. The swear filter in Settings bleeps the swear words; slang stays. The game is meant for ages 16 and up.</li>
           <li>Don't try the driving in real traffic, and don't play while driving.</li>
           <li>You may record, stream and share the game. Ask us first before copying or republishing the game itself, its models or its sounds.</li>
         </ul>
@@ -217,7 +219,7 @@
         <ul>
           <li>The street plan was drawn from OpenStreetMap data: <a href="https://www.openstreetmap.org/copyright" rel="noopener">© OpenStreetMap contributors</a> (ODbL).</li>
           <li>Base models of the pedestrians: Quaternius (CC0).</li>
-          <li>AI tools helped with the character voices and some of the music, images and models. No real person's voice was imitated.</li>
+          <li>AI tools helped with the character voices and some of the music, images and models.</li>
           <li>three.js, Rapier, postprocessing, N8AO and other open-source software: <a href="./licenses.txt">licences</a>.</li>
         </ul>
       </section>

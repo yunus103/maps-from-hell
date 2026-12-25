@@ -138,6 +138,12 @@ html.is-touch .set-switch { height: 44px; }
 .hud-radio.named .radio-name, .hud-radio:hover .radio-name { max-width: 12em; margin-left: 0.5em; }
 /* unfolded it can lie over the order strip's end on a phone for those seconds: opaque, so it reads as a pop-up */
 .hud-radio.named { background: rgba(38, 34, 31, 0.94); box-shadow: var(--drop); }
+/* small phones: no room beside it, so the name hangs below the button */
+@container app (max-height: 500px) and (max-width: 750px) {
+  .hud-radio { position: relative; }
+  .hud-radio .radio-name { position: absolute; right: 0; top: calc(100% + 0.3em); border-radius: 99px; background: rgba(38, 34, 31, 0.94); }
+  .hud-radio.named .radio-name, .hud-radio:hover .radio-name { margin: 0; padding: 0.2em 0.7em; }
+}
 .radio-ico { width: 1.5em; height: 1.5em; margin-right: 0.3em; }
 .radio-eq { display: flex; align-items: flex-end; gap: 0.14em; height: 1em; }
 .radio-eq i { width: 0.22em; height: 100%; background: currentColor; border-radius: 0.1em; transform-origin: bottom; animation: radio-eq 0.9s ease-in-out infinite; }
@@ -215,10 +221,11 @@ html:not(.is-touch) .set-ctl { display: none; }
 .setup-go { align-self: center; min-width: 12em; }
 @container app (max-width: 720px) or (max-height: 500px) {
   .setup-screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); font-size: max(11px, 0.85em); }
-  .setup-panel { padding: 0.9em 1.2em; gap: 0.5em; }
+  .setup-panel { padding: 0.6em 1.2em; gap: 0.3em; }
   .setup-panel .scr-title { font-size: 1.5em; }
   .setup-panel .scr-sub { display: none; }
-  .go-opt { padding: 0.35em 0.3em; }
+  .go-opt { padding: 0.25em 0.3em; gap: 0.1em; }
+  .setup-panel .go-group { gap: 0.15em; }
   .go-opt-desc { font-size: max(11px, 0.68em); }
 }
 .panel.setup-panel { display: flex; flex-direction: column; align-items: stretch; container-type: inline-size; }
@@ -231,11 +238,12 @@ html:not(.is-touch) .set-ctl { display: none; }
   .setup-panel :is(.scr-title, .scr-sub, .go-group) { grid-column: 1 / -1; }
   .setup-panel .setup-lang { grid-area: 6 / 3; justify-self: end; align-self: center; }
   .setup-panel .setup-go { grid-area: 6 / 2; }
+  .setup-panel .go-group:not(:has([value="ultra"])) .go-opt-name { flex-direction: row; align-items: baseline; gap: 0.5em; }
 }
 /* narrow (upright phone): each option is a row, name on the left and its line on the right */
 @container (max-width: 42em) {
   .setup-panel .go-opts { flex-direction: column; }
   .setup-panel .go-opt { flex-direction: row; align-items: center; gap: 0.8em; text-align: left; }
-  .setup-panel .go-opt-name { flex: none; width: 6.5em; align-items: flex-start; }
+  .setup-panel .go-opt-name { flex: none; width: 8em; align-items: flex-start; }
   .setup-panel .go-opt-desc { text-align: left; font-size: max(11px, 0.85em); }
 }

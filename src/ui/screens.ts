@@ -72,8 +72,8 @@ const GS = {
   wallet: { en: 'Wallet', tr: 'Cüzdan' },
   row_wallet: { en: 'Wallet now', tr: 'Cüzdanda' },
   row_forgiven: { en: 'Usta waived the rest', tr: 'Usta kalanı sildi' },
-  row_repair_free: { en: "Repairs: first shift's on the company", tr: 'Tamir: ilk mesai şirketten' },
-  row_repair_capped: { en: 'Repair deduction (capped)', tr: 'Tamir kesintisi (tavana takıldı)' },
+  row_repair_free: { en: 'Repairs: on the company', tr: 'Tamir: şirketten' },
+  row_repair_capped: { en: 'Repair bill (capped)', tr: 'Tamir faturası (tavan)' },
   rank: { en: 'Rank: {rank} · {points}/{next} ★', tr: 'Rütbe: {rank} · {points}/{next} ★' },
   rank_max: { en: 'Rank: {rank} · {points} ★', tr: 'Rütbe: {rank} · {points} ★' },
   signing: { en: 'Signing bonus: {pay} in your wallet', tr: 'İşe giriş avansı: {pay} cüzdanda' },
@@ -355,7 +355,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       pic(ICON + 'multiplier.svg', '🔥', 'trust-tip-ico', tip);
       const body = el('div', 'trust-tip-body', tip);
       el('strong', '', body, tx(S.lbl_mult));
-      el('span', '', body, tx(S.trust_tip_body));
+      el('span', '', body, tx(S.trust_tip_short));
     }
     const lk = s.locked;
     if (lk) {
@@ -441,19 +441,21 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   // ---------- pause ----------
   // Quitting throws away the shift's money and uses up a daily: the first press says so, the second one quits.
-  let quitArmed = false;
+  const QUIT_AGAIN_MS = 400; // the second half of a double click doesn't count
+  let quitArmedAt = 0;
   function askQuit(s: ShiftState) {
     const btn = layer.querySelector('.btn-quit');
     const loses = s.pausedFrom === 'driving' && (s.daily !== null || s.money >= 1);
-    if (quitArmed || !loses || !btn) return act(actions.quitToTitle);
-    if (performance.now() - builtAt < INPUT_GRACE_MS) return;
-    quitArmed = true;
+    const now = performance.now();
+    if (!loses || !btn || (quitArmedAt && now - quitArmedAt > QUIT_AGAIN_MS)) return act(actions.quitToTitle);
+    if (quitArmedAt || now - builtAt < INPUT_GRACE_MS) return;
+    quitArmedAt = now;
     btn.classList.add('btn-danger');
     btn.querySelector('.btn-label')!.textContent = s.daily !== null ? tx(S.quit_daily) : tx(S.quit_loses, { pay: money(s.money) });
   }
 
   function buildPause(s: ShiftState) {
-    quitArmed = false;
+    quitArmedAt = 0;
     const sc = screen('scr-pause');
     const p = el('div', 'panel pause-panel', sc);
     const head = el('div', 'pause-head', p);
