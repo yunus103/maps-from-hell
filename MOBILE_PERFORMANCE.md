@@ -24,7 +24,7 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 
 ## Güncel durum ve devam sırası • 25 Aralık 2026
 
-İlk sekiz dalga `main` üzerinden [canlıda](https://mapsfromhell.com/). **Kullanıcı Ultra Performans ile M14'ü oynanabilir buldu.** Ölçüm kaydı alınmadı. M22 denenmedi, ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
+İlk dokuz dalga `main` üzerinden [canlıda](https://mapsfromhell.com/). **Kullanıcı Ultra Performans ile M14'ü oynanabilir buldu.** Ölçüm kaydı alınmadı. M22 denenmedi, ısınmış halde 30 FPS henüz doğrulanmadı. Bazı cihazlarda açılış sorunu sürüyor.
 
 1. **Tamamlandı** — İlk mobil iyileştirmeler ve FPS göstergesi, `4c26267` dahil.
 2. **Tamamlandı** — Otomatik yenileme ve ana WebGL bağlamının kaybı, `3159b52` ve `cb5efc5`.
@@ -34,8 +34,8 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 6. **Yayında** — İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar.
 7. **Yayında, tek başına yetersiz** — `9ee80ef` mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Son telefon örneklerinde 10–16,9 FPS.
 8. **Yayında, M14'te oynanabilir** — Ultra Performans, daha az şehir geometrisi, güneş gölgesiz çizim, uyarlamalı çözünürlük ve mobil grafik adları.
-9. **Hazır, yayında değil** — Doku sıkıştırması ve bellek zirveleri ([9. dalga](#dalga9)). **iPhone'da doğrulanmadı.**
-10. **Ölçüldü, iki düzeltme hazır** — Trafik, yayalar, fizik ve işlemci maliyeti. Asıl sıçrama zemin çarpışma yüzeylerinden geliyordu ([9. dalga](#dalga9)).
+9. **Yayında** — Doku sıkıştırması ve bellek zirveleri ([9. dalga](#dalga9)). **iPhone'da doğrulanmadı.**
+10. **Ölçüldü, iki düzeltme yayında** — Trafik, yayalar, fizik ve işlemci maliyeti. Asıl sıçrama zemin çarpışma yüzeylerinden geliyordu ([9. dalga](#dalga9)).
 11. Akşam geçişi, cihazın ısınması ve uzun oturum doğrulaması.
 
 Bu sıra M22 saha testi sonrası onaylandı. Her dalgayı ayrı doğrula ve kaydet. Test yayını için ayrıca onay al.
