@@ -21,7 +21,7 @@ let manifestP: Promise<VoiceManifest | null> | null = null;
 let manifestAt = -Infinity;
 let index: PackIndex | null = null;
 const packOf = new Map<string, VoicePack>(); // "tr/yoldas/<hash>" -> pack
-const packBytes = new Map<VoicePack, Promise<ArrayBuffer | null>>();
+const packBytes = new Map<VoicePack, Promise<Blob | null>>();
 const languages = new Map<VoicePack, Set<string>>();
 
 // The build's pack index; null on the dev server (Vite answers a missing file with index.html).
@@ -57,13 +57,13 @@ export function fetchVoiceManifest(): Promise<VoiceManifest | null> {
 
 export const voicePacksReady = () => index !== null;
 
-function loadPack(name: VoicePack): Promise<ArrayBuffer | null> {
+function loadPack(name: VoicePack): Promise<Blob | null> {
   let p = packBytes.get(name);
   if (!p) {
     const file = index?.packs[name]?.file;
     p = file
       ? fetch(audioUrl(`voice/packs/${file}`), { priority: 'low' }) // the map's tiles come first
-          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .then((r) => (r.ok ? r.blob() : null))
           .catch(() => null)
       : Promise.resolve(null);
     packBytes.set(name, p);
@@ -101,9 +101,9 @@ export async function clipBytes(url: string): Promise<ArrayBuffer | null> {
   const key = url.slice(url.indexOf('audio/voice/') + 'audio/voice/'.length, -'.mp3'.length);
   const name = packOf.get(key);
   if (name) {
-    const buf = await loadPack(name);
+    const pack = await loadPack(name);
     const at = index!.packs[name].clips[key];
-    if (buf) return buf.slice(at[0], at[0] + at[1]);
+    if (pack) return pack.slice(at[0], at[0] + at[1]).arrayBuffer();
   }
   return fetch(url)
     .then((r) => (r.ok ? r.arrayBuffer() : null))
