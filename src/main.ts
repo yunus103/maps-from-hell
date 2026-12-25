@@ -716,7 +716,7 @@ async function calmFrames(max = CALM_MAX_MS, waitForDraw = false) {
   }
 }
 async function playIntro(trial: boolean) {
-  const { shift, voice, load, garage } = game!;
+  const { shift, voice, load } = game!;
   const cover = introGate!;
   cover.keys((code) => code === 'Escape' && cityStream.leave());
   cover.cover(true, () => cityStream.leave());
@@ -761,7 +761,7 @@ async function playIntro(trial: boolean) {
     if (!ready) throw new Error('took too long to load');
     const [{ createIntro, warmIntro }] = ready;
     back = sampleCar(0);
-    const showroom = await warmIntro(document.getElementById('ui')!, garage, trial);
+    const showroom = warmIntro();
     await cover.gesture();
     setAudioPaused(false);
     void playMusic('title');

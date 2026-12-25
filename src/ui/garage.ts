@@ -92,7 +92,6 @@ export type GarageOpts = {
   onClose?: () => void;
   onRoad?: boolean; // opened from a place mid-shift
   order?: ItemDef | null; // the running order's item: vehicles that can't carry it can't be picked
-  ahead?: boolean; // false: only the vehicles shown are made ready, not their neighbours (the intro)
   views?: ReadonlyMap<VehicleId, HTMLImageElement>; // non-interactive intro only
 };
 
@@ -391,11 +390,10 @@ export function createGarage(root: HTMLElement) {
   function renderStage() {
     if (noStage) return;
     if (opts.views) {
-      const view = opts.views.get(veh);
-      if (view) dom!.hole.replaceChildren(view);
+      dom!.hole.replaceChildren(opts.views.get(veh) ?? '');
       return;
     }
-    dressStage(shownVehicle(), look(), opts.ahead);
+    dressStage(shownVehicle(), look());
     focusStage(cat === 'dealer' ? null : cat);
   }
 
@@ -491,7 +489,6 @@ export function createGarage(root: HTMLElement) {
       };
       requestAnimationFrame(fill);
     },
-    ready: stageReady,
     isOpen: () => open,
     close,
     show: (id: VehicleId) => pick(VEHICLE_ORDER.indexOf(id)), // turns the dealer to a vehicle (the intro)

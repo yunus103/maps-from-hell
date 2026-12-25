@@ -17,7 +17,6 @@ import { clockText } from '../game/shift';
 import { RANKS, UNLOCKS } from '../game/progression';
 import { VEHICLES, activeVehicle } from '../game/vehicles';
 import { QUALITY } from '../quality';
-import { loadVehicleModel } from '../carModel';
 import { getLang, tx } from '../game/lang';
 import { playSfx } from '../sfx';
 import { el, money, pic } from './hud';
@@ -39,7 +38,6 @@ const RING_PAD = 6; // px around the highlighted element
 const ROW_PAD = 0; // px above and below one row of the slip: its neighbours stay readable
 const FAKE_HIT = 4; // m/s of impact that counts as reaching the fake street's end
 const SHOWROOM: VehicleId[] = ['minivan', 'taxi', 'moto'];
-const WARM_MS = 4000; // the cover never waits longer for the showroom's vehicles
 const UP = new THREE.Vector3(0, 1, 0);
 
 const T = {
@@ -87,40 +85,20 @@ export interface Intro {
 
 type Showroom = Map<VehicleId, HTMLImageElement>;
 
-// The first Low drive starts in the stock sedan. Its short, non-interactive dealer sequence can use the
-// garage's own baked views without creating a second GL context. Do not delay the opening for these images.
-export async function warmIntro(root: HTMLElement, garage: IntroDeps['garage'], trial: boolean) {
-  if (QUALITY.direct && trial && activeVehicle().id === 'sedan') {
-    const views: Showroom = new Map();
-    for (const id of ['sedan' as const, ...SHOWROOM]) {
-      const img = new Image();
-      img.alt = '';
-      img.className = 'intro-vehicle';
-      img.fetchPriority = 'low';
-      img.src = `${import.meta.env.BASE_URL}ui/garage/intro/${id}.webp`;
-      img.decode().then(() => views.set(id, img), () => {}); // missing or delayed: use the live dealer
-    }
-    return views;
+// The dealer's vehicles as pictures, not in the garage's 3D view: that is a second GL context, and a phone's browser
+// closes the page over the memory both take. Nothing waits for them.
+export function warmIntro(): Showroom {
+  const views: Showroom = new Map();
+  for (const id of ['sedan' as const, ...SHOWROOM]) {
+    const img = new Image();
+    img.alt = '';
+    img.className = 'intro-vehicle';
+    img.fetchPriority = 'low';
+    img.src = `${import.meta.env.BASE_URL}ui/garage/intro/${id}.webp`;
+    img.decode().catch(() => {}); // ready before its shot
+    views.set(id, img);
   }
-  // Replays with equipped cosmetics and the other tiers keep the live, rotating showroom.
-  const models = SHOWROOM.map((id) => VEHICLES[id].model).filter((m) => m !== null);
-  await Promise.race([Promise.all(models.map(loadVehicleModel)), new Promise((r) => setTimeout(r, WARM_MS))]);
-  root.classList.add('intro-hide-garage');
-  let late = false;
-  const limit = new Promise((r) => setTimeout(r, WARM_MS)).then(() => (late = true));
-  const standing = () => Promise.race([garage.ready().catch(() => {}), limit]);
-  try {
-    garage.open('vehicles', { ahead: false });
-    await standing();
-    for (const id of SHOWROOM) {
-      if (late) break;
-      garage.show(id);
-      await standing();
-    }
-  } finally {
-    garage.close();
-    root.classList.remove('intro-hide-garage');
-  }
+  return views;
 }
 
 interface Beat {
@@ -134,7 +112,7 @@ const COAST: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false, r
 const STAND: DriveInput = { ...COAST, handbrake: true };
 const BRAKE: DriveInput = { ...COAST, brake: 1 };
 
-export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; done(played: boolean): void; showroom?: Showroom }): Intro {
+export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; done(played: boolean): void; showroom: Showroom }): Intro {
   const { root, camera, car, graph, chase, voice, hud, screens, garage } = d;
   const list = INTRO.filter((b) => opts.trial || b.id !== 'go');
   const offers = introOffers(graph);
@@ -618,8 +596,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       cues: [
         [0.8, () => ring('.slip-row.wallet')], // the slip has unrolled
         [1.3, () => {
-          const views = opts.showroom;
-          garage.open('vehicles', { ahead: false, views: views?.size === SHOWROOM.length + 1 ? views : undefined });
+          garage.open('vehicles', { views: opts.showroom });
+          if (!opts.showroom.has(activeVehicle().id)) garage.show(SHOWROOM[0]); // a replay in a vehicle without a picture
         }],
         [2.6, () => ring('.slip-row.neg')],
         [4.5, () => {
@@ -638,7 +616,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     ranks: {
       start() {
         garage.close();
-        opts.showroom?.clear();
+        opts.showroom.clear();
         panel.textContent = '';
         mode('intro-still', true); // the same slip again, not a new one printing
         ring('.rank-panel');

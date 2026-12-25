@@ -724,13 +724,13 @@ let wanted = '';
 let dressed = '';
 let redress: (() => void) | null = null; // once more, after a lost context
 // Shows `v` wearing the equipped cosmetics, with `look`'s slots tried on over them. Unchanged loadouts are skipped:
-// every dress builds fresh meshes (the sticker a canvas texture). `ahead`: gets the other vehicles too.
-export function dressStage(v: VehicleDef, look: Look, ahead = true) {
-  redress = () => dressStage(v, look, ahead);
+// every dress builds fresh meshes (the sticker a canvas texture).
+export function dressStage(v: VehicleDef, look: Look) {
+  redress = () => dressStage(v, look);
   const key = `${v.id}|${SLOTS.map((s) => (s in look ? look[s] : equipped(s)) ?? '').join('|')}`;
   const file = fileOf(v);
   wanted = file;
-  if (ahead && file !== aheadOf) preload(file).catch(() => {});
+  if (file !== aheadOf) preload(file).catch(() => {});
   if (key === dressed) return;
   if (!st || !recent.includes(file) || preparing.has(file)) {
     dressed = '';
