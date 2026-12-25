@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fill, mapPicture, type Picture } from '../bootAssets';
 import { joinLater, loadBitmap } from '../net/files';
 import { MOBILE, QUALITY } from '../quality';
 import { SHADE, paintedLight } from './paintKit';
@@ -15,7 +16,8 @@ const SHADES = ['1.3, 1.36, 1.72', SHADE, SHADE, SHADE];
 
 // The layers' pixels, or one of their average colours each while the file isn't there.
 const FLAT = [0x8d8479, 0xa5695a, 0xb5aa99, 0xb9b2a6];
-function pixels(img: HTMLImageElement | ImageBitmap) {
+async function pixels(url: string): Promise<Picture> {
+  const img = await loadBitmap(url);
   const size = MOBILE ? img.width / 2 : img.width;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -23,16 +25,13 @@ function pixels(img: HTMLImageElement | ImageBitmap) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return { data: new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer), width: size, height: size, depth: LAYERS };
+  return { image: { data: new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer), width: size, height: size, depth: LAYERS } };
 }
 
 export function groundMaterial(base: string): THREE.MeshStandardMaterial {
   const tex = new THREE.DataArrayTexture(new Uint8Array(FLAT.flatMap((c) => [c >> 16, (c >> 8) & 255, c & 255, 255])), 1, 1, LAYERS);
-  joinLater(loadBitmap(`${base}map/ground_layers.webp`).then((img) => {
-    tex.dispose(); // the picture has another size
-    tex.image = pixels(img);
-    tex.needsUpdate = true;
-  }), 'the ground textures');
+  const url = `${base}map/ground_layers.webp`;
+  joinLater(mapPicture(url, () => pixels(url)).then((p) => fill(tex, p)), 'the ground textures');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;

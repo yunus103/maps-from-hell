@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import './bootAssets';
+import { setupTextures } from './bootAssets';
 import { chunk, joinLater, lateArrivals, onArrival, prefetch, within } from './net/files'; // first: modules below start loading as they are imported
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
@@ -179,6 +179,7 @@ function createRenderer() {
   }
 }
 const renderer = createRenderer();
+setupTextures(renderer);
 const ladder = qualityLadder(window.devicePixelRatio);
 // ?q=<level> pins a ladder level, ?pr=<ratio> renders at exactly that pixel ratio (whatever the tier and the screen's
 // DPR): both turn the adaptation off.

@@ -1,6 +1,7 @@
 // Textures over net/files.ts: three loads them through <img>, which knows no progress and no second try.
-import { ImageLoader, Texture } from 'three';
-import { joinLater, loadBitmap, loadImage } from './net/files';
+import { ImageLoader, RGBA_ASTC_4x4_Format, RGBA_ASTC_5x5_Format, RGBA_ASTC_6x6_Format, Texture, type WebGLRenderer } from 'three';
+import { astcOf, joinLater, loadBitmap, loadImage, takeAstc } from './net/files';
+import { MOBILE } from './quality';
 
 const viaImg = ImageLoader.prototype.load;
 ImageLoader.prototype.load = function (url, onLoad, onProgress, onError) {
@@ -8,6 +9,56 @@ ImageLoader.prototype.load = function (url, onLoad, onProgress, onError) {
   loadImage(this.manager.resolveURL((this.path || '') + url)).then(onLoad, onError);
   return new Image(); // callers use the one onLoad gets
 };
+
+// Before the first texture is asked for.
+export function setupTextures(renderer: WebGLRenderer) {
+  if (MOBILE && renderer.extensions.has('WEBGL_compressed_texture_astc')) takeAstc();
+}
+
+// What a texture shows: an image, or mip levels as the GPU keeps them.
+export type Picture = {
+  image: unknown;
+  mipmaps?: { data: Uint8Array; width: number; height: number }[];
+  format?: number;
+  generateMipmaps?: boolean;
+  isCompressedTexture?: boolean;
+  isCompressedArrayTexture?: boolean;
+};
+
+export function fill(t: Texture, picture: Picture) {
+  t.dispose(); // it has another size now
+  Object.assign(t, picture);
+  t.needsUpdate = true;
+}
+
+// The packed copy of a map texture (tools/map/pack_astc.py: the encoder's header, then all mip levels, largest first),
+// on devices that can read it. Without one, or when it won't come, `plain` does.
+const ASTC: Record<string, number> = { '4,4': RGBA_ASTC_4x4_Format, '5,5': RGBA_ASTC_5x5_Format, '6,6': RGBA_ASTC_6x6_Format };
+export async function mapPicture(url: string, plain: () => Promise<Picture>): Promise<Picture> {
+  const packed = astcOf(url);
+  if (!packed) return plain();
+  try {
+    const r = await fetch(packed);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const file = new Uint8Array(await r.arrayBuffer());
+    const [bw, bh] = file.subarray(4, 6);
+    const [width, height, depth] = [7, 10, 13].map((i) => file[i] | (file[i + 1] << 8) | (file[i + 2] << 16));
+    const format = ASTC[`${bw},${bh}`];
+    if (!format) throw new Error('not a packed texture');
+    const mipmaps = [];
+    let at = 16;
+    for (let w = width, h = height; at < file.length; w = Math.max(w >> 1, 1), h = Math.max(h >> 1, 1)) {
+      const size = Math.ceil(w / bw) * Math.ceil(h / bh) * 16 * depth;
+      mipmaps.push({ data: file.subarray(at, at + size), width: w, height: h });
+      at += size;
+    }
+    if (at !== file.length) throw new Error('incomplete');
+    return { image: { width, height, depth }, mipmaps, format, generateMipmaps: false, isCompressedTexture: true, isCompressedArrayTexture: depth > 1 };
+  } catch (err) {
+    console.warn(`[net] ${packed}: ${String(err)}, taking the picture`);
+    return plain();
+  }
+}
 
 // A texture (glTF UVs) that is one flat colour until its picture arrives: a missing file costs its looks, not the game.
 export function textureSoon(url: string, color: string): Texture {
@@ -19,10 +70,6 @@ export function textureSoon(url: string, color: string): Texture {
   const t: Texture = new Texture(flat);
   t.flipY = false;
   t.needsUpdate = true;
-  joinLater(loadBitmap(url).then((img) => {
-    t.dispose(); // the picture has another size
-    t.image = img;
-    t.needsUpdate = true;
-  }), url);
+  joinLater(mapPicture(url, async () => ({ image: await loadBitmap(url) })).then((p) => fill(t, p)), url);
   return t;
 }

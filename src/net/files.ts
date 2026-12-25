@@ -4,7 +4,8 @@
 // - Retry a failure or a stalled transfer with backoff. Other downloads cannot keep a stuck request alive.
 // - The host can't send the rest of a file (no Range on Cloudflare's static assets): every try starts at its first
 //   byte. So models come in parts of about 1 MB, which a line that keeps dropping still gets through.
-// - Models come gzipped (.z), which no host does by itself for them (kit3.glb 8.3 -> 5.7 MB), and are unpacked here.
+// - Models and GPU-ready textures come gzipped (.z), which no host does by itself for them (kit3.glb 8.3 -> 5.7 MB),
+//   and are unpacked here.
 // - Map, model and decoder files come from the hashed copies a build makes (vite.config.ts), which browsers may cache
 //   for good. When a copy is missing (a page left open across a deploy), broken or won't come, the plain file is used.
 // - Under /assets the host has the browser keep a 404 for a year as well: what is missing is asked for once more past
@@ -22,7 +23,7 @@ const BODY_WAIT_S = 15; // time without a chunk once the response has started, e
 const STALL_TRIES = 3; // what a silent try counts: it took long enough
 const OFFLINE_MS = 30000; // how long an offline browser is believed before asking the network again
 const REFRESH_MS = 5000;
-const FILE = /\.(glb|bin|wasm|json|webp|png|jpg|gif|ktx2|mp3|js)$/;
+const FILE = /\.(glb|astc|bin|wasm|json|webp|png|jpg|gif|ktx2|mp3|js)$/;
 
 const BASE = new URL(import.meta.env.BASE_URL, location.href).href;
 const native = window.fetch.bind(window);
@@ -208,7 +209,7 @@ async function loadCopy(urls: string[], init: RequestInit, caller?: AbortSignal 
     all.catch(() => {}); // the writing side fails as well
     for (const { body } of parts) await body!.pipeTo(gunzip.writable as WritableStream<Uint8Array>, { preventClose: true });
     await gunzip.writable.close();
-    return new Response(await all, { headers: { 'content-type': 'model/gltf-binary' } });
+    return new Response(await all, { headers: { 'content-type': 'application/octet-stream' } });
   } catch (err) {
     stop();
     throw err;
@@ -258,11 +259,16 @@ export async function chunk<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
+// Phones take the map's textures packed for their GPU (tools/map/pack_astc.py), not the pictures.
+let astc = false;
+export const takeAstc = () => void (astc = typeof DecompressionStream !== 'undefined'); // too big to download unzipped
+export const astcOf = (url: string) => (astc && /(^|\/)map\/.*\.webp$/.test(url) ? url.replace(/webp$/, 'astc') : null);
+
 const early = new Map<string, Promise<Response>>();
 // Starts downloads whose user comes later in the boot; its fetch then finds them under way or done.
 export function prefetch(urls: string[]) {
   for (const url of urls) {
-    const href = absolute(url);
+    const href = absolute(astcOf(url) ?? url);
     if (early.has(href)) continue;
     const p = open(href, { priority: 'low', credentials: 'same-origin' });
     p.catch(() => {}); // whoever asks for it hears of it

@@ -36,7 +36,7 @@ function rapierWasm(): Plugin {
 // (public/_headers); src/net/files.ts sends every fetch there. The plain files stay for everything else.
 const PUBLIC = resolve(import.meta.dirname, 'public');
 const HASHED_DIRS = ['map', 'models', 'draco'];
-const HASHED_TYPES = /\.(glb|webp|png|jpg|ktx2|wasm|js)$/;
+const HASHED_TYPES = /\.(glb|astc|webp|png|jpg|ktx2|wasm|js)$/;
 const PART = 1e6; // bytes: what a line that keeps dropping has to get through in one go
 type Hashed = Map<string, { copy: Copy; data: Buffer }>;
 function hashedFiles(): Hashed {
@@ -46,7 +46,7 @@ function hashedFiles(): Hashed {
       if (!HASHED_TYPES.test(f)) continue;
       const file = `${dir}/${f.replaceAll('\\', '/')}`;
       const raw = readFileSync(resolve(PUBLIC, file));
-      const zip = file.endsWith('.glb');
+      const zip = /\.(glb|astc)$/.test(file);
       const data = zip ? gzipSync(raw, { level: 9 }) : raw;
       const hash = createHash('sha256').update(data).digest('hex').slice(0, 10);
       out.set(file, { copy: [hash, zip ? Math.ceil(data.length / PART) : 0], data });
