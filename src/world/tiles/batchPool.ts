@@ -7,7 +7,10 @@ import * as THREE from 'three';
 //   rewritten in place with setGeometryAt when a later tile needs a slot of that size, so the
 //   vertex buffers never need optimize() (a full copy + upload);
 // - when there is no free id or slot the batch grows by GROW (setInstanceCount / setGeometrySize: a reallocation
-//   and full upload of that buffer, so rare: the spawn ring sizes it, reserve() adds streaming headroom once);
+//   and full upload of that buffer, so rare: the spawn ring sizes it, reserve() adds streaming headroom once; on
+//   phones the batch is made at its final size instead (room), as the copies and uploads of growing cost more memory
+//   than the city itself);
+// - a buffer new to the GPU is allocated empty, then only its filled part uploads (fillUploads);
 // - instance matrices and colours upload only the texture rows touched this frame (flush()).
 // Draw lists: the main list (every shown instance) is kept in step with setVisibleAt (append on show, swap-remove on
 // hide) instead of being rebuilt over every instance whenever anything changed (~0.5 ms/frame while driving, fades
@@ -171,6 +174,25 @@ function enableRunDraws(renderer: THREE.WebGLRenderer) {
   };
 }
 
+// three uploads a new buffer whole. The batches' are mostly empty room, and what is in flight to the GPU exists twice or
+// more until the driver is done with it: allocate the size (WebGL zeroes it), then send only what is filled.
+const filled = new WeakMap<object, () => number>(); // a batch's buffer → its elements in use
+const filling = new WeakSet<WebGL2RenderingContext>();
+function fillUploads(renderer: THREE.WebGLRenderer) {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  if (filling.has(gl)) return;
+  filling.add(gl);
+  const whole = gl.bufferData.bind(gl) as (target: number, data: number | AllowSharedBufferSource | null, usage: number) => void;
+  gl.bufferData = (target: number, data: number | AllowSharedBufferSource | null, usage: number) => {
+    const used = typeof data === 'object' && data ? filled.get(data) : undefined;
+    if (!used) return whole(target, data, usage);
+    const array = data as Float32Array;
+    whole(target, array.byteLength, usage);
+    const n = used();
+    if (n) gl.bufferSubData(target, 0, array, 0, n);
+  };
+}
+
 // Scratch for building run lists: the list's instances in order (id, index start, index count), each one's run, and
 // per geometry its run in the current build (valid where geoStamp is the build's epoch).
 let visIds = new Uint32Array(0);
@@ -261,8 +283,6 @@ export class CityBatch {
   static instanced = new URLSearchParams(location.search).get('instdraw') !== '0';
   readonly mesh: THREE.BatchedMesh;
   grows = 0;
-  // Optional one-shot floor for the next geometry resize during initial streaming.
-  nextGrowth?: { vertices: number; indices: number };
   private readonly bm: Internals;
   private readonly kitIds = new Map<THREE.BufferGeometry, number>();
   private kitVertices = 0;
@@ -303,13 +323,16 @@ export class CityBatch {
   private readonly sortedAt = new THREE.Vector3(Infinity, 0, 0);
 
   // tints: per-instance colours apply (else every instance stays white). round: bespoke geometry into reusable
-  // slots (streaming); false = exact sizes (one-shot build). slotReserve bounds preallocation for finer slots.
+  // slots (streaming); false = exact sizes (one-shot build). fineSlots: with intermediate sizes (slotSize).
+  // room: the size it is made at for good (it still grows if that proves too small).
   constructor(material: THREE.Material, private readonly tints: boolean, private readonly round: boolean,
               private readonly capacity?: { vertices: number; indices: number },
-              private readonly slotReserve?: { vertices: number; indices: number },
+              private readonly fineSlots = false,
               private readonly compactShadows = false,
-              private readonly viewDepth = Infinity) {
-    const mesh = (this.mesh = new THREE.BatchedMesh(1024, capacity?.vertices ?? 4096, capacity?.indices ?? 8192, material));
+              private readonly viewDepth = Infinity,
+              private readonly room?: { instances: number; vertices: number; indices: number }) {
+    const size = room ?? capacity;
+    const mesh = (this.mesh = new THREE.BatchedMesh(room?.instances ?? 1024, size?.vertices ?? 4096, size?.indices ?? 8192, material));
     mesh.matrixAutoUpdate = false;
     this.bm = mesh as unknown as Internals;
     CityBatch.byMesh.set(mesh, this);
@@ -836,8 +859,8 @@ export class CityBatch {
 
   // A bespoke geometry id: a free slot of its size, else a new one.
   bespoke(geo: THREE.BufferGeometry): number {
-    const v = this.round ? slotSize(geo.attributes.position.count, !!this.slotReserve) : geo.attributes.position.count;
-    const i = this.round ? slotSize(geo.index!.count, !!this.slotReserve) : geo.index!.count;
+    const v = this.round ? slotSize(geo.attributes.position.count, this.fineSlots) : geo.attributes.position.count;
+    const i = this.round ? slotSize(geo.index!.count, this.fineSlots) : geo.index!.count;
     const key = `${v}:${i}`;
     const id = this.free.get(key)?.pop();
     if (id !== undefined) return this.mesh.setGeometryAt(id, packed(geo));
@@ -913,20 +936,19 @@ export class CityBatch {
   // known, those permanent parts only need space for the remaining modules. RESERVE: menus and driving fill up to twice
   // what the ring a drive starts from needs.
   reserve() {
-    this.nextGrowth = undefined;
+    if (this.room) return;
     const m = this.mesh;
     if (m.instanceCount * GROW > m.maxInstanceCount) this.growInstances(Math.ceil(m.instanceCount * GROW));
     const usedV = this.bm._nextVertexStart;
     const usedI = this.bm._nextIndexStart;
-    const target = (used: number, kit: number, current: number, all?: number, limit = Infinity) => {
+    const target = (used: number, kit: number, current: number, all?: number) => {
       const wanted = all === undefined ? Math.max(current, used * RESERVE) : Math.max(all, kit) + (used - kit) * RESERVE;
-      // Only limit the initial reservation. Never truncate occupied slots, and fit() can still grow on demand.
-      return Math.max(used, Math.min(Math.ceil(wanted), limit));
+      return Math.max(used, Math.ceil(wanted));
     };
     const maxV = usedV + m.unusedVertexCount;
     const maxI = usedI + m.unusedIndexCount;
-    const v = target(usedV, this.kitVertices, maxV, this.capacity?.vertices, this.slotReserve?.vertices);
-    const i = target(usedI, this.kitIndices, maxI, this.capacity?.indices, this.slotReserve?.indices);
+    const v = target(usedV, this.kitVertices, maxV, this.capacity?.vertices);
+    const i = target(usedI, this.kitIndices, maxI, this.capacity?.indices);
     if (v !== maxV || i !== maxI) {
       m.setGeometrySize(v, i);
       this.grows++;
@@ -936,8 +958,27 @@ export class CityBatch {
 
   // Uploads only the touched texture rows; a texture the GPU hasn't seen yet (new, or regrown) goes up whole.
   flush(renderer: THREE.WebGLRenderer) {
+    fillUploads(renderer);
+    this.trackFill();
     upload(renderer, this.bm._matricesTexture, this.rows, 4);
     upload(renderer, this.bm._colorsTexture!, this.colorRows, 4);
+  }
+
+  // The geometry's buffers, replaced by every resize.
+  private tracked: THREE.BufferGeometry | null = null;
+  private trackFill() {
+    const { geometry } = this.mesh;
+    if (this.tracked === geometry || !geometry.index) return;
+    this.tracked = geometry;
+    const { bm } = this;
+    const track = (attr: THREE.BufferAttribute, used: () => number) => {
+      filled.set(attr.array, () => {
+        attr.clearUpdateRanges(); // they go with it
+        return used();
+      });
+    };
+    for (const attr of Object.values(geometry.attributes) as THREE.BufferAttribute[]) track(attr, () => bm._nextVertexStart * attr.itemSize);
+    track(geometry.index, () => bm._nextIndexStart);
   }
 
   private fit(v: number, i: number) {
@@ -946,10 +987,9 @@ export class CityBatch {
     const maxV = this.bm._nextVertexStart + m.unusedVertexCount;
     const maxI = this.bm._nextIndexStart + m.unusedIndexCount;
     m.setGeometrySize(
-      Math.ceil(Math.max(maxV * GROW, this.bm._nextVertexStart + v, this.nextGrowth?.vertices ?? 0)),
-      Math.ceil(Math.max(maxI * GROW, this.bm._nextIndexStart + i, this.nextGrowth?.indices ?? 0)),
+      Math.ceil(Math.max(maxV * GROW, this.bm._nextVertexStart + v)),
+      Math.ceil(Math.max(maxI * GROW, this.bm._nextIndexStart + i)),
     );
-    this.nextGrowth = undefined;
     this.grows++;
     this.rebuildMain(); // the index may have switched to 32 bit
   }

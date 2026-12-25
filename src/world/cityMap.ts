@@ -315,7 +315,7 @@ function paletteOf(tex: THREE.Texture): Palette {
   const canvas = document.createElement('canvas'); // not an OffscreenCanvas: Safari has had those only since 16.4
   canvas.width = img.width;
   canvas.height = img.height;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!; // read back once: no need for the GPU
   ctx.drawImage(img, 0, 0);
   const { data, width, height } = ctx.getImageData(0, 0, img.width, img.height);
   // Only one bit of the atlas is needed after startup, even for streamed tiles.
@@ -468,24 +468,23 @@ function placementMatrix(inst: Placement, out = scratch.m) {
   return out.compose(scratch.p, scratch.q, scratch.s);
 }
 
-// Beşiktaş, including base.glb, with intermediate slot sizes (batchPool.ts). Summing the per-size peaks
-// across road edges with 436 m keep rings at the car and 250 m ahead gave 772,096 / 1,215,232 for ground.
-// For landmarks and leaves even the entire map fits (241,664 / 324,192 and 45,600 / 62,592). The mixed
-// kit batch needs its original headroom. These are preallocation limits, not limits on what can be drawn.
-const MOBILE_SLOTS: Partial<Record<Cls, Capacity>> = {
-  ground: { vertices: 820_000, indices: 1_310_000 },
-  lm: { vertices: 250_000, indices: 340_000 },
-  leaf: { vertices: 50_000, indices: 66_000 },
+// Beşiktaş on a phone: the most each batch holds anywhere on the map, base.glb included, rounded up. Measured by streaming
+// along every road at 22 m/s. The batches are made at this size: growing them step by step to twice it at the title had
+// every buffer copied and sent to the GPU up to 13 times over. Not a limit on what can be drawn, they still grow past it.
+type Room = Capacity & { instances: number };
+const MOBILE_ROOM: Partial<Record<Cls, Room>> = {
+  kit: ULTRA ? { instances: 2300, vertices: 1_120_000, indices: 1_820_000 } : { instances: 2000, vertices: 1_400_000, indices: 2_220_000 },
+  ground: ULTRA ? { instances: 1300, vertices: 620_000, indices: 960_000 } : { instances: 1024, vertices: 740_000, indices: 1_160_000 },
+  lm: { instances: 1024, vertices: 250_000, indices: 340_000 },
+  leaf: { instances: 1024, vertices: 50_000, indices: 66_000 },
+  kit2: { instances: 1024, vertices: 20_000, indices: 30_000 },
+  p: { instances: 40_000, vertices: 430_000, indices: 760_000 },
+  pleaf: { instances: 8_200, vertices: 9_000, indices: 14_000 },
+  pglass: { instances: 20_000, vertices: 24_000, indices: 36_000 },
+  pshop: { instances: 3_600, vertices: 100_000, indices: 240_000 },
 };
-
-// Last sizes observed before reserve() during the mobile Beşiktaş intro, rounded up.
-// Skip intermediate copies only if the initial tile's buffer actually needs to grow.
-const INTRO_GROWTH: Partial<Record<Cls, Capacity>> = {
-  kit: { vertices: 570_000, indices: 1_100_000 },
-  ground: { vertices: 540_000, indices: 1_070_000 },
-  lm: { vertices: 200_000, indices: 250_000 },
-  leaf: { vertices: 34_000, indices: 63_000 },
-};
+// Its slots come in intermediate sizes (batchPool.ts) where nearly every piece is a tile's own.
+const FINE_SLOTS: Cls[] = ['ground', 'lm', 'leaf'];
 
 // The city's BatchedMeshes and their culling. Instances are grouped in CHUNK cells; each frame the cells near the
 // camera (and any still shown) are shown or hidden per category by view direction and distance, and buildings near
@@ -494,9 +493,9 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
   const groups = GROUPS.slice();
   if (mats.plaster) groups.push(['plaster', true]);
   const batches = groups.map(([cls, cast]) => {
-    const slots = MOBILE && streamed && MAP_DIR === 'map/besiktas/' ? MOBILE_SLOTS[cls] : undefined;
+    const room = MOBILE && streamed && MAP_DIR === 'map/besiktas/' ? MOBILE_ROOM[cls] : undefined;
     const b = new CityBatch(mats[cls]!, cls !== 'signs' && cls !== 'shadow', streamed,
-      cast ? kit.capacity[cls] : undefined, slots, QUALITY.direct, ULTRA ? ULTRA_FOG + 12 : Infinity);
+      cast ? kit.capacity[cls] : undefined, !!room && FINE_SLOTS.includes(cls), QUALITY.direct, ULTRA ? ULTRA_FOG + 12 : Infinity, room);
     const m = b.mesh;
     m.name = `city-${cls}${cast || cls === 'leaf' ? '' : '-nocast'}`;
     m.castShadow = cast;
@@ -895,7 +894,6 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
       for (const b of batches) b.flush(renderer);
     },
     reserve: () => batches.forEach((b) => b.reserve()),
-    planIntro: () => batches.forEach((b, i) => { b.nextGrowth = INTRO_GROWTH[groups[i][0]]; }),
     // An empty batch would warm up another program than the one it needs later: each gets one module of its class.
     *seed(): Generator<void> {
       const empty = new Set(batches.flatMap((b, i) => (b.live ? [] : [i])));
@@ -1257,7 +1255,7 @@ async function loadGltf(url: string): Promise<GLTF> {
 
 // start: where the car stands first. Only the tile there is built before this resolves, the rest by cityStream.fill.
 const BACKDROP_MS = 5000; // how long the skyline may keep the city waiting once the kit is in; later it just appears
-export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map: MapData, start: { x: number; z: number } = map.spawn, intro = false): Promise<Track & { graph: WorldGraph; traps: Traps }> {
+export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map: MapData, start: { x: number; z: number } = map.spawn): Promise<Track & { graph: WorldGraph; traps: Traps }> {
   const base = import.meta.env.BASE_URL;
   if (MAP_DIR === 'map/besiktas/') prefetch(PILOT_FILES.map((file) => base + file));
   const set = await loadTileSet();
@@ -1449,7 +1447,6 @@ export async function createCityMap(scene: THREE.Scene, world: RAPIER.World, map
     primeReach = () => fogRing() - BUILDING_PAST_FOG - RING_LEAD + PRIME_PAST_FOG;
     await s.prime(start.x, start.z, { reach: FIRST_REACH, progress: (f) => bootProgress(PRIME_FROM + (PRIME_TO - PRIME_FROM) * f) });
     for (const _ of render.seed()) await pause();
-    if (intro && MOBILE && QUALITY.direct && !small && MAP_DIR === 'map/besiktas/') render.planIntro();
     // Streaming headroom, once the ring a drive starts from stands: a buffer that has to grow in the middle of a drive
     // goes to the GPU whole (49 MB, half a second on a slow phone).
     reserve = () => {

@@ -21,6 +21,7 @@ try {
   }
   checkRunDraws(CityBatch);
   checkSlots(CityBatch);
+  checkUploads(CityBatch);
   await checkStreaming(createStreamer);
   await checkCutPreparation(createStreamer);
   await checkPrimeQueue(createStreamer);
@@ -33,7 +34,7 @@ process.exit(0); // The streamer's browser scheduler (pause.ts) leaves its Messa
 function checkViewDepth(CityBatch, instanced) {
   CityBatch.instanced = instanced;
   const renderer = { extensions: { has: () => instanced, get: () => ({ multiDrawElementsWEBGL() {} }) }, info: { render: { frame: 1 } } };
-  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, undefined, false, 162);
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, false, false, 162);
   const geo = batch.kit(new THREE.BoxGeometry(10, 10, 10));
   const camera = new THREE.PerspectiveCamera(55, 2, .1, 500);
   camera.position.set(70, 0, 50);
@@ -59,7 +60,7 @@ function checkShadowList(CityBatch, instanced) {
   CityBatch.instanced = instanced;
   const ext = { multiDrawElementsWEBGL() {} };
   const renderer = { extensions: { has: () => instanced, get: () => ext }, info: { render: { frame: 0 } } };
-  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, undefined, true);
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, false, true);
   const mesh = batch.mesh;
   const geo = batch.kit(new THREE.BoxGeometry(.2, 12, .2));
   const eye = new THREE.PerspectiveCamera(100, 1, .1, 300);
@@ -277,10 +278,10 @@ function checkRunDraws(CityBatch) {
 }
 
 function checkSlots(CityBatch) {
-  const make = limit => new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, limit);
+  const make = room => new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, !!room, false, Infinity, room);
   const road = new THREE.PlaneGeometry(1, 1, 8, 8); // 81 vertices, 384 indices
   const normal = make();
-  const compact = make({ vertices: 192, indices: 768 });
+  const compact = make({ instances: 64, vertices: 192, indices: 768 });
   const slot = batch => batch.mesh.getGeometryRangeAt(batch.bespoke(road));
   const old = slot(normal);
   assert.deepEqual([old.reservedVertexCount, old.reservedIndexCount], [128, 512]);
@@ -288,8 +289,9 @@ function checkSlots(CityBatch) {
   const mesh = compact.mesh;
   const first = mesh.getGeometryRangeAt(id);
   assert.deepEqual([first.reservedVertexCount, first.reservedIndexCount], [96, 384]);
-  compact.reserve();
-  assert.deepEqual([mesh.unusedVertexCount, mesh.unusedIndexCount], [96, 384]);
+  compact.reserve(); // it was made at its final size
+  assert.equal(compact.grows, 0);
+  assert.deepEqual([mesh.maxInstanceCount, mesh.unusedVertexCount, mesh.unusedIndexCount], [64, 96, 384]);
   compact.release(id);
   const shorter = new THREE.PlaneGeometry(1, 1, 7, 8);
   assert.equal(compact.bespoke(shorter), id);
@@ -301,19 +303,49 @@ function checkSlots(CityBatch) {
   compact.reserve();
   assert.equal(mesh.getGeometryRangeAt(id).indexCount, shorter.index.count);
   assert.deepEqual(mesh.geometry.index.array.slice(0, shorter.index.count), shorter.index.array);
-  const planned = make();
-  planned.nextGrowth = { vertices: 12000, indices: 48000 };
-  const original = planned.bespoke(road);
-  assert.equal(planned.grows, 0); // no extra allocation on the first tile
-  for (let i = 0; i < 80; i++) planned.bespoke(road);
-  assert.equal(planned.grows, 1);
-  assert.equal(planned.nextGrowth, undefined);
-  assert.equal(planned.mesh.getGeometryRangeAt(original).indexCount, road.index.count);
-  assert.deepEqual(planned.mesh.geometry.index.array.slice(0, road.index.count), road.index.array);
-  planned.nextGrowth = { vertices: 50000, indices: 80000 };
-  planned.reserve();
-  assert.equal(planned.nextGrowth, undefined); // unused hint cannot affect later drives
   console.log('Bespoke slot padding, reuse, reserve and growth verified');
+}
+
+// A stand-in for the GPU: what three would upload of a batch's buffers must equal them, without sending their empty room.
+function checkUploads(CityBatch) {
+  const gpu = new Map();
+  let sent = 0;
+  const gl = {
+    bufferData(target, data) {
+      gpu.set(target, new Uint8Array(typeof data === 'number' ? data : data.byteLength));
+      if (typeof data !== 'number') gl.bufferSubData(target, 0, data);
+    },
+    bufferSubData(target, offset, data, start = 0, count = data.length - start) {
+      const n = data.BYTES_PER_ELEMENT;
+      gpu.get(target).set(new Uint8Array(data.buffer, data.byteOffset + start * n, count * n), offset);
+      sent += count * n;
+    },
+  };
+  const renderer = { getContext: () => gl, properties: { get: () => ({}) } };
+  const batch = new CityBatch(new THREE.MeshBasicMaterial(), true, true, undefined, true, false, Infinity, { instances: 8, vertices: 9600, indices: 38400 });
+  const attrs = () => [...Object.values(batch.mesh.geometry.attributes), batch.mesh.geometry.index];
+  const same = () => attrs().forEach((a, i) => assert.deepEqual(gpu.get(i), new Uint8Array(a.array.buffer)));
+  const create = () => attrs().forEach((a, i) => gl.bufferData(i, a.array, 0)); // three's createBuffer
+  const road = new THREE.PlaneGeometry(1, 1, 8, 8);
+  const free = batch.bespoke(road);
+  batch.bespoke(road);
+  batch.flush(renderer);
+  create();
+  same();
+  const total = attrs().reduce((n, a) => n + a.array.byteLength, 0);
+  assert(sent < total / 20);
+  assert(attrs().every(a => a.updateRanges.length === 0)); // sent with the buffer, not once more after it
+  batch.release(free);
+  batch.bespoke(new THREE.PlaneGeometry(2, 2, 7, 8));
+  for (let i = 0; i < 120; i++) batch.bespoke(road); // grows: new buffers, new arrays
+  assert.equal(batch.grows, 1);
+  batch.flush(renderer);
+  create();
+  same();
+  const other = new Float32Array([4, 5, 6]);
+  gl.bufferData(9, other, 0);
+  assert.deepEqual(gpu.get(9), new Uint8Array(other.buffer));
+  console.log('Buffer uploads without their empty room verified');
 }
 
 async function checkPrimeQueue(createStreamer) {

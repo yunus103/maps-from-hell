@@ -268,7 +268,7 @@ const level: Track & { graph?: WorldGraph; traps?: Traps } = !mapData
   ? createTrack(scene, world)
   : LEGACY
     ? createBlock(scene, world, mapData)
-    : await needed(createCityMap(scene, world, mapData, firstSpot(mapData), startsWithIntro()));
+    : await needed(createCityMap(scene, world, mapData, firstSpot(mapData)));
 const ambience = mapData ? createAmbience(mapData) : null;
 // The ?track test loop has no road graph: free drive only, no game layer.
 const graph = level.graph ?? null;
