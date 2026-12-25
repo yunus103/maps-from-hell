@@ -62,8 +62,7 @@ export interface AmbZone {
 function inPoly(x: number, z: number, p: Pt[]): boolean {
   let inside = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-    const [xi, zi] = p[i];
-    const [xj, zj] = p[j];
+    const xi = p[i][0], zi = p[i][1], xj = p[j][0], zj = p[j][1];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
@@ -84,16 +83,16 @@ export function createAmbienceZones(map: AmbMap) {
       }
       const p = w.poly;
       for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-        const [ax, az] = p[j];
+        const ax = p[j][0], az = p[j][1];
         const dx = p[i][0] - ax;
         const dz = p[i][1] - az;
         const len2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2));
         const qx = ax + t * dx;
         const qz = az + t * dz;
-        const d = Math.hypot(x - qx, z - qz);
-        if (d < best) {
-          best = d;
+        const d2 = (x - qx) * (x - qx) + (z - qz) * (z - qz);
+        if (d2 < best * best) {
+          best = Math.hypot(x - qx, z - qz);
           zone.seaX = qx;
           zone.seaZ = qz;
         }

@@ -646,11 +646,18 @@ export function createPedBrain(
     return null;
   }
   const inRange = (sp: Spot, p: Ped, lo: number, hi: number) => {
-    if (nav.island(sp.edge, sp.side) !== nav.island(p.edge, p.side)) return false; // no zebra leads there
     const q = nav.at(sp.edge, sp.s, 0);
     const d = hyp(q.x - p.x, q.z - p.z);
-    return d >= lo && d <= hi;
+    return d >= lo && d <= hi && nav.island(sp.edge, sp.side) === nav.island(p.edge, p.side); // else no zebra leads there
   };
+  // Every shop one can walk to, worked out once per layout: doing it for ~400 shops per goal showed up as a frame spike.
+  type Shop = Spot & { x: number; z: number; isl: number };
+  let shops: Shop[] | null = null;
+  const listShops = (): Shop[] =>
+    [...graph.places.filter((pl) => pl.kind === 'shop' && nav.ok[pl.edge]).map((pl) => ({ edge: pl.edge, side: pl.side, s: pl.t * edges[pl.edge].length })), ...shopSpots].map((sp) => {
+      const q = nav.at(sp.edge, sp.s, 0);
+      return { ...sp, x: q.x, z: q.z, isl: nav.island(sp.edge, sp.side) };
+    });
 
   function pickGoal(p: Ped) {
     const per = PERSONA[p.arch];
@@ -663,8 +670,10 @@ export function createPedBrain(
       let sp: Spot | null = null;
       let off = 2.05;
       if (g === 'shop') {
-        const shops = graph.places.filter((pl) => pl.kind === 'shop' && nav.ok[pl.edge]).map((pl) => ({ edge: pl.edge, side: pl.side, s: pl.t * edges[pl.edge].length }));
-        const c = [...shops, ...shopSpots].filter((sh) => inRange(sh, p, 15, 170));
+        const c = (shops ??= listShops()).filter((sh) => {
+          const d = hyp(sh.x - p.x, sh.z - p.z);
+          return sh.isl === isl && d >= 15 && d <= 170;
+        });
         // the bazaar lane's shops pull harder
         const sh = c.length ? (rand() < 0.5 ? c.find((x) => x.edge === carsiMain) ?? pick(c) : pick(c)) : null;
         if (sh) {
@@ -2797,6 +2806,7 @@ export function createPedBrain(
       pz = z;
       clock = clock01;
       nav.refresh();
+      shops = null;
       nearX = Infinity;
       refreshNear();
       district = districtAt(x, z);
