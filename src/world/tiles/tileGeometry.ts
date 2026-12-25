@@ -25,6 +25,7 @@ export const BESPOKE_TRIS = 100; // bespoke geometry work costs about one insert
 const TILE_TRIS = 2000; // bespoke meshes bigger than this are cut into CHUNK cells so they cull per cell
 const SPLIT_TRIS = 3000;
 const WELD_SLICE = 6000; // vertices per collider weld slice
+const COL_TRIS = 1000; // triangles per ground collider: rapier builds one in a single step, ~1.4 µs a triangle on a PC
 
 const WHOLE: Record<string, Cls> = {
   M_Luleci: 'plaster', M_lm: 'lm', M_signs: 'signs', M_shadow: 'shadow', M_kit2: 'kit2', P_a: 'p', P_leaf: 'pleaf', P_glass: 'pglass', P_shop: 'pshop',
@@ -220,7 +221,37 @@ export function colMesh(name: string, pos: Float32Array, index: ColMesh['index']
 export function* colShapes(mesh: ColMesh, out: Shape[]): Generator<number, void> {
   if (mesh.solid) yield* solids(mesh, out);
   // Without the internal-edge fix the wheels catch on the seams between flat triangles.
-  else out.push({ pos: mesh.pos, index: Uint32Array.from(mesh.index), seams: true, thin: mesh.thin, friction: mesh.friction });
+  else for (const { pos, index } of patches(mesh.pos, mesh.index)) out.push({ pos, index, seams: true, thin: mesh.thin, friction: mesh.friction });
+}
+
+// The same triangles in compact pieces of at most COL_TRIS: halved across the longer side until they fit.
+function* patches(pos: Float32Array, index: ColMesh['index']): Generator<{ pos: Float32Array; index: Uint32Array }> {
+  const count = index.length / 3;
+  if (count <= COL_TRIS) return yield { pos, index: Uint32Array.from(index) };
+  const mid = [0, 2].map((axis) => Float32Array.from({ length: count }, (_, t) => pos[index[t * 3] * 3 + axis] + pos[index[t * 3 + 1] * 3 + axis] + pos[index[t * 3 + 2] * 3 + axis]));
+  const halve = function* (tris: Uint32Array): Generator<Uint32Array> {
+    if (tris.length <= COL_TRIS) return yield tris;
+    const [w, d] = mid.map((m) => tris.reduce((hi, t) => Math.max(hi, m[t]), -Infinity) - tris.reduce((lo, t) => Math.min(lo, m[t]), Infinity));
+    const by = mid[w > d ? 0 : 1];
+    tris.sort((a, b) => by[a] - by[b]);
+    yield* halve(tris.subarray(0, tris.length >> 1));
+    yield* halve(tris.subarray(tris.length >> 1));
+  };
+  for (const tris of halve(Uint32Array.from({ length: count }, (_, t) => t))) {
+    const ids = new Map<number, number>(); // vertex → its place in the piece
+    const part = new Uint32Array(tris.length * 3);
+    tris.forEach((t, n) => {
+      for (let k = 0; k < 3; k++) {
+        const v = index[t * 3 + k];
+        let id = ids.get(v);
+        if (id === undefined) ids.set(v, (id = ids.size));
+        part[n * 3 + k] = id;
+      }
+    });
+    const xyz = new Float32Array(ids.size * 3);
+    for (const [v, id] of ids) xyz.set(pos.subarray(v * 3, v * 3 + 3), id * 3);
+    yield { pos: xyz, index: part };
+  }
 }
 
 // Building boxes become solid convex hulls (no tunnelling through a one-sided wall at speed); any other shape in
