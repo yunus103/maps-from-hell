@@ -2,7 +2,7 @@
 
 Ana çalışma dalı `codex/mobile-30fps`, başlangıç `31adc95`. Samsung M14 ve M22'de Ultra Performans ile ısındıktan sonra da en az 30 FPS hedefleniyor. Honor 400 ve Mi 17T'de mevcut görünüm ve akıcılık korunmalı. Kullanıcı yalnızca en düşük mobil profilde görsel ödünleri kabul etti. Yerel çalışmayı birleştirme ve canlı yayın ayrı kararlardır.
 
-**Hızlı erişim** · [Güncel plan](#plan) · [Açılmama sorunu](#acilis) · [8. dalga](#dalga8) · [Telefon testi](#telefon8) · [Devralma notları](#devir) · [7. dalga](#dalga7)
+**Hızlı erişim** · [Güncel plan](#plan) · [Açılmama sorunu](#acilis) · [9. dalga](#dalga9) · [8. dalga](#dalga8) · [Telefon testi](#telefon8) · [Devralma notları](#devir) · [7. dalga](#dalga7)
 
 ## İlk dalganın iş listesi (tarihsel)
 
@@ -34,8 +34,8 @@ Birbiriyle ilişkili değişiklikleri gruplandır. Önce/sonra ölçümü olmada
 6. **Yayında** — İntro geçişleri, çarpışma verisini önceden hazırlama ve şehir yüklenirken oluşan duraklamalar.
 7. **Yayında, tek başına yetersiz** — `9ee80ef` mobil Düşük çizim maliyeti, gölge yenileme ve zemin materyali. Son telefon örneklerinde 10–16,9 FPS.
 8. **Yayında, M14'te oynanabilir** — Ultra Performans, daha az şehir geometrisi, güneş gölgesiz çizim, uyarlamalı çözünürlük ve mobil grafik adları.
-9. **Sırada** — Doku sıkıştırması, bellek zirveleri ve **Android ile iOS'ta** açılış güvenilirliği.
-10. Trafik, yayalar, fizik ve işlemci maliyeti.
+9. **Hazır, yayında değil** — Doku sıkıştırması ve bellek zirveleri ([9. dalga](#dalga9)). **iPhone'da doğrulanmadı.**
+10. **Ölçüldü, iki düzeltme hazır** — Trafik, yayalar, fizik ve işlemci maliyeti. Asıl sıçrama zemin çarpışma yüzeylerinden geliyordu ([9. dalga](#dalga9)).
 11. Akşam geçişi, cihazın ısınması ve uzun oturum doğrulaması.
 
 Bu sıra M22 saha testi sonrası onaylandı. Her dalgayı ayrı doğrula ve kaydet. Test yayını için ayrıca onay al.
@@ -46,7 +46,9 @@ Bu sıra M22 saha testi sonrası onaylandı. Her dalgayı ayrı doğrula ve kayd
 
 25 Aralık kontrolünde mevcut ağdan ana belge ve `/assets/index-jUq4MHW5.js` HTTP 200 döndü. Pakette `dfb71b9` ve grafik kurtarma kodu var. Daha önceki yayında Chrome dokunmatik profili çevrimdışıyken WebGL kaybı tetiklendiğinde yeni sürüm sayfada kaldı ve grafikler geri geldiğinde eğitime geçebildi. Bu, gerçek telefondaki hatayı açıklamıyor. İlk HTML hiç ulaşmazsa veya tarayıcı sekme işlemini kapatırsa oyun içindeki kurtarma kodu çalışamayabilir.
 
-Etkilenen iPhone'un ekran görüntüsünde Safari'nin “sayfasında birçok kez sorun oluştu” iletisi var ve telefon Wi-Fi'da. O telefonda sayfa açılıyor, sonra tarayıcı sayfayı üst üste kapatıyor. En güçlü şüpheli bellek, gerçek telefonda kanıtlanmadı. Bilgisayarda iPhone kimliğiyle Dengeli profil intro öncesinde Chrome'un çizim ve sayfa işlemlerinde toplam yaklaşık 2,0 GB tuttu. İntronun ikinci garaj sahnesi açılmadığında yaklaşık 280 MB, yüklenmiş resimlerin kopyaları bırakıldığında yaklaşık 150 MB daha az. Bu iki değişiklik henüz yapılmadı.
+Etkilenen iPhone'un ekran görüntüsünde Safari'nin “sayfasında birçok kez sorun oluştu” iletisi var ve telefon Wi-Fi'da. O telefonda sayfa açılıyor, sonra tarayıcı sayfayı üst üste kapatıyor. En güçlü şüpheli bellek, gerçek telefonda kanıtlanmadı. Bilgisayarda iPhone kimliğiyle Dengeli profil intro öncesinde Chrome'un çizim ve sayfa işlemlerinde toplam yaklaşık 2,0 GB tuttu. İntronun ikinci garaj sahnesi açılmadığında yaklaşık 280 MB, yüklenmiş resimlerin kopyaları bırakıldığında yaklaşık 150 MB daha az. İki değişiklik de 9. dalgada yapıldı.
+
+`59e4379` ile iPhone 17 Pro Max Dengeli'de `title` ekranında, ardından `/?safe&tier=ultra` ile de çöktü. iOS Safari'nin sekme sınırı telefonun RAM'inden bağımsız olarak yaklaşık 2.048 MB görünüyor. Aynı sürüm bilgisayarda Dengeli'de 2.520, Ultra'da 2.060 MB'a çıkıyordu. Sınırın bu çökmeyi açıkladığı telefondaki sistem kaydıyla doğrulanmadı.
 
 Oyun artık bulunduğu ekranı sayfa öndeyken kaydediyor (`src/net/crashMark.ts`). Tarayıcı sayfayı kapatırsa kayıt silinmeden kalır ve sonraki açılışta `page_crashed` olayı olarak bildirilir. Telefonda `/?safe` kutusundaki `crash` satırı son çökmenin ekranını, grafik seviyesini ve saatini gösterir. Aynı telefonda `/?safe` ile `/?safe&tier=ultra` karşılaştırması belleğin payını sınar.
 
@@ -59,6 +61,33 @@ Etkilenen bir telefonda önce normal bağlantıyı aç. Aynı tarayıcıyı, ekr
 | İntro veya menüden sonra sayfa yeniden başlıyor ya da tarayıcı hata sayfası açıyor | Aynı ağda ikinci cihazla karşılaştır. Sorunlu telefonda tarayıcıyı sabit tutarak güç tasarrufu kapalı ve açık dene. WebGL kurtarma ekranı, tam sayfa yenileme ve tarayıcının sekmeyi kapatmasını ayır. |
 
 Ülke, operatör, alan adı, Cloudflare, güç tasarrufu ve bellek olası etkenler. Farklı ülkelerdeki iki farklı cihaz tek başına ülke farkını göstermez. İlk belgeye erişim hatasını araştırmak için 9. dalgayı beklemek gerekmiyor.
+
+<a id="dalga9"></a>
+
+### Dokuzuncu dalga • Bellek zirvesi ve yeni sokak takılması
+
+Bellek en çok başlık ekranından yaklaşık bir saniye sonra artıyor. Bilgisayarda iPhone kimliğiyle, Chrome'un sayfa ve GPU işlemlerinin toplam tepesi:
+
+| Profil | Önce, `59e4379` | Sonra |
+| --- | ---: | ---: |
+| Dengeli | 2.520 MB | 1.872–1.879 MB |
+| Ultra Performans | 2.060 MB | 1.679–1.683 MB |
+
+Tekrarlar arasında yaklaşık 100 MB oynama var. Bu bilgisayarın ekran kartı ASTC okumadığı için tablo sıkıştırılmış dokuların kazancını içermiyor. Mutlak değerleri Safari'ye taşıma. Koyulan 1.500 MB hedefine ulaşılamadı.
+
+- **İntro (`a69644a`):** Galerideki araçlar her profilde resim. İkinci WebGL sahnesi açılmıyor. Araç artık dönmüyor ve altında gölge yok.
+- **Dokular (`878ad08`):** Telefonlar harita dokularını ASTC olarak indiriyor (`tools/map/pack_astc.py`), dosya gelmezse WebP kullanılıyor. Sürüşte ölçülen dokular 242'den yaklaşık 172 MB'a indi. İlk ziyarette indirme yaklaşık 7,9 MB arttı. **WebP dokusu veya Beşiktaş arması değişirse aracı yeniden çalıştır.**
+- **Resim kopyaları (`f36496a`):** Doku ekran kartına gidince sayfadaki kopyası siliniyor, WebGL bağlamı kaybolursa yeniden yükleniyor. Tabelalar GPU yerine bellekte boyanıyor.
+- **Şehir tamponları (`4814727`):** Telefonda tamponlar baştan son boyutunda açılıyor ve yalnızca dolu kısmı gönderiliyor. **Harita değişirse `cityMap.ts` içindeki `MOBILE_ROOM` yeniden ölçülmeli.**
+- **Yeni sokaklar (`tileGeometry.ts`):** Zemin çarpışma yüzeyleri en çok 1.000 üçgenlik parçalara bölünüyor. En uzun adım 12,9'dan 1,4 ms'ye indi. 186 sokakta 12 ve 24 m/s ile aracın yüksekliği ve hızı aynı kaldı. Ters dönmüş araçta sert dikey sarsıntı biraz arttı (2.100 denemede 1.300'den 1.359'a).
+- **İşlemci (`cc76cbc`):** Yayaların dükkân listesi ve en yakın kıyı araması ucuzladı. Trafik ve fizik zaten küçüktü, değiştirilmedi.
+- **Ses paketleri:** Sayfa belleği yerine `Blob` olarak tutuluyor.
+
+Aynı duraklatılmış karede eski ve yeni sürümün ortalama farkı 255 üzerinden PC Yüksek'te 0,04, Performans'ta 0,04, Dengeli'de 0,12, Ultra'da 0,45. ASTC dokuları ayrıca bire bir kesitlerle karşılaştırıldı, görünür kayıp bulunmadı.
+
+Bilerek bırakılan: şehir geometrisinin sayfadaki kopyası, yaklaşık 137 MB. Yeni sokaklar bu dizilere yazılıyor ve çevrimdışı bağlam kaybında veri buradan geri geliyor.
+
+**Doğrulanmayan:** Safari, gerçek iPhone ve Android, ısınmış cihaz. İlk deneme önce normal bağlantıyla, sonra `/?safe` ile, daha önce çöken iPhone'da yapılmalı.
 
 <a id="dalga8"></a>
 
@@ -240,7 +269,7 @@ Max satırı aynı pencerede ölçülen en uzun ana iş parçacığı bölümün
 
 - Mobilde ilk hazırlık ve bölge geçişi sırasında bir kerede en çok 10 yakın harita parçası işleniyor. Her parçanın görsel modeli ve çarpışma dosyası ayrı gelebiliyor. Sınır tek hazırlık kuyruğu için geçerli. Önceki bölgenin devam eden istekleri ve diğer kaynaklar bu sayıya dahil değil. Aynı bölgedeki yarım yükleme tekrar kullanılıyor. Eski zemin kaldırılacaksa yeni bölgenin indirilmesi bekleniyor. İntro kodu ve stili artık haritayla birlikte isteniyor.
 - Sekiz parçalık ilk denemede intro ortalama 0,45 sn daha geç geldi. Ağır parçaları öne almak da yeterli olmadı. Son sürüm en yakından başlıyor. Kaldırılacak eski bölge yoksa hazır parçalar kalan indirmeler sürerken kuruluyor. Görüş mesafesi, çizim ayarları, fizik ve sürüşteki kare bütçesi korunuyor.
-- Düşük mobil Beşiktaş introsunda ilk zeminden sonra dört geometri tamponunun bir sonraki büyümesi ölçülen boyuta sıçrıyor. Normal büyüme ve sürüş rezervi korunuyor. Harita güncellenirse `INTRO_GROWTH` tekrar ölçülmeli. On parçalık ara sürümde `__stream.batches()` üzerinden `mesh.setGeometrySize` çağrıları izlendi. Başlangıç ekranından introya bu dört grupta 20 ara boyut ve 4 son rezerv vardı. Yeni sürümde her grupta tek ara boyut ve aynı son rezerv var. Zemin ilk büyümeyi başlangıç düğmesi görünmeden yapabiliyor. Ara tahsislerde toplam köşe kapasitesi 3,24 milyondan 1,34 milyona indi. Bu birikimli tahsistir, aynı anda tutulan bellek değildir.
+- Düşük mobil Beşiktaş introsunda ilk zeminden sonra dört geometri tamponunun bir sonraki büyümesi ölçülen boyuta sıçrıyor. Normal büyüme ve sürüş rezervi korunuyor. (9. dalgada `INTRO_GROWTH` kaldırıldı, yerini `MOBILE_ROOM` aldı.) On parçalık ara sürümde `__stream.batches()` üzerinden `mesh.setGeometrySize` çağrıları izlendi. Başlangıç ekranından introya bu dört grupta 20 ara boyut ve 4 son rezerv vardı. Yeni sürümde her grupta tek ara boyut ve aynı son rezerv var. Zemin ilk büyümeyi başlangıç düğmesi görünmeden yapabiliyor. Ara tahsislerde toplam köşe kapasitesi 3,24 milyondan 1,34 milyona indi. Bu birikimli tahsistir, aynı anda tutulan bellek değildir.
 
 Yerel üretim paketi, masaüstü Chrome, her sürümde iki temiz oturum. Dokunmatik 844 × 390, DPR 2, Düşük, Türkçe, ilk açılış, `?perf&dev`. Yerel HTTP sunucusu JS, CSS, HTML, WASM, SVG ve JSON dosyalarını gzip ile sundu. Chrome ağ emülasyonu 10 Mbit/sn indirme, 100 ms gecikme. Başlangıç düğmesi görünür görünmez F3 ile panel kapatılıp düğmeye basıldı. İntro ölçütü `.intro` görünürken `.intro-cover.on` kalmaması. İstek sayıları Chrome ağ kaydında başlayıp henüz bitmeyen isteklerdir, tarayıcı kuyruğunu da içerir.
 
