@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { fill, mapPicture, textureSoon, type Picture } from '../bootAssets';
-import { joinLater, loadBitmap } from '../net/files';
+import { freeImage, joinLater, loadBitmap } from '../net/files';
 
 // Signature-landmark atlas (tools/map/lm_lib.py, packed by tools/map/lm_atlas.py): logos, signage and lettering of
 // the landmarks, sixteen square slots in a 4 x 4 grid, bound to the city meshes' M_lm material. Slot 0 is the
@@ -19,7 +19,7 @@ export function loadLandmarkAtlas(base: string, anisotropy: number): { map: THRE
   tex.flipY = false; // glTF UVs
   tex.anisotropy = anisotropy;
   const url = `${base}map/lm_atlas.webp`;
-  joinLater(mapPicture(url, () => draw(url, `${base}map/lm_crest.png`)).then((p) => fill(tex, p)), 'the landmark atlas');
+  joinLater(fill(tex, () => mapPicture(url, () => draw(url, `${base}map/lm_crest.png`))), 'the landmark atlas');
   return { map: tex, glow: textureSoon(`${base}map/lm_glow.png`, '#000') };
 }
 
@@ -28,13 +28,14 @@ async function draw(atlasUrl: string, crestUrl: string): Promise<Picture> {
   const canvas = document.createElement('canvas');
   canvas.width = atlas.width;
   canvas.height = atlas.height;
-  const ctx = canvas.getContext('2d')!;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!; // in memory: the GPU would hold a second copy
   ctx.drawImage(atlas, 0, 0);
   if (crest) {
     const s = atlas.width / PER_ROW;
     ctx.clearRect(0, 0, s, s);
     ctx.drawImage(crest, 0, 0, s, s);
   }
+  for (const img of [atlas, crest]) freeImage(img);
   return { image: canvas };
 }
 

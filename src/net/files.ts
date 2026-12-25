@@ -296,7 +296,10 @@ prefetch(links.map((l) => l.dataset.file ?? l.href));
 export async function loadImage(url: string): Promise<HTMLImageElement> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  const src = URL.createObjectURL(await r.blob());
+  return decodeImage(await r.blob());
+}
+async function decodeImage(file: Blob): Promise<HTMLImageElement> {
+  const src = URL.createObjectURL(file);
   const img = new Image();
   img.src = src;
   try {
@@ -312,10 +315,20 @@ export async function loadImage(url: string): Promise<HTMLImageElement> {
 // Safari's early versions ignore the options, so it keeps to the <img>.
 export const SAFARI = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
 export async function loadBitmap(url: string): Promise<HTMLImageElement | ImageBitmap> {
-  if (SAFARI || typeof createImageBitmap === 'undefined') return loadImage(url);
   const r = await fetch(url);
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  return decodeBitmap(await r.blob());
+}
+export async function decodeBitmap(file: Blob): Promise<HTMLImageElement | ImageBitmap> {
+  if (SAFARI || typeof createImageBitmap === 'undefined') return decodeImage(file);
+  return createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+}
+
+// Gives an image's pixels back now: waiting for the garbage collector can cost a phone the page.
+export function freeImage(image: unknown) {
+  if (image instanceof HTMLImageElement) image.removeAttribute('src');
+  else if (image instanceof HTMLCanvasElement) image.width = image.height = 0;
+  else if (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap) image.close();
 }
 
 export const within = <T>(p: Promise<T>, ms: number): Promise<T | undefined> =>

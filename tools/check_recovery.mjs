@@ -6,12 +6,14 @@ import { preview } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch({ channel: 'chrome' });
+// Chrome's software renderer reads the textures packed for phones (ASTC), which PC graphics cards don't.
+const software = await chromium.launch({ channel: 'chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
 const root = 'http://127.0.0.1:' + server.httpServer.address().port + '/';
 const url = root + '?mobile&dev&tier=low';
 const errors = [];
-async function page(setup = false) {
-  const p = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, deviceScaleFactor: 2 });
+async function page(setup = false, on = browser) {
+  const p = await on.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, deviceScaleFactor: 2 });
   p.setDefaultTimeout(20000);
   await p.addInitScript((setup) => {
     localStorage.setItem('mfh.lang', 'tr');
@@ -177,6 +179,90 @@ async function graphics(url) {
   console.log('Repeated loss, paused driving, resume and explicit restart passed');
 }
 
+// The game keeps no copy of a picture the GPU has (src/bootAssets.ts): a restored context gets them all loaded again.
+// The same still frame, before and after.
+async function textures(on, packed) {
+  const p = await page(false, on);
+  p.setDefaultTimeout(90000);
+  const asked = [];
+  p.on('request', r => asked.push(r.url()));
+  await p.goto(url + '&ftue&pr=1', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null);
+  await p.locator('.gate').click({ force: true });
+  await p.waitForFunction(() => window.__mfh.game.shift.state.phase === 'ftue');
+  await p.waitForTimeout(3000);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => window.__mfh.game.shift.state.phase === 'paused');
+  await p.addStyleTag({ content: 'body *:not(canvas):not(:has(canvas)):not(#graphics-recovery) { visibility: hidden !important }' });
+  await p.waitForTimeout(3000);
+  assert.equal(asked.some(u => /\.astc/.test(u)), packed, 'phones take the packed textures, everything else the pictures');
+  assert.ok(!packed || !asked.some(u => /map\/.*\.webp/.test(u)), 'one version of a texture is enough');
+  const shot = async () => {
+    const png = (await p.locator('.game-canvas').screenshot()).toString('base64');
+    return p.evaluate(async png => {
+      const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob());
+      const ctx = new OffscreenCanvas(img.width, img.height).getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const last = window.lastShot;
+      const now = window.lastShot = ctx.getImageData(0, 0, img.width, img.height).data;
+      window.firstShot ??= now;
+      const off = other => now.reduce((n, v, i) => n + Math.abs(v - other[i]), 0) / now.length;
+      return { off: off(window.firstShot), moved: last ? off(last) : 0 };
+    }, png);
+  };
+  // A picture's pixels in what three holds on to: a stand-in is 1 x 1.
+  const held = () => p.evaluate(() => {
+    const found = new Set();
+    window.__mfh.scene.traverse(o => {
+      for (const m of [o.material ?? []].flat()) for (const t of [m.map, m.emissiveMap]) if (t?.image?.width > 512 && !/^coat|^atlas/.test(t.name)) found.add(t.name || t.image.width + ' px');
+    });
+    return [...found];
+  });
+  // The city around may still be arriving: the frame to compare with is one that no longer changes.
+  await shot();
+  let still = await shot();
+  for (let i = 0; i < 30 && still.moved > 0.2; i++) {
+    await p.waitForTimeout(1500);
+    still = await shot();
+  }
+  assert.ok(still.moved <= 0.2, 'the frame never stood still: ' + still.moved);
+  await p.evaluate(() => { window.firstShot = window.lastShot; });
+  assert.deepEqual(await held(), []);
+  await p.evaluate(() => {
+    window.loss = window.__mfh.renderer.getContext().getExtension('WEBGL_lose_context');
+    window.loss.loseContext();
+  });
+  await p.locator('#graphics-recovery').waitFor();
+  await p.evaluate(() => window.loss.restoreContext());
+  await p.locator('#graphics-recovery').waitFor({ state: 'detached' });
+  let after = await shot();
+  for (let i = 0; i < 20 && after.off > 0.5; i++) {
+    await p.waitForTimeout(1000);
+    after = await shot();
+  }
+  await p.waitForTimeout(2000);
+  after = await shot();
+  assert.ok(after.off <= 0.5, 'the frame differs by ' + after.off);
+  assert.deepEqual(await held(), []);
+  // What the comparison is worth: the same frame with the stand-ins.
+  await p.evaluate(() => {
+    window.__mfh.scene.traverse(o => {
+      for (const m of [o.material ?? []].flat()) if (m.map?.image?.width === 1) {
+        const { source } = m.map;
+        m.map = m.map.clone();
+        m.map.source = new source.constructor(source.data); // three would find the uploaded picture by the source
+        m.map.needsUpdate = true;
+      }
+    });
+    dispatchEvent(new Event('resize'));
+  });
+  await p.waitForTimeout(3000);
+  const flat = await shot();
+  assert.ok(flat.off > 2 * (after.off + 0.5), 'the comparison would not notice missing textures: ' + flat.off);
+  await p.close();
+  console.log((packed ? 'Packed' : 'Plain') + ' textures back after a lost context: frame off by ' + after.off.toFixed(2) + ' of 255, without them ' + flat.off.toFixed(2));
+}
+
 // A killed page runs none of our code: the next load has to find out by itself. A foreign script that doesn't
 // arrive (ad blockers) is no failed boot.
 async function crash() {
@@ -210,6 +296,8 @@ async function crash() {
 }
 
 try {
+  await textures(browser, false);
+  await textures(software, true);
   await crash();
   await boot();
   await graphics(url);
@@ -220,5 +308,6 @@ try {
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
+  await software.close();
   await server.close();
 }

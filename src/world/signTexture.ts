@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fill, type Picture } from '../bootAssets';
 import { SAFARI } from '../net/files';
 import { replay, type Sheet } from './signPaint';
 import { later, pause, titled } from './tiles/pause';
@@ -28,23 +29,25 @@ function byWorker(sheet: Sheet): Promise<ImageBitmap | null> {
 export function signTexture(sheet: Sheet, anisotropy: number): THREE.Texture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
-  const tex = new THREE.Texture<HTMLCanvasElement | ImageBitmap>(canvas);
+  const tex = new THREE.Texture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = anisotropy;
   tex.needsUpdate = true;
-  const job = titled.then(() => byWorker(sheet));
-  later(async () => {
-    const bitmap = await job;
-    if (bitmap) {
-      tex.image = bitmap;
-      tex.flipY = false;
-    } else {
-      canvas.width = sheet.w;
-      canvas.height = sheet.h;
-      for (const _ of replay(canvas.getContext('2d')!, sheet)) await pause();
-    }
-    tex.dispose(); // it has another size now
-    tex.needsUpdate = true;
-  });
+  let job: Promise<ImageBitmap | null> | null = titled.then(() => byWorker(sheet));
+  later(() => fill(tex, async () => {
+    const bitmap = await (job ?? byWorker(sheet));
+    job = null; // painted once more after a lost context
+    return bitmap ? { image: bitmap, flipY: false } : paint(sheet);
+  }));
   return tex;
+}
+
+async function paint(sheet: Sheet): Promise<Picture> {
+  const canvas = document.createElement('canvas');
+  canvas.width = sheet.w;
+  canvas.height = sheet.h;
+  // Painted in memory: Chrome's GPU process took 250 MB more for the two sheets when it did it.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  for (const _ of replay(ctx, sheet)) await pause();
+  return { image: canvas };
 }

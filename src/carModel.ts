@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { activeVehicle } from './game/vehicles';
 import { coatKey, shadeCoat } from './coat';
 import { gltfLoader } from './gltf';
+import { freeImage } from './net/files';
 import { MOBILE } from './quality';
 import { splitTwoSided, twoSidedPair } from './twoSided';
 
@@ -125,7 +126,7 @@ export function trimVehicleModels(keep: ReadonlySet<string>) {
       o.geometry.dispose();
       const { map } = o.material as THREE.MeshStandardMaterial;
       map?.dispose();
-      if (map?.image instanceof ImageBitmap) map.image.close();
+      freeImage(map?.image);
       sharedMats.get(o.material)?.dispose();
       sharedMats.delete(o.material);
     });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { fill, mapPicture, type Picture } from '../bootAssets';
-import { joinLater, loadBitmap } from '../net/files';
+import { freeImage, joinLater, loadBitmap } from '../net/files';
 import { MOBILE, QUALITY } from '../quality';
 import { SHADE, paintedLight } from './paintKit';
 import { LAYERS, LAYER_CODE } from './tiles/groundSplit';
@@ -25,13 +25,13 @@ async function pixels(url: string): Promise<Picture> {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  return { image: { data: new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer), width: size, height: size, depth: LAYERS } };
+  const data = new Uint8Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+  for (const used of [img, canvas]) freeImage(used);
+  return { image: { data, width: size, height: size, depth: LAYERS } };
 }
 
 export function groundMaterial(base: string): THREE.MeshStandardMaterial {
   const tex = new THREE.DataArrayTexture(new Uint8Array(FLAT.flatMap((c) => [c >> 16, (c >> 8) & 255, c & 255, 255])), 1, 1, LAYERS);
-  const url = `${base}map/ground_layers.webp`;
-  joinLater(mapPicture(url, () => pixels(url)).then((p) => fill(tex, p)), 'the ground textures');
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
@@ -39,6 +39,8 @@ export function groundMaterial(base: string): THREE.MeshStandardMaterial {
   tex.generateMipmaps = true;
   tex.anisotropy = QUALITY.anisotropy;
   tex.needsUpdate = true;
+  const url = `${base}map/ground_layers.webp`;
+  joinLater(fill(tex, () => mapPicture(url, () => pixels(url))), 'the ground textures');
 
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93 });
   m.onBeforeCompile = (sh) => {
