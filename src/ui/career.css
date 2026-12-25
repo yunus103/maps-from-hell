@@ -33,7 +33,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .rank-fill { height: 100%; background: var(--green); }
 .rank-left { font-size: max(11px, 0.9em); opacity: 0.8; }
 .rank-unlocks { display: flex; flex-wrap: wrap; gap: 0.25em 0.4em; margin: 0; padding: 0; list-style: none; }
-.rank-chip { padding: 0.05em 0.55em; font-size: max(11px, 0.78em); font-weight: 700; background: rgba(38, 34, 31, 0.1); border-radius: 99px; }
+.rank-chip { padding: 0.05em 0.55em; font-size: max(11px, 0.78em); font-weight: 700; background: rgba(38, 34, 31, 0.1); border-radius: 0.8em; }
 .rank-promo { font-size: max(11px, 0.92em); padding: 0.25em 0.5em; }
 @container app (max-height: 800px) {
   .rank-panel { gap: 0.25em; padding-top: 0.45em; }

@@ -6,6 +6,7 @@ import { S } from './strings';
 import { el } from './hud';
 import { enterFullscreen, fullscreenSupported } from './fullscreen';
 import { SPEAKER, SS } from './settingsPanel';
+import { hostApp } from '../net/device';
 import { onSettingsChange, saveSettings, settings, type ControlSize } from '../settings';
 import { onViewportChange } from './viewport';
 
@@ -263,9 +264,22 @@ export function createTouchControls(ui: HTMLElement, pause: () => void, horn: (d
   // Android: fullscreen also locks landscape, the quickest way out for a phone with rotation lock on.
   const rotTap = fullscreenSupported ? el('div', 'rotate-tap', rotate) : null;
   if (rotTap) rotate.addEventListener('click', enterFullscreen);
+  // An app's built-in browser may never turn: the way out is a real browser.
+  const app = hostApp();
+  const rotApp = app ? el('div', 'rotate-body', rotate) : null;
+  const rotCopy = app ? el('button', 'btn btn-primary rotate-copy', rotate) : null;
+  if (rotCopy) {
+    rotCopy.type = 'button';
+    rotCopy.onclick = (e) => {
+      e.stopPropagation(); // the card itself is the fullscreen button
+      void navigator.clipboard?.writeText(`${location.origin}/?utm_source=${app}`).then(() => (rotCopy.textContent = tx(S.copied)), () => {});
+    };
+  }
   const relabelRotate = () => {
     rotTitle.textContent = tx(S.rotate_title);
     rotBody.textContent = tx(S.rotate_body);
+    if (rotApp) rotApp.textContent = tx(S.rotate_app);
+    if (rotCopy) rotCopy.textContent = tx(S.copy_link);
     if (rotTap) rotTap.textContent = tx(S.rotate_tap);
   };
   relabelRotate();

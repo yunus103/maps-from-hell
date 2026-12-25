@@ -49,7 +49,10 @@ export function readJSON<T>(key: string, fallback: T): T {
   const raw = readText(key);
   if (raw === null) return fallback;
   try {
-    return JSON.parse(raw) as T;
+    const value = JSON.parse(raw) as T;
+    // A damaged save of another shape would throw much later, in the middle of the game.
+    const kind = (v: unknown) => (Array.isArray(v) ? 'array' : v === null ? 'null' : typeof v);
+    return fallback === null || kind(value) === kind(fallback) ? value : fallback;
   } catch {
     return fallback;
   }

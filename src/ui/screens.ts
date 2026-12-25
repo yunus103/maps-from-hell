@@ -440,7 +440,20 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   // ---------- pause ----------
-  function buildPause() {
+  // Quitting throws away the shift's money and uses up a daily: the first press says so, the second one quits.
+  let quitArmed = false;
+  function askQuit(s: ShiftState) {
+    const btn = layer.querySelector('.btn-quit');
+    const loses = s.pausedFrom === 'driving' && (s.daily !== null || s.money >= 1);
+    if (quitArmed || !loses || !btn) return act(actions.quitToTitle);
+    if (performance.now() - builtAt < INPUT_GRACE_MS) return;
+    quitArmed = true;
+    btn.classList.add('btn-danger');
+    btn.querySelector('.btn-label')!.textContent = s.daily !== null ? tx(S.quit_daily) : tx(S.quit_loses, { pay: money(s.money) });
+  }
+
+  function buildPause(s: ShiftState) {
+    quitArmed = false;
     const sc = screen('scr-pause');
     const p = el('div', 'panel pause-panel', sc);
     const head = el('div', 'pause-head', p);
@@ -455,7 +468,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     extras.pauseMap?.mount(btns);
     const foot = el('div', 'pause-foot', p);
     pauseMenuExtras(btns, foot); // Settings, Feedback, the privacy link
-    button(btns, S.quit_title, 'Q', actions.quitToTitle, 'btn-secondary pause-wide');
+    button(btns, S.quit_title, 'Q', () => undefined, 'btn-secondary pause-wide btn-quit').onclick = () => askQuit(s);
   }
 
   // ---------- continue (one per shift, after towed / fired) ----------
@@ -487,11 +500,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       yes.querySelector('.btn-label')?.append(el('small', 'btn-sub', undefined, tx(S.cont_yes_sub)));
     }
     button(btns, S.cont_no, 'Esc', actions.declineContinue, daily ? 'btn-primary btn-big' : 'btn-secondary');
-    if (daily) return;
-    // Where the rewarded ad will go (game/ads.ts); for now the continue is free.
-    const ad = el('div', 'ad-chip', btns);
-    pic(ICON + 'watch_ad.svg', '📺', 'ad-chip-ico', ad);
-    el('span', '', ad, tx(S.cont_ad_chip));
   }
 
   // ---------- shift end ----------
@@ -516,17 +524,17 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', 'slip-val num', r, val);
     };
     row(tx(S.row_deliveries), String(sum.deliveries));
-    row(tx(S.row_cancelled), String(sum.cancelled));
+    if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
     if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.item.name), 'neg');
     row(tx(S.row_fares), money(sum.fares));
     row(tx(S.row_tips), money(sum.tips));
     if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
     if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
-    row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
+    if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
     if (sum.repairFree) row(tx(GS.row_repair_free), money(0), 'record');
-    else row(tx(sum.repairCapped ? GS.row_repair_capped : S.row_repair), `−${money(sum.repairBill)}`, sum.repairBill > 0 ? 'neg' : '');
+    else if (sum.repairBill > 0) row(tx(sum.repairCapped ? GS.row_repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
     // Repairs can outrun the takings: show the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
@@ -547,6 +555,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_dodged), String(sum.liesDodged), 'muted');
     row(tx(S.row_followed), String(sum.liesFollowed), 'muted');
     if (sum.pedsHit > 0) row(tx(S.row_peds), String(sum.pedsHit), 'muted');
+    rows.style.setProperty('--half', String(Math.max(8, Math.ceil(rows.querySelectorAll('.slip-row').length / 2)))); // phones: two columns
     if (sum.progress) buildRankPanel(slip, sum.progress);
     if (sum.hint) el('p', 'slip-hint', slip, tx(sum.hint));
     el('p', 'slip-foot', slip, tx(S.slip_footer));
@@ -615,7 +624,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         buildUpdate(s);
         break;
       case 'paused':
-        buildPause();
+        buildPause(s);
         break;
       case 'continue':
         if (s.pendingEnd) buildContinue(s.pendingEnd, s.daily !== null);
@@ -684,7 +693,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         break;
       case 'paused':
         if (k === 'Enter') act(actions.resume);
-        else if (lower === 'q') act(actions.quitToTitle);
+        else if (lower === 'q') askQuit(s);
         else if (lower === 'l') toggleLang();
         else handled = false;
         break;

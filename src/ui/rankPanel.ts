@@ -29,17 +29,18 @@ const T = {
   stories_soon: { tr: 'Hikâyeler: yakında', en: 'Stories: coming soon' },
 } satisfies Record<string, L10n>;
 
-function unlockLine(u: Unlock): string | null {
-  if (u.kind === 'vehicle') return tx(T.vehicle, { name: tx(VEHICLES[u.id].name) });
-  if (u.kind === 'card') {
-    const def = UPDATES.find((x) => x.id === u.id);
-    return def ? tx(T.card, { name: tx(def.name) }) : null;
+// One line per kind, so a promotion that opens nine cards doesn't push the buttons off the screen.
+function unlockLines(unlocked: Unlock[]): string[] {
+  const names = new Map<L10n, string[]>();
+  const add = (kind: L10n, name?: L10n) => {
+    if (name) names.set(kind, [...(names.get(kind) ?? []), tx(name)]);
+  };
+  for (const u of unlocked) {
+    if (u.kind === 'vehicle') add(T.vehicle, VEHICLES[u.id].name);
+    else if (u.kind === 'card') add(T.card, UPDATES.find((x) => x.id === u.id)?.name);
+    else if (u.kind === 'cosmetic') add(u.gift ? T.gift : T.cosmetic, cosmetic(u.id)?.name);
   }
-  if (u.kind === 'cosmetic') {
-    const def = cosmetic(u.id);
-    return def ? tx(u.gift ? T.gift : T.cosmetic, { name: tx(def.name) }) : null;
-  }
-  return null;
+  return [...names].map(([kind, list]) => tx(kind, { name: list.join(', ') }));
 }
 
 export function buildRankPanel(parent: HTMLElement, p: ShiftProgress) {
@@ -70,7 +71,7 @@ export function buildRankPanel(parent: HTMLElement, p: ShiftProgress) {
     el('div', 'rank-left', box, tx(T.top));
   }
 
-  const lines = p.unlocked.map(unlockLine).filter((l): l is string => l !== null);
+  const lines = unlockLines(p.unlocked);
   if (lines.length > 0) {
     const ul = el('ul', 'rank-unlocks', box);
     for (const l of lines) el('li', 'rank-chip', ul, l);

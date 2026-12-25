@@ -39,6 +39,8 @@ export const S = {
   paused: { en: 'Paused', tr: 'Duraklatıldı' },
   paused_sub: { en: 'The customer is still waiting. Spiritually.', tr: 'Müşteri hâlâ bekliyor. Manevi olarak.' },
   resume: { en: 'Resume', tr: 'Devam et' },
+  quit_loses: { en: 'Sure? You lose {pay}', tr: 'Emin misin? {pay} silinir' },
+  quit_daily: { en: "Sure? Today's try is used up", tr: 'Emin misin? Bugünkü hakkın biter' },
   quit_title: { en: 'Quit to title', tr: 'Ana menüye dön' },
 
   end_time: { en: 'Shift complete', tr: 'Mesai bitti' },
@@ -117,6 +119,8 @@ export const S = {
   res_pkg: { en: 'Package', tr: 'Paket' },
   res_pkg_ruined: { en: 'Package ruined: no pay', tr: 'Paket mahvoldu: ödeme yok' },
   res_cancel_body: { en: 'You took too long. No pay.', tr: 'Çok geciktin. Ödeme yok.' },
+  res_cancel_fled: { en: 'The passenger got out. No pay.', tr: 'Yolcu yolda indi. Ödeme yok.' },
+  honk_hint: { en: 'Honk, the customer is waiting for it', tr: 'Kornaya bas, müşteri onu bekliyor' },
   res_ftue: { en: 'First delivery done. Welcome aboard, partner.', tr: 'İlk teslimat tamam. Aramıza hoş geldin, ortak.' },
 
   tell_spotted: { en: 'Tell spotted! This one may be a lie', tr: 'İpucu! Bu bir yalan olabilir' },
@@ -149,7 +153,6 @@ export const S = {
   cont_yes: { en: 'Continue', tr: 'Devam et' },
   cont_yes_sub: { en: 'Free — for now', tr: 'Ücretsiz — şimdilik' },
   cont_no: { en: 'End shift', tr: 'Mesaiyi bitir' },
-  cont_ad_chip: { en: 'Ads later', tr: 'Reklam sonra' },
 
   row_drift_cash: { en: 'Drift bonus', tr: 'Drift bonusu' },
   row_mechanic: { en: 'Mechanic', tr: 'Sanayi' },
@@ -216,7 +219,16 @@ export const S = {
   touch_horn: { en: 'Horn', tr: 'Korna' },
   fullscreen: { en: 'Fullscreen', tr: 'Tam ekran' },
   rotate_title: { en: 'Turn your screen sideways', tr: 'Ekranı yan çevir' },
-  rotate_body: { en: 'YOLDAŞ only navigates in landscape.', tr: 'YOLDAŞ sadece yatay ekranda yol tarif eder.' },
+  rotate_body: {
+    en: 'YOLDAŞ only navigates in landscape. If nothing turns, switch off your phone’s rotation lock.',
+    tr: 'YOLDAŞ sadece yatay ekranda yol tarif eder. Dönmüyorsa telefonunun dönüş kilidini kapat.',
+  },
+  rotate_app: {
+    en: 'Still not turning? Apps often block it: pick “Open in browser” in the ••• menu, or copy the link.',
+    tr: 'Hâlâ dönmüyor mu? Uygulamalar bazen izin vermez: ••• menüsünden “Tarayıcıda aç” de ya da linki kopyala.',
+  },
+  copy_link: { en: 'Copy link', tr: 'Linki kopyala' },
+  copied: { en: 'Copied. Paste it in Safari or Chrome.', tr: 'Kopyalandı. Safari ya da Chrome’a yapıştır.' },
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
   slow_line: { en: 'The connection is very slow or lost. It goes on by itself once it’s back.', tr: 'Bağlantı çok yavaş ya da koptu. Gelince kendiliğinden devam eder.' },
   slow_start: { en: 'Slow connection: parts of the city are still on their way.', tr: 'Bağlantı yavaş: şehrin bir kısmı hâlâ yolda.' },

@@ -13,7 +13,7 @@ import { LINES, resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
-import { activeVehicleId, bank, spend } from './economy';
+import { activeVehicleId, bank, spend, walletBalance } from './economy';
 import { cityById, type CityId } from './cities';
 import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
@@ -106,13 +106,13 @@ const PED_LINES: L10n[] = [
   { en: 'That was a pedestrian. They have ratings too.', tr: 'O bir yayaydı. Onların da puanı var.' },
   { en: 'You hit a pedestrian. Nobody saw. I hope.', tr: 'Yayaya çarptın. Kimse görmedi. Umarım.' },
   { en: "Pedestrian! Didn't you see the crossing?", tr: 'Yaya! Yaya geçidini görmedin mi?' },
-  { en: "That guy's going to complain, you'll see.", tr: 'O adam şikayet edecek, bak görürsün.' },
+  { en: "That guy's going to complain, you'll see.", tr: 'O adam şikâyet edecek, bak görürsün.' },
 ];
 
 // First run (or ?ftue): main.ts should call startFtue() instead of toTitle().
 export function needsFtue(): boolean {
   if (new URLSearchParams(location.search).has('ftue')) return true;
-  return readText(FTUE_KEY) === null;
+  return readText(FTUE_KEY) === null && careerShifts() === 0; // whoever quit it and worked a shift knows the job
 }
 
 const readNum = (key: string): number => Number(readText(key)) || 0;
@@ -177,6 +177,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   let resumeAfterContinue: (() => void) | null = null;
   let penaltyCooldown = 0;
+  let walletDue = 0; // and the share still to be taken from it, once per money event
   let repairPending = 0; // ₺ spent at the mechanic not yet reported as a money event
   let repairClock = 0;
   let eveningSaid = false;
@@ -460,9 +461,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   // Ends the shift (or offers a continue) if a life ran out or the day is over; true if play stopped.
   function checkEnd(resume: () => void = backToDriving): boolean {
-    if (state.rating < FIRE_RATING) failOrContinue('fired', resume);
-    else if (state.health <= 0) failOrContinue('towed', resume);
-    else if (state.clock01 >= 1) endShift('time');
+    const lost = state.rating < FIRE_RATING ? 'fired' : state.health <= 0 ? 'towed' : null;
+    if (state.clock01 >= 1) endShift(lost ?? 'time'); // nothing left to continue
+    else if (lost) failOrContinue(lost, resume);
     else return false;
     return true;
   }
@@ -540,10 +541,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       emit({ type: 'money', amount: ad, reason: 'ad' });
     }
     rate(result.stars, result.ruined && order.insured ? INSURED_RATING_SHARE : 1);
-    voice.say(
-      result.ruined ? 're_cake_ruined' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star' : 're_tip',
-      { ctx: rideCtx(order) },
-    );
+    const line = result.ruined ? 're_cake_ruined' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star'
+      : result.tip > 0 && !result.late ? 're_tip' : null;
+    if (line) voice.say(line, { ctx: rideCtx(order) });
     starsSum += result.stars;
     state.deliveries++;
     firstTime('first_delivery');
@@ -567,13 +567,14 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function cancelOrder() {
     if (state.order) missions.onCancelled(state.order.offer);
+    const fled = !!state.order && rideCtx(state.order).ride && state.order.packageHealth <= 0;
     cancelled++;
     voice.flush(); // chatter and calls about this order are moot now
     voice.say('re_cancel', state.order ? { ctx: rideCtx(state.order) } : {});
     rate(CANCEL_STARS);
     setMultiplier(1, 'cancel');
     clearOrder();
-    emit({ type: 'cancelled' });
+    emit({ type: 'cancelled', fled });
     expireOneOrder();
     syncMods();
     // A bad order still earns the next update: the shift should not stall on a rough start.
@@ -662,7 +663,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.repairFree = false;
     rnd = rand;
     resumeAfterContinue = null;
-    driftScore = bestChain = driftCash = repairs = walletRepairs = pedsHit = starsSum = 0;
+    driftScore = bestChain = driftCash = repairs = walletRepairs = walletDue = pedsHit = starsSum = 0;
     penaltyCooldown = repairPending = repairClock = 0;
     cancelled = fares = tips = adIncome = cardCash = forgiveLeft = discoveries = discoveryBonus = 0;
     bestMultiplier = 1;
@@ -730,7 +731,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       clearOrder();
       clearHold();
       if (!status.summary) return toTitle();
-      state.summary = status.summary;
+      state.summary = { ...status.summary, wallet: undefined, forgiven: undefined, progress: undefined }; // as they were that evening
       setPhase('shiftEnd');
       return;
     }
@@ -764,10 +765,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function startFree(spawn = graph.spawn) {
     clearOrder();
-    clearHold();
+    resetShiftState(); // the last shift's wreck and cards stay behind
     emitLayout(layoutSeed(rand));
     placeCar(spawn);
-    state.pausedFrom = null;
     setPhase('free');
   }
 
@@ -776,6 +776,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     clearOrder();
     clearHold();
     state.pausedFrom = null;
+    state.health = 100; // no smoking wreck behind the menu
     setPhase('title');
   }
 
@@ -949,7 +950,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function penalty(reason: 'pedestrian') {
-    if (state.phase !== 'driving' || penaltyCooldown > 0) return;
+    if (state.phase !== 'driving' || state.cutscene || penaltyCooldown > 0) return;
     penaltyCooldown = PED_PENALTY_COOLDOWN;
     state.rating = Math.max(0, state.rating - PED_RATING_PENALTY);
     pedsHit++;
@@ -971,6 +972,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function flushRepair() {
+    const due = Math.min(Math.round(walletDue), walletBalance());
+    if (spend(due)) walletRepairs += due;
+    walletDue = 0;
     emit({ type: 'money', amount: -Math.round(repairPending), reason: 'repair' });
     repairPending = 0;
     repairClock = REPAIR_EVENT_EVERY;
@@ -979,9 +983,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function repair(points: number, cost: number) {
     if (state.phase !== 'driving' || points <= 0) return;
     state.health = Math.min(100, state.health + points);
-    // Today's takings pay first; the rest comes out of the wallet (the mechanic checks it can).
+    // Today's takings pay first; the rest comes out of the wallet (the mechanic checks it can). A shift that ends
+    // before the wallet's share is taken settles it with the payout.
     const fromShift = Math.min(cost, Math.max(0, state.money));
-    if (cost > fromShift && spend(cost - fromShift)) walletRepairs += cost - fromShift;
+    walletDue += cost - fromShift;
     state.money -= fromShift;
     repairs += cost;
     repairPending += cost;

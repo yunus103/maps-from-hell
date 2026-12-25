@@ -12,14 +12,15 @@ html.is-touch.vp-portrait .screen.scr-pause { padding-top: calc(var(--inset-t) +
 .pause-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em; }
 .pause-btns .btn { min-width: 0; width: 100%; justify-content: center; padding-inline: 0.7em; text-align: center; }
 .pause-btns .btn.pause-wide { grid-column: 1 / -1; justify-content: space-between; }
+.pause-btns .btn.btn-danger { color: var(--cream); background: var(--red); }
 .pause-foot { display: flex; justify-content: center; }
-.pause-privacy {
+.privacy-link {
   pointer-events: auto; display: inline-flex; align-items: center; padding: 0.25em 0.7em;
   color: var(--cream); opacity: 0.8; font-size: max(12px, 0.9em); font-weight: 800; text-underline-offset: 0.2em;
 }
-.pause-privacy:hover, .pause-privacy:focus-visible { opacity: 1; }
-.pause-privacy:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.1em; border-radius: 0.3em; }
-html.is-touch .pause-privacy { min-height: 44px; }
+.privacy-link:hover, .privacy-link:focus-visible { opacity: 1; }
+.privacy-link:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.1em; border-radius: 0.3em; }
+html.is-touch .privacy-link { min-height: 44px; }
 html.is-touch .pause-btns .btn { min-height: 44px; }
 html.is-touch .scr-pause .pause-btns .btn.pause-wide { justify-content: center; } /* no key badges on touch */
 /* phone landscape: title, language and the privacy link share the top row; no subtitle */

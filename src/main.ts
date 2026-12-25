@@ -81,6 +81,7 @@ import './ui/safeDebug';
 import { createSpeechBubbles } from './ui/speechBubbles';
 import { initAnalytics } from './net/analytics';
 import { watchCrashes } from './net/crashMark';
+import { readJSON, writeJSON } from './storage';
 import { droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
 
@@ -373,7 +374,7 @@ function showDev(v: boolean) {
 }
 showDev(DEV);
 addEventListener('keydown', (e) => {
-  if (e.code !== 'F3' || e.repeat) return;
+  if (!DEV || e.code !== 'F3' || e.repeat) return;
   e.preventDefault();
   showDev(!devVisible);
 });
@@ -482,11 +483,14 @@ document.addEventListener('visibilitychange', () => quality.hold(QUALITY_HOLD));
 
 // What the share card needs beyond the shift summary, collected from events since the last layout reroll.
 const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
+const DAILY_LOG_KEY = 'mfh.daily.log.v1'; // the daily's marks, for sharing its result again later
 function shareShift() {
   const st = game!.shift.state;
   const sum = st.summary!;
+  const kept = sum.daily ? readJSON<(typeof runLog & { day: number }) | null>(DAILY_LOG_KEY, null) : null;
+  const log = kept && kept.day === sum.daily ? kept : runLog;
   const sent = shareCard({
-    summary: sum, marks: runLog.marks, walls: runLog.walls, smashed: runLog.smashed,
+    summary: sum, marks: log.marks, walls: log.walls, smashed: log.smashed,
     header: sum.daily ? tx(S.daily_header, { n: sum.daily }) : undefined,
   });
   sent.then((result) => shared('card', result), () => {});
@@ -1198,6 +1202,7 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'shiftEnd':
         nav.endShift(e.reason);
+        if (shift.state.daily !== null) writeJSON(DAILY_LOG_KEY, { day: shift.state.daily, ...runLog });
         break;
       case 'synergy':
         synergyToast.show(e.id);

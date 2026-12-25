@@ -215,7 +215,13 @@ export function createVoice(): Voice & VoiceHold {
   function fetchBytes(url: string): Promise<ArrayBuffer | null> {
     let b = bytes.get(url);
     if (!b) {
-      b = clipBytes(url);
+      b = clipBytes(url).then((data) => {
+        if (!data) { // a network blip: the next try fetches again
+          bytes.delete(url);
+          clipBufs.delete(url);
+        }
+        return data;
+      });
       bytes.set(url, b);
     }
     return b;

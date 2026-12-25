@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Car } from '../car';
 import { DEFAULT_MODEL, modelParams, setAttachment, setVehicleModel, type CarModel } from '../carModel';
-import { onEconomyChange, type Slot } from './economy';
+import { equipped, onEconomyChange, type Slot } from './economy';
 import { activeVehicle, type VehicleDef } from './vehicles';
 import { cosmetic, equippedCosmetic, type CosmeticDef } from './cosmetics';
 import { cameraParams } from '../chaseCamera';
@@ -233,8 +233,13 @@ export function createGarageLook(car: Car) {
   let swingX = 0, swingZ = 0, velX = 0, velZ = 0;
   let lean = 0;
 
+  const SLOTS: Slot[] = ['paint', 'mirror', 'sticker', 'roof'];
+  const loadout = () => [activeVehicle().id, ...SLOTS.map(equipped)].join();
+  let dressed = '';
+
   function apply() {
     const v = activeVehicle();
+    dressed = loadout();
     modelParams.paint = paintOf(v);
     if (v !== vehicle) {
       vehicle = v;
@@ -279,6 +284,6 @@ export function createGarageLook(car: Car) {
   }
 
   apply();
-  onEconomyChange(apply);
+  onEconomyChange(() => loadout() !== dressed && apply()); // money alone doesn't rebuild the car's look
   return { apply, update };
 }

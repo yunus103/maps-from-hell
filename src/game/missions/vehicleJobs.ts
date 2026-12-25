@@ -417,7 +417,8 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   };
   const base = buildMissionOffer(g, ctx.from, item, pickup, dropoff, ctx.mods, j.payMul, j.timeMul ?? 1);
   const doors = wps.filter((w) => w.kind === 'door').length;
-  const customer = rider ? PASSENGER_NAMES[rider] : CUSTOMER_NAMES[Math.floor(ctx.rand() * CUSTOMER_NAMES.length)];
+  const names = CUSTOMER_NAMES.filter((n) => !ctx.offers.some((o) => o.customer?.en === n.en)); // no twins on a board
+  const customer = rider ? PASSENGER_NAMES[rider] : names[Math.floor(ctx.rand() * names.length)];
   const offer: OrderOffer = {
     ...base,
     routeLength: base.routeLength + extra,

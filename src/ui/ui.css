@@ -338,6 +338,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
   bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em); font-size: 1.1em; padding: 0.4em 1em 0.5em;
 }
+/* wide screens: beside the payout slip, not over its last lines and buttons */
+@container app (orientation: landscape) and (min-height: 501px) {
+  .hud[data-phase="shiftEnd"] .hud-sub { left: 17cqw; bottom: calc(var(--inset-b) + 2em); max-width: 30cqw; }
+}
 .sub-who {
   flex: none; padding: 0.1em 0.45em; border-radius: 0.4em;
   background: var(--orange); color: var(--ink); font-weight: 900; font-size: max(11px, 0.72em); letter-spacing: 0.06em;
@@ -787,9 +791,9 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .slip-sub { margin: 0; font-size: max(12px, 0.9em); line-height: 1.35; opacity: 0.8; }
 .slip-rows { display: flex; flex-direction: column; gap: 0.3em; padding: 0.8em 0; }
 .slip-row { display: flex; align-items: baseline; gap: 0.4em; font-size: max(11px, 0.98em); }
-.slip-label { white-space: nowrap; }
+.slip-label { flex: none; white-space: nowrap; }
 .slip-dots { flex: 1; border-bottom: 0.14em dotted rgba(38, 34, 31, 0.45); transform: translateY(-0.25em); }
-.slip-val { font-weight: 800; white-space: nowrap; }
+.slip-val { min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slip-row.neg .slip-val { color: var(--red); }
 .slip-row.total { margin-top: 0.3em; padding-top: 0.45em; border-top: 0.2em double var(--ink); font-size: 1.45em; font-weight: 900; }
 .slip-row.total .slip-dots { border-bottom: none; }
@@ -798,7 +802,12 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .slip-cut { height: 0; border-top: 0.14em dashed var(--ink); margin: 0.4em 0; opacity: 0.5; }
 .slip-foot { margin: 0; font-size: max(11px, 0.75em); text-align: center; opacity: 0.6; }
 /* two equal columns, so the rows line up whatever the labels */
-.end-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; width: min(38em, 100%); }
+.end-btns {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; width: min(38em, 100%);
+  /* a slip taller than the screen scrolls behind its buttons */
+  position: sticky; bottom: 0; z-index: 1; padding: 0.6em; border-radius: 1em;
+  background: rgba(38, 34, 31, 0.9); box-shadow: 0 -0.4em 1.2em rgba(38, 34, 31, 0.6);
+}
 .end-btns .btn { min-width: 0; width: 100%; justify-content: center; white-space: nowrap; }
 
 /* continued shift: never a record, so a rubber stamp in the header corner says so (clear of every row) */
@@ -840,13 +849,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .btn-sub { font-size: max(11px, 0.55em); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
 .btn-ico { width: 1.5em; height: 1.5em; flex: none; }
 .btn-ico.fb { font-size: 1.1em; }
-.ad-chip {
-  align-self: center; display: inline-flex; align-items: center; gap: 0.4em;
-  padding: 0.2em 0.75em 0.2em 0.35em; border: 0.13em dashed rgba(38, 34, 31, 0.45); border-radius: 99px;
-  font-size: max(11px, 0.82em); opacity: 0.6;
-}
-.ad-chip-ico { width: 1.5em; height: 1.5em; filter: grayscale(1); }
-.ad-chip-ico.fb { font-size: 1.1em; }
 
 
 /* ---- small viewports (1280×720 and narrower) ---- */
@@ -979,14 +981,16 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .slip-sub { font-size: 12px; }
   .speed-val { font-size: 2.4em; }
   .hud-sub { font-size: max(12px, 1em); max-width: min(60cqw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--inset-b) + 0.6em); }
-  .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   /* touch: above the centred speed readout (24 px), inside the band between the clusters */
   html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="free"]) .hud-sub {
     font-size: max(12px, 1em); bottom: calc(var(--inset-b) + 3em); max-width: min(34em, 100cqw - 2 * var(--thumb-band));
   }
   .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
-    font-size: max(12px, 0.95em); bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
+    font-size: max(12px, 0.95em); bottom: calc(0.4 * var(--inset-b)); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
   }
+  /* the slip and its buttons fill the screen: over the slip's title rather than its last lines */
+  .hud[data-phase="shiftEnd"] .hud-sub { top: calc(var(--inset-t) + 0.4em); bottom: auto; left: 38cqw; max-width: 60cqw; }
   /* bottom: two stacked toasts (the short-screen cap) end under the dest pointer (y ≥ 80) */
   .hud-toasts { font-size: max(11px, 0.75em); bottom: calc(58% + 0.4em); max-width: max(20em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 20em: a short toast stays on one line, still clear of the phone card */
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
@@ -1061,12 +1065,15 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .slip-ico { width: 2em; height: 2em; }
   .slip-title { font-size: 1.5em; }
   .slip-sub { flex-basis: 100%; }
-  .slip-rows { display: grid; grid-auto-flow: column; grid-template-rows: repeat(10, auto); column-gap: 1.6em; row-gap: 0.15em; padding: 0.5em 0; }
+  .slip-rows { display: grid; grid-auto-flow: column; grid-template: repeat(var(--half), auto) / repeat(2, minmax(0, 1fr)); column-gap: 1.6em; row-gap: 0.15em; padding: 0.5em 0; }
   .slip-cut { display: none; }
   .slip-row.total { margin-top: 0; padding-top: 0.2em; font-size: 1.2em; }
   .stamp-red { font-size: 2em; }
   /* a column beside the slip, starting under the corner's sound and fullscreen buttons */
-  .end-btns { grid-template-columns: minmax(0, 1fr); width: auto; align-self: flex-start; margin-top: calc(max(44px, 2.6em) + 0.3em); }
+  .end-btns {
+    grid-template-columns: minmax(0, 1fr); width: auto; align-self: flex-start; margin-top: calc(var(--inset-t) + max(44px, 2.6em) + 1.1em);
+    position: static; padding: 0; background: none; box-shadow: none;
+  }
   .end-btns .btn { min-width: 11em; }
   .stamp-unranked { font-size: max(11px, 0.95em); top: 52%; right: 6%; } /* the empty foot of the right column */
 
@@ -1290,11 +1297,6 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .end-btns { width: min(28em, 100%); }
   /* a line during the shift end docks at the top (under the corner buttons): the bottom belongs to the buttons */
   .hud[data-phase="shiftEnd"] .hud-sub { top: calc(var(--inset-t) + 44px + 0.6em); bottom: auto; }
-  /* the slip is taller than the screen: its buttons stay docked at the bottom while it scrolls */
-  .scr-end .end-btns {
-    position: sticky; bottom: 0; z-index: 1; padding: 0.6em; border-radius: 1em;
-    background: rgba(38, 34, 31, 0.9); box-shadow: 0 -0.4em 1.2em rgba(38, 34, 31, 0.6);
-  }
 }
 /* upright tablets: a wider title column, so the menu doesn't float as a phone strip in the middle */
 @container app (orientation: portrait) and (min-width: 700px) {

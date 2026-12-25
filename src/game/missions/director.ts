@@ -25,6 +25,8 @@ const BASKET_WAIT = 3; // s standing still under the balcony
 const STILL_SPEED = 0.5; // m/s
 const HONK_RADIUS = 15; // m from the door: a honk the customer hears
 const COME_DOWN = 2; // s from the first honk until the customer is at the car
+const HONK_REMIND = 2.5; // s at the door without a honk until the HUD says it...
+const HONK_REMIND_AGAIN = 9; // ...and until it says it again
 const HONK_MAX = 3; // honks at the door before a neighbour shouts
 const SHOUT_RATING = 0.1;
 // Vehicle-job rules
@@ -93,6 +95,7 @@ interface Plan {
   basket: number; // s stood under the balcony
   basketShown: boolean;
   honks: number;
+  hornIn: number; // s until the next horn reminder
   comeDown: number; // s until the customer is down; < 0 = not called yet
   shouted: boolean;
   arrivalAsked: boolean;
@@ -104,7 +107,7 @@ interface Plan {
 }
 
 const newPlan = (offerId: number): Plan => ({
-  offerId, stopExtra: 0, basket: 0, basketShown: false, honks: 0, comeDown: -1, shouted: false, arrivalAsked: false,
+  offerId, stopExtra: 0, basket: 0, basketShown: false, honks: 0, hornIn: HONK_REMIND, comeDown: -1, shouted: false, arrivalAsked: false,
   arrivalScene: false, waypoints: [], health: 100, hitGap: 0, showPaid: 0,
 });
 
@@ -355,7 +358,14 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       return p.basket < BASKET_WAIT;
     }
     if (order.offer.twist === 'korna') {
-      if (p.comeDown < 0) return true;
+      if (p.comeDown < 0) {
+        p.hornIn -= dt;
+        if (p.hornIn <= 0) {
+          p.hornIn = HONK_REMIND_AGAIN;
+          host.emit({ type: 'honkHint' });
+        }
+        return true;
+      }
       p.comeDown -= dt;
       return p.comeDown > 0;
     }

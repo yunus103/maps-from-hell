@@ -3,7 +3,7 @@ import { getLang } from '../game/lang';
 import { TIER } from '../quality';
 import { BUILD } from './build';
 import { currentStage } from './crashMark';
-import { deviceClass } from './device';
+import { deviceClass, hostApp } from './device';
 
 // Sends src/game/telemetry.ts events to PostHog EU with its plain capture API (no posthog-js): batched every few
 // seconds and flushed when the page hides. No cookie and nothing stored: distinct_id is random per page load and no
@@ -30,13 +30,15 @@ const randomId = (): string =>
   typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
 // Where the player came from, as a word: ?utm_source, else the app or site the link was opened in. Never the address.
-const APPS: [RegExp, string][] = [[/instagram/i, 'instagram'], [/tiktok|musical_ly|bytedance/i, 'tiktok'], [/FBAN|FBAV|facebook/i, 'facebook']];
-const SITES: [RegExp, string][] = [...APPS, [/youtu/, 'youtube'], [/google\./, 'google'], [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'x'], [/reddit/, 'reddit'], [/whatsapp/, 'whatsapp']];
+const SITES: [RegExp, string][] = [
+  [/instagram/, 'instagram'], [/tiktok/, 'tiktok'], [/facebook/, 'facebook'], [/youtu/, 'youtube'], [/google\./, 'google'],
+  [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'x'], [/reddit/, 'reddit'], [/whatsapp/, 'whatsapp'],
+];
 function source(): string {
   const utm = new URLSearchParams(location.search).get('utm_source')?.toLowerCase();
   if (utm && /^[a-z0-9_-]{1,24}$/.test(utm)) return utm;
-  const app = APPS.find(([re]) => re.test(navigator.userAgent));
-  if (app) return app[1];
+  const app = hostApp();
+  if (app) return app;
   let host = '';
   try {
     host = new URL(document.referrer).hostname;
@@ -46,13 +48,12 @@ function source(): string {
   if (!host || host === location.hostname) return 'direct';
   return SITES.find(([re]) => re.test(host))?.[1] ?? 'other';
 }
-const inApp = () => APPS.some(([re]) => re.test(navigator.userAgent));
 
 function createSender(key: string) {
   const distinctId = randomId();
   const common: EventProps = {
     distinct_id: distinctId, $process_person_profile: false, $geoip_disable: true,
-    build: BUILD, device: deviceClass(), source: source(), in_app: inApp(),
+    build: BUILD, device: deviceClass(), source: source(), in_app: !!hostApp(),
   };
   let queue: Captured[] = [];
   let timer = 0;

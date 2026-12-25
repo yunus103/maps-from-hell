@@ -38,7 +38,7 @@ const T = {
   walls_stat: { en: 'Walls hit {n}', tr: 'Duvara {n} kez' },
   smashed_stat: { en: 'Packages smashed {n}', tr: 'Kırılan paket {n}' },
   drift: { en: 'Drift {n}', tr: 'Drift {n}' },
-  footer: { en: 'Maps From Hell · your route, our idea', tr: 'Cehennem Haritası · senin rotan, bizim fikrimiz' },
+  footer: { en: 'your route, our idea · mapsfromhell.com', tr: 'senin rotan, bizim fikrimiz · mapsfromhell.com' },
 } satisfies Record<string, L10n>;
 
 function headline(d: ShareData): string {
@@ -233,7 +233,7 @@ export async function renderShareCard(d: ShareData): Promise<Blob> {
 
 export function shareText(d: ShareData): string {
   const rows = markRows(d.marks);
-  return [`Maps From Hell · ${d.header ?? tx(T.kicker)}`, headline(d), ...rows, ...statLines(d)].join('\n');
+  return [`Maps From Hell · ${d.header ?? tx(T.kicker)}`, headline(d), ...rows, ...statLines(d), 'https://mapsfromhell.com/?utm_source=share'].join('\n');
 }
 
 export async function shareCard(d: ShareData): Promise<'shared' | 'saved' | 'cancelled'> {

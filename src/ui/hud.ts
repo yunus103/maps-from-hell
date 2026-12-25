@@ -12,6 +12,7 @@ import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
 import { tipTrustMul } from '../game/orders';
+import { isTouch } from './touch';
 import { viewport } from './viewport';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
@@ -649,8 +650,8 @@ export function createHud(root: HTMLElement): Hud & {
     });
   }
 
-  function cancelledBanner() {
-    const lines = [tx(S.res_cancel_body)];
+  function cancelledBanner(fled: boolean) {
+    const lines = [tx(fled ? S.res_cancel_fled : S.res_cancel_body)];
     if (cur) lines.push(ratingLine(cur.rating));
     if (prevMult > 1) lines.push(tx(S.toast_mult_lost));
     showResult('bad', { title: tx(S.toast_cancelled), amount: 0, lines, stamp: tx(S.stamp_cancelled), ms: RESULT_MS });
@@ -786,7 +787,7 @@ export function createHud(root: HTMLElement): Hud & {
         if (cur?.phase === 'driving') tipFloat(e.delta);
         break;
       case 'penalty':
-        toast(tx(S.toast_ped, { n: e.amount.toFixed(1) }), { icon: '🚶', kind: 'bad' });
+        toast(tx(S.toast_ped, { n: e.amount.toFixed(2) }), { icon: '🚶', kind: 'bad' });
         flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
         break;
       case 'delivered':
@@ -798,7 +799,10 @@ export function createHud(root: HTMLElement): Hud & {
         break;
       case 'cancelled':
         orderOver();
-        cancelledBanner();
+        cancelledBanner(!!e.fled);
+        break;
+      case 'honkHint':
+        toast(tx(S.honk_hint) + (isTouch() ? '' : ' (H)'), { icon: '📯', kind: 'info' });
         break;
       case 'told': {
         const tell = e.command.tell;

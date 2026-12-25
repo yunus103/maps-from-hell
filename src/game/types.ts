@@ -637,7 +637,8 @@ export type ShiftEvent =
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
   | { type: 'pickedUp'; ride: boolean }
   | { type: 'delivered'; result: DeliveryResult }
-  | { type: 'cancelled' }
+  | { type: 'cancelled'; fled?: boolean } // fled: the passenger got out of a rough ride
+  | { type: 'honkHint' } // at the door, and the customer is waiting for the horn
   | { type: 'packageRuined' }
   | { type: 'multiplier'; value: number; delta: number; reason: MultReason }
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
