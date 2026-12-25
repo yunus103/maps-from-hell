@@ -1,7 +1,8 @@
-import { pageClosing, setTelemetrySink, track, type EventProps } from '../game/telemetry';
+import { pageClosing, played, reportPlay, setTelemetrySink, track, type EventProps } from '../game/telemetry';
 import { getLang } from '../game/lang';
 import { TIER } from '../quality';
 import { BUILD } from './build';
+import { currentStage } from './crashMark';
 import { deviceClass } from './device';
 
 // Sends src/game/telemetry.ts events to PostHog EU with its plain capture API (no posthog-js): batched every few
@@ -14,6 +15,9 @@ const ENDPOINT = 'https://eu.i.posthog.com/batch/';
 const FLUSH_MS = 4000;
 const QUEUE_MAX = 100; // keeps a keepalive body far under the browser's 64 KB cap
 const STALL_MS = 90_000; // index.html shows its retry button at the same point
+const TICK_S = 5; // how often play time is counted
+const IDLE_MS = 60_000; // without input
+const ERRORS_MAX = 3; // js_error events per page load
 
 type Captured = { event: string; timestamp: string; properties: EventProps };
 
@@ -25,9 +29,31 @@ const optedOut = (): boolean => {
 const randomId = (): string =>
   typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 
+// Where the player came from, as a word: ?utm_source, else the app or site the link was opened in. Never the address.
+const APPS: [RegExp, string][] = [[/instagram/i, 'instagram'], [/tiktok|musical_ly|bytedance/i, 'tiktok'], [/FBAN|FBAV|facebook/i, 'facebook']];
+const SITES: [RegExp, string][] = [...APPS, [/youtu/, 'youtube'], [/google\./, 'google'], [/(^|\.)(t\.co|x\.com|twitter\.com)$/, 'x'], [/reddit/, 'reddit'], [/whatsapp/, 'whatsapp']];
+function source(): string {
+  const utm = new URLSearchParams(location.search).get('utm_source')?.toLowerCase();
+  if (utm && /^[a-z0-9_-]{1,24}$/.test(utm)) return utm;
+  const app = APPS.find(([re]) => re.test(navigator.userAgent));
+  if (app) return app[1];
+  let host = '';
+  try {
+    host = new URL(document.referrer).hostname;
+  } catch {
+    // no referrer
+  }
+  if (!host || host === location.hostname) return 'direct';
+  return SITES.find(([re]) => re.test(host))?.[1] ?? 'other';
+}
+const inApp = () => APPS.some(([re]) => re.test(navigator.userAgent));
+
 function createSender(key: string) {
   const distinctId = randomId();
-  const device = deviceClass();
+  const common: EventProps = {
+    distinct_id: distinctId, $process_person_profile: false, $geoip_disable: true,
+    build: BUILD, device: deviceClass(), source: source(), in_app: inApp(),
+  };
   let queue: Captured[] = [];
   let timer = 0;
 
@@ -46,9 +72,7 @@ function createSender(key: string) {
     queue.push({
       event,
       timestamp: new Date().toISOString(),
-      properties: {
-        distinct_id: distinctId, $process_person_profile: false, build: BUILD, lang: getLang(), device, graphics: TIER, ...props,
-      },
+      properties: { ...common, lang: getLang(), graphics: TIER, ...props },
     });
     if (!timer) timer = window.setTimeout(flush, FLUSH_MS);
   }
@@ -76,20 +100,36 @@ export function initAnalytics() {
     failed = true;
     track('boot_failed', { stalled, error: firstError, waited_ms: Math.round(performance.now()) });
   };
+  let errors = 0;
   const noteError = (reason: unknown) => {
-    if (firstError === null && booting()) firstError = String(reason instanceof Error ? reason.message : reason).slice(0, 200);
+    const message = String(reason instanceof Error ? reason.message : reason).slice(0, 200);
+    if (!booting()) {
+      if (errors++ < ERRORS_MAX) track('js_error', { message, stage: currentStage() });
+    } else if (firstError === null) firstError = message;
   };
   addEventListener('error', (e) => noteError(e.error ?? e.message));
   addEventListener('unhandledrejection', (e) => noteError(e.reason));
   setTimeout(() => bootFailed(true), STALL_MS);
 
+  // Play time, while the page is in front.
+  let lastInput = performance.now();
+  for (const type of ['pointerdown', 'pointermove', 'keydown']) {
+    addEventListener(type, () => (lastInput = performance.now()), { passive: true, capture: true });
+  }
+  setInterval(() => {
+    if (!document.hidden && !booting()) played(TICK_S, currentStage(), performance.now() - lastInput < IDLE_MS);
+  }, TICK_S * 1000);
+
   addEventListener('pagehide', (e) => {
-    if (e.persisted) return; // into the back/forward cache: the page and its shift may come back
+    reportPlay();
+    if (e.persisted) return sender?.flush(true); // into the back/forward cache: the page and its shift may come back
     bootFailed(false);
     pageClosing();
     sender?.flush(true);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') sender?.flush(true);
+    if (document.visibilityState !== 'hidden') return;
+    reportPlay(); // phones rarely say more than this before they close a page
+    sender?.flush(true);
   });
 }

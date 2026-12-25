@@ -15,6 +15,9 @@ interface Note {
 
 export const lastCrash = readJSON<Note | null>(KEY, null);
 
+let stage = '';
+export const currentStage = (): string => stage;
+
 /** Reports the last crash, if any. Call the result with the current stage; only a change is written. */
 export function watchCrashes(graphics: string): (stage: string) => void {
   removeKey(KEY);
@@ -24,7 +27,6 @@ export function watchCrashes(graphics: string): (stage: string) => void {
       seconds_ago: Math.round((Date.now() - lastCrash.at) / 1000),
     });
   }
-  let stage = '';
   let left = false;
   const write = () => {
     if (stage && !left && !document.hidden) writeJSON(KEY, { stage, graphics, build: BUILD, at: Date.now() } satisfies Note);

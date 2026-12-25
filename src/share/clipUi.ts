@@ -1,4 +1,5 @@
 import { onLangChange, tx } from '../game/lang';
+import { shared } from '../game/telemetry';
 import { el } from '../ui/hud';
 import { onSettingsChange } from '../settings';
 import { S } from '../ui/strings';
@@ -36,6 +37,7 @@ export function createClipUi(corner: HTMLElement, clip: ReturnType<typeof create
     if (!clip.enabled || !canSave()) return;
     pill.classList.remove('show');
     const r = await clip.save();
+    if (r) shared('clip', r);
     if (r === null) note(tx(S.clip_wait), NOTE_MS, false);
     else if (r === 'saved') note(tx(S.clip_saved), NOTE_MS, false);
   }

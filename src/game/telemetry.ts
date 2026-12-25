@@ -22,6 +22,8 @@ interface Stats {
   shiftsStarted: number;
   shiftsCompleted: number;
   returned: boolean; // has played on a later day than the first
+  played?: number; // s of active play over all sessions (missing in saves from before Dec 25 2026)
+  steps?: string[]; // first-time steps already reported (firstTime)
   legacy: boolean; // the save predates these counters: firstDay is the day they started, not the real first play
 }
 
@@ -39,6 +41,7 @@ function context(): EventProps {
     days_since_first_play: localDay() - stats.firstDay,
     session_number: stats.sessions,
     shifts_completed: stats.shiftsCompleted,
+    played_minutes: Math.round((stats.played ?? 0) / 60),
     legacy_save: stats.legacy,
   };
 }
@@ -79,6 +82,66 @@ export function sessionStarted(loadMs: number, priorShifts: number) {
 
 export function tutorialDone() {
   track('tutorial_done');
+}
+
+// The first-run funnel (first_launch → intro_end → tutorial_start → tutorial_done → shift_start → first_delivery →
+// first_shift_completed → second_shift_started): a step that can repeat is sent only the first time. A save with a
+// finished shift had them before this counter existed.
+export function firstTime(step: 'tutorial_start' | 'first_delivery') {
+  if (!stats || stats.shiftsCompleted || stats.steps?.includes(step)) return;
+  (stats.steps ??= []).push(step);
+  save();
+  track(step);
+}
+
+export function introEnded(outcome: 'watched' | 'skipped' | 'failed', beat: string, seconds: number, replay: boolean) {
+  track('intro_end', { outcome, beat, seconds: Math.round(seconds), replay });
+}
+
+// Time actually played, told by src/net/analytics.ts (the page in front) and main.ts (each frame with the car moving).
+// Sent in parts, so a page that dies loses little: `seconds` adds up to the play time, `session_seconds` is the
+// running total of this page load, and the last part's `stage` is where the player left.
+const PLAY_EVERY = 120; // s of play between two parts
+const SLOW_FRAME = 0.05; // s
+const part = { seconds: 0, drive: 0, frames: 0, slow: 0 };
+let sessionSeconds = 0;
+let stage = '';
+let drove = false; // since the last look
+
+/** `used`: a key or a touch within the last minute. A page left open on a menu or with the car parked doesn't count. */
+export function played(seconds: number, now: string, used: boolean) {
+  if (!used && !drove && !now.startsWith('intro')) return;
+  drove = false;
+  part.seconds += seconds;
+  sessionSeconds += seconds;
+  stage = now;
+  if (part.seconds >= PLAY_EVERY) reportPlay();
+}
+
+export function droveFrame(dt: number) {
+  if (dt > 1) return; // back from another tab
+  drove = true;
+  part.drive += dt;
+  part.frames++;
+  if (dt > SLOW_FRAME) part.slow++;
+}
+
+export function reportPlay() {
+  if (part.seconds < 1) return;
+  if (stats) {
+    stats.played = (stats.played ?? 0) + part.seconds;
+    save();
+  }
+  track('play_time', {
+    seconds: Math.round(part.seconds), session_seconds: Math.round(sessionSeconds), drive_seconds: Math.round(part.drive), stage,
+    fps: part.drive > 5 ? Math.round(part.frames / part.drive) : null,
+    slow_frames_pct: part.drive > 5 ? Math.round((1000 * part.slow) / part.frames) / 10 : null,
+  });
+  part.seconds = part.drive = part.frames = part.slow = 0;
+}
+
+export function shared(kind: 'card' | 'clip', result: string) {
+  track('shared', { kind, result });
 }
 
 let running: { started: number; daily: boolean; progress: () => { deliveries: number; earnings: number } } | null = null;

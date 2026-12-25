@@ -19,7 +19,7 @@ import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from 
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
-import { shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
+import { firstTime, shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
@@ -546,6 +546,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     );
     starsSum += result.stars;
     state.deliveries++;
+    firstTime('first_delivery');
     emit({ type: 'difficulty', level: state.deliveries });
     expireOneOrder();
     syncMods();
@@ -679,6 +680,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function startFtue() {
+    firstTime('tutorial_start');
     resetShiftState();
     const f = graph.ftue;
     ftuePickupSaid = false;

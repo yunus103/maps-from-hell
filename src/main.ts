@@ -81,7 +81,7 @@ import './ui/safeDebug';
 import { createSpeechBubbles } from './ui/speechBubbles';
 import { initAnalytics } from './net/analytics';
 import { watchCrashes } from './net/crashMark';
-import { sessionStarted } from './game/telemetry';
+import { droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
 
 initAnalytics(); // before the first await, so a boot that fails is counted too
@@ -485,10 +485,12 @@ const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
 function shareShift() {
   const st = game!.shift.state;
   const sum = st.summary!;
-  return shareCard({
+  const sent = shareCard({
     summary: sum, marks: runLog.marks, walls: runLog.walls, smashed: runLog.smashed,
     header: sum.daily ? tx(S.daily_header, { n: sum.daily }) : undefined,
   });
+  sent.then((result) => shared('card', result), () => {});
+  return sent;
 }
 
 // The cutscene player's view of the physics world: is a figure's spot free, where is the ground, can the camera see.
@@ -722,7 +724,9 @@ async function playIntro(trial: boolean) {
   cover.keys((code) => code === 'Escape' && cityStream.leave());
   cover.cover(true, () => cityStream.leave());
   let back: CarSample | null = null;
+  let shownAt = performance.now();
   const done = (played = false) => {
+    introEnded(played ? 'watched' : intro ? 'skipped' : 'failed', intro?.sceneId() ?? '', (performance.now() - shownAt) / 1000, !trial);
     cityStream.prepareCut(null);
     resumeStreetVoices?.();
     intro = null;
@@ -793,6 +797,7 @@ async function playIntro(trial: boolean) {
     if (!intro) return;
     intro.setPaused(graphicsLost() || document.hidden || touchUi.isPortrait());
     cover.cover(false);
+    shownAt = performance.now();
     // A full intro gives us time to fetch in the background. Skip/abort resumes immediately instead.
     if (resumeStreetVoices) setTimeout(resumeStreetVoices, 12000);
   } catch (err) {
@@ -1497,6 +1502,7 @@ renderer.setAnimationLoop((time) => {
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   // Driving only: menus are where startup shader compiles land.
   if (simulate && ADAPTIVE) quality.sample(dt);
+  if (simulate && car.stats.speed > 1) droveFrame(dt);
   // The garage is an opaque full-screen 3D stage with its own renderer, and the first-launch settings cover
   // everything too: the world behind them needn't draw.
   if (game?.garage.isOpen() || (booted && setupOpen())) {
