@@ -184,6 +184,7 @@ export function createPost(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ca
   }
 
   setGain(!!ao);
+  composer.inputBuffer.resolveDepthBuffer = !!ao; // see setAo
 
   // Low phones skip bloom: its mip chain is several extra passes at phone resolution.
   const bloom = QUALITY.bloom ? new BloomEffect({ mipmapBlur: true }) : null;

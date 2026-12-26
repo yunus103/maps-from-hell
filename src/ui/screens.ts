@@ -4,6 +4,7 @@ import type {
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, multLabel, pic } from './hud';
+import { decimal } from './format';
 import { pauseMenuExtras } from './pauseMenu';
 import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
@@ -240,7 +241,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     let label = tx(S.daily_btn, { n: d.day });
     if (d.played && d.summary) {
       const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
-      label = `${label} · ${total} · ★\u00a0${d.summary.rating.toFixed(1)}`;
+      label = `${label} · ${total} · ★\u00a0${decimal(d.summary.rating, 1)}`;
     } else if (d.played) label = `${label} · ${tx(S.daily_tomorrow)}`;
     const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
     if (d.played && !d.summary) b.disabled = true;
@@ -315,7 +316,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', 'stat-label', s, tx(label));
       el('span', 'stat-val num', s, val);
     };
-    st(S.route, `${(o.routeLength / 1000).toFixed(1)} km`);
+    st(S.route, `${decimal(o.routeLength / 1000, 1)} km`);
     st(S.eta, mmss(o.expectedTime));
 
     // Paid at the current trust multiplier, so the board shows what trusting YOLDAŞ is worth.
@@ -345,7 +346,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const meta = el('div', 'head-meta num', head);
     el('span', '', meta, s.clockText);
     el('span', '', meta, money(s.money));
-    el('span', '', meta, `★ ${s.rating.toFixed(1)}`);
+    el('span', '', meta, `★ ${decimal(s.rating, 1)}`);
     el('span', 'meta-trust', meta, tx(S.meta_trust, { m: multLabel(s.multiplier) }));
     const row = el('div', 'tickets', sc);
     s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i, s));
@@ -541,7 +542,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
     if (sum.wallet !== undefined) row(tx(GS.row_wallet), money(sum.wallet), 'wallet');
-    row(tx(S.row_rating), `★ ${rating.toFixed(1)}`, rating < 3 ? 'neg' : '');
+    row(tx(S.row_rating), `★ ${decimal(rating, 1)}`, rating < 3 ? 'neg' : '');
     // Unranked shifts never set records: the stored best is shown as is.
     const record = !sum.unranked && sum.total > 0 && sum.total >= sum.best;
     row(record ? tx(S.row_new_best) : tx(S.row_best), money(record ? sum.total : sum.best), record ? 'record' : 'muted');

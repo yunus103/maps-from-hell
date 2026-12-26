@@ -15,6 +15,7 @@ import { tipTrustMul } from '../game/orders';
 import { readJSON, writeJSON } from '../storage';
 import { HORN } from './touch';
 import { viewport } from './viewport';
+import { decimal } from './format';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -50,11 +51,7 @@ const mmss = (sec: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 const pct = (n: number) => (getLang() === 'tr' ? `%${n}` : `${n}%`); // Turkish writes the sign first
-// Two decimals at most: the multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
-const decimal = (n: number) => {
-  const s = String(Math.round(n * 100) / 100);
-  return getLang() === 'tr' ? s.replace('.', ',') : s;
-};
+// The multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
 export const multLabel = (m: number) => `×${decimal(m)}`;
 const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${decimal(Math.abs(d))}`;
 const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
@@ -376,7 +373,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       trustBar.style.setProperty('--steps', String(Math.round(trustMax - 1)));
     }
     setClass(trustChip, 'hot', s.multiplier >= 3);
-    setText(ratingText, s.rating.toFixed(1));
+    setText(ratingText, decimal(s.rating, 1));
     setNum(healthText, Math.max(0, Math.round(s.health)), pct);
     setClass(healthChip, 'warn', s.health < 40);
     setClass(ratingChip, 'warn', s.rating < RATING_WARN);
@@ -546,7 +543,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // ---- result banner (delivery / cancel), shown while the shift holds on the road ----
 
   // A receipt: title, a big amount that counts up, optional star row, detail lines and a rubber stamp.
-  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; stamp: string; portrait?: string };
+  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; mult?: string; bonus?: string; stamp: string; portrait?: string };
   let countRaf = 0;
   let resultEnds = 0; // performance.now() when the receipt goes away; menus wait for it
   let resultAmount = '';
@@ -568,7 +565,12 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       }
     }
     const lines = el('div', 'result-lines', body);
-    for (const l of r.lines) el('div', 'result-line', lines, l);
+    r.lines.forEach((l, i) => {
+      const line = el('div', 'result-line', lines, l);
+      if (i > 0) return;
+      if (r.mult) el('span', 'result-mult', line, ` (${r.mult})`);
+      if (r.bonus) el('div', 'result-line result-bonus', lines, r.bonus); // what trusting YOLDAŞ paid: the folded receipt keeps it
+    });
     el('div', `result-stamp stamp-${tone}`, result, r.stamp);
     clearTimeout(stampTimer);
     stampTimer = window.setTimeout(() => playSfx('stamp'), STAMP_SFX_MS);
@@ -662,13 +664,13 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     clearToasts('order');
   }
 
-  const ratingLine = (after: number) => `${tx(S.res_rating)} ${prevRating.toFixed(1)} → ${after.toFixed(1)}`;
+  const ratingLine = (after: number) => `${tx(S.res_rating)} ${decimal(prevRating, 1)} → ${decimal(after, 1)}`;
 
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const mult = prevMult > 1 ? ` (${tx(S.meta_trust, { m: multLabel(prevMult) })})` : '';
-    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${mult}`];
-    if (Math.round(r.trustBonus) > 0) lines.push(`${tx(S.res_trust_bonus)} +${money(r.trustBonus)}`);
+    const mult = prevMult > 1 ? tx(S.meta_trust, { m: multLabel(prevMult) }) : undefined;
+    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}`];
+    const bonus = Math.round(r.trustBonus) > 0 ? `${tx(S.res_trust_bonus)} +${money(r.trustBonus)}` : undefined;
     if (r.offer.package === 'fragile') {
       lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${pct(Math.round(r.condition))}`);
     } else if (r.offer.package === 'heavy') {
@@ -691,7 +693,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     // customerPortrait is being added on the gameplay side; read it optionally until then.
     const face = (r as DeliveryResult & { customerPortrait?: string }).customerPortrait;
     showResult(tone, {
-      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, stamp: tx(stamp),
+      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, mult, bonus, stamp: tx(stamp),
       portrait: face ? `ui/customers/${face}_${r.stars <= 2 ? 'angry' : 'happy'}.png` : undefined,
     });
   }
@@ -858,7 +860,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         if (cur?.phase === 'driving') tipFloat(e.delta);
         break;
       case 'penalty':
-        toast(tx(S.toast_ped, { n: e.amount.toFixed(2) }), { icon: '🚶', kind: 'bad' });
+        toast(tx(S.toast_ped, { n: decimal(e.amount, 2) }), { icon: '🚶', kind: 'bad' });
         flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
         break;
       case 'delivered':

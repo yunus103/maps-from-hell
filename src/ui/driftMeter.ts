@@ -2,6 +2,7 @@ import './drift.css';
 import type { DriftEvent, DriftView, GamePhase, L10n } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { el, pic } from './hud';
+import { decimal } from './format';
 
 const HOLD_MS = 1000; // the banked / lost total stays on screen this long after the chain ends
 const ROLL_RATE = 14; // 1/s: how fast the shown number catches up with the real one
@@ -24,7 +25,6 @@ const T: Record<string, L10n> = {
 };
 
 const fmt = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, getLang() === 'tr' ? '.' : ',');
-const fmtMul = (m: number) => (getLang() === 'tr' ? m.toString().replace('.', ',') : m.toString());
 
 export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phase: GamePhase): void; event(e: DriftEvent): void } {
   const wrap = el('div', 'drift', root);
@@ -189,7 +189,7 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
     setText(angle, `${deg}°`);
 
     setClass(risk, 'show', v.bonusMul > 1);
-    if (v.bonusMul > 1) setText(risk, `${v.bonusMul >= 1.5 ? '🎂' : '📦'} ×${fmtMul(v.bonusMul)}`);
+    if (v.bonusMul > 1) setText(risk, `${v.bonusMul >= 1.5 ? '🎂' : '📦'} ×${decimal(v.bonusMul)}`);
   }
 
   return { update, event };

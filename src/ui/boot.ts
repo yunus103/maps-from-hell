@@ -1,3 +1,5 @@
+import { decimal } from './format';
+
 // The boot screen from index.html: a bar that fills by load stage and by what has been downloaded, gone once the first
 // frame is on screen. index.html's guard watches it (bar and text) to tell a slow load from a dead one.
 type BootFailure = 'webgl' | 'load' | 'slow'; // slow: only until something moves again
@@ -24,7 +26,7 @@ function show() {
   if (!boot?.isConnected) return;
   const pct = Math.round(100 * done);
   if (fill) fill.style.width = `${6 + Math.round(0.94 * pct)}%`;
-  if (text) text.textContent = `${pct}% · ${(bytes / 1e6).toFixed(1)} MB`;
+  if (text) text.textContent = `${pct}% · ${decimal(bytes / 1e6, 1)} MB`;
 }
 
 let onProgress = (_pct: number) => {};
