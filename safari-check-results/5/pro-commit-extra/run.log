@@ -1,0 +1,17 @@
+  38 s  -- bars
+ 134 s  booted
+ 152 s  note: address: tapped Address (170.5, 19.0, 537.0, 44.0)
+ 170 s  pass bars-keyboard  
+ 177 s  pass bars-keyboard-gone  
+ 178 s  note: page menu: nothing to tap
+ 187 s  note: hide toolbar: nothing to tap
+ 209 s  pass bars-hidden  
+ 235 s  pass bars-hidden-turned  
+ 235 s  -- standalone
+ 260 s  booted
+ 264 s  note: share: nothing to tap
+ 298 s  note: add to home screen: nothing to tap
+ 304 s  note: add: nothing to tap
+ 314 s  note: icon: nothing to tap
+ 344 s  note: standalone: broke off: the page did not load
+ 348 s  4 pass, 0 fail

@@ -1,0 +1,16 @@
+{"at":13801,"page":"0ccari","t":25,"hello":"new","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=new&tier=medium&pr=1.5&noclip","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":15245,"page":"0ccari","t":1745,"console":"info","text":"[gpu] Apple GPU"}
+{"at":15319,"page":"0ccari","t":1825,"event":"pageshow","inner":"874x402"}
+{"at":39530,"page":"0ccari","t":26026,"console":"log","text":"[perf] warmUpShaders 20478 ms, programs 114, quality level 0/0"}
+{"at":125503,"page":"8ph3vl","t":17,"hello":"new-occl0","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=new-occl0&tier=medium&pr=1.5&noclip&occl=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":129639,"page":"8ph3vl","t":3119,"console":"info","text":"[gpu] Apple GPU"}
+{"at":129660,"page":"8ph3vl","t":3164,"event":"pageshow","inner":"874x402"}
+{"at":141123,"page":"8ph3vl","t":17040,"console":"log","text":"[perf] warmUpShaders 7807 ms, programs 114, quality level 0/0"}
+{"at":227494,"page":"bsvy2n","t":18,"hello":"new-staged0","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=new-staged0&tier=medium&pr=1.5&noclip&staged=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":229031,"page":"bsvy2n","t":970,"console":"info","text":"[gpu] Apple GPU"}
+{"at":229098,"page":"bsvy2n","t":1004,"event":"pageshow","inner":"874x402"}
+{"at":235962,"page":"bsvy2n","t":8582,"console":"log","text":"[perf] warmUpShaders 4424 ms, programs 114, quality level 0/0"}
+{"at":322266,"page":"8rkuf6","t":15,"hello":"old","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=old&tier=medium&pr=1.5&noclip","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":323160,"page":"8rkuf6","t":990,"console":"info","text":"[gpu] Apple GPU"}
+{"at":323220,"page":"8rkuf6","t":1051,"event":"pageshow","inner":"874x402"}
+{"at":330757,"page":"8rkuf6","t":8543,"console":"log","text":"[perf] warmUpShaders 4632 ms, programs 114, quality level 0/0"}

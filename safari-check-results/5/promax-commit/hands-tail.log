@@ -1,0 +1,79 @@
+Command line invocation:
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun /tmp/Products/Hands_iphonesimulator27.2-arm64.xctestrun -destination id=8032D466-0CD8-413E-84DF-4E303703E126 -collect-test-diagnostics never
+
+2026-12-26 04:03:35.472448+0000 Hands-Runner[12541:39370] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-26 04:03:49.217.
+Test Suite 'Hands.xctest' started at 2026-12-26 04:03:49.229.
+Test Suite 'Hands' started at 2026-12-26 04:03:49.229.
+Test Case '-[Hands.Hands testObey]' started.
+    t =     0.03s Start Test at 2026-12-26 04:03:49.256
+    t =     0.03s Set Up
+objc[12541]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.53Hui4/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x109738310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.53Hui4/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10978c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     1.85s Setting device orientation to Portrait
+    t =     2.36s     Device orientation changed to Portrait
+    t =     2.47s     Wait for com.apple.springboard to idle
+    t =    32.19s Setting device orientation to Landscape Left
+    t =    33.32s     Device orientation changed to Landscape Left
+    t =    33.33s     Interface orientation changed to Landscape Right
+    t =    33.48s     Wait for com.apple.mobilesafari to idle
+    t =   123.79s Setting device orientation to Landscape Left
+    t =   124.69s     Wait for com.apple.mobilesafari to idle
+    t =   176.74s Setting device orientation to Portrait
+    t =   176.93s     Device orientation changed to Portrait
+    t =   177.91s     Interface orientation changed to Portrait
+    t =   177.95s     Wait for com.apple.mobilesafari to idle
+    t =   184.17s Setting device orientation to Landscape Left
+    t =   184.22s     Device orientation changed to Landscape Left
+    t =   184.35s     Interface orientation changed to Landscape Right
+    t =   184.35s     Wait for com.apple.mobilesafari to idle
+    t =   195.70s Setting device orientation to Landscape Right
+    t =   195.73s     Device orientation changed to Landscape Right
+    t =   195.88s     Interface orientation changed to Landscape Left
+    t =   195.90s     Wait for com.apple.mobilesafari to idle
+    t =   202.16s Setting device orientation to Landscape Left
+    t =   202.19s     Device orientation changed to Landscape Left
+    t =   202.34s     Interface orientation changed to Landscape Right
+    t =   202.35s     Wait for com.apple.mobilesafari to idle
+    t =   202.86s Pressing Home button
+    t =   208.20s Open com.apple.mobilesafari
+    t =   208.20s     Activate com.apple.mobilesafari
+    t =   208.22s         Interface orientation changed to Portrait
+    t =   208.37s         Wait for com.apple.mobilesafari to idle
+    t =   215.11s Pressing Home button
+    t =   215.12s     Interface orientation changed to Landscape Right
+    t =   215.56s     Interface orientation changed to Portrait
+    t =   217.90s Setting device orientation to Portrait
+    t =   217.90s     Device orientation changed to Portrait
+    t =   217.91s     Wait for com.apple.springboard to idle
+    t =   219.48s Open com.apple.mobilesafari
+    t =   219.48s     Activate com.apple.mobilesafari
+    t =   219.89s         Wait for com.apple.mobilesafari to idle
+    t =   225.57s Setting device orientation to Landscape Left
+    t =   225.58s     Device orientation changed to Landscape Left
+    t =   225.68s     Interface orientation changed to Landscape Right
+    t =   225.68s     Wait for com.apple.mobilesafari to idle
+    t =   231.76s Setting device orientation to Landscape Left
+    t =   231.78s     Wait for com.apple.mobilesafari to idle
+    t =   233.57s Setting device orientation to Portrait
+    t =   233.57s     Device orientation changed to Portrait
+    t =   233.64s     Interface orientation changed to Portrait
+    t =   233.64s     Wait for com.apple.mobilesafari to idle
+    t =   233.85s Setting device orientation to Landscape Left
+    t =   233.86s     Device orientation changed to Landscape Left
+    t =   233.91s     Interface orientation changed to Landscape Right
+    t =   233.92s     Wait for com.apple.mobilesafari to idle
+    t =   267.52s Setting device orientation to Landscape Left
+    t =   267.56s     Wait for com.apple.mobilesafari to idle
+    t =   270.35s Setting device orientation to Portrait
+    t =   270.57s     Interface orientation changed to Portrait
+    t =   270.57s     Device orientation changed to Portrait
+    t =   271.16s     Wait for com.apple.mobilesafari to idle
+    t =   297.23s Setting device orientation to Landscape Left
+    t =   297.25s     Device orientation changed to Landscape Left
+    t =   297.40s     Interface orientation changed to Landscape Right
+    t =   297.40s     Wait for com.apple.mobilesafari to idle
+    t =   303.07s Setting device orientation to Portrait
+    t =   303.08s     Device orientation changed to Portrait
+    t =   303.19s     Interface orientation changed to Portrait
+    t =   303.19s     Wait for com.apple.mobilesafari to idle

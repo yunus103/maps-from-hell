@@ -1,0 +1,88 @@
+Command line invocation:
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun /tmp/Products/Hands_iphonesimulator27.2-arm64.xctestrun -destination id=F852F897-E237-4900-A00E-504F5C61EED1 -collect-test-diagnostics never
+
+2026-12-26 04:04:09.699423+0000 Hands-Runner[10480:34371] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-26 04:04:38.570.
+Test Suite 'Hands.xctest' started at 2026-12-26 04:04:38.580.
+Test Suite 'Hands' started at 2026-12-26 04:04:38.580.
+Test Case '-[Hands.Hands testObey]' started.
+    t =     0.03s Start Test at 2026-12-26 04:04:38.615
+    t =     0.04s Set Up
+objc[10480]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.8HKK2p/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1046f8310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.8HKK2p/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10472c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     4.46s Setting device orientation to Portrait
+    t =     4.58s     Device orientation changed to Portrait
+    t =     4.69s     Wait for com.apple.springboard to idle
+    t =    43.58s Setting device orientation to Landscape Left
+    t =    46.51s     Device orientation changed to Landscape Left
+    t =    46.51s     Interface orientation changed to Landscape Right
+    t =    46.53s     Wait for com.apple.mobilesafari to idle
+    t =   142.99s Get number of matches for: Elements matching predicate 'identifier == "TabBarItemTitle" OR label == "TabBarItemTitle"'
+    t =   144.17s Get number of matches for: Elements matching predicate 'identifier == "UnifiedTabBarItemView" OR label == "UnifiedTabBarItemView"'
+    t =   144.27s Get number of matches for: Elements matching predicate 'identifier == "URL" OR label == "URL"'
+    t =   144.40s Get number of matches for: Elements matching predicate 'identifier == "Address" OR label == "Address"'
+    t =   144.51s Checking existence of `Any (Element at index 0)`
+    t =   144.61s Find the Any (Element at index 0)
+    t =   145.06s Tap "SearchFieldItemView?isActive=true&UUID=B0CA8678-AD70-4340-AA93-9BDA36003262&isPinned=false&isDistractionControlOverlayUp=false" Button
+    t =   145.06s     Wait for com.apple.mobilesafari to idle
+    t =   145.21s     Find the "SearchFieldItemView?isActive=true&UUID=B0CA8678-AD70-4340-AA93-9BDA36003262&isPinned=false&isDistractionControlOverlayUp=false" Button
+    t =   145.46s     Check for interrupting elements affecting "SearchFieldItemView?isActive=true&UUID=B0CA8678-AD70-4340-AA93-9BDA36003262&isPinned=false&isDistractionControlOverlayUp=false" Button
+    t =   145.97s     Synthesize event
+    t =   147.68s     Wait for com.apple.mobilesafari to idle
+    t =   154.44s Find the "SearchFieldItemView?isActive=true&UUID=B0CA8678-AD70-4340-AA93-9BDA36003262&isPinned=false&isDistractionControlOverlayUp=false" Button
+    t =   173.98s Tap Application 'com.apple.mobilesafari'[0.00, 0.00] -> (40.0, 250.0)
+    t =   173.99s     Wait for com.apple.mobilesafari to idle
+    t =   174.00s     Find the Application 'com.apple.mobilesafari'
+    t =   174.16s     Check for interrupting elements affecting "Safari" Application
+    t =   174.32s     Synthesize event
+    t =   174.33s         Find the Application 'com.apple.mobilesafari'
+    t =   174.43s         Find the Application 'com.apple.mobilesafari'
+    t =   174.56s         Find the Application 'com.apple.mobilesafari'
+    t =   174.95s     Wait for com.apple.mobilesafari to idle
+    t =   181.45s Get number of matches for: Elements matching predicate 'identifier == "MoreMenuButton" OR label == "MoreMenuButton"'
+    t =   181.72s Get number of matches for: Elements matching predicate 'identifier == "Page Menu" OR label == "Page Menu"'
+    t =   181.91s Get number of matches for: Elements matching predicate 'identifier == "PageFormatMenuButton" OR label == "PageFormatMenuButton"'
+    t =   186.59s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   190.08s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   190.76s Get number of matches for: Elements matching predicate 'identifier == "Hide Toolbar" OR label == "Hide Toolbar"'
+    t =   190.99s Get number of matches for: Elements matching predicate 'identifier == "HideToolbar" OR label == "HideToolbar"'
+    t =   191.25s Get number of matches for: Elements matching predicate 'identifier == "Hide Toolbars" OR label == "Hide Toolbars"'
+    t =   213.08s Setting device orientation to Portrait
+    t =   213.15s     Device orientation changed to Portrait
+    t =   214.32s     Interface orientation changed to Portrait
+    t =   215.07s     Wait for com.apple.mobilesafari to idle
+    t =   222.59s Setting device orientation to Landscape Left
+    t =   222.65s     Device orientation changed to Landscape Left
+    t =   222.97s     Interface orientation changed to Landscape Right
+    t =   223.08s     Wait for com.apple.mobilesafari to idle
+    t =   239.07s Setting device orientation to Landscape Left
+    t =   239.14s     Wait for com.apple.mobilesafari to idle
+    t =   264.92s Get number of matches for: Elements matching predicate 'identifier == "ShareButton" OR label == "ShareButton"'
+    t =   265.32s Checking existence of `Any (Element at index 0)`
+    t =   265.60s Find the Any (Element at index 0)
+    t =   266.05s Get number of matches for: Elements matching predicate 'identifier == "Share" OR label == "Share"'
+    t =   266.27s Checking existence of `Any (Element at index 0)`
+    t =   266.57s Find the Any (Element at index 0)
+    t =   267.57s Checking existence of `Any (Element at index 1)`
+    t =   267.74s Find the Any (Element at index 1)
+    t =   272.39s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   286.08s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   294.81s Get number of matches for: Elements matching predicate 'identifier == "Add to Home Screen" OR label == "Add to Home Screen"'
+    t =   295.11s Swipe up Application 'com.apple.mobilesafari'
+    t =   295.12s     Wait for com.apple.mobilesafari to idle
+    t =   295.12s     Find the Application 'com.apple.mobilesafari'
+    t =   295.24s     Check for interrupting elements affecting "Safari" Application
+    t =   295.37s     Synthesize event
+    t =   295.94s     Wait for com.apple.mobilesafari to idle
+    t =   298.08s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   299.90s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   302.38s Get number of matches for: Elements matching predicate 'identifier == "Add to Home Screen" OR label == "Add to Home Screen"'
+    t =   306.83s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   308.32s Requesting snapshot of accessibility hierarchy for app with pid 11632
+    t =   308.60s Get number of matches for: Elements matching predicate 'identifier == "Add" OR label == "Add"'
+    t =   311.30s Pressing Home button
+    t =   312.29s     Interface orientation changed to Portrait
+    t =   313.29s Setting device orientation to Portrait
+    t =   313.30s     Device orientation changed to Portrait
+    t =   314.34s     Wait for com.apple.mobilesafari to idle
+    t =   318.13s Get number of matches for: Elements matching predicate 'identifier == "Maps From Hell" OR label == "Maps From Hell"'
