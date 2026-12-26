@@ -1,0 +1,21 @@
+Command line invocation:
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun /tmp/Products/Hands_iphonesimulator27.2-arm64.xctestrun -destination id=F852F897-E237-4900-A00E-504F5C61EED1 -collect-test-diagnostics never
+
+2026-12-26 04:39:17.835374+0000 Hands-Runner[10148:34036] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-26 04:39:37.831.
+Test Suite 'Hands.xctest' started at 2026-12-26 04:39:37.840.
+Test Suite 'Hands' started at 2026-12-26 04:39:37.840.
+Test Case '-[Hands.Hands testObey]' started.
+    t =     0.03s Start Test at 2026-12-26 04:39:37.874
+    t =     0.04s Set Up
+objc[10148]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.y6lprP/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x102b7c310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.y6lprP/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x102bb0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     2.45s Setting device orientation to Portrait
+    t =     2.87s     Device orientation changed to Portrait
+    t =     2.99s     Wait for com.apple.springboard to idle
+    t =    38.93s Setting device orientation to Landscape Left
+    t =    40.58s     Interface orientation changed to Landscape Right
+    t =    40.58s     Device orientation changed to Landscape Left
+    t =    40.60s     Wait for com.apple.mobilesafari to idle
+    t =   467.68s Setting device orientation to Landscape Left
+    t =   472.50s     Wait for com.apple.mobilesafari to idle

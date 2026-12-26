@@ -1,0 +1,34 @@
+{"at":20,"hands":true}
+{"at":509,"order":"turn portrait","answer":"ok","ms":489}
+{"at":25231,"page":"brn14x","t":24,"hello":"/__blank","url":"http://localhost:8123/__blank","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":26236,"page":"brn14x","t":98,"event":"pageshow","inner":"980x1773"}
+{"at":26956,"page":"brn14x","t":1710,"event":"orientationchange","inner":"980x1773"}
+{"at":27548,"page":"brn14x","t":1915,"event":"resize","inner":"980x443"}
+{"at":27975,"order":"turn left","answer":"ok","ms":2328}
+{"at":29150,"page":"1xxehe","t":0,"hello":"bars","url":"http://localhost:8123/?dev&tier=medium&case=bars","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":31667,"page":"1xxehe","t":1810,"console":"info","text":"[gpu] Apple GPU"}
+{"at":33380,"page":"1xxehe","t":2539,"event":"pageshow","inner":"956x376"}
+{"at":99229,"page":"1xxehe","t":70056,"console":"info","text":"[voice] tts fallback {\"id\":\"shift_start\",\"speaker\":\"yoldas\",\"reason\":\"timeout\"}"}
+{"at":99507,"page":"1xxehe","t":70057,"console":"info","text":"[voice] no \"tr\" speech voice available, subtitles only"}
+{"at":107554,"order":"tap safari pagemenu","answer":"tapped MoreMenuButton (298.0, 10.0, 44.0, 44.0)","ms":7962}
+{"at":148765,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/promax-bars/tree-menu.txt","answer":"ok","ms":5747}
+{"at":149320,"order":"tap safari hidetoolbar","answer":"nothing to tap","ms":515}
+{"at":160894,"page":"1xxehe","t":131839,"event":"orientationchange","inner":"956x376"}
+{"at":162536,"page":"1xxehe","t":132960,"event":"resize","inner":"440x796"}
+{"at":162547,"order":"turn portrait","answer":"ok","ms":5587}
+{"at":162860,"page":"1xxehe","t":133740,"event":"orientationchange","inner":"440x796"}
+{"at":163083,"page":"1xxehe","t":134005,"event":"resize","inner":"956x376"}
+{"at":163117,"order":"turn left","answer":"ok","ms":525}
+{"at":167771,"order":"turn left","answer":"ok","ms":65}
+{"at":168650,"page":"m11tkr","t":0,"hello":"before-standalone","url":"http://localhost:8123/?dev&tier=medium&case=before-standalone","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":169344,"page":"m11tkr","t":523,"console":"info","text":"[gpu] Apple GPU"}
+{"at":169707,"page":"m11tkr","t":648,"event":"pageshow","inner":"956x376"}
+{"at":186660,"order":"tap safari share","answer":"tapped ShareButton (752.0, 10.0, 44.0, 44.0)","ms":5784}
+{"at":194029,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/promax-bars/tree-share.txt","answer":"ok","ms":4655}
+{"at":202763,"order":"tap safari addtohome","answer":"tapped Add to Home Screen (0.0, 24.0, 956.0, 54.0)","ms":2427}
+{"at":219009,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/promax-bars/tree-add.txt","answer":"ok","ms":3002}
+{"at":225379,"page":"m11tkr","t":56609,"event":"hidden"}
+{"at":228006,"order":"tap safari add","answer":"tapped Add (inf, inf, 0.0, 0.0)","ms":8996}
+{"at":231166,"order":"home","answer":"ok","ms":656}
+{"at":232915,"order":"turn portrait","answer":"ok","ms":1436}
+{"at":237291,"order":"tap springboard app","answer":"nothing to tap","ms":612}

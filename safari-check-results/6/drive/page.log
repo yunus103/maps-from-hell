@@ -1,0 +1,48 @@
+{"at":12733,"page":"uq97ku","t":21,"hello":"high-a","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=high-a&tier=high&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":13708,"page":"uq97ku","t":1200,"console":"info","text":"[gpu] Apple GPU"}
+{"at":13757,"page":"uq97ku","t":1251,"event":"pageshow","inner":"874x402"}
+{"at":34880,"page":"uq97ku","t":22374,"console":"log","text":"[perf] warmUpShaders 18497 ms, programs 120, quality level 0/3"}
+{"at":89196,"page":"u24wss","t":14,"hello":"medium-a","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=medium-a&tier=medium&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":89880,"page":"u24wss","t":733,"console":"info","text":"[gpu] Apple GPU"}
+{"at":89947,"page":"u24wss","t":812,"event":"pageshow","inner":"874x402"}
+{"at":99866,"page":"u24wss","t":10734,"console":"log","text":"[perf] warmUpShaders 7963 ms, programs 114, quality level 0/2"}
+{"at":151230,"page":"jxboa9","t":12,"hello":"medium-b","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=medium-b&tier=medium&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":151773,"page":"jxboa9","t":618,"console":"info","text":"[gpu] Apple GPU"}
+{"at":151819,"page":"jxboa9","t":671,"event":"pageshow","inner":"874x402"}
+{"at":157458,"page":"jxboa9","t":6309,"console":"log","text":"[perf] warmUpShaders 3399 ms, programs 114, quality level 0/2"}
+{"at":211298,"page":"1pb38q","t":15,"hello":"high-b","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=high-b&tier=high&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":211895,"page":"1pb38q","t":614,"console":"info","text":"[gpu] Apple GPU"}
+{"at":211929,"page":"1pb38q","t":668,"event":"pageshow","inner":"874x402"}
+{"at":218559,"page":"1pb38q","t":7299,"console":"log","text":"[perf] warmUpShaders 4795 ms, programs 120, quality level 0/3"}
+{"at":268162,"page":"uye51x","t":13,"hello":"s0-e","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s0-e&tier=medium&pr=1.75&staged=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":268728,"page":"uye51x","t":725,"console":"info","text":"[gpu] Apple GPU"}
+{"at":268763,"page":"uye51x","t":764,"event":"pageshow","inner":"874x402"}
+{"at":273910,"page":"uye51x","t":5914,"console":"log","text":"[perf] warmUpShaders 2512 ms, programs 114, quality level 0/0"}
+{"at":327703,"page":"as86rt","t":17,"hello":"s1-e","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s1-e&tier=medium&pr=1.75&staged=1","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":328294,"page":"as86rt","t":607,"console":"info","text":"[gpu] Apple GPU"}
+{"at":328348,"page":"as86rt","t":683,"event":"pageshow","inner":"874x402"}
+{"at":332890,"page":"as86rt","t":5225,"console":"log","text":"[perf] warmUpShaders 2856 ms, programs 114, quality level 0/0"}
+{"at":386005,"page":"cjge3z","t":15,"hello":"s1-f","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s1-f&tier=medium&pr=1.75&staged=1","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":386566,"page":"cjge3z","t":592,"console":"info","text":"[gpu] Apple GPU"}
+{"at":386622,"page":"cjge3z","t":656,"event":"pageshow","inner":"874x402"}
+{"at":390776,"page":"cjge3z","t":4812,"console":"log","text":"[perf] warmUpShaders 2338 ms, programs 114, quality level 0/0"}
+{"at":443846,"page":"a3jk63","t":14,"hello":"s0-f","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s0-f&tier=medium&pr=1.75&staged=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":444438,"page":"a3jk63","t":626,"console":"info","text":"[gpu] Apple GPU"}
+{"at":444492,"page":"a3jk63","t":696,"event":"pageshow","inner":"874x402"}
+{"at":449153,"page":"a3jk63","t":5359,"console":"log","text":"[perf] warmUpShaders 2573 ms, programs 114, quality level 0/0"}
+{"at":501887,"page":"8k2vq7","t":11,"hello":"high-c","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=high-c&tier=high&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":502452,"page":"8k2vq7","t":588,"console":"info","text":"[gpu] Apple GPU"}
+{"at":502490,"page":"8k2vq7","t":646,"event":"pageshow","inner":"874x402"}
+{"at":508921,"page":"8k2vq7","t":7079,"console":"log","text":"[perf] warmUpShaders 4474 ms, programs 120, quality level 0/3"}
+{"at":561589,"page":"2qi6zt","t":14,"hello":"medium-c","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=medium-c&tier=medium&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":562265,"page":"2qi6zt","t":639,"console":"info","text":"[gpu] Apple GPU"}
+{"at":562267,"page":"2qi6zt","t":694,"event":"pageshow","inner":"874x402"}
+{"at":566208,"page":"2qi6zt","t":4663,"console":"log","text":"[perf] warmUpShaders 2284 ms, programs 114, quality level 0/2"}
+{"at":618753,"page":"e80xih","t":16,"hello":"old-e","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=old-e&tier=medium&pr=1.75","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":619382,"page":"e80xih","t":665,"console":"info","text":"[gpu] Apple GPU"}
+{"at":619439,"page":"e80xih","t":732,"event":"pageshow","inner":"874x402"}
+{"at":624697,"page":"e80xih","t":5992,"console":"log","text":"[perf] warmUpShaders 2919 ms, programs 114, quality level 0/0"}
+{"at":678298,"page":"4n44mx","t":13,"hello":"old-high","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=old-high&tier=high&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":679199,"page":"4n44mx","t":856,"console":"info","text":"[gpu] Apple GPU"}
+{"at":679208,"page":"4n44mx","t":939,"event":"pageshow","inner":"874x402"}
+{"at":683341,"page":"4n44mx","t":5111,"console":"log","text":"[perf] warmUpShaders 2687 ms, programs 114, quality level 0/2"}

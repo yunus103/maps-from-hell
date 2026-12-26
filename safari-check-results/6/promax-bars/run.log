@@ -1,0 +1,14 @@
+  25 s  -- bars
+  95 s  booted
+ 108 s  note: page menu: tapped MoreMenuButton (298.0, 10.0, 44.0, 44.0)
+ 149 s  note: hide toolbar: nothing to tap
+ 157 s  pass bars-hidden  
+ 168 s  pass bars-hidden-turned  
+ 168 s  -- standalone
+ 181 s  booted
+ 187 s  note: share: tapped ShareButton (752.0, 10.0, 44.0, 44.0)
+ 203 s  note: add to home screen: tapped Add to Home Screen (0.0, 24.0, 956.0, 54.0)
+ 228 s  note: add: tapped Add (inf, inf, 0.0, 0.0)
+ 237 s  note: icon: nothing to tap
+ 267 s  note: standalone: broke off: the page did not load
+ 269 s  2 pass, 0 fail

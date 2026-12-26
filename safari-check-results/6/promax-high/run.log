@@ -1,0 +1,32 @@
+  33 s  -- loading-turn
+ 114 s  booted
+ 126 s  pass loading-turn-gate  
+ 136 s  pass loading-turn-title  
+ 164 s  pass loading-turn-drive  
+ 164 s  -- drive-turn
+ 191 s  pass drive-upright  
+ 201 s  pass drive-turned-back  
+ 207 s  pass drive-resumed  
+ 213 s  pass drive-other-side  
+ 213 s  -- loading-two-turns
+ 235 s  booted
+ 253 s  pass loading-two-turns-gate  
+ 259 s  pass loading-two-turns-title  
+ 259 s  -- along-high
+ 283 s  booted
+ 324 s  along-high 0 near -464 81 free MSAA 4
+ 330 s  along-high 1 near 98 -2 free MSAA 4
+ 336 s  along-high 2 near 14 -19 free MSAA 4
+ 341 s  along-high 3 near 18 -16 free MSAA 4
+ 347 s  along-high 4 near 140 -45 free MSAA 4
+ 352 s  along-high 5 near 100 -108 free MSAA 4
+ 358 s  along-high 6 near 151 -174 free MSAA 4
+ 364 s  along-high 7 near 137 -258 free MSAA 4
+ 371 s  along-high 8 near 148 -188 free MSAA 4
+ 380 s  along-high 9 near 125 -45 free MSAA 4
+ 389 s  along-high 10 near -82 12 free MSAA 4
+ 397 s  along-high 11 near -209 -14 free MSAA 4
+ 403 s  along-high 12 near -242 -100 free MSAA 4
+ 414 s  along-high 13 near -108 -57 free MSAA 4
+ 414 s  pass along-high  
+ 414 s  10 pass, 0 fail

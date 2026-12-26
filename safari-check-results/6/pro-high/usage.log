@@ -1,0 +1,1269 @@
+04:37:56
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 79.48 49.60 22.29 }
+System-wide memory free percentage: 73%
+    80 MB  62.9% lsd 
+    42 MB  15.0% containermanagerd 
+    20 MB  13.8% PosterBoard 
+    81 MB  11.4% diagnosticd 
+     6 MB   8.8% diagnosticd 
+     6 MB   7.0% mediaremoted 
+     5 MB   7.0% pasted 
+    13 MB   4.6% AccessibilityUIServer 
+ by memory
+   331 MB   0.0% SpringBoard 
+   208 MB   0.0% chronod 
+   171 MB   0.0% liveactivitiesd 
+   133 MB   0.1% identityservicesd 
+   133 MB   3.8% backboardd 
+   131 MB   0.0% mobiletimerd 
+   129 MB   0.0% rapportd 
+   128 MB   0.0% locationd 
+   121 MB   0.0% Siri AI
+   105 MB   0.0% sleepd 
+   104 MB   0.0% biomed 
+   101 MB  21.8% mediaremoted 
+    98 MB   0.0% Runner.Worker 
+    98 MB   0.0% familycircled 
+04:38:42
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 126.67 66.24 29.82 }
+System-wide memory free percentage: 71%
+    24 MB  96.7% donotdisturbd 
+    22 MB  17.5% launchd_sim 
+     7 MB   6.3% amsengagementd 
+    12 MB   6.3% maild 
+     4 MB   4.0% appstored 
+     6 MB   3.9% InputUI 
+    21 MB   3.7% sharingd 
+   132 MB   3.7% fitcored 
+ by memory
+   566 MB  29.8% SpringBoard 
+   318 MB   0.0% PosterBoard 
+   290 MB   0.1% Family 
+   259 MB  17.3% WidgetRenderer_Default 
+   251 MB   1.2% chronod 
+   249 MB   0.0% callservicesd 
+   242 MB   2.0% assistantd 
+   208 MB   0.0% InputUI 
+   206 MB   0.0% routined 
+   185 MB   0.0% liveactivitiesd 
+   164 MB   0.0% donotdisturbd 
+   161 MB   0.0% profiled 
+   159 MB   9.2% accountsd 
+   158 MB   0.0% locationd 
+04:39:38
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 250.40 110.95 48.91 }
+System-wide memory free percentage: 66%
+    23 MB  80.4% mobileassetd 
+    22 MB  76.8% photoanalysisd 
+    58 MB  41.7% MTLCompilerService 
+    52 MB  15.4% MTLCompilerService 
+   555 MB  11.3% SpringBoard 
+   145 MB   8.3% iconservicesagent 
+    15 MB   7.6% MTLCompilerService 
+   112 MB   6.5% diagnosticd 
+ by memory
+   584 MB   3.3% SpringBoard 
+   328 MB   5.2% PosterBoard 
+   285 MB   0.0% Family 
+   270 MB   0.0% MercuryPosterExtension 
+   262 MB   3.0% chronod 
+   251 MB   0.0% WidgetRenderer_Default 
+   249 MB   0.1% callservicesd 
+   248 MB   0.0% PridePosterExtension 
+   245 MB   0.0% PhotosPosterProvider 
+   241 MB   0.0% AmbientPhotoFramePosterProvider 
+   239 MB   0.0% ImagePlaygroundPosterExtension 
+   238 MB   0.0% assistantd 
+   221 MB   0.0% WeatherPoster 
+   218 MB   1.1% accountsd 
+04:40:20
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 313.01 144.56 64.07 }
+System-wide memory free percentage: 64%
+    47 MB  87.4% STExtractionService 
+   218 MB  11.8% GeneralMapsWidget 
+    20 MB   9.1% amsengagementd 
+   105 MB   8.8% nsurlsessiond 
+     5 MB   8.1% PhotosReliveWidget 
+   328 MB   7.2% PosterBoard 
+    21 MB   7.2% intelligenceflowd 
+    23 MB   6.8% maild 
+ by memory
+   570 MB   0.6% SpringBoard 
+   329 MB   5.5% PosterBoard 
+   312 MB   0.0% sharingd 
+   284 MB   0.0% Family 
+   269 MB   0.0% chronod 
+   267 MB   0.2% homed 
+   258 MB   0.0% MercuryPosterExtension 
+   253 MB   0.0% WidgetRenderer_Default 
+   249 MB   0.0% callservicesd 
+   248 MB   0.0% PridePosterExtension 
+   240 MB   0.0% assistantd 
+   238 MB   0.1% accountsd 
+   238 MB   0.0% PhotosPosterProvider 
+   234 MB   0.0% siriactionsd 
+04:41:10
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 394.60 191.96 86.17 }
+System-wide memory free percentage: 62%
+    13 MB  60.3% PassbookWidgetsExtension-iPad 
+    18 MB  59.2% ScreenTimeAgent 
+   236 MB  53.7% PassbookLockedWidgetsExtension 
+    77 MB  19.3% swcd 
+    60 MB  19.0% diagnosticd 
+   170 MB  13.3% amsengagementd 
+     6 MB  11.3% diagnosticd 
+    73 MB   5.0% apsd 
+ by memory
+   552 MB   1.2% SpringBoard 
+   378 MB   0.0% Spotlight 
+   332 MB   0.0% PosterBoard 
+   310 MB   0.1% sharingd 
+   300 MB   0.0% NewsToday2 
+   283 MB   0.0% Family 
+   278 MB   0.0% maild 
+   267 MB   2.2% chronod 
+   259 MB   0.0% ScreenTimeAgent 
+   259 MB   0.0% homed 
+   259 MB   0.0% intelligenceflowd 
+   257 MB   0.0% MercuryPosterExtension 
+   253 MB   0.0% WidgetRenderer_Default 
+   247 MB   0.0% PridePosterExtension 
+04:41:36
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 397.18 209.77 95.71 }
+System-wide memory free percentage: 62%
+    60 MB  43.0% diagnosticd 
+     6 MB  22.2% diagnosticd 
+    74 MB  15.1% apsd 
+    14 MB   5.1% amsondevicestoraged 
+    13 MB   5.0% SetStoreUpdateService 
+     7 MB   4.5% remotemanagementd 
+    25 MB   4.3% cfprefsd 
+    67 MB   4.0% trustd 
+ by memory
+   554 MB   1.7% SpringBoard 
+   369 MB   0.3% Spotlight 
+   329 MB   0.0% PosterBoard 
+   309 MB   0.4% sharingd 
+   297 MB   0.0% NewsToday2 
+   284 MB   0.0% Family 
+   278 MB   0.0% RemindersWidgetExtension 
+   277 MB   0.0% maild 
+   267 MB   0.4% chronod 
+   259 MB   0.6% ScreenTimeAgent 
+   259 MB   0.0% homed 
+   258 MB   1.0% calaccessd 
+   257 MB   0.0% MercuryPosterExtension 
+   254 MB   0.0% intelligenceflowd 
+04:41:52
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 331.68 204.44 95.80 }
+System-wide memory free percentage: 60%
+    44 MB  42.5% iconservicesagent 
+    25 MB  39.1% textunderstandingd 
+    41 MB  29.1% mobileassetd 
+    53 MB  23.4% diagnosticd 
+    29 MB  14.6% secinitd 
+     6 MB  13.5% diagnosticd 
+    73 MB  13.1% apsd 
+    24 MB  12.2% BiomeAgent 
+ by memory
+   533 MB   1.0% SpringBoard 
+   383 MB   1.9% MobileCal 
+   369 MB   0.0% Spotlight 
+   327 MB   0.0% PosterBoard 
+   308 MB   0.1% sharingd 
+   293 MB   0.0% NewsToday2 
+   283 MB   0.0% Family 
+   276 MB   0.0% calaccessd 
+   276 MB   0.0% maild 
+   271 MB   0.0% RemindersWidgetExtension 
+   263 MB   0.0% chronod 
+   256 MB   0.0% MercuryPosterExtension 
+   256 MB   0.0% homed 
+   254 MB   0.0% ScreenTimeAgent 
+04:42:08
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 278.52 198.90 95.72 }
+System-wide memory free percentage: 59%
+    51 MB  61.8% iconservicesagent 
+    21 MB  48.0% UnilogTelemetryWorker 
+    36 MB  44.1% cloudd 
+    22 MB  23.8% biomed 
+    24 MB  14.5% BiomeAgent 
+    28 MB  10.9% diagnosticd 
+    72 MB   7.8% apsd 
+     6 MB   6.4% diagnosticd 
+ by memory
+   526 MB   0.6% SpringBoard 
+   384 MB   0.0% MobileCal 
+   367 MB   0.0% Spotlight 
+   314 MB   0.0% PosterBoard 
+   304 MB   0.1% sharingd 
+   290 MB   0.0% NewsToday2 
+   274 MB   0.0% Family 
+   274 MB   0.1% calaccessd 
+   274 MB   0.0% maild 
+   268 MB   0.0% RemindersWidgetExtension 
+   258 MB   0.0% chronod 
+   254 MB   0.0% MercuryPosterExtension 
+   252 MB   0.0% ScreenTimeAgent 
+   250 MB   0.0% intelligenceflowd 
+04:42:25
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 227.23 191.38 94.83 }
+System-wide memory free percentage: 57%
+    44 MB  27.9% spindump 
+    28 MB  24.7% diagnosticd 
+    48 MB  19.1% ValidUpdater 
+    21 MB  17.3% InteractiveLegacyProfilesSubscriber 
+    71 MB  16.7% apsd 
+    16 MB  16.4% ScreenSharingSubscriber 
+     6 MB  14.2% diagnosticd 
+    45 MB  11.1% duetexpertd 
+ by memory
+   516 MB   0.7% SpringBoard 
+   381 MB   0.0% MobileCal 
+   366 MB   0.0% Spotlight 
+   312 MB   0.0% PosterBoard 
+   296 MB   0.1% sharingd 
+   289 MB   0.0% NewsToday2 
+   273 MB   0.0% Family 
+   272 MB   0.0% calaccessd 
+   272 MB   0.0% maild 
+   267 MB   0.0% RemindersWidgetExtension 
+   256 MB   0.0% chronod 
+   251 MB   0.0% ScreenTimeAgent 
+   249 MB   0.0% intelligenceflowd 
+   239 MB   0.0% MercuryPosterExtension 
+04:42:40
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 198.25 186.58 94.80 }
+System-wide memory free percentage: 56%
+    62 MB  75.1% duetexpertd 
+    63 MB  42.4% ValidUpdater 
+    26 MB  25.7% diagnosticd 
+    71 MB  16.3% apsd 
+     6 MB  13.2% diagnosticd 
+    26 MB   6.4% BiomeAgent 
+    28 MB   5.7% spotlightknowledged.updater 
+    32 MB   3.5% dasd 
+ by memory
+   507 MB   1.8% SpringBoard 
+   381 MB   0.0% MobileCal 
+   366 MB   0.0% Spotlight 
+   311 MB   0.0% PosterBoard 
+   297 MB   0.1% sharingd 
+   288 MB   0.0% NewsToday2 
+   274 MB   0.0% Family 
+   269 MB   0.0% calaccessd 
+   267 MB   0.0% RemindersWidgetExtension 
+   264 MB   0.0% maild 
+   251 MB   0.1% ScreenTimeAgent 
+   250 MB   0.0% chronod 
+   248 MB   0.0% intelligenceflowd 
+   240 MB   0.0% MercuryPosterExtension 
+04:42:55
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 163.86 179.55 93.89 }
+System-wide memory free percentage: 55%
+    29 MB  29.0% diagnosticd 
+     6 MB  16.6% diagnosticd 
+    71 MB  14.1% apsd 
+    96 MB  13.2% corespotlightd 
+    29 MB  10.4% spotlightknowledged.updater 
+    32 MB   8.6% dasd 
+    26 MB   7.8% BiomeAgent 
+    21 MB   7.4% ModelCatalogAgent 
+ by memory
+   499 MB   0.7% SpringBoard 
+   381 MB   0.0% MobileCal 
+   366 MB   0.0% Spotlight 
+   310 MB   0.0% PosterBoard 
+   297 MB   0.1% sharingd 
+   287 MB   0.0% NewsToday2 
+   273 MB   0.0% Family 
+   269 MB   0.0% calaccessd 
+   267 MB   0.0% RemindersWidgetExtension 
+   263 MB   0.0% maild 
+   251 MB   0.0% ScreenTimeAgent 
+   250 MB   0.0% chronod 
+   248 MB   0.0% intelligenceflowd 
+   239 MB   0.0% MercuryPosterExtension 
+04:43:11
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 122.00 169.01 92.11 }
+System-wide memory free percentage: 55%
+    19 MB  41.0% MTLCompilerService 
+    24 MB  40.5% bulletindistributord 
+    24 MB  38.7% addressbooksyncd 
+    24 MB  37.3% companionappd 
+    24 MB  37.3% NPKCompanionAgent 
+   115 MB  35.1% dataaccessd 
+    29 MB  18.6% diagnosticd 
+    71 MB  10.7% apsd 
+ by memory
+   496 MB   0.6% SpringBoard 
+   381 MB   0.0% MobileCal 
+   353 MB   0.0% Spotlight 
+   309 MB   0.0% PosterBoard 
+   297 MB   0.2% sharingd 
+   282 MB   0.0% NewsToday2 
+   273 MB   0.0% Family 
+   269 MB   0.0% calaccessd 
+   267 MB   0.0% RemindersWidgetExtension 
+   263 MB   0.0% maild 
+   251 MB   0.1% ScreenTimeAgent 
+   249 MB   0.0% chronod 
+   243 MB   0.0% intelligenceflowd 
+   239 MB   0.0% MercuryPosterExtension 
+04:43:26
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 102.36 162.35 91.07 }
+System-wide memory free percentage: 56%
+   190 MB  37.2% nanotimekitcompaniond 
+    30 MB  23.9% diagnosticd 
+     6 MB  13.9% diagnosticd 
+    71 MB   9.3% apsd 
+   233 MB   7.6% chronod 
+    63 MB   1.1% trustd 
+    23 MB   1.0% cfprefsd 
+    24 MB   1.0% logd_helper 
+ by memory
+   497 MB   0.6% SpringBoard 
+   386 MB   0.0% MobileCal 
+   354 MB   0.0% Spotlight 
+   313 MB   0.0% PosterBoard 
+   297 MB   0.1% sharingd 
+   282 MB   0.0% calaccessd 
+   273 MB   0.0% Family 
+   263 MB   0.0% maild 
+   251 MB   0.0% ScreenTimeAgent 
+   243 MB   0.0% MercuryPosterExtension 
+   243 MB   0.0% intelligenceflowd 
+   238 MB   0.0% WidgetRenderer_Default 
+   237 MB   0.0% PridePosterExtension 
+   233 MB   4.6% chronod 
+04:43:41
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 91.40 156.89 90.36 }
+System-wide memory free percentage: 55%
+    42 MB  34.6% WeatherWidget 
+    26 MB  23.1% diagnosticd 
+     6 MB  12.7% diagnosticd 
+    70 MB   8.8% apsd 
+    32 MB   8.0% WindowServer 
+    61 MB   8.0% com.apple.dock.extra 
+    43 MB   5.7% chronod 
+    21 MB   5.6% runningboardd 
+ by memory
+   487 MB   0.8% SpringBoard 
+   385 MB   0.0% MobileCal 
+   352 MB   0.0% Spotlight 
+   309 MB   0.0% PosterBoard 
+   296 MB   0.1% sharingd 
+   277 MB   0.0% calaccessd 
+   270 MB   0.0% Family 
+   263 MB   0.0% maild 
+   258 MB   0.1% nanotimekitcompaniond 
+   247 MB   0.1% ScreenTimeAgent 
+   242 MB   0.0% intelligenceflowd 
+   241 MB   0.0% MercuryPosterExtension 
+   236 MB   0.0% WidgetRenderer_Default 
+   236 MB   0.0% PridePosterExtension 
+04:43:57
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 71.72 149.33 88.83 }
+System-wide memory free percentage: 56%
+    26 MB  27.9% diagnosticd 
+    70 MB  17.4% apsd 
+     6 MB  17.1% diagnosticd 
+    62 MB   3.4% trustd 
+     1 MB   1.3% bash 
+    85 MB   1.3% securityd 
+    37 MB   1.2% Runner.Worker 
+    36 MB   1.1% cloudd 
+ by memory
+   482 MB   0.7% SpringBoard 
+   384 MB   0.0% MobileCal 
+   352 MB   0.0% Spotlight 
+   306 MB   0.0% PosterBoard 
+   296 MB   0.1% sharingd 
+   279 MB   0.0% calaccessd 
+   270 MB   0.0% Family 
+   263 MB   0.0% maild 
+   258 MB   0.0% nanotimekitcompaniond 
+   247 MB   0.0% ScreenTimeAgent 
+   242 MB   0.0% intelligenceflowd 
+   237 MB   0.0% MercuryPosterExtension 
+   236 MB   0.0% WidgetRenderer_Default 
+   235 MB   0.0% PridePosterExtension 
+04:44:12
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 65.00 143.93 87.95 }
+System-wide memory free percentage: 56%
+   147 MB  22.2% xcodebuild 
+    25 MB  15.3% diagnosticd 
+    28 MB  13.3% DeviceFS 
+    42 MB  10.5% Finder 
+    37 MB  10.2% CoreDeviceService 
+    70 MB  10.2% apsd 
+     5 MB   8.8% diagnosticd 
+    28 MB   7.2% DeviceFS 
+ by memory
+   481 MB   0.9% SpringBoard 
+   365 MB   0.0% MobileCal 
+   350 MB   0.0% Spotlight 
+   304 MB   0.0% PosterBoard 
+   287 MB   0.1% sharingd 
+   275 MB   0.0% calaccessd 
+   270 MB   0.0% Family 
+   258 MB   0.0% nanotimekitcompaniond 
+   254 MB   0.0% maild 
+   247 MB   0.0% ScreenTimeAgent 
+   241 MB   0.0% intelligenceflowd 
+   234 MB   0.0% PridePosterExtension 
+   234 MB   0.0% WidgetRenderer_Default 
+   230 MB   0.0% icloudmailagent 
+04:44:29
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 60.11 139.07 87.20 }
+System-wide memory free percentage: 54%
+   102 MB  57.7% softwareupdated 
+    26 MB  23.0% diagnosticd 
+    42 MB  21.0% installd 
+     6 MB  14.6% diagnosticd 
+    69 MB  11.5% apsd 
+    61 MB   1.4% trustd 
+    83 MB   1.0% securityd 
+     1 MB   0.9% bash 
+ by memory
+   474 MB   0.7% SpringBoard 
+   359 MB   0.0% MobileCal 
+   337 MB   0.0% Spotlight 
+   302 MB   0.0% PosterBoard 
+   282 MB   0.1% sharingd 
+   270 MB   0.0% calaccessd 
+   268 MB   0.0% Family 
+   253 MB   0.0% maild 
+   244 MB   0.1% nanotimekitcompaniond 
+   243 MB   0.1% ScreenTimeAgent 
+   233 MB   0.0% PridePosterExtension 
+   232 MB   0.0% WidgetRenderer_Default 
+   229 MB   0.5% icloudmailagent 
+   225 MB   0.0% intelligenceflowd 
+04:44:44
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 65.39 136.26 87.10 }
+System-wide memory free percentage: 54%
+    73 MB  53.2% BackgroundShortcutRunner 
+    25 MB  32.5% axassetsd 
+    26 MB  19.3% diagnosticd 
+    68 MB  12.4% apsd 
+     6 MB   9.7% diagnosticd 
+    28 MB   5.9% provjobd2103578654 
+    12 MB   5.4% (diskutil) 
+    16 MB   5.1% intents_helper 
+ by memory
+   472 MB   0.6% SpringBoard 
+   345 MB   0.0% MobileCal 
+   325 MB   0.0% Spotlight 
+   309 MB   0.0% PosterBoard 
+   284 MB   0.1% sharingd 
+   262 MB   0.0% calaccessd 
+   259 MB   0.0% Family 
+   247 MB   0.0% maild 
+   240 MB   0.0% WidgetRenderer_Default 
+   238 MB   0.0% nanotimekitcompaniond 
+   237 MB   0.0% ScreenTimeAgent 
+   230 MB   0.0% PridePosterExtension 
+   226 MB   0.0% chronod 
+   224 MB   0.0% icloudmailagent 
+04:45:00
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 63.13 132.24 86.52 }
+System-wide memory free percentage: 53%
+   190 MB  94.5% Hands-Runner 
+    26 MB  17.7% diagnosticd 
+    68 MB  11.9% apsd 
+     6 MB  11.0% diagnosticd 
+    28 MB  10.3% provjobd2103578654 
+    10 MB   4.9% diskarbitrationd 
+    17 MB   4.1% launchd 
+   485 MB   3.3% SpringBoard 
+ by memory
+   485 MB   7.6% SpringBoard 
+   343 MB   0.0% Family 
+   340 MB   0.0% MobileCal 
+   323 MB   0.0% Spotlight 
+   308 MB   0.0% PosterBoard 
+   282 MB   0.0% InputUI 
+   280 MB   0.1% sharingd 
+   258 MB   0.0% calaccessd 
+   244 MB   0.0% maild 
+   238 MB   0.0% WidgetRenderer_Default 
+   237 MB   0.0% nanotimekitcompaniond 
+   236 MB   0.0% ScreenTimeAgent 
+   233 MB   0.0% AccessibilityUIServer 
+   230 MB   0.0% PridePosterExtension 
+04:45:16
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 63.08 127.73 85.96 }
+System-wide memory free percentage: 53%
+    20 MB  87.9% MobileSafari 
+    89 MB  32.5% splashboardd 
+    39 MB  31.6% mobileassetd 
+    27 MB  15.2% diagnosticd 
+     6 MB   9.1% diagnosticd 
+    67 MB   8.5% apsd 
+   139 MB   6.2% iconservicesagent 
+    28 MB   4.6% provjobd2103578654 
+ by memory
+   499 MB   1.1% SpringBoard 
+   392 MB   0.7% Hands-Runner 
+   362 MB   0.0% MobileCal 
+   349 MB   0.0% Spotlight 
+   340 MB   0.0% Family 
+   326 MB   0.0% PosterBoard 
+   281 MB   0.0% WidgetRenderer_Default 
+   280 MB   0.0% sharingd 
+   279 MB   0.0% InputUI 
+   274 MB   0.0% MercuryPosterExtension 
+   267 MB   0.0% PridePosterExtension 
+   264 MB   0.0% PhotosPosterProvider 
+   260 MB   0.0% ImagePlaygroundPosterExtension 
+   257 MB   0.0% AmbientPhotoFramePosterProvider 
+04:45:34
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 82.12 128.65 87.01 }
+System-wide memory free percentage: 51%
+   113 MB  92.3% com.apple.WebKit.WebContent 
+    29 MB  27.6% diagnosticd 
+    18 MB  20.7% nanosystemsettingsd 
+     9 MB  20.1% (managedappdistri) 
+     9 MB  19.2% AuthenticationServicesAgent 
+     6 MB  15.9% diagnosticd 
+    26 MB  13.1% dasd 
+    67 MB  10.4% apsd 
+ by memory
+   478 MB   1.9% SpringBoard 
+   447 MB  22.2% MobileSafari 
+   389 MB   0.7% Hands-Runner 
+   380 MB  22.1% com.apple.WebKit.WebContent 
+   353 MB   0.0% MobileCal 
+   339 MB   0.0% Spotlight 
+   330 MB   0.0% Family 
+   310 MB   0.0% PosterBoard 
+   276 MB   0.0% InputUI 
+   275 MB   0.0% iMessageAppsViewService 
+   273 MB   0.2% sharingd 
+   268 MB   0.0% MercuryPosterExtension 
+   261 MB   0.0% WidgetRenderer_Default 
+   260 MB   0.0% PridePosterExtension 
+04:46:03
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 111.46 131.57 89.53 }
+System-wide memory free percentage: 45%
+   177 MB 140.0% MTLCompilerService 
+    22 MB  22.4% diagnosticd 
+   802 MB  13.1% com.apple.WebKit.WebContent 
+     6 MB  12.4% diagnosticd 
+    66 MB  11.6% apsd 
+   123 MB  10.6% backboardd 
+    26 MB   9.1% SimRenderServer 
+   259 MB   8.0% com.apple.WebKit.GPU 
+ by memory
+   800 MB  14.6% com.apple.WebKit.WebContent 
+   447 MB   0.3% SpringBoard 
+   442 MB   7.5% MobileSafari 
+   354 MB   0.7% Hands-Runner 
+   327 MB   0.0% MobileCal 
+   324 MB   0.0% Spotlight 
+   312 MB   0.0% Family 
+   297 MB   0.0% PosterBoard 
+   275 MB   0.0% iMessageAppsViewService 
+   265 MB   0.0% InputUI 
+   261 MB   0.1% sharingd 
+   261 MB   0.0% WidgetRenderer_Default 
+   256 MB   0.0% MercuryPosterExtension 
+   255 MB   7.2% com.apple.WebKit.GPU 
+04:46:19
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 117.70 131.95 90.40 }
+System-wide memory free percentage: 45%
+   176 MB 111.1% MTLCompilerService 
+    22 MB  20.4% diagnosticd 
+   789 MB  15.3% com.apple.WebKit.WebContent 
+     6 MB  12.7% diagnosticd 
+   433 MB  10.7% MobileSafari 
+    67 MB  10.4% apsd 
+   120 MB  10.2% backboardd 
+    26 MB   8.6% SimRenderServer 
+ by memory
+   783 MB  14.0% com.apple.WebKit.WebContent 
+   437 MB   0.3% SpringBoard 
+   432 MB   6.8% MobileSafari 
+   359 MB   0.7% Hands-Runner 
+   327 MB   0.0% MobileCal 
+   323 MB   0.0% Spotlight 
+   310 MB   0.0% Family 
+   296 MB   0.0% PosterBoard 
+   275 MB   0.0% iMessageAppsViewService 
+   264 MB   0.0% InputUI 
+   260 MB   0.0% WidgetRenderer_Default 
+   258 MB   0.1% sharingd 
+   256 MB   0.0% MercuryPosterExtension 
+   252 MB   0.0% PridePosterExtension 
+04:46:47
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 132.82 134.37 92.72 }
+System-wide memory free percentage: 44%
+   108 MB  92.8% MTLCompilerService 
+   215 MB  61.6% amsengagementd 
+    21 MB  23.1% diagnosticd 
+     6 MB  15.7% diagnosticd 
+    28 MB  15.1% provjobd2103578654 
+    67 MB  13.9% apsd 
+   117 MB   6.9% backboardd 
+    26 MB   3.6% SimRenderServer 
+ by memory
+   706 MB   0.2% com.apple.WebKit.WebContent 
+   411 MB   1.8% MobileSafari 
+   396 MB   0.2% com.apple.WebKit.GPU 
+   390 MB   0.3% SpringBoard 
+   320 MB   0.0% Spotlight 
+   317 MB   0.0% MobileCal 
+   311 MB   0.7% Hands-Runner 
+   290 MB   0.1% PosterBoard 
+   288 MB   0.0% Family 
+   265 MB   0.0% iMessageAppsViewService 
+   254 MB   0.1% sharingd 
+   250 MB   0.0% MercuryPosterExtension 
+   250 MB   0.0% WidgetRenderer_Default 
+   248 MB   0.0% InputUI 
+04:47:02
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 131.91 134.05 93.33 }
+System-wide memory free percentage: 34%
+    26 MB  49.2% diagnosticd 
+   807 MB  48.4% com.apple.WebKit.WebContent 
+     6 MB  29.4% diagnosticd 
+   113 MB  27.9% backboardd 
+   201 MB  26.6% amsengagementd 
+    20 MB  15.2% SimRenderServer 
+    65 MB  14.3% apsd 
+   316 MB  10.7% MobileSafari 
+ by memory
+   845 MB  16.8% com.apple.WebKit.WebContent 
+   343 MB   0.4% com.apple.WebKit.GPU 
+   331 MB   0.3% SpringBoard 
+   315 MB   8.9% MobileSafari 
+   284 MB   0.0% Spotlight 
+   282 MB   0.0% MobileCal 
+   275 MB   0.0% PosterBoard 
+   260 MB   0.0% Family 
+   247 MB   0.0% iMessageAppsViewService 
+   243 MB   0.1% sharingd 
+   240 MB   0.7% Hands-Runner 
+   235 MB   0.0% PridePosterExtension 
+   233 MB   0.0% MercuryPosterExtension 
+   233 MB   0.0% WidgetRenderer_Default 
+04:47:24
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 131.90 133.95 94.24 }
+System-wide memory free percentage: 44%
+    32 MB  43.0% diagnosticd 
+   113 MB  29.9% backboardd 
+     6 MB  26.0% diagnosticd 
+    26 MB  23.0% sips 
+    65 MB  16.3% apsd 
+    27 MB  15.0% SimRenderServer 
+    25 MB  11.6% provjobd2103578654 
+   316 MB  11.6% MobileSafari 
+ by memory
+   838 MB   9.5% com.apple.WebKit.WebContent 
+   336 MB   0.3% SpringBoard 
+   332 MB   0.7% com.apple.WebKit.GPU 
+   316 MB  10.7% MobileSafari 
+   285 MB   0.0% Spotlight 
+   283 MB   0.0% MobileCal 
+   275 MB   0.0% PosterBoard 
+   260 MB   0.0% Family 
+   246 MB   0.0% iMessageAppsViewService 
+   244 MB   1.0% Hands-Runner 
+   243 MB   0.1% sharingd 
+   236 MB   0.0% MercuryPosterExtension 
+   235 MB   0.0% PridePosterExtension 
+   234 MB   0.0% WidgetRenderer_Default 
+04:47:41
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 127.43 132.87 94.78 }
+System-wide memory free percentage: 34%
+    22 MB  29.3% diagnosticd 
+    78 MB  17.5% SimMetalHost 
+     6 MB  17.3% diagnosticd 
+    56 MB  15.7% apsd 
+   711 MB  13.3% com.apple.WebKit.WebContent 
+    52 MB  13.2% MTLCompilerService 
+    99 MB   9.6% backboardd 
+   299 MB   9.1% com.apple.WebKit.GPU 
+ by memory
+   740 MB  44.2% com.apple.WebKit.WebContent 
+   304 MB   0.6% SpringBoard 
+   295 MB  19.4% com.apple.WebKit.GPU 
+   287 MB   6.4% MobileSafari 
+   261 MB   0.0% Spotlight 
+   255 MB   0.0% MobileCal 
+   248 MB   0.0% PosterBoard 
+   232 MB   0.0% Family 
+   227 MB   0.0% iMessageAppsViewService 
+   214 MB   0.0% MercuryPosterExtension 
+   212 MB   0.0% WidgetRenderer_Default 
+   211 MB   0.9% Hands-Runner 
+   210 MB   0.0% PridePosterExtension 
+   209 MB   0.0% ImagePlaygroundPosterExtension 
+04:48:02
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 131.39 133.49 95.89 }
+System-wide memory free percentage: 38%
+    25 MB  24.2% diagnosticd 
+   485 MB  19.0% com.apple.WebKit.WebContent 
+    74 MB  15.6% SimMetalHost 
+   287 MB  14.9% com.apple.WebKit.GPU 
+     6 MB  14.4% diagnosticd 
+    14 MB  14.4% WirelessRadioManagerd 
+    98 MB  11.5% backboardd 
+    27 MB  11.2% SimRenderServer 
+ by memory
+   485 MB  19.4% com.apple.WebKit.WebContent 
+   298 MB   8.7% MobileSafari 
+   287 MB  15.1% com.apple.WebKit.GPU 
+   277 MB  20.7% SpringBoard 
+   202 MB   0.0% MobileCal 
+   202 MB   0.0% Spotlight 
+   195 MB   0.8% Hands-Runner 
+   189 MB   0.0% PosterBoard 
+   184 MB   0.0% MercuryPosterExtension 
+   183 MB   0.0% WidgetRenderer_Default 
+   179 MB   0.0% iMessageAppsViewService 
+   176 MB   0.0% ImagePlaygroundPosterExtension 
+   175 MB   0.0% PridePosterExtension 
+   175 MB   0.6% Family 
+04:48:19
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 122.41 131.44 95.82 }
+System-wide memory free percentage: 38%
+    15 MB  37.3% simctl 
+    30 MB  28.0% diagnosticd 
+     6 MB  19.5% diagnosticd 
+   495 MB  18.3% com.apple.WebKit.WebContent 
+    53 MB  15.2% apsd 
+    78 MB  14.6% SimMetalHost 
+   290 MB  13.3% com.apple.WebKit.GPU 
+    99 MB   9.4% backboardd 
+ by memory
+   495 MB  23.0% com.apple.WebKit.WebContent 
+   311 MB   7.0% MobileSafari 
+   290 MB  16.8% com.apple.WebKit.GPU 
+   278 MB   0.3% SpringBoard 
+   209 MB   0.1% MobileCal 
+   204 MB   0.1% Spotlight 
+   201 MB   0.9% Hands-Runner 
+   193 MB   0.4% PosterBoard 
+   188 MB   0.1% WidgetRenderer_Default 
+   187 MB   0.2% MercuryPosterExtension 
+   182 MB   0.4% AmbientPhotoFramePosterProvider 
+   181 MB   0.8% iMessageAppsViewService 
+   181 MB   0.1% PridePosterExtension 
+   179 MB   0.1% EmojiPosterExtension 
+04:48:34
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 114.50 129.24 95.65 }
+System-wide memory free percentage: 41%
+   993 MB 121.8% com.apple.WebKit.WebContent 
+   456 MB  21.7% com.apple.WebKit.GPU 
+    19 MB  17.3% diagnosticd 
+     6 MB  16.5% managedappdistributiond 
+   183 MB  12.7% SimMetalHost 
+    25 MB   9.8% provjobd2103578654 
+     6 MB   9.8% diagnosticd 
+    52 MB   8.7% apsd 
+ by memory
+   986 MB  46.9% com.apple.WebKit.WebContent 
+   456 MB   8.2% com.apple.WebKit.GPU 
+   342 MB   1.5% MobileSafari 
+   279 MB   0.7% SpringBoard 
+   209 MB   0.0% MobileCal 
+   204 MB   0.0% Spotlight 
+   195 MB   0.9% Hands-Runner 
+   191 MB   0.0% PosterBoard 
+   189 MB   0.0% WidgetRenderer_Default 
+   187 MB   0.0% MercuryPosterExtension 
+   183 MB   8.0% SimMetalHost 
+   181 MB   0.0% AmbientPhotoFramePosterProvider 
+   180 MB   0.0% PridePosterExtension 
+   180 MB   0.0% iMessageAppsViewService 
+04:48:50
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 102.62 125.87 95.04 }
+System-wide memory free percentage: 46%
+    27 MB  49.7% diagnosticd 
+    97 MB  42.7% backboardd 
+     6 MB  28.2% diagnosticd 
+   940 MB  27.4% com.apple.WebKit.WebContent 
+    27 MB  19.6% SimRenderServer 
+    52 MB  16.4% apsd 
+    23 MB  16.0% SimMetalHost 
+   343 MB  12.7% MobileSafari 
+ by memory
+   939 MB  20.5% com.apple.WebKit.WebContent 
+   368 MB   0.6% com.apple.WebKit.GPU 
+   343 MB  11.9% MobileSafari 
+   279 MB   0.3% SpringBoard 
+   214 MB   0.6% Spotlight 
+   209 MB   0.8% MobileCal 
+   197 MB   0.9% Hands-Runner 
+   195 MB   0.0% SimMetalHost 
+   194 MB   1.6% PosterBoard 
+   192 MB   0.1% WidgetRenderer_Default 
+   189 MB   1.1% MercuryPosterExtension 
+   187 MB   0.9% PridePosterExtension 
+   185 MB   0.4% PhotosPosterProvider 
+   184 MB   1.0% AmbientPhotoFramePosterProvider 
+04:49:06
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 98.60 123.34 94.84 }
+System-wide memory free percentage: 47%
+   122 MB 110.5% MTLCompilerService 
+    24 MB  28.6% diagnosticd 
+     6 MB  16.5% diagnosticd 
+  1218 MB  15.1% com.apple.WebKit.WebContent 
+    52 MB  13.5% apsd 
+    97 MB   9.6% backboardd 
+    27 MB   8.8% SimRenderServer 
+   344 MB   7.3% MobileSafari 
+ by memory
+  1218 MB  13.6% com.apple.WebKit.WebContent 
+   344 MB   7.2% MobileSafari 
+   306 MB   6.9% com.apple.WebKit.GPU 
+   272 MB   0.3% SpringBoard 
+   213 MB   0.0% Spotlight 
+   207 MB   0.0% MobileCal 
+   200 MB   0.0% PridePosterExtension 
+   197 MB   0.7% Hands-Runner 
+   193 MB   0.0% MercuryPosterExtension 
+   193 MB   0.0% PosterBoard 
+   192 MB   0.0% WidgetRenderer_Default 
+   186 MB   0.0% PhotosPosterProvider 
+   184 MB   0.0% ImagePlaygroundPosterExtension 
+   183 MB   0.1% AmbientPhotoFramePosterProvider 
+04:49:24
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 101.46 122.77 95.13 }
+System-wide memory free percentage: 39%
+  1018 MB  76.3% com.apple.WebKit.WebContent 
+    22 MB  27.1% diagnosticd 
+    95 MB  24.6% backboardd 
+   380 MB  22.8% com.apple.WebKit.GPU 
+   184 MB  14.6% SimMetalHost 
+     6 MB  13.8% diagnosticd 
+   127 MB  10.7% com.apple.WebKit.Networking 
+   333 MB   9.1% MobileSafari 
+ by memory
+   969 MB  44.8% com.apple.WebKit.WebContent 
+   374 MB  20.7% com.apple.WebKit.GPU 
+   325 MB   5.7% MobileSafari 
+   256 MB   0.3% SpringBoard 
+   210 MB   0.0% Spotlight 
+   205 MB   0.0% MobileCal 
+   198 MB   0.0% PridePosterExtension 
+   191 MB   0.0% PosterBoard 
+   191 MB   1.0% Hands-Runner 
+   190 MB   0.0% MercuryPosterExtension 
+   189 MB   0.0% WidgetRenderer_Default 
+   184 MB   0.0% PhotosPosterProvider 
+   182 MB   0.0% AmbientPhotoFramePosterProvider 
+   181 MB   0.0% ImagePlaygroundPosterExtension 
+04:49:59
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 110.88 122.94 96.32 }
+System-wide memory free percentage: 38%
+   916 MB  60.2% com.apple.WebKit.WebContent 
+     9 MB  35.7% (managedappdistri) 
+    28 MB  34.4% diagnosticd 
+   173 MB  24.1% SimMetalHost 
+     6 MB  19.3% diagnosticd 
+   354 MB  18.8% com.apple.WebKit.GPU 
+    94 MB  17.0% backboardd 
+    53 MB  14.0% apsd 
+ by memory
+   917 MB  40.3% com.apple.WebKit.WebContent 
+   354 MB  27.1% com.apple.WebKit.GPU 
+   320 MB   6.0% MobileSafari 
+   262 MB   0.4% SpringBoard 
+   206 MB   0.0% Spotlight 
+   203 MB   0.0% MobileCal 
+   197 MB   0.0% PridePosterExtension 
+   194 MB   0.8% Hands-Runner 
+   191 MB   0.0% PosterBoard 
+   190 MB   0.0% MercuryPosterExtension 
+   190 MB   0.0% WidgetRenderer_Default 
+   183 MB   0.0% PhotosPosterProvider 
+   182 MB   0.0% AmbientPhotoFramePosterProvider 
+   179 MB   0.0% ImagePlaygroundPosterExtension 
+04:50:17
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 95.63 118.71 95.42 }
+System-wide memory free percentage: 39%
+   924 MB  52.3% com.apple.WebKit.WebContent 
+    28 MB  34.0% diagnosticd 
+   173 MB  22.7% SimMetalHost 
+     6 MB  19.8% diagnosticd 
+   354 MB  18.1% com.apple.WebKit.GPU 
+    53 MB  17.4% apsd 
+    94 MB  12.6% backboardd 
+    24 MB  10.9% provjobd2103578654 
+ by memory
+   924 MB  44.4% com.apple.WebKit.WebContent 
+   355 MB  22.4% com.apple.WebKit.GPU 
+   320 MB   5.7% MobileSafari 
+   262 MB   0.3% SpringBoard 
+   213 MB   0.0% MobileCal 
+   212 MB   0.0% Spotlight 
+   209 MB   0.0% PridePosterExtension 
+   199 MB   1.0% Hands-Runner 
+   196 MB   0.0% WidgetRenderer_Default 
+   192 MB   0.0% PosterBoard 
+   192 MB   0.4% MercuryPosterExtension 
+   188 MB   0.0% AmbientPhotoFramePosterProvider 
+   184 MB   0.0% PhotosPosterProvider 
+   184 MB   0.0% EmojiPosterExtension 
+04:50:33
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 92.03 116.80 95.15 }
+System-wide memory free percentage: 38%
+   935 MB  37.8% com.apple.WebKit.WebContent 
+   173 MB  33.5% SimMetalHost 
+    28 MB  28.5% diagnosticd 
+   356 MB  28.0% com.apple.WebKit.GPU 
+    13 MB  16.9% simctl 
+     6 MB  16.7% diagnosticd 
+    53 MB  15.9% apsd 
+    94 MB  10.7% backboardd 
+ by memory
+   936 MB  60.6% com.apple.WebKit.WebContent 
+   355 MB  23.1% com.apple.WebKit.GPU 
+   321 MB   5.7% MobileSafari 
+   262 MB   0.3% SpringBoard 
+   212 MB   0.0% MobileCal 
+   210 MB   0.0% Spotlight 
+   203 MB   0.8% Hands-Runner 
+   198 MB   0.3% PridePosterExtension 
+   195 MB   0.0% WidgetRenderer_Default 
+   191 MB   0.0% PosterBoard 
+   190 MB   0.0% MercuryPosterExtension 
+   184 MB   0.0% AmbientPhotoFramePosterProvider 
+   183 MB   0.0% iMessageAppsViewService 
+   183 MB   0.0% EmojiPosterExtension 
+04:50:49
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 83.53 113.66 94.40 }
+System-wide memory free percentage: 38%
+   959 MB  59.0% com.apple.WebKit.WebContent 
+    28 MB  28.4% diagnosticd 
+   173 MB  24.5% SimMetalHost 
+   355 MB  22.6% com.apple.WebKit.GPU 
+     6 MB  15.7% diagnosticd 
+    53 MB  11.9% apsd 
+    94 MB   9.0% backboardd 
+   156 MB   7.8% com.apple.WebKit.Networking 
+ by memory
+   954 MB  47.5% com.apple.WebKit.WebContent 
+   355 MB  20.8% com.apple.WebKit.GPU 
+   322 MB   5.2% MobileSafari 
+   262 MB   0.3% SpringBoard 
+   224 MB   0.0% MobileCal 
+   210 MB   0.0% Spotlight 
+   207 MB   0.9% Hands-Runner 
+   199 MB   0.0% PridePosterExtension 
+   198 MB   0.0% iMessageAppsViewService 
+   194 MB   0.0% MercuryPosterExtension 
+   193 MB   0.0% WidgetRenderer_Default 
+   191 MB   0.0% PosterBoard 
+   188 MB   0.0% PhotosPosterProvider 
+   186 MB   0.0% AmbientPhotoFramePosterProvider 
+04:51:08
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 93.26 113.86 94.92 }
+System-wide memory free percentage: 38%
+   883 MB  48.7% com.apple.WebKit.WebContent 
+    21 MB  32.2% diagnosticd 
+   172 MB  27.0% SimMetalHost 
+   352 MB  22.4% com.apple.WebKit.GPU 
+     6 MB  17.5% diagnosticd 
+    25 MB  15.4% SimRenderServer 
+    53 MB  14.4% apsd 
+    93 MB  13.3% backboardd 
+ by memory
+   883 MB  34.0% com.apple.WebKit.WebContent 
+   352 MB  24.0% com.apple.WebKit.GPU 
+   316 MB   6.0% MobileSafari 
+   257 MB   0.3% SpringBoard 
+   221 MB   0.0% MobileCal 
+   209 MB   0.0% Spotlight 
+   208 MB   1.0% Hands-Runner 
+   198 MB   0.0% PridePosterExtension 
+   198 MB   0.0% iMessageAppsViewService 
+   193 MB   0.0% MercuryPosterExtension 
+   191 MB   0.0% WidgetRenderer_Default 
+   188 MB   0.0% PosterBoard 
+   188 MB   0.0% PhotosPosterProvider 
+   184 MB   0.0% ImagePlaygroundPosterExtension 
+04:51:28
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 107.96 115.87 96.08 }
+System-wide memory free percentage: 30%
+   613 MB  50.8% com.apple.WebKit.WebContent 
+    18 MB  25.6% diagnosticd 
+   153 MB  22.2% SimMetalHost 
+   299 MB  17.8% com.apple.WebKit.GPU 
+    88 MB  16.3% backboardd 
+     6 MB  15.6% diagnosticd 
+    13 MB  14.1% (diskutil) 
+    25 MB  12.2% SimRenderServer 
+ by memory
+   608 MB  33.7% com.apple.WebKit.WebContent 
+   299 MB  19.9% com.apple.WebKit.GPU 
+   288 MB   7.1% MobileSafari 
+   233 MB   0.3% SpringBoard 
+   209 MB   0.0% MobileCal 
+   200 MB   0.0% Spotlight 
+   191 MB   0.0% PridePosterExtension 
+   189 MB   0.0% iMessageAppsViewService 
+   185 MB   0.0% MercuryPosterExtension 
+   184 MB   0.0% WidgetRenderer_Default 
+   182 MB   0.9% Hands-Runner 
+   181 MB   0.0% PosterBoard 
+   180 MB   0.0% PhotosPosterProvider 
+   178 MB   0.0% ImagePlaygroundPosterExtension 
+04:51:45
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 109.46 115.83 96.41 }
+System-wide memory free percentage: 48%
+   979 MB 124.1% com.apple.WebKit.WebContent 
+     9 MB  37.8% (managedappdistri) 
+    24 MB  23.7% diagnosticd 
+     6 MB  16.7% diagnosticd 
+    53 MB  13.1% apsd 
+   132 MB   6.8% com.apple.WebKit.Networking 
+   206 MB   6.7% com.apple.WebKit.GPU 
+   304 MB   5.1% MobileSafari 
+ by memory
+  1109 MB 131.9% com.apple.WebKit.WebContent 
+   397 MB   8.1% com.apple.WebKit.GPU 
+   306 MB   4.8% MobileSafari 
+   239 MB   0.4% SpringBoard 
+   210 MB   0.0% MobileCal 
+   201 MB   0.7% Spotlight 
+   191 MB   0.0% PridePosterExtension 
+   191 MB   0.0% iMessageAppsViewService 
+   190 MB   1.0% Hands-Runner 
+   188 MB   0.0% WidgetRenderer_Default 
+   187 MB   0.0% MercuryPosterExtension 
+   185 MB   0.0% amsengagementd 
+   184 MB   0.0% PosterBoard 
+   183 MB   1.4% SimMetalHost 
+04:52:05
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 106.42 114.77 96.48 }
+System-wide memory free percentage: 41%
+  1181 MB  66.9% com.apple.WebKit.WebContent 
+   233 MB  20.7% SimMetalHost 
+   374 MB  19.8% com.apple.WebKit.GPU 
+     6 MB  12.6% diagnosticd 
+    32 MB  11.3% diagnosticd 
+     7 MB  10.5% (xpcproxy_sim) 
+   304 MB   9.9% MobileSafari 
+    53 MB   9.8% apsd 
+ by memory
+  1143 MB  39.2% com.apple.WebKit.WebContent 
+   370 MB  18.9% com.apple.WebKit.GPU 
+   304 MB   6.1% MobileSafari 
+   239 MB   0.3% SpringBoard 
+   233 MB  21.1% SimMetalHost 
+   207 MB   0.0% MobileCal 
+   201 MB   0.0% Spotlight 
+   190 MB   1.2% Hands-Runner 
+   185 MB   0.0% WidgetRenderer_Default 
+   182 MB   0.0% PridePosterExtension 
+   182 MB   0.0% MercuryPosterExtension 
+   182 MB   0.0% iMessageAppsViewService 
+   181 MB   0.0% PosterBoard 
+   181 MB   0.1% amsengagementd 
+04:52:23
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 99.95 112.84 96.22 }
+System-wide memory free percentage: 40%
+  1114 MB  86.3% com.apple.WebKit.WebContent 
+   235 MB  29.9% SimMetalHost 
+   363 MB  27.2% com.apple.WebKit.GPU 
+    29 MB  26.9% diagnosticd 
+     6 MB  15.6% diagnosticd 
+    51 MB  12.9% apsd 
+    90 MB   9.6% backboardd 
+    26 MB   7.8% SimRenderServer 
+ by memory
+  1114 MB  50.6% com.apple.WebKit.WebContent 
+   363 MB  25.3% com.apple.WebKit.GPU 
+   303 MB   6.5% MobileSafari 
+   239 MB   0.3% SpringBoard 
+   235 MB  29.8% SimMetalHost 
+   208 MB   0.4% MobileCal 
+   201 MB   0.5% Spotlight 
+   192 MB   0.9% Hands-Runner 
+   190 MB   0.4% WidgetRenderer_Default 
+   184 MB   1.0% MercuryPosterExtension 
+   184 MB   0.1% PridePosterExtension 
+   181 MB   0.7% AmbientPhotoFramePosterProvider 
+   181 MB   0.0% amsengagementd 
+   180 MB   0.1% iMessageAppsViewService 
+04:52:39
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 98.51 111.87 96.16 }
+System-wide memory free percentage: 40%
+  1086 MB  29.1% com.apple.WebKit.WebContent 
+   227 MB  29.0% SimMetalHost 
+    23 MB  28.8% diagnosticd 
+   361 MB  21.7% com.apple.WebKit.GPU 
+     6 MB  16.7% diagnosticd 
+    90 MB  14.0% backboardd 
+    51 MB  13.9% apsd 
+    13 MB  11.8% (diskutil) 
+ by memory
+  1066 MB  45.7% com.apple.WebKit.WebContent 
+   362 MB  24.3% com.apple.WebKit.GPU 
+   300 MB   5.3% MobileSafari 
+   239 MB   0.3% SpringBoard 
+   227 MB  27.4% SimMetalHost 
+   211 MB   0.0% MobileCal 
+   202 MB   0.0% Spotlight 
+   194 MB   1.0% Hands-Runner 
+   190 MB   0.0% WidgetRenderer_Default 
+   184 MB   0.0% MercuryPosterExtension 
+   183 MB   0.0% PridePosterExtension 
+   181 MB   0.0% AmbientPhotoFramePosterProvider 
+   181 MB   0.0% amsengagementd 
+   180 MB   0.0% iMessageAppsViewService 
+04:52:57
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 107.15 112.99 96.93 }
+System-wide memory free percentage: 39%
+   927 MB  67.7% com.apple.WebKit.WebContent 
+   226 MB  28.5% SimMetalHost 
+   357 MB  24.7% com.apple.WebKit.GPU 
+    20 MB  18.8% diagnosticd 
+    13 MB  13.6% (diskutil) 
+    90 MB  12.4% backboardd 
+     6 MB  11.7% diagnosticd 
+    53 MB   9.5% apsd 
+ by memory
+   907 MB  39.8% com.apple.WebKit.WebContent 
+   359 MB  27.6% com.apple.WebKit.GPU 
+   300 MB   6.2% MobileSafari 
+   239 MB   0.3% SpringBoard 
+   226 MB  28.0% SimMetalHost 
+   210 MB   0.0% MobileCal 
+   202 MB   0.0% Spotlight 
+   193 MB   1.0% Hands-Runner 
+   190 MB   0.0% WidgetRenderer_Default 
+   184 MB   0.0% MercuryPosterExtension 
+   183 MB   0.0% PridePosterExtension 
+   181 MB   0.0% AmbientPhotoFramePosterProvider 
+   179 MB   0.0% iMessageAppsViewService 
+   179 MB   0.0% EmojiPosterExtension 
+04:53:19
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 104.48 112.11 96.99 }
+System-wide memory free percentage: 39%
+   974 MB  45.0% com.apple.WebKit.WebContent 
+   227 MB  31.5% SimMetalHost 
+    22 MB  28.1% diagnosticd 
+   358 MB  27.4% com.apple.WebKit.GPU 
+     6 MB  17.7% diagnosticd 
+    53 MB  13.2% apsd 
+    90 MB  12.9% backboardd 
+    28 MB  10.9% provjobd2103578654 
+ by memory
+   974 MB  36.9% com.apple.WebKit.WebContent 
+   358 MB  22.1% com.apple.WebKit.GPU 
+   300 MB   6.2% MobileSafari 
+   239 MB   0.3% SpringBoard 
+   227 MB  26.5% SimMetalHost 
+   215 MB   0.3% MobileCal 
+   204 MB   0.1% Spotlight 
+   198 MB   0.7% Hands-Runner 
+   192 MB   0.1% WidgetRenderer_Default 
+   187 MB   0.0% PridePosterExtension 
+   186 MB   0.2% MercuryPosterExtension 
+   184 MB   0.2% iMessageAppsViewService 
+   183 MB   0.0% AmbientPhotoFramePosterProvider 
+   180 MB   0.1% EmojiPosterExtension 
+04:53:35
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 95.53 109.75 96.42 }
+System-wide memory free percentage: 39%
+    21 MB  36.0% simctl 
+   992 MB  33.9% com.apple.WebKit.WebContent 
+    22 MB  29.4% diagnosticd 
+   227 MB  20.8% SimMetalHost 
+    53 MB  17.1% apsd 
+   359 MB  16.4% com.apple.WebKit.GPU 
+     6 MB  16.4% diagnosticd 
+    28 MB  13.6% provjobd2103578654 
+ by memory
+   992 MB  27.5% com.apple.WebKit.WebContent 
+   359 MB  18.9% com.apple.WebKit.GPU 
+   300 MB   3.7% MobileSafari 
+   239 MB   1.6% SpringBoard 
+   227 MB  23.1% SimMetalHost 
+   216 MB   0.1% MobileCal 
+   206 MB   0.1% Spotlight 
+   202 MB   1.0% Hands-Runner 
+   192 MB   0.9% WidgetRenderer_Default 
+   188 MB   0.0% PridePosterExtension 
+   187 MB   0.5% MercuryPosterExtension 
+   185 MB   0.0% iMessageAppsViewService 
+   183 MB   0.4% AmbientPhotoFramePosterProvider 
+   181 MB   0.3% EmojiPosterExtension 
+04:53:50
+total = 0.00M  used = 0.00M  free = 0.00M  (encrypted)
+{ 89.10 107.61 95.88 }
+System-wide memory free percentage: 39%
+   994 MB  50.0% com.apple.WebKit.WebContent 
+    21 MB  35.5% diagnosticd 
+    90 MB  28.3% backboardd 
+   359 MB  27.4% com.apple.WebKit.GPU 
+   227 MB  21.4% SimMetalHost 
+     6 MB  18.9% diagnosticd 
+    26 MB  13.9% SimRenderServer 
+   300 MB  11.1% MobileSafari 
+ by memory
+   932 MB  26.3% com.apple.WebKit.WebContent 
+   356 MB  20.6% com.apple.WebKit.GPU 
+   292 MB   7.8% MobileSafari 
+   235 MB   0.3% SpringBoard 
+   227 MB  22.0% SimMetalHost 
+   220 MB   0.0% MobileCal 
+   210 MB   0.0% Spotlight 
+   194 MB   0.9% Hands-Runner 
+   193 MB   0.0% WidgetRenderer_Default 
+   192 MB   0.0% MercuryPosterExtension 
+   188 MB   0.0% PridePosterExtension 
+   182 MB   0.0% iMessageAppsViewService 
+   181 MB   0.0% AmbientPhotoFramePosterProvider 
+   180 MB   0.0% ImagePlaygroundPosterExtension 

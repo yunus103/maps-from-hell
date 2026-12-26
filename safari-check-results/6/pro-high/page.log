@@ -1,0 +1,43 @@
+{"at":4,"hands":true}
+{"at":337,"order":"turn portrait","answer":"ok","ms":332}
+{"at":27734,"page":"j9a89v","t":18,"hello":"/__blank","url":"http://localhost:8123/__blank","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":28232,"page":"j9a89v","t":109,"event":"pageshow","inner":"980x1741"}
+{"at":30103,"page":"fk92zp","t":0,"hello":"loading-turn","url":"http://localhost:8123/?dev&tier=high&case=loading-turn","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":30468,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":34829,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":34898,"page":"fk92zp","t":3624,"console":"info","text":"[gpu] Apple GPU"}
+{"at":36704,"order":"turn left","answer":"ok","ms":1619}
+{"at":37860,"page":"fk92zp","t":4601,"event":"pageshow","inner":"402x714"}
+{"at":38472,"page":"fk92zp","t":5522,"event":"orientationchange","inner":"402x714"}
+{"at":38473,"page":"fk92zp","t":5890,"event":"resize","inner":"874x338"}
+{"at":163738,"page":"fk92zp","t":133660,"event":"orientationchange","inner":"874x338"}
+{"at":165348,"page":"fk92zp","t":134816,"event":"resize","inner":"402x714"}
+{"at":165382,"order":"turn portrait","answer":"ok","ms":4899}
+{"at":173864,"page":"fk92zp","t":143813,"event":"orientationchange","inner":"402x714"}
+{"at":174356,"page":"fk92zp","t":144210,"event":"resize","inner":"874x338"}
+{"at":174367,"order":"turn left","answer":"ok","ms":820}
+{"at":185764,"page":"fk92zp","t":155474,"event":"orientationchange","inner":"874x338"}
+{"at":185815,"order":"turn right","answer":"ok","ms":527}
+{"at":191929,"page":"fk92zp","t":161770,"event":"orientationchange","inner":"874x338"}
+{"at":192033,"order":"turn left","answer":"ok","ms":405}
+{"at":193453,"page":"lwgs0q","t":0,"hello":"loading-two-turns","url":"http://localhost:8123/?dev&tier=high&case=loading-two-turns","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":193457,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":194321,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":194335,"page":"lwgs0q","t":488,"console":"info","text":"[gpu] Apple GPU"}
+{"at":195077,"page":"lwgs0q","t":679,"event":"pageshow","inner":"874x338"}
+{"at":195429,"order":"turn portrait","answer":"ok","ms":342}
+{"at":196367,"order":"turn left","answer":"ok","ms":929}
+{"at":196513,"page":"lwgs0q","t":1827,"event":"orientationchange","inner":"874x338"}
+{"at":196520,"page":"lwgs0q","t":1894,"event":"resize","inner":"402x714"}
+{"at":196530,"page":"lwgs0q","t":2437,"event":"orientationchange","inner":"402x714"}
+{"at":196596,"page":"lwgs0q","t":2536,"event":"resize","inner":"874x338"}
+{"at":225290,"order":"turn left","answer":"ok","ms":77}
+{"at":225933,"page":"uxfexr","t":0,"hello":"along-staged","url":"http://localhost:8123/?dev&perf&case=along-staged&tier=medium&pr=1.25&staged=1","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":226949,"page":"uxfexr","t":623,"console":"info","text":"[gpu] Apple GPU"}
+{"at":227706,"page":"uxfexr","t":783,"event":"pageshow","inner":"874x338"}
+{"at":248364,"page":"uxfexr","t":22462,"console":"log","text":"[perf] warmUpShaders 17652 ms, programs 114, quality level 0/2"}
+{"at":388839,"order":"turn left","answer":"ok","ms":249}
+{"at":389897,"page":"e6s8ou","t":4,"hello":"along-plain","url":"http://localhost:8123/?dev&perf&case=along-plain&tier=medium&pr=1.25&staged=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":390790,"page":"e6s8ou","t":753,"console":"info","text":"[gpu] Apple GPU"}
+{"at":391297,"page":"e6s8ou","t":959,"event":"pageshow","inner":"874x338"}
+{"at":401559,"page":"e6s8ou","t":11686,"console":"log","text":"[perf] warmUpShaders 5327 ms, programs 114, quality level 0/2"}

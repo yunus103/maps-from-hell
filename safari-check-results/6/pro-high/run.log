@@ -1,0 +1,49 @@
+  28 s  -- loading-turn
+ 115 s  booted
+ 136 s  pass loading-turn-gate  
+ 144 s  pass loading-turn-title  
+ 160 s  pass loading-turn-drive  
+ 160 s  -- drive-turn
+ 174 s  pass drive-upright  
+ 180 s  pass drive-turned-back  
+ 185 s  pass drive-resumed  
+ 192 s  pass drive-other-side  
+ 192 s  -- loading-two-turns
+ 212 s  booted
+ 220 s  pass loading-two-turns-gate  
+ 225 s  pass loading-two-turns-title  
+ 225 s  -- along-staged
+ 253 s  booted
+ 282 s  along-staged 0 near -464 111 free MSAA 0
+ 287 s  along-staged 1 near -3 -11 free MSAA 0
+ 294 s  along-staged 2 near 97 -4 free MSAA 0
+ 300 s  along-staged 3 near 4 -17 free MSAA 0
+ 306 s  along-staged 4 near 25 -18 free MSAA 0
+ 313 s  along-staged 5 near 150 -61 free MSAA 0
+ 320 s  along-staged 6 near 150 -131 free MSAA 0
+ 326 s  along-staged 7 near 125 -259 free MSAA 0
+ 332 s  along-staged 8 near 147 -174 free MSAA 0
+ 338 s  along-staged 9 near 135 -48 free MSAA 0
+ 352 s  along-staged 10 near -7 -14 free MSAA 0
+ 365 s  along-staged 11 near -239 -51 free MSAA 0
+ 382 s  along-staged 12 near -124 -57 free MSAA 0
+ 389 s  along-staged 13 near -124 -57 free MSAA 0
+ 389 s  pass along-staged  
+ 389 s  -- along-plain
+ 408 s  booted
+ 425 s  along-plain 0 near -464 105 free MSAA 0
+ 432 s  along-plain 1 near -246 112 free MSAA 0
+ 440 s  along-plain 2 near -110 27 free MSAA 0
+ 453 s  along-plain 3 near 66 -27 free MSAA 0
+ 468 s  along-plain 4 near -17 -17 free MSAA 0
+ 478 s  along-plain 5 near 150 -135 free MSAA 0
+ 484 s  along-plain 6 near 151 -224 free MSAA 0
+ 489 s  along-plain 7 near 145 -99 free MSAA 0
+ 495 s  along-plain 8 near 74 -33 free MSAA 0
+ 501 s  along-plain 9 near -63 5 free MSAA 0
+ 506 s  along-plain 10 near -186 46 free MSAA 0
+ 512 s  along-plain 11 near -236 -51 free MSAA 0
+ 518 s  along-plain 12 near -260 -107 free MSAA 0
+ 526 s  along-plain 13 near -135 -56 free MSAA 0
+ 526 s  pass along-plain  
+ 526 s  11 pass, 0 fail

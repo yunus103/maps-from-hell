@@ -1,0 +1,16 @@
+{"at":12419,"page":"merxsk","t":26,"hello":"medium","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=medium&noclip&tier=medium&pr=1.5","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":13494,"page":"merxsk","t":1606,"console":"info","text":"[gpu] Apple GPU"}
+{"at":13552,"page":"merxsk","t":1667,"event":"pageshow","inner":"874x402"}
+{"at":32858,"page":"merxsk","t":20908,"console":"log","text":"[perf] warmUpShaders 16095 ms, programs 114, quality level 0/0"}
+{"at":84616,"page":"nc9l21","t":20,"hello":"high","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=high&noclip&tier=high&dpr=3&q=0","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":85546,"page":"nc9l21","t":1010,"console":"info","text":"[gpu] Apple GPU"}
+{"at":85598,"page":"nc9l21","t":1064,"event":"pageshow","inner":"874x402"}
+{"at":101128,"page":"nc9l21","t":16605,"console":"log","text":"[perf] warmUpShaders 12562 ms, programs 120, quality level 0/3"}
+{"at":151310,"page":"kh48f7","t":14,"hello":"desktop","url":"http://localhost:8125/?dev&perf&case=desktop&noclip&desktop&tier=medium&pr=1.5","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":152397,"page":"kh48f7","t":903,"console":"info","text":"[gpu] Apple GPU"}
+{"at":152398,"page":"kh48f7","t":999,"event":"pageshow","inner":"874x402"}
+{"at":169927,"page":"kh48f7","t":18707,"console":"log","text":"[perf] warmUpShaders 14045 ms, programs 118, quality level 0/1"}
+{"at":218067,"page":"nkwjep","t":14,"hello":"old","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=old&noclip&tier=medium&pr=1.5","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"1024x768@1"}
+{"at":218717,"page":"nkwjep","t":696,"console":"info","text":"[gpu] Apple GPU"}
+{"at":218769,"page":"nkwjep","t":756,"event":"pageshow","inner":"874x402"}
+{"at":226592,"page":"nkwjep","t":8574,"console":"log","text":"[perf] warmUpShaders 5840 ms, programs 114, quality level 0/0"}
