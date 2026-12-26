@@ -7,8 +7,8 @@ import { sleep, startLab } from './lab.mjs';
 
 const [, , builds, out, kind, playwright] = process.argv;
 const EVERY = 60; // m between two pictures
-const COUNT = process.env.FEW ? 5 : 24;
-const RUNS = process.env.FEW ? [['new', 'commit', ''], ['old', 'reference', '']] : [['new', 'commit', ''], ['new-occl0', 'commit', '&occl=0'], ['new-staged0', 'commit', '&staged=0'], ['old', 'reference', '']];
+const COUNT = 10;
+const RUNS = [['medium', 'commit', 'tier=medium&pr=1.5'], ['high', 'commit', 'tier=high&dpr=3&q=0'], ['desktop', 'commit', 'desktop&tier=medium&pr=1.5'], ['old', 'reference', 'tier=medium&pr=1.5']];
 
 const lab = startLab({ port: 8125, out });
 const desk = await openDesk(lab, kind, playwright);
@@ -46,16 +46,40 @@ const LOOK = `(async () => {
   return at;
 })()`;
 
+// One frame with the error state read after every draw, and what each program says about itself.
+const DRAWS = `(() => {
+  const r = __mfh.renderer, gl = r.getContext(), P = WebGL2RenderingContext.prototype, multi = gl.getExtension('WEBGL_multi_draw'), bad = {}, undo = [];
+  let draws = 0;
+  const names = new Map(r.info.programs.map((p) => [p.program, p.type + ' ' + (p.name || '') + ' #' + p.id]));
+  for (const [o, keys] of [[gl, ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']], [multi, ['multiDrawElementsWEBGL', 'multiDrawElementsInstancedWEBGL', 'multiDrawArraysWEBGL']]]) for (const k of keys) if (o?.[k]) {
+    const own = Object.hasOwn(o, k), real = o[k];
+    o[k] = function (...a) {
+      real.apply(o, a);
+      draws++;
+      const e = gl.getError();
+      if (e) { const n = names.get(gl.getParameter(gl.CURRENT_PROGRAM)) + ' ' + k + ' 0x' + e.toString(16); bad[n] = (bad[n] ?? 0) + 1; }
+    };
+    undo.push(() => own ? (o[k] = real) : delete o[k]);
+  }
+  gl.getError();
+  __mfh.post.render(0);
+  undo.forEach((f) => f());
+  const logs = {};
+  for (const p of r.info.programs) { const text = gl.getProgramInfoLog(p.program); if (text || !gl.getProgramParameter(p.program, gl.LINK_STATUS)) logs[names.get(p.program)] = String(text).slice(0, 300); }
+  return { draws, bad, logs, limits: { textures: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), size: gl.getParameter(gl.MAX_TEXTURE_SIZE), varyings: gl.getParameter(gl.MAX_VARYING_VECTORS), uniforms: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) }, astc: !!gl.getExtension('WEBGL_compressed_texture_astc'), msaa: __mfh.post.composer.multisampling };
+})()`;
+
 let places = null;
 for (const [name, build, query] of RUNS) {
   try {
     lab.use(path.join(builds, `dist-${build}`));
-    await desk.freeDrive(name, `tier=medium&pr=1.5&noclip${query}`);
+    await desk.freeDrive(name, `noclip&${query}`);
     const node = await lab.run(`(() => { const n = __mfh.graph.nodes[__perf.routes.tour[0]]; window.__start = { x: n.x, z: n.z }; return [n.x, n.z]; })()`);
     const at = await lab.run(LOOK.replaceAll('NAME', JSON.stringify(name)).replaceAll('AT', JSON.stringify(places)), 110000);
     places ??= at;
+    const draws = await lab.run(DRAWS, 30000).catch((e) => e.message);
     const state = await lab.run(`({ glError: __mfh.renderer.getContext().getError(), lost: __mfh.renderer.getContext().isContextLost(), stream: window.__stream && { occlusion: __stream.occlusion } })`);
-    fs.appendFileSync(path.join(out, 'look.txt'), `${name}: from ${node}, pictures at ${JSON.stringify(at)}, ${JSON.stringify(state)}, errors ${JSON.stringify(lab.problems.filter((p) => p.case === name))}\n`);
+    fs.appendFileSync(path.join(out, 'look.txt'), `${name}: from ${node}, pictures at ${JSON.stringify(at)}, ${JSON.stringify(state)}, draws ${JSON.stringify(draws)}, errors ${JSON.stringify(lab.problems.filter((p) => p.case === name))}\n`);
     console.log(name, at.length, JSON.stringify(state));
   } catch (e) {
     console.log(`${name} broke off: ${e.stack}`);

@@ -9,7 +9,7 @@ import { sleep, startLab } from './lab.mjs';
 
 const [, , builds, out, kind, playwright] = process.argv;
 const sh = promisify(execFile);
-const SECONDS = +(process.env.SECONDS_EACH ?? 60);
+const SECONDS = +(process.env.SECONDS_EACH ?? 28);
 const DEADLINE = Date.now() + 15 * 60000; // no new run after this
 // runs.txt: name, build (commit or reference) and what goes into the address, one run a line.
 const RUNS = fs.readFileSync(path.join(import.meta.dirname, 'runs.txt'), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/));
@@ -58,6 +58,14 @@ function tileFrames(t, writes) {
   return { tiles: kb.filter((x) => x > 4).length, KB: Math.round(kb.reduce((a, b) => a + b, 0)), frames: d.length, mean: Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 10) / 10, p95: Math.round(pct(d, 95)), max: Math.round(d.at(-1)), over33: over(33.4), over50: over(50) };
 }
 
+// After 20-50 s the runner's Safari asks for 30 frames a second and stays there. The part before that is the one to compare.
+function fullSpeed(t) {
+  const perSecond = Array.from({ length: Math.floor((t.at(-1) - t[0]) / 1000) }, (_, k) => t.filter((x) => Math.floor((x - t[0]) / 1000) === k).length);
+  let n = perSecond.length;
+  while (n > 0 && perSecond[n - 1] <= 34) n--;
+  return { perSecond, t: t.filter((x) => x - t[0] < n * 1000) };
+}
+
 const results = [];
 async function drive(name, build, query) {
   const before = lab.problems.length, loads = lab.loads.length;
@@ -82,8 +90,8 @@ async function drive(name, build, query) {
   const end = await memory();
   await lab.run(`(__mfh.post.render(0), __lab.picture('${name}'))`).catch((e) => console.log(`no picture: ${e.message}`));
   const { t, writes, ...rest } = run;
-  const perSecond = Array.from({ length: Math.floor((t.at(-1) - t[0]) / 1000) }, (_, k) => t.filter((x) => Math.floor((x - t[0]) / 1000) === k).length);
-  results.push({ name, build, query, frames: frames(t), tiles: tileFrames(t, writes), perSecond, memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
+  const full = fullSpeed(t);
+  results.push({ name, build, query, frames: frames(t), full: frames(full.t), tiles: tileFrames(full.t, writes.filter((w) => w[0] < full.t.at(-1))), perSecond: full.perSecond, memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
   save();
 }
 
@@ -94,7 +102,8 @@ function save() {
     `## ${r.name}: ${r.build}, ${r.query} (${r.view.join('x')}, ${r.report.canvas}, MSAA ${r.msaa ?? 0})`, '',
     `| fps | p50 | p95 | p99 | max | >25 | >33 | >50 | frames | page + GPU MB start | end | peak |`, `|---|---|---|---|---|---|---|---|---|---|---|---|`,
     `| ${['fps', 'p50', 'p95', 'p99', 'max', 'over25', 'over33', 'over50', 'frames'].map((k) => r.frames[k]).join(' | ')} | ${mb(r.memory.start)} | ${mb(r.memory.end)} | ${r.memory.end.page ? `${r.memory.end.page.peak} + ${r.memory.end.gpu?.peak ?? '?'}` : '-'} |`, '',
-    `Around ${r.tiles.tiles} frames with new tiles (${r.tiles.KB} KB): ${r.tiles.frames} frames, mean ${r.tiles.mean}, p95 ${r.tiles.p95}, max ${r.tiles.max}, >33 ${r.tiles.over33}, >50 ${r.tiles.over50}`,
+    `At full speed: ${JSON.stringify(r.full)}`,
+    `There, around ${r.tiles.tiles} frames with new tiles (${r.tiles.KB} KB): ${r.tiles.frames} frames, mean ${r.tiles.mean}, p95 ${r.tiles.p95}, max ${r.tiles.max}, >33 ${r.tiles.over33}, >50 ${r.tiles.over50}`,
     `Frames per second: ${r.perSecond.join(' ')}`,
     `The game's own probe: ${JSON.stringify(r.report.frameMs)}, cpu ${JSON.stringify(r.report.cpuMs)}`,
     `Phase ${r.phase}, hidden ${r.hidden}, focus ${r.focus}, WebGL error ${r.glError}, context lost ${r.lost}, unexpected reloads ${r.reloads}, errors ${r.problems.length}`,
@@ -110,7 +119,7 @@ for (const [name, build, query] of RUNS) {
   if (Date.now() > DEADLINE) break;
   try {
     await drive(name, build, query);
-    console.log(name, JSON.stringify(results.at(-1).frames), JSON.stringify(results.at(-1).tiles), JSON.stringify(results.at(-1).memory));
+    console.log(name, JSON.stringify(results.at(-1).full), JSON.stringify(results.at(-1).tiles), JSON.stringify(results.at(-1).memory));
   } catch (e) {
     console.log(`${name} broke off: ${e.stack}`);
     fs.appendFileSync(path.join(out, 'broken.txt'), `${name}: ${e.stack}\n`);

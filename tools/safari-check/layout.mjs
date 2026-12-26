@@ -221,22 +221,28 @@ await group('loading-to-upright', async () => {
   await record('title-turned-upright', { upright: true });
 });
 
-// The screen itself while the car drives through the city: missing street pieces, holes, flicker.
-await group('along', async () => {
+// The screen itself while the car drives through the city: missing street pieces, holes, flicker, a lost context.
+async function along(name, query) {
   await turn('left');
-  await lab.goto(`${url('along')}&perf&pr=1.25`);
+  await lab.goto(`${BASE}/?dev&perf&case=${name}&${query}`);
   await booted();
   await title();
   await lab.run(`__mfh.game.shift.startFree()`);
   await lab.until(`__mfh.game.shift.state.phase === 'free'`, 20000);
-  await lab.run(`void __perf.route(__perf.routes.tour, 24)`);
-  for (let i = 0; i < 16; i++) {
+  await lab.run(`void __perf.route('tour', 24)`);
+  for (let i = 0; i < 14; i++) {
     await sleep(3000);
-    const at = await lab.run(`(({ x, z }) => [Math.round(x), Math.round(z)])(__mfh.car.body.translation())`);
-    await phone.shot(path.join(out, `along-${String(i).padStart(2, '0')}.jpg`));
-    say(`along ${i} near ${at}`);
+    const at = await lab.run(`(({ x, z }, p) => [Math.round(x), Math.round(z), __mfh.game.shift.state.phase, 'MSAA ' + p.composer.multisampling].join(' '))(__mfh.car.body.translation(), __mfh.post)`);
+    await phone.shot(path.join(out, `${name}-${String(i).padStart(2, '0')}.jpg`));
+    say(`${name} ${i} near ${at}`);
   }
-});
+  const fails = lab.problems.filter((p) => p.case === name).map((p) => `${p.kind}: ${p.text.slice(0, 120)}`);
+  results.push({ name, fails, warns: [] });
+  say(`${fails.length ? 'FAIL' : 'pass'} ${name}  ${fails.join(' | ')}`);
+}
+await group('along-high', () => along('along-high', 'tier=high&q=0'));
+await group('along-staged', () => along('along-staged', 'tier=medium&pr=1.25&staged=1'));
+await group('along-plain', () => along('along-plain', 'tier=medium&pr=1.25&staged=0'));
 
 const tree = (name, app = 'safari') => phone.order(`tree ${app} ${path.resolve(out)}/tree-${name}.txt`, 40000);
 if (phone.hands) await group('bars', async () => {
@@ -245,13 +251,7 @@ if (phone.hands) await group('bars', async () => {
   await booted();
   await title();
   await drive();
-  // The keyboard comes up for the address and goes again.
-  note(`address: ${await phone.order('tap safari address', 25000)}`);
-  await sleep(2000);
-  await record('bars-keyboard');
-  await phone.order('tapat 40 250', 25000);
-  await record('bars-keyboard-gone');
-  // The page menu's Hide Toolbar, turned both ways, and the bar back.
+  // The page menu's Hide Toolbar, turned both ways.
   note(`page menu: ${await phone.order('tap safari pagemenu', 25000)}`);
   await sleep(1500);
   await phone.shot(path.join(out, 'bars-menu.jpg'));

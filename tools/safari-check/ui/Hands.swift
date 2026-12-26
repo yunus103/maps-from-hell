@@ -69,8 +69,9 @@ final class Hands: XCTestCase {
             let match = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@", name, name))
             for i in 0..<min(match.count, 6) {
                 let element = match.element(boundBy: i)
-                guard element.exists, element.isHittable else { continue }
-                element.tap()
+                guard element.exists, element.frame.width > 0 else { continue }
+                // Safari's glass buttons say they can't be hit; a touch in their middle works.
+                element.isHittable ? element.tap() : element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 return "tapped \(name) \(element.frame)"
             }
         }

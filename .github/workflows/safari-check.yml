@@ -71,11 +71,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { dir: promax-commit, size: Pro Max, build: commit, only: 'landscape|loading|drive' }
-          - { dir: pro-commit, size: Pro, build: commit, only: 'landscape|loading|drive|along' }
-          - { dir: pro-commit-extra, size: Pro, build: commit, only: 'bars|standalone' }
-          - { dir: promax-reference, size: Pro Max, build: reference, only: 'landscape|loading|drive' }
-    env: { OUT: "results/${{ matrix.dir }}", ONLY: "${{ matrix.only }}" }
+          - { dir: promax-high, size: Pro Max, build: commit, tier: high, only: 'loading-turn|drive-turn|loading-two|along-high' }
+          - { dir: pro-high, size: Pro, build: commit, tier: high, only: 'loading-turn|drive-turn|loading-two|along-staged|along-plain' }
+          - { dir: pro-reference, size: Pro, build: reference, tier: medium, only: 'along-staged|along-plain|along-high' }
+          - { dir: promax-bars, size: Pro Max, build: commit, tier: medium, only: 'bars|standalone' }
+    env: { OUT: "results/${{ matrix.dir }}", ONLY: "${{ matrix.only }}", TIER: "${{ matrix.tier }}" }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/safari-check }
@@ -116,6 +116,7 @@ jobs:
         run: |
           set +e
           { ls -t ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | head -40; } > "$OUT/crashes.txt" 2>&1
+          for f in $(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$OUT/host.txt" 2>/dev/null | grep -E 'SimMetalHost|WebKit|Safari' | head -8); do head -c 150000 "$f" > "$OUT/$(basename "$f").txt"; done
           pkill -9 xcodebuild; pkill -9 -f launchd_sim; pkill -9 Simulator
           tail -c 100000 "$OUT/hands.log" > "$OUT/hands-tail.log"; rm -f "$OUT/hands.log"; exit 0
       - uses: actions/upload-artifact@v4
@@ -125,9 +126,15 @@ jobs:
   mac:
     needs: [plan, build]
     if: contains(needs.plan.outputs.jobs, ' drive ') || contains(needs.plan.outputs.jobs, ' look ')
-    runs-on: macos-26
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { what: [drive, look] } }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: drive, os: macos-26, dir: drive }
+          - { what: look, os: macos-26, dir: look }
+          - { what: look, os: xcode-27, dir: look-27 } # another macOS and Safari, for what only one of them shows
     env: { WANTED: "${{ contains(needs.plan.outputs.jobs, format(' {0} ', matrix.what)) }}" }
     steps:
       - uses: actions/checkout@v4
@@ -140,12 +147,13 @@ jobs:
         if: env.WANTED == 'true'
         timeout-minutes: 17
         run: |
-          mkdir -p results/${{ matrix.what }}
-          { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString || true; } > results/${{ matrix.what }}/host.txt
-          caffeinate -dimsu node tools/safari-check/${{ matrix.what }}.mjs dists results/${{ matrix.what }} mac
+          mkdir -p results/${{ matrix.dir }}
+          { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString || true; } > results/${{ matrix.dir }}/host.txt
+          caffeinate -dimsu node tools/safari-check/${{ matrix.what }}.mjs dists results/${{ matrix.dir }} mac || true
+          for f in $(find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer results/${{ matrix.dir }}/host.txt 2>/dev/null | grep -E 'WebKit|Safari' | head -5); do head -c 150000 "$f" > "results/${{ matrix.dir }}/$(basename "$f").txt"; done
       - uses: actions/upload-artifact@v4
         if: always() && env.WANTED == 'true'
-        with: { name: "results-${{ matrix.what }}", path: results, retention-days: 2 }
+        with: { name: "results-${{ matrix.dir }}", path: results, retention-days: 2 }
 
   collect:
     needs: [layout, mac]

@@ -27,7 +27,7 @@ export async function openDesk(lab, kind, playwright) {
     close,
     // A fresh browser with the game in free drive, the city behind it uploaded.
     async freeDrive(name, query) {
-      const game = `dev&perf&mobile&asiphone&case=${name}&${query}`;
+      const game = `dev&perf${/desktop/.test(query) ? '' : '&mobile&asiphone'}&case=${name}&${query}`;
       const loads = lab.loads.length;
       await open(`http://localhost:${lab.port}/__frame?w=${VIEW[0]}&h=${VIEW[1]}&game=${encodeURIComponent(game)}`);
       await lab.nextLoad(loads, 60000);
