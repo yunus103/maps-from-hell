@@ -1,0 +1,53 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		5AFA00000000000000000004 /* Hands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AFA00000000000000000003 /* Hands.swift */; };
+		5AFA00000000000000000003 /* Hands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hands.swift; sourceTree = "<group>"; };
+		5AFA00000000000000000005 /* Hands.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = Hands.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5AFA00000000000000000006 = {isa = PBXGroup; children = (5AFA00000000000000000003 /* Hands.swift */, 5AFA00000000000000000007 /* Products */, ); sourceTree = "<group>"; };
+		5AFA00000000000000000007 /* Products */ = {isa = PBXGroup; children = (5AFA00000000000000000005 /* Hands.xctest */, ); name = Products; sourceTree = "<group>"; };
+		5AFA00000000000000000008 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (5AFA00000000000000000004 /* Hands.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		5AFA00000000000000000002 /* Hands */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5AFA0000000000000000000B;
+			buildPhases = (5AFA00000000000000000008 /* Sources */, );
+			buildRules = ();
+			dependencies = ();
+			name = Hands;
+			productName = Hands;
+			productReference = 5AFA00000000000000000005 /* Hands.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		5AFA00000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {LastUpgradeCheck = 1600; };
+			buildConfigurationList = 5AFA00000000000000000009;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base, );
+			mainGroup = 5AFA00000000000000000006;
+			productRefGroup = 5AFA00000000000000000007 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (5AFA00000000000000000002 /* Hands */, );
+		};
+		5AFA0000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 18.0; ONLY_ACTIVE_ARCH = YES; ENABLE_TESTABILITY = YES; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };
+			name = Debug;
+		};
+		5AFA0000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = lab.safaricheck.Hands; GENERATE_INFOPLIST_FILE = YES; TARGETED_DEVICE_FAMILY = "1"; CODE_SIGN_STYLE = Automatic; };
+			name = Debug;
+		};
+		5AFA00000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (5AFA0000000000000000000A /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		5AFA0000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (5AFA0000000000000000000C /* Debug */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+	};
+	rootObject = 5AFA00000000000000000001 /* Project object */;
+}

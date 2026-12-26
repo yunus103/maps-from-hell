@@ -1,0 +1,98 @@
+# Builds the commit named in tools/safari-check/commit.txt, turns a simulated iPhone at every bad moment in real Safari
+# (layout) and drives a route in Mac Safari for hitches and memory (drive). Results are committed to this branch.
+# "[layout only]" or "[drive only]" in the commit message leaves the other half out.
+name: Safari check
+on: { push: { branches: [safari-check], paths: [tools/safari-check/**, .github/workflows/safari-check.yml] } }
+permissions: { contents: write }
+concurrency: { group: safari-check }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none' }
+      - run: git checkout -q "$(tr -d '[:space:]' < tools/safari-check/commit.txt)" && git log -1 --oneline
+      - uses: actions/setup-node@v4
+        with: { node-version: 26, cache: npm }
+      - run: npm ci --no-audit --no-fund && npx vite build --logLevel error && node tools/audio/pack-voice.mjs && node tools/map/pack-tiles.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: dist, path: dist, compression-level: 0, include-hidden-files: true, retention-days: 2 }
+
+  layout:
+    needs: build
+    if: "!contains(github.event.head_commit.message, '[drive only]')"
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { size: [Pro, Pro Max] }
+    env: { OUT: "results/${{ matrix.size == 'Pro' && 'pro' || 'promax' }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/safari-check }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: Boot the simulator and build the hands
+        run: |
+          mkdir -p "$OUT" /tmp/mfh-hands
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          { sw_vers; xcodebuild -version; xcrun simctl list devices available; } > "$OUT/host.txt"
+          xcrun simctl list devices available -j > devices.json
+          ID=$(python3 -c "import json,sys; d=json.load(open('devices.json'))['devices']; p=[x for k,v in d.items() if 'iOS-27-2' in k for x in v if x['name'].startswith('iPhone') and x['name'].endswith(sys.argv[1])]; p.sort(key=lambda x: x['name'].startswith('iPhone 17')); print(p[-1]['name'], file=sys.stderr); print(p[-1]['udid'])" "${{ matrix.size }}" 2>> "$OUT/host.txt")
+          tail -1 "$OUT/host.txt"; echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+          xcodebuild build-for-testing -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination "id=$ID" -derivedDataPath /tmp/hands-build > "$OUT/hands-build.log" 2>&1 & BUILD=$!
+          xcrun simctl bootstatus "$ID" -b | tail -1
+          wait $BUILD || { echo "the hands did not build"; grep -E "error|FAILED" "$OUT/hands-build.log" | head -20; }
+      - name: Turn the phone
+        timeout-minutes: 14
+        run: |
+          xcodebuild test-without-building -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination "id=$ID" -derivedDataPath /tmp/hands-build > "$OUT/hands.log" 2>&1 &
+          for i in $(seq 120); do [ -f /tmp/mfh-hands/ready ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
+          [ -f /tmp/mfh-hands/ready ] || { echo "no hands, using the Simulator's menu"; tail -30 "$OUT/hands.log"; open -a Simulator; sleep 10; }
+          node tools/safari-check/layout.mjs dist "$OUT" sim "$ID"
+      - name: Clean up
+        if: always()
+        run: |
+          set +e
+          tail -c 200000 "$OUT/hands.log" > "$OUT/hands-tail.log"; rm -f "$OUT/hands.log"
+          pkill xcodebuild; killall Simulator; (xcrun simctl shutdown all & sleep 20); exit 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "results-${{ matrix.size == 'Pro' && 'pro' || 'promax' }}", path: results, retention-days: 2 }
+
+  drive:
+    needs: build
+    if: "!contains(github.event.head_commit.message, '[layout only]')"
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/safari-check }
+      - uses: actions/download-artifact@v4
+        with: { name: dist, path: dist }
+      - name: Drive
+        timeout-minutes: 16
+        run: |
+          mkdir -p results/drive
+          { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString || true; } > results/drive/host.txt
+          caffeinate -dimsu node tools/safari-check/drive.mjs dist results/drive mac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: results-drive, path: results, retention-days: 2 }
+
+  collect:
+    needs: [layout, drive]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/safari-check }
+      - uses: actions/download-artifact@v4
+        with: { pattern: results-*, path: "safari-check-results/${{ github.run_number }}", merge-multiple: true }
+      - run: |
+          cp tools/safari-check/commit.txt "safari-check-results/${{ github.run_number }}/commit.txt"
+          git config user.name github-actions[bot]; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add --sparse safari-check-results && git commit -qm "Safari check results ${{ github.run_number }}" && git push -q
