@@ -1,6 +1,6 @@
 import './ui.css';
 import type {
-  DeliveryResult, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, PackageKind, RoadGraph, ShiftEvent, ShiftState, TellKind,
+  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, MultReason, NavEvent, NavMapInfo, NavView, PackageKind, Place, RoadGraph, ShiftEvent, ShiftState, TellKind,
 } from '../game/types';
 import { getLang, onLangChange, tx } from '../game/lang';
 import { S } from './strings';
@@ -12,7 +12,8 @@ import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
 import { tipTrustMul } from '../game/orders';
-import { isTouch } from './touch';
+import { readJSON, writeJSON } from '../storage';
+import { HORN } from './touch';
 import { viewport } from './viewport';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
@@ -50,8 +51,12 @@ const mmss = (sec: number) => {
 };
 const pct = (n: number) => (getLang() === 'tr' ? `%${n}` : `${n}%`); // Turkish writes the sign first
 // Two decimals at most: the multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
-export const multLabel = (m: number) => `×${Math.round(m * 100) / 100}`;
-const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${Math.round(Math.abs(d) * 100) / 100}`;
+const decimal = (n: number) => {
+  const s = String(Math.round(n * 100) / 100);
+  return getLang() === 'tr' ? s.replace('.', ',') : s;
+};
+export const multLabel = (m: number) => `×${decimal(m)}`;
+const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${decimal(Math.abs(d))}`;
 const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
 
 // ---------- HUD ----------
@@ -61,8 +66,13 @@ const FACE = 'ui/yoldas/';
 const TOAST_MS = 1600;
 const HINT_MS = 10000;
 const HINT_HIDE_KMH = 8;
-const RESULT_MS = 4000; // the next menu waits for this (screens.ts), so the payout celebration always plays out
-const FTUE_RESULT_MS = 4000;
+const RESULT_MS = 4000; // at most: the shift's hold ends it earlier (dockResult), and the next menu (screens.ts) waits for it
+const DOCK_MS = 2600; // the receipt's last line over that menu, for whoever had no time to read it on the road
+const TRUST_STEP_MS = 1600; // the step on the trust chip...
+const TRUST_WHY_MS = 2600; // ...with the reason beside it...
+const TRUST_LOST_MS = 3600; // ...and when trust was lost
+const TRUST_WHY_TIMES = 3; // each good reason is spelled out this many times, ever; then the step alone says it
+const TRUST_WHY_KEY = 'mfh.trustWhy.v1';
 const TELL_TOAST_MS = 4500;
 const HIT_TOAST_MIN = 3; // HP; smaller hits only flash
 const RATING_WARN = 3.5;
@@ -74,7 +84,7 @@ const RADIO_NAME_MS = 3500; // the station name stays beside the radio button th
 // Toast stack above the centre stamp: at most this many (fewer on short screens); a full stack drops its least
 // important toast, or the new one if everything on screen matters more.
 const TOAST_MAX = 3;
-const TOAST_MAX_SHORT = 2;
+const TOAST_MAX_SHORT = 1;
 const SHORT_SCREEN = 500; // px
 const COUNT_UP_MS = 750;
 const STAR_POP_MS = 110; // between stars
@@ -114,7 +124,7 @@ const TURN_FB: Record<string, string> = {
   left: '↰', right: '↱', straight: '↑', uturn: '↶', arrive_left: '📍', arrive_right: '📍',
 };
 
-export function createHud(root: HTMLElement): Hud & {
+export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   hit(points: number): void; receiptUntil(): number; setMinimapSource(graph: RoadGraph, info: () => NavMapInfo): void;
   radio: HTMLElement; // main moves it into the corner button row
 } {
@@ -150,6 +160,8 @@ export function createHud(root: HTMLElement): Hud & {
   const trustText = el('span', 'chip-val num', trustChip);
   const trustBar = el('div', 'bar trust-bar', trustChip);
   const trustFill = el('div', 'bar-fill', trustBar);
+  const trustStep = el('span', 'trust-step num', trustChip);
+  const trustWhy = el('span', 'trust-why', trustChip);
   let trustMax = 0;
 
   // Order strip (top-centre): item, tip, package state, and the crow-flies pointer to the current target.
@@ -219,6 +231,12 @@ export function createHud(root: HTMLElement): Hud & {
   const hint = el('div', 'hud-part hud-hint', hud);
   pic(ICON + 'wasd.svg', '⌨', 'hint-ico', hint);
   const hintText = el('span', 'hint-text', hint);
+  // Standing at the door with something still to do (ActiveOrder.doorWait): says what, for as long as it lasts.
+  const doorHint = el('div', 'hud-part hud-hint hud-door', hud);
+  const doorHorn = el('span', 'hint-ico hint-horn', doorHint);
+  doorHorn.innerHTML = HORN;
+  const doorText = el('span', 'hint-text', doorHint);
+  el('span', 'kbd', doorHint, 'H');
   // Car radio: one small button (tap / click = next station; B / N on the keyboard). The station name shows beside
   // it for a few seconds after a change, then folds away. Hidden while the radio is off. main puts it first in the
   // top-right corner row with the other small round buttons, off the road and out of the thumbs' way.
@@ -274,6 +292,7 @@ export function createHud(root: HTMLElement): Hud & {
   onLangChange(() => {
     relabel();
     staleSub = sub.classList.contains('show') ? subText.textContent : null;
+    last.delete(trustText); // its decimal mark
   });
 
   // ---- change-tracked writes: update() runs every frame, so touch the DOM only when a value changed ----
@@ -318,6 +337,7 @@ export function createHud(root: HTMLElement): Hud & {
   let wobble: Animation | null = null;
   let resultTimer = 0;
   let toldTells = new Set<TellKind>();
+  let target: Place | null = null; // where the shift sends the car now: a stop on the way is neither end of the order
 
   let shownPhase: string = '';
   let ftueStart = 0;
@@ -337,6 +357,7 @@ export function createHud(root: HTMLElement): Hud & {
     if (isMenu(effective)) {
       clearToasts();
       clearSlam();
+      clearTrustNote();
     }
     const vis = VISIBLE[effective];
     // The radio lives in the corner row, above the screens layer: it leaves with the pause instead of greying out.
@@ -430,7 +451,7 @@ export function createHud(root: HTMLElement): Hud & {
     if (kind && o) {
       setSrc(targetIco, ICON + (kind === 'pickup' ? 'pickup.svg' : 'destination.svg'));
       setText(targetLabel, tx(kind === 'pickup' ? S.pickup : S.dropoff));
-      const name = tx(kind === 'pickup' ? o.offer.pickup.name : o.offer.dropoff.name);
+      const name = tx((target ?? (kind === 'pickup' ? o.offer.pickup : o.offer.dropoff)).name);
       setText(targetName, name);
       setClass(targetName, 'long', name.length > LONG_NAME);
       setClass(targetRow, 'is-pickup', kind === 'pickup');
@@ -450,10 +471,20 @@ export function createHud(root: HTMLElement): Hud & {
     setClass(face, 'angry', angry);
   }
 
+  const DOOR_TEXT: Record<DoorWait, L10n> = { horn: S.door_horn, coming: S.door_coming, basket: S.door_basket, stop: S.door_stop };
+  function updateDoorHint(s: ShiftState) {
+    const wait = s.phase === 'driving' && !s.cutscene ? s.order?.doorWait : undefined;
+    setClass(doorHint, 'show', wait !== undefined);
+    setClass(doorHint, 'horn', wait === 'horn');
+    setClass(root, 'horn-call', wait === 'horn'); // the touch horn button glows (touch.css)
+    if (wait) setText(doorText, tx(DOOR_TEXT[wait], { name: target ? tx(target.name) : '' }));
+  }
+
   function update(v: HudView) {
     const s = v.shift;
     applyPhase(s);
     updateRadio();
+    updateDoorHint(s);
     const ph = hud.dataset.phase;
 
     if (staleSub !== null && !(v.subtitle && sameLine(v.subtitle.text, staleSub))) staleSub = null;
@@ -515,9 +546,10 @@ export function createHud(root: HTMLElement): Hud & {
   // ---- result banner (delivery / cancel), shown while the shift holds on the road ----
 
   // A receipt: title, a big amount that counts up, optional star row, detail lines and a rubber stamp.
-  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; stamp: string; ms: number; portrait?: string };
+  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; stamp: string; portrait?: string };
   let countRaf = 0;
   let resultEnds = 0; // performance.now() when the receipt goes away; menus wait for it
+  let resultAmount = '';
   let stampTimer = 0;
   function showResult(tone: Tone, r: Receipt) {
     result.textContent = '';
@@ -527,6 +559,7 @@ export function createHud(root: HTMLElement): Hud & {
     const body = el('div', 'result-body', result);
     el('div', 'result-title', body, r.title);
     const big = el('div', 'result-big num', body, r.amount > 0 ? `+${money(0)}` : money(0));
+    resultAmount = r.amount > 0 ? `+${money(r.amount)}` : money(0);
     if (r.stars !== undefined) {
       const row = el('div', 'result-stars', body);
       for (let i = 0; i < 5; i++) {
@@ -556,16 +589,29 @@ export function createHud(root: HTMLElement): Hud & {
     }
     hud.classList.add('has-result');
     clearTimeout(resultTimer);
-    resultTimer = window.setTimeout(hideResult, r.ms);
-    resultEnds = performance.now() + r.ms;
+    resultTimer = window.setTimeout(hideResult, RESULT_MS);
+    resultEnds = performance.now() + RESULT_MS;
   }
 
   function hideResult() {
     resultEnds = 0;
     clearTimeout(resultTimer);
+    clearTimeout(stampTimer);
     cancelAnimationFrame(countRaf);
-    result.classList.remove('show');
+    result.classList.remove('show', 'docked');
     hud.classList.remove('has-result');
+  }
+
+  // The hold on the road is over: the menu opens at once, with the receipt folded to one line over it.
+  function dockResult() {
+    resultEnds = 0;
+    clearTimeout(resultTimer);
+    clearTimeout(stampTimer);
+    cancelAnimationFrame(countRaf);
+    result.querySelector('.result-big')!.textContent = resultAmount;
+    result.classList.add('docked');
+    hud.classList.remove('has-result');
+    resultTimer = window.setTimeout(hideResult, DOCK_MS);
   }
 
   // A big rubber stamp slammed across the middle of the screen (fake road, smashed package). One at a time: a
@@ -645,7 +691,7 @@ export function createHud(root: HTMLElement): Hud & {
     // customerPortrait is being added on the gameplay side; read it optionally until then.
     const face = (r as DeliveryResult & { customerPortrait?: string }).customerPortrait;
     showResult(tone, {
-      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, stamp: tx(stamp), ms: ftue ? FTUE_RESULT_MS : RESULT_MS,
+      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, stamp: tx(stamp),
       portrait: face ? `ui/customers/${face}_${r.stars <= 2 ? 'angry' : 'happy'}.png` : undefined,
     });
   }
@@ -654,7 +700,7 @@ export function createHud(root: HTMLElement): Hud & {
     const lines = [tx(fled ? S.res_cancel_fled : S.res_cancel_body)];
     if (cur) lines.push(ratingLine(cur.rating));
     if (prevMult > 1) lines.push(tx(S.toast_mult_lost));
-    showResult('bad', { title: tx(S.toast_cancelled), amount: 0, lines, stamp: tx(S.stamp_cancelled), ms: RESULT_MS });
+    showResult('bad', { title: tx(S.toast_cancelled), amount: 0, lines, stamp: tx(S.stamp_cancelled) });
   }
 
   function hit(points: number) {
@@ -752,6 +798,31 @@ export function createHud(root: HTMLElement): Hud & {
     if (pkgBox.classList.contains('show')) pulse(pkgBox, frames, 500);
   }
 
+  // ---- trust chip note: the step beside the value, and why ----
+  const whyShown = readJSON<Partial<Record<MultReason, number>>>(TRUST_WHY_KEY, {});
+  let trustTimer = 0;
+  function clearTrustNote() {
+    clearTimeout(trustTimer);
+    trustChip.classList.remove('gain', 'loss', 'why');
+  }
+  function trustNote(tone: 'gain' | 'loss', step: string, why: string, ms: number) {
+    clearTrustNote();
+    trustStep.textContent = step;
+    trustWhy.textContent = why;
+    trustChip.classList.add(tone);
+    if (why) trustChip.classList.add('why');
+    trustTimer = window.setTimeout(clearTrustNote, ms);
+  }
+  // The intro teaches with these, so there the reason always shows and does not count.
+  function explainGain(reason: MultReason): boolean {
+    if (root.classList.contains('intro-on')) return true;
+    const n = whyShown[reason] ?? 0;
+    if (n >= TRUST_WHY_TIMES) return false;
+    whyShown[reason] = n + 1;
+    writeJSON(TRUST_WHY_KEY, whyShown);
+    return true;
+  }
+
   function tipFloat(delta: number) {
     const f = el('span', `tip-float num ${delta > 0 ? 'up' : 'down'}`, tipBox, signedMoney(delta));
     f.animate(
@@ -801,8 +872,8 @@ export function createHud(root: HTMLElement): Hud & {
         orderOver();
         cancelledBanner(!!e.fled);
         break;
-      case 'honkHint':
-        toast(tx(S.honk_hint) + (isTouch() ? '' : ' (H)'), { icon: '📯', kind: 'info' });
+      case 'target':
+        target = e.place;
         break;
       case 'told': {
         const tell = e.command.tell;
@@ -819,13 +890,11 @@ export function createHud(root: HTMLElement): Hud & {
       }
       case 'multiplier': {
         if (cur?.phase === 'ftue') break; // the tutorial hides the status chips and teaches lies its own way
-        const step = tx(S.toast_trust_step, { s: `${stepLabel(e.delta)} → ${multLabel(e.value)}` });
         if (e.delta > 0) {
-          pulse(trustChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 450);
           const whole = Math.floor(e.value) > Math.floor(e.value - e.delta);
-          const why = tx(e.reason === 'dodge' ? S.trust_why_dodge : S.trust_why_truth);
-          if (whole) toast(tx(S.toast_trust_whole, { m: multLabel(e.value) }), { icon: 'multiplier.svg', kind: 'good' });
-          else toast(step, { sub: why, icon: 'multiplier.svg', kind: 'good', priority: 0 });
+          pulse(trustChip, [{ transform: 'scale(1)' }, { transform: `scale(${whole ? 1.3 : 1.12})` }, { transform: 'scale(1)' }], whole ? 700 : 450);
+          const why = explainGain(e.reason) ? tx(e.reason === 'dodge' ? S.trust_why_dodge : S.trust_why_truth) : '';
+          trustNote('gain', stepLabel(e.delta), why, why ? TRUST_WHY_MS : TRUST_STEP_MS);
         } else {
           pulse(
             trustChip,
@@ -840,11 +909,11 @@ export function createHud(root: HTMLElement): Hud & {
           );
           // A cancel says it on its own banner; a trust broken at ×1 is still named, so the lesson lands.
           if (e.reason === 'lie' || e.reason === 'ignored') {
-            const sub = tx(e.delta < 0 ? S.toast_mult_lost : S.toast_mult_stays);
-            // Must-read: a full stack of tell hints (priority 2) would otherwise swallow the one toast that explains the reset.
-            toast(tx(e.reason === 'lie' ? S.trust_lost_lie : S.trust_lost_ignored), { sub, kind: 'bad', priority: 2 });
+            const why = tx(e.reason === 'lie' ? S.trust_lost_lie : S.trust_lost_ignored);
+            trustNote('loss', '', `${why} ${tx(e.delta < 0 ? S.trust_fell : S.trust_stays)}`, TRUST_LOST_MS);
           } else if (e.reason === 'detour' || e.reason === 'forgiven') {
-            toast(tx(e.reason === 'detour' ? S.trust_lost_detour : S.trust_lost_forgiven), { sub: step, kind: 'bad' });
+            const step = e.delta < 0 ? stepLabel(e.delta) : '';
+            trustNote('loss', step, tx(e.reason === 'detour' ? S.trust_lost_detour : S.trust_lost_forgiven), TRUST_LOST_MS);
           }
         }
         break;
@@ -862,8 +931,10 @@ export function createHud(root: HTMLElement): Hud & {
         if (e.phase === 'shiftEnd' || e.phase === 'continue' || e.phase === 'title' || e.phase === 'free') {
           clearToasts();
           clearSlam();
+          clearTrustNote();
           hideResult();
-        }
+        } else if (result.classList.contains('docked')) hideResult();
+        else if ((e.phase === 'update' || e.phase === 'board') && result.classList.contains('show')) dockResult();
         if (e.phase === 'shiftEnd') toldTells = new Set();
         break;
       default:
@@ -871,8 +942,11 @@ export function createHud(root: HTMLElement): Hud & {
     }
   }
 
-  // Tap the receipt to skip it (the next menu is waiting on it).
-  result.addEventListener('pointerdown', hideResult);
+  // Tap the receipt to skip it and the shift's hold behind it.
+  result.addEventListener('pointerdown', () => {
+    hideResult();
+    onSkipResult?.();
+  });
 
   return { update, event, hit, receiptUntil: () => resultEnds, setMinimapSource: minimap.setSource, radio };
 }

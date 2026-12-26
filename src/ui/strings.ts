@@ -84,10 +84,10 @@ export const S = {
   toast_cancelled: { en: 'Customer cancelled', tr: 'Müşteri iptal etti' },
   toast_ruined: { en: 'Package ruined', tr: 'Paket mahvoldu' },
   toast_mult_lost: { en: 'Trust multiplier dropped to ×1', tr: "Güven çarpanı ×1'e düştü" },
-  toast_mult_stays: { en: 'Trust multiplier stays at ×1', tr: "Güven çarpanı ×1'de kaldı" },
-  toast_trust_step: { en: 'Trust {s}', tr: 'Güven {s}' }, // s: "+0.25 → ×1.5"
-  toast_trust_whole: { en: 'Trust {m}!', tr: 'Güven {m}!' },
-  trust_why_truth: { en: 'You followed the right way', tr: 'Doğru yolu dinledin' },
+  // on the trust chip, beside its icon and value (one short line on a phone): why it moved, and where a loss left it
+  trust_fell: { en: 'Back to ×1', tr: "×1'e düştü" },
+  trust_stays: { en: 'Still ×1', tr: "×1'de kaldı" },
+  trust_why_truth: { en: 'That was the right way', tr: 'Doğru yolu dinledin' },
   trust_why_dodge: { en: 'You caught the lie!', tr: 'Yalanı yakaladın!' },
   trust_lost_lie: { en: 'You fell for the lie!', tr: 'Yalanı yedin!' },
   trust_lost_ignored: { en: 'You ignored the truth!', tr: 'Doğruyu dinlemedin!' },
@@ -96,11 +96,11 @@ export const S = {
   meta_trust: { en: 'Trust {m}', tr: 'Güven {m}' },
   trust_tip_short: {
     en: 'YOLDAŞ lies sometimes. Follow her truths, ignore her lies: every right call is +0.25 (up to ×4) and your tip grows with it. One wrong call and it drops to ×1.',
-    tr: "YOLDAŞ bazen yalan söyler. Doğruyu söylerken dinle, yalanı yeme: her doğru karar +0.25 (en fazla ×4), bahşişin bununla büyür. Bir kere yanılırsan ×1'e düşer.",
+    tr: "YOLDAŞ bazen yalan söyler. Doğruyu söylerken dinle, yalanı yeme: her doğru karar +0,25 (en fazla ×4), bahşişin bununla büyür. Bir kere yanılırsan ×1'e düşer.",
   },
   trust_tip_body: {
     en: 'YOLDAŞ lies sometimes. Follow her when she tells the truth, ignore her when she lies: every right call is +0.25 (up to ×4). Your tip grows with it and the fare gets a bonus. Fall for a lie or ignore the truth and it drops to ×1.',
-    tr: "YOLDAŞ bazen yalan söyler. Doğruyu söylerken dinle, yalan söylerken dinleme: her doğru karar +0.25 (en fazla ×4). Bahşişin çarpanla büyür, ücretine de prim gelir. Yalanı yersen ya da doğruyu dinlemezsen ×1'e düşer.",
+    tr: "YOLDAŞ bazen yalan söyler. Doğruyu söylerken dinle, yalan söylerken dinleme: her doğru karar +0,25 (en fazla ×4). Bahşişin çarpanla büyür, ücretine de prim gelir. Yalanı yersen ya da doğruyu dinlemezsen ×1'e düşer.",
   },
   toast_report: { en: 'Fake road discovered! +₺{n}', tr: 'Sahte yol keşfedildi! +₺{n}' },
   toast_ad: { en: 'Ad income +₺{n}', tr: 'Reklam geliri +₺{n}' },
@@ -124,7 +124,11 @@ export const S = {
   res_pkg_ruined: { en: 'Package ruined: no pay', tr: 'Paket mahvoldu: ödeme yok' },
   res_cancel_body: { en: 'You took too long. No pay.', tr: 'Çok geciktin. Ödeme yok.' },
   res_cancel_fled: { en: 'The passenger got out. No pay.', tr: 'Yolcu yolda indi. Ödeme yok.' },
-  honk_hint: { en: 'Honk, the customer is waiting for it', tr: 'Kornaya bas, müşteri onu bekliyor' },
+  // at the door, while the order waits for something
+  door_horn: { en: 'Honk to get the customer down', tr: 'Kornaya bas, müşteri insin' },
+  door_coming: { en: 'Customer’s on the way down', tr: 'Müşteri iniyor, bekle' },
+  door_basket: { en: 'Stay put, the basket’s coming down', tr: 'Kıpırdama, sepet iniyor' },
+  door_stop: { en: '{name} first, then here', tr: 'Önce {name}, sonra burası' },
   res_ftue: { en: 'First delivery done. Welcome aboard, partner.', tr: 'İlk teslimat tamam. Aramıza hoş geldin, ortak.' },
 
   tell_spotted: { en: 'Tell spotted! This one may be a lie', tr: 'İpucu! Bu bir yalan olabilir' },

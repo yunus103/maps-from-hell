@@ -83,6 +83,14 @@ html.is-touch .touch.show { display: block; }
 .tbtn-horn svg { width: 64%; height: 64%; stroke-width: 2.4; }
 @container app (max-height: 360px) { .tbtn-horn { bottom: calc(var(--tb) * 1.44); } } /* clear of the phone card */
 .tbtn-horn.on { background: var(--gold); color: var(--ink); }
+/* a customer is waiting for the horn (hud.ts updateDoorHint) */
+.horn-call .tbtn-horn {
+  opacity: 1; background: var(--gold); color: var(--ink); border-color: var(--cream);
+  box-shadow: 0 0 0 2px var(--ink), 0 0 0 8px rgba(240, 180, 60, 0.55);
+}
+.horn-call .tbtn-horn:not(.on) { animation: horn-call 0.9s ease-in-out infinite; }
+@keyframes horn-call { 50% { transform: scale(1.14); box-shadow: 0 0 0 2px var(--ink), 0 0 0 14px rgba(240, 180, 60, 0.2); } }
+@media (prefers-reduced-motion: reduce) { .horn-call .tbtn-horn:not(.on) { animation: none; } }
 
 /* ---- top-right corner: mute + fullscreen (+ clip while driving) on desktop; touch driving shows clip, reset, pause ---- */
 .corner {

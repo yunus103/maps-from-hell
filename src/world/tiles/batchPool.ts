@@ -178,18 +178,33 @@ function enableRunDraws(renderer: THREE.WebGLRenderer) {
 // more until the driver is done with it: allocate the size (WebGL zeroes it), then send only what is filled.
 const filled = new WeakMap<object, () => number>(); // a batch's buffer → its elements in use
 const filling = new WeakSet<WebGL2RenderingContext>();
+// Safari (ANGLE on Metal): a write into a buffer that a frame in flight reads has it copy the whole buffer first, for
+// every piece of a new tile, and if that was the indices, the next draw waits for the GPU and reads all of them. There
+// the vertices go up in a small buffer of their own, for the GPU to copy into place, and the indices into a second
+// buffer that takes over once they are shown (CityBatch.turnIndex). ?staged=1 or 0 for A/B.
+const STAGED = (new URLSearchParams(location.search).get('staged') ?? (/Apple/.test(navigator.vendor) ? '1' : '0')) === '1';
 function fillUploads(renderer: THREE.WebGLRenderer) {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   if (filling.has(gl)) return;
   filling.add(gl);
-  const whole = gl.bufferData.bind(gl) as (target: number, data: number | AllowSharedBufferSource | null, usage: number) => void;
+  const whole = gl.bufferData.bind(gl) as (target: number, data: number | AllowSharedBufferSource | null, usage: number, start?: number, count?: number) => void;
+  const part = gl.bufferSubData.bind(gl);
   gl.bufferData = (target: number, data: number | AllowSharedBufferSource | null, usage: number) => {
     const used = typeof data === 'object' && data ? filled.get(data) : undefined;
     if (!used) return whole(target, data, usage);
     const array = data as Float32Array;
     whole(target, array.byteLength, usage);
     const n = used();
-    if (n) gl.bufferSubData(target, 0, array, 0, n);
+    if (n) part(target, 0, array, 0, n);
+  };
+  if (!STAGED) return;
+  gl.bufferSubData = (target: number, offset: number, data: AllowSharedBufferSource, start?: number, count?: number) => {
+    if (target !== gl.ARRAY_BUFFER || !count || !filled.has(data)) return part(target, offset, data as ArrayBufferView, start ?? 0, count);
+    const staging = gl.createBuffer();
+    gl.bindBuffer(gl.COPY_READ_BUFFER, staging);
+    whole(gl.COPY_READ_BUFFER, data, gl.STREAM_COPY, start, count);
+    gl.copyBufferSubData(gl.COPY_READ_BUFFER, target, 0, offset, count * (data as Float32Array).BYTES_PER_ELEMENT);
+    gl.deleteBuffer(staging);
   };
 }
 
@@ -850,7 +865,7 @@ export class CityBatch {
     let id = this.kitIds.get(geo);
     if (id === undefined) {
       this.fit(geo.attributes.position.count, geo.index!.count);
-      this.kitIds.set(geo, (id = this.mesh.addGeometry(packed(geo))));
+      this.kitIds.set(geo, (id = this.holdIndex(this.mesh.addGeometry(packed(geo)))));
       this.kitVertices += geo.attributes.position.count;
       this.kitIndices += geo.index!.count;
     }
@@ -863,9 +878,9 @@ export class CityBatch {
     const i = this.round ? slotSize(geo.index!.count, this.fineSlots) : geo.index!.count;
     const key = `${v}:${i}`;
     const id = this.free.get(key)?.pop();
-    if (id !== undefined) return this.mesh.setGeometryAt(id, packed(geo));
+    if (id !== undefined) return this.holdIndex(this.mesh.setGeometryAt(id, packed(geo)));
     this.fit(v, i);
-    const nid = this.mesh.addGeometry(packed(geo), v, i);
+    const nid = this.holdIndex(this.mesh.addGeometry(packed(geo), v, i));
     this.slotKey.set(nid, key);
     return nid;
   }
@@ -956,10 +971,36 @@ export class CityBatch {
     }
   }
 
+  // STAGED: the indices of a geometry just written, which the batch queued for the buffer in use, wait here.
+  private held: { start: number; count: number }[] = [];
+  private otherIndex: THREE.BufferAttribute | null = null; // over the same array; its updateRanges are what it lacks
+  private holdIndex(geometryId: number): number {
+    if (!STAGED) return geometryId;
+    const index = this.mesh.geometry.index!;
+    this.held.push(index.updateRanges.pop()!);
+    index.version--;
+    return geometryId;
+  }
+
+  private turnIndex() {
+    const { geometry } = this.mesh;
+    const last = geometry.index!;
+    // Else the batch hasn't been drawn since the last turn.
+    if (!this.otherIndex || !last.updateRanges.length) {
+      geometry.index = this.otherIndex ?? new THREE.BufferAttribute(last.array, 1);
+      this.otherIndex = last;
+    }
+    for (const index of [geometry.index!, this.otherIndex]) for (const { start, count } of this.held) index.addUpdateRange(start, count);
+    geometry.index!.needsUpdate = true;
+    this.held = [];
+  }
+
   // Uploads only the touched texture rows; a texture the GPU hasn't seen yet (new, or regrown) goes up whole.
-  flush(renderer: THREE.WebGLRenderer) {
+  // shown: geometry written since the last time may be drawn from now on.
+  flush(renderer: THREE.WebGLRenderer, shown = true) {
     fillUploads(renderer);
     this.trackFill();
+    if (shown && this.held.length) this.turnIndex();
     upload(renderer, this.bm._matricesTexture, this.rows, 4);
     upload(renderer, this.bm._colorsTexture!, this.colorRows, 4);
   }
@@ -970,15 +1011,16 @@ export class CityBatch {
     const { geometry } = this.mesh;
     if (this.tracked === geometry || !geometry.index) return;
     this.tracked = geometry;
+    this.otherIndex = null;
     const { bm } = this;
-    const track = (attr: THREE.BufferAttribute, used: () => number) => {
-      filled.set(attr.array, () => {
-        attr.clearUpdateRanges(); // they go with it
+    const track = (attr: () => THREE.BufferAttribute, used: () => number) => {
+      filled.set(attr().array, () => {
+        attr().clearUpdateRanges(); // they go with it
         return used();
       });
     };
-    for (const attr of Object.values(geometry.attributes) as THREE.BufferAttribute[]) track(attr, () => bm._nextVertexStart * attr.itemSize);
-    track(geometry.index, () => bm._nextIndexStart);
+    for (const attr of Object.values(geometry.attributes) as THREE.BufferAttribute[]) track(() => attr, () => bm._nextVertexStart * attr.itemSize);
+    track(() => geometry.index!, () => bm._nextIndexStart);
   }
 
   private fit(v: number, i: number) {

@@ -20,7 +20,7 @@ const BRAKE = '<svg viewBox="0 0 36 24"><path d="M9 7.5h18M8 12h20M9 16.5h18" />
 // a pulled lever on its base plate
 const HANDBRAKE = '<svg viewBox="0 0 24 24"><path d="M4.5 19.5h15M9 19.5l6.5-12.5M13.2 5.8l4.6 2.4" /></svg>';
 // a bulb horn: squeeze ball, tube, bell (a speaker outline read as "mute")
-const HORN = '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3.3" /><path d="M9.3 12h4M13.3 12 20 7.2v9.6z" /></svg>';
+export const HORN = '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3.3" /><path d="M9.3 12h4M13.3 12 20 7.2v9.6z" /></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></svg>';
 const RESET = '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" /></svg>';
 
