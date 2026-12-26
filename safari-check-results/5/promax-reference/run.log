@@ -1,0 +1,31 @@
+  31 s  -- loading-turn
+ 107 s  booted
+ 133 s  FAIL loading-turn-gate  stretched: buffer 880x1592 (0.553) on a canvas of 956x376 (2.543) | camera aspect 0.553, canvas 2.543 | buffer 880x1592 is smaller than 1912x752 (pixel ratio 2)
+ 142 s  FAIL loading-turn-title  stretched: buffer 880x1592 (0.553) on a canvas of 956x376 (2.543) | camera aspect 0.553, canvas 2.543 | buffer 880x1592 is smaller than 1912x752 (pixel ratio 2)
+ 178 s  FAIL loading-turn-drive  stretched: buffer 880x1592 (0.553) on a canvas of 956x376 (2.543) | camera aspect 0.553, canvas 2.543 | buffer 880x1592 is smaller than 1912x752 (pixel ratio 2)
+ 178 s  -- landscape
+ 205 s  booted
+ 217 s  pass landscape-gate  
+ 222 s  pass landscape-title  
+ 228 s  pass landscape-board  
+ 235 s  pass landscape-drive  
+ 235 s  -- drive-turn
+ 244 s  pass drive-upright  
+ 251 s  pass drive-turned-back  
+ 256 s  pass drive-resumed  
+ 264 s  pass drive-other-side  
+ 264 s  -- drive-home
+ 277 s  pass home-and-back  
+ 287 s  pass home-turn-back  
+ 293 s  pass home-turn-back-turned  
+ 293 s  -- loading-two-turns
+ 311 s  booted
+ 319 s  pass loading-two-turns-gate  
+ 325 s  pass loading-two-turns-title  
+ 325 s  -- loading-to-upright
+ 342 s  booted
+ 347 s  FAIL loading-to-upright-gate  stretched: buffer 1912x752 (2.543) on a canvas of 440x796 (0.553) | camera aspect 2.543, canvas 0.553 | buffer 1912x752 is smaller than 880x1592 (pixel ratio 2)
+ 352 s  FAIL loading-to-upright-title  stretched: buffer 1912x752 (2.543) on a canvas of 440x796 (0.553) | camera aspect 2.543, canvas 0.553 | buffer 1912x752 is smaller than 880x1592 (pixel ratio 2)
+ 357 s  pass title-turned  
+ 361 s  pass title-turned-upright  
+ 361 s  15 pass, 5 fail

@@ -1,0 +1,49 @@
+  26 s  -- loading-turn
+  98 s  booted
+ 120 s  pass loading-turn-gate  
+ 127 s  pass loading-turn-title  
+ 143 s  pass loading-turn-drive  
+ 143 s  -- landscape
+ 160 s  booted
+ 167 s  pass landscape-gate  
+ 172 s  pass landscape-title  
+ 177 s  pass landscape-board  
+ 182 s  pass landscape-drive  
+ 182 s  -- drive-turn
+ 190 s  pass drive-upright  
+ 195 s  pass drive-turned-back  
+ 205 s  pass drive-resumed  
+ 213 s  pass drive-other-side  
+ 213 s  -- drive-home
+ 226 s  pass home-and-back  
+ 236 s  pass home-turn-back  
+ 242 s  pass home-turn-back-turned  
+ 242 s  -- loading-two-turns
+ 260 s  booted
+ 271 s  pass loading-two-turns-gate  
+ 276 s  pass loading-two-turns-title  
+ 276 s  -- loading-to-upright
+ 289 s  booted
+ 294 s  pass loading-to-upright-gate  
+ 298 s  pass loading-to-upright-title  
+ 303 s  pass title-turned  
+ 307 s  pass title-turned-upright  
+ 307 s  -- along
+ 320 s  booted
+ 331 s  along 0 near -464,106
+ 336 s  along 1 near -319,167
+ 341 s  along 2 near -221,100
+ 346 s  along 3 near -128,33
+ 350 s  along 4 near -26,-3
+ 370 s  along 5 near 45,-23
+ 416 s  along 6 near 48,-24
+ 423 s  along 7 near 121,-255
+ 427 s  along 8 near 146,-134
+ 431 s  along 9 near 135,-48
+ 436 s  along 10 near 36,-25
+ 441 s  along 11 near -76,10
+ 446 s  along 12 near -187,44
+ 450 s  along 13 near -221,-49
+ 454 s  along 14 near -281,-94
+ 459 s  along 15 near -204,-81
+ 459 s  20 pass, 0 fail

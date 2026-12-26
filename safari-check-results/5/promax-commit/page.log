@@ -1,0 +1,67 @@
+{"at":2,"hands":true}
+{"at":823,"order":"turn portrait","answer":"ok","ms":817}
+{"at":25274,"page":"s7hzit","t":29,"hello":"/__blank","url":"http://localhost:8123/__blank","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":25491,"page":"s7hzit","t":119,"event":"pageshow","inner":"980x1773"}
+{"at":26373,"page":"jbulmt","t":0,"hello":"loading-turn","url":"http://localhost:8123/?dev&tier=medium&case=loading-turn","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":26450,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":28867,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":28924,"page":"jbulmt","t":1862,"console":"info","text":"[gpu] Apple GPU"}
+{"at":30219,"page":"jbulmt","t":2173,"event":"pageshow","inner":"440x796"}
+{"at":31787,"page":"jbulmt","t":4353,"event":"orientationchange","inner":"440x796"}
+{"at":31804,"page":"jbulmt","t":4614,"event":"resize","inner":"956x376"}
+{"at":31841,"order":"turn left","answer":"ok","ms":1490}
+{"at":122951,"order":"turn left","answer":"ok","ms":1056}
+{"at":125065,"page":"apmze1","t":0,"hello":"landscape","url":"http://localhost:8123/?dev&tier=medium&case=landscape","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":126166,"page":"apmze1","t":874,"console":"info","text":"[gpu] Apple GPU"}
+{"at":126723,"page":"apmze1","t":1045,"event":"pageshow","inner":"956x376"}
+{"at":177025,"page":"apmze1","t":51295,"event":"orientationchange","inner":"956x376"}
+{"at":177795,"page":"apmze1","t":52612,"event":"resize","inner":"440x796"}
+{"at":177804,"order":"turn portrait","answer":"ok","ms":2901}
+{"at":182631,"page":"apmze1","t":57591,"event":"orientationchange","inner":"440x796"}
+{"at":183232,"page":"apmze1","t":57903,"event":"resize","inner":"956x376"}
+{"at":183272,"order":"turn left","answer":"ok","ms":965}
+{"at":194331,"page":"apmze1","t":69031,"event":"orientationchange","inner":"956x376"}
+{"at":194355,"order":"turn right","answer":"ok","ms":503}
+{"at":200782,"page":"apmze1","t":75390,"event":"orientationchange","inner":"956x376"}
+{"at":200800,"order":"turn left","answer":"ok","ms":492}
+{"at":203341,"order":"home","answer":"ok","ms":2355}
+{"at":206111,"page":"apmze1","t":81064,"event":"hidden"}
+{"at":208153,"page":"apmze1","t":81718,"event":"visible"}
+{"at":208168,"order":"back","answer":"ok","ms":1816}
+{"at":214264,"order":"home","answer":"ok","ms":1007}
+{"at":215088,"page":"apmze1","t":90053,"event":"hidden"}
+{"at":216114,"order":"turn portrait","answer":"ok","ms":40}
+{"at":218030,"page":"apmze1","t":92877,"event":"visible"}
+{"at":218485,"page":"apmze1","t":93457,"event":"orientationchange","inner":"956x376"}
+{"at":218875,"page":"apmze1","t":93748,"event":"resize","inner":"440x796"}
+{"at":219087,"order":"back","answer":"ok","ms":1465}
+{"at":223925,"page":"apmze1","t":98893,"event":"orientationchange","inner":"440x796"}
+{"at":224303,"page":"apmze1","t":99070,"event":"resize","inner":"956x376"}
+{"at":224460,"order":"turn left","answer":"ok","ms":726}
+{"at":229980,"order":"turn left","answer":"ok","ms":44}
+{"at":230509,"page":"lapuad","t":0,"hello":"loading-two-turns","url":"http://localhost:8123/?dev&tier=medium&case=loading-two-turns","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":230516,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":231125,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":231126,"page":"lapuad","t":375,"console":"info","text":"[gpu] Apple GPU"}
+{"at":231900,"page":"lapuad","t":496,"event":"pageshow","inner":"956x376"}
+{"at":232001,"order":"turn portrait","answer":"ok","ms":279}
+{"at":232344,"page":"lapuad","t":1343,"event":"orientationchange","inner":"956x376"}
+{"at":232464,"page":"lapuad","t":1422,"event":"resize","inner":"440x796"}
+{"at":232584,"order":"turn left","answer":"ok","ms":582}
+{"at":232585,"page":"lapuad","t":1950,"event":"orientationchange","inner":"440x796"}
+{"at":232747,"page":"lapuad","t":2045,"event":"resize","inner":"956x376"}
+{"at":265889,"order":"turn left","answer":"ok","ms":218}
+{"at":266703,"page":"52kr1s","t":1,"hello":"loading-to-upright","url":"http://localhost:8123/?dev&tier=medium&case=loading-to-upright","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":266707,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":267836,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":267837,"page":"52kr1s","t":493,"console":"info","text":"[gpu] Apple GPU"}
+{"at":268446,"page":"52kr1s","t":719,"event":"pageshow","inner":"956x376"}
+{"at":269574,"page":"52kr1s","t":2100,"event":"orientationchange","inner":"956x376"}
+{"at":269590,"order":"turn portrait","answer":"ok","ms":1075}
+{"at":269601,"page":"52kr1s","t":2265,"event":"resize","inner":"440x796"}
+{"at":295659,"page":"52kr1s","t":28916,"event":"orientationchange","inner":"440x796"}
+{"at":296382,"order":"turn left","answer":"ok","ms":981}
+{"at":296604,"page":"52kr1s","t":29768,"event":"resize","inner":"956x376"}
+{"at":301587,"page":"52kr1s","t":34725,"event":"orientationchange","inner":"956x376"}
+{"at":301778,"order":"turn portrait","answer":"ok","ms":556}
+{"at":301780,"page":"52kr1s","t":34898,"event":"resize","inner":"440x796"}

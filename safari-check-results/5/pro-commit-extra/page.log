@@ -1,0 +1,40 @@
+{"at":4,"hands":true}
+{"at":643,"order":"turn portrait","answer":"ok","ms":639}
+{"at":38206,"page":"pjo0u9","t":36,"hello":"/__blank","url":"http://localhost:8123/__blank","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":39129,"page":"pjo0u9","t":152,"event":"pageshow","inner":"980x1741"}
+{"at":40097,"page":"pjo0u9","t":1502,"event":"orientationchange","inner":"980x1741"}
+{"at":41417,"page":"pjo0u9","t":1812,"event":"resize","inner":"980x442"}
+{"at":42353,"order":"turn left","answer":"ok","ms":3225}
+{"at":44911,"page":"5fjvfj","t":1,"hello":"bars","url":"http://localhost:8123/?dev&tier=medium&case=bars","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":52270,"page":"5fjvfj","t":6055,"console":"info","text":"[gpu] Apple GPU"}
+{"at":55740,"page":"5fjvfj","t":6690,"event":"pageshow","inner":"874x338"}
+{"at":138426,"page":"5fjvfj","t":94032,"console":"info","text":"[voice] tts fallback {\"id\":\"shift_start\",\"speaker\":\"yoldas\",\"reason\":\"timeout\"}"}
+{"at":138433,"page":"5fjvfj","t":94032,"console":"info","text":"[voice] no \"tr\" speech voice available, subtitles only"}
+{"at":151791,"order":"tap safari address","answer":"tapped Address (170.5, 19.0, 537.0, 44.0)","ms":13372}
+{"at":170631,"order":"tapat 40 250","answer":"ok","ms":1095}
+{"at":177726,"order":"tap safari pagemenu","answer":"nothing to tap","ms":726}
+{"at":186100,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/pro-commit-extra/tree-menu.txt","answer":"ok","ms":3963}
+{"at":187161,"order":"tap safari hidetoolbar","answer":"nothing to tap","ms":1061}
+{"at":212364,"page":"5fjvfj","t":168161,"event":"orientationchange","inner":"874x338"}
+{"at":217671,"order":"turn portrait","answer":"ok","ms":9038}
+{"at":218120,"page":"5fjvfj","t":169782,"event":"resize","inner":"402x714"}
+{"at":220723,"page":"5fjvfj","t":174648,"event":"orientationchange","inner":"402x714"}
+{"at":221480,"page":"5fjvfj","t":175884,"event":"resize","inner":"874x402"}
+{"at":222216,"page":"5fjvfj","t":177480,"event":"resize","inner":"874x338"}
+{"at":222349,"order":"turn left","answer":"ok","ms":4209}
+{"at":235081,"order":"turn left","answer":"ok","ms":457}
+{"at":236834,"page":"dqvwoh","t":4,"hello":"before-standalone","url":"http://localhost:8123/?dev&tier=medium&case=before-standalone","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"402x874@3"}
+{"at":237815,"page":"dqvwoh","t":532,"console":"info","text":"[gpu] Apple GPU"}
+{"at":239499,"page":"dqvwoh","t":792,"event":"pageshow","inner":"874x338"}
+{"at":263855,"order":"tap safari share","answer":"nothing to tap","ms":3419}
+{"at":281905,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/pro-commit-extra/tree-share.txt","answer":"ok","ms":13993}
+{"at":290640,"order":"tap safari addtohome","answer":"nothing to tap","ms":291}
+{"at":292118,"order":"swipeup","answer":"ok","ms":1472}
+{"at":295719,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/pro-commit-extra/tree-share2.txt","answer":"ok","ms":2097}
+{"at":298167,"order":"tap safari addtohome","answer":"nothing to tap","ms":236}
+{"at":304131,"order":"tree safari /Users/runner/work/maps-from-hell/maps-from-hell/results/pro-commit-extra/tree-add.txt","answer":"ok","ms":1747}
+{"at":304336,"order":"tap safari add","answer":"nothing to tap","ms":199}
+{"at":308507,"order":"home","answer":"ok","ms":1668}
+{"at":310128,"order":"turn portrait","answer":"ok","ms":1467}
+{"at":312321,"page":"dqvwoh","t":75516,"event":"hidden"}
+{"at":314240,"order":"tap springboard app","answer":"nothing to tap","ms":556}

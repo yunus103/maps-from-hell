@@ -1,0 +1,7452 @@
+{
+ "results": [
+  {
+   "name": "loading-turn-gate",
+   "fails": [
+    "stretched: buffer 880x1592 (0.553) on a canvas of 956x376 (2.543)",
+    "camera aspect 0.553, canvas 2.543",
+    "buffer 880x1592 is smaller than 1912x752 (pixel ratio 2)"
+   ],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-turn",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      880,
+      1592
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 0.5527638190954773,
+    "target": [
+     880,
+     1592
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     },
+     {
+      "name": "gate-logo.logo-tr",
+      "box": [
+       328,
+       66.6,
+       628,
+       235.8
+      ]
+     },
+     {
+      "name": "gate-ico",
+      "box": [
+       387.9,
+       261.4,
+       418.1,
+       291.5
+      ]
+     },
+     {
+      "name": "gate-text",
+      "box": [
+       428.1,
+       266.3,
+       554.7,
+       286.6
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "loading-turn-title",
+   "fails": [
+    "stretched: buffer 880x1592 (0.553) on a canvas of 956x376 (2.543)",
+    "camera aspect 0.553, canvas 2.543",
+    "buffer 880x1592 is smaller than 1912x752 (pixel ratio 2)"
+   ],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-turn",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      880,
+      1592
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 0.5527638190954773,
+    "target": [
+     880,
+     1592
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "loading-turn-drive",
+   "fails": [
+    "stretched: buffer 880x1592 (0.553) on a canvas of 956x376 (2.543)",
+    "camera aspect 0.553, canvas 2.543",
+    "buffer 880x1592 is smaller than 1912x752 (pixel ratio 2)"
+   ],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "driving",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-turn",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      880,
+      1592
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 0.5527638190954773,
+    "target": [
+     880,
+     1592
+    ],
+    "html": "is-touch vp-landscape is-driving",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ]
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       429.2,
+       13.2,
+       625.8,
+       61.2
+      ]
+     },
+     {
+      "name": "item-img",
+      "box": [
+       437.8,
+       21.8,
+       468.6,
+       52.6
+      ]
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       479.9,
+       27.8,
+       498.6,
+       46.5
+      ]
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       502.5,
+       28.2,
+       532.7,
+       46.2
+      ]
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       543.5,
+       23.1,
+       618.9,
+       51.3
+      ]
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       570.8,
+       28.7,
+       612.5,
+       45.7
+      ]
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ]
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "sub-who.sub-who--yoldas",
+      "box": [
+       330.1,
+       294.2,
+       391.7,
+       310.7
+      ]
+     },
+     {
+      "name": "sub-text",
+      "box": [
+       398.9,
+       295.8,
+       625.9,
+       311.4
+      ]
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ]
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ]
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ]
+     },
+     {
+      "name": "touch-steer",
+      "box": [
+       70.1,
+       274.9,
+       235.8,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-gas",
+      "box": [
+       818.3,
+       254.6,
+       885.9,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-brake",
+      "box": [
+       725.6,
+       291.8,
+       810.1,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-hand",
+      "box": [
+       739.1,
+       226.2,
+       796.6,
+       283.6
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-horn",
+      "box": [
+       827,
+       202.4,
+       871,
+       246.4
+      ]
+     },
+     {
+      "name": "hud-part.hud-radio.show.named",
+      "box": [
+       660.4,
+       13.2,
+       789.5,
+       57.2
+      ]
+     },
+     {
+      "name": "radio-ico",
+      "box": [
+       669,
+       26.9,
+       685.5,
+       43.4
+      ]
+     },
+     {
+      "name": "radio-name",
+      "box": [
+       705,
+       27.7,
+       780.9,
+       42.7
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-reset",
+      "box": [
+       795,
+       13.2,
+       839,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-pause",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "landscape-gate",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "vp-landscape is-touch",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     },
+     {
+      "name": "gate-logo.logo-tr",
+      "box": [
+       328,
+       66.6,
+       628,
+       235.8
+      ]
+     },
+     {
+      "name": "gate-ico",
+      "box": [
+       386.5,
+       261.1,
+       417.1,
+       291.8
+      ]
+     },
+     {
+      "name": "gate-text",
+      "box": [
+       427.3,
+       266.1,
+       555.9,
+       286.8
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "landscape-title",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "vp-landscape is-touch",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "landscape-board",
+   "fails": [],
+   "warns": [
+    "sub-who.sub-who--yoldas [306,342.2,367.6,358.7] on the home bar",
+    "sub-text [374.8,343.8,650.1,359.4] on the home bar"
+   ],
+   "problems": 0,
+   "snap": {
+    "phase": "board",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "vp-landscape is-touch",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "sub-who.sub-who--yoldas",
+      "box": [
+       306,
+       342.2,
+       367.6,
+       358.7
+      ]
+     },
+     {
+      "name": "sub-text",
+      "box": [
+       374.8,
+       343.8,
+       650.1,
+       359.4
+      ]
+     },
+     {
+      "name": "head-ico",
+      "box": [
+       93,
+       31.5,
+       121.6,
+       60.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "scr-title",
+      "box": [
+       128.2,
+       24.4,
+       534.5,
+       42.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "board-tag",
+      "box": [
+       128.2,
+       47.2,
+       313.8,
+       67.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen scr-head head-meta span",
+      "box": [
+       541.1,
+       34.6,
+       591.4,
+       57
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen scr-head head-meta span",
+      "box": [
+       596.9,
+       34.6,
+       627.4,
+       57
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen scr-head head-meta span",
+      "box": [
+       632.9,
+       34.6,
+       682.2,
+       57
+      ],
+      "clipped": true
+     },
+     {
+      "name": "meta-trust",
+      "box": [
+       687.7,
+       34.6,
+       757.4,
+       57
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket",
+      "box": [
+       154.9,
+       67.8,
+       367.8,
+       266.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "badge-ico.badge-face",
+      "box": [
+       307.4,
+       83.7,
+       323.2,
+       99.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen tickets ticket badges badge span",
+      "box": [
+       325.6,
+       83.8,
+       345.3,
+       98.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-item",
+      "box": [
+       166.7,
+       105.1,
+       353.3,
+       123.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-cust-label",
+      "box": [
+       202.8,
+       124.1,
+       262.5,
+       139.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-cust-name",
+      "box": [
+       266.5,
+       122.7,
+       318,
+       138
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-ico",
+      "box": [
+       167.7,
+       148.7,
+       184.7,
+       165.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-name",
+      "box": [
+       189.2,
+       147.6,
+       274.4,
+       163.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-ico",
+      "box": [
+       168.2,
+       166.2,
+       185.1,
+       183.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-name",
+      "box": [
+       189.7,
+       165.3,
+       267.5,
+       181.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       168.8,
+       190.4,
+       214.9,
+       205.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-val.num",
+      "box": [
+       169.2,
+       204.4,
+       215.4,
+       222.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       320.1,
+       186.8,
+       355.4,
+       201.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-val.num",
+      "box": [
+       320.4,
+       200.8,
+       355.8,
+       218.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       169.8,
+       225.3,
+       214.1,
+       240.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "pay-val.num",
+      "box": [
+       170.1,
+       239.3,
+       214.6,
+       256.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       258.9,
+       221.6,
+       356.3,
+       238.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "pay-ico",
+      "box": [
+       299.9,
+       237.4,
+       314.6,
+       252.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen tickets ticket ticket-pay pay-cell pay-val span",
+      "box": [
+       317,
+       235.6,
+       356.7,
+       252.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket",
+      "box": [
+       374.1,
+       70.5,
+       581.9,
+       263.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "badge-ico",
+      "box": [
+       469.4,
+       85.3,
+       484.8,
+       100.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen tickets ticket badges badge span",
+      "box": [
+       487.6,
+       86,
+       563.8,
+       100
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-item",
+      "box": [
+       384.9,
+       107.5,
+       571.1,
+       121.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-cust-label",
+      "box": [
+       428.8,
+       124.2,
+       488.1,
+       138.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-cust-name",
+      "box": [
+       492.5,
+       124.2,
+       527.2,
+       138.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-ico",
+      "box": [
+       384.9,
+       146.6,
+       401.4,
+       163.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-name",
+      "box": [
+       406.3,
+       147.9,
+       490.2,
+       161.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-ico",
+      "box": [
+       384.9,
+       164.2,
+       401.4,
+       180.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-name",
+      "box": [
+       406.3,
+       165.5,
+       478.4,
+       179.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       384.9,
+       189.2,
+       430.6,
+       203.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-val.num",
+      "box": [
+       384.9,
+       203.2,
+       430.6,
+       220.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       536.1,
+       189.2,
+       571.1,
+       203.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-val.num",
+      "box": [
+       536.1,
+       203.2,
+       571.1,
+       220.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       384.9,
+       224,
+       428.9,
+       238
+      ],
+      "clipped": true
+     },
+     {
+      "name": "pay-val.num",
+      "box": [
+       384.9,
+       238,
+       428.9,
+       253.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       474,
+       224,
+       571.1,
+       238
+      ],
+      "clipped": true
+     },
+     {
+      "name": "pay-ico",
+      "box": [
+       514.7,
+       238.8,
+       529,
+       253
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen tickets ticket ticket-pay pay-cell pay-val span",
+      "box": [
+       531.8,
+       238,
+       571.1,
+       253.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket",
+      "box": [
+       588.2,
+       67.8,
+       801.1,
+       266.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "badge.badge-job",
+      "box": [
+       603.2,
+       79.9,
+       710.3,
+       104.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "badge-ico",
+      "box": [
+       721,
+       86,
+       736.8,
+       101.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen tickets ticket badges badge span",
+      "box": [
+       739.2,
+       87.2,
+       782.5,
+       102.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-item",
+      "box": [
+       602.7,
+       105.1,
+       789.3,
+       123.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-cust-label",
+      "box": [
+       643.2,
+       122.8,
+       688.2,
+       138
+      ],
+      "clipped": true
+     },
+     {
+      "name": "ticket-cust-name",
+      "box": [
+       692.2,
+       124.1,
+       747.9,
+       139.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-ico",
+      "box": [
+       601.6,
+       144.2,
+       618.6,
+       161.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-name",
+      "box": [
+       623.1,
+       146,
+       709.7,
+       162.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-ico",
+      "box": [
+       601.2,
+       161.8,
+       618.1,
+       178.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stop-name",
+      "box": [
+       622.7,
+       163.6,
+       707.8,
+       179.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       600.6,
+       186.8,
+       646.7,
+       201.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-val.num",
+      "box": [
+       600.2,
+       200.8,
+       646.3,
+       218.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       751.8,
+       190.7,
+       787.2,
+       205.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-val.num",
+      "box": [
+       751.4,
+       204.7,
+       786.8,
+       222.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       599.7,
+       221.6,
+       644.1,
+       236.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "pay-val.num",
+      "box": [
+       599.3,
+       235.6,
+       643.7,
+       252.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "stat-label",
+      "box": [
+       688.8,
+       223.9,
+       786.2,
+       240.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "pay-ico",
+      "box": [
+       719.2,
+       239.4,
+       733.9,
+       254.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen tickets ticket ticket-pay pay-cell pay-val span",
+      "box": [
+       736.4,
+       239.2,
+       785.9,
+       256.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "trust-tip-ico",
+      "box": [
+       79.4,
+       279.4,
+       97,
+       297
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen trust-tip trust-tip-body strong",
+      "box": [
+       103.6,
+       273.9,
+       209.2,
+       287.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "screens screen trust-tip trust-tip-body span",
+      "box": [
+       103.6,
+       272.9,
+       833.4,
+       303.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "landscape-drive",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "driving",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "vp-landscape is-touch is-driving",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ]
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       433.6,
+       13.2,
+       621.4,
+       61.2
+      ]
+     },
+     {
+      "name": "item-img",
+      "box": [
+       442.2,
+       21.8,
+       473,
+       52.6
+      ]
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       484.3,
+       27.8,
+       503,
+       46.5
+      ]
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       506.8,
+       28.2,
+       537.1,
+       46.2
+      ]
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       547.9,
+       23.1,
+       614.5,
+       51.3
+      ]
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       575.2,
+       28.7,
+       608.1,
+       45.7
+      ]
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ]
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "sub-who.sub-who--yoldas",
+      "box": [
+       303.5,
+       294.2,
+       365.1,
+       310.7
+      ]
+     },
+     {
+      "name": "sub-text",
+      "box": [
+       372.3,
+       295.8,
+       652.6,
+       311.4
+      ]
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ]
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ]
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ]
+     },
+     {
+      "name": "touch-steer",
+      "box": [
+       70.1,
+       274.9,
+       235.8,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-gas",
+      "box": [
+       818.3,
+       254.6,
+       885.9,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-brake",
+      "box": [
+       725.6,
+       291.8,
+       810.1,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-hand",
+      "box": [
+       739.1,
+       226.2,
+       796.6,
+       283.6
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-horn",
+      "box": [
+       827,
+       202.4,
+       871,
+       246.4
+      ]
+     },
+     {
+      "name": "hud-part.hud-radio.show.named",
+      "box": [
+       660.4,
+       13.2,
+       789.5,
+       57.2
+      ]
+     },
+     {
+      "name": "radio-ico",
+      "box": [
+       669,
+       26.9,
+       685.5,
+       43.4
+      ]
+     },
+     {
+      "name": "radio-name",
+      "box": [
+       705,
+       27.7,
+       780.9,
+       42.7
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-reset",
+      "box": [
+       795,
+       13.2,
+       839,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-pause",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "drive-upright",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "paused",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     440,
+     796
+    ],
+    "visual": [
+     440,
+     796,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     0
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "canvas": {
+     "client": [
+      440,
+      796
+     ],
+     "buffer": [
+      660,
+      1194
+     ],
+     "box": [
+      0,
+      0,
+      440,
+      796
+     ]
+    },
+    "pixelRatio": 1.5,
+    "cameraAspect": 0.5527638190954773,
+    "target": [
+     660,
+     1194
+    ],
+    "html": "is-touch rotate-hold vp-portrait",
+    "app": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "ui": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "parts": [
+     {
+      "name": "rotate-ico",
+      "box": [
+       201.3,
+       336.9,
+       238.7,
+       391.9
+      ]
+     },
+     {
+      "name": "rotate-title",
+      "box": [
+       143.1,
+       398.5,
+       296.9,
+       422.5
+      ]
+     },
+     {
+      "name": "rotate-body",
+      "box": [
+       74.8,
+       429.1,
+       365.2,
+       459.1
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "drive-turned-back",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "paused",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1434,
+      564
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 1.5,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1434,
+     564
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       433.6,
+       13.2,
+       621.4,
+       61.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "item-img",
+      "box": [
+       442.2,
+       21.8,
+       473,
+       52.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       484.3,
+       27.8,
+       503,
+       46.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       506.8,
+       28.2,
+       537.1,
+       46.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       547.9,
+       23.1,
+       614.5,
+       51.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       575.2,
+       28.7,
+       608.1,
+       45.7
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "scr-title",
+      "box": [
+       313.9,
+       77,
+       424.9,
+       94.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       432.6,
+       63.6,
+       476.6,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       480.4,
+       63.6,
+       524.4,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.pause-wide",
+      "box": [
+       313.9,
+       113.7,
+       642.1,
+       157.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       447.5,
+       126.8,
+       508.5,
+       143.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-guide",
+      "box": [
+       313.9,
+       162.6,
+       475.5,
+       206.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       353.4,
+       175.8,
+       436,
+       192.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.map-open",
+      "box": [
+       480.5,
+       162.6,
+       642.1,
+       206.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       517.1,
+       175.8,
+       605.5,
+       192.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       313.9,
+       211.5,
+       475.5,
+       255.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       370.7,
+       224.7,
+       418.8,
+       241.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       480.5,
+       211.5,
+       642.1,
+       255.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       520.6,
+       224.7,
+       602,
+       241.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.pause-wide.btn-quit",
+      "box": [
+       313.9,
+       260.5,
+       642.1,
+       304.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       423.7,
+       273.7,
+       532.3,
+       290.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "privacy-link",
+      "box": [
+       531,
+       63.6,
+       642.1,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "drive-resumed",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "driving",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1434,
+      564
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 1.5,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1434,
+     564
+    ],
+    "html": "is-touch vp-landscape is-driving",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ]
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       433.6,
+       13.2,
+       621.4,
+       61.2
+      ]
+     },
+     {
+      "name": "item-img",
+      "box": [
+       442.2,
+       21.8,
+       473,
+       52.6
+      ]
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       484.3,
+       27.8,
+       503,
+       46.5
+      ]
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       506.8,
+       28.2,
+       537.1,
+       46.2
+      ]
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       547.9,
+       23.1,
+       614.5,
+       51.3
+      ]
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       575.2,
+       28.7,
+       608.1,
+       45.7
+      ]
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ]
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ]
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ]
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ]
+     },
+     {
+      "name": "touch-steer",
+      "box": [
+       70.1,
+       274.9,
+       235.8,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-gas",
+      "box": [
+       818.3,
+       254.6,
+       885.9,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-brake",
+      "box": [
+       725.6,
+       291.8,
+       810.1,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-hand",
+      "box": [
+       739.1,
+       226.2,
+       796.6,
+       283.6
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-horn",
+      "box": [
+       827,
+       202.4,
+       871,
+       246.4
+      ]
+     },
+     {
+      "name": "hud-part.hud-radio.show",
+      "box": [
+       742.2,
+       13.2,
+       789.5,
+       57.2
+      ]
+     },
+     {
+      "name": "radio-ico",
+      "box": [
+       750.8,
+       26.9,
+       767.3,
+       43.4
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-reset",
+      "box": [
+       795,
+       13.2,
+       839,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-pause",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "drive-other-side",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "driving",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     -90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1195,
+      470
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 1.25,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1195,
+     470
+    ],
+    "html": "is-touch vp-landscape is-driving",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ]
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ]
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ]
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       433.6,
+       13.2,
+       621.4,
+       61.2
+      ]
+     },
+     {
+      "name": "item-img",
+      "box": [
+       442.2,
+       21.8,
+       473,
+       52.6
+      ]
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       484.3,
+       27.8,
+       503,
+       46.5
+      ]
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       506.8,
+       28.2,
+       537.1,
+       46.2
+      ]
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       547.9,
+       23.1,
+       614.5,
+       51.3
+      ]
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       575.2,
+       28.7,
+       608.1,
+       45.7
+      ]
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ]
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ]
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ]
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ]
+     },
+     {
+      "name": "touch-steer",
+      "box": [
+       70.1,
+       274.9,
+       235.8,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-gas",
+      "box": [
+       818.3,
+       254.6,
+       885.9,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-brake",
+      "box": [
+       725.6,
+       291.8,
+       810.1,
+       349.3
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-hand",
+      "box": [
+       739.1,
+       226.2,
+       796.6,
+       283.6
+      ]
+     },
+     {
+      "name": "tbtn.tbtn-horn",
+      "box": [
+       827,
+       202.4,
+       871,
+       246.4
+      ]
+     },
+     {
+      "name": "hud-part.hud-radio.show",
+      "box": [
+       742.2,
+       13.2,
+       789.5,
+       57.2
+      ]
+     },
+     {
+      "name": "radio-ico",
+      "box": [
+       750.8,
+       26.9,
+       767.3,
+       43.4
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-reset",
+      "box": [
+       795,
+       13.2,
+       839,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.ctl-touch.cbtn-pause",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "home-and-back",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "paused",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1195,
+      470
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 1.25,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1195,
+     470
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       433.6,
+       13.2,
+       621.4,
+       61.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "item-img",
+      "box": [
+       442.2,
+       21.8,
+       473,
+       52.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       484.3,
+       27.8,
+       503,
+       46.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       506.8,
+       28.2,
+       537.1,
+       46.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       547.9,
+       23.1,
+       614.5,
+       51.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       575.2,
+       28.7,
+       608.1,
+       45.7
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "scr-title",
+      "box": [
+       313.9,
+       77,
+       424.9,
+       94.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       432.6,
+       63.6,
+       476.6,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       480.4,
+       63.6,
+       524.4,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.pause-wide",
+      "box": [
+       313.9,
+       113.7,
+       642.1,
+       157.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       447.5,
+       126.8,
+       508.5,
+       143.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-guide",
+      "box": [
+       313.9,
+       162.6,
+       475.5,
+       206.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       353.4,
+       175.8,
+       436,
+       192.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.map-open",
+      "box": [
+       480.5,
+       162.6,
+       642.1,
+       206.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       517.1,
+       175.8,
+       605.5,
+       192.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       313.9,
+       211.5,
+       475.5,
+       255.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       370.7,
+       224.7,
+       418.8,
+       241.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       480.5,
+       211.5,
+       642.1,
+       255.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       520.6,
+       224.7,
+       602,
+       241.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.pause-wide.btn-quit",
+      "box": [
+       313.9,
+       260.5,
+       642.1,
+       304.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       423.7,
+       273.7,
+       532.3,
+       290.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "privacy-link",
+      "box": [
+       531,
+       63.6,
+       642.1,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "home-turn-back",
+   "fails": [],
+   "warns": [
+    "hud-part.hud-order.show.has-order [310.2,13.2,551.3,61.2] outside the visible box, dimmed behind the pause menu",
+    "hud-part.dest-pointer.show.is-pickup [473.4,23.1,542.8,51.3] outside the visible box, dimmed behind the pause menu",
+    "dp-dist.num [501.3,28.7,534.2,45.7] outside the visible box, dimmed behind the pause menu"
+   ],
+   "problems": 0,
+   "snap": {
+    "phase": "paused",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     440,
+     796
+    ],
+    "visual": [
+     440,
+     796,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     0
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "canvas": {
+     "client": [
+      440,
+      796
+     ],
+     "buffer": [
+      550,
+      995
+     ],
+     "box": [
+      0,
+      0,
+      440,
+      796
+     ]
+    },
+    "pixelRatio": 1.25,
+    "cameraAspect": 0.5527638190954773,
+    "target": [
+     550,
+     995
+    ],
+    "html": "is-touch vp-portrait",
+    "app": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "ui": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       13.2,
+       13.2,
+       292.7,
+       75.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       21.2,
+       18.5,
+       39.9,
+       37.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       43.2,
+       18.8,
+       88.5,
+       36.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       100.8,
+       18.5,
+       119.5,
+       37.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       122.8,
+       18.8,
+       142.7,
+       36.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       155,
+       18.5,
+       173.7,
+       37.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       177,
+       18.8,
+       202.4,
+       36.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       214.7,
+       18.5,
+       233.4,
+       37.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       236.7,
+       18.8,
+       282.4,
+       36.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       19,
+       52.1,
+       37.7,
+       70.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       42.7,
+       52.5,
+       79.8,
+       70.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       310.2,
+       13.2,
+       551.3,
+       61.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "item-img",
+      "box": [
+       318.8,
+       21.8,
+       349.6,
+       52.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       363.7,
+       27.8,
+       382.3,
+       46.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       386.2,
+       28.2,
+       416.4,
+       46.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       473.4,
+       23.1,
+       542.8,
+       51.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       501.3,
+       28.7,
+       534.2,
+       45.7
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       245.4,
+       203.5,
+       429.6,
+       529.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "phone-appicon",
+      "box": [
+       271.4,
+       221.6,
+       289.8,
+       240
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "phone-brand",
+      "box": [
+       292.9,
+       224.4,
+       345.2,
+       240.6
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "phone-barclock.num",
+      "box": [
+       363.5,
+       227.4,
+       397.7,
+       242.9
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       305.4,
+       251.8,
+       376.5,
+       322.9
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       266.2,
+       332.5,
+       410.4,
+       365.2
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-ico",
+      "box": [
+       271.7,
+       369.4,
+       292.4,
+       390.1
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       296.9,
+       368.1,
+       385.5,
+       384.5
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       296.3,
+       380.7,
+       385,
+       396.6
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "face-img",
+      "box": [
+       293.8,
+       407,
+       374.1,
+       487.3
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       307.7,
+       492.2,
+       340.7,
+       507.6
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       168.2,
+       745.4,
+       271.9,
+       782.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       168.2,
+       745.4,
+       239.2,
+       782.8
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       242.5,
+       766.1,
+       271.9,
+       780.1
+      ],
+      "behind": true
+     },
+     {
+      "name": "panel-ico",
+      "box": [
+       84.5,
+       261.8,
+       115.3,
+       292.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "scr-title",
+      "box": [
+       123,
+       266.3,
+       256,
+       288.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       263.7,
+       255.2,
+       307.7,
+       299.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       311.5,
+       255.2,
+       355.5,
+       299.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "scr-sub",
+      "box": [
+       84.5,
+       309.1,
+       355.5,
+       324.1
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.pause-wide",
+      "box": [
+       84.5,
+       334,
+       355.5,
+       378
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       189.5,
+       347.2,
+       250.5,
+       364.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-guide",
+      "box": [
+       84.5,
+       384.6,
+       216.7,
+       428.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       109.3,
+       397.8,
+       191.9,
+       414.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.map-open",
+      "box": [
+       223.3,
+       384.6,
+       355.5,
+       428.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       245.2,
+       397.8,
+       333.6,
+       414.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       84.5,
+       435.2,
+       216.7,
+       479.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       126.6,
+       448.4,
+       174.6,
+       465.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       223.3,
+       435.2,
+       355.5,
+       479.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       248.7,
+       448.4,
+       330.1,
+       465.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.pause-wide.btn-quit",
+      "box": [
+       84.5,
+       485.8,
+       355.5,
+       529.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       165.7,
+       499,
+       274.3,
+       516
+      ],
+      "clipped": true
+     },
+     {
+      "name": "privacy-link",
+      "box": [
+       164.5,
+       539.7,
+       275.5,
+       583.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       333.3,
+       13.2,
+       377.3,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       382.8,
+       13.2,
+       426.8,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "home-turn-back-turned",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "paused",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=landscape",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1195,
+      470
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 1.25,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1195,
+     470
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "hud-part.hud-status.show",
+      "box": [
+       62,
+       13.2,
+       314.6,
+       71.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       69.5,
+       18.7,
+       86,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       88.7,
+       18.5,
+       130.9,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       141.6,
+       18.7,
+       158.1,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       160.8,
+       18.5,
+       179.4,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       190.1,
+       18.7,
+       206.6,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       209.3,
+       18.5,
+       233,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       243.6,
+       18.7,
+       260.1,
+       35.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       262.9,
+       18.5,
+       305.4,
+       35.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       67.8,
+       50.1,
+       84.3,
+       66.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "chip-val.num",
+      "box": [
+       89.3,
+       49.9,
+       123.6,
+       66.9
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-order.show.has-order",
+      "box": [
+       433.6,
+       13.2,
+       621.4,
+       61.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "item-img",
+      "box": [
+       442.2,
+       21.8,
+       473,
+       52.6
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-ico",
+      "box": [
+       484.3,
+       27.8,
+       503,
+       46.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "cell-val.num",
+      "box": [
+       506.8,
+       28.2,
+       537.1,
+       46.2
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.dest-pointer.show.is-pickup",
+      "box": [
+       547.9,
+       23.1,
+       614.5,
+       51.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "dp-dist.num",
+      "box": [
+       575.2,
+       28.7,
+       608.1,
+       45.7
+      ],
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-phone.show",
+      "box": [
+       723.5,
+       63,
+       896.7,
+       172.5
+      ],
+      "behind": true
+     },
+     {
+      "name": "turn-img",
+      "box": [
+       747.9,
+       81.7,
+       784,
+       117.8
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "phone-dist.num",
+      "box": [
+       801.9,
+       77.6,
+       886.6,
+       95.9
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-label",
+      "box": [
+       806.6,
+       96.8,
+       880.9,
+       111.4
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "target-name",
+      "box": [
+       806,
+       109.5,
+       880.6,
+       135.6
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "mood-label",
+      "box": [
+       781.6,
+       142.2,
+       814.3,
+       157.1
+      ],
+      "clipped": true,
+      "behind": true
+     },
+     {
+      "name": "hud-part.hud-speed.show",
+      "box": [
+       436.7,
+       329.6,
+       519.5,
+       356
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-val.num",
+      "box": [
+       436.7,
+       329.6,
+       486.8,
+       356
+      ],
+      "behind": true
+     },
+     {
+      "name": "speed-unit",
+      "box": [
+       490.1,
+       341.3,
+       519.5,
+       355.3
+      ],
+      "behind": true
+     },
+     {
+      "name": "scr-title",
+      "box": [
+       313.9,
+       77,
+       424.9,
+       94.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       432.6,
+       63.6,
+       476.6,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "lang-btn",
+      "box": [
+       480.4,
+       63.6,
+       524.4,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.pause-wide",
+      "box": [
+       313.9,
+       113.7,
+       642.1,
+       157.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       447.5,
+       126.8,
+       508.5,
+       143.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-guide",
+      "box": [
+       313.9,
+       162.6,
+       475.5,
+       206.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       353.4,
+       175.8,
+       436,
+       192.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.map-open",
+      "box": [
+       480.5,
+       162.6,
+       642.1,
+       206.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       517.1,
+       175.8,
+       605.5,
+       192.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       313.9,
+       211.5,
+       475.5,
+       255.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       370.7,
+       224.7,
+       418.8,
+       241.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       480.5,
+       211.5,
+       642.1,
+       255.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       520.6,
+       224.7,
+       602,
+       241.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.pause-wide.btn-quit",
+      "box": [
+       313.9,
+       260.5,
+       642.1,
+       304.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       423.7,
+       273.7,
+       532.3,
+       290.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "privacy-link",
+      "box": [
+       531,
+       63.6,
+       642.1,
+       107.6
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "loading-two-turns-gate",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-two-turns",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     },
+     {
+      "name": "gate-logo.logo-tr",
+      "box": [
+       328,
+       66.6,
+       628,
+       235.8
+      ]
+     },
+     {
+      "name": "gate-ico",
+      "box": [
+       389,
+       261.6,
+       418.8,
+       291.4
+      ]
+     },
+     {
+      "name": "gate-text",
+      "box": [
+       428.7,
+       266.4,
+       553.8,
+       286.5
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "loading-two-turns-title",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-two-turns",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "loading-to-upright-gate",
+   "fails": [
+    "stretched: buffer 1912x752 (2.543) on a canvas of 440x796 (0.553)",
+    "camera aspect 2.543, canvas 0.553",
+    "buffer 1912x752 is smaller than 880x1592 (pixel ratio 2)"
+   ],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-to-upright",
+    "inner": [
+     440,
+     796
+    ],
+    "visual": [
+     440,
+     796,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     0
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "canvas": {
+     "client": [
+      440,
+      796
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      440,
+      796
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "is-touch vp-portrait",
+    "app": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "ui": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       77,
+       198,
+       363,
+       358.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       66,
+       373.2,
+       374,
+       422.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       89.7,
+       387.4,
+       203.3,
+       407.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       66,
+       430,
+       374,
+       484
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       441.2,
+       293.7,
+       472.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       81,
+       458.2,
+       293.7,
+       472.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       66,
+       491.7,
+       216.2,
+       535.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       504.9,
+       173.3,
+       521.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       223.8,
+       491.7,
+       374,
+       535.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       238.8,
+       504.9,
+       273.5,
+       521.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       66,
+       543.4,
+       374,
+       587.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       556.5,
+       116.6,
+       573.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       102.7,
+       607,
+       121.4,
+       625.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       126.3,
+       609.3,
+       168.4,
+       623.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       173.4,
+       607.3,
+       192.4,
+       625.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       210.8,
+       609.3,
+       343.7,
+       623.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       333.3,
+       13.2,
+       377.3,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       382.8,
+       13.2,
+       426.8,
+       57.2
+      ]
+     },
+     {
+      "name": "gate-logo.logo-tr",
+      "box": [
+       63.8,
+       276.6,
+       376.1,
+       452.6
+      ]
+     },
+     {
+      "name": "gate-ico",
+      "box": [
+       128.5,
+       478,
+       159.1,
+       508.6
+      ]
+     },
+     {
+      "name": "gate-text",
+      "box": [
+       169.3,
+       483,
+       297.9,
+       503.6
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "loading-to-upright-title",
+   "fails": [
+    "stretched: buffer 1912x752 (2.543) on a canvas of 440x796 (0.553)",
+    "camera aspect 2.543, canvas 0.553",
+    "buffer 1912x752 is smaller than 880x1592 (pixel ratio 2)"
+   ],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-to-upright",
+    "inner": [
+     440,
+     796
+    ],
+    "visual": [
+     440,
+     796,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     0
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "canvas": {
+     "client": [
+      440,
+      796
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      440,
+      796
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "is-touch vp-portrait",
+    "app": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "ui": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       77,
+       198,
+       363,
+       358.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       66,
+       373.2,
+       374,
+       422.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       89.7,
+       387.4,
+       203.3,
+       407.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       66,
+       430,
+       374,
+       484
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       441.2,
+       293.7,
+       472.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       81,
+       458.2,
+       293.7,
+       472.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       66,
+       491.7,
+       216.2,
+       535.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       504.9,
+       173.3,
+       521.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       223.8,
+       491.7,
+       374,
+       535.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       238.8,
+       504.9,
+       273.5,
+       521.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       66,
+       543.4,
+       374,
+       587.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       556.5,
+       116.6,
+       573.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       102.7,
+       607,
+       121.4,
+       625.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       126.3,
+       609.3,
+       168.4,
+       623.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       173.4,
+       607.3,
+       192.4,
+       625.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       210.8,
+       609.3,
+       343.7,
+       623.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       333.3,
+       13.2,
+       377.3,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       382.8,
+       13.2,
+       426.8,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "title-turned",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-to-upright",
+    "inner": [
+     956,
+     376
+    ],
+    "visual": [
+     956,
+     376,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     90
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     62,
+     20,
+     62
+    ],
+    "canvas": {
+     "client": [
+      956,
+      376
+     ],
+     "buffer": [
+      1912,
+      752
+     ],
+     "box": [
+      0,
+      0,
+      956,
+      376
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 2.5425531914893615,
+    "target": [
+     1912,
+     752
+    ],
+    "html": "is-touch vp-landscape",
+    "app": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "ui": [
+     0,
+     0,
+     956,
+     376
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       68.6,
+       53.4,
+       269.1,
+       166.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       68.6,
+       173.9,
+       339.8,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       88.8,
+       191.5,
+       188.5,
+       209.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       347.4,
+       173.9,
+       618.6,
+       227.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       362.4,
+       185,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       362.4,
+       202,
+       575.1,
+       216
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       68.6,
+       235.5,
+       246.8,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       83.6,
+       248.7,
+       175.9,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       254.5,
+       235.5,
+       432.7,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       269.5,
+       248.7,
+       304.2,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       440.4,
+       235.5,
+       618.6,
+       279.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       455.3,
+       248.7,
+       491,
+       265.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       75,
+       293.3,
+       91.5,
+       309.8
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       96.4,
+       294.5,
+       138.5,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       143.5,
+       292.5,
+       162.4,
+       310.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       180.9,
+       294.5,
+       313.7,
+       308.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       800.5,
+       13.2,
+       844.5,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       850,
+       13.2,
+       894,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  },
+  {
+   "name": "title-turned-upright",
+   "fails": [],
+   "warns": [],
+   "problems": 0,
+   "snap": {
+    "phase": "title",
+    "hidden": false,
+    "booting": false,
+    "url": "?dev&tier=medium&case=loading-to-upright",
+    "inner": [
+     440,
+     796
+    ],
+    "visual": [
+     440,
+     796,
+     0,
+     0,
+     1
+    ],
+    "scroll": [
+     0,
+     0
+    ],
+    "screen": [
+     440,
+     956,
+     0
+    ],
+    "dpr": 3,
+    "safe": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "canvas": {
+     "client": [
+      440,
+      796
+     ],
+     "buffer": [
+      880,
+      1592
+     ],
+     "box": [
+      0,
+      0,
+      440,
+      796
+     ]
+    },
+    "pixelRatio": 2,
+    "cameraAspect": 0.5527638190954773,
+    "target": [
+     880,
+     1592
+    ],
+    "html": "is-touch vp-portrait",
+    "app": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "ui": [
+     0,
+     0,
+     440,
+     796
+    ],
+    "parts": [
+     {
+      "name": "logo-img",
+      "box": [
+       77,
+       198,
+       363,
+       358.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-primary.btn-big",
+      "box": [
+       66,
+       373.2,
+       374,
+       422.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       89.7,
+       387.4,
+       203.3,
+       407.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-daily",
+      "box": [
+       66,
+       430,
+       374,
+       484
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       441.2,
+       293.7,
+       472.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "daily-hint",
+      "box": [
+       81,
+       458.2,
+       293.7,
+       472.2
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary",
+      "box": [
+       66,
+       491.7,
+       216.2,
+       535.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       504.9,
+       173.3,
+       521.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-garage",
+      "box": [
+       223.8,
+       491.7,
+       374,
+       535.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       238.8,
+       504.9,
+       273.5,
+       521.9
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn.btn-secondary.btn-more",
+      "box": [
+       66,
+       543.4,
+       374,
+       587.4
+      ],
+      "clipped": true
+     },
+     {
+      "name": "btn-label",
+      "box": [
+       81,
+       556.5,
+       116.6,
+       573.5
+      ],
+      "clipped": true
+     },
+     {
+      "name": "chip-ico",
+      "box": [
+       102.7,
+       607,
+       121.4,
+       625.7
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-label",
+      "box": [
+       126.3,
+       609.3,
+       168.4,
+       623.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "best-val.num",
+      "box": [
+       173.4,
+       607.3,
+       192.4,
+       625.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "rank-line",
+      "box": [
+       210.8,
+       609.3,
+       343.7,
+       623.3
+      ],
+      "clipped": true
+     },
+     {
+      "name": "cbtn.cbtn-mute",
+      "box": [
+       333.3,
+       13.2,
+       377.3,
+       57.2
+      ]
+     },
+     {
+      "name": "cbtn.cbtn-fs",
+      "box": [
+       382.8,
+       13.2,
+       426.8,
+       57.2
+      ]
+     }
+    ],
+    "glError": 0,
+    "lost": false,
+    "problems": 0
+   }
+  }
+ ],
+ "notes": [],
+ "problems": [],
+ "loads": [
+  {
+   "page": "89muee",
+   "case": "/__blank",
+   "at": 31344
+  },
+  {
+   "page": "3abrsh",
+   "case": "loading-turn",
+   "at": 33820
+  },
+  {
+   "page": "ve0g9g",
+   "case": "landscape",
+   "at": 183964
+  },
+  {
+   "page": "r0jasw",
+   "case": "loading-two-turns",
+   "at": 293325
+  },
+  {
+   "page": "qnoi65",
+   "case": "loading-to-upright",
+   "at": 325567
+  }
+ ]
+}
