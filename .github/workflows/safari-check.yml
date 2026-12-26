@@ -37,7 +37,9 @@ jobs:
         run: |
           mkdir -p "$OUT" /tmp/mfh-hands
           sudo xcode-select -s /Applications/Xcode_27.2.app
-          { sw_vers; xcodebuild -version; xcrun simctl list devices available; } > "$OUT/host.txt"
+          { sw_vers; sysctl -n hw.ncpu hw.memsize; xcodebuild -version; xcrun simctl list devices available; } > "$OUT/host.txt"
+          { xcrun simctl help ui; xcrun devicectl device --help; xcodebuild -help | grep -A2 -iE "diagnostics|xctestrun"; } > "$OUT/tools.txt" 2>&1 || true
+          sudo mdutil -a -i off > /dev/null 2>&1 || true
           xcrun simctl list devices available -j > devices.json
           ID=$(python3 -c "import json,sys; d=json.load(open('devices.json'))['devices']; p=[x for k,v in d.items() if 'iOS-27-2' in k for x in v if x['name'].startswith('iPhone') and x['name'].endswith(sys.argv[1])]; p.sort(key=lambda x: x['name'].startswith('iPhone 17')); print(p[-1]['name'], file=sys.stderr); print(p[-1]['udid'])" "${{ matrix.size }}" 2>> "$OUT/host.txt")
           tail -1 "$OUT/host.txt"; echo "ID=$ID" >> "$GITHUB_ENV"
@@ -45,10 +47,29 @@ jobs:
           xcodebuild build-for-testing -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination "id=$ID" -derivedDataPath /tmp/hands-build > "$OUT/hands-build.log" 2>&1 & BUILD=$!
           xcrun simctl bootstatus "$ID" -b | tail -1
           wait $BUILD || { echo "the hands did not build"; grep -E "error|FAILED" "$OUT/hands-build.log" | head -20; }
+          # Xcode films every UI test from start to end, which a 7 GB machine can't afford next to the game.
+          python3 - <<'PY'
+          import glob, plistlib
+          for f in glob.glob('/tmp/hands-build/Build/Products/*.xctestrun'):
+              d = plistlib.load(open(f, 'rb'))
+              def visit(x):
+                  if isinstance(x, dict):
+                      if 'TestBundlePath' in x:
+                          x.update(SystemAttachmentLifetime='keepNever', UserAttachmentLifetime='keepNever', PreferredScreenCaptureFormat='screenshots')
+                      for v in x.values(): visit(v)
+                  elif isinstance(x, list):
+                      for v in x: visit(v)
+              visit(d)
+              plistlib.dump(d, open(f, 'wb'))
+              open('/tmp/hands.xctestrun-path', 'w').write(f)
+          PY
+          cp "$(cat /tmp/hands.xctestrun-path)" "$OUT/hands.xctestrun.txt" || true
+          pkill -f SWBBuildService || true
       - name: Turn the phone
-        timeout-minutes: 14
+        timeout-minutes: 13
         run: |
-          xcodebuild test-without-building -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination "id=$ID" -derivedDataPath /tmp/hands-build > "$OUT/hands.log" 2>&1 &
+          (set +e; while sleep 15; do date +%T; sysctl -n vm.swapusage vm.loadavg; memory_pressure -Q | tail -1; ps -axo rss=,pcpu=,comm= | sort -nr | head -9 | awk '{n=split($3,p,"/"); printf "%6d MB %5s%% %s\n", $1/1024, $2, p[n]}'; done > "$OUT/usage.log" 2>&1) &
+          xcodebuild test-without-building -xctestrun "$(cat /tmp/hands.xctestrun-path)" -destination "id=$ID" -collect-test-diagnostics never > "$OUT/hands.log" 2>&1 &
           for i in $(seq 120); do [ -f /tmp/mfh-hands/ready ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
           [ -f /tmp/mfh-hands/ready ] || { echo "no hands, using the Simulator's menu"; tail -30 "$OUT/hands.log"; open -a Simulator; sleep 10; }
           node tools/safari-check/layout.mjs dist "$OUT" sim "$ID"

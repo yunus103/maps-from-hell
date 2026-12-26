@@ -12,8 +12,9 @@ const PORT = 8124, BASE = `http://localhost:${PORT}`;
 const VIEW = [874, 402]; // CSS px, an iPhone 17 Pro on its side
 const SECONDS = +(process.env.SECONDS_EACH ?? 60);
 const DEADLINE = Date.now() + 14 * 60000;
-// dpr=3 and asiphone: the pixel ratios an iPhone picks, on a screen that has 1.
-const RUNS = [['medium-1', 'medium'], ['medium-2', 'medium'], ['high-1', 'high']];
+// At one pixel per CSS px the runner's virtual GPU holds 60 fps, so a long frame is a real hitch. With an iPhone's
+// pixels (dpr=3) it falls to ~40 fps by itself: that run only shows the game changing its resolution mid-drive.
+const RUNS = [['medium-1', 'medium', 1], ['medium-2', 'medium', 1], ['high-1', 'high', 1], ['medium-phone-pixels', 'medium', 3]];
 
 const lab = startLab({ dist, port: PORT, out });
 
@@ -61,9 +62,9 @@ function frames(t) {
 }
 
 const results = [];
-async function drive(name, tier) {
+async function drive(name, tier, dpr) {
   const before = lab.problems.length, loads = lab.loads.length;
-  const game = `dev&perf&mobile&asiphone&dpr=3&tier=${tier}&case=${name}`;
+  const game = `dev&perf&mobile&asiphone&dpr=${dpr}&tier=${tier}&case=${name}`;
   await open(`${BASE}/__frame?w=${VIEW[0]}&h=${VIEW[1]}&game=${encodeURIComponent(game)}`);
   await lab.nextLoad(loads, 60000);
   await lab.until(`window.__mfh && !document.getElementById('boot') && __mfh.renderer.info.programs.length > 0`, 90000, 500);
@@ -93,7 +94,13 @@ async function drive(name, tier) {
     return { t: __frames.t, report, all, spikes: spikes.sort((a, b) => b.dt - a.dt).slice(0, 20), phase: m.game.shift.state.phase, hidden: document.hidden, focus: document.hasFocus(), view: [innerWidth, innerHeight], glError: gl.getError(), lost: gl.isContextLost() };
   })()`, 30000);
   const end = await memory();
-  await lab.run(`new Promise((done) => requestAnimationFrame(() => fetch('/__shot?${name}.jpg', { method: 'POST', body: document.querySelector('.game-canvas').toDataURL('image/jpeg', 0.85) }).then(() => done(1))))`).catch(() => {});
+  await lab.run(`(async () => {
+    const c = document.querySelector('.game-canvas'), copy = document.createElement('canvas');
+    [copy.width, copy.height] = [c.width, c.height];
+    __mfh.post.render(0); // the picture is only there until the browser takes it
+    copy.getContext('2d').drawImage(c, 0, 0);
+    await fetch('/__shot?${name}.jpg', { method: 'POST', body: copy.toDataURL('image/jpeg', 0.85) });
+  })()`).catch((e) => console.log(`no picture: ${e.message}`));
   const { t, ...rest } = run;
   results.push({ name, tier, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
   save();
@@ -116,10 +123,10 @@ function save() {
   fs.writeFileSync(path.join(out, 'drive.md'), lines.join('\n'));
 }
 
-for (const [name, tier] of RUNS) {
+for (const [name, tier, dpr] of RUNS) {
   if (Date.now() > DEADLINE) break;
   try {
-    await drive(name, tier);
+    await drive(name, tier, dpr);
     console.log(name, JSON.stringify(results.at(-1).frames), JSON.stringify(results.at(-1).memory));
   } catch (e) {
     console.log(`${name} broke off: ${e.stack}`);

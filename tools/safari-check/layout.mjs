@@ -9,14 +9,20 @@ const [, , dist, out, kind, target] = process.argv;
 const PORT = 8123, BASE = `http://localhost:${PORT}`;
 const SETTLE = 3000; // ms after the last change before anything is recorded
 const HOLD = /rapier_wasm/; // the game waits for this file after it made its canvas, before it reads the size again
-const DEADLINE = Date.now() + 12 * 60000;
+const DEADLINE = Date.now() + 10 * 60000; // no new group after this
 const OFF = 0.01; // how far two aspects may be apart
 const TILT = 4; // px: the corners of a card that hangs at a slant may reach this far into the notch's strip
 
 const lab = startLab({ dist, port: PORT, out });
 const phone = kind === 'sim' ? await simulatorPhone(target, lab.note) : await chromePhone(target, [440, 956]);
 const results = [], notes = [];
-const note = (text) => { notes.push(text); console.log(`   ${text}`); };
+const started = Date.now();
+const say = (text) => {
+  const line = `${String(Math.round((Date.now() - started) / 1000)).padStart(4)} s  ${text}`;
+  console.log(line);
+  fs.appendFileSync(path.join(out, 'run.log'), line + '\n');
+};
+const note = (text) => { notes.push(text); say(`note: ${text}`); };
 
 // ---- judging ----
 const off = (a, b) => Math.abs(a / b - 1);
@@ -66,7 +72,7 @@ async function record(name, { upright = false } = {}) {
   }
   await phone.shot(path.join(out, `${name}.jpg`)).catch((e) => note(`no screenshot of ${name}: ${e.message}`));
   results.push({ name, ...verdict, problems: before, snap });
-  console.log(`${verdict.fails.length ? 'FAIL' : 'pass'} ${name}  ${verdict.fails.join(' | ')}`);
+  say(`${verdict.fails.length ? 'FAIL' : 'pass'} ${name}  ${verdict.fails.join(' | ')}`);
   save();
 }
 
@@ -78,7 +84,8 @@ async function turn(to) {
   await lab.until(`innerWidth > innerHeight === ${wide}`, 6000).catch(() => note(`the page did not turn (${to})`));
 }
 const booted = () => lab.until(`window.__mfh && !document.getElementById('boot') && __mfh.renderer.info.programs.length > 0`, 90000, 400)
-  .then(() => lab.run(`dispatchEvent(new KeyboardEvent('keydown', { code: 'F3' }))`)); // the developer panels go
+  .then(() => lab.run(`dispatchEvent(new KeyboardEvent('keydown', { code: 'F3' }))`)) // the developer panels go
+  .then(() => say('booted'));
 const start = (name, held) => {
   if (held) lab.hold(HOLD);
   return lab.goto(url(name));
@@ -102,7 +109,7 @@ const waitCanvas = () => lab.until(`!!document.querySelector('.game-canvas')`, 3
 async function group(name, f) {
   if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) return;
   if (Date.now() > DEADLINE) return note(`${name}: skipped, out of time`);
-  console.log(`-- ${name} (${Math.round((Date.now() - started) / 1000)} s)`);
+  say(`-- ${name}`);
   try {
     await f();
   } catch (e) {
@@ -125,7 +132,6 @@ function save() {
 }
 
 // ---- the cases ----
-const started = Date.now();
 await phone.turn('portrait');
 await phone.open(`${BASE}/__blank`);
 await lab.nextLoad(0, 90000);
@@ -243,5 +249,5 @@ save();
 await phone.close?.();
 lab.close();
 const failed = results.filter((r) => r.fails.length).length;
-console.log(`${results.length - failed} pass, ${failed} fail, ${Math.round((Date.now() - started) / 1000)} s`);
+say(`${results.length - failed} pass, ${failed} fail`);
 process.exit(0);
