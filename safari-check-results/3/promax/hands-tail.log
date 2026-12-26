@@ -1,0 +1,19 @@
+Command line invocation:
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/xcodebuild test-without-building -xctestrun /tmp/hands-build/Build/Products/Hands_iphonesimulator27.2-arm64.xctestrun -destination id=8032D466-0CD8-413E-84DF-4E303703E126 -collect-test-diagnostics never
+
+2026-12-26 02:42:57.551922+0000 Hands-Runner[6132:24282] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-12-26 02:43:12.606.
+Test Suite 'Hands.xctest' started at 2026-12-26 02:43:12.611.
+Test Suite 'Hands' started at 2026-12-26 02:43:12.611.
+Test Case '-[Hands.Hands testObey]' started.
+    t =     0.03s Start Test at 2026-12-26 02:43:12.638
+    t =     0.03s Set Up
+objc[6132]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.4rqqye/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x105c78310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.4rqqye/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1057dc398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     6.85s Setting device orientation to Portrait
+    t =     6.97s     Device orientation changed to Portrait
+    t =     7.05s     Wait for com.apple.springboard to idle
+    t =    95.42s Setting device orientation to Landscape Left
+    t =    95.59s     Device orientation changed to Landscape Left
+    t =    96.03s     Interface orientation changed to Landscape Right
+    t =    96.07s     Wait for com.apple.mobilesafari to idle

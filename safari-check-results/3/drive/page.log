@@ -1,0 +1,18 @@
+{"at":14717,"page":"xwjfms","t":21,"hello":"medium-1","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=1&tier=medium&case=medium-1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":15840,"page":"xwjfms","t":1388,"console":"info","text":"[gpu] Apple GPU"}
+{"at":15904,"page":"xwjfms","t":1447,"event":"pageshow","inner":"874x402"}
+{"at":37762,"page":"xwjfms","t":23256,"console":"log","text":"[perf] warmUpShaders 18728 ms, programs 114, quality level 0/0"}
+{"at":127486,"page":"kjss0g","t":9,"hello":"medium-2","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=1&tier=medium&case=medium-2","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":128293,"page":"kjss0g","t":873,"console":"info","text":"[gpu] Apple GPU"}
+{"at":128301,"page":"kjss0g","t":940,"event":"pageshow","inner":"874x402"}
+{"at":134091,"page":"kjss0g","t":6741,"console":"log","text":"[perf] warmUpShaders 3724 ms, programs 114, quality level 0/0"}
+{"at":219289,"page":"3nvto5","t":8,"hello":"high-1","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=1&tier=high&case=high-1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":220114,"page":"3nvto5","t":916,"console":"info","text":"[gpu] Apple GPU"}
+{"at":220117,"page":"3nvto5","t":989,"event":"pageshow","inner":"874x402"}
+{"at":232006,"page":"3nvto5","t":12884,"console":"log","text":"[perf] warmUpShaders 9073 ms, programs 114, quality level 0/0"}
+{"at":321089,"page":"3cq82a","t":11,"hello":"medium-phone-pixels","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=3&tier=medium&case=medium-phone-pixels","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":322149,"page":"3cq82a","t":772,"console":"info","text":"[gpu] Apple GPU"}
+{"at":322151,"page":"3cq82a","t":839,"event":"pageshow","inner":"874x402"}
+{"at":328924,"page":"3cq82a","t":7879,"console":"log","text":"[perf] warmUpShaders 4514 ms, programs 114, quality level 0/2"}
+{"at":386298,"page":"3cq82a","t":65249,"console":"log","text":"[perf] quality -> 1 {\"pixelRatio\":1.5,\"ao\":false,\"msaa\":0} at 65293 ms"}
+{"at":390323,"page":"3cq82a","t":69281,"console":"log","text":"[perf] quality -> 2 {\"pixelRatio\":1.25,\"ao\":false,\"msaa\":0} at 69325 ms"}
