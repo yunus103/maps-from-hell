@@ -53,7 +53,9 @@ export function startLab({ dist, port, out }) { // dist: a build, changed with u
       return res.end();
     }
     if (url.pathname === '/__shot') {
-      fs.writeFileSync(path.join(out, path.basename(url.search.slice(1))), Buffer.from((await body(req)).split(',')[1], 'base64'));
+      const parts = [];
+      for await (const d of req) parts.push(d);
+      fs.writeFileSync(path.join(out, path.basename(url.search.slice(1))), Buffer.concat(parts));
       return res.end();
     }
     if (url.pathname === '/__inject.js') return res.setHeader('Content-Type', 'text/javascript').end(fs.readFileSync(path.join(import.meta.dirname, 'inject.js')));

@@ -68,13 +68,7 @@ async function drive(name, build, query) {
     return { t: __frames.t, report, all, spikes: spikes.sort((a, b) => b.dt - a.dt).slice(0, 20), phase: m.game.shift.state.phase, hidden: document.hidden, focus: document.hasFocus(), view: [innerWidth, innerHeight], glError: gl.getError(), lost: gl.isContextLost() };
   })()`, 30000);
   const end = await memory();
-  await lab.run(`(async () => {
-    const c = document.querySelector('.game-canvas'), copy = document.createElement('canvas');
-    [copy.width, copy.height] = [c.width, c.height];
-    __mfh.post.render(0); // the picture is only there until the browser takes it
-    copy.getContext('2d').drawImage(c, 0, 0);
-    await fetch('/__shot?${name}.jpg', { method: 'POST', body: copy.toDataURL('image/jpeg', 0.85) });
-  })()`).catch((e) => console.log(`no picture: ${e.message}`));
+  await lab.run(`(__mfh.post.render(0), __lab.picture('${name}'))`).catch((e) => console.log(`no picture: ${e.message}`));
   const { t, ...rest } = run;
   results.push({ name, build, query, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
   save();

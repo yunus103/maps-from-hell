@@ -9,7 +9,7 @@ const [, , dist, out, kind, target] = process.argv;
 const PORT = 8123, BASE = `http://localhost:${PORT}`;
 const SETTLE = 3000; // ms after the last change before anything is recorded
 const HOLD = /rapier_wasm/; // the game waits for this file after it made its canvas, before it reads the size again
-const DEADLINE = Date.now() + 10 * 60000; // no new group after this
+const DEADLINE = Date.now() + 8.5 * 60000; // no new group after this
 const OFF = 0.01; // how far two aspects may be apart
 const TILT = 4; // px: the corners of a card that hangs at a slant may reach this far into the notch's strip
 

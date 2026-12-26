@@ -65,8 +65,25 @@
     return out;
   }
 
+  const encode = (c, type) => new Promise((done) => c.toBlob(done, type, 0.75));
+
   window.__lab = {
     problems,
+    // Call it right after a draw: the picture is only there until the browser takes it. Safari on the runner sometimes
+    // encodes to nothing, so there are two ways round that.
+    picture(name) {
+      const c = document.querySelector('.game-canvas'), copy = document.createElement('canvas');
+      [copy.width, copy.height] = [c.width, c.height];
+      const g = copy.getContext('2d', { willReadFrequently: true });
+      g.drawImage(c, 0, 0);
+      return (async () => {
+        let how = 'jpg', body = await encode(copy, 'image/jpeg');
+        if (!body?.size) [how, body] = ['png', await encode(copy, 'image/png')];
+        if (!body?.size) [how, body] = [`${copy.width}x${copy.height}.rgba`, new Blob([g.getImageData(0, 0, copy.width, copy.height).data])];
+        if (how !== 'jpg') log({ picture: name, how, bytes: body.size });
+        await fetch(`/__shot?${name}.${how}`, { method: 'POST', body });
+      })();
+    },
     snapshot() {
       if (!safeProbe) {
         safeProbe = document.createElement('div');

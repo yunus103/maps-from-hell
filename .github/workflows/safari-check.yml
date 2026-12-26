@@ -1,53 +1,50 @@
-# Builds the commit named in tools/safari-check/commit.txt, turns a simulated iPhone at every bad moment in real Safari
-# (layout) and drives a route in Mac Safari for hitches and memory (drive). Results are committed to this branch.
-# "[layout only]" or "[drive only]" in the commit message leaves the other half out.
+# Builds the commit named in tools/safari-check/commit.txt (and the one to compare it with, reference.txt), turns a
+# simulated iPhone at every bad moment in real Safari (layout), drives a route in Mac Safari for hitches and memory
+# (drive, the runs of runs.txt) and takes pictures along it (look). Results are committed to this branch.
+# "[only layout]", "[only drive look]" ... in the commit message runs just those jobs.
 name: Safari check
 on: { push: { branches: [safari-check], paths: [tools/safari-check/**, .github/workflows/safari-check.yml] } }
 permissions: { contents: write }
 concurrency: { group: safari-check }
+env: { MSG: "${{ github.event.head_commit.message }}" }
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs: { jobs: "${{ steps.pick.outputs.jobs }}" }
+    steps:
+      - id: pick
+        run: |
+          ONLY=$(grep -oE '\[only [a-z ]+\]' <<< "$MSG" | head -1 | tr -d '[]' | cut -c6-)
+          echo "jobs= ${ONLY:-layout drive look} " >> "$GITHUB_OUTPUT"
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy: { matrix: { name: [commit, reference] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, filter: 'blob:none' }
-      - run: git checkout -q "$(tr -d '[:space:]' < tools/safari-check/commit.txt)" && git log -1 --oneline
+      - run: git checkout -q "$(tr -d '[:space:]' < tools/safari-check/${{ matrix.name }}.txt)" && git log -1 --oneline
       - uses: actions/setup-node@v4
         with: { node-version: 26, cache: npm }
       - run: npm ci --no-audit --no-fund && npx vite build --logLevel error && node tools/audio/pack-voice.mjs && node tools/map/pack-tiles.mjs
       - uses: actions/upload-artifact@v4
-        with: { name: dist, path: dist, compression-level: 0, include-hidden-files: true, retention-days: 2 }
+        with: { name: "dist-${{ matrix.name }}", path: dist, compression-level: 0, include-hidden-files: true, retention-days: 2 }
 
-  layout:
-    needs: build
-    if: "!contains(github.event.head_commit.message, '[drive only]')"
+  # The phone's hands, built away from the simulator: 7 GB are too few for the compiler, iOS and the game at once.
+  hands:
+    needs: plan
+    if: contains(needs.plan.outputs.jobs, ' layout ')
     runs-on: xcode-27 # the only image with Xcode 27.2 and its iOS 27.2 simulators
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix: { size: [Pro, Pro Max] }
-    env: { OUT: "results/${{ matrix.size == 'Pro' && 'pro' || 'promax' }}" }
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/safari-check }
-      - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - name: Boot the simulator and build the hands
-        run: |
-          mkdir -p "$OUT" /tmp/mfh-hands
+      - run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app
-          { sw_vers; sysctl -n hw.ncpu hw.memsize; xcodebuild -version; xcrun simctl list devices available; } > "$OUT/host.txt"
-          { xcrun simctl help ui; xcrun devicectl device --help; xcodebuild -help | grep -A2 -iE "diagnostics|xctestrun"; } > "$OUT/tools.txt" 2>&1 || true
-          sudo mdutil -a -i off > /dev/null 2>&1 || true
-          xcrun simctl list devices available -j > devices.json
-          ID=$(python3 -c "import json,sys; d=json.load(open('devices.json'))['devices']; p=[x for k,v in d.items() if 'iOS-27-2' in k for x in v if x['name'].startswith('iPhone') and x['name'].endswith(sys.argv[1])]; p.sort(key=lambda x: x['name'].startswith('iPhone 17')); print(p[-1]['name'], file=sys.stderr); print(p[-1]['udid'])" "${{ matrix.size }}" 2>> "$OUT/host.txt")
-          tail -1 "$OUT/host.txt"; echo "ID=$ID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$ID"
-          xcodebuild build-for-testing -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination "id=$ID" -derivedDataPath /tmp/hands-build > "$OUT/hands-build.log" 2>&1 & BUILD=$!
-          xcrun simctl bootstatus "$ID" -b | tail -1
-          wait $BUILD || { echo "the hands did not build"; grep -E "error|FAILED" "$OUT/hands-build.log" | head -20; }
-          # Xcode films every UI test from start to end, which a 7 GB machine can't afford next to the game.
+          xcodebuild build-for-testing -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/hands-build ARCHS=arm64 | tail -5
+          # Xcode films every UI test from start to end.
           python3 - <<'PY'
           import glob, plistlib
           for f in glob.glob('/tmp/hands-build/Build/Products/*.xctestrun'):
@@ -61,50 +58,97 @@ jobs:
                       for v in x: visit(v)
               visit(d)
               plistlib.dump(d, open(f, 'wb'))
-              open('/tmp/hands.xctestrun-path', 'w').write(f)
           PY
-          cp "$(cat /tmp/hands.xctestrun-path)" "$OUT/hands.xctestrun.txt" || true
-          pkill -f SWBBuildService || true
-      - name: Turn the phone
-        timeout-minutes: 13
-        run: |
-          (set +e; while sleep 15; do date +%T; sysctl -n vm.swapusage vm.loadavg; memory_pressure -Q | tail -1; ps -axo rss=,pcpu=,comm= | sort -nr | head -9 | awk '{n=split($3,p,"/"); printf "%6d MB %5s%% %s\n", $1/1024, $2, p[n]}'; done > "$OUT/usage.log" 2>&1) &
-          xcodebuild test-without-building -xctestrun "$(cat /tmp/hands.xctestrun-path)" -destination "id=$ID" -collect-test-diagnostics never > "$OUT/hands.log" 2>&1 &
-          for i in $(seq 120); do [ -f /tmp/mfh-hands/ready ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
-          [ -f /tmp/mfh-hands/ready ] || { echo "no hands, using the Simulator's menu"; tail -30 "$OUT/hands.log"; open -a Simulator; sleep 10; }
-          node tools/safari-check/layout.mjs dist "$OUT" sim "$ID"
-      - name: Clean up
-        if: always()
-        run: |
-          set +e
-          tail -c 200000 "$OUT/hands.log" > "$OUT/hands-tail.log"; rm -f "$OUT/hands.log"
-          pkill xcodebuild; killall Simulator; (xcrun simctl shutdown all & sleep 20); exit 0
+          tar -cf hands.tar -C /tmp/hands-build/Build Products
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "results-${{ matrix.size == 'Pro' && 'pro' || 'promax' }}", path: results, retention-days: 2 }
+        with: { name: hands, path: hands.tar, retention-days: 2 }
 
-  drive:
-    needs: build
-    if: "!contains(github.event.head_commit.message, '[layout only]')"
-    runs-on: macos-26
+  layout:
+    needs: [build, hands]
+    runs-on: xcode-27
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { size: Pro Max, dir: promax, by: hands }
+          - { size: Pro, dir: pro, by: menu }
+    env: { OUT: "results/${{ matrix.dir }}" }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/safari-check }
       - uses: actions/download-artifact@v4
-        with: { name: dist, path: dist }
-      - name: Drive
-        timeout-minutes: 16
+        with: { name: dist-commit, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { name: hands, path: . }
+      - name: Boot the simulator
         run: |
-          mkdir -p results/drive
-          { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString || true; } > results/drive/host.txt
-          caffeinate -dimsu node tools/safari-check/drive.mjs dist results/drive mac
+          mkdir -p "$OUT" /tmp/mfh-hands; tar -xf hands.tar -C /tmp
+          sudo xcode-select -s /Applications/Xcode_27.2.app
+          sudo mdutil -a -i off > /dev/null 2>&1 || true
+          { sw_vers; sysctl -n hw.ncpu hw.memsize; xcodebuild -version; } > "$OUT/host.txt"
+          xcrun simctl list devices available -j > devices.json
+          ID=$(python3 -c "import json,sys; d=json.load(open('devices.json'))['devices']; p=[x for k,v in d.items() if 'iOS-27-2' in k for x in v if x['name'].startswith('iPhone') and x['name'].endswith(sys.argv[1])]; p.sort(key=lambda x: x['name'].startswith('iPhone 17')); print(p[-1]['name'], file=sys.stderr); print(p[-1]['udid'])" "${{ matrix.size }}" 2>> "$OUT/host.txt")
+          tail -1 "$OUT/host.txt"; echo "ID=$ID" >> "$GITHUB_ENV"
+          (set +e; while sleep 15; do date +%T; sysctl -n vm.swapusage vm.loadavg; memory_pressure -Q | tail -1; ps -axco rss=,pcpu=,comm= -r 2>/dev/null | head -8 | awk '{printf "%6d MB %5s%% %s %s\n", $1/1024, $2, $3, $4}'; echo ' by memory'; ps -axco rss=,pcpu=,comm= -m 2>/dev/null | head -14 | awk '{printf "%6d MB %5s%% %s %s\n", $1/1024, $2, $3, $4}'; done > "$OUT/usage.log" 2>&1) &
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b | tail -1
+          # A fresh iPhone sorts photos, builds search and Siri indexes and fills widgets for many minutes. Stopped, not
+          # killed: launchd would start them again.
+          for i in 1 2 3; do
+            pkill -STOP -f 'simruntime.*/(mediaanalysisd|photoanalysisd|spotlightknowledged|searchd|corespotlightd|suggestd|knowledgeconstructiond|intelligence[a-z]*d|modelcatalogd|generativeexperiencesd|siriknowledged|siriinferenced|assistantd|newsd|healthd|healthappd|healthrecordsd|gamed|passd|remindd|maild|itunesstored|appstored|tipsd|triald|biomed|biomesyncd|navd|homed|privatecloudcomputed|textunderstandingd|proactived|duetexpertd|ReportCrash|NewsToday[A-Za-z0-9]*|WeatherWidget|StocksWidget[A-Za-z]*|FitnessWidget|HealthWidget[A-Za-z]*|TipsWidget[A-Za-z]*|PhotosReliveWidget|CalendarWidget[A-Za-z]*|RemindersWidget[A-Za-z]*|BatteryCenterWidget|ScreenTimeWidget[A-Za-z]*)( |$)' || true
+            sleep 20
+          done
+          for i in $(seq 10); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 25 ] && break; sleep 10; done
+          echo "load $(sysctl -n vm.loadavg)"
+      - name: Turn the phone
+        timeout-minutes: 12
+        run: |
+          (sleep 690; pkill -9 -f layout.mjs; pkill -9 -f launchd_sim) > /dev/null 2>&1 &
+          if [ "${{ matrix.by }}" = hands ]; then
+            xcodebuild test-without-building -xctestrun /tmp/Products/*.xctestrun -destination "id=$ID" -collect-test-diagnostics never > "$OUT/hands.log" 2>&1 &
+            for i in $(seq 120); do [ -f /tmp/mfh-hands/ready ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
+          fi
+          [ -f /tmp/mfh-hands/ready ] || { echo "using the Simulator's menu"; open -a Simulator --args -CurrentDeviceUDID "$ID"; sleep 15; }
+          node tools/safari-check/layout.mjs dist "$OUT" sim "$ID" || true
+      - name: Clean up
+        if: always()
+        timeout-minutes: 2
+        run: |
+          set +e
+          { ls -t ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports | head -40; } > "$OUT/crashes.txt" 2>&1
+          pkill -9 xcodebuild; pkill -9 -f launchd_sim; pkill -9 Simulator
+          tail -c 100000 "$OUT/hands.log" > "$OUT/hands-tail.log"; rm -f "$OUT/hands.log"; exit 0
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: results-drive, path: results, retention-days: 2 }
+        with: { name: "results-${{ matrix.dir }}", path: results, retention-days: 2 }
+
+  mac:
+    needs: [plan, build]
+    if: contains(needs.plan.outputs.jobs, ' drive ') || contains(needs.plan.outputs.jobs, ' look ')
+    runs-on: macos-26
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { what: [drive, look] } }
+    env: { WANTED: "${{ contains(needs.plan.outputs.jobs, format(' {0} ', matrix.what)) }}" }
+    steps:
+      - uses: actions/checkout@v4
+        if: env.WANTED == 'true'
+        with: { sparse-checkout: tools/safari-check }
+      - uses: actions/download-artifact@v4
+        if: env.WANTED == 'true'
+        with: { pattern: dist-*, path: dists }
+      - name: In Safari
+        if: env.WANTED == 'true'
+        timeout-minutes: 17
+        run: |
+          mkdir -p results/${{ matrix.what }}
+          { sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString || true; } > results/${{ matrix.what }}/host.txt
+          caffeinate -dimsu node tools/safari-check/${{ matrix.what }}.mjs dists results/${{ matrix.what }} mac
+      - uses: actions/upload-artifact@v4
+        if: always() && env.WANTED == 'true'
+        with: { name: "results-${{ matrix.what }}", path: results, retention-days: 2 }
 
   collect:
-    needs: [layout, drive]
+    needs: [layout, mac]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -114,6 +158,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: results-*, path: "safari-check-results/${{ github.run_number }}", merge-multiple: true }
       - run: |
-          cp tools/safari-check/commit.txt "safari-check-results/${{ github.run_number }}/commit.txt"
+          cp tools/safari-check/*.txt "safari-check-results/${{ github.run_number }}/"
           git config user.name github-actions[bot]; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add --sparse safari-check-results && git commit -qm "Safari check results ${{ github.run_number }}" && git push -q
