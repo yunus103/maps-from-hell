@@ -16,31 +16,20 @@ const DEADLINE = Date.now() + 14 * 60000;
 const RUNS = [['medium-1', 'medium'], ['medium-2', 'medium'], ['high-1', 'high']];
 
 const lab = startLab({ dist, port: PORT, out });
-const script = (...lines) => sh('osascript', lines.flatMap((l) => ['-e', l]));
 
-let open, size, close = () => {};
+let open, close = () => {};
 if (kind === 'mac') {
   open = async (url) => {
-    await script('quit app "Safari"').catch(() => {});
+    await sh('osascript', ['-e', 'quit app "Safari"'], { timeout: 8000 }).catch(() => {});
+    await sh('pkill', ['-x', 'Safari']).catch(() => {}); // still there
     await sleep(2500);
     await sh('open', ['-a', 'Safari', url]);
-  };
-  size = async () => {
-    let extra = [0, 90];
-    for (let i = 0; i < 3; i++) {
-      await script('tell application "Safari" to activate', `tell application "Safari" to set bounds of front window to {40, 40, ${40 + VIEW[0] + extra[0]}, ${40 + VIEW[1] + extra[1]}}`);
-      await sleep(1000);
-      const [w, h] = await lab.run('[innerWidth, innerHeight]');
-      if (w === VIEW[0] && h === VIEW[1]) return;
-      extra = [extra[0] + VIEW[0] - w, extra[1] + VIEW[1] - h];
-    }
   };
 } else {
   const { chromium } = await import(`file:///${path.resolve(playwright)}/index.mjs`);
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu'] });
-  const page = await browser.newPage({ viewport: { width: VIEW[0], height: VIEW[1] } });
+  const page = await browser.newPage({ viewport: { width: 1024, height: 622 } }); // the runner's Safari
   open = (url) => page.goto(url, { waitUntil: 'commit' });
-  size = async () => {};
   close = () => browser.close();
 }
 
@@ -74,10 +63,9 @@ function frames(t) {
 const results = [];
 async function drive(name, tier) {
   const before = lab.problems.length, loads = lab.loads.length;
-  await open(`${BASE}/__blank?${name}`);
+  const game = `dev&perf&mobile&asiphone&dpr=3&tier=${tier}&case=${name}`;
+  await open(`${BASE}/__frame?w=${VIEW[0]}&h=${VIEW[1]}&game=${encodeURIComponent(game)}`);
   await lab.nextLoad(loads, 60000);
-  await size();
-  await lab.goto(`${BASE}/?dev&perf&mobile&asiphone&dpr=3&tier=${tier}&case=${name}`);
   await lab.until(`window.__mfh && !document.getElementById('boot') && __mfh.renderer.info.programs.length > 0`, 90000, 500);
   await lab.run(`dispatchEvent(new KeyboardEvent('keydown', { code: 'F3' }))`);
   await lab.run(`document.querySelector('.gate')?.click()`);
@@ -107,7 +95,7 @@ async function drive(name, tier) {
   const end = await memory();
   await lab.run(`new Promise((done) => requestAnimationFrame(() => fetch('/__shot?${name}.jpg', { method: 'POST', body: document.querySelector('.game-canvas').toDataURL('image/jpeg', 0.85) }).then(() => done(1))))`).catch(() => {});
   const { t, ...rest } = run;
-  results.push({ name, tier, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 2, ...rest });
+  results.push({ name, tier, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
   save();
 }
 

@@ -57,6 +57,8 @@ export function startLab({ dist, port, out }) {
       return res.end();
     }
     if (url.pathname === '/__inject.js') return res.setHeader('Content-Type', 'text/javascript').end(fs.readFileSync(path.join(import.meta.dirname, 'inject.js')));
+    // The game in a frame of a fixed size: on the runner Safari doesn't answer a script that sizes its window.
+    if (url.pathname === '/__frame') return res.setHeader('Content-Type', 'text/html').end(`<!doctype html><body style="margin:0;background:#888"><iframe allow="autoplay; fullscreen" style="border:0;display:block;width:${+url.searchParams.get('w')}px;height:${+url.searchParams.get('h')}px" src="/?${decodeURIComponent(url.searchParams.get('game'))}"></iframe>`);
     if (url.pathname === '/__blank') return res.setHeader('Content-Type', 'text/html').end('<!doctype html><head><script src="/__inject.js"></script></head><body>lab</body>');
     if (held?.test(url.pathname)) {
       note({ held: url.pathname });
