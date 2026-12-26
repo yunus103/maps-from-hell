@@ -1,0 +1,39 @@
+{"at":14,"hands":true}
+{"at":1087,"order":"turn portrait","answer":"ok","ms":1071}
+{"at":35422,"page":"oy0j84","t":42,"hello":"/__blank","url":"http://localhost:8123/__blank","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":35478,"page":"oy0j84","t":178,"event":"pageshow","inner":"980x1773"}
+{"at":36768,"page":"wvvvhx","t":0,"hello":"loading-turn","url":"http://localhost:8123/?dev&tier=medium&case=loading-turn","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":37814,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":50476,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":51219,"page":"wvvvhx","t":9067,"console":"info","text":"[gpu] Apple GPU"}
+{"at":74846,"page":"wvvvhx","t":11630,"event":"pageshow","inner":"440x796"}
+{"at":74865,"page":"wvvvhx","t":25754,"console":"warn","text":"[net] map/besiktas/city.json: Error: no data for 17 s, trying again"}
+{"at":74870,"page":"wvvvhx","t":25756,"console":"warn","text":"[net] map/besiktas/tiles/manifest.json: Error: no data for 17 s, trying again"}
+{"at":74898,"page":"wvvvhx","t":25756,"console":"warn","text":"[net] assets/map/besiktas/kit.af1c23c45e.glb.0.z: Error: no data for 17 s, trying again"}
+{"at":74928,"page":"wvvvhx","t":25757,"console":"warn","text":"[net] assets/map/besiktas/kit.af1c23c45e.glb.1.z: Error: no data for 17 s, trying again"}
+{"at":74932,"page":"wvvvhx","t":25757,"console":"warn","text":"[net] assets/map/kit3.29faf41eaf.glb.0.z: Error: no data for 17 s, trying again"}
+{"at":75251,"page":"wvvvhx","t":25757,"console":"warn","text":"[net] assets/map/kit3.29faf41eaf.glb.1.z: Error: no data for 17 s, trying again"}
+{"at":75285,"page":"wvvvhx","t":25758,"console":"warn","text":"[net] assets/map/kit3.29faf41eaf.glb.2.z: Error: no data for 17 s, trying again"}
+{"at":75295,"page":"wvvvhx","t":25759,"console":"warn","text":"[net] assets/map/kit3.29faf41eaf.glb.3.z: Error: no data for 17 s, trying again"}
+{"at":75299,"page":"wvvvhx","t":25760,"console":"warn","text":"[net] assets/map/kit3.29faf41eaf.glb.5.z: Error: no data for 17 s, trying again"}
+{"at":75442,"page":"wvvvhx","t":25761,"console":"warn","text":"[net] assets/map/besiktas/tiles/base.3bab5555f0.glb.z: Error: no data for 17 s, trying again"}
+{"at":75445,"page":"wvvvhx","t":25759,"console":"warn","text":"[net] assets/map/kit3.29faf41eaf.glb.4.z: Error: no data for 17 s, trying again"}
+{"at":75448,"page":"wvvvhx","t":25761,"console":"warn","text":"[net] map/besiktas/tiles/pack.json: Error: no data for 17 s, trying again"}
+{"at":75452,"page":"wvvvhx","t":25761,"console":"warn","text":"[net] assets/rapier_wasm3d_bg-C6GCbKVJ.wasm: Error: no data for 17 s, trying again"}
+{"at":75465,"page":"wvvvhx","t":25762,"console":"warn","text":"[net] assets/draco/draco_wasm_wrapper.8bb2952d2b.js: Error: no data for 15 s, trying again"}
+{"at":75545,"page":"wvvvhx","t":25762,"console":"warn","text":"[net] assets/draco/draco_decoder.a680d927be.wasm: Error: no data for 15 s, trying again"}
+{"at":75630,"page":"wvvvhx","t":35780,"problem":"error","text":"Error: map/besiktas/city.json: Error: no data for 10 s"}
+{"at":75786,"page":"wvvvhx","t":35802,"problem":"rejection","text":"p@http://localhost:8123/assets/net-Cuzz4jdB.js:1:2588\nf@http://localhost:8123/assets/net-Cuzz4jdB.js:1:2388\nasync I@http://localhost:8123/assets/net-Cuzz4jdB.js"}
+{"at":75881,"page":"wvvvhx","t":35814,"console":"warn","text":"[net] map/besiktas/kit.glb: Error: assets/map/besiktas/kit.af1c23c45e.glb.0.z: Error: no data for 10 s, taking the plain file"}
+{"at":76101,"page":"wvvvhx","t":35816,"console":"warn","text":"[net] map/kit3.glb: Error: assets/map/kit3.29faf41eaf.glb.0.z: Error: no data for 10 s, taking the plain file"}
+{"at":76108,"page":"wvvvhx","t":35817,"console":"warn","text":"[net] map/besiktas/tiles/base.glb: Error: assets/map/besiktas/tiles/base.3bab5555f0.glb.z: Error: no data for 10 s, taking the plain file"}
+{"at":76264,"page":"wvvvhx","t":35819,"console":"warn","text":"[net] draco/draco_wasm_wrapper.js: Error: assets/draco/draco_wasm_wrapper.8bb2952d2b.js: Error: no data for 10 s, taking the plain file"}
+{"at":76335,"page":"wvvvhx","t":35820,"console":"warn","text":"[net] draco/draco_decoder.wasm: Error: assets/draco/draco_decoder.a680d927be.wasm: Error: no data for 10 s, taking the plain file"}
+{"at":90413,"page":"wvvvhx","t":52510,"event":"orientationchange","inner":"440x796"}
+{"at":90496,"order":"turn left","answer":"ok","ms":1914}
+{"at":90522,"page":"wvvvhx","t":53305,"event":"resize","inner":"956x376"}
+{"at":91177,"page":"0u1g14","t":1,"hello":"landscape","url":"http://localhost:8123/?dev&tier=medium&case=landscape","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":93129,"page":"0u1g14","t":637,"console":"info","text":"[gpu] Apple GPU"}
+{"at":94082,"page":"0u1g14","t":1476,"event":"pageshow","inner":"956x376"}
+{"at":494928,"page":"0u1g14","t":403503,"console":"info","text":"[voice] tts fallback {\"id\":\"re_regular\",\"speaker\":\"yoldas\",\"reason\":\"timeout\"}"}
+{"at":495021,"page":"0u1g14","t":403509,"console":"info","text":"[voice] no \"tr\" speech voice available, subtitles only"}

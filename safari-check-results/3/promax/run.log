@@ -1,0 +1,14 @@
+  35 s  -- loading-turn
+  68 s  note: loading-turn: broke off: no result in 22813 ms (!!document.querySelector('.game-canvas'))
+  89 s  -- landscape
+ 175 s  booted
+ 200 s  pass landscape-gate  
+ 230 s  pass landscape-title  
+ 492 s  pass landscape-board  
+ 602 s  pass landscape-drive  
+ 602 s  note: drive-turn: skipped, out of time
+ 603 s  note: drive-home: skipped, out of time
+ 603 s  note: loading-two-turns: skipped, out of time
+ 603 s  note: loading-to-upright: skipped, out of time
+ 603 s  note: bars: skipped, out of time
+ 604 s  4 pass, 0 fail
