@@ -1,5 +1,5 @@
 import type {
-  ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
+  ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, DoorWait, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
 import { ftueScene, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, sceneShown } from './moments';
@@ -25,8 +25,7 @@ const BASKET_WAIT = 3; // s standing still under the balcony
 const STILL_SPEED = 0.5; // m/s
 const HONK_RADIUS = 15; // m from the door: a honk the customer hears
 const COME_DOWN = 2; // s from the first honk until the customer is at the car
-const HONK_REMIND = 2.5; // s at the door without a honk until the HUD says it...
-const HONK_REMIND_AGAIN = 9; // ...and until it says it again
+const DOOR_PATIENCE = 6; // s at the door after which the customer has come down or reached the basket whatever the player does
 const HONK_MAX = 3; // honks at the door before a neighbour shouts
 const SHOUT_RATING = 0.1;
 // Vehicle-job rules
@@ -92,10 +91,10 @@ interface Plan {
   neighbour?: Place; // kapici without a kapıcı: the next-door home
   stop?: Place; // ekmek: the bakery / grocer, until visited
   stopExtra: number; // m the stop adds
-  basket: number; // s stood under the balcony
+  waited: number; // s at the door with a horn or basket twist
+  basket: number; // s of those stood still under the balcony
   basketShown: boolean;
   honks: number;
-  hornIn: number; // s until the next horn reminder
   comeDown: number; // s until the customer is down; < 0 = not called yet
   shouted: boolean;
   arrivalAsked: boolean;
@@ -107,7 +106,7 @@ interface Plan {
 }
 
 const newPlan = (offerId: number): Plan => ({
-  offerId, stopExtra: 0, basket: 0, basketShown: false, honks: 0, hornIn: HONK_REMIND, comeDown: -1, shouted: false, arrivalAsked: false,
+  offerId, stopExtra: 0, waited: 0, basket: 0, basketShown: false, honks: 0, comeDown: -1, shouted: false, arrivalAsked: false,
   arrivalScene: false, waypoints: [], health: 100, hitGap: 0, showPaid: 0,
 });
 
@@ -344,35 +343,34 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     host.adjustTip(pay);
   }
 
-  // In the dropoff zone: true while the twist holds the delivery (bread not bought, basket coming down, no honk yet).
-  function holdAtDoor(order: ActiveOrder, car: CarSample, dt: number): boolean {
+  // In the dropoff zone: what still holds the delivery, undefined when it can be handed over. Only a missed stop holds
+  // for good (the target is elsewhere then); the horn and the basket give in after DOOR_PATIENCE.
+  function holdAtDoor(order: ActiveOrder, car: CarSample, dt: number): DoorWait | undefined {
     const p = planOf(order);
-    if (!p) return false;
-    if (p.stop || p.waypoints.length) return true;
+    if (!p) return undefined;
+    if (p.stop || p.waypoints.length) return 'stop';
     if (order.offer.twist === 'sepet') {
       if (!p.basketShown) {
         p.basketShown = true;
         host.emit({ type: 'door', moment: { ...customerMoment(order.offer, line('sepetDoor')), spot: 'basket' } });
       }
+      p.waited += dt;
       if (car.speed < STILL_SPEED) p.basket += dt;
-      return p.basket < BASKET_WAIT;
+      return p.basket < BASKET_WAIT && p.waited < DOOR_PATIENCE ? 'basket' : undefined;
     }
     if (order.offer.twist === 'korna') {
+      p.waited += dt;
       if (p.comeDown < 0) {
-        p.hornIn -= dt;
-        if (p.hornIn <= 0) {
-          p.hornIn = HONK_REMIND_AGAIN;
-          host.emit({ type: 'honkHint' });
-        }
-        return true;
+        if (p.waited < DOOR_PATIENCE - COME_DOWN) return 'horn';
+        p.comeDown = COME_DOWN;
       }
       p.comeDown -= dt;
-      return p.comeDown > 0;
+      return p.comeDown > 0 ? 'coming' : undefined;
     }
     if (jobRule(order.offer).kind === 'timeAttack' && order.elapsed < QUICK_AT * order.offer.expectedTime) {
       host.adjustTip(Math.round(QUICK_BONUS * order.offer.tipMax));
     }
-    return false;
+    return undefined;
   }
 
   function honk(order: ActiveOrder, x: number, z: number) {

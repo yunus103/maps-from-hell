@@ -374,6 +374,10 @@ export interface OrderOffer {
 
 export type CustomerPortrait = 'aunt' | 'uncle' | 'woman' | 'office' | 'kid'; // ui/customers/<p>_{happy,angry}.png
 
+// Why the car stands at the final door and the order is not delivered yet: the horn, the customer on the way down, the
+// basket on its rope, or a stop (bread, extra door) that comes first.
+export type DoorWait = 'horn' | 'coming' | 'basket' | 'stop';
+
 export interface ActiveOrder {
   offer: OrderOffer;
   phase: 'toPickup' | 'toDropoff';
@@ -382,6 +386,7 @@ export interface ActiveOrder {
   packageHealth: number; // 0..100 condition: fragile health, heavy box condition, passenger comfort; 100 otherwise
   tipBonus: number; // ₺ added after the multiplier at delivery (passenger reactions); may be negative, final tip clamps at 0
   twistDone?: boolean; // the order's twist has happened
+  doorWait?: DoorWait; // set every frame the delivery is held at the door, gone as soon as the car leaves
   insured?: boolean; // YOLDAŞ Insurance capped a hit from a fake street it sent the car into
 }
 
@@ -639,7 +644,6 @@ export type ShiftEvent =
   | { type: 'pickedUp'; ride: boolean }
   | { type: 'delivered'; result: DeliveryResult }
   | { type: 'cancelled'; fled?: boolean } // fled: the passenger got out of a rough ride
-  | { type: 'honkHint' } // at the door, and the customer is waiting for the horn
   | { type: 'packageRuined' }
   | { type: 'multiplier'; value: number; delta: number; reason: MultReason }
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
@@ -674,6 +678,7 @@ export interface Shift {
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   honk(): void; // horn pressed (driving): korna twist / neighbours
+  skipResult(): void; // the player tapped the result away: no more waiting on the road (not in the FTUE)
   cutsceneDone(req?: CutsceneRequest): void; // view finished or skipped the playing cutscene (req: which one)
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }

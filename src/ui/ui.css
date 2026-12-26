@@ -140,6 +140,15 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--steps) - 0.14em), var(--ink) 0 calc(100% / var(--steps)));
 }
+/* what just moved it (hud.ts trustNote): the step beside the value, and the reason in the bar's place */
+.trust-step, .trust-why { display: none; }
+.chip-trust:is(.gain, .loss) .trust-step:not(:empty) { display: block; font-size: 1.15em; font-weight: 900; color: var(--green); }
+.chip-trust.loss .trust-step:not(:empty) { color: var(--red); }
+.chip-trust.why .trust-bar { display: none; }
+.chip-trust.why .trust-why { display: block; font-weight: 800; line-height: 1.15; text-wrap: balance; }
+.chip-trust.why .chip-val { min-width: 0; }
+.chip-trust.gain { background: #cfe3c9; }
+.chip-trust.loss { background: #f1c4b4; }
 
 /* ---- order strip (top-centre) ---- */
 /* centred, so it is capped to stay clear of the status column (≈18em) on the left and the corner/minimap
@@ -373,6 +382,13 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .hint-ico { width: 2.8em; height: 2.8em; }
 .hint-ico.fb { width: auto; height: auto; font-size: 1.6em; }
+/* waiting at the door: steady until it is done; the horn icon and the H key only while the horn is what it waits for */
+.hud-door { z-index: 3; padding-left: 1em; font-weight: 800; }
+.hud-door.horn { background: var(--gold); padding-left: 0.6em; }
+.hud-door:not(.horn) :is(.hint-horn, .kbd) { display: none; }
+.hint-horn { width: 2em; height: 2em; }
+.hint-horn svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.hud-door .kbd { font-size: max(12px, 0.9em); }
 
 /* ---- toasts (centre): the stack ends just above the centre stamp (.hud-slam, 42%) and grows upward. Capped so a
    long line wraps before it reaches the passenger card / phone on the right (≈ 31em with the gap) ---- */
@@ -437,6 +453,18 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .with-face .result-lines { justify-content: flex-start; }
 .result-line { font-size: max(12px, 1.05em); line-height: 1.25; }
 @keyframes result-in { from { opacity: 0; transform: translateX(-50%) translateY(-0.8em) scale(0.85); } }
+/* folded over the next menu for a moment: amount, stars and the pay line in one row, above the subtitle */
+.hud-result.docked {
+  top: auto; bottom: calc(var(--inset-b) + 4.6em); left: 50%; min-width: 0; max-width: calc(100cqw - var(--inset-l) - var(--inset-r));
+  padding: 0.35em 1em 0.4em; border-radius: 0.9em; box-shadow: var(--drop); pointer-events: none; animation-name: result-dock;
+}
+.docked :is(.result-face-box, .result-stamp, .result-line:not(:first-child)) { display: none; }
+.docked .result-body { flex-flow: row; align-items: center; gap: 0.8em; white-space: nowrap; }
+.docked .result-title { font-size: 1em; }
+.docked .result-big { font-size: 1.5em; }
+.docked .result-stars { font-size: 1.15em; }
+.docked .rstar { animation: none; }
+@keyframes result-dock { from { opacity: 0; transform: translateX(-50%) translateY(-1.5em); } }
 
 /* ============================== SCREENS ============================== */
 
@@ -939,7 +967,7 @@ html:not(.can-install) .fs-row { display: none; }
 @container app (max-height: 500px) { .install-panel { font-size: max(11px, 0.9em); gap: 0.45em; padding: 0.8em 1em 0.9em; } }
 
 /* touch: keyboard hints are noise, buttons get finger-sized */
-html.is-touch #ui .kbd, html.is-touch .hud-hint { display: none; }
+html.is-touch #ui .kbd, html.is-touch .hud-hint:not(.hud-door) { display: none; }
 html.is-touch .btn { min-height: 44px; }
 html.is-touch .lang-btn { min-width: 44px; min-height: 44px; }
 html.is-touch .btn:hover { transform: none; box-shadow: var(--drop); }
@@ -955,7 +983,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
    left   status strip (y 12…39) · trust chip (y 44…70) · minimap 96 px under them (perk), drift meter on its right ·
           steering pad at the bottom
    centre order strip with the target pointer (y 12…50), centred in the band between the status strip and the corner
-          · receipt under it · toasts above the centre · speed and two-line subtitles between the clusters
+          · under it one slim line (door hint or toast), and the receipt · speed and two-line subtitles between the clusters
    right  corner row 44 px: radio, clip, reset, pause (y 12…56) · phone 94.5 px wide (y 64…≈196), passenger card on its
           left · pedal cluster */
 @container app (max-height: 500px) {
@@ -995,10 +1023,31 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
     left: auto; right: calc(var(--inset-r) + 0.6em); max-width: min(14em, 24cqw); transform: none;
     flex-direction: column; align-items: flex-start; gap: 0.2em; line-height: 1.2;
   }
-  /* bottom: two stacked toasts (the short-screen cap) end under the dest pointer (y ≥ 80) */
-  .hud-toasts { font-size: max(11px, 0.75em); bottom: calc(58% + 0.4em); max-width: max(20em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 27em)); } /* 20em: a short toast stays on one line, still clear of the phone card */
+  /* one slim line at a time under the order strip and the trust row, above the road and the drift meter; centred between
+     the left edge and the phone, and never wider than the passenger card on the phone's left leaves */
+  .hud-toasts, .hud-door, .hud[data-phase="driving"] ~ .syn-toast {
+    left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
+    max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 35.5em);
+  }
+  .hud-toasts { font-size: 11px; top: calc(var(--inset-t) + 5.3em); bottom: auto; }
+  .hud-door.show ~ .hud-toasts, #ui:has(.syn-toast.show) .hud[data-phase="driving"] .hud-toasts { top: calc(var(--inset-t) + 8.4em); }
+  /* a synergy banner still up from the board when the drive starts */
+  .hud[data-phase="driving"] ~ .syn-toast { top: calc(var(--inset-t) + 5.3em); flex-direction: row; gap: 0.7em; padding: 0.15em 0.9em 0.2em; font-size: 11px; }
+  .hud[data-phase="driving"] ~ .syn-toast .syn-toast-name { font-size: 1.2em; }
+  .hud[data-phase="driving"] ~ .syn-toast .syn-toast-desc { display: none; }
+  .toast { padding: 0.2em 0.8em 0.25em 0.5em; gap: 0.45em; border-radius: 0.8em; }
+  .toast-ico { width: 1.6em; height: 1.6em; }
+  .toast-ico.fb { font-size: 1.3em; }
+  .toast-body { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6em; }
+  .toast-main { font-size: 1.2em; }
+  .toast-sub { font-size: 1em; letter-spacing: 0.02em; }
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
+  .hud-result.docked { bottom: calc(var(--inset-b) + 2.4em); } /* between the tickets and the subtitle */
   .hud-hint { top: calc(var(--inset-t) + 7.6em); font-size: 1em; }
+  .hud-door { top: calc(var(--inset-t) + 5.3em); padding-block: 0.25em 0.3em; }
+  .hud-door .hint-text { font-size: 1.2em; }
+  .hint-horn { width: 1.7em; height: 1.7em; }
+  .chip-trust.why { max-width: 23em; padding-block: 0.15em; } /* two lines before it reaches the order strip */
   .hud-slam { font-size: max(11px, 0.7em); }
 
   .screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); gap: 0.7em; }

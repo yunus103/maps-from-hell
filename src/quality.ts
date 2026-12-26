@@ -58,8 +58,11 @@ const TABLE = {
       bloom: false, traffic: 2, peds: 3, parked: 4, birds: 0, detailRange: 0.27, lodDistance: 17, midDistance: 45, anisotropy: 4 },
     // One filtered shadow read in direct.ts. Lamp pools stay, only the real spot lights go.
     low: { ...MOBILE_BASE, direct: true, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
-    medium: { ...MOBILE_BASE, pixelRatios: [2, 1.5, 1.25], lampLights: 2 },
-    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2, 1.5] },
+    medium: { ...MOBILE_BASE, pixelRatios: [1.75, 1.5, 1.25], lampLights: 2 },
+    // For recent phones. The distances only choose what is shown of the tiles that are loaded anyway, so they fit the
+    // batches' phone sizes (cityMap.ts MOBILE_ROOM).
+    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2, 1.75, 1.5], traffic: 8, peds: 13, parked: 16, birds: 12,
+      detailRange: 0.8, lodDistance: 60, midDistance: 140, anisotropy: 16 },
   },
 };
 
@@ -75,16 +78,15 @@ export type QualityLevel = { pixelRatio: number; ao: boolean; msaa: number };
 
 // iPhone/iPad WebKit (iPadOS reports a Mac UA, hence the touch check). iOS context-loses or reloads a page under
 // memory pressure well below the device's RAM, and every post target grows with the pixel ratio; past 2x a phone
-// screen shows no difference, so the tier's ratios are scaled down to start at 2 there (High: 2.5/2/1.5 -> 2/1.6/1.2, which
-// keeps its fallback steps).
+// screen shows no difference, so no tier goes higher there (High: 2/1.75/1.5).
 const IOS =
   typeof navigator !== 'undefined' &&
   (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 const IOS_MAX_PR = 2;
 
 export function qualityLadder(dpr: number): QualityLevel[] {
-  const scale = IOS ? Math.min(1, IOS_MAX_PR / QUALITY.pixelRatios[0]) : 1;
-  const [top, ...steps] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(dpr, r * scale)))];
+  const most = IOS ? Math.min(dpr, IOS_MAX_PR) : dpr;
+  const [top, ...steps] = [...new Set(QUALITY.pixelRatios.map((r) => Math.min(most, r)))];
   const levels: QualityLevel[] = [{ pixelRatio: top, ao: QUALITY.ao, msaa: QUALITY.msaa }];
   if (QUALITY.ao) levels.push({ pixelRatio: top, ao: false, msaa: QUALITY.msaa });
   if (QUALITY.msaa > 0) levels.push({ pixelRatio: top, ao: false, msaa: 0 });
@@ -99,7 +101,7 @@ export function qualityLadder(dpr: number): QualityLevel[] {
 //
 // A display or browser that can't reach 60 at all (50 Hz screen, battery saver locking rAF to 30) shows up as
 // frames locked to one interval that dropping levels doesn't change: after LOCK_DROPS such drops that interval
-// becomes the target and the probes win the levels back. Learned while driving, not measured at startup, where
+// becomes the target and the levels dropped for it come back. Learned while driving, not measured at startup, where
 // loading still owns the main thread.
 // Keep Ultra crisp if it sustains 30 FPS. The user's FPS cap still controls pacing.
 const capTarget = (fpsCap: FpsCap) => (ULTRA || fpsCap === 30 ? 1 / 30 : 1 / 60);
@@ -111,13 +113,17 @@ const CLIP = 0.05; // s; one hitch (shader compile, GC, the resize itself) must 
 const STALL = 0.25; // s; tab switches and loads aren't a slow GPU
 const PROBE_WAIT = 30; // s of good windows before trying a level up on a 60 Hz screen
 const PROBE_WAIT_FAST = 8; // s, with measured headroom
-const PROBE_FAIL_SPAN = 60; // s after a probe in which a drop back still counts as that probe failing
+const PROBE_FAIL_SPAN = MOBILE ? 180 : 60; // s after a probe in which a drop back still counts as that probe failing (heat takes minutes)
 const HITCHES = 3; // clipped frames that make a window "disturbed" (GC, tile build, browser stall)
 const FAIL_DECAY = 300; // s of driving that forgive one fail per level
 // A resolution step reallocates every post target (a visible hitch), so it needs more evidence than an AO/MSAA
-// toggle: two slow windows in a row (one is enough when far too slow) and a doubled probe wait.
+// toggle, two slow windows in a row and a doubled probe wait, and then waits for a moment nobody sees it: a menu or
+// the car standing. Only a device that is far too slow gets a step down in the middle of a drive, one per RUSH_WAIT;
+// never a step up.
 const RES_SLOW_WINDOWS = 2;
 const VERY_SLOW = 1.4;
+const RUSH_WAIT = 60; // s of driving
+const STAND = 0.5; // s of standing still; less is a turn on the spot
 // Phones wait longer: one that heated up and clocked down doesn't recover, so an early probe back up only bounces.
 // FAIL_DECAY stretches along, or it would forgive each failed probe before the next.
 const RES_WAIT_SCALE = MOBILE ? 4 : 2;
@@ -128,7 +134,9 @@ const TOGGLE_COST = 1.1;
 const PREDICT_OK = 0.95; // the predicted time must clear the target by this margin, well away from SLOW
 const LOCKED = 0.04; // mean within this fraction of the window's fastest frame: frames locked to one interval
 const LOCK_SAME = 0.05; // two locked windows this close count as the same interval
-const LOCK_DROPS = 2; // drops that didn't move a locked interval before it's taken as the display's
+// Drops that didn't move a locked interval before it's taken as the display's. A phone's drop is a whole resolution
+// step, and an iPhone saving power (locked to 30) should not turn blurry for longer than it takes to find out.
+const LOCK_DROPS = MOBILE ? 1 : 2;
 
 export function createAdaptiveQuality(levels: QualityLevel[], start: number, fpsCap: FpsCap, apply: (l: QualityLevel, index: number) => void) {
   let target = capTarget(fpsCap);
@@ -152,36 +160,52 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
   let settle = false; // the window right after a change carries the change's own hitch
   let decay = 0;
   let lockedAt = 0; // interval (s) the last slow window was locked to, 0 = not locked
-  let lockDrops = 0;
+  let lockedFrom = 0; // the level that interval was first seen at
   let hold = 0; // s of frames still ignored
+  let waiting: number | null = null; // the level a resolution step goes to at the next rest
+  let rushWait = 0; // s until a step may come in the middle of a drive
+  let stood = 0; // s the car has been standing
   const fails = levels.map(() => 0);
   // cost[i]: frame time at level i over the time at level i + 1.
   const guess = levels.map((l, i) => (i + 1 < levels.length && l.pixelRatio !== levels[i + 1].pixelRatio ? (l.pixelRatio / levels[i + 1].pixelRatio) ** 2 : TOGGLE_COST));
   const cost = [...guess];
 
+  const resStep = (from: number, to: number) => levels[from].pixelRatio !== levels[to].pixelRatio;
+
   function set(i: number) {
-    before = clean.level === level ? { ...clean } : null;
+    before = clean.level === level && Math.abs(i - level) === 1 ? { ...clean } : null;
+    sinceProbe = i < level ? 0 : Infinity;
     level = i;
     good = 0;
     slowRun = 0;
     settle = true;
+    waiting = null;
     apply(levels[i], i);
+  }
+
+  function request(i: number, now = false) {
+    if (now || !resStep(level, i)) set(i);
+    else waiting = i;
+  }
+
+  function rest() {
+    rushWait = 0;
+    if (waiting !== null) set(waiting);
   }
 
   // Locked slow windows that keep the same interval across drops: that's the display's (or the browser's) cap.
   function trackLock(mean: number) {
-    const locked = mean - fastest < fastest * LOCKED ? fastest : 0;
-    if (!locked) {
-      lockedAt = 0;
-      lockDrops = 0;
+    // Past CLIP the mean is clipped, so frames that slow only look even.
+    const locked = fastest < CLIP && mean - fastest < fastest * LOCKED ? fastest : 0;
+    if (!locked || Math.abs(locked - lockedAt) >= lockedAt * LOCK_SAME) {
+      lockedAt = locked;
+      lockedFrom = level;
       return false;
     }
-    if (lockedAt && Math.abs(locked - lockedAt) < lockedAt * LOCK_SAME) lockDrops++;
-    else lockDrops = 0;
     lockedAt = locked;
-    if (lockDrops < LOCK_DROPS) return false;
+    if (level < Math.min(lockedFrom + LOCK_DROPS, levels.length - 1)) return false;
     target = locked;
-    lockDrops = 0;
+    if (lockedFrom < level) request(lockedFrom);
     return true;
   }
 
@@ -195,8 +219,6 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
     steadyFrames = 0;
   }
 
-  const resStep = (from: number, to: number) => levels[from].pixelRatio !== levels[to].pixelRatio;
-
   function verdict(mean: number) {
     decay += WINDOW;
     if (decay >= FAIL_DECAY * RES_WAIT_SCALE) {
@@ -208,6 +230,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
       }
     }
     sinceProbe += WINDOW;
+    rushWait -= WINDOW;
     if (settle) {
       settle = false;
       return;
@@ -223,21 +246,26 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
       cost[hi] = Math.min(Math.max(hi === level ? mean / before.mean : before.mean / mean, 1), 4);
     }
     before = null;
+    // The frames since then speak against the step that still waits.
+    if (waiting !== null && (mean > target * OK ? waiting < level : waiting > level)) waiting = null;
     if (mean > target * SLOW) {
       good = 0;
       if (trackLock(mean)) return;
       slowRun++;
       if (level === levels.length - 1) return;
+      const res = resStep(level, level + 1);
       const fromProbe = sinceProbe < PROBE_FAIL_SPAN;
-      if (!fromProbe && resStep(level, level + 1) && slowRun < RES_SLOW_WINDOWS && mean < target * VERY_SLOW) return;
+      if (!fromProbe && res && slowRun < RES_SLOW_WINDOWS) return;
       if (fromProbe) fails[level]++;
       sinceProbe = Infinity;
-      set(level + 1);
+      // Frames locked to one interval are even, and a drop is likely to change nothing: that can wait.
+      const now = res && rushWait <= 0 && !lockedAt && slowRun >= RES_SLOW_WINDOWS && mean > target * VERY_SLOW;
+      if (now) rushWait = RUSH_WAIT;
+      request(level + 1, now);
       return;
     }
     slowRun = 0;
     lockedAt = 0;
-    lockDrops = 0;
     if (mean > target * OK || level === 0) {
       good = 0;
       return;
@@ -245,10 +273,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
     good += WINDOW;
     if (uncapped && mean * cost[level - 1] > target * PREDICT_OK) return;
     const wait = (uncapped ? PROBE_WAIT_FAST : PROBE_WAIT) * (resStep(level, level - 1) ? RES_WAIT_SCALE : 1) * 2 ** fails[level - 1];
-    if (good >= wait) {
-      set(level - 1);
-      sinceProbe = 0;
-    }
+    if (good >= wait) request(level - 1);
   }
 
   return {
@@ -264,7 +289,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
       capped = cap !== 0;
       uncapped = false;
       lockedAt = 0;
-      lockDrops = 0;
+      waiting = null;
       good = 0;
       slowRun = 0;
       clearWindow();
@@ -275,8 +300,12 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
       hold = Math.max(hold, s);
       clearWindow();
     },
-    // Every driving frame's interval.
-    sample(dt: number) {
+    // Nobody is driving (a menu is up): the moment for a resolution step that waits for one.
+    rest,
+    // Every driving frame's interval. standing: the car is, and the player looks at a still picture.
+    sample(dt: number, standing: boolean) {
+      stood = standing ? stood + dt : 0;
+      if (stood >= STAND) rest();
       if (dt > STALL || dt <= 0) return;
       if (hold > 0) {
         hold -= dt;

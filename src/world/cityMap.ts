@@ -707,9 +707,10 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     t.loose.forEach(stale);
   }
 
+  let shown = false; // a tile was, since the last flush
   // smooth: it comes in while the player looks on.
   function show(t: RTile, smooth = false) {
-    t.live = true;
+    t.live = shown = true;
     repack(t);
     staticCastersChanged(scene, t.casters);
     for (const e of t.entries) apply(e, smooth);
@@ -891,7 +892,8 @@ function createRender(scene: THREE.Scene, mats: Mats, buildings: Building[], kit
     unload,
     cull,
     flush(renderer: THREE.WebGLRenderer) {
-      for (const b of batches) b.flush(renderer);
+      for (const b of batches) b.flush(renderer, shown);
+      shown = false;
     },
     reserve: () => batches.forEach((b) => b.reserve()),
     // An empty batch would warm up another program than the one it needs later: each gets one module of its class.

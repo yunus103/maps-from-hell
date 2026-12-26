@@ -1,6 +1,6 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EndReason, GamePhase, L10n, LineCtx, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EdgeSample, EndReason, GamePhase, L10n, LineCtx, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
   Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
 } from './types';
 import {
@@ -61,7 +61,7 @@ const INSURE_MAX_LOSS = 35; // condition points that hit may take
 const INSURED_RATING_SHARE = 0.5;
 const FTUE_PICKUP_HINT_DIST = 25; // m
 const FTUE_TELL_HINT_DELAY = 3; // s after the scripted crash
-const RESULT_HOLD = 2.5; // s on the road with the delivery/cancel result before the next screen
+const RESULT_HOLD = 1.4; // s on the road with the delivery/cancel result before the next screen: its count-up and stamp take 1.1
 const FTUE_RESULT_HOLD = 4;
 const CONTINUE_HEALTH = 50; // continue restores the car to at least this
 const CONTINUE_RATING = 3.5; // ...or the rating to at least this
@@ -199,6 +199,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // The 'layout' event is applied by main after drain(); a board built before that would use the old fakes.
   let layoutInFlight = false;
   let boardPending = false;
+
+  const street: EdgeSample = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 0 }; // inZone's scratch
 
   const emit = (e: ShiftEvent) => events.push(e);
   const placeById = (id: number): Place => graph.places.find((p) => p.id === id)!;
@@ -384,6 +386,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function clearHold() {
     resultHold = -1;
     afterHold = null;
+  }
+
+  // The FTUE keeps its hold: the welcome line plays over it.
+  function skipResult() {
+    if (state.phase === 'driving' && resultHold > 0) resultHold = 0;
   }
 
   function tickHold(dt: number) {
@@ -581,14 +588,22 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (!checkEnd(toUpdateOrBoard)) hold(RESULT_HOLD, toUpdateOrBoard);
   }
 
+  // At the curb, or anywhere across the street from it: on a wide street the opposite lane is over ZONE_RADIUS away
+  // while the navigator already says 0 m.
   function inZone(car: CarSample, p: Place): boolean {
-    return Math.hypot(car.x - p.x, car.z - p.z) < ZONE_RADIUS && car.speed < ZONE_MAX_SPEED;
+    if (car.speed >= ZONE_MAX_SPEED) return false;
+    if (Math.hypot(car.x - p.x, car.z - p.z) < ZONE_RADIUS) return true;
+    const mid = graph.sample(p.edge, p.t, 0, street);
+    const dx = car.x - mid.x;
+    const dz = car.z - mid.z;
+    return Math.abs(dx * mid.dirX + dz * mid.dirZ) < ZONE_RADIUS && Math.abs(dx * mid.dirZ - dz * mid.dirX) < graph.edges[p.edge].width / 2;
   }
 
   function updateOrder(dt: number, car: CarSample, ftue: boolean) {
     const order = state.order;
     if (!order) return;
     order.elapsed += dt;
+    order.doorWait = undefined;
     legClock += dt;
     order.tipNow = tipAt(order, state.mods);
     if (order.phase === 'toDropoff') {
@@ -631,7 +646,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     } else if (inZone(car, order.offer.dropoff)) {
       // Twists (basket, horn, bread) may hold the delivery at the door.
       const arrive = (step: number) => {
-        if (state.order === order && !missions.holdAtDoor(order, car, step)) finishDelivery(order);
+        if (state.order !== order) return;
+        order.doorWait = missions.holdAtDoor(order, car, step);
+        if (!order.doorWait) finishDelivery(order);
       };
       if (ftue) {
         if (!playCutscene(() => missions.ftueScene('arrival'), order.offer, () => finishFtue(order, true))) finishFtue(order);
@@ -1007,6 +1024,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   return {
     state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
-    acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, honk, cutsceneDone, drain,
+    acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

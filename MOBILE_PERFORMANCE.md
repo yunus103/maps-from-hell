@@ -308,7 +308,7 @@ Dördüncü dalganın son paketinde `npm run build`, `node tools/map/check_city_
 
 - **1–3** Tavan kasası açılışta hazırlanıyor. İlk Düşük tanıtımında standart sedanla başlandığında dört aracın gerçek garajdan alınmış sabit görüntüleri kullanılıyor. Kısa tanıtımda araçlar dönmüyor. Görsel eksikse canlı garaj devreye giriyor. Tekrar izleme ve gerçek garaj 3B. Durağan sıralama sayfasında dünya çizimi duruyor. Açılış saati örtü altında bekliyor.
 - **4–5** Mobil Beşiktaş için zemin, önemli yapılar ve bitki tamponları daha küçük aralıklarla ayrılıyor. Gerektiğinde büyüme yolu açık. İlk Düşük introda ikincil ses paketleri ertelendi. Tekil ses isteği beklemiyor. Uzak fizik dosyalarını indirme sırası henüz değişmedi.
-- **6** Mobil Düşük artık bina ve sokak nesnesi gruplarını bir bütün olarak test ediyor. Bir bölümü görünen gruplar korunuyor. Kamera yanıtın geçerli olduğu alanın dışındaysa normal çizim yapılıyor. Gölge listesi bağımsız. Orta ve Yüksek varsayılanları değişmedi.
+- **6** Mobil Düşük artık bina ve sokak nesnesi gruplarını bir bütün olarak test ediyor. Bir bölümü görünen gruplar korunuyor. Kamera yanıtın geçerli olduğu alanın dışındaysa normal çizim yapılıyor. Gölge listesi bağımsız. 26 Aralık'tan beri bütün telefon kademelerinde açık.
 - **7** Sokak engeli sınıflandırması her yerleşim için tekrarlanmıyor. Yeni bölgelerde 8 dışbükey gövde, 16 engel veya 128 yerleşim taramasından sonra süre bütçesi tekrar kontrol edilebiliyor. Aracın altındaki acil çarpışmalar bekletilmiyor. Tek büyük üçgen ağının Rapier içinde hazırlanması hâlâ kesintisiz.
 
 ### Ölçüm kaydı

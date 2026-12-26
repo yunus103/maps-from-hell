@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MOBILE, TIER } from '../../quality';
+import { MOBILE } from '../../quality';
 import { CityBatch } from './batchPool';
 
 // What the houses in front hide. Most of the city in the camera's frustum stands behind the first row of houses. A
@@ -10,11 +10,11 @@ import { CityBatch } from './batchPool';
 // Each question asks for where the camera will be while the answer is in use, give or take `r`; whenever the camera is
 // not there after all (a cut, a hitch), everything in the frustum is drawn until an answer fits again. Only the painted
 // houses hide anything: closed boxes under a closed roof (houseBox).
-// Low: test whole buildings and street clusters instead of every window and prop. A partially visible
+// Phones: test whole buildings and street clusters instead of every window and prop. A partially visible
 // cluster stays in the frustum list. ?occl=1 / 0 keeps the full and disabled paths available for A/B.
 const FORCED = new URLSearchParams(location.search).get('occl');
-const grouped = FORCED === 'groups' || (!FORCED && MOBILE && (TIER === 'low' || TIER === 'ultra'));
-export const occlusion = { on: FORCED ? FORCED !== '0' : grouped || !MOBILE || TIER === 'high', grouped,
+const grouped = FORCED === 'groups' || (!FORCED && MOBILE);
+export const occlusion = { on: FORCED !== '0', grouped,
   ms: 0 /* worker */, applyMs: 0, late: 0 /* frames without a fitting answer */, frames: 0, r: 0 };
 
 // A painted house in plan: its middle, the direction of its width, half its width and depth, up to its eaves. A body

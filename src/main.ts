@@ -190,7 +190,8 @@ function useFirstCorner() {
 useFirstCorner();
 renderer.domElement.addEventListener('webglcontextrestored', useFirstCorner);
 setupTextures(renderer);
-const ladder = qualityLadder(window.devicePixelRatio);
+let density = window.devicePixelRatio;
+let ladder = qualityLadder(density);
 // ?q=<level> pins a ladder level, ?pr=<ratio> renders at exactly that pixel ratio (whatever the tier and the screen's
 // DPR): both turn the adaptation off.
 const pinnedLevel = params.has('q') ? Math.min(Math.max(Number(params.get('q')) || 0, 0), ladder.length - 1) : null;
@@ -199,7 +200,10 @@ const ADAPTIVE = pinnedLevel === null && pinnedPr === null;
 let qualityLevel = ladder[pinnedLevel ?? 0];
 renderer.setPixelRatio(pinnedPr ?? qualityLevel.pixelRatio);
 // CSS (.game-canvas in index.html) makes the canvas fill the viewport; only the drawing buffer is sized from here.
-renderer.setSize(window.innerWidth, window.innerHeight, false);
+// viewW, viewH: the size the buffer, the camera and post's targets really have. Only fitCanvas changes them, together.
+let viewW = window.innerWidth || 1;
+let viewH = window.innerHeight || 1;
+renderer.setSize(viewW, viewH, false);
 renderer.domElement.classList.add('game-canvas');
 // Post runs several passes per frame; the debug overlay should count all of them.
 renderer.info.autoReset = false;
@@ -248,7 +252,7 @@ scene.updateMatrixWorld = (force) => {
 };
 
 // Far enough for the Bosphorus skyline.
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2400);
+const camera = new THREE.PerspectiveCamera(60, viewW / viewH, 0.1, 2400);
 camera.position.set(12, 8, 12);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -399,13 +403,6 @@ addEventListener('keydown', (e) => {
 document.documentElement.lang = getLang();
 onLangChange((l) => (document.documentElement.lang = l));
 
-// The drawing buffer follows the canvas's laid-out size, not window.innerWidth/innerHeight: iOS fires resize and
-// orientationchange with the old size (a rotation left the game in half the screen), and toolbar and fullscreen
-// changes can land without a usable event. So every hint re-measures now, next frame and once more after the
-// browser settles; unchanged sizes are skipped, since a resize reallocates every post target.
-let viewW = window.innerWidth;
-let viewH = window.innerHeight;
-
 // The canvas keeps its last picture for as long as nothing draws. Behind a menu a Low phone only draws while the
 // picture has something new: the camera moves, tiles are still arriving (the stream runs with the render), or
 // something changed within the last REDRAW_MS.
@@ -435,18 +432,38 @@ function menuNeedsDraw(phase: GamePhase | undefined) {
   return true;
 }
 
+// The drawing buffer follows the canvas's laid-out size, not window.innerWidth/innerHeight: iOS fires resize and
+// orientationchange with the old size (a rotation left the game in half the screen), and toolbar and fullscreen
+// changes can land without a usable event. So every hint re-measures now, next frame and once more after the
+// browser settles, and so do the end of the boot and the start of a drive; never every frame. Unchanged sizes are
+// skipped, since a resize reallocates every post target.
 function fitCanvas() {
   const w = renderer.domElement.clientWidth;
   const h = renderer.domElement.clientHeight;
   // A hidden or collapsed pane reports 0×0; zero-size render targets flood the console with GL errors.
-  if (w === 0 || h === 0 || (w === viewW && h === viewH)) return;
-  viewW = w;
-  viewH = h;
-  camera.aspect = w / h;
+  if (w === 0 || h === 0) return;
+  if (w !== viewW || h !== viewH) {
+    viewW = w;
+    viewH = h;
+    applySize();
+  }
+  if (window.devicePixelRatio !== density) followDensity();
+}
+function applySize() {
+  camera.aspect = viewW / viewH;
   camera.updateProjectionMatrix();
-  renderer.setSize(w, h, false);
-  post.setSize(w, h);
+  renderer.setSize(viewW, viewH, false);
+  post.setSize(viewW, viewH);
   redraw(); // a resized canvas is blank
+}
+// The window moved to another screen or the browser zoomed: the tier's ratios are capped by the density.
+function followDensity() {
+  density = window.devicePixelRatio;
+  ladder = qualityLadder(density);
+  const level = Math.min(quality.level, ladder.length - 1);
+  quality = createAdaptiveQuality(ladder, level, settings.fpsCap, applyQuality);
+  if (!pinnedPr) applyQuality(ladder[level], level);
+  redraw();
 }
 const SETTLE_MS = 300;
 let settleTimer = 0;
@@ -459,12 +476,14 @@ function refit() {
 addEventListener('resize', refit);
 addEventListener('orientationchange', refit);
 window.visualViewport?.addEventListener('resize', refit);
+addEventListener('pageshow', refit); // also back from the back/forward cache
+document.addEventListener('visibilitychange', refit);
 document.addEventListener('fullscreenchange', refit);
 document.addEventListener('webkitfullscreenchange', refit);
 new ResizeObserver(refit).observe(renderer.domElement);
 
 renderer.domElement.addEventListener('webglcontextrestored', () => {
-  viewW = viewH = 0; // the size may have changed while lost
+  applySize(); // a resize while it was lost reached no GPU
   refit();
 });
 
@@ -478,7 +497,7 @@ function applyQuality(l: QualityLevel, index: number) {
   qualityLevel = l;
   if (PERF) console.log(`[perf] quality -> ${index} ${JSON.stringify(l)} at ${Math.round(performance.now())} ms`);
 }
-const quality = createAdaptiveQuality(ladder, pinnedLevel ?? 0, settings.fpsCap, applyQuality);
+let quality = createAdaptiveQuality(ladder, pinnedLevel ?? 0, settings.fpsCap, applyQuality);
 // Every settings save (volume, radio...) lands here; only a new cap may reset what the picker has learned.
 let fpsCap = settings.fpsCap;
 onSettingsChange(() => {
@@ -487,6 +506,7 @@ onSettingsChange(() => {
 });
 // Background, refocus and resize frames are throttled or stalled: they must never count as a slow GPU.
 const QUALITY_HOLD = 1.5; // s
+const STANDING = 1; // m/s
 for (const ev of ['blur', 'focus', 'resize'] as const) addEventListener(ev, () => quality.hold(QUALITY_HOLD));
 document.addEventListener('visibilitychange', () => quality.hold(QUALITY_HOLD));
 
@@ -609,7 +629,7 @@ function createGame(graph: WorldGraph) {
     setLang,
   };
   // The HUD goes in first so the screens layer sits on top of it.
-  const hud = createHud(uiRoot);
+  const hud = createHud(uiRoot, () => shift.skipResult());
   // Landmarks reveal themselves on the pause map once driven past.
   const discovery = createDiscovery(graph.map.landmarks ?? []);
   discovery.onDiscover((l) => hud.event({ type: 'toast', text: PM.new_spot, params: { name: tx(l.name) }, icon: '📍', tone: 'good' }));
@@ -1370,6 +1390,7 @@ async function warmUpShaders() {
 const warmStart = performance.now();
 if (mapData) cityStream.ahead(firstSpot(mapData).x, firstSpot(mapData).z);
 await warmUpShaders();
+fitCanvas();
 skipEmptyDraws(renderer);
 bootProgress(0.95);
 if (PERF) Object.assign(window, { __quality: { quality, ladder, tier: QUALITY, warmMs: Math.round(performance.now() - warmStart), progsAfterWarm: renderer.info.programs?.length, readyAt: Math.round(performance.now()) } });
@@ -1407,7 +1428,10 @@ renderer.setAnimationLoop((time) => {
     lastPacedFrame = Math.max(lastPacedFrame + frameMs, time - frameMs);
   } else lastPacedFrame = time;
   // The first frames after a menu (or the boot) carry its hitches.
-  if (simulate && !wasSimulating) quality.hold(QUALITY_HOLD);
+  if (simulate && !wasSimulating) {
+    quality.hold(QUALITY_HOLD);
+    fitCanvas();
+  }
   wasSimulating = simulate;
   const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
   lastTime = time;
@@ -1514,8 +1538,6 @@ renderer.setAnimationLoop((time) => {
   speechBubbles?.update(dt, simulate && !intro && !cutscene?.active());
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
-  // Driving only: menus are where startup shader compiles land.
-  if (simulate && ADAPTIVE) quality.sample(dt);
   if (simulate && !intro && car.stats.speed > 1) droveFrame(dt);
   // The garage is an opaque full-screen 3D stage with its own renderer, and the first-launch settings cover
   // everything too: the world behind them needn't draw.
@@ -1528,6 +1550,12 @@ renderer.setAnimationLoop((time) => {
   if (undrawn) {
     undrawn = false;
     return;
+  }
+  // Right before the draw: a step leaves the canvas blank until then. Only driving frames count: menus are where startup
+  // shader compiles land. The intro and the cutscenes move the camera while the car stands, so they are no rest.
+  if (ADAPTIVE) {
+    if (simulate) quality.sample(dt, !intro && !cutscene?.active() && car.stats.speed < STANDING);
+    else if (!intro) quality.rest();
   }
   renderer.info.reset();
   details?.drawStart();

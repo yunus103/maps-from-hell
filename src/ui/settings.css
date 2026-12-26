@@ -138,8 +138,8 @@ html.is-touch .set-switch { height: 44px; }
 .hud-radio.named .radio-name, .hud-radio:hover .radio-name { max-width: 12em; margin-left: 0.5em; }
 /* unfolded it can lie over the order strip's end on a phone for those seconds: opaque, so it reads as a pop-up */
 .hud-radio.named { background: rgba(38, 34, 31, 0.94); box-shadow: var(--drop); }
-/* small phones: no room beside it, so the name hangs below the button */
-@container app (max-height: 500px) and (max-width: 750px) {
+/* phones: no room beside it, so the name hangs below the button */
+@container app (max-height: 500px) {
   .hud-radio { position: relative; }
   .hud-radio .radio-name { position: absolute; right: 0; top: calc(100% + 0.3em); border-radius: 99px; background: rgba(38, 34, 31, 0.94); }
   .hud-radio.named .radio-name, .hud-radio:hover .radio-name { margin: 0; padding: 0.2em 0.7em; }
