@@ -7,7 +7,6 @@ import { sleep } from './lab.mjs';
 
 const sh = promisify(execFile);
 const DIR = '/tmp/mfh-hands'; // Hands.swift reads its orders here
-const MENU = { left: 'Rotate Left', right: 'Rotate Right' };
 
 export async function simulatorPhone(udid, note) {
   let seq = 0;
@@ -30,28 +29,18 @@ export async function simulatorPhone(udid, note) {
     note({ order: text, answer: answer.slice(0, 200), ms: Date.now() - t0 });
     return answer;
   }
-  // Without the XCUITest: the Simulator app's own menu, a quarter turn at a time.
   let facing = 'portrait';
-  async function menu(item) {
-    await sh('osascript', ['-e', `tell application "Simulator" to activate`, '-e', `tell application "System Events" to tell process "Simulator" to click menu item "${item}" of menu "Device" of menu bar 1`]).catch((e) => note({ menu: item, failed: String(e.stderr || e).slice(0, 300) }));
-  }
-  const RING = ['portrait', 'left', 'down', 'right']; // each a Rotate Left after the one before
-
   return {
     name: 'simulator',
     hands,
     async open(url) { await sh('xcrun', ['simctl', 'openurl', udid, url]); },
     async turn(to) {
-      if (hands) await order(`turn ${to}`);
-      else {
-        const steps = (RING.indexOf(to) - RING.indexOf(facing) + 4) % 4;
-        for (let i = 0; i < (steps === 3 ? 1 : steps); i++) await menu(steps === 3 ? MENU.right : MENU.left);
-      }
+      await order(`turn ${to}`);
       facing = to;
     },
-    async home() { hands ? await order('home') : await menu('Home'); },
-    async back() { hands ? await order('back') : await sh('xcrun', ['simctl', 'launch', udid, 'com.apple.mobilesafari']); },
-    order: (text, ms) => (hands ? order(text, ms) : null),
+    home: () => order('home'),
+    back: () => order('back'),
+    order,
     async shot(file) {
       await sh('xcrun', ['simctl', 'io', udid, 'screenshot', '--type=jpeg', file]);
       await sh('sips', ['-Z', '1400', file]).catch(() => {});

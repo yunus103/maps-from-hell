@@ -71,14 +71,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { size: Pro Max, dir: promax, by: hands }
-          - { size: Pro, dir: pro, by: menu }
-    env: { OUT: "results/${{ matrix.dir }}" }
+          - { dir: promax-commit, size: Pro Max, build: commit, only: 'landscape|loading|drive' }
+          - { dir: pro-commit, size: Pro, build: commit, only: 'landscape|loading|drive|along' }
+          - { dir: pro-commit-extra, size: Pro, build: commit, only: 'bars|standalone' }
+          - { dir: promax-reference, size: Pro Max, build: reference, only: 'landscape|loading|drive' }
+    env: { OUT: "results/${{ matrix.dir }}", ONLY: "${{ matrix.only }}" }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/safari-check }
       - uses: actions/download-artifact@v4
-        with: { name: dist-commit, path: dist }
+        with: { name: "dist-${{ matrix.build }}", path: dist }
       - uses: actions/download-artifact@v4
         with: { name: hands, path: . }
       - name: Boot the simulator
@@ -104,11 +106,9 @@ jobs:
         timeout-minutes: 12
         run: |
           (sleep 690; pkill -9 -f layout.mjs; pkill -9 -f launchd_sim) > /dev/null 2>&1 &
-          if [ "${{ matrix.by }}" = hands ]; then
-            xcodebuild test-without-building -xctestrun /tmp/Products/*.xctestrun -destination "id=$ID" -collect-test-diagnostics never > "$OUT/hands.log" 2>&1 &
-            for i in $(seq 120); do [ -f /tmp/mfh-hands/ready ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
-          fi
-          [ -f /tmp/mfh-hands/ready ] || { echo "using the Simulator's menu"; open -a Simulator --args -CurrentDeviceUDID "$ID"; sleep 15; }
+          xcodebuild test-without-building -xctestrun /tmp/Products/*.xctestrun -destination "id=$ID" -collect-test-diagnostics never > "$OUT/hands.log" 2>&1 &
+          for i in $(seq 120); do [ -f /tmp/mfh-hands/ready ] && break; kill -0 $! 2>/dev/null || break; sleep 1; done
+          [ -f /tmp/mfh-hands/ready ] || echo "no hands: the phone can't be turned"
           node tools/safari-check/layout.mjs dist "$OUT" sim "$ID" || true
       - name: Clean up
         if: always()

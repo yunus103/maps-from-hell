@@ -9,7 +9,7 @@ const [, , dist, out, kind, target] = process.argv;
 const PORT = 8123, BASE = `http://localhost:${PORT}`;
 const SETTLE = 3000; // ms after the last change before anything is recorded
 const HOLD = /rapier_wasm/; // the game waits for this file after it made its canvas, before it reads the size again
-const DEADLINE = Date.now() + 8.5 * 60000; // no new group after this
+const DEADLINE = Date.now() + 9.5 * 60000; // no new group after this
 const OFF = 0.01; // how far two aspects may be apart
 const TILT = 4; // px: the corners of a card that hangs at a slant may reach this far into the notch's strip
 
@@ -48,14 +48,15 @@ function judge(s, upright) {
   if (s.lost) fails.push('WebGL context lost');
   if (s.glError) fails.push(`WebGL error 0x${s.glError.toString(16)}`);
   const seen = new Set();
-  for (const { name, box: [l, t, r, b] } of s.parts) {
+  if (/vp-kb/.test(s.html)) warns.push('a keyboard is up: it may cover the HUD');
+  else for (const { name, behind, box: [l, t, r, b] } of s.parts) {
     const where = [];
     if (l < vx - 1 || t < vy - 1 || r > vx + vw + 1 || b > vy + vh + 1) where.push('outside the visible box');
     else if (l < sl - TILT || r > W - sr + TILT || t < st - TILT) where.push('under the notch or status bar');
     else if (b > H - sb + 1) { warns.push(`${name} [${l},${t},${r},${b}] on the home bar`); continue; }
     if (!where.length || seen.has(name)) continue;
     seen.add(name);
-    fails.push(`${name} [${l},${t},${r},${b}] ${where[0]}`);
+    (behind ? warns : fails).push(`${name} [${l},${t},${r},${b}] ${where[0]}${behind ? ', dimmed behind the pause menu' : ''}`);
   }
   return { fails, warns };
 }
@@ -219,30 +220,92 @@ await group('loading-to-upright', async () => {
   await record('title-turned-upright', { upright: true });
 });
 
+// The screen itself while the car drives through the city: missing street pieces, holes, flicker.
+await group('along', async () => {
+  await turn('left');
+  await lab.goto(`${url('along')}&perf&pr=1.25`);
+  await booted();
+  await title();
+  await lab.run(`__mfh.game.shift.startFree()`);
+  await lab.until(`__mfh.game.shift.state.phase === 'free'`, 20000);
+  await lab.run(`void __perf.route(__perf.routes.tour, 24)`);
+  for (let i = 0; i < 16; i++) {
+    await sleep(3000);
+    const at = await lab.run(`(({ x, z }) => [Math.round(x), Math.round(z)])(__mfh.car.body.translation())`);
+    await phone.shot(path.join(out, `along-${String(i).padStart(2, '0')}.jpg`));
+    say(`along ${i} near ${at}`);
+  }
+});
+
+const tree = (name, app = 'safari') => phone.order(`tree ${app} ${path.resolve(out)}/tree-${name}.txt`, 40000);
 if (phone.hands) await group('bars', async () => {
   await turn('left');
   await start('bars');
   await booted();
   await title();
   await drive();
-  await phone.order(`tree safari ${path.resolve(out)}/tree-safari.txt`, 40000);
   // The keyboard comes up for the address and goes again.
   note(`address: ${await phone.order('tap safari address', 25000)}`);
   await sleep(2000);
-  await phone.shot(path.join(out, 'bars-address-open.jpg'));
-  await phone.order(`tree safari ${path.resolve(out)}/tree-address.txt`, 40000);
-  note(`cancel: ${await phone.order('tap safari cancel', 25000)}`);
-  await record('bars-address-closed');
-  // The page menu's Hide Toolbar, then the bar back.
+  await record('bars-keyboard');
+  await phone.order('tapat 40 250', 25000);
+  await record('bars-keyboard-gone');
+  // The page menu's Hide Toolbar, turned both ways, and the bar back.
   note(`page menu: ${await phone.order('tap safari pagemenu', 25000)}`);
   await sleep(1500);
   await phone.shot(path.join(out, 'bars-menu.jpg'));
-  await phone.order(`tree safari ${path.resolve(out)}/tree-menu.txt`, 40000);
+  await tree('menu');
   note(`hide toolbar: ${await phone.order('tap safari hidetoolbar', 25000)}`);
   await record('bars-hidden');
   await turn('portrait');
   await turn('left');
   await record('bars-hidden-turned');
+});
+
+if (phone.hands) await group('standalone', async () => {
+  await turn('left'); // on its side Safari shows its share button
+  await lab.goto(url('before-standalone'));
+  await booted();
+  note(`share: ${await phone.order('tap safari share', 25000)}`);
+  await sleep(2500);
+  await tree('share');
+  await phone.shot(path.join(out, 'standalone-share.jpg'));
+  let add = await phone.order('tap safari addtohome', 25000);
+  if (/nothing/.test(add ?? '')) {
+    await phone.order('swipeup', 15000); // further down the sheet
+    await sleep(1500);
+    await tree('share2');
+    await phone.shot(path.join(out, 'standalone-share2.jpg'));
+    add = await phone.order('tap safari addtohome', 25000);
+  }
+  note(`add to home screen: ${add}`);
+  await sleep(2500);
+  await phone.shot(path.join(out, 'standalone-add.jpg'));
+  await tree('add');
+  note(`add: ${await phone.order('tap safari add', 25000)}`);
+  await sleep(2500);
+  await phone.home();
+  await phone.turn('portrait');
+  await sleep(2500);
+  await phone.shot(path.join(out, 'standalone-icon.jpg'));
+  const loads = lab.loads.length;
+  lab.hold(HOLD);
+  note(`icon: ${await phone.order('tap springboard app', 25000)}`);
+  await lab.nextLoad(loads, 30000);
+  await waitCanvas();
+  await turn('left');
+  await sleep(1000);
+  lab.release();
+  await booted();
+  await record('standalone-loading-turn');
+  await title();
+  await record('standalone-title');
+  await drive();
+  await record('standalone-drive');
+  await turn('portrait');
+  await record('standalone-upright', { upright: true });
+  await turn('left');
+  await record('standalone-turned-back');
 });
 
 save();

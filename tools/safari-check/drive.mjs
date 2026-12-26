@@ -44,6 +44,20 @@ function frames(t) {
   return { frames: d.length, fps: r((1000 * d.length) / (t.at(-1) - t[0])), p50: r(pct(s, 50)), p95: r(pct(s, 95)), p99: r(pct(s, 99)), max: r(s.at(-1)), over25: over(25), over33: over(33.4), over50: over(50) };
 }
 
+// The same for the frames in which a new street tile went to the GPU and the four after each.
+function tileFrames(t, writes) {
+  const kb = new Array(t.length).fill(0);
+  let i = 0;
+  for (const [at, size] of writes) {
+    while (i < t.length - 1 && t[i + 1] <= at) i++;
+    if (at >= t[0]) kb[i] += size;
+  }
+  const near = new Set();
+  kb.forEach((size, k) => { if (size > 4) for (let j = k; j < k + 5 && j < t.length - 1; j++) near.add(j); });
+  const d = [...near].map((k) => t[k + 1] - t[k]).sort((a, b) => a - b), over = (ms) => d.filter((x) => x > ms).length;
+  return { tiles: kb.filter((x) => x > 4).length, KB: Math.round(kb.reduce((a, b) => a + b, 0)), frames: d.length, mean: Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 10) / 10, p95: Math.round(pct(d, 95)), max: Math.round(d.at(-1)), over33: over(33.4), over50: over(50) };
+}
+
 const results = [];
 async function drive(name, build, query) {
   const before = lab.problems.length, loads = lab.loads.length;
@@ -51,12 +65,10 @@ async function drive(name, build, query) {
   await desk.freeDrive(name, query);
   const start = await memory();
   await sleep(1000);
-  // The tour ends before the minute does: there and back until time is up, so the car never stands still or jumps.
   await lab.run(`(async () => {
-    const T = __perf.routes.tour, back = [...T].reverse(), nodes = [...T, ...back.slice(1), ...T.slice(1), ...back.slice(1)];
     __perf.start();
     ${COUNTER};
-    window.__toured = __perf.route(nodes, 24).then(() => 'end', (e) => String(e));
+    window.__toured = __perf.route('tour', 24).then(() => 'end', (e) => String(e));
   })()`);
   await sleep(SECONDS * 1000);
   const run = await lab.run(`(() => {
@@ -65,12 +77,13 @@ async function drive(name, build, query) {
     const spikes = __perf.spikes(), all = spikes.length;
     __perf.stopRoute();
     const m = __mfh, gl = m.renderer.getContext();
-    return { t: __frames.t, report, all, spikes: spikes.sort((a, b) => b.dt - a.dt).slice(0, 20), phase: m.game.shift.state.phase, hidden: document.hidden, focus: document.hasFocus(), view: [innerWidth, innerHeight], glError: gl.getError(), lost: gl.isContextLost() };
+    return { t: __frames.t.map((x) => Math.round(x * 10) / 10), writes: __writes.filter((w) => w[0] >= __frames.t[0]), report, all, spikes: spikes.sort((a, b) => b.dt - a.dt).slice(0, 20), phase: m.game.shift.state.phase, hidden: document.hidden, focus: document.hasFocus(), view: [innerWidth, innerHeight], glError: gl.getError(), lost: gl.isContextLost() };
   })()`, 30000);
   const end = await memory();
   await lab.run(`(__mfh.post.render(0), __lab.picture('${name}'))`).catch((e) => console.log(`no picture: ${e.message}`));
-  const { t, ...rest } = run;
-  results.push({ name, build, query, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
+  const { t, writes, ...rest } = run;
+  const perSecond = Array.from({ length: Math.floor((t.at(-1) - t[0]) / 1000) }, (_, k) => t.filter((x) => Math.floor((x - t[0]) / 1000) === k).length);
+  results.push({ name, build, query, frames: frames(t), tiles: tileFrames(t, writes), perSecond, memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
   save();
 }
 
@@ -81,6 +94,8 @@ function save() {
     `## ${r.name}: ${r.build}, ${r.query} (${r.view.join('x')}, ${r.report.canvas})`, '',
     `| fps | p50 | p95 | p99 | max | >25 | >33 | >50 | frames | page + GPU MB start | end | peak |`, `|---|---|---|---|---|---|---|---|---|---|---|---|`,
     `| ${['fps', 'p50', 'p95', 'p99', 'max', 'over25', 'over33', 'over50', 'frames'].map((k) => r.frames[k]).join(' | ')} | ${mb(r.memory.start)} | ${mb(r.memory.end)} | ${r.memory.end.page ? `${r.memory.end.page.peak} + ${r.memory.end.gpu?.peak ?? '?'}` : '-'} |`, '',
+    `Around ${r.tiles.tiles} frames with new tiles (${r.tiles.KB} KB): ${r.tiles.frames} frames, mean ${r.tiles.mean}, p95 ${r.tiles.p95}, max ${r.tiles.max}, >33 ${r.tiles.over33}, >50 ${r.tiles.over50}`,
+    `Frames per second: ${r.perSecond.join(' ')}`,
     `The game's own probe: ${JSON.stringify(r.report.frameMs)}, cpu ${JSON.stringify(r.report.cpuMs)}`,
     `Phase ${r.phase}, hidden ${r.hidden}, focus ${r.focus}, WebGL error ${r.glError}, context lost ${r.lost}, unexpected reloads ${r.reloads}, errors ${r.problems.length}`,
     ...r.problems.map((p) => `- ${p.kind}: ${p.text.slice(0, 200)}`), '',
@@ -95,7 +110,7 @@ for (const [name, build, query] of RUNS) {
   if (Date.now() > DEADLINE) break;
   try {
     await drive(name, build, query);
-    console.log(name, JSON.stringify(results.at(-1).frames), JSON.stringify(results.at(-1).memory));
+    console.log(name, JSON.stringify(results.at(-1).frames), JSON.stringify(results.at(-1).tiles), JSON.stringify(results.at(-1).memory));
   } catch (e) {
     console.log(`${name} broke off: ${e.stack}`);
     fs.appendFileSync(path.join(out, 'broken.txt'), `${name}: ${e.stack}\n`);

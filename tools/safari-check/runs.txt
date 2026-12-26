@@ -1,9 +1,9 @@
 # name  build  address
-s0-a  commit     tier=medium&pr=1.75&staged=0
-s1-a  commit     tier=medium&pr=1.75&staged=1
-old   reference  tier=medium&pr=1.75
-s1-b  commit     tier=medium&pr=1.75&staged=1
-s0-b  commit     tier=medium&pr=1.75&staged=0
-s0-c  commit     tier=medium&pr=1.75&staged=0
-s1-c  commit     tier=medium&pr=1.75&staged=1
-high  commit     tier=high&dpr=3
+s0-3a  commit     tier=medium&pr=3&staged=0
+s1-3a  commit     tier=medium&pr=3&staged=1
+s1-3b  commit     tier=medium&pr=3&staged=1
+s0-3b  commit     tier=medium&pr=3&staged=0
+s0-d   commit     tier=medium&pr=1.75&staged=0
+s1-d   commit     tier=medium&pr=1.75&staged=1
+old-d  reference  tier=medium&pr=1.75
+old-3  reference  tier=medium&pr=3

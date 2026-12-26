@@ -38,8 +38,8 @@ const LOOK = `(async () => {
     take(NAME + '-' + String(next++).padStart(2, '0') + 'a');
     again = 2;
   };
-  const over = __perf.route(T, 24);
-  while (at.length < ${COUNT} && !(await Promise.race([over.then(() => true), new Promise((r) => setTimeout(r, 200))])));
+  const over = __perf.route(T, 24), gl = __mfh.renderer.getContext();
+  while (!gl.isContextLost() && at.length < ${COUNT} && !(await Promise.race([over.then(() => true), new Promise((r) => setTimeout(r, 200))])));
   done = true;
   __perf.stopRoute();
   await Promise.all(sent);

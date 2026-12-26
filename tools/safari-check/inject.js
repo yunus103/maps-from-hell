@@ -37,6 +37,20 @@
   for (const ev of ['resize', 'orientationchange', 'pagehide', 'pageshow']) addEventListener(ev, () => log({ event: ev, inner: `${innerWidth}x${innerHeight}` }));
   document.addEventListener('visibilitychange', () => log({ event: document.hidden ? 'hidden' : 'visible' }));
 
+  // KB of city geometry written per moment: new street tiles on their way to the GPU. Their indices are the sign that a
+  // tile came in; the matrices and lists of every frame are textures and small buffers.
+  if (q.has('perf')) {
+    const P = WebGL2RenderingContext.prototype, writes = (window.__writes = []);
+    for (const k of ['bufferSubData', 'copyBufferSubData']) {
+      const real = P[k];
+      P[k] = function (...a) {
+        const bytes = k === 'copyBufferSubData' ? a[4] : a[0] === 0x8893 && a[4] ? a[4] * a[2].BYTES_PER_ELEMENT : 0;
+        if (bytes) writes.push([performance.now(), bytes / 1024]);
+        return real.apply(this, a);
+      };
+    }
+  }
+
   let safeProbe;
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (r) => [r1(r.left), r1(r.top), r1(r.right), r1(r.bottom)];
@@ -60,29 +74,27 @@
         clipped = true;
       }
       if (right - left < 2 || bottom - top < 2) continue;
-      out.push({ name, box: box({ left, top, right, bottom }), ...(clipped && { clipped }) });
+      out.push({ name, box: box({ left, top, right, bottom }), ...(clipped && { clipped }), ...(el.closest('.hud.is-paused') && { behind: true }) });
     }
     return out;
   }
 
-  const encode = (c, type) => new Promise((done) => c.toBlob(done, type, 0.75));
-
   window.__lab = {
     problems,
-    // Call it right after a draw: the picture is only there until the browser takes it. Safari on the runner sometimes
-    // encodes to nothing, so there are two ways round that.
+    // Call it right after a draw: the picture is only there until the browser takes it. Read with readPixels and encoded
+    // in the page: a 2D canvas that reads the WebGL one gives an empty picture on the runner and costs the context.
     picture(name) {
-      const c = document.querySelector('.game-canvas'), copy = document.createElement('canvas');
-      [copy.width, copy.height] = [c.width, c.height];
-      const g = copy.getContext('2d', { willReadFrequently: true });
-      g.drawImage(c, 0, 0);
-      return (async () => {
-        let how = 'jpg', body = await encode(copy, 'image/jpeg');
-        if (!body?.size) [how, body] = ['png', await encode(copy, 'image/png')];
-        if (!body?.size) [how, body] = [`${copy.width}x${copy.height}.rgba`, new Blob([g.getImageData(0, 0, copy.width, copy.height).data])];
-        if (how !== 'jpg') log({ picture: name, how, bytes: body.size });
-        await fetch(`/__shot?${name}.${how}`, { method: 'POST', body });
-      })();
+      const gl = window.__mfh.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const bound = gl.getParameter(gl.FRAMEBUFFER_BINDING), data = new Uint8Array(w * h * 4), copy = document.createElement('canvas');
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, bound);
+      [copy.width, copy.height] = [w, h];
+      const g = copy.getContext('2d', { willReadFrequently: true }), image = g.createImageData(w, h);
+      for (let y = 0; y < h; y++) image.data.set(data.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+      for (let i = 3; i < image.data.length; i += 4) image.data[i] = 255;
+      g.putImageData(image, 0, 0);
+      return new Promise((done) => copy.toBlob(done, 'image/jpeg', 0.8)).then((body) => fetch(`/__shot?${name}.jpg`, { method: 'POST', body }));
     },
     snapshot() {
       if (!safeProbe) {

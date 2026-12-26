@@ -42,6 +42,12 @@ final class Hands: XCTestCase {
             return "ok"
         case "tap":
             return tap(words[1] == "safari" ? safari : springboard, words[2])
+        case "tapat":
+            safari.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: Double(words[1])!, dy: Double(words[2])!)).tap()
+            return "ok"
+        case "swipeup":
+            safari.swipeUp()
+            return "ok"
         default:
             return "unknown order"
         }
@@ -50,8 +56,7 @@ final class Hands: XCTestCase {
     /// Safari's own parts have different names from one iOS to the next: the first that exists is tapped.
     private let names: [String: [String]] = [
         "address": ["TabBarItemTitle", "UnifiedTabBarItemView", "URL", "Address", "Address and search bar", "localhost"],
-        "cancel": ["CancelButton", "Cancel", "Close", "close", "Done"],
-        "pagemenu": ["PageFormatMenuButton", "Page Menu", "Page Settings", "MoreMenuButton", "More"],
+        "pagemenu": ["MoreMenuButton", "Page Menu", "PageFormatMenuButton"],
         "hidetoolbar": ["Hide Toolbar", "HideToolbar", "Hide Toolbars"],
         "share": ["ShareButton", "Share"],
         "addtohome": ["Add to Home Screen"],
