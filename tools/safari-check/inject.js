@@ -13,8 +13,8 @@
   localStorage.setItem('mfh.settings', JSON.stringify({ graphics: q.get('tier') ?? 'medium', muteAll: true }));
   localStorage.setItem('mfh.intro.v1', '1');
   localStorage.setItem('mfh.ftue.v1', '1');
-  // An iPhone's ladder of pixel ratios (quality.ts tells iPadOS from a Mac by the touch points).
-  if (q.has('asiphone')) Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+  // What the game gives iPhones only (quality.ts: pixel ratios, Kalite's MSAA) on a Mac: it reads this property.
+  if (q.has('asiphone')) Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1' });
 
   const problems = [];
   const problem = (kind, text) => {
@@ -110,7 +110,7 @@
         scroll: [scrollX, scrollY], screen: [screen.width, screen.height, window.orientation], dpr: devicePixelRatio,
         safe: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
         canvas: c && { client: [c.clientWidth, c.clientHeight], buffer: [c.width, c.height], box: box(c.getBoundingClientRect()) },
-        pixelRatio: m?.renderer.getPixelRatio(), cameraAspect: m?.camera.aspect, target: target && [target.width, target.height],
+        pixelRatio: m?.renderer.getPixelRatio(), msaa: m?.post.composer.multisampling, cameraAspect: m?.camera.aspect, target: target && [target.width, target.height],
         html: document.documentElement.className, app: ['x', 'y', 'w', 'h'].map((k) => parseFloat(document.documentElement.style.getPropertyValue(`--app-${k}`))),
         ui: ui && box(ui.getBoundingClientRect()), parts: parts(), glError: gl?.getError(), lost: gl?.isContextLost(), problems: problems.length,
       };

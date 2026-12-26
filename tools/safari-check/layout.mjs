@@ -78,7 +78,8 @@ async function record(name, { upright = false } = {}) {
 }
 
 // ---- steps ----
-const url = (name) => `${BASE}/?dev&tier=medium&case=${name}`;
+const TIER = process.env.TIER || 'medium';
+const url = (name) => `${BASE}/?dev&tier=${TIER}&case=${name}`;
 async function turn(to) {
   await phone.turn(to);
   const wide = to !== 'portrait';
@@ -124,7 +125,7 @@ function save() {
   const expected = new Set(lab.loads.map((l) => l.case));
   const reloads = lab.loads.length - expected.size;
   fs.writeFileSync(path.join(out, 'layout.json'), JSON.stringify({ results, notes, problems: lab.problems, loads: lab.loads }, null, 1));
-  const lines = results.map((r) => `| ${r.fails.length ? '**FAIL**' : 'pass'} | ${r.name} | ${r.snap ? `${r.snap.canvas?.client.join('x')} | ${r.snap.canvas?.buffer.join('x')} | ${show(r.snap.pixelRatio ?? 0)} | ${show(r.snap.cameraAspect ?? 0)} | ${r.snap.phase}` : '| | | '} | ${r.fails.slice(0, 6).join('<br>')} |`);
+  const lines = results.map((r) => `| ${r.fails.length ? '**FAIL**' : 'pass'} | ${r.name} | ${r.snap ? `${r.snap.canvas?.client.join('x')} | ${r.snap.canvas?.buffer.join('x')} | ${show(r.snap.pixelRatio ?? 0)}${r.snap.msaa ? ` (MSAA ${r.snap.msaa})` : ''} | ${show(r.snap.cameraAspect ?? 0)} | ${r.snap.phase}` : '| | | '} | ${r.fails.slice(0, 6).join('<br>')} |`);
   fs.writeFileSync(path.join(out, 'layout.md'), [
     `| | case | canvas | buffer | pixel ratio | camera | phase | why |`, `|---|---|---|---|---|---|---|---|`, ...lines, '',
     `Page loads ${lab.loads.length} for ${expected.size} cases (${reloads} unexpected). Errors reported by the page: ${lab.problems.length}.`,

@@ -77,7 +77,7 @@ async function drive(name, build, query) {
     const spikes = __perf.spikes(), all = spikes.length;
     __perf.stopRoute();
     const m = __mfh, gl = m.renderer.getContext();
-    return { t: __frames.t.map((x) => Math.round(x * 10) / 10), writes: __writes.filter((w) => w[0] >= __frames.t[0]), report, all, spikes: spikes.sort((a, b) => b.dt - a.dt).slice(0, 20), phase: m.game.shift.state.phase, hidden: document.hidden, focus: document.hasFocus(), view: [innerWidth, innerHeight], glError: gl.getError(), lost: gl.isContextLost() };
+    return { t: __frames.t.map((x) => Math.round(x * 10) / 10), writes: __writes.filter((w) => w[0] >= __frames.t[0]), report, all, spikes: spikes.sort((a, b) => b.dt - a.dt).slice(0, 20), phase: m.game.shift.state.phase, hidden: document.hidden, focus: document.hasFocus(), view: [innerWidth, innerHeight], glError: gl.getError(), lost: gl.isContextLost(), msaa: m.post.composer.multisampling };
   })()`, 30000);
   const end = await memory();
   await lab.run(`(__mfh.post.render(0), __lab.picture('${name}'))`).catch((e) => console.log(`no picture: ${e.message}`));
@@ -91,7 +91,7 @@ function save() {
   fs.writeFileSync(path.join(out, 'drive.json'), JSON.stringify(results, null, 1));
   const mb = (m) => (m?.page ? `${m.page.now} + ${m.gpu?.now ?? '?'}` : '-');
   const lines = results.flatMap((r) => [
-    `## ${r.name}: ${r.build}, ${r.query} (${r.view.join('x')}, ${r.report.canvas})`, '',
+    `## ${r.name}: ${r.build}, ${r.query} (${r.view.join('x')}, ${r.report.canvas}, MSAA ${r.msaa ?? 0})`, '',
     `| fps | p50 | p95 | p99 | max | >25 | >33 | >50 | frames | page + GPU MB start | end | peak |`, `|---|---|---|---|---|---|---|---|---|---|---|---|`,
     `| ${['fps', 'p50', 'p95', 'p99', 'max', 'over25', 'over33', 'over50', 'frames'].map((k) => r.frames[k]).join(' | ')} | ${mb(r.memory.start)} | ${mb(r.memory.end)} | ${r.memory.end.page ? `${r.memory.end.page.peak} + ${r.memory.end.gpu?.peak ?? '?'}` : '-'} |`, '',
     `Around ${r.tiles.tiles} frames with new tiles (${r.tiles.KB} KB): ${r.tiles.frames} frames, mean ${r.tiles.mean}, p95 ${r.tiles.p95}, max ${r.tiles.max}, >33 ${r.tiles.over33}, >50 ${r.tiles.over50}`,
