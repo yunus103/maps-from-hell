@@ -1,0 +1,40 @@
+  49 s  -- loading-turn
+ 125 s  booted
+ 138 s  pass loading-turn-gate  
+ 144 s  pass loading-turn-title  
+ 154 s  pass loading-turn-drive  
+ 154 s  -- landscape
+ 174 s  booted
+ 186 s  pass landscape-gate  
+ 195 s  pass landscape-title  
+ 216 s  pass landscape-board  
+ 294 s  pass landscape-drive  
+ 295 s  -- drive-turn
+ 330 s  pass drive-upright  
+ 344 s  pass drive-turned-back  
+ 350 s  pass drive-resumed  
+ 356 s  pass drive-other-side  
+ 356 s  -- drive-home
+ 372 s  pass home-and-back  
+ 384 s  FAIL home-turn-back  hud-part.hud-order.show.has-order [310.2,13.2,551.3,61.2] outside the visible box | hud-part.dest-pointer.show.is-pickup [473.4,23.1,542.8,51.3] outside the visible box | dp-dist.num [501.3,28.7,534.2,45.7] outside the visible box
+ 390 s  pass home-turn-back-turned  
+ 390 s  -- loading-two-turns
+ 408 s  booted
+ 419 s  pass loading-two-turns-gate  
+ 426 s  pass loading-two-turns-title  
+ 426 s  -- loading-to-upright
+ 443 s  booted
+ 450 s  pass loading-to-upright-gate  
+ 456 s  pass loading-to-upright-title  
+ 463 s  pass title-turned  
+ 469 s  pass title-turned-upright  
+ 469 s  -- bars
+ 486 s  booted
+ 500 s  note: address: tapped Address (184.5, 19.0, 591.0, 44.0)
+ 523 s  note: cancel: nothing to tap
+ 529 s  FAIL bars-address-closed  hud-part.hud-speed.show [436.7,329.6,519.5,356] outside the visible box | speed-val.num [436.7,329.6,486.8,356] outside the visible box | speed-unit [490.1,341.3,519.5,355.3] outside the visible box | touch-steer [70.1,274.9,235.8,349.3] outside the visible box | tbtn.tbtn-gas [818.3,254.6,885.9,349.3] outside the visible box | tbtn.tbtn-brake [725.6,291.8,810.1,349.3] outside the visible box | tbtn.tbtn-hand [739.1,226.2,796.6,283.6] outside the visible box | tbtn.tbtn-horn [827,202.4,871,246.4] outside the visible box
+ 530 s  note: page menu: nothing to tap
+ 538 s  note: hide toolbar: nothing to tap
+ 543 s  FAIL bars-hidden  hud-part.hud-speed.show [436.7,329.6,519.5,356] outside the visible box | speed-val.num [436.7,329.6,486.8,356] outside the visible box | speed-unit [490.1,341.3,519.5,355.3] outside the visible box | touch-steer [70.1,274.9,235.8,349.3] outside the visible box | tbtn.tbtn-gas [818.3,254.6,885.9,349.3] outside the visible box | tbtn.tbtn-brake [725.6,291.8,810.1,349.3] outside the visible box | tbtn.tbtn-hand [739.1,226.2,796.6,283.6] outside the visible box | tbtn.tbtn-horn [827,202.4,871,246.4] outside the visible box
+ 555 s  pass bars-hidden-turned  
+ 555 s  20 pass, 3 fail

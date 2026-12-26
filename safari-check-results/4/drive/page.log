@@ -1,0 +1,44 @@
+{"at":14700,"page":"1ibkls","t":20,"hello":"s0-a","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s0-a&tier=medium&pr=1.75&staged=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":15990,"page":"1ibkls","t":1634,"console":"info","text":"[gpu] Apple GPU"}
+{"at":16054,"page":"1ibkls","t":1702,"event":"pageshow","inner":"874x402"}
+{"at":39706,"page":"1ibkls","t":25293,"console":"log","text":"[perf] warmUpShaders 19576 ms, programs 114, quality level 0/0"}
+{"at":135063,"page":"1ibkls","t":120714,"problem":"context lost","text":"game-canvas"}
+{"at":135093,"page":"1ibkls","t":120716,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":135154,"page":"1ibkls","t":120804,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":146837,"page":"f1nfkn","t":10,"hello":"s1-a","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s1-a&tier=medium&pr=1.75&staged=1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":147746,"page":"f1nfkn","t":976,"console":"info","text":"[gpu] Apple GPU"}
+{"at":147832,"page":"f1nfkn","t":1025,"event":"pageshow","inner":"874x402"}
+{"at":154687,"page":"f1nfkn","t":7922,"console":"log","text":"[perf] warmUpShaders 4074 ms, programs 114, quality level 0/0"}
+{"at":249653,"page":"f1nfkn","t":102888,"problem":"context lost","text":"game-canvas"}
+{"at":249701,"page":"f1nfkn","t":102893,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":250097,"page":"f1nfkn","t":103047,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":260362,"page":"4t5per","t":10,"hello":"old","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=old&tier=medium&pr=1.75","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":261212,"page":"4t5per","t":949,"console":"info","text":"[gpu] Apple GPU"}
+{"at":261254,"page":"4t5per","t":990,"event":"pageshow","inner":"874x402"}
+{"at":270553,"page":"4t5per","t":10286,"console":"log","text":"[perf] warmUpShaders 6406 ms, programs 114, quality level 0/0"}
+{"at":373744,"page":"w82uss","t":10,"hello":"s1-b","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s1-b&tier=medium&pr=1.75&staged=1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":374571,"page":"w82uss","t":915,"console":"info","text":"[gpu] Apple GPU"}
+{"at":374629,"page":"w82uss","t":975,"event":"pageshow","inner":"874x402"}
+{"at":381329,"page":"w82uss","t":7547,"console":"log","text":"[perf] warmUpShaders 3928 ms, programs 114, quality level 0/0"}
+{"at":475424,"page":"w82uss","t":101763,"problem":"context lost","text":"game-canvas"}
+{"at":475434,"page":"w82uss","t":101767,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":475520,"page":"w82uss","t":101861,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":485849,"page":"cm4m7o","t":10,"hello":"s0-b","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s0-b&tier=medium&pr=1.75&staged=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":486734,"page":"cm4m7o","t":944,"console":"info","text":"[gpu] Apple GPU"}
+{"at":486787,"page":"cm4m7o","t":1002,"event":"pageshow","inner":"874x402"}
+{"at":493070,"page":"cm4m7o","t":7290,"console":"log","text":"[perf] warmUpShaders 3398 ms, programs 114, quality level 0/0"}
+{"at":595977,"page":"3zq0bu","t":8,"hello":"s0-c","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s0-c&tier=medium&pr=1.75&staged=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":597170,"page":"3zq0bu","t":1072,"console":"info","text":"[gpu] Apple GPU"}
+{"at":597203,"page":"3zq0bu","t":1122,"event":"pageshow","inner":"874x402"}
+{"at":604104,"page":"3zq0bu","t":8279,"console":"log","text":"[perf] warmUpShaders 3927 ms, programs 114, quality level 0/0"}
+{"at":707814,"page":"v020ao","t":10,"hello":"s1-c","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=s1-c&tier=medium&pr=1.75&staged=1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":708632,"page":"v020ao","t":892,"console":"info","text":"[gpu] Apple GPU"}
+{"at":708683,"page":"v020ao","t":934,"event":"pageshow","inner":"874x402"}
+{"at":715187,"page":"v020ao","t":7441,"console":"log","text":"[perf] warmUpShaders 3398 ms, programs 114, quality level 0/0"}
+{"at":807839,"page":"v020ao","t":100012,"problem":"context lost","text":"game-canvas"}
+{"at":807840,"page":"v020ao","t":100017,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":818176,"page":"8wpel0","t":15,"hello":"high","url":"http://localhost:8124/?dev&perf&mobile&asiphone&case=high&tier=high&dpr=3","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":819135,"page":"8wpel0","t":851,"console":"info","text":"[gpu] Apple GPU"}
+{"at":819137,"page":"8wpel0","t":929,"event":"pageshow","inner":"874x402"}
+{"at":829632,"page":"8wpel0","t":11521,"console":"log","text":"[perf] warmUpShaders 8010 ms, programs 114, quality level 0/2"}
+{"at":870718,"page":"8wpel0","t":52603,"console":"log","text":"[perf] quality -> 1 {\"pixelRatio\":1.75,\"ao\":false,\"msaa\":0} at 52646 ms"}

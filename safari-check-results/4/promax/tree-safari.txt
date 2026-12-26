@@ -1,0 +1,136 @@
+Attributes: Application, 0x1075d7ac0, pid: 11541, label: 'Safari'
+Element subtree:
+ →Application, 0x1075d7ac0, pid: 11541, label: 'Safari'
+    Window (Main), 0x1075d7c00, {{0.0, 0.0}, {956.0, 440.0}}
+      Other, 0x1075d7980, {{0.0, 0.0}, {956.0, 440.0}}
+        Other, 0x1075d52c0, {{0.0, 0.0}, {956.0, 440.0}}
+          Other, 0x1075d5180, {{0.0, 0.0}, {956.0, 440.0}}, identifier: 'SafariWindow?View=Regular&BarsKeptMinimized=false&UUID=8830D181-C0B0-4CD9-98A0-61B789389C49&UsingLoweredBar=false&IsSecure=false&IsTabBarAvailable=true'
+            Other, 0x10a430b40, {{0.0, 0.0}, {956.0, 440.0}}
+              Other, 0x10a431b80, {{0.0, 0.0}, {956.0, 440.0}}
+                Other, 0x10a431040, {{0.0, 0.0}, {956.0, 64.0}}, identifier: 'Toolbar'
+                  Other, 0x10a431400, {{0.0, 0.0}, {956.0, 64.0}}
+                  Other, 0x10a431540, {{0.0, 0.0}, {956.0, 64.0}}
+                    Other, 0x10a431180, {{0.0, 0.0}, {956.0, 64.0}}
+                      Other, 0x10a431900, {{0.0, 0.0}, {956.0, 64.0}}
+                        Other, 0x10a4312c0, {{0.0, 0.0}, {956.0, 64.0}}
+                          Other, 0x10a430f00, {{0.0, 0.0}, {956.0, 64.0}}
+                            Other, 0x10a431a40, {{0.0, 0.0}, {956.0, 64.0}}
+                          Other, 0x10a431e00, {{0.0, 0.0}, {956.0, 64.0}}
+                    Other, 0x10a431f40, {{72.0, 10.0}, {100.0, 44.0}}
+                      Other, 0x10a431cc0, {{72.0, 10.0}, {44.0, 44.0}}
+                        Other, 0x10a432080, {{72.0, 10.0}, {44.0, 44.0}}
+                          Button, 0x10a432300, {{72.0, 10.0}, {44.0, 44.0}}, identifier: 'BackButton', label: 'Back', Disabled
+                            Other, 0x10a432440, {{72.0, 10.0}, {44.0, 44.0}}
+                              Image, 0x10a4321c0, {{72.0, 9.0}, {44.0, 46.3}}, identifier: 'chevron.backward', label: 'Back'
+                            StaticText, 0x10a432580, {{72.0, 10.0}, {0.0, 0.0}}
+                      Button, 0x10a432800, {{128.0, 10.0}, {44.0, 44.0}}, identifier: 'SidebarButton', label: 'Bookmarks'
+                        Other, 0x10a432940, {{128.0, 10.0}, {44.0, 44.0}}
+                          Other, 0x10a4326c0, {{128.0, 10.0}, {44.0, 44.0}}
+                            Image, 0x10a432a80, {{128.0, 8.3}, {44.0, 47.7}}, identifier: 'book', label: 'bookmark'
+                        StaticText, 0x10a432d00, {{128.0, 10.0}, {0.0, 0.0}}
+                    Other, 0x10a432e40, {{184.0, 10.0}, {556.0, 44.0}}
+                      ScrollView, 0x10a432bc0, {{184.0, 10.0}, {556.0, 44.0}}
+                        Other, 0x10a432f80, {{184.0, 10.0}, {556.0, 44.0}}
+                        Button, 0x10a4330c0, {{298.0, 10.0}, {360.0, 44.0}}, identifier: 'SearchFieldItemView?isActive=true&UUID=5A96EB13-F6D8-4CCA-8E2D-9AF5EEE32F8E&isPinned=false&isDistractionControlOverlayUp=false', label: 'Address', value: ‎localhost, Selected
+                          Image, 0x10a433340, {{478.0, 32.0}, {0.0, 0.0}}
+                          Other, 0x10a433200, {{298.0, 10.0}, {360.0, 44.0}}
+                            Other, 0x10a433480, {{298.0, 10.0}, {360.0, 44.0}}
+                              TextField, 0x10a4335c0, {{298.0, 10.0}, {360.0, 44.0}}, identifier: 'TabBarItemTitleContainer', label: 'Address', value: ‎localhost
+                              Button, 0x10a433840, {{298.0, 10.0}, {44.0, 44.0}}, identifier: 'MoreMenuButton', label: 'Page Menu'
+                              Button, 0x10a433700, {{619.3, 10.0}, {29.7, 44.0}}, identifier: 'ReloadButton', label: 'refresh'
+                          StaticText, 0x10a433980, {{298.0, 10.0}, {0.0, 0.0}}
+                    Other, 0x10a433ac0, {{752.0, 10.0}, {132.0, 44.0}}
+                      Other, 0x10a433d40, {{752.0, 10.0}, {132.0, 44.0}}
+                        Other, 0x10a433c00, {{752.0, 10.0}, {132.0, 44.0}}
+                          Button, 0x10a433e80, {{752.0, 10.0}, {44.0, 44.0}}, identifier: 'ShareButton', label: 'Share'
+                            Other, 0x10a430a00, {{752.0, 10.0}, {44.0, 44.0}}
+                              Image, 0x10a430500, {{752.0, 3.7}, {44.0, 53.7}}, identifier: 'square.and.arrow.up', label: 'Share'
+                            StaticText, 0x11b6f8000, {{752.0, 10.0}, {0.0, 0.0}}
+                          Button, 0x11b6f8140, {{796.0, 10.0}, {44.0, 44.0}}, identifier: 'NewTabButton', label: 'New tab'
+                            Other, 0x11b6f8280, {{796.0, 10.0}, {44.0, 44.0}}
+                              Image, 0x11b6f83c0, {{796.0, 9.3}, {44.0, 45.7}}, identifier: 'plus', label: 'add'
+                            StaticText, 0x11b6f8500, {{796.0, 10.0}, {0.0, 0.0}}
+                          Button, 0x11b6f8640, {{840.0, 10.0}, {44.0, 44.0}}, identifier: 'TabOverviewButton', label: 'Tabs'
+                            Other, 0x11b6f8780, {{840.0, 10.0}, {44.0, 44.0}}
+                              Image, 0x11b6f88c0, {{840.0, 7.0}, {44.0, 50.3}}, identifier: 'square.on.square', label: 'Tabs'
+                            StaticText, 0x11b6f8a00, {{840.0, 10.0}, {0.0, 0.0}}
+                ScrollView, 0x11b6f8b40, {{0.0, 0.0}, {956.0, 440.0}}
+                  Other, 0x11b6f8c80, {{0.0, 0.0}, {956.0, 440.0}}, identifier: 'TabDocument?IsLoadedUsingDesktopUserAgent=false&InReaderMode=false&UUID=5A96EB13-F6D8-4CCA-8E2D-9AF5EEE32F8E&IsPrivate=false&IsPageLoaded=true&WebViewProcessID=12166'
+                    WebView, 0x11b6f8dc0, {{0.0, 0.0}, {956.0, 440.0}}, identifier: 'WebView'
+                      WebView, 0x11b6f8f00, {{0.0, 0.0}, {956.0, 440.0}}
+                        Other, 0x11b6f9040, {{0.0, 0.0}, {956.0, 64.0}}
+                        Other, 0x11b6f9180, {{0.0, 0.0}, {956.0, 440.0}}
+                          Other, 0x11b6f92c0, {{0.0, 0.0}, {956.0, 104.0}}
+                        Other, 0x11b6f9400, {{0.0, 0.0}, {956.0, 440.0}}
+                          Other, 0x11b6f9540, {{0.0, 0.0}, {956.0, 104.0}}
+                        WebView, 0x11b6f9680, {{0.0, 0.0}, {956.0, 440.0}}
+                          Other, 0x11b6f97c0, {{0.0, 0.0}, {956.0, 440.0}}
+                            Other, 0x11b6f9900, {{0.0, 0.0}, {956.0, 440.0}}
+                              Other, 0x11b6f9a40, {{0.0, 0.0}, {956.0, 440.0}}
+                                Other, 0x11b6f9b80, {{0.0, 0.0}, {956.0, 376.0}}, label: 'Maps From Hell', Focused
+                                  Other, 0x11b6f9cc0, {{65.0, 17.0}, {72.0, 20.0}}, label: 'Mesai', Focused
+                                    StaticText, 0x11b6f9e00, {{88.0, 18.0}, {43.0, 18.0}}, label: '09:01', value: 09:01, Focused
+                                  Other, 0x11b6f9f40, {{136.0, 17.0}, {49.0, 20.0}}, label: 'Kasa', Focused
+                                    Other, 0x11b6fa080, {{141.0, 18.0}, {18.0, 18.0}}, Focused
+                                      Other, 0x11b6fa1c0, {{141.0, 18.0}, {16.0, 16.0}}, label: 'Stack of fictional banknotes tied with a plain band', Focused
+                                    StaticText, 0x11b6fa300, {{160.0, 18.0}, {20.0, 18.0}}, label: '₺0', value: ₺0, Focused
+                                  Other, 0x11b6fa440, {{184.0, 17.0}, {55.0, 20.0}}, label: 'Puan', Focused
+                                    Other, 0x11b6fa580, {{190.0, 18.0}, {17.0, 18.0}}, Focused
+                                      Other, 0x11b6fa6c0, {{190.0, 18.0}, {16.0, 16.0}}, label: 'Chunky orange rating star', Focused
+                                    StaticText, 0x11b6fa800, {{209.0, 18.0}, {24.0, 18.0}}, label: '5.0', value: 5.0, Focused
+                                  Other, 0x11b6fa940, {{238.0, 17.0}, {73.0, 20.0}}, label: 'Araç', Focused
+                                    Other, 0x11b6faa80, {{243.0, 18.0}, {18.0, 18.0}}, Focused
+                                      Other, 0x11b6fabc0, {{243.0, 18.0}, {16.0, 16.0}}, label: 'Vehicle health wrench glyph', Focused
+                                    StaticText, 0x11b6fad00, {{262.0, 18.0}, {44.0, 18.0}}, label: '%100', value: %100, Focused
+                                  Other, 0x11b6fae40, {{62.0, 45.0}, {132.0, 27.0}}, label: 'Güven çarpanı', Focused
+                                    Other, 0x11b6faf80, {{67.0, 50.0}, {18.0, 17.0}}, Focused
+                                      Other, 0x11b6fb0c0, {{67.0, 50.0}, {16.0, 16.0}}, label: 'Flame combo badge', Focused
+                                    StaticText, 0x11b6fb200, {{89.0, 49.0}, {19.0, 18.0}}, label: '×1', value: ×1, Focused
+                                  Other, 0x11b6fb340, {{471.0, 23.0}, {72.0, 29.0}}, label: 'Bahşiş', Focused
+                                    StaticText, 0x11b6fb480, {{498.0, 28.0}, {39.0, 19.0}}, label: '₺183', value: ₺183, Focused
+                                  Other, 0x11b6fb5c0, {{550.0, 25.0}, {23.0, 24.0}}, Focused
+                                  StaticText, 0x11b6fb700, {{574.0, 28.0}, {43.0, 18.0}}, label: '790 m', value: 790 m, Focused
+                                  Other, 0x11b6fb840, {{747.0, 81.0}, {35.0, 35.0}}, label: 'Thick upward arrow', Focused
+                                  Other, 0x11b6fb980, {{801.0, 76.0}, {86.0, 21.0}}, Focused
+                                    StaticText, 0x11b6fbac0, {{824.0, 76.0}, {40.0, 21.0}}, label: '30 m', value: 30 m, Focused
+                                  StaticText, 0x11b6fbc00, {{806.0, 96.0}, {32.0, 15.0}}, label: 'ALIŞ', value: ALIŞ, Focused
+                                  StaticText, 0x11b6fbd40, {{805.0, 108.0}, {72.0, 28.0}}, label: 'Boğazkesen Petshop', value: Boğazkesen Petshop, Focused
+                                  StaticText, 0x11b6fbe80, {{781.0, 142.0}, {34.0, 16.0}}, label: 'Sakin', value: Sakin, Focused
+                                  StaticText, 0x11b704000, {{291.0, 283.0}, {53.0, 15.0}}, label: 'YOLDAŞ', value: YOLDAŞ, Focused
+                                  StaticText, 0x11b704140, {{355.0, 283.0}, {308.0, 32.0}}, label: 'Günaydın! Mesain başladı. Üç yeni sipariş. Akıllıca seç. Ya da seçme.', value: Günaydın! Mesain b..., Focused
+                                  StaticText, 0x11b704280, {{468.0, 326.0}, {19.0, 34.0}}, label: '0', value: 0, Focused
+                                  StaticText, 0x11b7043c0, {{490.0, 341.0}, {30.0, 15.0}}, label: 'km/h', value: km/h, Focused
+                                  Other, 0x11b704500, {{164.0, 120.0}, {1024.0, 1024.0}}, label: 'Small drifting car', Focused
+                                  Other, 0x11b704640, {{463.0, 193.0}, {1024.0, 1024.0}}, label: 'Wrench and gear mechanic glyph', Focused
+                                  Other, 0x11b704780, {{70.0, 274.0}, {81.0, 76.0}}, label: 'Sola kır', Focused
+                                  Other, 0x11b7048c0, {{155.0, 274.0}, {81.0, 76.0}}, label: 'Sağa kır', Focused
+                                  Button, 0x11b704a00, {{818.0, 254.0}, {68.0, 96.0}}, label: 'Gaz', Focused
+                                  Button, 0x11b704b40, {{725.0, 291.0}, {86.0, 59.0}}, label: 'Fren', Focused
+                                  Button, 0x11b704c80, {{739.0, 226.0}, {58.0, 58.0}}, label: 'El freni', Focused
+                                  Button, 0x11b704dc0, {{827.0, 202.0}, {45.0, 45.0}}, label: 'Korna', Focused
+                                  Button, 0x11b704f00, {{742.0, 13.0}, {48.0, 45.0}}, label: 'Radyo', Focused
+                                  Button, 0x11b705040, {{795.0, 13.0}, {44.0, 45.0}}, label: 'Aracı sıfırla', Focused
+                                  Button, 0x11b705180, {{850.0, 13.0}, {44.0, 45.0}}, label: 'Duraklat', Focused
+                                  Button, 0x11b7052c0, {{465.0, 105.0}, {26.0, 14.0}}, Focused
+                        Other, 0x11b705400, {{923.0, 64.0}, {30.0, 314.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                          Other, 0x11b705540, {{950.0, 67.0}, {3.0, 165.7}}
+                        Other, 0x11b705680, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                          Other, 0x11b7057c0, {{581.0, 434.0}, {326.0, 3.0}}
+                        Other, 0x11b705900, {{923.0, 64.0}, {30.0, 314.0}}, label: 'Vertical scroll bar, 2 pages', value: 0%
+                          Other, 0x11b705a40, {{950.0, 67.0}, {3.0, 165.7}}
+                        Other, 0x11b705b80, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                          Other, 0x11b705cc0, {{581.0, 434.0}, {326.0, 3.0}}
+                  Other, 0x11b705e00, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x11b705f40, {{581.0, 434.0}, {314.3, 3.0}}
+                  Other, 0x11b706080, {{62.0, 407.0}, {832.0, 30.0}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                    Other, 0x11b7061c0, {{581.0, 434.0}, {314.3, 3.0}}
+    Window, 0x11b706300, {{0.0, 0.0}, {956.0, 440.0}}
+      Other, 0x11b706440, {{0.0, 0.0}, {956.0, 440.0}}
+        Other, 0x11b706580, {{0.0, 0.0}, {956.0, 440.0}}
+Path to element:
+ →Application, 0x1075d7ac0, pid: 11541, label: 'Safari'
+Query chain:
+ →Find: Application 'com.apple.mobilesafari'
+  Output: {
+    Application, 0x11b7066c0, pid: 11541, label: 'Safari'
+  }

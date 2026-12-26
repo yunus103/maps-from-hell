@@ -1,0 +1,593 @@
+{"at":15903,"page":"aaiwe5","t":17,"hello":"new","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=new&tier=medium&pr=1.5&noclip","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":17795,"page":"aaiwe5","t":2616,"console":"info","text":"[gpu] Apple GPU"}
+{"at":17849,"page":"aaiwe5","t":2676,"event":"pageshow","inner":"874x402"}
+{"at":40573,"page":"aaiwe5","t":25294,"console":"log","text":"[perf] warmUpShaders 19166 ms, programs 114, quality level 0/0"}
+{"at":76074,"page":"aaiwe5","t":60867,"problem":"context lost","text":"game-canvas"}
+{"at":76095,"page":"aaiwe5","t":60869,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":76162,"page":"aaiwe5","t":60959,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":93056,"page":"aaiwe5","t":77833,"console":"warn","text":"THREE.WebGLRenderer: WEBGL_compressed_texture_astc extension not supported."}
+{"at":93060,"page":"aaiwe5","t":77834,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93061,"page":"aaiwe5","t":77834,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93061,"page":"aaiwe5","t":77834,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93062,"page":"aaiwe5","t":77834,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93063,"page":"aaiwe5","t":77834,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93068,"page":"aaiwe5","t":77834,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93069,"page":"aaiwe5","t":77835,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93069,"page":"aaiwe5","t":77835,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93069,"page":"aaiwe5","t":77835,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93069,"page":"aaiwe5","t":77835,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93070,"page":"aaiwe5","t":77835,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93131,"page":"aaiwe5","t":77913,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93132,"page":"aaiwe5","t":77914,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93132,"page":"aaiwe5","t":77914,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93133,"page":"aaiwe5","t":77914,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93133,"page":"aaiwe5","t":77914,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93133,"page":"aaiwe5","t":77914,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93149,"page":"aaiwe5","t":77914,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93150,"page":"aaiwe5","t":77915,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93151,"page":"aaiwe5","t":77915,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93155,"page":"aaiwe5","t":77915,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93156,"page":"aaiwe5","t":77915,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93156,"page":"aaiwe5","t":77915,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93161,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93161,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93163,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93164,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93167,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93177,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93178,"page":"aaiwe5","t":77916,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93179,"page":"aaiwe5","t":77917,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93180,"page":"aaiwe5","t":77917,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93180,"page":"aaiwe5","t":77917,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93181,"page":"aaiwe5","t":77917,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93185,"page":"aaiwe5","t":77917,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93189,"page":"aaiwe5","t":77917,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93198,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93200,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93202,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93203,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93204,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93205,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93206,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93207,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93207,"page":"aaiwe5","t":77918,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":93208,"page":"aaiwe5","t":77964,"problem":"context lost","text":"game-canvas"}
+{"at":93209,"page":"aaiwe5","t":77964,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":93250,"page":"aaiwe5","t":78040,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":111508,"page":"aaiwe5","t":96215,"problem":"context lost","text":"game-canvas"}
+{"at":111510,"page":"aaiwe5","t":96217,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":111814,"page":"aaiwe5","t":96594,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":128362,"page":"aaiwe5","t":113127,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128363,"page":"aaiwe5","t":113127,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128364,"page":"aaiwe5","t":113127,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128364,"page":"aaiwe5","t":113127,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128366,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128367,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128368,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128368,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128368,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128369,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128370,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128371,"page":"aaiwe5","t":113128,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128402,"page":"aaiwe5","t":113168,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128403,"page":"aaiwe5","t":113168,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128403,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128404,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128406,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128406,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128412,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128413,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128413,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128414,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128415,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128415,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128415,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128416,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128416,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128417,"page":"aaiwe5","t":113169,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128418,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128418,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128419,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128419,"page":"aaiwe5","t":113170,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128420,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128420,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128423,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128436,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128466,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128480,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128582,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128582,"page":"aaiwe5","t":113172,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128583,"page":"aaiwe5","t":113172,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128583,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128585,"page":"aaiwe5","t":113171,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128662,"page":"aaiwe5","t":113172,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128664,"page":"aaiwe5","t":113172,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128667,"page":"aaiwe5","t":113172,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":128668,"page":"aaiwe5","t":113211,"problem":"context lost","text":"game-canvas"}
+{"at":128669,"page":"aaiwe5","t":113211,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":128671,"page":"aaiwe5","t":113252,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":147835,"page":"aaiwe5","t":132360,"problem":"context lost","text":"game-canvas"}
+{"at":147847,"page":"aaiwe5","t":132361,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":147848,"page":"aaiwe5","t":132414,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":164261,"page":"aaiwe5","t":149006,"problem":"context lost","text":"game-canvas"}
+{"at":164278,"page":"aaiwe5","t":149007,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":164294,"page":"aaiwe5","t":149048,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":175180,"page":"dckqtv","t":10,"hello":"new-occl0","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=new-occl0&tier=medium&pr=1.5&noclip&occl=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":175795,"page":"dckqtv","t":650,"console":"info","text":"[gpu] Apple GPU"}
+{"at":175982,"page":"dckqtv","t":699,"event":"pageshow","inner":"874x402"}
+{"at":184962,"page":"dckqtv","t":9829,"console":"log","text":"[perf] warmUpShaders 6337 ms, programs 114, quality level 0/0"}
+{"at":217745,"page":"dckqtv","t":42596,"problem":"context lost","text":"game-canvas"}
+{"at":217752,"page":"dckqtv","t":42597,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":217791,"page":"dckqtv","t":42646,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":234325,"page":"dckqtv","t":59162,"problem":"context lost","text":"game-canvas"}
+{"at":234328,"page":"dckqtv","t":59163,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":234351,"page":"dckqtv","t":59196,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":253373,"page":"dckqtv","t":78198,"problem":"context lost","text":"game-canvas"}
+{"at":253397,"page":"dckqtv","t":78199,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":253432,"page":"dckqtv","t":78268,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":270144,"page":"dckqtv","t":94969,"console":"warn","text":"THREE.WebGLRenderer: WEBGL_compressed_texture_astc extension not supported."}
+{"at":270153,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270154,"page":"dckqtv","t":94971,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270154,"page":"dckqtv","t":94971,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270154,"page":"dckqtv","t":94971,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270155,"page":"dckqtv","t":94971,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270156,"page":"dckqtv","t":94971,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270157,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270157,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270157,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270157,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270159,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270160,"page":"dckqtv","t":94972,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270188,"page":"dckqtv","t":95003,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270189,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270189,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270192,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270195,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270196,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270196,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270196,"page":"dckqtv","t":95004,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270196,"page":"dckqtv","t":95005,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270196,"page":"dckqtv","t":95005,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270196,"page":"dckqtv","t":95005,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270198,"page":"dckqtv","t":95005,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270199,"page":"dckqtv","t":95005,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270200,"page":"dckqtv","t":95005,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270200,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270201,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270201,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270201,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270201,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270202,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270202,"page":"dckqtv","t":95006,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270202,"page":"dckqtv","t":95007,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270203,"page":"dckqtv","t":95007,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":270257,"page":"dckqtv","t":95059,"problem":"context lost","text":"game-canvas"}
+{"at":270264,"page":"dckqtv","t":95059,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":270497,"page":"dckqtv","t":95097,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":288982,"page":"dckqtv","t":113797,"problem":"context lost","text":"game-canvas"}
+{"at":288994,"page":"dckqtv","t":113798,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":289004,"page":"dckqtv","t":113823,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":305629,"page":"dckqtv","t":130431,"problem":"context lost","text":"game-canvas"}
+{"at":305648,"page":"dckqtv","t":130432,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":305671,"page":"dckqtv","t":130481,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":322484,"page":"tfw8gv","t":12,"hello":"new-staged0","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=new-staged0&tier=medium&pr=1.5&noclip&staged=0","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":323429,"page":"tfw8gv","t":1027,"console":"info","text":"[gpu] Apple GPU"}
+{"at":323481,"page":"tfw8gv","t":1083,"event":"pageshow","inner":"874x402"}
+{"at":330773,"page":"tfw8gv","t":8377,"console":"log","text":"[perf] warmUpShaders 4482 ms, programs 114, quality level 0/0"}
+{"at":365664,"page":"tfw8gv","t":43246,"problem":"context lost","text":"game-canvas"}
+{"at":365678,"page":"tfw8gv","t":43248,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":365755,"page":"tfw8gv","t":43344,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":382468,"page":"tfw8gv","t":60039,"console":"warn","text":"THREE.WebGLRenderer: WEBGL_compressed_texture_astc extension not supported."}
+{"at":382470,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382471,"page":"tfw8gv","t":60039,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382471,"page":"tfw8gv","t":60039,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382472,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382473,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382473,"page":"tfw8gv","t":60039,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382473,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382474,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382474,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382475,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382475,"page":"tfw8gv","t":60040,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382508,"page":"tfw8gv","t":60084,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382511,"page":"tfw8gv","t":60084,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382511,"page":"tfw8gv","t":60084,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382511,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382512,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382512,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382512,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382514,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382515,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382515,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382515,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382515,"page":"tfw8gv","t":60085,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382563,"page":"tfw8gv","t":60137,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382574,"page":"tfw8gv","t":60137,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382575,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382576,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382577,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382585,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382587,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382592,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382596,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382598,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382599,"page":"tfw8gv","t":60138,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382601,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382601,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382602,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382602,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382604,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382605,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382606,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382607,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382607,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382608,"page":"tfw8gv","t":60139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382609,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382609,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382610,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382610,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382611,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382612,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382615,"page":"tfw8gv","t":60140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382615,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382616,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382617,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382617,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382618,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382618,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382619,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382620,"page":"tfw8gv","t":60141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382620,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382621,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382622,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382622,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382622,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382622,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382623,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382623,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382806,"page":"tfw8gv","t":60142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":382807,"page":"tfw8gv","t":60163,"problem":"context lost","text":"game-canvas"}
+{"at":382809,"page":"tfw8gv","t":60163,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":382816,"page":"tfw8gv","t":60197,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":400967,"page":"tfw8gv","t":78458,"problem":"context lost","text":"game-canvas"}
+{"at":400974,"page":"tfw8gv","t":78460,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":401378,"page":"tfw8gv","t":78950,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":418006,"page":"tfw8gv","t":95562,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418024,"page":"tfw8gv","t":95563,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418033,"page":"tfw8gv","t":95563,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418033,"page":"tfw8gv","t":95563,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418036,"page":"tfw8gv","t":95564,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418037,"page":"tfw8gv","t":95563,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418038,"page":"tfw8gv","t":95563,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418039,"page":"tfw8gv","t":95564,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418041,"page":"tfw8gv","t":95563,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418041,"page":"tfw8gv","t":95564,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418042,"page":"tfw8gv","t":95564,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418061,"page":"tfw8gv","t":95619,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418061,"page":"tfw8gv","t":95618,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418061,"page":"tfw8gv","t":95619,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418061,"page":"tfw8gv","t":95619,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418061,"page":"tfw8gv","t":95619,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418062,"page":"tfw8gv","t":95619,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418065,"page":"tfw8gv","t":95619,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418066,"page":"tfw8gv","t":95620,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418066,"page":"tfw8gv","t":95620,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418066,"page":"tfw8gv","t":95620,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418066,"page":"tfw8gv","t":95622,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418067,"page":"tfw8gv","t":95622,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418068,"page":"tfw8gv","t":95621,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418069,"page":"tfw8gv","t":95621,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418069,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418070,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418070,"page":"tfw8gv","t":95622,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418070,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418070,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418071,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418071,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418072,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418072,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418072,"page":"tfw8gv","t":95623,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":418122,"page":"tfw8gv","t":95666,"problem":"context lost","text":"game-canvas"}
+{"at":418129,"page":"tfw8gv","t":95666,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":418139,"page":"tfw8gv","t":95700,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":436802,"page":"tfw8gv","t":114234,"problem":"context lost","text":"game-canvas"}
+{"at":436804,"page":"tfw8gv","t":114240,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":437330,"page":"tfw8gv","t":114880,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":454562,"page":"tfw8gv","t":132103,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454568,"page":"tfw8gv","t":132104,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454569,"page":"tfw8gv","t":132103,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454569,"page":"tfw8gv","t":132104,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454570,"page":"tfw8gv","t":132104,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454570,"page":"tfw8gv","t":132104,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454571,"page":"tfw8gv","t":132104,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454572,"page":"tfw8gv","t":132105,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454573,"page":"tfw8gv","t":132105,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454573,"page":"tfw8gv","t":132105,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454573,"page":"tfw8gv","t":132104,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454573,"page":"tfw8gv","t":132105,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454607,"page":"tfw8gv","t":132139,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454607,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454607,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454608,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454610,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454610,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454611,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454611,"page":"tfw8gv","t":132140,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454611,"page":"tfw8gv","t":132141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454611,"page":"tfw8gv","t":132141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454612,"page":"tfw8gv","t":132142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454612,"page":"tfw8gv","t":132141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454612,"page":"tfw8gv","t":132141,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454612,"page":"tfw8gv","t":132142,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454613,"page":"tfw8gv","t":132143,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454613,"page":"tfw8gv","t":132143,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454613,"page":"tfw8gv","t":132143,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454614,"page":"tfw8gv","t":132144,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454616,"page":"tfw8gv","t":132144,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454616,"page":"tfw8gv","t":132147,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454616,"page":"tfw8gv","t":132145,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454617,"page":"tfw8gv","t":132145,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454617,"page":"tfw8gv","t":132145,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454620,"page":"tfw8gv","t":132147,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454622,"page":"tfw8gv","t":132148,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454623,"page":"tfw8gv","t":132148,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454623,"page":"tfw8gv","t":132149,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454624,"page":"tfw8gv","t":132149,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454624,"page":"tfw8gv","t":132149,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454624,"page":"tfw8gv","t":132148,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454624,"page":"tfw8gv","t":132149,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454626,"page":"tfw8gv","t":132149,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454710,"page":"tfw8gv","t":132236,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454727,"page":"tfw8gv","t":132236,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454741,"page":"tfw8gv","t":132236,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454744,"page":"tfw8gv","t":132236,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454752,"page":"tfw8gv","t":132236,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454761,"page":"tfw8gv","t":132235,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454769,"page":"tfw8gv","t":132236,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454777,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454783,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454784,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454784,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454790,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454792,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454797,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454798,"page":"tfw8gv","t":132237,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454801,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454804,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454808,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454808,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454808,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454808,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454808,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454893,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454894,"page":"tfw8gv","t":132238,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":454981,"page":"tfw8gv","t":132264,"problem":"context lost","text":"game-canvas"}
+{"at":454981,"page":"tfw8gv","t":132264,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":454981,"page":"tfw8gv","t":132323,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":468224,"page":"vhtvwg","t":9,"hello":"old","url":"http://localhost:8125/?dev&perf&mobile&asiphone&case=old&tier=medium&pr=1.5&noclip","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":468900,"page":"vhtvwg","t":713,"console":"info","text":"[gpu] Apple GPU"}
+{"at":468944,"page":"vhtvwg","t":760,"event":"pageshow","inner":"874x402"}
+{"at":475022,"page":"vhtvwg","t":6842,"console":"log","text":"[perf] warmUpShaders 3820 ms, programs 114, quality level 0/0"}
+{"at":508563,"page":"vhtvwg","t":40350,"problem":"context lost","text":"game-canvas"}
+{"at":508565,"page":"vhtvwg","t":40352,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":508634,"page":"vhtvwg","t":40429,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":525401,"page":"vhtvwg","t":57190,"console":"warn","text":"THREE.WebGLRenderer: WEBGL_compressed_texture_astc extension not supported."}
+{"at":525405,"page":"vhtvwg","t":57191,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525409,"page":"vhtvwg","t":57191,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525409,"page":"vhtvwg","t":57191,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525415,"page":"vhtvwg","t":57192,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525418,"page":"vhtvwg","t":57192,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525418,"page":"vhtvwg","t":57192,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525418,"page":"vhtvwg","t":57193,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525419,"page":"vhtvwg","t":57193,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525419,"page":"vhtvwg","t":57193,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525419,"page":"vhtvwg","t":57192,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525420,"page":"vhtvwg","t":57194,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525420,"page":"vhtvwg","t":57194,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525440,"page":"vhtvwg","t":57225,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525447,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525453,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525455,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525455,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525456,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525456,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525457,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525457,"page":"vhtvwg","t":57226,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525458,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525459,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525459,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525460,"page":"vhtvwg","t":57228,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525460,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525461,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525461,"page":"vhtvwg","t":57227,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525461,"page":"vhtvwg","t":57228,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525461,"page":"vhtvwg","t":57228,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525462,"page":"vhtvwg","t":57228,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525463,"page":"vhtvwg","t":57228,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525464,"page":"vhtvwg","t":57228,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525502,"page":"vhtvwg","t":57286,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525503,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525503,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525504,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525504,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525504,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525519,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525521,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525522,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525523,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525525,"page":"vhtvwg","t":57287,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525527,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525528,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525530,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525537,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525539,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525540,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525544,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525546,"page":"vhtvwg","t":57288,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525554,"page":"vhtvwg","t":57289,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525558,"page":"vhtvwg","t":57289,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525560,"page":"vhtvwg","t":57289,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525561,"page":"vhtvwg","t":57289,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525563,"page":"vhtvwg","t":57289,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525564,"page":"vhtvwg","t":57289,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525565,"page":"vhtvwg","t":57290,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525566,"page":"vhtvwg","t":57290,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525573,"page":"vhtvwg","t":57290,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525575,"page":"vhtvwg","t":57290,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525577,"page":"vhtvwg","t":57291,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525579,"page":"vhtvwg","t":57291,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525645,"page":"vhtvwg","t":57291,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525646,"page":"vhtvwg","t":57291,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525736,"page":"vhtvwg","t":57292,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525806,"page":"vhtvwg","t":57292,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":525813,"page":"vhtvwg","t":57328,"problem":"context lost","text":"game-canvas"}
+{"at":525820,"page":"vhtvwg","t":57328,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":525821,"page":"vhtvwg","t":57365,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":544296,"page":"vhtvwg","t":76074,"problem":"context lost","text":"game-canvas"}
+{"at":544309,"page":"vhtvwg","t":76075,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":544325,"page":"vhtvwg","t":76110,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":560993,"page":"vhtvwg","t":92762,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":560998,"page":"vhtvwg","t":92763,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561000,"page":"vhtvwg","t":92763,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561003,"page":"vhtvwg","t":92763,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561004,"page":"vhtvwg","t":92763,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561005,"page":"vhtvwg","t":92763,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561006,"page":"vhtvwg","t":92763,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561012,"page":"vhtvwg","t":92764,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561013,"page":"vhtvwg","t":92764,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561013,"page":"vhtvwg","t":92764,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561013,"page":"vhtvwg","t":92764,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561014,"page":"vhtvwg","t":92764,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561058,"page":"vhtvwg","t":92810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561058,"page":"vhtvwg","t":92810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561058,"page":"vhtvwg","t":92808,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561060,"page":"vhtvwg","t":92810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561061,"page":"vhtvwg","t":92809,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561061,"page":"vhtvwg","t":92809,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561070,"page":"vhtvwg","t":92811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561075,"page":"vhtvwg","t":92811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561076,"page":"vhtvwg","t":92812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561077,"page":"vhtvwg","t":92814,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561077,"page":"vhtvwg","t":92812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561078,"page":"vhtvwg","t":92812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561082,"page":"vhtvwg","t":92813,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561103,"page":"vhtvwg","t":92815,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561114,"page":"vhtvwg","t":92814,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561118,"page":"vhtvwg","t":92816,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561121,"page":"vhtvwg","t":92816,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561127,"page":"vhtvwg","t":92817,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561128,"page":"vhtvwg","t":92815,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561128,"page":"vhtvwg","t":92818,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561129,"page":"vhtvwg","t":92818,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561131,"page":"vhtvwg","t":92819,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561132,"page":"vhtvwg","t":92819,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561133,"page":"vhtvwg","t":92819,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561139,"page":"vhtvwg","t":92821,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561140,"page":"vhtvwg","t":92822,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561227,"page":"vhtvwg","t":92822,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561228,"page":"vhtvwg","t":92823,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561229,"page":"vhtvwg","t":92823,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561230,"page":"vhtvwg","t":92823,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561332,"page":"vhtvwg","t":92824,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561333,"page":"vhtvwg","t":92824,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561335,"page":"vhtvwg","t":92825,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561336,"page":"vhtvwg","t":92825,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561337,"page":"vhtvwg","t":92825,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561338,"page":"vhtvwg","t":92825,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561339,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561340,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561342,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561342,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561342,"page":"vhtvwg","t":92825,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561342,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561344,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561346,"page":"vhtvwg","t":92826,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561348,"page":"vhtvwg","t":92850,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561352,"page":"vhtvwg","t":92850,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561353,"page":"vhtvwg","t":92851,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561355,"page":"vhtvwg","t":92853,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561357,"page":"vhtvwg","t":92853,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561360,"page":"vhtvwg","t":92852,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561363,"page":"vhtvwg","t":92852,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561369,"page":"vhtvwg","t":92852,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561370,"page":"vhtvwg","t":92854,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561371,"page":"vhtvwg","t":92855,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561373,"page":"vhtvwg","t":92855,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561379,"page":"vhtvwg","t":92867,"problem":"context lost","text":"game-canvas"}
+{"at":561380,"page":"vhtvwg","t":92853,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":561382,"page":"vhtvwg","t":92900,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":561384,"page":"vhtvwg","t":92867,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":580058,"page":"vhtvwg","t":111815,"problem":"context lost","text":"game-canvas"}
+{"at":580058,"page":"vhtvwg","t":111815,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":580074,"page":"vhtvwg","t":111840,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":597020,"page":"vhtvwg","t":128768,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597026,"page":"vhtvwg","t":128768,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597026,"page":"vhtvwg","t":128769,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597027,"page":"vhtvwg","t":128768,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597027,"page":"vhtvwg","t":128768,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597028,"page":"vhtvwg","t":128769,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597030,"page":"vhtvwg","t":128769,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597032,"page":"vhtvwg","t":128769,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597038,"page":"vhtvwg","t":128769,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597038,"page":"vhtvwg","t":128770,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597039,"page":"vhtvwg","t":128770,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597039,"page":"vhtvwg","t":128771,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597063,"page":"vhtvwg","t":128809,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597074,"page":"vhtvwg","t":128809,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597082,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597091,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597096,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597104,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597109,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597160,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597162,"page":"vhtvwg","t":128810,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597163,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597166,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597175,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597178,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597180,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597181,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597189,"page":"vhtvwg","t":128811,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597191,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597276,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597363,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597364,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597364,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597375,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597376,"page":"vhtvwg","t":128812,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597456,"page":"vhtvwg","t":128874,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597456,"page":"vhtvwg","t":128874,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597456,"page":"vhtvwg","t":128874,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597481,"page":"vhtvwg","t":128874,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597484,"page":"vhtvwg","t":128874,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597487,"page":"vhtvwg","t":128875,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597494,"page":"vhtvwg","t":128875,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597497,"page":"vhtvwg","t":128875,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597499,"page":"vhtvwg","t":128875,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597503,"page":"vhtvwg","t":128874,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597510,"page":"vhtvwg","t":128875,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597511,"page":"vhtvwg","t":128875,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597511,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597512,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597512,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597512,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597515,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597517,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597520,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597522,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597522,"page":"vhtvwg","t":128877,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597526,"page":"vhtvwg","t":128876,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597526,"page":"vhtvwg","t":128877,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597529,"page":"vhtvwg","t":128877,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597530,"page":"vhtvwg","t":128877,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597530,"page":"vhtvwg","t":128878,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597531,"page":"vhtvwg","t":128878,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597531,"page":"vhtvwg","t":128878,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597532,"page":"vhtvwg","t":128879,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597533,"page":"vhtvwg","t":128878,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597536,"page":"vhtvwg","t":128878,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597538,"page":"vhtvwg","t":128879,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
+{"at":597549,"page":"vhtvwg","t":128885,"problem":"context lost","text":"game-canvas"}
+{"at":597552,"page":"vhtvwg","t":128887,"console":"log","text":"THREE.WebGLRenderer: Context Lost."}
+{"at":597553,"page":"vhtvwg","t":128943,"console":"log","text":"THREE.WebGLRenderer: Context Restored."}
+{"at":597554,"page":"vhtvwg","t":128879,"console":"warn","text":"THREE.WebGLRenderer: Attempt to load unsupported compressed texture format in .uploadTexture()"}
