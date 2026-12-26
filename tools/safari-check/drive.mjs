@@ -1,38 +1,21 @@
-// node drive.mjs <dist> <out> mac | chrome <playwright dir>
+// node drive.mjs <dir with dist-commit and dist-reference> <out> mac | chrome <playwright dir>
 // Drives the same route in Safari several times and records the hitches, the worst ones with their cause, and the memory.
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { openDesk } from './desk.mjs';
 import { sleep, startLab } from './lab.mjs';
 
-const [, , dist, out, kind, playwright] = process.argv;
+const [, , builds, out, kind, playwright] = process.argv;
 const sh = promisify(execFile);
-const PORT = 8124, BASE = `http://localhost:${PORT}`;
-const VIEW = [874, 402]; // CSS px, an iPhone 17 Pro on its side
 const SECONDS = +(process.env.SECONDS_EACH ?? 60);
-const DEADLINE = Date.now() + 14 * 60000;
-// At one pixel per CSS px the runner's virtual GPU holds 60 fps, so a long frame is a real hitch. With an iPhone's
-// pixels (dpr=3) it falls to ~40 fps by itself: that run only shows the game changing its resolution mid-drive.
-const RUNS = [['medium-1', 'medium', 1], ['medium-2', 'medium', 1], ['high-1', 'high', 1], ['medium-phone-pixels', 'medium', 3]];
+const DEADLINE = Date.now() + 15 * 60000; // no new run after this
+// runs.txt: name, build (commit or reference) and what goes into the address, one run a line.
+const RUNS = fs.readFileSync(path.join(import.meta.dirname, 'runs.txt'), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#')).map((l) => l.trim().split(/\s+/));
 
-const lab = startLab({ dist, port: PORT, out });
-
-let open, close = () => {};
-if (kind === 'mac') {
-  open = async (url) => {
-    await sh('osascript', ['-e', 'quit app "Safari"'], { timeout: 8000 }).catch(() => {});
-    await sh('pkill', ['-x', 'Safari']).catch(() => {}); // still there
-    await sleep(2500);
-    await sh('open', ['-a', 'Safari', url]);
-  };
-} else {
-  const { chromium } = await import(`file:///${path.resolve(playwright)}/index.mjs`);
-  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=d3d11', '--enable-gpu'] });
-  const page = await browser.newPage({ viewport: { width: 1024, height: 622 } }); // the runner's Safari
-  open = (url) => page.goto(url, { waitUntil: 'commit' });
-  close = () => browser.close();
-}
+const lab = startLab({ port: 8124, out });
+const desk = await openDesk(lab, kind, playwright);
 
 // MB now and at the peak, of the page's process (the biggest one) and of the GPU process. Pauses them, so never mid-run.
 async function memory() {
@@ -62,19 +45,10 @@ function frames(t) {
 }
 
 const results = [];
-async function drive(name, tier, dpr) {
+async function drive(name, build, query) {
   const before = lab.problems.length, loads = lab.loads.length;
-  const game = `dev&perf&mobile&asiphone&dpr=${dpr}&tier=${tier}&case=${name}`;
-  await open(`${BASE}/__frame?w=${VIEW[0]}&h=${VIEW[1]}&game=${encodeURIComponent(game)}`);
-  await lab.nextLoad(loads, 60000);
-  await lab.until(`window.__mfh && !document.getElementById('boot') && __mfh.renderer.info.programs.length > 0`, 90000, 500);
-  await lab.run(`dispatchEvent(new KeyboardEvent('keydown', { code: 'F3' }))`);
-  await lab.run(`document.querySelector('.gate')?.click()`);
-  await lab.until(`!document.querySelector('.gate')`);
-  await sleep(8000); // the city behind the title is uploaded in this time
-  await lab.run(`__mfh.game.shift.startFree()`);
-  await lab.until(`__mfh.game.shift.state.phase === 'free'`);
-  await sleep(4000);
+  lab.use(path.join(builds, `dist-${build}`));
+  await desk.freeDrive(name, query);
   const start = await memory();
   await sleep(1000);
   // The tour ends before the minute does: there and back until time is up, so the car never stands still or jumps.
@@ -102,7 +76,7 @@ async function drive(name, tier, dpr) {
     await fetch('/__shot?${name}.jpg', { method: 'POST', body: copy.toDataURL('image/jpeg', 0.85) });
   })()`).catch((e) => console.log(`no picture: ${e.message}`));
   const { t, ...rest } = run;
-  results.push({ name, tier, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
+  results.push({ name, build, query, frames: frames(t), memory: { start, end }, problems: lab.problems.slice(before), reloads: lab.loads.length - loads - 1, ...rest });
   save();
 }
 
@@ -110,7 +84,7 @@ function save() {
   fs.writeFileSync(path.join(out, 'drive.json'), JSON.stringify(results, null, 1));
   const mb = (m) => (m?.page ? `${m.page.now} + ${m.gpu?.now ?? '?'}` : '-');
   const lines = results.flatMap((r) => [
-    `## ${r.name} (${r.view.join('x')}, ${r.report.canvas})`, '',
+    `## ${r.name}: ${r.build}, ${r.query} (${r.view.join('x')}, ${r.report.canvas})`, '',
     `| fps | p50 | p95 | p99 | max | >25 | >33 | >50 | frames | page + GPU MB start | end | peak |`, `|---|---|---|---|---|---|---|---|---|---|---|---|`,
     `| ${['fps', 'p50', 'p95', 'p99', 'max', 'over25', 'over33', 'over50', 'frames'].map((k) => r.frames[k]).join(' | ')} | ${mb(r.memory.start)} | ${mb(r.memory.end)} | ${r.memory.end.page ? `${r.memory.end.page.peak} + ${r.memory.end.gpu?.peak ?? '?'}` : '-'} |`, '',
     `The game's own probe: ${JSON.stringify(r.report.frameMs)}, cpu ${JSON.stringify(r.report.cpuMs)}`,
@@ -123,16 +97,16 @@ function save() {
   fs.writeFileSync(path.join(out, 'drive.md'), lines.join('\n'));
 }
 
-for (const [name, tier, dpr] of RUNS) {
+for (const [name, build, query] of RUNS) {
   if (Date.now() > DEADLINE) break;
   try {
-    await drive(name, tier, dpr);
+    await drive(name, build, query);
     console.log(name, JSON.stringify(results.at(-1).frames), JSON.stringify(results.at(-1).memory));
   } catch (e) {
     console.log(`${name} broke off: ${e.stack}`);
     fs.appendFileSync(path.join(out, 'broken.txt'), `${name}: ${e.stack}\n`);
   }
 }
-await close();
+await desk.close();
 lab.close();
 process.exit(0);

@@ -8,7 +8,7 @@ const POLL_MS = 20000; // how long a command request may wait before it is asked
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function startLab({ dist, port, out }) {
+export function startLab({ dist, port, out }) { // dist: a build, changed with use()
   fs.mkdirSync(out, { recursive: true });
   const t0 = Date.now(), logFile = path.join(out, 'page.log');
   const note = (m) => fs.appendFileSync(logFile, JSON.stringify({ at: Date.now() - t0, ...m }) + '\n');
@@ -100,6 +100,7 @@ export function startLab({ dist, port, out }) {
 
   return {
     loads, problems, run, until, note, nextLoad, port,
+    use(build) { dist = build; },
     hold(re) { held = re; },
     release() { held = null; for (const f of waiting.splice(0)) f(); },
     async goto(url) { const n = loads.length; await run(`void setTimeout(() => location.replace(${JSON.stringify(url)}), 50)`); return nextLoad(n); },
