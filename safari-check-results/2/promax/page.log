@@ -1,0 +1,26 @@
+{"at":3,"hands":true}
+{"at":440,"order":"turn portrait","answer":"ok","ms":436}
+{"at":34407,"page":"1le1ar","t":28,"hello":"/__blank","url":"http://localhost:8123/__blank","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":34536,"page":"1le1ar","t":120,"event":"pageshow","inner":"980x1773"}
+{"at":36662,"page":"tncyu1","t":0,"hello":"loading-turn","url":"http://localhost:8123/?dev&tier=medium&case=loading-turn","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":36829,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":39601,"held":"/assets/rapier_wasm3d_bg-C6GCbKVJ.wasm"}
+{"at":39647,"page":"tncyu1","t":1781,"console":"info","text":"[gpu] Apple GPU"}
+{"at":40396,"page":"tncyu1","t":2815,"event":"pageshow","inner":"440x796"}
+{"at":41116,"page":"tncyu1","t":4483,"event":"orientationchange","inner":"440x796"}
+{"at":42069,"page":"tncyu1","t":4946,"event":"resize","inner":"956x376"}
+{"at":42769,"order":"turn left","answer":"ok","ms":2238}
+{"at":197206,"order":"turn left","answer":"ok","ms":1225}
+{"at":209412,"page":"9h73fj","t":5,"hello":"landscape","url":"http://localhost:8123/?dev&tier=medium&case=landscape","ua":"Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1","screen":"440x956@3"}
+{"at":211485,"page":"9h73fj","t":1323,"console":"info","text":"[gpu] Apple GPU"}
+{"at":213602,"page":"9h73fj","t":2030,"event":"pageshow","inner":"956x376"}
+{"at":425897,"page":"9h73fj","t":214878,"console":"info","text":"[voice] tts fallback {\"id\":\"re_regular\",\"speaker\":\"yoldas\",\"reason\":\"timeout\"}"}
+{"at":426171,"page":"9h73fj","t":214880,"console":"info","text":"[voice] no \"tr\" speech voice available, subtitles only"}
+{"at":494125,"page":"9h73fj","t":284845,"event":"orientationchange","inner":"956x376"}
+{"at":495509,"order":"turn portrait","answer":"ok","ms":7300}
+{"at":496740,"page":"9h73fj","t":286777,"event":"resize","inner":"440x796"}
+{"at":564678,"page":"9h73fj","t":354975,"event":"orientationchange","inner":"440x796"}
+{"at":571325,"page":"9h73fj","t":359885,"event":"resize","inner":"956x376"}
+{"at":571531,"order":"turn left","answer":"ok","ms":13781}
+{"at":803800,"page":"9h73fj","t":464324,"console":"warn","text":"[net] audio/music/radio_baglama_fuzz.mp3: Error: no data for 10 s, trying again"}
+{"at":804271,"page":"9h73fj","t":475685,"console":"warn","text":"[audio] p@http://localhost:8123/assets/net-Cuzz4jdB.js:1:2588\nf@http://localhost:8123/assets/net-Cuzz4jdB.js:1:2388\nasync I@http://localhost:8123/assets/net-Cuzz4jdB.js"}

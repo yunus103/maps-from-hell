@@ -1,0 +1,18 @@
+{"at":14277,"page":"2qldvj","t":16,"hello":"medium-1","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=3&tier=medium&case=medium-1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":15850,"page":"2qldvj","t":1985,"console":"info","text":"[gpu] Apple GPU"}
+{"at":15918,"page":"2qldvj","t":2056,"event":"pageshow","inner":"874x402"}
+{"at":43119,"page":"2qldvj","t":29258,"console":"log","text":"[perf] warmUpShaders 23572 ms, programs 114, quality level 0/2"}
+{"at":78075,"page":"2qldvj","t":64214,"console":"log","text":"[perf] quality -> 1 {\"pixelRatio\":1.5,\"ao\":false,\"msaa\":0} at 64362 ms"}
+{"at":82108,"page":"2qldvj","t":68245,"console":"log","text":"[perf] quality -> 2 {\"pixelRatio\":1.25,\"ao\":false,\"msaa\":0} at 68392 ms"}
+{"at":132512,"page":"k0qyxo","t":9,"hello":"medium-2","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=3&tier=medium&case=medium-2","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":133378,"page":"k0qyxo","t":925,"console":"info","text":"[gpu] Apple GPU"}
+{"at":133440,"page":"k0qyxo","t":998,"event":"pageshow","inner":"874x402"}
+{"at":139996,"page":"k0qyxo","t":7554,"console":"log","text":"[perf] warmUpShaders 4163 ms, programs 114, quality level 0/2"}
+{"at":161567,"page":"k0qyxo","t":29117,"console":"log","text":"[perf] quality -> 1 {\"pixelRatio\":1.5,\"ao\":false,\"msaa\":0} at 29175 ms"}
+{"at":192261,"page":"k0qyxo","t":59804,"console":"log","text":"[perf] quality -> 2 {\"pixelRatio\":1.25,\"ao\":false,\"msaa\":0} at 59862 ms"}
+{"at":229443,"page":"93v1tx","t":10,"hello":"high-1","url":"http://localhost:8124/?dev&perf&mobile&asiphone&dpr=3&tier=high&case=high-1","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15","screen":"1024x768@1"}
+{"at":230405,"page":"93v1tx","t":1076,"console":"info","text":"[gpu] Apple GPU"}
+{"at":230456,"page":"93v1tx","t":1124,"event":"pageshow","inner":"874x402"}
+{"at":243058,"page":"93v1tx","t":13735,"console":"log","text":"[perf] warmUpShaders 9372 ms, programs 114, quality level 0/2"}
+{"at":262431,"page":"93v1tx","t":33099,"console":"log","text":"[perf] quality -> 1 {\"pixelRatio\":1.6,\"ao\":false,\"msaa\":0} at 33181 ms"}
+{"at":287006,"page":"93v1tx","t":57673,"console":"log","text":"[perf] quality -> 2 {\"pixelRatio\":1.2000000000000002,\"ao\":false,\"msaa\":0} at 57756 ms"}

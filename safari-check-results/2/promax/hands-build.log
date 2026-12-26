@@ -1,0 +1,414 @@
+Command line invocation:
+    /Applications/Xcode_27.2.app/Contents/Developer/usr/bin/xcodebuild build-for-testing -project tools/safari-check/ui/Hands.xcodeproj -scheme Hands -destination id=8032D466-0CD8-413E-84DF-4E303703E126 -derivedDataPath /tmp/hands-build
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'Hands' in project 'Hands' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 31abe96cbb8895b42d9f80892b0d46bd
+Build description path: /tmp/hands-build/Build/Intermediates.noindex/XCBuildData/31abe96cbb8895b42d9f80892b0d46bd.xcbuilddata
+CreateBuildDirectory /tmp/hands-build/SDKExplicitPrecompiledModules
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/SDKExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/hands-build/ModuleCache.noindex
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/ModuleCache.noindex
+
+CreateBuildDirectory /tmp/hands-build/CompilationCache.noindex
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/CompilationCache.noindex
+
+CreateBuildDirectory /tmp/hands-build/Build/Products
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Products
+
+CreateBuildDirectory /tmp/hands-build/Build/Intermediates.noindex
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Intermediates.noindex
+
+ClangStatCache /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk /tmp/hands-build/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-9aa026f88bf9ed31cff8761912ac5bd1414ec6ff3c837c3a1760e1fb4ff3fe25.sdkstatcache
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -o /tmp/hands-build/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-9aa026f88bf9ed31cff8761912ac5bd1414ec6ff3c837c3a1760e1fb4ff3fe25.sdkstatcache
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands-866fad347a0b6fe3f133db11df7d616a-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands-866fad347a0b6fe3f133db11df7d616a-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/hands-build/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /tmp/hands-build/Build/Intermediates.noindex/PrecompiledHeaders
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Intermediates.noindex/PrecompiledHeaders
+
+CreateBuildDirectory /tmp/hands-build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/hands-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.xcodeproj
+    builtin-create-build-directory /tmp/hands-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/empty-Hands.plist (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/empty-Hands.plist
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/ProductTypeInfoPlistAdditions.plist (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/ProductTypeInfoPlistAdditions.plist
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_const_extract_protocols.json (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_const_extract_protocols.json
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftFileList (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftFileList
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftConstValuesFileList (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.LinkFileList (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.LinkFileList
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-OutputFileMap.json (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-OutputFileMap.json
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.hmap (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.hmap
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyStaticMetadataFileList (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyMetadataFileList (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-project-headers.hmap (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-project-headers.hmap
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-own-target-headers.hmap (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-own-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-generated-files.hmap (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-generated-files.hmap
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-target-headers.hmap (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-non-framework-target-headers.hmap (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/Entitlements-Simulated.plist (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    write-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/Entitlements-Simulated.plist
+
+MkDir /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /bin/mkdir -p /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest
+
+ProcessProductPackaging "" /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    
+    Entitlements:
+    
+    {
+    "application-identifier" = "FAKETEAMID.lab.safaricheck.Hands.xctrunner";
+    "keychain-access-groups" =     (
+        "FAKETEAMID.lab.safaricheck.Hands.xctrunner"
+    );
+}
+    
+    builtin-productPackagingUtility -entitlements -format xml -o /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent
+
+ProcessProductPackagingDER /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent.der (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /usr/bin/derq query -f xml -i /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent -o /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent.der --raw
+
+ProcessInfoPlistFile /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Info.plist /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/empty-Hands.plist (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-infoPlistUtility /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/empty-Hands.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/ProductTypeInfoPlistAdditions.plist -o /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Info.plist
+
+SwiftDriver Hands normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-SwiftDriver -- /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Hands -Onone @/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftFileList -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/hands-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/hands-build/Index.noindex/DataStore -swift-version 5 -I /tmp/hands-build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/hands-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/hands-build/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-9aa026f88bf9ed31cff8761912ac5bd1414ec6ff3c837c3a1760e1fb4ff3fe25.sdkstatcache -output-file-map /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/hands-build/ModuleCache.noindex -sdk-module-cache-path /tmp/hands-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/hands-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-generated-files.hmap -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-own-target-headers.hmap -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-project-headers.hmap -Xcc -I/tmp/hands-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources-normal/arm64 -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/arm64 -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-Swift.h -working-directory /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/ptrauth-K149I0WU6O273EOTQ9M394TH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/DeveloperToolsSupport-3R2DOIMN4T56RCWEPGXNEHFAU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_stdarg-851T9P7FARIXHAMVZXUQT5TDL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_AvailabilityInternal-8F4Y5QE3BZO3N23KMUO2VGMA9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_stddef-7K38S5CPJ76FKV9T1A24LOE4F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-6OUOOBK87PAVSZDL8WEP9N3XZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/SwiftShims-ATQHHOTRZQGTY7TPNHT6QFKSC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/ptrcheck-2GF0EW7THXBLC6XB9WU485JHM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_float-57RM5TG8FOVFJZ14YNHSL5DIU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_stdbool-12QKTV890F50ZRAWEZ99USJHH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_DarwinFoundation1-6S0DCE7YEW21Q58L0VHKC62Z3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_limits-5MN6MVDGXC034APDR1SKM2NHZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_DarwinFoundation2-DOAECF1VGYNEWVUBKEWLAE23V.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/string_h-4CQNNRB55H0S5WR1V511AKT7P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_tgmath-25FHL3ERVUZ5FKJEKT3104CRT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/sys_types-ACGZ52H5WTDHEG3ZADJCAZT27.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_stdint-2CKS1WF7MGXY0OUSPTEIRN91Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_DarwinFoundation3-43IP64APFIO6LSDN9UPRC3WGN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_intrinsics-8WEOP3SHCLUC0YRDE6SXOOJWG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_stdatomic-CFQS2P39ASBKRVNS9NXQ0S9YW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_Builtin_inttypes-7VV3BXKRG6MAFRWU45ASRY7CQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Darwin-AXVNWQQZ464GDL83FNZHLUFQD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/simd-63P6VY21OTONRLNJFRX1IKBTX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/ObjectiveC-8Z4EF7OA6NK1ISQTEZIHMND3T.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/MachO-BKLNH6R8HJ9DW28LI49BFF2JS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Spatial-4VZN2K7WIS4BQ23Z3D0RGKMV0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/os_object-BOB9R1EDT0AN232ELU8VZ5PS7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/os_workgroup-5CEKBIJMJNTXWFDZERWJPK7Q0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Dispatch-8JW1NT0G2TEGF47GH6MNZ1NH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreFoundation-68HX2XWR0W4AX1KF8N6M7ZND5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/XPC-9G6J3OHNRSGW3O1IHNJWGB285.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/os-DHHM1MNZO7GKKA5IAKWF14045.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreGraphics-CBVCZIWO9G9RJ9SO4MULKT4TU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CFNetwork-9QTBKE3Z081IX45RULNWH6FNO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Security-586UBBQHI53FQ0B02RUO7WXIP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreText-5WRZIMBGVPO5H95UWQG91V2NM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/ImageIO-8P2B8B0PC3ZASK4G9GXHAORJS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Foundation-5AYICRHOOVTB6YKD1PM5LXED4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/OpenGLES-455BPWFRL6IGL2V1PTZ64G7V6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Accessibility-4V3RNDIF3G912602V8DSH357H.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/UserNotifications-7EM9LDSLFE2WR37RX78WXXPPM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/DataDetection-CU2FB0G2UTU1EP9CZUBH112BD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/FileProvider-2NRPGMFWK1GAB4B46E0RTEUMU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-114GTW8KNK79EQSNMST4HZT6J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Symbols-77HKZGM4O6XZEWVSEI1YDY4LB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/OSLog-58K2ZI5HICIG2CVYKU670QCTL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreTransferable-B3SLBVOUA8Z0UJ8DIIXSYLS3S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/_LocationEssentials-6557HAS371QNOKOU01HUQLIYE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/UIUtilities-1CIUV5D1D6UHQV3GE9PFPGOQU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/IOSurface-C4Y3U1NPRTMGWMLN31Y8TRLZV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreLocation-784Z7HNSAONQIOJ617XSCLUT4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/Metal-7T29G2WIX382AAKM23N8UFOSH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreMotion-3NANKGMZBVZIR163ARTIFX292.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreVideo-154PCOE7CA3REZVZZCOEQWPMR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/CoreImage-447BAUQB28WE0DU1R3BNQCKXJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/QuartzCore-D3J2GHVWTIB1VBYGYY5EKECW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/SwiftUICore-67YLMI93OW5QTV0RECMS7M2ZY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/SDKExplicitPrecompiledModules/UIKit-ERTFXTKBCGVQSCT7VHF35VTAH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-95MA89I7C6L02VNGXNFVZ5YD6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-LHUID1HI1OOZL2LMV6QJBNWG.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-3OTA5LKQ42M12.swiftmodule
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-23OLG477W7KXK.swiftmodule
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Hands (in target 'Hands' from project 'Hands')
+
+SwiftCompile normal arm64 (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    
+
+SwiftCompile normal arm64 Compiling\ Hands.swift /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.swift (in target 'Hands' from project 'Hands')
+
+SwiftCompile normal arm64 /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui/Hands.swift (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-SwiftPerFileCompile Hands.swift
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for Hands (in target 'Hands' from project 'Hands')
+
+SwiftDriver\ Compilation\ Requirements Hands normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Hands -Onone @/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftFileList -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/hands-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/hands-build/Index.noindex/DataStore -swift-version 5 -I /tmp/hands-build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/hands-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/hands-build/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-9aa026f88bf9ed31cff8761912ac5bd1414ec6ff3c837c3a1760e1fb4ff3fe25.sdkstatcache -output-file-map /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/hands-build/ModuleCache.noindex -sdk-module-cache-path /tmp/hands-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/hands-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-generated-files.hmap -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-own-target-headers.hmap -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-project-headers.hmap -Xcc -I/tmp/hands-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources-normal/arm64 -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/arm64 -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-Swift.h -working-directory /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/Hands-Swift.h /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-Swift.h (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-swiftHeaderTool -arch arm64 /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-Swift.h -o /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/Hands-Swift.h
+
+Copy /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/arm64-apple-ios-simulator.swiftmodule /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftmodule (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftmodule /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+Copy /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/arm64-apple-ios-simulator.swiftdoc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftdoc (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftdoc /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/arm64-apple-ios-simulator.abi.json /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.abi.json (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.abi.json /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftsourceinfo (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks -rename /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftsourceinfo /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling Hands.swift (in target 'Hands' from project 'Hands')
+
+SwiftDriver\ Compilation Hands normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-Swift-Compilation -- /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Hands -Onone @/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftFileList -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/hands-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/hands-build/Index.noindex/DataStore -swift-version 5 -I /tmp/hands-build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/hands-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -parse-as-library -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/hands-build/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-9aa026f88bf9ed31cff8761912ac5bd1414ec6ff3c837c3a1760e1fb4ff3fe25.sdkstatcache -output-file-map /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/hands-build/ModuleCache.noindex -sdk-module-cache-path /tmp/hands-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/hands-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-generated-files.hmap -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-own-target-headers.hmap -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands-project-headers.hmap -Xcc -I/tmp/hands-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources-normal/arm64 -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources/arm64 -Xcc -I/tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands-Swift.h -working-directory /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui -experimental-emit-module-separately -disable-cmo
+
+Ld /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Hands normal (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios18.0-simulator -bundle -isysroot /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/tmp/hands-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/tmp/hands-build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/tmp/hands-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/tmp/hands-build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks -filelist /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_lto.o -rdynamic -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements -Xlinker /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der -Xlinker /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.xctest-Simulated.xcent.der -Xlinker -no_adhoc_codesign -o /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Hands
+
+GenerateDSYMFile /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest.dSYM /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Hands (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    export PATH\=/Applications/Xcode_27.2.app/Contents/SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/Contents/PlugIns/SWBUniversalPlatformPlugin.bundle/Contents/Frameworks/SWBUniversalPlatform.framework/Resources:/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.0diHQi/Metal.xctoolchain/usr/bin:/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.0diHQi/Metal.xctoolchain/usr/local/bin:/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.0diHQi/Metal.xctoolchain/usr/libexec:/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin:/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/bin:/Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec:/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/bin:/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/usr/local/bin:/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/bin:/Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/local/bin:/Applications/Xcode_27.2.app/Contents/Developer/usr/bin:/Applications/Xcode_27.2.app/Contents/Developer/usr/local/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/lib/ruby/gems/3.4.0/bin:/opt/homebrew/opt/ruby@3.4/bin:/Users/runner/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/Users/runner/.cargo/bin:/usr/local/opt/curl/bin:/usr/local/bin:/usr/local/sbin:/Users/runner/bin:/Users/runner/.yarn/bin:/Users/runner/Library/Android/sdk/tools:/Users/runner/Library/Android/sdk/platform-tools:/Library/Frameworks/Python.framework/Versions/Current/bin:/Library/Frameworks/Mono.framework/Versions/Current/Commands:/usr/bin:/bin:/usr/sbin:/sbin:/Users/runner/.dotnet/tools
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/dsymutil /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Hands -o /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest.dSYM
+
+CopySwiftLibs /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-swiftStdLibTool --copy --verbose --sign - --scan-executable /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Hands --scan-folder /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Frameworks --scan-folder /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/PlugIns --scan-folder /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/SystemExtensions --scan-folder /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Extensions --platform iphonesimulator --toolchain /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.0diHQi/Metal.xctoolchain --toolchain /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+
+ExtractAppIntentsMetadata (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.2.47.0.0diHQi/Metal.xctoolchain --module-name Hands --sdk-root /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk --xcode-version 27B52 --platform-family iOS --deployment-target 18.0 --bundle-identifier lab.safaricheck.Hands --output /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest --target-triple arm64-apple-ios18.0-simulator --binary-file /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Hands --dependency-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands_dependency_info.dat --stringsdata-file /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftFileList --metadata-file-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyMetadataFileList --static-metadata-file-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Objects-normal/arm64/Hands.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-12-26 02:09:12.763 appintentsmetadataprocessor[4981:20183] Starting App Intents metadata extraction
+2026-12-26 02:09:12.779 appintentsmetadataprocessor[4981:20183] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+AppIntentsSSUTraining (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsnltrainingprocessor --infoplist-path /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Info.plist --temp-dir-path /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/ssu --bundle-id lab.safaricheck.Hands --product-path /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest --extracted-metadata-path /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Metadata.appintents --metadata-file-list /tmp/hands-build/Build/Intermediates.noindex/Hands.build/Debug-iphonesimulator/Hands.build/Hands.DependencyMetadataFileList --source-file /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Info.plist --archive-ssu-assets
+2026-12-26 02:09:12.944 appintentsnltrainingprocessor[4982:20202] Parsing options for appintentsnltrainingprocessor
+2026-12-26 02:09:12.946 appintentsnltrainingprocessor[4982:20202] Starting AppIntents SSU YAML Generation
+2026-12-26 02:09:12.955 appintentsnltrainingprocessor[4982:20202] No AppShortcuts found - Skipping.
+
+MkDir /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /bin/mkdir -p /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app
+
+CopyAndPreserveArchs /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/Hands-Runner (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/XCTRunner -output /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/Hands-Runner -extract arm64
+
+CopyPlistFile /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/Info.plist /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-copyPlist --validate --convert xml1 --macro-expansion WRAPPEDPRODUCTNAME Hands-Runner --macro-expansion WRAPPEDPRODUCTBUNDLEIDENTIFIER lab.safaricheck.Hands.xctrunner --macro-expansion TESTPRODUCTNAME Hands --macro-expansion TESTPRODUCTBUNDLEIDENTIFIER lab.safaricheck.Hands --copy-value UIDeviceFamily /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest/Info.plist --outdir /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app -- /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/Info.plist
+
+Copy /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PkgInfo /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -strip-unsigned-binaries -strip-deterministic -strip-tool /Applications/Xcode_27.2.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/strip -resolve-src-symlinks /Applications/Xcode_27.2.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Xcode/Agents/XCTRunner.app/PkgInfo /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app
+
+CodeSign /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest
+
+CodeSign /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    
+    Signing Identity:     "Sign to Run Locally"
+    
+    /usr/bin/codesign --force --sign - --timestamp\=none --generate-entitlement-der --strip-disallowed-xattrs /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app
+/tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app: replacing existing signature
+
+RegisterExecutionPolicyException /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    builtin-RegisterExecutionPolicyException /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest
+
+Touch /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest (in target 'Hands' from project 'Hands')
+    cd /Users/runner/work/maps-from-hell/maps-from-hell/tools/safari-check/ui
+    /usr/bin/touch -c /tmp/hands-build/Build/Products/Debug-iphonesimulator/Hands-Runner.app/PlugIns/Hands.xctest
+
+PruneExplicitPrecompiledModules /tmp/hands-build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/hands-build/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/hands-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+warning: Traditional headermap style is no longer supported; please migrate to using separate headermaps and set 'ALWAYS_SEARCH_USER_PATHS' to NO. (in target 'Hands' from project 'Hands')
+** TEST BUILD SUCCEEDED **
+
