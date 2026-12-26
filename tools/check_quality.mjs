@@ -20,6 +20,22 @@ try {
   assert.deepEqual(low.qualityLadder(2).map(l => l.pixelRatio), [1.5, 1.25]);
   const medium = await load('mobile&tier=medium');
   assert.deepEqual(medium.qualityLadder(3).map(l => l.pixelRatio), [1.75, 1.5, 1.25]);
+  const node = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'iPhone' }, configurable: true });
+  const iphone = await load('mobile&tier=high&iphone');
+  Object.defineProperty(globalThis, 'navigator', node);
+  const steps = iphone.qualityLadder(3);
+  assert.deepEqual(steps.map(l => [l.pixelRatio, l.msaa]), [[2, 4], [2, 0], [1.75, 0], [1.5, 0]]);
+  const msaa = [];
+  const h = iphone.createAdaptiveQuality(steps, 0, 60, l => msaa.push(l.msaa));
+  for (let i = 0; i < 50 * 10; i++) h.sample(1 / 50 + (i % 2 ? .001 : -.001), false);
+  assert.deepEqual(msaa, []); // slow, but dropping MSAA waits for a rest
+  h.rest();
+  assert.deepEqual(msaa, [0]);
+  for (let i = 0; i < 60 * 130; i++) h.sample(1 / 60, false);
+  assert.deepEqual(msaa, [0]);
+  h.rest();
+  assert.deepEqual(msaa, [0, 4]);
   const u = await load('mobile&tier=ultra');
   assert(u.ULTRA && !u.SUN_SHADOW && u.CANVAS_AA && u.QUALITY.direct);
   assert.deepEqual(u.qualityLadder(1).map(l => l.pixelRatio), [1]);

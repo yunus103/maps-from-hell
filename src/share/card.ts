@@ -3,6 +3,7 @@ import { getLang, tx } from '../game/lang';
 import { deliver } from './output';
 import { activeVehicle } from '../game/vehicles';
 import { equippedCosmetic } from '../game/cosmetics';
+import { decimal } from '../ui/format';
 
 // End-of-shift share card: a 1200×630 PNG (the size link previews use) plus a Wordle-style text version.
 
@@ -80,7 +81,7 @@ function statLines(d: ShareData): string[] {
   const a = [tx(T.trusted, { n: s.trusted }), tx(T.walls_stat, { n: d.walls })];
   if (d.smashed > 0) a.push(tx(T.smashed_stat, { n: d.smashed }));
   const total = s.total < 0 ? `−₺${num(-s.total)}` : `₺${num(s.total)}`;
-  return [a.join(' · '), [tx(T.drift, { n: num(s.driftScore) }), total, `★ ${s.rating.toFixed(1)}`].join(' · '), rideLine()];
+  return [a.join(' · '), [tx(T.drift, { n: num(s.driftScore) }), total, `★ ${decimal(s.rating, 1)}`].join(' · '), rideLine()];
 }
 
 // At most MARK_ROWS rows of equal length.

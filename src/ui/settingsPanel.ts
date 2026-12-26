@@ -34,7 +34,7 @@ export const SS = {
   how_title: { en: 'How to play', tr: 'Nasıl oynanır' },
   how_goal: {
     en: 'Pick an order, follow YOLDAŞ to the pickup, then to the customer. Fast and in one piece pays best. If your rating falls under 3.0 you are suspended.',
-    tr: "Bir sipariş seç, YOLDAŞ'ın tarifiyle önce alışa sonra müşteriye git. Hızlı ve sağlam teslimat daha çok kazandırır. Puanın 3.0'ın altına düşerse askıya alınırsın.",
+    tr: "Bir sipariş seç, YOLDAŞ'ın tarifiyle önce alışa sonra müşteriye git. Hızlı ve sağlam teslimat daha çok kazandırır. Puanın 3,0'ın altına düşerse askıya alınırsın.",
   },
   key_space: { en: 'Space', tr: 'Boşluk' },
   key_gas: { en: 'Gas', tr: 'Gaz' },

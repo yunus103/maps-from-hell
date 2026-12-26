@@ -1,15 +1,14 @@
 import './nav.css';
 import type { NavView } from '../game/types';
-import { getLang } from '../game/lang';
 import { el } from './hud';
+import { decimal } from './format';
 
 const ANGLE_STEP_DEG = 1;
 
 // "850 m" under 1 km (rounded to 10 m), "1,2 km" (tr) / "1.2 km" above.
 function formatDistance(m: number): string {
   if (m < 1000) return `${Math.round(m / 10) * 10} m`;
-  const km = (m / 1000).toFixed(1);
-  return `${getLang() === 'tr' ? km.replace('.', ',') : km} km`;
+  return `${decimal(m / 1000, 1)} km`;
 }
 
 // Crow-flies arrow to the real destination, screen-up = car forward.

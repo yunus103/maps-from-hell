@@ -453,13 +453,14 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .with-face .result-lines { justify-content: flex-start; }
 .result-line { font-size: max(12px, 1.05em); line-height: 1.25; }
 @keyframes result-in { from { opacity: 0; transform: translateX(-50%) translateY(-0.8em) scale(0.85); } }
-/* folded over the next menu for a moment: amount, stars and the pay line in one row, above the subtitle */
+/* folded over the next menu for a moment: amount, stars, pay and trust bonus in one row (two on an upright phone), above
+   the subtitle */
 .hud-result.docked {
-  top: auto; bottom: calc(var(--inset-b) + 4.6em); left: 50%; min-width: 0; max-width: calc(100cqw - var(--inset-l) - var(--inset-r));
+  top: auto; bottom: calc(var(--inset-b) + 4.6em); left: 50%; width: max-content; min-width: 0; max-width: calc(100cqw - var(--inset-l) - var(--inset-r));
   padding: 0.35em 1em 0.4em; border-radius: 0.9em; box-shadow: var(--drop); pointer-events: none; animation-name: result-dock;
 }
-.docked :is(.result-face-box, .result-stamp, .result-line:not(:first-child)) { display: none; }
-.docked .result-body { flex-flow: row; align-items: center; gap: 0.8em; white-space: nowrap; }
+.docked :is(.result-face-box, .result-stamp, .result-mult, .result-line:not(:first-child, .result-bonus)) { display: none; }
+.docked .result-body { flex-flow: row wrap; align-items: center; justify-content: center; gap: 0 0.8em; white-space: nowrap; }
 .docked .result-title { font-size: 1em; }
 .docked .result-big { font-size: 1.5em; }
 .docked .result-stars { font-size: 1.15em; }
@@ -1042,7 +1043,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .toast-main { font-size: 1.2em; }
   .toast-sub { font-size: 1em; letter-spacing: 0.02em; }
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
-  .hud-result.docked { bottom: calc(var(--inset-b) + 2.4em); } /* between the tickets and the subtitle */
+  .hud-result.docked { bottom: calc(0.4 * var(--inset-b) + 3.2em); } /* right above the docked subtitle, clear of the tickets and card chips */
   .hud-hint { top: calc(var(--inset-t) + 7.6em); font-size: 1em; }
   .hud-door { top: calc(var(--inset-t) + 5.3em); padding-block: 0.25em 0.3em; }
   .hud-door .hint-text { font-size: 1.2em; }
@@ -1153,6 +1154,9 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 /* iPhone Safari landscape with its bars: the board's tickets only fit without the item art */
 @container app (max-height: 380px) {
   .scr-board .ticket-art { display: none; }
+  /* long card texts push the loaded chips down to the subtitle: no room for the folded receipt between them */
+  .upd-active { transition: opacity 0.2s; }
+  .hud:has(.hud-result.docked) ~ .screens .upd-active { opacity: 0; }
 }
 
 /* an SE in landscape: the order strip drops its item art to clear the radio button */

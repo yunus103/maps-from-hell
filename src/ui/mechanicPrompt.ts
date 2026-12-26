@@ -1,7 +1,8 @@
 import './mechanic.css';
 import type { GamePhase, L10n, MechanicState, MechanicView } from '../game/types';
-import { getLang, tx } from '../game/lang';
+import { tx } from '../game/lang';
 import { el, money, pic } from './hud';
+import { decimal } from './format';
 
 const STATE_TEXT: Record<MechanicState, L10n> = {
   stop: { en: 'Stop to repair · ₺{p}/hp', tr: 'Tamir için dur · can başı ₺{p}' },
@@ -37,7 +38,7 @@ export function createMechanicPrompt(root: HTMLElement): { update(v: MechanicVie
     setClass(wrap, 'show', show);
     if (!v || !show) return;
     setText(name, tx(v.name));
-    const p = getLang() === 'tr' ? String(v.pricePerPoint).replace('.', ',') : String(v.pricePerPoint);
+    const p = decimal(v.pricePerPoint);
     setText(stateText, tx(STATE_TEXT[v.state], { p, spent: money(v.spent) }));
     for (const s of ['stop', 'repairing', 'broke', 'full'] as const) setClass(wrap, `is-${s}`, v.state === s);
     const f = Math.round(Math.max(0, Math.min(1, v.health / 100)) * 200) / 200;

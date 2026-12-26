@@ -111,6 +111,7 @@
 }
 @container app (max-height: 500px) {
   .syn-toast { top: calc(var(--inset-t) + 8.6em); font-size: max(11px, 0.85em); } /* dest pointer ends 84 px down */
+  .upd-new { right: -3em; } /* a tag on the card's side: on one this small it hid the end of the title */
 }
 
 @container app (max-height: 600px) {

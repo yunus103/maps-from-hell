@@ -1281,8 +1281,13 @@ async function warmUpShaders() {
   let watch = 0;
   const saved: [THREE.Object3D, boolean, boolean, number][] = [];
   // Scene programs are built for the target the scene is really drawn to: post's float target (no tone mapping, linear
-  // output), or the canvas itself (QUALITY.direct).
-  const target = QUALITY.direct ? null : new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  // output), or the canvas itself (QUALITY.direct). In the same format: Metal makes a pipeline per format and sample
+  // count, here those without MSAA (for when adaptive quality drops it), the real frame at the end those with it.
+  let target: THREE.WebGLRenderTarget | null = null;
+  if (!QUALITY.direct) {
+    const { format, internalFormat } = post.composer.inputBuffer.texture;
+    target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, format: format as THREE.PixelFormat, internalFormat });
+  }
   const drawn: THREE.Object3D[] = [];
   const HIDDEN = 0; // layer mask: unlike visible, it leaves the children alone
   let step = 0;

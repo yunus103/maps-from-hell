@@ -39,6 +39,16 @@ export const TIER = GRAPHICS_TIERS.find(t => t === URL_TIER)
 export const ULTRA = TIER === 'ultra';
 export const ULTRA_FOG = 150;
 
+// iPhone/iPad WebKit (iPadOS reports a Mac UA, hence the touch check). iOS context-loses or reloads a page under
+// memory pressure well below the device's RAM, and every post target grows with the pixel ratio; past 2x a phone
+// screen shows no difference, so no tier goes higher there (High: 2/1.75/1.5).
+const IPHONE = typeof navigator !== 'undefined' && /iPhone|iPod/.test(navigator.userAgent);
+const IOS =
+  IPHONE ||
+  (typeof navigator !== 'undefined' &&
+    (/iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)));
+const IOS_MAX_PR = 2;
+
 // pixelRatios: the tier's resolution and the steps adaptive quality may take under it (each capped at the
 // screen's DPR). ao/msaa: the tier's start; adaptive quality may turn them off, never on past the tier.
 // Desktop never shortens a draw distance between tiers: lower tiers save on resolution, AO, MSAA, lights and NPCs.
@@ -60,9 +70,10 @@ const TABLE = {
     low: { ...MOBILE_BASE, direct: true, pixelRatios: [1.5, 1.25], lampLights: 0, softShadows: false, bloom: false, traffic: 5, peds: 8, parked: 10, birds: 5 },
     medium: { ...MOBILE_BASE, pixelRatios: [1.75, 1.5, 1.25], lampLights: 2 },
     // For recent phones. The distances only choose what is shown of the tiles that are loaded anyway, so they fit the
-    // batches' phone sizes (cityMap.ts MOBILE_ROOM).
-    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2, 1.75, 1.5], traffic: 8, peds: 13, parked: 16, birds: 12,
-      detailRange: 0.8, lodDistance: 60, midDistance: 140, anisotropy: 16 },
+    // batches' phone sizes (cityMap.ts MOBILE_ROOM). MSAA only where the resolution stops at 2x: four samples (two hardly
+    // help) keep rails, rods and lane marks whole, for 45 MB at 874x402; an iPad's screen would take 120.
+    high: { ...MOBILE_BASE, pixelRatios: [2.5, 2, 1.75, 1.5], msaa: IPHONE ? 4 : 0, traffic: 8, peds: 13, parked: 16, birds: 12,
+      agentShadows: true, detailRange: 0.8, lodDistance: 60, midDistance: 140, anisotropy: 16 },
   },
 };
 
@@ -75,14 +86,6 @@ export const SUN_SHADOW = !ULTRA && (!QUALITY.direct || URL_PARAMS.get('sunshado
 // Runtime quality steps, best first. Each step changes one thing: AO off, then MSAA off, then the tier's
 // resolution steps last (it reallocates every post target, a 55-90 ms hitch, and resolution is what players see).
 export type QualityLevel = { pixelRatio: number; ao: boolean; msaa: number };
-
-// iPhone/iPad WebKit (iPadOS reports a Mac UA, hence the touch check). iOS context-loses or reloads a page under
-// memory pressure well below the device's RAM, and every post target grows with the pixel ratio; past 2x a phone
-// screen shows no difference, so no tier goes higher there (High: 2/1.75/1.5).
-const IOS =
-  typeof navigator !== 'undefined' &&
-  (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
-const IOS_MAX_PR = 2;
 
 export function qualityLadder(dpr: number): QualityLevel[] {
   const most = IOS ? Math.min(dpr, IOS_MAX_PR) : dpr;
@@ -116,8 +119,8 @@ const PROBE_WAIT_FAST = 8; // s, with measured headroom
 const PROBE_FAIL_SPAN = MOBILE ? 180 : 60; // s after a probe in which a drop back still counts as that probe failing (heat takes minutes)
 const HITCHES = 3; // clipped frames that make a window "disturbed" (GC, tile build, browser stall)
 const FAIL_DECAY = 300; // s of driving that forgive one fail per level
-// A resolution step reallocates every post target (a visible hitch), so it needs more evidence than an AO/MSAA
-// toggle, two slow windows in a row and a doubled probe wait, and then waits for a moment nobody sees it: a menu or
+// A resolution or MSAA step reallocates post targets (a visible hitch), so it needs more evidence than switching AO,
+// two slow windows in a row and a doubled probe wait, and then waits for a moment nobody sees it: a menu or
 // the car standing. Only a device that is far too slow gets a step down in the middle of a drive, one per RUSH_WAIT;
 // never a step up.
 const RES_SLOW_WINDOWS = 2;
@@ -134,8 +137,8 @@ const TOGGLE_COST = 1.1;
 const PREDICT_OK = 0.95; // the predicted time must clear the target by this margin, well away from SLOW
 const LOCKED = 0.04; // mean within this fraction of the window's fastest frame: frames locked to one interval
 const LOCK_SAME = 0.05; // two locked windows this close count as the same interval
-// Drops that didn't move a locked interval before it's taken as the display's. A phone's drop is a whole resolution
-// step, and an iPhone saving power (locked to 30) should not turn blurry for longer than it takes to find out.
+// Drops that didn't move a locked interval before it's taken as the display's. A phone's drop is MSAA or a whole
+// resolution step, and an iPhone saving power (locked to 30) should not turn blurry for longer than it takes to find out.
 const LOCK_DROPS = MOBILE ? 1 : 2;
 
 export function createAdaptiveQuality(levels: QualityLevel[], start: number, fpsCap: FpsCap, apply: (l: QualityLevel, index: number) => void) {
@@ -170,7 +173,8 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
   const guess = levels.map((l, i) => (i + 1 < levels.length && l.pixelRatio !== levels[i + 1].pixelRatio ? (l.pixelRatio / levels[i + 1].pixelRatio) ** 2 : TOGGLE_COST));
   const cost = [...guess];
 
-  const resStep = (from: number, to: number) => levels[from].pixelRatio !== levels[to].pixelRatio;
+  const reallocates = (from: number, to: number) =>
+    levels[from].pixelRatio !== levels[to].pixelRatio || levels[from].msaa !== levels[to].msaa;
 
   function set(i: number) {
     before = clean.level === level && Math.abs(i - level) === 1 ? { ...clean } : null;
@@ -184,7 +188,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
   }
 
   function request(i: number, now = false) {
-    if (now || !resStep(level, i)) set(i);
+    if (now || !reallocates(level, i)) set(i);
     else waiting = i;
   }
 
@@ -253,13 +257,13 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
       if (trackLock(mean)) return;
       slowRun++;
       if (level === levels.length - 1) return;
-      const res = resStep(level, level + 1);
+      const heavy = reallocates(level, level + 1);
       const fromProbe = sinceProbe < PROBE_FAIL_SPAN;
-      if (!fromProbe && res && slowRun < RES_SLOW_WINDOWS) return;
+      if (!fromProbe && heavy && slowRun < RES_SLOW_WINDOWS) return;
       if (fromProbe) fails[level]++;
       sinceProbe = Infinity;
       // Frames locked to one interval are even, and a drop is likely to change nothing: that can wait.
-      const now = res && rushWait <= 0 && !lockedAt && slowRun >= RES_SLOW_WINDOWS && mean > target * VERY_SLOW;
+      const now = heavy && rushWait <= 0 && !lockedAt && slowRun >= RES_SLOW_WINDOWS && mean > target * VERY_SLOW;
       if (now) rushWait = RUSH_WAIT;
       request(level + 1, now);
       return;
@@ -272,7 +276,7 @@ export function createAdaptiveQuality(levels: QualityLevel[], start: number, fps
     }
     good += WINDOW;
     if (uncapped && mean * cost[level - 1] > target * PREDICT_OK) return;
-    const wait = (uncapped ? PROBE_WAIT_FAST : PROBE_WAIT) * (resStep(level, level - 1) ? RES_WAIT_SCALE : 1) * 2 ** fails[level - 1];
+    const wait = (uncapped ? PROBE_WAIT_FAST : PROBE_WAIT) * (reallocates(level, level - 1) ? RES_WAIT_SCALE : 1) * 2 ** fails[level - 1];
     if (good >= wait) request(level - 1);
   }
 
