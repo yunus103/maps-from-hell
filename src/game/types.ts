@@ -411,6 +411,7 @@ export interface OrderOffer {
   tipStart: number; // ₺ the running tip starts with (tip.ts)
   customer?: L10n; // who ordered (shown on the ticket); for passengers, the passenger's name
   note?: L10n; // flavour note: "Ring twice, the dog is asleep"
+  crossing?: true; // to the other district: the note is the way there, not the customer's words
   twist?: OrderTwist;
   customerPortrait?: CustomerPortrait; // shop orders only; passengers have their own portraits
   mission?: MissionTag; // regular visit, special or vehicle job (missions/contract.ts); absent = procedural order

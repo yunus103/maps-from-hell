@@ -450,7 +450,7 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
       if (built.routeLength < CROSS_MIN || built.routeLength > CROSS_MAX) continue;
       const out = offers.slice();
       out[slot] = {
-        ...built, customer: old.customer, customerPortrait: old.customerPortrait, note,
+        ...built, customer: old.customer, customerPortrait: old.customerPortrait, note, crossing: true,
         baseFare: Math.round(built.baseFare * CROSS_PAY), tipStart: Math.round(built.tipStart * CROSS_PAY),
       };
       return out;

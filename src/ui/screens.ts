@@ -261,7 +261,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', 'ticket-cust-label', c, tx(o.package === 'passenger' ? S.ticket_passenger : S.ticket_customer));
       el('span', 'ticket-cust-name', c, tx(o.customer));
     }
-    if (o.note) el('div', 'ticket-note', card, big ? tx(o.note) : `“${tx(o.note)}”`); // the big job's is no customer's
+    if (o.note) el('div', 'ticket-note', card, big || o.crossing ? tx(o.note) : `“${tx(o.note)}”`); // the big job's is no customer's
 
     const route = el('div', 'ticket-route', card);
     const a = el('div', 'stop stop-pick', route);

@@ -95,6 +95,11 @@
   .drift-box { font-size: max(11px, 0.8em); min-width: 11em; }
   .drift-pops { font-size: 1em; }
 }
+/* narrow phones: with a passenger's card up, only the points, the chain and its timer, so the road stays in view */
+@container app (max-height: 500px) and (max-width: 740px) {
+  #ui:has(.pcard.show) :is(.drift-gauge, .drift-angle, .drift-risk) { display: none; }
+  #ui:has(.pcard.show) .drift-box { min-width: 9em; }
+}
 @container app (max-height: 360px) {
   .drift { left: calc(var(--inset-l) + 92px); } /* 84 px map */
   .drift-box { font-size: max(11px, 0.75em); }

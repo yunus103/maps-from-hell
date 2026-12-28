@@ -1078,6 +1078,13 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .toast-main { font-size: 1.2em; }
   .toast-sub { font-size: 1em; letter-spacing: 0.02em; }
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
+  /* bad news comes while the car still rolls: two slim lines, no stamp */
+  .hud-result.result-bad:not(.docked) { padding: 0.35em 1em 0.45em; }
+  .result-bad .result-body { flex-flow: row wrap; justify-content: center; gap: 0 0.8em; }
+  .result-bad .result-title { font-size: 1em; }
+  .result-bad .result-big { font-size: 1.6em; }
+  .result-bad .result-lines { flex-basis: 100%; }
+  .result-bad .result-stamp { display: none; }
   .hud-result.docked { bottom: calc(0.4 * var(--inset-b) + 3.2em); } /* right above the docked subtitle, clear of the tickets and card chips */
   .hud-hint { top: calc(var(--inset-t) + 7.6em); font-size: 1em; }
   .hud-door { top: calc(var(--inset-t) + 5.3em); padding-block: 0.25em 0.3em; }
