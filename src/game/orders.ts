@@ -274,24 +274,24 @@ export const setRookieTimeScale = (mul: number) => void (rookieTimeScale = mul);
 export const distanceFare = (m: number): number => districtTuning().farePerM * m;
 
 // legs: the way from accepting the job to its door; the slack is for two stops, so a door with more before it gets more.
-export function timeBudget(kind: PackageKind, legs: Leg[], mods: ShiftModifiers): number {
+export function timeBudget(kind: PackageKind, legs: Leg[]): number {
   const kindMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
   const slack = ((EXPECTED_SLACK + LIE_SLACK_S) * legs.length) / 2;
-  return (legs.reduce((s, l) => s + legSeconds(l), 0) + slack) * kindMul * mods.timeBudgetMul * rookieTimeScale;
+  return (legs.reduce((s, l) => s + legSeconds(l), 0) + slack) * kindMul * rookieTimeScale;
 }
 
 // pay: × fare and tip in place of the vehicle's fare bonus (mission orders); time: × the time budget.
 interface OfferScale { pay: number; time: number }
 
 export function buildOffer(
-  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, mods: ShiftModifiers,
+  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, _mods: ShiftModifiers,
   scale?: OfferScale,
 ): OrderOffer {
   const kind = item.package;
   const toPickup = routeLeg(graph, from, pickup);
   const toDropoff = routeLeg(graph, toPickup.end, dropoff);
   const routeLength = toPickup.length + toDropoff.length;
-  const expectedTime = Math.max(MIN_TIME, timeBudget(kind, [toPickup, toDropoff], mods) * (scale?.time ?? 1));
+  const expectedTime = Math.max(MIN_TIME, timeBudget(kind, [toPickup, toDropoff]) * (scale?.time ?? 1));
   const fare = Math.round(FARE_BASE + distanceFare(routeLength));
   const v = activeVehicle();
   const pay = scale?.pay ?? 1;
@@ -395,7 +395,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   slot(['normal'], true);
   const fragileFirst = rand() < FRAGILE_SLOT_CHANCE && !vehicle.heavyFirst; // rand drawn either way (daily determinism)
   slot(fragileFirst ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
-  slot(rand() < PASSENGER_SLOT_CHANCE ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
+  slot(rand() < 1 - (1 - PASSENGER_SLOT_CHANCE) / mods.passengerMul ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
   for (const o of offers) {
     remember(recentItems, o.item.id, RECENT_ITEMS);
     if (o.pickup.kind === 'shop') remember(recentShops, o.pickup.id, RECENT_SHOPS);
@@ -488,7 +488,7 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mo
   const { load, offer } = order;
   if (load) {
     const care = mods.packageDamageMul * (offer.package === 'heavy' ? 1 : activeVehicle().fragileCare);
-    return stepLoad(order, load, car, dt, care, mods.packageDriftMul);
+    return stepLoad(order, load, car, dt, care);
   }
   if (offer.package === 'passenger') feelRide(order, car, dt);
   return null;

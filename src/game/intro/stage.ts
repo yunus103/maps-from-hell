@@ -187,8 +187,8 @@ export function introOffers(graph: RoadGraph): OrderOffer[] {
 
 export function introShift(): ShiftState {
   return {
-    phase: 'driving', pausedFrom: null, city: 'istanbul', clock01: 0, clockText: clockText(0), money: 0, rating: 5, health: 100,
-    deliveries: 0, safe: 0, week: null, order: null, second: null, offers: [], pair: null, updateChoices: [], activeUpdates: [], mods: { ...BASE_MODIFIERS },
+    phase: 'driving', pausedFrom: null, city: 'istanbul', clock01: 0, clockText: clockText(0), money: 0, spent: 0, rating: 5, health: 100,
+    deliveries: 0, safe: 0, week: null, order: null, second: null, offers: [], pair: null, activeUpdates: [], cards: [], cardChoices: [], carrying: false, sponsor: null, lastOrder: false, mods: { ...BASE_MODIFIERS },
     summary: null, continueUsed: false, unranked: false, pendingEnd: null, daily: null, repairFree: false, locked: null, cutscene: null,
   };
 }
@@ -209,7 +209,7 @@ export function introSummary(reason: 'time' | 'towed'): ShiftSummary {
   const slip = SLIPS[reason];
   const total = slip.fares + slip.tips + slip.discoveryBonus - slip.repairBill;
   return {
-    ...slip, reason, cancelled: 1, adIncome: 0, total, best: 1180, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
+    ...slip, reason, cancelled: 1, total, best: 1180, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
     pedsHit: 0, unranked: false, bestDrift: 0, unfinished: null, rating: 4.4,
     week: {
       view: { week: 1, shift: 1, ...weekRule(1), earned: total + slip.repairBill },

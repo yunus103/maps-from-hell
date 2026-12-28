@@ -211,7 +211,6 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     row(tx(S.row_fares), money(sum.fares));
     row(tx(S.row_tips), money(sum.tips));
     if (sum.safeCut) row(tx(S.row_safe), money(sum.safeCut), 'muted'); // already out of the tips above
-    if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
     if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
     if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));

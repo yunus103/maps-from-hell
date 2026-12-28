@@ -40,7 +40,7 @@ function round(graph: RoadGraph, from: RoutePos, two: [OrderOffer, OrderOffer]):
 }
 
 // The two cards that go together best, if any do.
-export function findPair(graph: RoadGraph, from: RoutePos, offers: OrderOffer[], mods: ShiftModifiers): PairOffer | null {
+export function findPair(graph: RoadGraph, from: RoutePos, offers: OrderOffer[]): PairOffer | null {
   const cards = offers.filter(plain);
   let best: { two: [OrderOffer, OrderOffer]; r: NonNullable<ReturnType<typeof round>> } | null = null;
   for (let i = 0; i < cards.length; i++) {
@@ -52,7 +52,7 @@ export function findPair(graph: RoadGraph, from: RoutePos, offers: OrderOffer[],
   if (!best) return null;
   const { two, r } = best;
   // Each has the time to its own door on this round.
-  const timed = two.map((o, who) => ({ ...o, expectedTime: timeBudget(o.package, r.legs.slice(0, r.stops.lastIndexOf(who) + 1), mods) }));
+  const timed = two.map((o, who) => ({ ...o, expectedTime: timeBudget(o.package, r.legs.slice(0, r.stops.lastIndexOf(who) + 1)) }));
   return {
     orders: [timed[0], timed[1]], stops: r.stops, length: r.length, bonus: Math.round((BONUS * (two[0].baseFare + two[1].baseFare)) / 5) * 5,
   };
@@ -62,7 +62,7 @@ export function findPair(graph: RoadGraph, from: RoutePos, offers: OrderOffer[],
 // withCrossDistrict: after the story and job slots are placed, and only plain cards are touched.
 export function withPair(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, offers: OrderOffer[]): OrderOffer[] {
   const cards = offers.filter(plain);
-  if (cards.length < 2 || findPair(graph, from, offers, mods)) return offers;
+  if (cards.length < 2 || findPair(graph, from, offers)) return offers;
   const [stay, move] = cards;
   const used = new Set(offers.filter((o) => o !== move).flatMap((o) => [o.pickup.id, o.dropoff.id]));
   const nearest = (to: Place, fits: (p: Place) => boolean) =>

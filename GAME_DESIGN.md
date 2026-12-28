@@ -182,11 +182,11 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 | Week | Shifts | Target (lira) |
 |---|---|---|
-| 1 | 3 | 2,500 |
-| 2 | 3 | 3,300 |
-| 3 | 4 | 5,000 |
-| 4 | 4 | 5,800 |
-| 5 | 5 | 8,000 |
+| 1 | 3 | 2,400 |
+| 2 | 3 | 3,000 |
+| 3 | 4 | 4,200 |
+| 4 | 4 | 5,000 |
+| 5 | 5 | 7,000 |
 
 - [ok] Target reached: promotion, a raise on every job (about +15 % per rank), and everything in the safe is yours.
 - [ok] Target missed: you keep your money and play the week again.

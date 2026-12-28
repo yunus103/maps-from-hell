@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { CarSample, CityEvent, DriverYell, RoadGraph, ShotView } from '../game/types';
 import { QUALITY, MOBILE } from '../quality';
@@ -8,6 +9,7 @@ import { AGENT_GROUPS, DOLMUS, MOTO, SEDAN, createInstanced, dolmusGeometry, isT
 import type { Parked } from './parked';
 import { createTrafficBrain, type TCar, type TrafficView, type YieldObstacle } from './trafficBrain';
 import { hyp } from '../hyp';
+import { CAMERA_QUERY_GROUPS } from '../block';
 import { queueDriverYell } from './npcVoice';
 
 // Draws the ambient traffic (trafficBrain.ts decides everything) and owns its Rapier bodies: kinematic while
@@ -39,19 +41,60 @@ const FEMALE_PINK = 0xe86aa6; // the kadın sürücü car (trafficBrain persona 
 const DRIVER_TOP = { car: 1.75, dolmus: 2.6, moto: 1.9 };
 const DRIVER_SIDE = 0.45;
 const DRIVER_FWD = 0.2;
+// Wedding Season: ribbons in a V over the bonnet and the boot (half width, height at the bumper and at the glass, z of
+// both), and the plate on the bride's car.
+const RIBBON_RED = 0xe8112d;
+const RIBBON = { w: 0.68, y0: 0.93, y1: 1.02, z0: 2.18, z1: 0.95 };
+const RIBBON_DAY = 0.92;
+const RIBBON_NIGHT = 0.3;
+const BRIDE_WHITE = 0xffffff;
 const COLORS = [0xf2f2f2, 0xb8bcc2, 0x4a4e55, 0x26282c, 0xb3302b, 0x2f5d9a, 0xf2c12e, 0xf2c12e, 0x2f5a44, 0xd8c7a0];
+
+const COVER_SPOTS = [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]];
 
 // What pedestrians see of a traffic car (gap acceptance, dodging).
 export type TrafficSample = { x: number; z: number; vx: number; vz: number; heading: number; halfL: number; halfW: number };
 
 export interface Traffic {
   update(dt: number, car: CarSample, live: boolean, out: CityEvent[]): void;
-  setDensity(mul: number): void;
-  reset(x: number, z: number): void;
+  setDensity(mul: number, jam?: boolean, convoy?: boolean): void;
+  reset(x: number, z: number, heading?: number): void;
   setYields(list: readonly YieldObstacle[]): void; // crossings to yield to, refreshed by the caller (pedestrians)
   samples(): readonly TrafficSample[]; // active cars, refreshed by update()
   setKeepOut(shot: ShotView | null): void; // a cutscene shot: cars in it (nearer than its far) are not drawn
   driverAt(seed: number, out: { x: number; y: number; z: number }): boolean; // over the driver's window (DriverYell.seed)
+}
+
+function ribbonGeometry(): THREE.BufferGeometry {
+  const { w, y0, y1, z0, z1 } = RIBBON;
+  const from = new THREE.Vector3();
+  const to = new THREE.Vector3();
+  const parts = [1, -1].flatMap((end) => [1, -1].map((side) => {
+    from.set(0, y0, z0 * end);
+    to.set(w * side, y1, z1 * end);
+    const g = new THREE.BoxGeometry(0.17, 0.05, from.distanceTo(to));
+    const m = new THREE.Matrix4().lookAt(from, to, new THREE.Vector3(0, 1, 0)).setPosition(from.add(to).multiplyScalar(0.5));
+    return g.applyMatrix4(m);
+  }));
+  for (const end of [1, -1]) parts.push(new THREE.BoxGeometry(0.5, 0.26, 0.16).translate(0, y0 + 0.04, z0 * end)); // the bow
+  return mergeGeometries(parts)!;
+}
+
+function plateTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 56;
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 256, 56);
+  g.fillStyle = '#c8102e';
+  g.font = '900 34px Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('EVLENİYORUZ', 128, 30, 244);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function createTraffic(
@@ -79,7 +122,11 @@ export function createTraffic(
   lamps.frustumCulled = false;
   lamps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   lamps.setColorAt(0, AMBER);
-  scene.add(sedans, dolmuses, motos, lamps);
+  const ribbons = new THREE.InstancedMesh(ribbonGeometry(), new THREE.MeshBasicMaterial(), brain.convoySize);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.22).rotateY(Math.PI).translate(0, 0.72, -2.34), new THREE.MeshBasicMaterial({ map: plateTexture() }));
+  for (const o of [ribbons, plate]) o.frustumCulled = false;
+  plate.matrixAutoUpdate = false;
+  scene.add(sedans, dolmuses, motos, lamps, ribbons, plate);
 
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const m = new THREE.Matrix4();
@@ -113,6 +160,8 @@ export function createTraffic(
   const dynamic = brain.cars.map(() => false);
   const meshOf = (c: TCar) => (c.kind === 'dolmus' ? dolmuses : c.kind === 'moto' ? motos : sedans);
   for (const c of brain.cars) meshOf(c).setMatrixAt(c.slot, hidden);
+  for (let i = 0; i < brain.convoySize; i++) ribbons.setMatrixAt(i, hidden);
+  plate.matrix.copy(hidden);
   for (let i = 0; i < pool * 4; i++) lamps.setMatrixAt(i, hidden);
 
   // Camera frustum, refreshed each update from the last rendered camera.
@@ -120,11 +169,24 @@ export function createTraffic(
   const projView = new THREE.Matrix4();
   const sphere = new THREE.Sphere();
   const camPos = new THREE.Vector3();
+  const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   const view: TrafficView = {
     visible(x, y, z, r) {
       if (camPos.distanceToSquared(sphere.center.set(x, y, z)) > (VIEW_FAR + r) ** 2) return false;
       sphere.radius = r;
       return frustum.intersectsSphere(sphere);
+    },
+    // Both ends and the middle of the car, whichever way it points.
+    covered(x, y, z) {
+      return COVER_SPOTS.every(([dx, dz]) => {
+        ray.origin.x = camPos.x;
+        ray.origin.y = camPos.y;
+        ray.origin.z = camPos.z;
+        ray.dir.x = x + dx - camPos.x;
+        ray.dir.y = y + 1.4 - camPos.y;
+        ray.dir.z = z + dz - camPos.z;
+        return world.castRay(ray, 0.98, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, CAMERA_QUERY_GROUPS) !== null;
+      });
     },
   };
 
@@ -178,6 +240,26 @@ export function createTraffic(
     samples.length = n;
   }
 
+  // Ribbons go wherever the convoy's cars went this frame (hidden with them).
+  let decorated = false;
+  function decorate() {
+    const wed = brain.cars.filter((c) => c.active && c.wed >= 0);
+    if (!wed.length && !decorated) return;
+    decorated = wed.length > 0;
+    for (let i = 0; i < brain.convoySize; i++) ribbons.setMatrixAt(i, hidden);
+    plate.matrix.copy(hidden);
+    for (const c of wed) {
+      sedans.getMatrixAt(c.slot, m);
+      ribbons.setMatrixAt(c.wed, m);
+      if (c.wed === 0) plate.matrix.copy(m);
+    }
+    ribbons.instanceMatrix.needsUpdate = true;
+    const light = worldMaterial.emissiveIntensity > 0.05 ? RIBBON_NIGHT : RIBBON_DAY;
+    ribbons.material.color.setHex(RIBBON_RED).multiplyScalar(light);
+    plate.material.color.setScalar(light);
+    plate.matrixWorldNeedsUpdate = true;
+  }
+
   function sync() {
     const glow = worldMaterial.emissiveIntensity;
     const blinkOn = time % BLINK_PERIOD < BLINK_ON;
@@ -205,7 +287,7 @@ export function createTraffic(
         vec.z = c.z;
         body.setTranslation(vec, true);
         if (c.kind === 'car') {
-          mesh.setColorAt(c.slot, color.setHex(c.persona === 'female' ? FEMALE_PINK : COLORS[Math.floor(Math.random() * COLORS.length)]));
+          mesh.setColorAt(c.slot, color.setHex(c.wed === 0 ? BRIDE_WHITE : c.persona === 'female' ? FEMALE_PINK : COLORS[Math.floor(Math.random() * COLORS.length)]));
           mesh.instanceColor!.needsUpdate = true;
         }
       }
@@ -261,6 +343,7 @@ export function createTraffic(
     motos.instanceMatrix.needsUpdate = true;
     lamps.instanceMatrix.needsUpdate = true;
     lamps.instanceColor!.needsUpdate = true;
+    decorate();
     fillSamples();
   }
 
@@ -295,12 +378,12 @@ export function createTraffic(
       }
       sync();
     },
-    setDensity(mul) {
-      brain.setDensity(mul);
+    setDensity(mul, jam, convoy) {
+      brain.setDensity(mul, jam, convoy);
       sync();
     },
-    reset(x, z) {
-      brain.reset(x, z);
+    reset(x, z, heading) {
+      brain.reset(x, z, heading);
       sync();
     },
     setYields: brain.setYields,

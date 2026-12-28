@@ -11,13 +11,15 @@ import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { career, careerShifts, isFound } from '../game/progression';
+import { career, careerShifts } from '../game/progression';
 import { weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { replacedBy } from '../game/updates';
-import { synergiesWith } from '../game/synergies';
+import { cardsDue } from '../game/week';
+import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
-import { openCardGuide, tagChips, rarityLabel } from './cardGuide';
+import { openCardGuide, cardIcon } from './cardGuide';
+import { cardArt } from './cardArt';
 import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
@@ -29,42 +31,6 @@ import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { jobById } from '../game/missions/vehicleJobs';
 
 const ICON = 'ui/icons/';
-// Update cards whose art is missing get a drawn card: an icon on the accent sunburst (default: report.svg, orange).
-const UPD_FB: Partial<Record<string, { icon: string; accent: string }>> = {
-  drift_analytics: { icon: 'drift.svg', accent: 'var(--orange)' },
-  confidence: { icon: 'star.svg', accent: 'var(--gold)' },
-  crowdsourced: { icon: 'passenger.svg', accent: '#2a9d8f' },
-  premium: { icon: 'coin.svg', accent: 'var(--gold)' },
-  teyze_voice: { icon: 'passenger.svg', accent: '#e4b9a9' },
-  merge: { icon: 'multiplier.svg', accent: 'var(--orange)' },
-  speedrun: { icon: 'timer.svg', accent: 'var(--orange)' },
-  leak: { icon: 'report.svg', accent: '#3c3a38' },
-  ad: { icon: 'watch_ad.svg', accent: 'var(--gold)' },
-  traffic: { icon: 'traffic.svg', accent: 'var(--red)' },
-  mood: { icon: 'passenger.svg', accent: 'var(--red)' },
-  door: { icon: 'destination.svg', accent: '#2a9d8f' },
-  passenger_rating: { icon: 'star.svg', accent: 'var(--gold)' },
-  // Courier perks (drawn cards, green accent comes from the family)
-  p_hunter: { icon: 'report.svg', accent: 'var(--green)' },
-  p_local: { icon: 'destination.svg', accent: 'var(--green)' },
-  p_box: { icon: 'fragile.svg', accent: 'var(--green)' },
-  p_sahin: { icon: 'drift.svg', accent: 'var(--green)' },
-  p_esnaf: { icon: 'heavy.svg', accent: 'var(--green)' },
-  p_deaf: { icon: 'pause.svg', accent: 'var(--green)' },
-  p_sweet: { icon: 'passenger.svg', accent: 'var(--green)' },
-  p_kasko: { icon: 'health.svg', accent: 'var(--green)' },
-  p_exhaust: { icon: 'drift.svg', accent: 'var(--green)' },
-  p_pirate: { icon: 'uturn.svg', accent: 'var(--green)' },
-  p_buddy: { icon: 'passenger.svg', accent: 'var(--green)' },
-  p_ear: { icon: 'report.svg', accent: 'var(--green)' },
-  p_sanayi: { icon: 'mechanic.svg', accent: 'var(--green)' },
-  p_credit: { icon: 'coin.svg', accent: 'var(--green)' },
-  p_haggle: { icon: 'cash.svg', accent: 'var(--green)' },
-  p_bounty: { icon: 'star.svg', accent: 'var(--green)' },
-  p_teyze_net: { icon: 'passenger.svg', accent: 'var(--green)' },
-  p_dede: { icon: 'drift.svg', accent: 'var(--gold)' },
-  p_ezber: { icon: 'destination.svg', accent: 'var(--gold)' },
-};
 // A new screen ignores input this long, so a key mashed for the previous screen can't pick blind here.
 const INPUT_GRACE_MS = 600;
 // Garage copy (the rest of the garage's text lives in ui/garage.ts).
@@ -359,7 +325,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const only = s.offers.length === 1 && s.offers[0].mission && s.offers[0].customer;
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
     el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : tx(S.board_sub));
-    if (s.week) weekStrip(head, s.week, s.money);
+    if (s.week) weekStrip(head, s.week, s.money + s.spent);
+    if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);
     el('span', '', meta, s.clockText);
     if (!s.week) el('span', '', meta, money(s.money));
@@ -387,75 +354,111 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     }
   }
 
-  // ---------- YOLDAŞ update ----------
-  function fallbackCard(u: UpdateDef, faceDown = false): HTMLElement {
-    const fb = UPD_FB[u.id] ?? { icon: 'report.svg', accent: 'var(--orange)' };
+  // ---------- the start of a shift: YOLDAŞ's update, then the courier's cards ----------
+  function drawnCard(u: UpdateDef): HTMLElement {
     const perk = u.family === 'perk';
-    const card = el('div', `upd-img upd-fb${perk ? ' upd-perk-card' : ''}${faceDown ? ' upd-back' : ''}`);
-    if (!perk) card.style.setProperty('--acc', fb.accent);
+    const card = el('div', `upd-img upd-fb${perk ? ' upd-perk-card' : ''}`);
+    if (!perk) card.style.setProperty('--acc', cardArt(u.id).accent);
     const panel = el('div', 'upd-fb-panel', card);
-    el('div', 'upd-fb-title', panel, faceDown ? tx(S.card_unknown) : tx(u.name));
-    const art = el('div', 'upd-fb-art', panel);
-    pic(ICON + fb.icon, '📍', 'upd-fb-ico', art);
+    el('div', 'upd-fb-title', panel, tx(u.name));
+    cardIcon(u, 'upd-fb-ico', el('div', 'upd-fb-art', panel));
     el('div', 'upd-fb-brand', panel, tx(perk ? S.card_brand_perk : S.card_brand_update));
     return card;
   }
 
-  function buildUpdate(s: ShiftState) {
-    const sc = screen('scr-update');
-    const head = el('div', 'scr-head', sc);
-    pic('ui/yoldas/installing.gif', '⏳', 'head-ico head-gif', head);
-    const ht = el('div', 'head-text', head);
-    el('h2', 'scr-title', ht, tx(S.update_title));
-    el('p', 'scr-sub', ht, tx(S.update_sub));
+  function cardFace(parent: HTMLElement, u: UpdateDef) {
+    const front = el('div', 'upd-face upd-front', parent);
+    if (!u.card) {
+      front.append(drawnCard(u));
+      return;
+    }
+    const img = el('img', 'upd-img', front);
+    img.alt = tx(u.name);
+    img.src = u.card;
+    // The card art has its English title baked in: cover it with a localised label.
+    const label = getLang() !== 'en' ? el('div', 'upd-label', front, tx(u.name)) : null;
+    img.onerror = () => {
+      label?.remove();
+      img.replaceWith(drawnCard(u));
+    };
+  }
 
-    const choices = s.updateChoices.slice(0, 3);
-    const choiceKey = choices.map((u) => u.id).join(',');
+  function chips(parent: HTMLElement, label: L10n, list: UpdateDef[]) {
+    if (!list.length) return;
+    const row = el('div', 'upd-active', parent);
+    el('span', 'upd-active-label', row, `${tx(label)}:`);
+    for (const u of list) el('span', `upd-chip${u.family === 'perk' ? ' upd-chip-perk' : ''}`, row, tx(u.name));
+  }
+
+  // Her phone's notice: what she installed, what it does, what is still on it from this week, and her own word on it.
+  function buildUpdate(s: ShiftState) {
+    const u = s.activeUpdates[s.activeUpdates.length - 1];
+    const sc = screen('scr-update');
+    const news = el('div', 'news', sc);
+    const flip = el('div', 'upd-flip news-card', news);
+    flip.style.setProperty('--i', '0');
+    cardFace(flip, u);
+    const body = el('div', 'news-body', news);
+    const kick = el('div', 'news-kick', body);
+    pic('ui/yoldas/installing.gif', '⏳', 'news-gif', kick);
+    const kt = el('div', '', kick);
+    el('div', 'news-title', kt, tx(S.update_title));
+    el('div', 'news-sub', kt, tx(S.update_sub));
+    el('h2', 'news-name', body, tx(u.name));
+    el('p', 'news-desc', body, tx(u.desc));
+    const line = LINES[u.line];
+    el('p', 'news-line', body, s.mods.silent ? line.emoji : `“${tx(line.text)}”`);
+    chips(body, S.update_installed, s.activeUpdates.slice(0, -1));
+    button(body, S.update_ok, 'Enter', actions.closeUpdate, 'btn-primary news-ok');
+  }
+
+  function buildCards(s: ShiftState) {
+    const sc = screen(`scr-cards${s.carrying ? ' scr-carry' : ''}`);
+    const head = el('div', 'scr-head', sc);
+    const ht = el('div', 'head-text', head);
+    el('h2', 'scr-title', ht, tx(s.carrying ? S.carry_title : S.cards_title));
+    const sub = el('p', 'scr-sub', ht, tx(s.carrying ? S.carry_sub : s.daily === null ? S.cards_sub_week : S.cards_sub_day));
+    if (!s.carrying && s.daily === null && cardsDue() > 1) sub.append(` ${tx(S.cards_left, { n: cardsDue() })}`);
+
+    if (s.carrying) {
+      const grid = el('div', 'carry-grid', sc);
+      s.cardChoices.forEach((u, i) => {
+        const c = el('button', 'carry', grid);
+        c.type = 'button';
+        c.onclick = () => act(() => actions.pickCard(i));
+        cardIcon(u, 'carry-ico', c);
+        const text = el('div', 'carry-text', c);
+        el('div', 'carry-name', text, tx(u.name));
+        el('div', 'carry-desc', text, tx(u.desc));
+        el('kbd', 'kbd', c, String(i + 1));
+      });
+      return;
+    }
+
+    const choiceKey = s.cardChoices.map((u) => u.id).join(',');
     if (choiceKey !== newKey) { // a language switch rebuilds this screen: keep the badges from the first build
       newKey = choiceKey;
-      newIds = new Set(choices.filter((u) => !isSeen(u.id)).map((u) => u.id));
-      markSeen(choices.map((u) => u.id));
+      newIds = new Set(s.cardChoices.filter((u) => !isSeen(u.id)).map((u) => u.id));
+      markSeen(s.cardChoices.map((u) => u.id));
     }
-    const held = s.activeUpdates.map((u) => u.id);
     const row = el('div', 'upd-cards', sc);
-    choices.forEach((u: UpdateDef, i) => {
-      const c = el('button', `upd upd-${u.family} upd-${u.rarity}`, row);
+    s.cardChoices.forEach((u, i) => {
+      const c = el('button', 'upd upd-perk', row);
       c.type = 'button';
       c.style.setProperty('--i', String(i));
-      c.onclick = () => act(() => actions.pickUpdate(i));
+      c.onclick = () => act(() => actions.pickCard(i));
       const flip = el('div', 'upd-flip', c);
-      const front = el('div', 'upd-face upd-front', flip);
-      if (u.leak || u.family === 'perk' || !u.card) front.append(fallbackCard(u, !!u.leak));
-      else {
-        const img = el('img', 'upd-img', front);
-        img.alt = tx(u.name);
-        img.src = u.card;
-        // The card art has its English title baked in: cover it with a localised label.
-        const label = getLang() !== 'en' ? el('div', 'upd-label', front, tx(u.name)) : null;
-        img.onerror = () => {
-          label?.remove();
-          img.replaceWith(fallbackCard(u));
-        };
-      }
-      if (newIds.has(u.id)) el('span', 'upd-mark upd-new', flip, tx(S.card_new));
+      cardFace(flip, u);
       if (u.upgradeOf) el('span', 'upd-mark upd-up', flip, tx(S.card_upgrade));
+      else if (newIds.has(u.id)) el('span', 'upd-mark upd-new', flip, tx(S.card_new));
       const info = el('div', 'upd-info', c);
       el('kbd', 'kbd', info, String(i + 1));
-      el('div', 'upd-fam', info, tx(u.family === 'perk' ? S.card_fam_perk : S.card_fam_update));
-      el('div', 'upd-name', info, u.leak ? tx(S.card_unknown) : tx(u.name));
-      if (u.rarity !== 'common') el('span', `rar-chip rar-${u.rarity}`, info, rarityLabel(u.rarity));
+      el('div', 'upd-name', info, tx(u.name));
       el('div', 'upd-desc', info, tx(u.desc));
-      tagChips(info, u.tags);
-      const syn = synergiesWith(held, u.id)[0];
-      if (syn) el('div', 'upd-syn', info, tx(S.card_synergy, { name: syn.hidden && !isFound('synergy', syn.id) ? '???' : tx(syn.name) }));
-      const repl = replacedBy(s.activeUpdates, u);
+      const repl = replacedBy(s.cards, u);
       if (repl) el('div', 'upd-repl', info, tx(S.card_replaces, { name: tx(repl.name) }));
     });
-
-    const act2 = el('div', 'upd-active', sc);
-    el('span', 'upd-active-label', act2, `${tx(S.update_installed)}:`);
-    if (s.activeUpdates.length === 0) el('span', 'upd-chip upd-chip-none', act2, tx(S.update_none));
-    for (const u of s.activeUpdates) el('span', `upd-chip${u.family === 'perk' ? ' upd-chip-perk' : ''}`, act2, tx(u.name));
+    chips(sc, S.cards_held, s.cards);
   }
 
   // ---------- pause ----------
@@ -548,7 +551,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const parts: (string | number)[] = [s.phase, getLang()];
     if (s.phase === 'title') parts.push(hired ? 'hired' : '', Math.round(walletBalance()));
     if (s.phase === 'board') parts.push(s.offers.map((o) => o.id).join(','));
-    if (s.phase === 'update') parts.push(s.updateChoices.map((u) => u.id).join(','), s.activeUpdates.length);
+    if (s.phase === 'update') parts.push(s.activeUpdates.map((u) => u.id).join(','));
+    if (s.phase === 'cards') parts.push(s.cardChoices.map((u) => u.id).join(','), s.cards.length);
     if (s.phase === 'continue') parts.push(s.pendingEnd ?? '-');
     if (s.phase === 'finale') parts.push(s.cutscene ? 'scene' : 'card');
     if (s.phase === 'shiftEnd' || s.phase === 'week') parts.push(Math.round(walletBalance())); // the garage opens over both
@@ -577,6 +581,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         break;
       case 'update':
         buildUpdate(s);
+        break;
+      case 'cards':
+        buildCards(s);
         break;
       case 'paused':
         buildPause(s);
@@ -613,7 +620,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     // Keep whatever is on screen until then rather than flashing an empty board.
     if (s.phase === 'board' && s.offers.length === 0) return;
     // A menu coming up right after a delivery waits until the receipt has played out (or was tapped away).
-    const afterDelivery = s.phase === 'update' || s.phase === 'board' || s.phase === 'shiftEnd' || s.phase === 'title';
+    const afterDelivery = s.phase === 'board' || s.phase === 'shiftEnd' || s.phase === 'title';
     if (afterDelivery && s.phase !== layer.dataset.phase && performance.now() < extras.receiptUntil()) return;
     const key = keyOf(s);
     if (key !== builtKey) {
@@ -631,7 +638,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (state.phase !== layer.dataset.phase && state.phase !== 'ftue' && state.phase !== 'driving' && state.phase !== 'free') return;
     const s = state;
     const k = e.key;
-    const n = k === '1' || k === '2' || k === '3' ? Number(k) - 1 : -1;
+    const n = k >= '1' && k <= '9' ? Number(k) - 1 : -1;
     const lower = k.toLowerCase();
     let handled = true;
     switch (s.phase) {
@@ -652,7 +659,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         else handled = false;
         break;
       case 'update':
-        if (n >= 0 && n < s.updateChoices.length) act(() => actions.pickUpdate(n));
+        if (k === 'Enter') act(actions.closeUpdate);
+        else handled = false;
+        break;
+      case 'cards':
+        if (n >= 0 && n < s.cardChoices.length) act(() => actions.pickCard(n));
         else handled = false;
         break;
       case 'paused':

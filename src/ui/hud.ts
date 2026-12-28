@@ -9,6 +9,8 @@ import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
 import { SS } from './settingsPanel';
 import { createDestPointer } from './destPointer';
 import { createLoadArt } from './loadArt';
+import { createUpdateFx } from './updateFx';
+import { cardArt } from './cardArt';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
@@ -58,6 +60,7 @@ const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(Math.round(n))}`
 const ICON = 'ui/icons/';
 const FACE = 'ui/yoldas/';
 const TOAST_MS = 1600;
+const CARD_TOAST_MS = 2000;
 const HINT_MS = 10000;
 const HINT_HIDE_KMH = 8;
 const RESULT_MS = 4000; // at most: the shift's hold ends it earlier (dockResult), and the next menu (screens.ts) waits for it
@@ -93,6 +96,7 @@ const VISIBLE: Record<GamePhase, Part[]> = {
   city: [],
   board: [],
   update: [],
+  cards: [],
   shiftEnd: [],
   week: [],
   finale: [],
@@ -159,6 +163,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // Order strip (top-centre): item, package state, and the crow-flies pointer to the current target.
   const order = el('div', 'hud-part hud-order', hud);
   const orderItem = el('div', 'order-item', order);
+  const orderLast = el('span', 'order-last', order); // Last Order card: this delivery pays double
   const orderRoute = el('div', 'order-route', order);
   const legPick = el('span', 'leg leg-pick', orderRoute);
   el('span', 'leg-arrow', orderRoute, '→');
@@ -206,6 +211,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const orderSecond = el('div', 'order-second', order); // two orders at once: the one that is not next
   const destPointer = createDestPointer(order);
   const minimap = createMinimap(hud);
+  const updateFx = createUpdateFx(hud, phone, screen);
 
   // Subtitles, speed, hint, toasts
   const sub = el('div', 'hud-sub', hud);
@@ -271,6 +277,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     pkgBox.title = tx(pkgLabel);
     lock.textContent = `🔒 ${tx(S.premium_locked)}`;
     deadText.textContent = tx(S.phone_dead);
+    orderLast.textContent = tx(S.last_order);
     radio.title = `${tx(SS.radio)} (B / N)`;
     radio.setAttribute('aria-label', tx(SS.radio));
   }
@@ -352,7 +359,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function updateStatus(s: ShiftState) {
     setText(clockText, s.clockText);
     setNum(moneyText, Math.round(s.money), money);
-    if (s.week) setFrac(moneyChip, (s.week.earned + s.money) / s.week.target); // a thin line under the cash: the week so far
+    if (s.week) setFrac(moneyChip, (s.week.earned + s.money + s.spent) / s.week.target); // a thin line under the cash: the week so far
     setClass(moneyChip, 'wk-on', s.week !== null);
     if (s.order) {
       setNum(tipText, s.order.tip, money);
@@ -373,6 +380,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setClass(order, 'has-order', o !== null);
     if (!o) return;
     const offer = o.offer;
+    setClass(orderLast, 'show', s.lastOrder && !s.second);
     if (last.get(orderItem) !== offer.id) {
       last.set(orderItem, offer.id);
       orderItem.textContent = '';
@@ -506,11 +514,12 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     }
 
     setNum(speedVal, Math.round(v.speedKmh), String);
-    destPointer.update(v.nav, (ph === 'driving' || ph === 'ftue') && !s.mods.hidePointer);
-    minimap.update(v.nav, ph === 'driving' && s.mods.minimap, s.mods.minimapFakes);
+    destPointer.update(v.nav, ph === 'driving' || ph === 'ftue');
+    minimap.update(v.nav, ph === 'driving' && s.mods.minimap);
+    updateFx(v);
 
     if (ph === 'ftue') {
-      setClass(order, 'has-order', v.nav.dest !== null && !s.mods.hidePointer);
+      setClass(order, 'has-order', v.nav.dest !== null);
       if (!hintDone && (v.speedKmh > HINT_HIDE_KMH || performance.now() - ftueStart > HINT_MS)) hintDone = true;
       setClass(hint, 'show', !hintDone);
     }
@@ -935,9 +944,13 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'money':
         if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });
-        else if (e.reason === 'ad') toast(tx(S.toast_ad, { n: Math.round(e.amount) }), { kind: 'info', priority: 0 });
         else if (e.reason === 'drift' && e.amount >= 1) toast(tx(S.toast_drift_cash, { n: Math.round(e.amount) }), { icon: 'drift.svg', kind: 'good', priority: 0 });
         break; // 'repair': the mechanic prompt shows the spending
+      case 'cardFelt': {
+        const { icon } = cardArt(e.card.id);
+        toast(tx(e.card.name), { sub: e.amount ? `+${money(e.amount)}` : tx(e.card.felt!), icon, kind: 'good', ms: CARD_TOAST_MS });
+        break;
+      }
       case 'fakeRoadHit':
         flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
         slam(tx(S.stamp_not_road), 'bad', { cause: cur?.order ? 'order' : null });
@@ -949,7 +962,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
           clearTipNote();
           hideResult();
         } else if (result.classList.contains('docked')) hideResult();
-        else if ((e.phase === 'update' || e.phase === 'board') && result.classList.contains('show')) dockResult();
+        else if (e.phase === 'board' && result.classList.contains('show')) dockResult();
         break;
       default:
         break;

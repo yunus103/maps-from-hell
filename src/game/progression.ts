@@ -4,7 +4,6 @@ import type { L10n, UpdateId } from './types';
 import { CITIES, type CityId } from './cities';
 import { grantCosmetic, ownsCosmetic } from './economy';
 import { UPDATES } from './updates';
-import { SYNERGIES } from './synergies';
 import { weekRank } from './week';
 
 const KEY = 'mfh.career.v1';
@@ -17,7 +16,7 @@ export type Unlock =
   | { kind: 'placeholder'; note: string }; // wave-2 content slot, not shown to players
 export interface CareerView { rank: RankDef; next: RankDef | null; shifts: number }
 export interface ShiftProgress { rank: RankDef; promoted: boolean; unlocked: Unlock[] } // unlocked: by this shift's promotion
-export type CollectionId = 'malfunction' | 'story' | 'synergy';
+export type CollectionId = 'malfunction' | 'story';
 
 const t = (tr: string, en: string): L10n => ({ tr, en });
 const r = (index: number, name: L10n, power: RankDef['power']): RankDef => ({ index, name, power });
@@ -52,21 +51,21 @@ export const rankPowers = (rank: number): RankPowers => ({ minimap: rank >= 1, c
 const card = (id: UpdateId): Unlock => ({ kind: 'card', id });
 const cosmetic = (id: string, gift: boolean): Unlock => ({ kind: 'cosmetic', id, gift });
 const BASE_UNLOCKS: Unlock[][] = [
-  (['reverse_lr', 'sponsored', 'silent', 'honesty', 'rhyme', 'confidence', 'drift_analytics', 'premium'] as UpdateId[]).map(card),
-  [card('beta_voice'), card('teyze_voice'), cosmetic('sticker_app', true)],
-  [card('ai'), card('offline'), cosmetic('roof_carpet', false)],
-  [card('crowdsourced'), card('merge'), cosmetic('horn_mehter', false)],
+  [],
+  [cosmetic('sticker_app', true)],
+  [cosmetic('roof_carpet', false)],
+  [cosmetic('horn_mehter', false)],
   [cosmetic('paint_night', true)],
   [cosmetic('roof_armchair', true)],
 ];
-// Wave-2 cards (S5), appended per rank to the rows above.
+// The courier's cards by rank. YOLDAŞ's updates have no rank: they come in their own order (updates.ts nextUpdate).
 const CARD_UNLOCKS: UpdateId[][] = [
-  ['p_hunter', 'p_local', 'p_box', 'p_sahin', 'p_esnaf'],
-  ['speedrun', 'leak', 'p_deaf', 'p_sweet', 'p_kasko', 'p_exhaust'],
-  ['ad', 'traffic', 'p_pirate', 'p_buddy', 'p_ear'],
-  ['mood', 'door', 'p_sanayi', 'p_credit', 'p_haggle', 'p_bounty'],
-  ['passenger_rating', 'p_teyze_net', 'p_dede'],
-  ['p_ezber'],
+  ['p_local', 'p_hunter', 'p_box', 'p_kasko', 'p_sahin', 'p_sweet', 'p_haggle'],
+  ['p_credit', 'p_walls', 'p_sanayi'],
+  ['p_fool', 'p_weaver', 'p_buddy'],
+  ['p_greedy', 'p_dede'],
+  ['p_last', 'p_ezber'],
+  [],
 ];
 export const UNLOCKS: Unlock[][] = BASE_UNLOCKS.map((row, i) => [...row, ...CARD_UNLOCKS[i].map(card)]);
 
@@ -76,14 +75,9 @@ const LIES: { id: string; name: L10n }[] = [
   { id: 'lie_spite', name: { tr: 'İnadına yalan', en: 'Spite lie' } },
   { id: 'lie_wrong_door', name: { tr: 'Yanlış kapı', en: 'Wrong door' } },
 ];
-// Only cursed YOLDAŞ updates are malfunctions; courier perks and the leak card are not.
-const CARD_IDS: UpdateId[] = [
-  ...BASE_UNLOCKS.flat().flatMap((u) => (u.kind === 'card' ? [u.id] : [])),
-  ...(['speedrun', 'ad', 'traffic', 'mood', 'door', 'passenger_rating'] as UpdateId[]),
-];
-// Names are read lazily: updates.ts imports this module, so UPDATES may not exist yet at load time.
+// YOLDAŞ's updates seen so far, and the kinds of lies.
 export const MALFUNCTIONS: { id: string; name: L10n }[] = [
-  ...CARD_IDS.map((id) => ({ id: `card_${id}`, get name() { return UPDATES.find((u) => u.id === id)!.name; } })),
+  ...UPDATES.filter((u) => u.family === 'update').map((u) => ({ id: `card_${u.id}`, name: u.name })),
   ...LIES,
 ];
 // Ids match missions/stories.ts: `<regular>_<visit 1..3>` and the special ids.
@@ -119,7 +113,7 @@ export const STORIES: { id: string; name: L10n }[] = [
 ];
 
 interface Save { shifts: number; found: Record<CollectionId, string[]>; city: CityId }
-const fresh = (): Save => ({ shifts: 0, found: { malfunction: [], story: [], synergy: [] }, city: 'istanbul' });
+const fresh = (): Save => ({ shifts: 0, found: { malfunction: [], story: [] }, city: 'istanbul' });
 
 const ids = (v: unknown, known: { id: string }[]): string[] =>
   (Array.isArray(v) ? v.filter((x): x is string => known.some((k) => k.id === x)) : []);
@@ -129,7 +123,7 @@ function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (!v || typeof v !== 'object') return fresh();
   const city = CITIES.find((c) => c.id === v.city && c.open)?.id ?? 'istanbul';
-  return { shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES), synergy: ids(v.found?.synergy, SYNERGIES) }, city };
+  return { shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES) }, city };
 }
 
 const save = read();
@@ -173,7 +167,7 @@ export function recordShift(rankBefore: number): ShiftProgress {
   return { rank, promoted, unlocked };
 }
 
-const list = (c: CollectionId): { id: string }[] => (c === 'malfunction' ? MALFUNCTIONS : c === 'story' ? STORIES : SYNERGIES);
+const list = (c: CollectionId): { id: string }[] => (c === 'malfunction' ? MALFUNCTIONS : STORIES);
 export function discover(c: CollectionId, id: string): boolean { // true when new
   if (!list(c).some((e) => e.id === id) || save.found[c].includes(id)) return false;
   save.found[c].push(id);
