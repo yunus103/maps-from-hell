@@ -4,7 +4,7 @@ import type { DriveInput } from '../../input';
 import { ITEMS } from '../orders';
 import { PASSENGERS } from '../passengers';
 import { BASE_MODIFIERS, type ActiveOrder, type NavView, type NodeId, type OrderOffer, type RoadGraph, type ShiftState, type ShiftSummary } from '../types';
-import { RANKS, UNLOCKS, type ShiftProgress } from '../progression';
+import { RANKS, type ShiftProgress } from '../progression';
 import { clockText } from '../shift';
 import type { IntroBeatId } from './script';
 
@@ -217,5 +217,5 @@ export function introSummary(reason: 'time' | 'towed'): ShiftSummary {
 // A first shift that earns the first promotion.
 export function introProgress(): ShiftProgress {
   const view = (rank: number, points: number) => ({ rank: RANKS[rank], points, next: RANKS[rank + 1], shifts: 1 });
-  return { pointsGained: 36, before: view(0, 0), after: view(1, 36), rankUps: [RANKS[1]], unlocked: UNLOCKS[1].filter((u) => u.kind === 'vehicle') };
+  return { pointsGained: 36, before: view(0, 0), after: view(1, 36), rankUps: [RANKS[1]], unlocked: [] };
 }

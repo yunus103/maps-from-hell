@@ -1,5 +1,6 @@
 // Garaj: a live 3D garage. The vehicle stands on a full-screen stage (garageStage.ts) and the UI frames it: category
-// rail, item strip, detail panel. Selecting anything tries it on the car at once; only buying or equipping keeps it,
+// rail, item strip, detail panel. The dealer sells vehicles, the rest is for the one in use: its parts (engine, tyres,
+// body) and the cosmetics. Selecting anything tries it on the car at once; only buying or equipping keeps it,
 // and leaving the category, switching vehicles or closing goes back to the equipped loadout. An overlay above the
 // screens layer, opened from the title and shift-end screens, or by stopping at a garage/dealer place mid-shift
 // (main pauses the shift).
@@ -8,17 +9,22 @@ import type { ItemDef, L10n } from '../game/types';
 import type { GarageTab } from '../game/garageStop';
 import { onLangChange, tx } from '../game/lang';
 import {
-  activeVehicleId, buyCosmetic, buyVehicle, equip, equipped, onEconomyChange, ownsCosmetic, ownsVehicle, selectVehicle,
-  walletBalance, type Slot,
+  PARTS, PART_MAX, activeVehicleId, buyCosmetic, buyPart, buyVehicle, equip, equipped, onEconomyChange, ownsCosmetic, ownsVehicle,
+  partLevels, selectVehicle, walletBalance, type PartId, type PartLevels, type Slot,
 } from '../game/economy';
-import { VEHICLES, VEHICLE_ORDER, activeVehicle, carries, type VehicleDef, type VehicleId } from '../game/vehicles';
-import { cosmeticRank, isCosmeticUnlocked, isGiftCosmetic, isVehicleUnlocked, onProgressChange, vehicleRank } from '../game/progression';
+import {
+  VEHICLES, VEHICLE_ORDER, activeVehicle, barOf, carries, partPrice, payOf, withParts, type VehicleDef, type VehicleId,
+} from '../game/vehicles';
+import { jobsOpenedBy } from '../game/missions/vehicleJobs';
+import { cosmeticRank, isCosmeticUnlocked, isGiftCosmetic, onProgressChange } from '../game/progression';
 import { COSMETICS, SLOTS, SLOT_NAMES, type CosmeticDef } from '../game/cosmetics';
 import type { Look } from '../game/garageLook';
-import { hornDown, hornUp, playSfx } from '../sfx';
+import { revEngine, setGarageAudio } from '../audio';
+import { hornDown, hornUp, playSfx, type SfxId } from '../sfx';
 import { later, pause } from '../world/tiles/pause';
 import { el, money, pic } from './hud';
-import { dressStage, focusStage, mountStage, stageReady, unmountStage } from './garageStage';
+import { dressStage, focusStage, mountStage, spitFlames, stageReady, unmountStage } from './garageStage';
+import { decimal } from './format';
 
 const t = (en: string, tr: string): L10n => ({ en, tr });
 const G = {
@@ -28,7 +34,7 @@ const G = {
   wallet: t('Wallet', 'Cüzdan'),
   tab_vehicles: t('Dealer', 'Galeri'),
   speed: t('Speed', 'Hız'),
-  handling: t('Handling', 'Çeviklik'),
+  grip: t('Grip', 'Yol tutuş'),
   toughness: t('Toughness', 'Dayanıklılık'),
   cargo: t('Cargo', 'Yük'),
   in_use: t('In use', 'Kullanımda'),
@@ -37,6 +43,15 @@ const G = {
   short: t('{p} short', '{p} eksik'),
   locked_at: t('Unlocks at {rank}', '{rank} rütbesinde açılır'),
   gift_at: t('Gift at {rank}', '{rank} rütbesinde hediye'),
+  tab_parts: t('Upgrades', 'Modifiye'),
+  upgrade: t('Upgrade it', 'Modifiye et'),
+  level: t('Level {n}/{max}', 'Seviye {n}/{max}'),
+  part_full: t('Maxed out', 'Son seviye'),
+  pay_level: t('Every order pays 2% more', 'Her sipariş %2 fazla öder'),
+  pay_total: t('Every order pays {n}% more with this car', 'Bu araçla her sipariş %{n} fazla öder'),
+  jobs: t('Jobs it opens', 'Açtığı işler'),
+  jobs_own: t('Its jobs', 'İşleri'),
+  job_pay: t('×{n} pay', '×{n} ücret'),
   finish_order: t('Deliver the current order first', 'Önce eldeki siparişi teslim et'),
   none: t('None', 'Yok'),
   on: t('On', 'Takılı'),
@@ -55,11 +70,57 @@ const G = {
   no_stage: t('The 3D view didn’t open. The rest works.', '3D görünüm açılmadı. Gerisi çalışıyor.'),
 } satisfies Record<string, L10n>;
 
-type Cat = 'dealer' | Slot;
-const CATS: Cat[] = ['dealer', ...SLOTS];
-const CAT_ICON: Record<Cat, string> = { dealer: '🚗', paint: '🎨', mirror: '🧿', sticker: '🏷️', roof: '🛋️', horn: '📯' };
-const catName = (c: Cat) => tx(c === 'dealer' ? G.tab_vehicles : SLOT_NAMES[c]);
-const BAR_KEYS = ['speed', 'handling', 'toughness', 'cargo'] as const;
+// What each level is called, per part. The electric SUV has no exhaust and the moto its own guards.
+type PartText = { name: L10n; icon: string; levels: { name: L10n; blurb: L10n }[] };
+const lv = (en: string, tr: string, enBlurb: string, trBlurb: string) => ({ name: t(en, tr), blurb: t(enBlurb, trBlurb) });
+const PART_TEXT: Record<PartId, PartText> = {
+  engine: {
+    name: t('Engine', 'Motor'), icon: '🔥',
+    levels: [
+      lv('Drilled exhaust', 'Delik egzoz', 'The whole street knows you are here. So does the police.', 'Geldiğini bütün mahalle duyar. Zabıta da.'),
+      lv('Chip and twin pipes', 'Çip ve çift egzoz', 'Chipped by a friend in the industrial estate. No receipt.', 'Sanayide tanıdığa çip attırdık. Fiş yok.'),
+      lv('Turbo', 'Turbo', 'Spits fire on every gear change. The insurer was not told.', 'Vites attıkça alev atar. Sigortaya söylemedik.'),
+    ],
+  },
+  tyres: {
+    name: t('Tyres', 'Lastik'), icon: '🛞',
+    levels: [
+      lv('Alloy rims', 'Çelik jant', 'Turns where you point it. New feeling.', 'Direksiyonu kırınca dönüyor. Değişik bir his.'),
+      lv('Rally tyres', 'Ralli lastiği', 'White rims, red brakes. Washing them is on you.', 'Beyaz jant, kırmızı fren. Yıkaması sana ait.'),
+      lv('Semi-slicks, gold rims', 'Yarış lastiği, altın jant', 'Glued to the road. Do not leave it parked in the street.', 'Yola yapışır. Geceleri sokakta bırakma.'),
+    ],
+  },
+  body: {
+    name: t('Body', 'Kasa'), icon: '🛡️',
+    levels: [
+      lv('Skid plate', 'Karter koruma', 'Speed bumps lose their say.', 'Kasisler artık düşünsün.'),
+      lv('Push bar', 'Ön koruma demiri', 'YOLDAŞ says there is a road there? Now there is.', "YOLDAŞ orada yol var mı dedi? Artık var."),
+      lv('Full armour', 'Tam koruma', 'The walls are now afraid of you.', 'Duvarlar senden korksun.'),
+    ],
+  },
+};
+const EV_ENGINE = [
+  lv('Software unlock', 'Yazılım kilidi', 'The power was always in there. You paid to switch it on.', 'Güç zaten içindeydi. Açılsın diye para verdin.'),
+  lv('Big battery', 'Büyük batarya', 'Pulls hard, charges for ages.', 'Fena çeker, şarjı akşamı bulur.'),
+  lv('Second motor', 'Çift motor', 'Launches before you say go.', 'Sen bas demeden kalkar.'),
+];
+const MOTO_BODY = [
+  lv('Crash bars', 'Koruma demiri', 'It falls, you get up.', 'Motor yatar, sana bir şey olmaz.'),
+  lv('Hand guards', 'Elcik koruma', 'Mirrors of parked cars, beware.', 'Dolmuş aynaları kendine dikkat etsin.'),
+  lv('Touring kit', 'Tur seti', 'Dressed for the Alps, delivering lahmacun.', 'Alplere gidecek gibi, lahmacun taşıyor.'),
+];
+const partText = (v: VehicleDef, p: PartId, level: number) =>
+  (p === 'engine' && v.sound.electric ? EV_ENGINE : p === 'body' && v.id === 'moto' ? MOTO_BODY : PART_TEXT[p].levels)[level - 1];
+const PART_SFX: Partial<Record<PartId, SfxId>> = { tyres: 'wrench', body: 'thud_box' };
+const FITTED_MS = 2600; // a part just bought is shown on its own this long, then the next level is tried on
+
+type Cat = 'dealer' | 'parts' | Slot;
+const CATS: Cat[] = ['dealer', 'parts', ...SLOTS];
+const isSlot = (c: Cat): c is Slot => c !== 'dealer' && c !== 'parts';
+const CAT_ICON: Record<Cat, string> = { dealer: '🚗', parts: '🔧', paint: '🎨', mirror: '🧿', sticker: '🏷️', roof: '🛋️', horn: '📯' };
+const catName = (c: Cat) => tx(c === 'dealer' ? G.tab_vehicles : c === 'parts' ? G.tab_parts : SLOT_NAMES[c]);
+const PART_BARS = ['speed', 'grip', 'toughness'] as const;
+const JOBS_SHOWN = 3;
 // Slots that can be left empty get a "none" option first; the others start with their stock item.
 const OPTIONAL: Slot[] = ['mirror', 'sticker', 'roof'];
 const OPTIONS = {} as Record<Slot, (CosmeticDef | null)[]>;
@@ -81,7 +142,7 @@ async function warmSymbols(root: HTMLElement) {
     await pause();
   };
   for (const s of Object.values(CAT_ICON)) await lay('gar-cat', 'gar-cat-ico', s);
-  for (const s of [...VEHICLE_ORDER.map((id) => VEHICLES[id].emoji), '∅']) await lay('gar-card', 'gar-card-art', s);
+  for (const s of [...VEHICLE_ORDER.map((id) => VEHICLES[id].emoji), ...PARTS.map((p) => PART_TEXT[p].icon), '∅']) await lay('gar-card', 'gar-card-art', s);
   await lay('gar-card', 'gar-card-state num', '🔒₺');
   box.remove();
 }
@@ -102,6 +163,8 @@ export function createGarage(root: HTMLElement) {
   let opts: GarageOpts = {};
   let cat: Cat = 'dealer';
   let veh: VehicleId = 'sedan'; // shown in the dealer
+  let part: PartId = 'engine'; // selected in the parts category: its next level is tried on
+  let fitted = 0; // timer: a part was just bought and stands on the car as it is
   let sel: string | null = null; // selected option in a cosmetic category (tried on unless equipped)
   let cta: Cta | null = null;
   let scrollToSel = false;
@@ -114,9 +177,14 @@ export function createGarage(root: HTMLElement) {
   } | null = null;
 
   const shownVehicle = (): VehicleDef => (cat === 'dealer' ? VEHICLES[veh] : activeVehicle());
-  const look = (): Look => (cat !== 'dealer' && sel !== equippedId(cat) ? { [cat]: sel } : {});
-  const count = () => (cat === 'dealer' ? VEHICLE_ORDER.length : OPTIONS[cat].length);
-  const index = () => (cat === 'dealer' ? VEHICLE_ORDER.indexOf(veh) : OPTIONS[cat].findIndex((o) => (o?.id ?? null) === sel));
+  const owned = (): PartLevels => partLevels(activeVehicleId());
+  const nextLevel = () => Math.min(PART_MAX, owned()[part] + 1);
+  const trying = () => cat === 'parts' && !fitted && owned()[part] < PART_MAX;
+  const look = (): Look =>
+    trying() ? { parts: { [part]: nextLevel() } } : isSlot(cat) && sel !== equippedId(cat) ? { [cat]: sel } : {};
+  const count = () => (cat === 'dealer' ? VEHICLE_ORDER.length : cat === 'parts' ? PARTS.length : OPTIONS[cat].length);
+  const index = () =>
+    cat === 'dealer' ? VEHICLE_ORDER.indexOf(veh) : cat === 'parts' ? PARTS.indexOf(part) : OPTIONS[cat].findIndex((o) => (o?.id ?? null) === sel);
 
   function button(parent: HTMLElement, cls: string, onClick: () => void, text?: string) {
     const b = el('button', cls, parent, text);
@@ -128,7 +196,11 @@ export function createGarage(root: HTMLElement) {
   function close() {
     if (!open) return;
     open = false;
-    if (!opts.views) unmountStage();
+    unfit();
+    if (!opts.views) {
+      unmountStage();
+      setGarageAudio(false);
+    }
     wrap.classList.remove('show');
     wrap.textContent = '';
     dom = null;
@@ -141,8 +213,10 @@ export function createGarage(root: HTMLElement) {
   function setCat(next: Cat) {
     if (cat === next) return;
     cat = next;
+    unfit();
     veh = activeVehicle().id; // back to the equipped loadout
-    sel = cat === 'dealer' ? null : equippedId(cat);
+    sel = isSlot(cat) ? equippedId(cat) : null;
+    if (cat === 'parts') part = PARTS.find((p) => owned()[p] < PART_MAX) ?? 'engine';
     scrollToSel = true;
     toStart = true;
     update();
@@ -150,7 +224,11 @@ export function createGarage(root: HTMLElement) {
 
   function pick(i: number, sound = true) {
     if (cat === 'dealer') veh = VEHICLE_ORDER[i];
-    else {
+    else if (cat === 'parts') {
+      part = PARTS[i];
+      unfit();
+      if (sound) partSound(nextLevel());
+    } else {
       const o = OPTIONS[cat][i];
       sel = o?.id ?? null;
       if (sound && o?.sfx) {
@@ -162,18 +240,51 @@ export function createGarage(root: HTMLElement) {
     update();
   }
 
+  function unfit() {
+    clearTimeout(fitted);
+    fitted = 0;
+  }
+
+  // What a part does, heard (and for the engine seen) on the car.
+  function partSound(level: number) {
+    if (part !== 'engine') return playSfx(PART_SFX[part]!, 0.8);
+    const v = activeVehicle();
+    revEngine(withParts(v, { ...owned(), engine: level }).sound);
+    if (!noStage) spitFlames(v, level);
+  }
+
+  function fitPart(price: number) {
+    unfit();
+    // Before the purchase redraws the page: the bought level stands alone for a moment.
+    fitted = window.setTimeout(() => {
+      fitted = 0;
+      update();
+    }, FITTED_MS);
+    if (!buyPart(activeVehicleId(), part, price)) return unfit();
+    playSfx('cash');
+    partSound(owned()[part]);
+  }
+
   const step = (d: number, sound = true) => pick((index() + d + count()) % count(), sound);
 
   // ---------- rules ----------
   function vehicleCta(v: VehicleDef): Cta {
-    if (activeVehicleId() === v.id) return { label: tx(G.in_use) };
+    if (activeVehicleId() === v.id) return { label: tx(G.upgrade), act: () => setCat('parts') };
     if (opts.order && !carries(v, opts.order)) return { label: tx(G.finish_order) };
     if (ownsVehicle(v.id)) return { label: tx(G.select), act: () => selectVehicle(v.id) };
-    if (!isVehicleUnlocked(v.id)) return { label: tx(G.locked_at, { rank: tx(vehicleRank(v.id)!.name) }) };
     const short = v.price - walletBalance();
     if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };
     return { label: tx(G.buy, { p: money(v.price) }), act: () => buyVehicle(v.id, v.price) && playSfx('cash') };
   }
+
+  function partCta(): Cta {
+    if (owned()[part] === PART_MAX) return { label: tx(G.part_full) };
+    const price = partPrice(activeVehicle(), nextLevel());
+    const short = price - walletBalance();
+    if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };
+    return { label: tx(G.buy, { p: money(price) }), act: () => fitPart(price) };
+  }
+  const canUpgrade = () => PARTS.some((p) => owned()[p] < PART_MAX && partPrice(activeVehicle(), owned()[p] + 1) <= walletBalance());
 
   const cosmeticOwned = (c: CosmeticDef | null) => !c || ownsCosmetic(c.id, c.price);
   const cosmeticLocked = (c: CosmeticDef | null) => !!c && !cosmeticOwned(c) && !isCosmeticUnlocked(c.id);
@@ -192,8 +303,14 @@ export function createGarage(root: HTMLElement) {
   function vehicleState(v: VehicleDef): [string, string] {
     if (activeVehicleId() === v.id) return [tx(G.in_use), 'is-on'];
     if (ownsVehicle(v.id)) return [tx(G.owned), ''];
-    if (!isVehicleUnlocked(v.id)) return [`🔒 ${tx(vehicleRank(v.id)!.name)}`, 'is-locked'];
     return [money(v.price), v.price > walletBalance() ? 'is-short' : 'is-price'];
+  }
+
+  function partState(p: PartId): [string, string] {
+    const level = owned()[p];
+    if (level === PART_MAX) return [tx(G.part_full), 'is-on'];
+    const price = partPrice(activeVehicle(), level + 1);
+    return [money(price), price > walletBalance() ? 'is-short' : 'is-price'];
   }
 
   function cosmeticState(slot: Slot, c: CosmeticDef | null): [string, string] {
@@ -205,9 +322,10 @@ export function createGarage(root: HTMLElement) {
   }
 
   // ---------- view ----------
-  function art(parent: HTMLElement, cls: string, item: VehicleDef | CosmeticDef | null) {
+  function art(parent: HTMLElement, cls: string, item: VehicleDef | CosmeticDef | PartId | null) {
     const a = el('span', cls, parent);
-    if (item && 'spec' in item) {
+    if (typeof item === 'string') el('span', '', a, PART_TEXT[item].icon);
+    else if (item && 'spec' in item) {
       a.style.setProperty('--art', item.paint);
       a.classList.add('is-plate');
       el('span', '', a, item.emoji);
@@ -276,6 +394,7 @@ export function createGarage(root: HTMLElement) {
       b.setAttribute('aria-pressed', String(cat === c));
       el('span', 'gar-cat-ico', b, CAT_ICON[c]);
       el('span', 'gar-cat-name', b, catName(c));
+      if (c === 'parts' && canUpgrade()) b.classList.add('is-hot');
       el('kbd', 'kbd', b, String(i + 1));
     });
   }
@@ -284,13 +403,16 @@ export function createGarage(root: HTMLElement) {
     const { strip } = dom!;
     strip.textContent = '';
     const at = index();
-    const items: (VehicleDef | CosmeticDef | null)[] = cat === 'dealer' ? VEHICLE_ORDER.map((id) => VEHICLES[id]) : OPTIONS[cat];
+    const items: (VehicleDef | CosmeticDef | PartId | null)[] =
+      cat === 'dealer' ? VEHICLE_ORDER.map((id) => VEHICLES[id]) : cat === 'parts' ? PARTS : OPTIONS[cat];
     items.forEach((item, i) => {
-      const [state, cls] = cat === 'dealer' ? vehicleState(item as VehicleDef) : cosmeticState(cat, item as CosmeticDef | null);
+      const p = typeof item === 'string' ? item : null;
+      const [state, cls] = p ? partState(p) : cat === 'dealer' ? vehicleState(item as VehicleDef) : cosmeticState(cat as Slot, item as CosmeticDef | null);
       const card = button(strip, `gar-card${i === at ? ' is-sel' : ''}${cls ? ` ${cls}` : ''}`, () => (i === at ? replay() : pick(i)));
       card.setAttribute('aria-pressed', String(i === at));
       art(card, 'gar-card-art', item);
-      el('span', 'gar-card-name', card, item ? tx(item.name) : tx(G.none));
+      const name = el('span', 'gar-card-name', card, tx(p ? PART_TEXT[p].name : (item as VehicleDef | CosmeticDef | null)?.name ?? G.none));
+      if (p) pips(name, owned()[p]);
       el('span', `gar-card-state num ${cls}`, card, state);
     });
     // The rest needs the layout: with the frame's own, not one of its own in the middle of the click.
@@ -319,10 +441,28 @@ export function createGarage(root: HTMLElement) {
   }
 
   function replay() {
+    if (cat === 'parts') return pick(index());
     const o = cat === 'horn' ? OPTIONS.horn[index()] : null;
     if (!o?.sfx) return;
     hornDown(o.sfx);
     setTimeout(hornUp, HORN_PREVIEW_MS);
+  }
+
+  function pips(parent: HTMLElement, level: number) {
+    const box = el('span', 'gar-pips', parent);
+    for (let i = 1; i <= PART_MAX; i++) el('i', i <= level ? 'on' : '', box);
+  }
+
+  // One bar per property: filled to what the car has now, and on to `next` in another colour.
+  function bars(parent: HTMLElement, v: VehicleDef, keys: readonly (keyof VehicleDef['bars'])[], now: PartLevels, next = now) {
+    const box = el('div', 'gar-bars', parent);
+    for (const k of keys) {
+      const [a, b] = [barOf(v, k, now), barOf(v, k, next)];
+      el('span', `gar-bar-label${b > a ? ' is-up' : ''}`, box, tx(G[k]));
+      const bar = el('span', 'gar-bar', box);
+      el('i', 'gar-bar-next', bar).style.width = `${b * 100}%`;
+      el('i', 'gar-bar-now', bar).style.width = `${a * 100}%`;
+    }
   }
 
   function renderPanel() {
@@ -339,15 +479,32 @@ export function createGarage(root: HTMLElement) {
       const [state, cls] = vehicleState(v);
       el('span', `gar-pan-tag num ${cls}`, ht, state);
       el('p', 'gar-pan-blurb', body, tx(v.blurb));
-      const bars = el('div', 'gar-bars', body);
-      for (const k of BAR_KEYS) {
-        el('span', 'gar-bar-label', bars, tx(G[k]));
-        const pips = el('span', 'gar-pips', bars);
-        for (let i = 1; i <= 5; i++) el('i', i <= v.bars[k] ? 'on' : '', pips);
+      bars(body, v, [...PART_BARS, 'cargo'], partLevels(v.id));
+      const jobs = jobsOpenedBy(v).slice(0, JOBS_SHOWN);
+      const jb = el('div', 'gar-jobs', body);
+      el('span', 'gar-jobs-title', jb, tx(v.price ? G.jobs : G.jobs_own));
+      for (const j of jobs) {
+        const row = el('span', 'gar-job', jb);
+        el('span', '', row, `${j.emoji} ${tx(j.name)}`);
+        el('b', 'num', row, tx(G.job_pay, { n: decimal(j.pay) }));
       }
       const perks = el('ul', 'gar-perks', body);
       for (const pk of v.perks) el('li', '', perks, tx(pk));
       cta = vehicleCta(v);
+    } else if (cat === 'parts') {
+      const v = activeVehicle();
+      const now = owned();
+      const level = trying() ? nextLevel() : now[part];
+      const text = partText(v, part, level);
+      art(head, 'gar-pan-art', part);
+      const ht = el('div', 'gar-pan-htext', head);
+      el('h3', 'gar-pan-name', ht, tx(text.name));
+      el('span', `gar-pan-tag num${now[part] === level ? ' is-on' : ''}`, ht, tx(G.level, { n: level, max: PART_MAX }));
+      el('p', 'gar-pan-blurb', body, tx(text.blurb));
+      bars(body, v, PART_BARS, now, { ...now, [part]: level });
+      const pay = Math.round((payOf(now) - 1) * 100);
+      el('p', 'gar-pay', body, `💰 ${trying() || !pay ? tx(G.pay_level) : tx(G.pay_total, { n: pay })}`);
+      cta = partCta();
     } else {
       const slot = cat;
       const c = OPTIONS[slot][index()] ?? null;
@@ -377,10 +534,10 @@ export function createGarage(root: HTMLElement) {
     d.prev.hidden = d.next.hidden = !dealer;
     d.prev.setAttribute('aria-label', tx(G.prev));
     d.next.setAttribute('aria-label', tx(G.next));
-    d.badge.hidden = !noStage && (cat === 'dealer' || sel === equippedId(cat));
+    d.badge.hidden = !noStage && !trying() && (!isSlot(cat) || sel === equippedId(cat));
     d.badge.textContent = tx(noStage ? G.no_stage : G.try_on);
     d.hint.textContent = tx(G.drag);
-    d.hint.hidden = noStage || (cat !== 'dealer' && cat !== 'paint'); // over the car in the close-ups
+    d.hint.hidden = noStage || (cat !== 'dealer' && cat !== 'parts' && cat !== 'paint'); // over the car in the close-ups
     // First word always; the rest only where the box is wide enough (container query), never an ellipsis.
     const [word, ...more] = tx(G.inside).split(' ');
     d.insetCap.textContent = word;
@@ -394,7 +551,7 @@ export function createGarage(root: HTMLElement) {
       return;
     }
     dressStage(shownVehicle(), look());
-    focusStage(cat === 'dealer' ? null : cat);
+    focusStage(cat === 'dealer' ? null : cat === 'parts' ? part : cat);
   }
 
   function update() {
@@ -447,9 +604,10 @@ export function createGarage(root: HTMLElement) {
       noStage = false;
       cat = at === 'vehicles' ? 'dealer' : 'paint';
       veh = activeVehicle().id;
-      sel = cat === 'dealer' ? null : equippedId(cat);
+      sel = isSlot(cat) ? equippedId(cat) : null;
       scrollToSel = true;
       open = true;
+      if (!opts.views) setGarageAudio(true);
       cta = null;
       const stage = skeleton();
       const d = dom!;

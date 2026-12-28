@@ -1,7 +1,6 @@
 // The persistent courier career: rank, unlocks and collections. Plain TS, no three.js.
 import { readJSON, writeJSON } from '../storage';
 import type { L10n, UpdateId } from './types';
-import type { VehicleId } from './vehicles';
 import { CITIES, type CityId } from './cities';
 import { grantCosmetic, ownsCosmetic } from './economy';
 import { UPDATES } from './updates';
@@ -11,7 +10,6 @@ const KEY = 'mfh.career.v1';
 
 export interface RankDef { index: number; name: L10n; points: number }
 export type Unlock =
-  | { kind: 'vehicle'; id: VehicleId }
   | { kind: 'card'; id: UpdateId }
   | { kind: 'cosmetic'; id: string; gift: boolean } // gift: granted free; else becomes purchasable
   | { kind: 'placeholder'; note: string }; // wave-2 content slot, not shown to players
@@ -30,15 +28,14 @@ export const RANKS: RankDef[] = [
 ];
 
 const card = (id: UpdateId): Unlock => ({ kind: 'card', id });
-const vehicle = (id: VehicleId): Unlock => ({ kind: 'vehicle', id });
 const cosmetic = (id: string, gift: boolean): Unlock => ({ kind: 'cosmetic', id, gift });
 const BASE_UNLOCKS: Unlock[][] = [
   (['reverse_lr', 'sponsored', 'silent', 'honesty', 'rhyme', 'confidence', 'drift_analytics', 'premium'] as UpdateId[]).map(card),
-  [vehicle('moto'), vehicle('minivan'), card('beta_voice'), card('teyze_voice'), cosmetic('sticker_app', true)],
-  [vehicle('van'), card('ai'), card('offline'), cosmetic('roof_carpet', false)],
-  [vehicle('taxi'), vehicle('hatch'), card('crowdsourced'), card('merge'), cosmetic('horn_mehter', false)],
-  [cosmetic('paint_night', true), vehicle('esuv')],
-  [vehicle('muscle'), cosmetic('roof_armchair', true)],
+  [card('beta_voice'), card('teyze_voice'), cosmetic('sticker_app', true)],
+  [card('ai'), card('offline'), cosmetic('roof_carpet', false)],
+  [card('crowdsourced'), card('merge'), cosmetic('horn_mehter', false)],
+  [cosmetic('paint_night', true)],
+  [cosmetic('roof_armchair', true)],
 ];
 // Wave-2 cards (S5), appended per rank to the rows above.
 const CARD_UNLOCKS: UpdateId[][] = [
@@ -130,7 +127,6 @@ const cardRank = (id: UpdateId) => unlockRank((u) => u.kind === 'card' && u.id =
 export const cardRankDef = (id: UpdateId): RankDef => cardRank(id) ?? RANKS[0];
 export const cardRankIndex = (id: UpdateId): number => cardRank(id)?.index ?? 0;
 export const currentRankIndex = (): number => curRank();
-export const vehicleRank = (id: VehicleId): RankDef | null => unlockRank((u) => u.kind === 'vehicle' && u.id === id);
 export const cosmeticRank = (id: string): RankDef | null => unlockRank((u) => u.kind === 'cosmetic' && u.id === id);
 
 export const isGiftCosmetic = (id: string): boolean =>
@@ -140,7 +136,6 @@ export const career = (): CareerView => view();
 export const careerShifts = (): number => save.shifts; // finished real shifts so far (FTUE excluded)
 export const rookieTimeMul = (): number => (curRank() === 0 ? 1.4 : curRank() === 1 ? 1.2 : 1);
 export const isCardUnlocked = (id: UpdateId): boolean => (cardRank(id)?.index ?? 0) <= curRank();
-export const isVehicleUnlocked = (id: VehicleId): boolean => (vehicleRank(id)?.index ?? 0) <= curRank();
 export const isCosmeticUnlocked = (id: string): boolean => {
   const k = cosmeticRank(id);
   return !k || k.index <= curRank() || ownsCosmetic(id, 1);

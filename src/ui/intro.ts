@@ -313,11 +313,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       el('span', 'intro-rung-pts num', row, `★ ${r.points}`);
       el('span', 'intro-rung-name', row, tx(r.name));
       const gains = el('span', 'intro-rung-gains', row);
-      let cards = 0;
-      for (const u of UNLOCKS[i]) {
-        if (u.kind === 'vehicle') el('span', 'intro-gain is-car', gains, `${VEHICLES[u.id].emoji} ${tx(VEHICLES[u.id].name)}`);
-        else if (u.kind === 'card') cards++;
-      }
+      const cards = UNLOCKS[i].filter((u) => u.kind === 'card').length;
       if (cards) el('span', 'intro-gain', gains, tx(cards === 1 ? T.card : T.cards, { n: cards }));
       return row;
     });

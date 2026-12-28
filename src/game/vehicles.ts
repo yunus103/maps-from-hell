@@ -2,7 +2,7 @@
 // order logic and tools/orderSim.ts can read it.
 import type { VehicleSpec } from '../car';
 import type { ItemDef, L10n, PackageKind } from './types';
-import { activeVehicleId } from './economy';
+import { PARTS, activeVehicleId, onEconomyChange, partLevels, type PartId, type PartLevels } from './economy';
 
 export type VehicleId = 'sedan' | 'moto' | 'minivan' | 'van' | 'taxi' | 'hatch' | 'esuv' | 'muscle';
 
@@ -41,7 +41,7 @@ export interface VehicleDef {
   fragileCare: number; // × condition lost by fragile packages (orders.updatePackage)
   lieMul: number; // × YOLDAŞ's lie chance (navigator)
   sound: EngineSound;
-  bars: { speed: number; handling: number; toughness: number; cargo: number }; // 1..5, garage display only
+  bars: { speed: number; grip: number; toughness: number; cargo: number }; // 1..5, garage display only
   // What fits, for vehicle-specific orders: 0 small parcels only, 1 car boot, 2 big jobs (minivan, SUV), 3 biggest (panel van).
   cargoTier: 0 | 1 | 2 | 3;
   perks: L10n[];
@@ -73,7 +73,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 1,
     lieMul: 1,
     sound: { idle: 850, span: 5200, sub: 1, rough: 0.25, lpBase: 260, lpRev: 900, lpThr: 500, vol: 1, electric: false },
-    bars: { speed: 3, handling: 4, toughness: 3, cargo: 3 },
+    bars: { speed: 3, grip: 4, toughness: 3, cargo: 3 },
     cargoTier: 1,
     perks: [t('All-rounder: every order fits', 'Her işe yarar: her sipariş sığar')],
   },
@@ -82,7 +82,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     name: t('Courier Moto', 'Kurye Motoru'),
     blurb: t('Zips through traffic. Folds like paper.', 'Trafiğin arasından süzülür. Kâğıt gibi katlanır.'),
     emoji: '🛵',
-    price: 1450,
+    price: 2000,
     model: 'moto.glb',
     paint: '#d9452e',
     camScale: 0.8,
@@ -107,7 +107,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 1,
     lieMul: 1,
     sound: { idle: 1300, span: 6200, sub: 0.35, rough: 0.45, lpBase: 500, lpRev: 1500, lpThr: 700, vol: 0.8, electric: false },
-    bars: { speed: 5, handling: 5, toughness: 1, cargo: 1 },
+    bars: { speed: 5, grip: 5, toughness: 1, cargo: 1 },
     cargoTier: 0,
     perks: [
       t('+25% fare on urgent, +15% on food', 'Acil siparişte +%25, yemekte +%15 ücret'),
@@ -120,7 +120,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     name: t('Panel Van', 'Panelvan'),
     blurb: t('Washing machines? Bring them. Drifting? No.', 'Çamaşır makinesi mi? Getir. Drift mi? Hayır.'),
     emoji: '🚐',
-    price: 3620,
+    price: 6000,
     model: 'van.glb',
     paint: '#f0dcb0',
     camScale: 1.1,
@@ -141,7 +141,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 1,
     lieMul: 1,
     sound: { idle: 680, span: 3600, sub: 1.1, rough: 0.7, lpBase: 230, lpRev: 700, lpThr: 450, vol: 1.05, electric: false },
-    bars: { speed: 2, handling: 2, toughness: 4, cargo: 5 },
+    bars: { speed: 2, grip: 2, toughness: 4, cargo: 5 },
     cargoTier: 3,
     perks: [
       t('+50% fare on heavy and bulky loads', 'Ağır ve büyük yükte +%50 ücret'),
@@ -154,7 +154,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     name: t('Uncle-in-law Minivan', 'Enişte Minivan'),
     blurb: t('Family-size, pillow-soft, eats bulky stuff and never spills your cake.', 'Eniştenin gözbebeği. Yumuşacık gider, pastayı dökmez.'),
     emoji: '🚙',
-    price: 2420,
+    price: 4500,
     model: 'minivan.glb',
     paint: '#c9c4b8',
     camScale: 1.05,
@@ -175,7 +175,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 0.6,
     lieMul: 1,
     sound: { idle: 700, span: 3800, sub: 1.1, rough: 0.3, lpBase: 200, lpRev: 600, lpThr: 350, vol: 1, electric: false },
-    bars: { speed: 3, handling: 3, toughness: 3, cargo: 4 },
+    bars: { speed: 3, grip: 3, toughness: 3, cargo: 4 },
     cargoTier: 2,
     perks: [
       t('+20% fare on bulky loads', 'Büyük yükte +%20 ücret'),
@@ -188,7 +188,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     name: t('Taxi', 'Taksi'),
     blurb: t('Yellow, quick, always honking. Passengers love the show.', 'Korna onun dili. Yolcu bulmakta üstüne yok.'),
     emoji: '🚕',
-    price: 4470,
+    price: 7500,
     model: 'taxi.glb',
     paint: '#e2b231',
     camScale: 1,
@@ -206,7 +206,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 1,
     lieMul: 1,
     sound: { idle: 900, span: 5400, sub: 0.8, rough: 0.3, lpBase: 340, lpRev: 1100, lpThr: 600, vol: 1, electric: false },
-    bars: { speed: 4, handling: 4, toughness: 3, cargo: 2 },
+    bars: { speed: 4, grip: 4, toughness: 3, cargo: 2 },
     cargoTier: 1,
     perks: [
       t('+40% fare on passenger rides', 'Yolcu işinde +%40 ücret'),
@@ -219,7 +219,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     name: t('Pocket Rocket', 'Cep Roketi'),
     blurb: t('Small, angry, grippy. Parks anywhere, leaves everyone behind.', 'Küçük ama öfkeli. Yola yapışır, herkesi geride bırakır.'),
     emoji: '🏎️',
-    price: 5440,
+    price: 9000,
     model: 'hatch.glb',
     paint: '#d23b3b',
     camScale: 0.9,
@@ -239,7 +239,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 1,
     lieMul: 1,
     sound: { idle: 1000, span: 6600, sub: 0.6, rough: 0.35, lpBase: 420, lpRev: 1500, lpThr: 700, vol: 1, electric: false },
-    bars: { speed: 4, handling: 5, toughness: 2, cargo: 2 },
+    bars: { speed: 4, grip: 5, toughness: 2, cargo: 2 },
     cargoTier: 1,
     perks: [
       t('+20% fare on urgent orders', 'Acil siparişte +%20 ücret'),
@@ -250,9 +250,9 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
   esuv: {
     id: 'esuv',
     name: t('Spark', 'Kıvılcım'),
-    blurb: t('Domestic, electric, silent. YOLDAŞ\'s cousin, so she barely lies to you.', 'Yerli, elektrikli, sessiz. YOLDAŞ\'ın kuzeni, sana pek yalan söylemez.'),
+    blurb: t('Domestic, electric, silent. YOLDAŞ\'s cousin, so she goes easy on your money.', 'Yerli, elektrikli, sessiz. YOLDAŞ\'ın kuzeni, paranı biraz esirger.'),
     emoji: '🔌',
-    price: 6760,
+    price: 12000,
     model: 'esuv.glb',
     paint: '#2f6e8f',
     camScale: 1,
@@ -269,13 +269,13 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: {},
     tipMul: 1,
     fragileCare: 1,
-    lieMul: 0.8,
+    lieMul: 1,
     // A soft motor whine: low at rest, rising with speed (audio.ts electric path), well under the combustion engines.
     sound: { idle: 1800, span: 16000, sub: 0.15, rough: 0.3, lpBase: 700, lpRev: 2200, lpThr: 300, vol: 0.9, electric: true },
-    bars: { speed: 4, handling: 4, toughness: 4, cargo: 3 },
+    bars: { speed: 4, grip: 4, toughness: 4, cargo: 3 },
     cargoTier: 2,
     perks: [
-      t('YOLDAŞ lies 20% less', 'YOLDAŞ %20 az yalan söyler'),
+      t('Cousin discount: YOLDAŞ takes only half of her cut', 'Kuzen indirimi: YOLDAŞ komisyonunun yarısını alır'),
       t('Hits hurt 20% less', 'Darbeler %20 az acıtır'),
       t('Instant torque, very stable at speed', 'Anında tork, yüksek hızda bile sapasağlam'),
     ],
@@ -285,7 +285,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     name: t('Brawny', 'Kaslı'),
     blurb: t('V8, no manners. The tail wants to dance and you let it.', 'V8, terbiye yok. Arkası kaymak ister, sen de bırakırsın.'),
     emoji: '💪',
-    price: 8450,
+    price: 16000,
     model: 'muscle.glb',
     paint: '#c8471f', // burnt orange: black hid every body line
     camScale: 1,
@@ -303,7 +303,7 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fragileCare: 1,
     lieMul: 1,
     sound: { idle: 520, span: 4200, sub: 1.7, rough: 0.8, lpBase: 220, lpRev: 800, lpThr: 600, vol: 1.2, electric: false },
-    bars: { speed: 5, handling: 3, toughness: 3, cargo: 2 },
+    bars: { speed: 5, grip: 3, toughness: 3, cargo: 2 },
     cargoTier: 1,
     perks: [
       t('Customers tip 25% more for the show', 'Müşteri gösteriye %25 fazla bahşiş verir'),
@@ -315,7 +315,73 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
 
 export const VEHICLE_ORDER: VehicleId[] = ['sedan', 'moto', 'minivan', 'van', 'taxi', 'hatch', 'esuv', 'muscle'];
 
-export const activeVehicle = (): VehicleDef => VEHICLES[activeVehicleId() as VehicleId] ?? VEHICLES.sedan;
+// ---------- parts: three levels of engine, tyres and body per vehicle ----------
+// Per level, on top of the vehicle's own tune. Tyres raise both axles alike and leave the handbrake's hold on the rear
+// as it was, so a car keeps its balance and still breaks loose the same way.
+const ENGINE = { force: 0.1, top: 0.04, vol: 0.1, sub: 0.15, rough: 0.12, open: 0.12 };
+const TYRES = { grip: 0.07, brake: 0.08 };
+const BODY = 0.15; // less damage per hit
+const PAY_PER_LEVEL = 0.02;
+const PART_BASE = [400, 500, 650]; // ₺ per level on the starter; dearer vehicles pay more
+
+export const partPrice = (v: VehicleDef, level: number): number => Math.round((PART_BASE[level - 1] * (1 + v.price / 10000)) / 10) * 10;
+
+function tuned(v: VehicleDef, { engine, tyres, body }: PartLevels): VehicleDef {
+  const { tune } = v.spec;
+  const grip = 1 + TYRES.grip * tyres;
+  const open = 1 + ENGINE.open * engine;
+  return {
+    ...v,
+    damageMul: v.damageMul * (1 - BODY * body),
+    sound: {
+      ...v.sound,
+      vol: v.sound.vol * (1 + ENGINE.vol * engine), sub: v.sound.sub * (1 + ENGINE.sub * engine), rough: v.sound.rough * (1 + ENGINE.rough * engine),
+      lpBase: v.sound.lpBase * open, lpRev: v.sound.lpRev * open, lpThr: v.sound.lpThr * open,
+    },
+    spec: {
+      ...v.spec,
+      tune: {
+        ...tune,
+        engineForce: (tune.engineForce ?? 1) * (1 + ENGINE.force * engine),
+        maxSpeed: (tune.maxSpeed ?? 1) * (1 + ENGINE.top * engine),
+        frontGrip: (tune.frontGrip ?? 1) * grip,
+        rearGrip: (tune.rearGrip ?? 1) * grip,
+        handbrakeGrip: (tune.handbrakeGrip ?? 1) / grip,
+        brakeForce: (tune.brakeForce ?? 1) * (1 + TYRES.brake * tyres),
+      },
+    },
+  };
+}
+
+// The vehicle with these part levels on. The same object for the same levels: car, look and sound rebuild on a new one.
+const built = new Map<string, VehicleDef>();
+export function withParts(v: VehicleDef, levels: PartLevels): VehicleDef {
+  const key = [v.id, ...PARTS.map((p) => levels[p])].join();
+  let out = built.get(key);
+  if (!out) built.set(key, (out = tuned(VEHICLES[v.id], levels)));
+  return out;
+}
+
+const resolve = () => {
+  const v = VEHICLES[activeVehicleId() as VehicleId] ?? VEHICLES.sedan;
+  return withParts(v, partLevels(v.id));
+};
+let active = resolve();
+onEconomyChange(() => (active = resolve()));
+export const activeVehicle = (): VehicleDef => active; // parts included
+
+// × every fare and tip of the active vehicle: 1 stock, 1.18 with every part at its top.
+export const partsPay = (): number => payOf(partLevels(active.id));
+export const payOf = (l: PartLevels): number => 1 + PAY_PER_LEVEL * PARTS.reduce((n, p) => n + l[p], 0);
+// × what a believed lie moves into YOLDAŞ's safe: the electric SUV is her cousin.
+export const safeCutMul = (): number => (active.id === 'esuv' ? 0.5 : 1);
+
+// Garage bars, 0..1: the vehicle's own 1..5 plus half a step per part level.
+const BAR_PART: Partial<Record<keyof VehicleDef['bars'], PartId>> = { speed: 'engine', grip: 'tyres', toughness: 'body' };
+export function barOf(v: VehicleDef, bar: keyof VehicleDef['bars'], levels: PartLevels): number {
+  const part = BAR_PART[bar];
+  return (v.bars[bar] + (part ? levels[part] * 0.5 : 0)) / 6.5;
+}
 
 export const carries = (v: VehicleDef, item: ItemDef): boolean => !(v.noHeavy && isBulky(item));
 

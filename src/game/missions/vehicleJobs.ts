@@ -5,7 +5,6 @@ import { EXPECTED_SPEED, PASSENGER_NAMES, buildMissionOffer, distanceFare } from
 import { CUSTOMER_NAMES, portraitOf } from '../customers';
 import { VEHICLES, VEHICLE_ORDER, activeVehicle, type VehicleDef } from '../vehicles';
 import { ownsVehicle } from '../economy';
-import { isVehicleUnlocked } from '../progression';
 import { anchorsByType } from '../../world/tiles/anchors';
 import { readJSON, readText, writeJSON } from '../../storage';
 import { districtTuning } from './tuning';
@@ -463,10 +462,17 @@ export function vehicleJobOffer(ctx: BoardCtx): OrderOffer | null {
   return null;
 }
 
-// The cheapest vehicle the player does not own that takes the job; rank-unlocked ones first.
+// The better-paid jobs a vehicle opens, best first: what the starter cannot take (the starter: what it can).
+export function jobsOpenedBy(v: VehicleDef): { name: L10n; emoji: string; pay: number }[] {
+  return JOBS.filter((j) => takes(v, j) && (v.id === 'sedan' || !takes(VEHICLES.sedan, j)))
+    .sort((a, b) => b.payMul - a.payMul)
+    .map((j) => ({ name: j.name, emoji: j.variants[0].rider ? itemEmojiOf(j.variants[0].rider) : j.variants[0].item.emoji, pay: j.payMul }));
+}
+
+// The cheapest vehicle the player does not own that takes the job.
 function cheapestFor(j: Job): VehicleDef | null {
   const list = VEHICLE_ORDER.map((id) => VEHICLES[id]).filter((v) => !ownsVehicle(v.id) && takes(v, j));
-  list.sort((a, b) => Number(isVehicleUnlocked(b.id)) - Number(isVehicleUnlocked(a.id)) || a.price - b.price);
+  list.sort((a, b) => a.price - b.price);
   return list[0] ?? null;
 }
 
@@ -477,9 +483,8 @@ export function lockedCard(ctx: BoardCtx): LockedCard | null {
   const options = JOBS.map((j) => ({ j, v: cheapestFor(j) }))
     .filter((o): o is { j: Job; v: VehicleDef } => !takes(active, o.j) && !!o.v);
   if (!options.length) return null;
-  // Nearest next vehicle first: unlocked, then cheapest; a random job among the ones it opens.
-  const rankOf = (v: VehicleDef) => (isVehicleUnlocked(v.id) ? 0 : 1e9) + v.price;
-  const best = options.reduce((a, b) => (rankOf(b.v) < rankOf(a.v) ? b : a)).v;
+  // The cheapest next vehicle; a random job among the ones it opens.
+  const best = options.reduce((a, b) => (b.v.price < a.v.price ? b : a)).v;
   const jobs = options.filter((o) => o.v === best);
   const { j } = jobs[Math.floor(ctx.rand() * jobs.length)];
   const variant = peekVariant(j, readJSON<Bags>(BAG_KEY, {}), ctx.rand);
