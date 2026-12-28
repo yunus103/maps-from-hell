@@ -559,7 +559,8 @@ function tick() {
             key('1');
           }
         }
-      } else if (phase === 'update') key('1');
+      } else if (phase === 'update') key('Enter');
+      else if (phase === 'cards') key('1');
       else if (phase === 'continue') key('Enter');
       else if (phase === 'paused') key('Enter');
       else if (phase === 'shiftEnd') {

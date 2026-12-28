@@ -1,6 +1,7 @@
 // The running tip of the active order and YOLDAŞ's safe (GDD §2.0.1): one number in whole lira, moved by her (right
 // turns, lies) and by the load, plus lateness and the passenger. Plain TS; shift.ts tells it what happened.
-import type { ActiveOrder, L10n, NavCommand, NavEvent, OrderOffer, Place, RoadGraph, ShiftEvent, ShiftState, TipReason } from './types';
+import { BASE_MODIFIERS } from './types';
+import type { ActiveOrder, L10n, NavCommand, NavEvent, OrderOffer, Place, RoadGraph, ShiftEvent, ShiftState, TipReason, UpdateId } from './types';
 import { routeLeg, tipShare, type RoutePos } from './orders';
 import { safeCutMul } from './vehicles';
 
@@ -22,9 +23,10 @@ export function routeLeft(graph: RoadGraph, at: RoutePos, node: number, place: P
   return routeLeg(graph, from, place).length;
 }
 
-export const startTip = (offer: OrderOffer, mods: ShiftState['mods']): number => Math.min(mods.tipCap, Math.round(offer.tipStart * mods.tipMul));
+export const startTip = (offer: OrderOffer, mods: ShiftState['mods']): number => Math.min(mods.tipCap, offer.tipStart);
 
-export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEvent) => void) {
+// felt: a held card just did something for the player, with what it brought in ₺ (0: it only spared a loss).
+export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEvent) => void, felt: (id: UpdateId, amount?: number) => void) {
   let target: Place | null = null;
   let closest = Infinity; // m of route left after the best turn of this leg
   let straightAt = -1; // junction of the last call when it was "straight"
@@ -62,6 +64,7 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
     const before = order.tip;
     order.tip = Math.max(0, Math.min(Math.max(before, state.mods.tipCap), before + Math.round(delta)));
     const moved = order.tip - before;
+    if (order.tip > BASE_MODIFIERS.tipCap && moved > 0) felt('p_greedy');
     if (moved !== 0) emit({ type: 'tip', value: order.tip, delta: moved, reason, why });
     return moved;
   }
@@ -79,11 +82,12 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
     if (cut > 0) emit({ type: 'safe', value: state.safe, delta: cut, reason: 'cut' });
   }
 
-  // Up to SAFE_BACK (and the Lie Hunter's extra) out of the safe, no more than `room`.
+  // Up to SAFE_BACK (more with the Lie Hunter) out of the safe, no more than `room`.
   function fromSafe(room: number): number {
-    const back = Math.min(SAFE_BACK + Math.round(state.mods.lieBounty * state.mods.lieBountyMul), state.safe, room);
+    const back = Math.min(SAFE_BACK * state.mods.safeBackMul, state.safe, room);
     if (back <= 0) return 0;
     state.safe -= back;
+    if (back > SAFE_BACK) felt('p_hunter', back - SAFE_BACK);
     emit({ type: 'safe', value: state.safe, delta: -back, reason: 'caught' });
     return back;
   }

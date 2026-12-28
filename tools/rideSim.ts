@@ -56,6 +56,8 @@ function rides(graph: WorldGraph, id: PassengerId, d: Driver) {
     const pas = createPassengers(figure, graph, voice, shift, rand);
     shift.startShift();
     shift.pickCity('istanbul');
+    shift.closeUpdate();
+    while (shift.state.phase === 'cards') shift.pickCard(0);
     shift.drain();
     let car: CarSample = { x: graph.spawn.x, z: graph.spawn.z, vx: 0, vz: 0, heading: graph.spawn.heading, speed: 0, impact: 0, drifting: false, beta: 0, driftTime: 0 };
     shift.update(DT, car);
@@ -140,12 +142,11 @@ function rides(graph: WorldGraph, id: PassengerId, d: Driver) {
       if (riding) t += DT;
     }
     if (shift.state.order) throw new Error(`${id} ${d.name}: the ride never ended (${order.phase}, ${order.leaving})`);
-    // The shift goes on: the hold runs out, a card or the next board comes up, a new order starts.
+    // The shift goes on: the hold runs out, the next board comes up, a new order starts.
     for (let i = 0; i < 200 && shift.state.phase === 'driving'; i++) {
       shift.update(DT, car);
       shift.drain();
     }
-    if (shift.state.phase === 'update') shift.pickUpdate(0);
     if (shift.state.phase !== 'board' || !shift.state.offers.length) throw new Error(`${id} ${d.name}: no board after the ride (${shift.state.phase})`);
     shift.pickOffer(0);
     if (!shift.state.order || shift.state.order.leaving !== undefined) throw new Error('the next order did not start');

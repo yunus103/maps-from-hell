@@ -19,6 +19,8 @@ const FAKE_MIN_BLOCKER = 25; // m from the junction to the blocker, so the gag i
 // A wrong open road is this much longer: less is no lie anybody notices, more ruins the delivery.
 const WRONG_MIN = 25;
 const WRONG_MAX = 210;
+const SCENIC_MAX = 320; // the long way may be this much longer
+const SCENIC_CHANCE = 0.45; // instead of the two chances above: these are all the lies there are
 const ASIDE_MAX = 220; // m of extra way, back again included, to a closed road beside the route
 const DOOR_MIN = 60;
 const DOOR_MAX = 110;
@@ -84,7 +86,7 @@ export interface LieCtx {
   discovered: ReadonlySet<EdgeId>;
   mood: YoldasMood;
   chanceMul: number;
-  spiteMul: number;
+  scenic: boolean; // every lie is a long way round: no closed roads, no spite
 }
 
 // The closed road a side street leads to: at `node`, reached along `ein`, she goes on into `exit`.
@@ -137,7 +139,7 @@ function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
   return graph.nodes[n].edges.filter((x) => {
     if (x === ein || x === best || graph.edges[x].fake || !tellsApart(graph, n, ein, x, best)) return false;
     const extra = drivenLength(graph, n, x, place) - driven;
-    return extra >= WRONG_MIN && extra <= WRONG_MAX;
+    return extra >= WRONG_MIN && extra <= (ctx.scenic ? SCENIC_MAX : WRONG_MAX);
   });
 }
 
@@ -170,11 +172,15 @@ export function rollLie(ctx: LieCtx, route: RouteJunction[], rnd: () => number):
   const { mood } = ctx;
   const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
   const hit = (chance: number) => rnd() < Math.min(CHANCE_MAX, chance * ctx.chanceMul);
+  if (ctx.scenic) {
+    const views = wrongExits(ctx, route[0].node, route[0].ein);
+    return views.length && hit(SCENIC_CHANCE) ? { kind: 'detour', exit: pick(views), trap: null } : null;
+  }
   const closed = closedLies(ctx, route);
   if (closed.length && hit(CLOSED_CHANCE[mood])) return pick(closed);
   const wrong = wrongExits(ctx, route[0].node, route[0].ein);
   if (!wrong.length || !hit(OPEN_CHANCE[mood])) return null;
-  return { kind: rnd() < SPITE_SHARE[mood] * ctx.spiteMul ? 'spite' : 'detour', exit: pick(wrong), trap: null };
+  return { kind: rnd() < SPITE_SHARE[mood] ? 'spite' : 'detour', exit: pick(wrong), trap: null };
 }
 
 export const rollDoor = (chanceMul: number, rnd: () => number) => rnd() < DOOR_CHANCE * chanceMul;

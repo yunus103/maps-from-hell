@@ -50,7 +50,7 @@ function trip(d: Driver, item?: ItemDef) {
     const sample: CarSample = { x: p.x, z: p.z, vx: v.x, vz: v.z, heading: Math.atan2(fwd.x, fwd.z), speed: s.speed, impact: 0, drifting: s.drifting, beta: s.beta, driftTime: s.driftTime };
     out.push(sample);
     if (state) {
-      stepLoad(order(item!, state), state, sample, DT, 1, 1);
+      stepLoad(order(item!, state), state, sample, DT, 1);
       load.update(DT, 0, state);
       peak = Math.max(peak, Math.abs(state.lean));
     }
@@ -95,7 +95,7 @@ function deliver(item: ItemDef, frames: CarSample[], hits: number[]) {
   let thumps = 0;
   frames.forEach((f, i) => {
     o.elapsed = i * DT;
-    const b = stepLoad(o, load, { ...f, impact: at.get(i) ?? 0 }, DT, 1, 1);
+    const b = stepLoad(o, load, { ...f, impact: at.get(i) ?? 0 }, DT, 1);
     if (b?.lost) lira += lossLira(load, b.lost);
     if (b?.what === 'thump') thumps++;
   });

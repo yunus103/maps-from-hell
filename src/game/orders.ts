@@ -277,7 +277,7 @@ export const distanceFare = (m: number): number => districtTuning().farePerM * m
 interface OfferScale { pay: number; time: number }
 
 export function buildOffer(
-  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, mods: ShiftModifiers,
+  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, _mods: ShiftModifiers,
   scale?: OfferScale,
 ): OrderOffer {
   const kind = item.package;
@@ -285,7 +285,7 @@ export function buildOffer(
   const toDropoff = routeLeg(graph, toPickup.end, dropoff);
   const routeLength = toPickup.length + toDropoff.length;
   const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
-  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * mods.timeBudgetMul * rookieTimeScale;
+  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * rookieTimeScale;
   const expectedTime = Math.max(MIN_TIME, raw * (scale?.time ?? 1));
   const fare = Math.round(FARE_BASE + distanceFare(routeLength));
   const v = activeVehicle();
@@ -483,7 +483,7 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mo
   const { load, offer } = order;
   if (load) {
     const care = mods.packageDamageMul * (offer.package === 'heavy' ? 1 : activeVehicle().fragileCare);
-    return stepLoad(order, load, car, dt, care, mods.packageDriftMul);
+    return stepLoad(order, load, car, dt, care);
   }
   if (offer.package === 'passenger') feelRide(order, car, dt);
   return null;

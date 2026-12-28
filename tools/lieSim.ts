@@ -204,8 +204,8 @@ export async function run() {
   withMurals(graph);
   const n = Number(process.env.LIE_DELIVERIES ?? 400);
   const lied = drive(graph, 'obeys', n);
-  const honest = drive(graph, 'obeys', n, { honest: true }, false);
+  const honest = drive(graph, 'obeys', n, { lieChanceMul: 0 }, false);
   console.log(`believing every lie costs ${(lied.s - honest.s).toFixed(0)} s of driving per delivery (${lied.s.toFixed(0)} against ${honest.s.toFixed(0)} s, ${honest.calls.toFixed(1)} real calls)`);
   for (const d of ['catches half', 'ignores 3', 'defies'] as const) drive(graph, d, n);
-  drive(graph, 'obeys', n, { lieChanceMul: 2, doorLieMul: 2, spiteMul: 2 });
+  drive(graph, 'obeys', n, { lieChanceMul: 2 });
 }

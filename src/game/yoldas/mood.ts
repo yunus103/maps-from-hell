@@ -57,7 +57,7 @@ export function createMood() {
     },
     startDelivery,
     trouble: () => set(TROUBLE_HEAT),
-    apply(cause: MoodCause, gainMul: number) {
+    apply(cause: MoodCause) {
       const followed = cause === 'followTruth' || cause === 'followLie';
       if (followed) streak++;
       else if (cause === 'ignoreTruth' || cause === 'dodgeLie') streak = 0;
@@ -70,7 +70,7 @@ export function createMood() {
         grudge = GRUDGE;
         if (++ignored > 1) gain = IGNORE_REPEAT;
       }
-      heat = Math.min(100, heat + gain * gainMul);
+      heat = Math.min(100, heat + gain);
       let loss = LOSS[cause] ?? 0;
       if (followed) {
         loss = grudge > 0 ? 0 : Math.min(loss, FOLLOW_LOSS_CAP - followLost);

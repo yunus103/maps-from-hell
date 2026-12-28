@@ -54,12 +54,12 @@ export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: World
       birds.update(dt, car, live);
       return events;
     },
-    setDensity(mul) {
-      traffic.setDensity(mul);
+    setDensity(mul, jam, convoy) {
+      traffic.setDensity(mul, jam, convoy);
       peds.setDensity(mul);
     },
-    reset(x, z) {
-      traffic.reset(x, z);
+    reset(x, z, heading) {
+      traffic.reset(x, z, heading);
       peds.reset(x, z);
       birds.reset();
     },

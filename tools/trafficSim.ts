@@ -2,7 +2,7 @@
 // shifts and reports anything popping in or out of view, teleports, AI-AI overlaps, deadlocks, special events the
 // player saw, average speeds and heading smoothness (per-frame heading jumps, yaw rate vs speed). MAP=city.json
 // switches the map (default: the game's MAP_FILE); MOTOS=n courier count (default 3); YIELD=1 adds standing
-// crossings (yield hook); DEBUG=1 prints the context of every violation.
+// crossings (yield hook); JAM=1 the Live Traffic update, WEDDING=1 the convoy; DEBUG=1 prints the context of every violation.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/trafficSim.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
 import { MAP_FILE, createRoadGraph } from '../src/world/roadGraph';
@@ -196,7 +196,7 @@ export async function run() {
   for (let shift = 0; shift < SHIFTS; shift++) {
     closeStreets(graph, graph.map.traps, (shift + 1) * 7919);
     plStart();
-    brain.setDensity(1);
+    brain.setDensity(process.env.JAM ? 1.6 : 1, !!process.env.JAM, !!process.env.WEDDING);
     brain.reset(pl.x, pl.z);
     resetFrame = true;
     // YIELD=1: a crossing mid-street on every 4th usable street, busy 8 s of every 20 (staggered), with a person

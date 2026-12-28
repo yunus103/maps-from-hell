@@ -132,9 +132,9 @@ function pull(l: LoadState, car: CarSample, dt: number): number {
   return l.turn;
 }
 
-// One frame aboard. care: × damage (cards, vehicle); slip: × what drifting adds on top.
+// One frame aboard. care: × damage (cards, vehicle);
 // Returns what happened, if anything did: at most one thing per frame.
-export function stepLoad(order: ActiveOrder, load: LoadState, car: CarSample, dt: number, care: number, slip: number, rand: () => number = Math.random): LoadBeat | null {
+export function stepLoad(order: ActiveOrder, load: LoadState, car: CarSample, dt: number, care: number, rand: () => number = Math.random): LoadBeat | null {
   if (dt <= 0) return null;
   const rule = RULES[load.soul];
   load.time += dt;
@@ -150,7 +150,7 @@ export function stepLoad(order: ActiveOrder, load: LoadState, car: CarSample, dt
   };
 
   if (rule.lean) {
-    const beat = move(load, rule.lean, turn * (car.drifting ? slip : 1) * care, dt);
+    const beat = move(load, rule.lean, turn * care, dt);
     if (hard && rule.lean === 'slide') load.lean = Math.max(-1, Math.min(1, load.lean + (load.lean < 0 ? -1 : 1) * (car.impact / SLIDE_HIT) * care));
     if (Math.abs(load.lean) >= 1 && rule.lean !== 'roll' && load.wait <= 0) {
       load.lean = Math.sign(load.lean) * (rule.lean === 'slide' ? SLIDE_AFTER : 0.95);

@@ -1,26 +1,56 @@
-/* Card pick extras, card guide and synergy toast. Same sticker look as ui.css (vars come from #ui). */
+/* The shift's opening screens (YOLDAŞ's update, the card pick) and the card guide. Same sticker look as ui.css (vars come from #ui). */
 
 /* ---- pick screen ---- */
-.upd-fam { max-width: 100%; font-size: max(11px, 0.65em); font-weight: 900; letter-spacing: 0.06em; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.upd-perk .upd-fam { color: #7fd6a0; opacity: 1; }
 .upd-fb.upd-perk-card { --acc: var(--green); }
-.upd-fb.upd-back { --acc: #3c3a38; }
 .upd-mark { position: absolute; z-index: 2; top: -0.5em; padding: 0.1em 0.6em; border: var(--line); border-radius: 99px; font-size: max(11px, 0.7em); font-weight: 900; color: var(--ink); box-shadow: var(--drop); }
 .upd-new { right: -0.4em; background: var(--orange); transform: rotate(6deg); }
 .upd-up { left: -0.4em; background: var(--cream); transform: rotate(-6deg); }
-.upd-rare .upd-face { filter: drop-shadow(0 0 0.3em #a56cff) drop-shadow(0 0.35em 0 var(--ink)); }
-.upd-rare .upd-fb { box-shadow: inset 0 0 0 0.25em #a56cff; }
-.upd-legendary .upd-face { filter: drop-shadow(0 0 0.4em var(--gold)) drop-shadow(0 0.35em 0 var(--ink)); }
-.upd-legendary .upd-fb { box-shadow: inset 0 0 0 0.25em var(--gold); }
-.rar-chip { padding: 0.05em 0.6em; border: 0.13em solid var(--ink); border-radius: 99px; font-size: max(11px, 0.7em); font-weight: 900; color: var(--ink); }
-.rar-chip.rar-rare { background: #a56cff; }
-.rar-chip.rar-legendary { background: var(--gold); }
-.upd-syn { font-size: max(11px, 0.85em); font-weight: 900; color: var(--gold); }
 .upd-repl { font-size: max(11px, 0.8em); opacity: 0.8; }
 .upd-chip-perk { border-color: #7fd6a0; }
 
-.tag-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em; }
-.tag { padding: 0.02em 0.55em; border-radius: 99px; background: rgba(232, 220, 194, 0.16); border: 0.1em solid rgba(232, 220, 194, 0.45); font-size: max(11px, 0.72em); font-weight: 800; }
+/* ---- YOLDAŞ's update: her phone's notice, the card beside the words ---- */
+.scr-update { justify-content: center; }
+.news {
+  pointer-events: auto; display: flex; align-items: center; gap: 1.8em; width: min(56em, 100%); padding: 1.4em 1.6em;
+  background: var(--cream); color: var(--ink); border: 0.55em solid var(--ink); border-radius: 2em; box-shadow: 0 0 0 0.18em var(--asphalt), 0.35em 0.45em 0 var(--ink);
+}
+.news-card { flex: none; width: 15em; }
+.news-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.7em; }
+.news .upd-label { font-size: 7.6cqw; } /* three lines for the longest name */
+.news-kick { display: flex; align-items: center; gap: 0.6em; }
+.news-gif { width: 3.4em; height: 3.4em; }
+.news-title { font-size: 1.15em; font-weight: 900; color: var(--orange-lo); }
+.news-sub { font-size: max(11px, 0.9em); opacity: 0.75; }
+.news-name { margin: 0; font-size: 2.2em; font-weight: 900; line-height: 1.05; text-wrap: balance; }
+.news-desc { margin: 0; font-size: 1.2em; font-weight: 700; line-height: 1.25; }
+.news-line { margin: 0; padding: 0.5em 0.8em; background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.9em; font-size: max(12px, 1.05em); font-style: italic; line-height: 1.25; }
+.news .upd-active { justify-content: flex-start; color: var(--ink); }
+.news .upd-chip { color: var(--cream); border-color: var(--ink); }
+.news-ok { align-self: flex-end; justify-content: center; }
+.hud[data-phase="update"] .hud-sub { display: none; } /* her line is on the notice */
+
+/* ---- the pick: the words get more room than the card ---- */
+.scr-cards .scr-head { justify-content: center; text-align: center; }
+.scr-cards .upd-cards { grid-template-columns: repeat(3, minmax(0, 19em)); gap: 1em; }
+.scr-cards .upd-flip { width: min(100%, 14em); align-self: center; }
+
+/* ---- one of last week's cards comes along ---- */
+.carry-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17em, 1fr)); gap: 0.8em; width: min(62em, 100%); }
+.carry {
+  pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 0.8em; padding: 0.7em 0.9em; font: inherit; text-align: left;
+  color: var(--ink); background: var(--paper); border: var(--line); border-color: var(--green); border-radius: 1em; box-shadow: var(--drop);
+}
+.carry:hover { transform: translateY(-0.15em); }
+.carry:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; }
+.carry-ico { flex: none; width: 2.6em; height: 2.6em; }
+.carry-ico.fb { width: 1.4em; height: auto; font-size: 1.9em; line-height: 1; text-align: center; }
+.carry-text { flex: 1; min-width: 0; }
+.carry-name { font-weight: 900; font-size: 1.1em; }
+.carry-desc { font-size: max(12px, 0.9em); line-height: 1.2; }
+
+/* ---- on the road ---- */
+.order-last { display: none; flex: none; padding: 0.2em 0.6em; background: var(--gold); border: var(--line); border-radius: 99px; font-size: max(11px, 0.85em); font-weight: 900; white-space: nowrap; }
+.order-last.show { display: block; }
 
 /* ---- guide ---- */
 .cg {
@@ -57,64 +87,58 @@
 .cg-sec { margin: 0.8em 0 0.5em; font-size: 1.05em; font-weight: 900; color: var(--gold); }
 .cg-sec:first-child { margin-top: 0; }
 .cg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); gap: 0.6em; }
-.cg-card, .cg-syn {
-  display: flex; flex-direction: column; gap: 0.3em; padding: 0.6em 0.8em;
+.cg-card {
+  display: flex; align-items: center; gap: 0.7em; padding: 0.6em 0.8em;
   background: var(--paper); color: var(--ink); border: var(--line); border-radius: 0.8em;
 }
 .cg-card.fam-perk { border-color: var(--green); }
-.cg-card.rar-rare { box-shadow: 0 0 0 0.15em #a56cff; }
-.cg-card.rar-legendary { box-shadow: 0 0 0 0.15em var(--gold); }
-.cg-card.locked, .cg-syn.locked { opacity: 0.5; filter: grayscale(0.6); }
-.cg-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; }
+.cg-card.locked { opacity: 0.5; filter: grayscale(0.6); }
+.cg-card-ico { flex: none; width: 2.2em; height: 2.2em; }
+.cg-card-ico.fb { width: 1.5em; height: auto; font-size: 1.5em; line-height: 1; text-align: center; }
+.cg-card-text { min-width: 0; }
 .cg-card-name { min-width: 0; font-weight: 900; overflow-wrap: anywhere; }
 .cg-card-desc { font-size: max(12px, 0.9em); line-height: 1.25; }
 .cg-card-note { font-size: max(11px, 0.8em); font-weight: 800; color: var(--green); }
-.cg-card .tag, .cg-syn .tag { background: rgba(38, 34, 31, 0.08); border-color: rgba(38, 34, 31, 0.4); }
-.cg-card .tag-row { justify-content: flex-start; }
-.cg-collection { margin-bottom: 0.6em; font-weight: 900; color: var(--gold); }
-.cg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21em, 100%), 1fr)); gap: 0.6em; }
-.cg-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em; }
-.cg-slot { padding: 0.05em 0.6em; background: var(--cream); border: 0.12em solid var(--ink); border-radius: 99px; font-size: max(11px, 0.85em); font-weight: 800; }
-.cg-plus { font-weight: 900; }
-.cg-quote { font-size: max(12px, 0.9em); font-style: italic; }
 /* one line under the tabs: what this tab is for */
 .cg-about { margin: 0 0 0.7em; font-size: max(12px, 0.95em); font-weight: 700; opacity: 0.85; }
-/* builds: each card's effect, then the synergies the three complete */
-.cg-effects { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: 0.25em; font-size: max(12px, 0.9em); line-height: 1.3; }
-.cg-effects b { margin-right: 0.35em; }
-.cg-build-sec { margin-top: 0.2em; font-size: max(12px, 0.85em); font-weight: 900; color: var(--orange-lo); }
 /* the guide keeps one height across tabs, so switching tabs doesn't move it */
 .cg:not(.dlg) > .cg-shell { height: min(100%, 52em); }
 
-/* ---- synergy toast: top-centre under the order strip and dest pointer (they end at inset-t + 8.7em) ---- */
-.syn-toast {
-  position: absolute; z-index: 7; left: 50%; top: calc(var(--inset-t) + 9em); transform: translate(-50%, -1em);
-  display: flex; flex-direction: column; align-items: center; gap: 0.1em; text-align: center;
-  width: max-content; max-width: min(32em, 100cqw - var(--inset-l) - var(--inset-r) - 2em); padding: 0.7em 1.4em; pointer-events: none;
-  background: var(--ink); color: var(--cream); border: 0.19em solid var(--gold); border-radius: 1em; box-shadow: var(--drop);
-  opacity: 0; transition: opacity 0.25s, transform 0.25s;
-}
-.syn-toast.show { opacity: 1; transform: translate(-50%, 0); }
-.syn-toast-kicker { font-size: max(11px, 0.75em); font-weight: 900; letter-spacing: 0.14em; color: var(--gold); }
-.syn-toast-name { font-size: 1.4em; font-weight: 900; }
-.syn-toast-desc { font-size: max(11px, 0.95em); opacity: 0.9; }
-
 @container app (max-width: 700px) or (max-height: 520px) {
   .cg-shell { padding: 0.8em; gap: 0.6em; }
-  .cg-grid, .cg-list { grid-template-columns: 1fr; }
+  .cg-grid { grid-template-columns: 1fr; }
   .cg-title { font-size: 1.2em; }
   .cg-tab { padding: 0.3em 0.75em; }
 }
 /* phone landscape (root 10 px): two columns fit, and the head stays one row */
 @container app (max-height: 500px) and (min-width: 640px) {
-  .cg-grid, .cg-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container app (max-height: 500px) {
-  .syn-toast { top: calc(var(--inset-t) + 8.6em); font-size: max(11px, 0.85em); } /* dest pointer ends 84 px down */
   .upd-new { right: -3em; } /* a tag on the card's side: on one this small it hid the end of the title */
 }
 
-@container app (max-height: 600px) {
-  .upd-info .tag-row, .upd-fam { display: none; }
-  .upd-syn, .upd-repl { font-size: max(11px, 0.75em); }
+@container app (max-height: 500px) {
+  .news { gap: 1em; padding: 0.8em 1em; border-width: 0.4em; border-radius: 1.4em; }
+  .news-card { width: min(12em, 38cqh); }
+  .news-body { gap: 0.4em; }
+  .news-gif { width: 2.4em; height: 2.4em; }
+  .news-name { font-size: 1.6em; }
+  .news-desc { font-size: max(12px, 1.05em); }
+  .news-line { padding: 0.3em 0.7em; }
+  .scr-cards .upd-flip { width: min(100%, 26cqh); }
+  .carry-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5em; }
+  .carry { padding: 0.35em 0.6em; gap: 0.5em; }
+  .carry-ico { width: 2em; height: 2em; }
+  .carry-ico.fb { font-size: 1.5em; }
+  .order-last { padding: 0.1em 0.5em; }
+}
+@container app (max-width: 700px) {
+  .news { gap: 1em; }
+}
+@container app (max-width: 520px) {
+  .news { flex-direction: column; }
+  .scr-cards .upd-cards { grid-template-columns: minmax(0, 1fr); }
+  .scr-cards .upd-flip { width: 7.5em; }
+  .news-card { width: 9em; }
 }
