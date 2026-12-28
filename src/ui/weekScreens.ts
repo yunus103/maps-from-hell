@@ -2,6 +2,7 @@ import type { L10n, ShiftState, ShiftSummary } from '../game/types';
 import type { WeekView } from '../game/week';
 import { getLang, tx } from '../game/lang';
 import { PARTS, partLevels, walletBalance } from '../game/economy';
+import { totals } from '../game/totals';
 import { activeVehicle, partPrice } from '../game/vehicles';
 import type { GarageTab } from '../game/garageStop';
 import { playSfx } from '../sfx';
@@ -11,8 +12,8 @@ import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
 import './career.css';
 
-// The week as the player meets it: the strip where a shift is started, the slip after a shift and the screen that
-// closes a week.
+// The week as the player meets it: the strip where a shift is started, the slip after a shift, the screen that closes a
+// week, and the card after the final scene.
 
 const ICON = 'ui/icons/';
 const COUNT_MS = 900; // the safe's money arriving in the wallet
@@ -65,6 +66,17 @@ const T = {
   safe_waits_sub: { tr: 'Bir yere kaçmıyor. Hedefi tuttur, al.', en: "It's not going anywhere. Hit the target and take it." },
   same_week: { tr: 'Aynı hafta baştan', en: 'Same week, from the top' },
   same_week_sub: { tr: '{n} mesai, hedef {pay}', en: '{n} shifts, target {pay}' },
+  to_finale: { tr: 'YOLDAŞ bir şey diyecek', en: 'YOLDAŞ wants a word' },
+  // after the final scene
+  fin_kicker: { tr: 'Demo burada bitti', en: 'The demo ends here' },
+  fin_title: { tr: 'Eline sağlık!', en: 'Nicely done!' },
+  fin_body: { tr: 'Oynadığın için teşekkürler. Hikâye bitmedi, YOLDAŞ’ın susacağı da yok.', en: 'Thanks for playing. The story isn’t over, and YOLDAŞ won’t shut up either.' },
+  fin_weeks: { tr: 'hafta', en: 'weeks' },
+  fin_jobs: { tr: 'teslimat', en: 'deliveries' },
+  fin_caught: { tr: 'yakaladığın yalan', en: 'lies caught' },
+  fin_believed: { tr: 'yuttuğun yalan', en: 'lies believed' },
+  fin_stolen: { tr: 'YOLDAŞ’ın çaldığı', en: 'stolen by YOLDAŞ' },
+  fin_on: { tr: 'Mesaiye devam', en: 'Back to work' },
   retry: { tr: 'Haftayı tekrarla', en: 'Try the week again' },
 } satisfies Record<string, L10n>;
 
@@ -104,6 +116,7 @@ export interface WeekScreenDeps {
   button: Button;
   startShift(): void;
   closeWeek(): void;
+  playFinale(): void;
   quitToTitle(): void;
   openGarage(tab: GarageTab): void;
   share(b: HTMLButtonElement): void;
@@ -267,6 +280,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     }
 
     const btns = el('div', 'week-btns', sc);
+    if (wk.finale) return void deps.button(btns, T.to_finale, 'Enter', deps.playFinale, 'btn-primary btn-big');
     deps.button(btns, won ? label(T.next_week, { n: view.week + 1 }) : T.retry, 'Enter', deps.startShift, 'btn-primary btn-big');
     const ranks = deps.button(btns, RANKS_LABEL, 'R', () => undefined, 'btn-secondary btn-ranks');
     ranks.onclick = () => openRanks(sc, ranks);
@@ -296,5 +310,32 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     requestAnimationFrame(tick);
   }
 
-  return { buildEnd, buildWeek };
+  // Over the last picture of the final scene.
+  function buildFinale() {
+    const sc = deps.screen('scr-finale');
+    const card = el('div', 'fin', sc);
+    el('div', 'slip-kicker', card, tx(T.fin_kicker));
+    el('h2', 'fin-title', card, tx(T.fin_title));
+    el('p', 'fin-body', card, tx(T.fin_body));
+    const t = totals();
+    const row = el('div', 'fin-stats', card);
+    const stat = (val: string, name: L10n) => {
+      const s = el('div', 'fin-stat', row);
+      el('span', 'fin-val num', s, val);
+      el('span', 'fin-name', s, tx(name));
+    };
+    stat(pts(t.weeks), T.fin_weeks);
+    stat(pts(t.deliveries), T.fin_jobs);
+    stat(pts(t.caught), T.fin_caught);
+    stat(pts(t.believed), T.fin_believed);
+    stat(money(t.stolen), T.fin_stolen);
+
+    const btns = el('div', 'week-btns', sc);
+    deps.button(btns, T.fin_on, 'Enter', deps.startShift, 'btn-primary btn-big');
+    const share = deps.button(btns, S.share, 'S', () => undefined, 'btn-secondary btn-share');
+    share.onclick = () => deps.share(share);
+    deps.button(btns, S.to_title, 'Esc', deps.quitToTitle, 'btn-secondary');
+  }
+
+  return { buildEnd, buildWeek, buildFinale };
 }

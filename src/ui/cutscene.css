@@ -31,4 +31,14 @@
 /* nothing to reset or record mid-scene; pause stays */
 #ui.cs-on .corner :is(.cbtn-reset, .cbtn-clip, .hud-radio) { visibility: hidden; }
 /* the caption sits on the picture, just above the bottom bar (id: beats the touch / phone placements) */
-#ui.cs-on .hud:is([data-phase="driving"], [data-phase="ftue"], [data-phase="free"]) .hud-sub { bottom: calc(11cqh + 0.6em); }
+#ui.cs-on .hud:is([data-phase="driving"], [data-phase="ftue"], [data-phase="free"], [data-phase="finale"]) .hud-sub { bottom: calc(11cqh + 0.6em); }
+
+/* YOLDAŞ on the phone in the picture, for the scenes that are about her: beside the caption, off the middle */
+.cs-face {
+  position: absolute; z-index: 1; left: calc(var(--inset-l) + 3cqw); bottom: calc(11cqh + 3cqh); height: 34cqh; aspect-ratio: 0.82; box-sizing: border-box;
+  padding: 1.6cqh 0.9cqh; object-fit: contain; background: var(--cream); border: 0.9cqh solid var(--ink); border-radius: 3cqh;
+  box-shadow: 0 0.8cqh 0 rgba(0, 0, 0, 0.35); transform: rotate(-4deg); opacity: 0; transition: opacity 0.3s;
+}
+.cs-bars.on .cs-face.on { opacity: 1; }
+/* a long caption reaches the corner there */
+@container app (max-width: 700px) { .cs-face { bottom: 22cqh; left: calc(var(--inset-l) + 2cqw); } }

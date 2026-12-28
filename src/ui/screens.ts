@@ -178,7 +178,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
     const more = button(btns, S.more, '', () => undefined, 'btn-secondary btn-more');
-    openMore = () => openMoreMenu({ host: sc, root, opener: more, replayIntro: () => act(extras.replayIntro), toggleLang, langToggle, records });
+    openMore = () => openMoreMenu({ host: sc, root, opener: more, replayIntro: () => act(extras.replayIntro), toggleLang, langToggle, records, replayFinale: () => act(actions.playFinale) });
     more.onclick = openMore; // an overlay like the garage: not routed through act()
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
@@ -500,7 +500,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   // ---------- shift end, week end ----------
   const week = createWeekScreens({
-    screen, button, startShift: actions.startShift, closeWeek: actions.closeWeek, quitToTitle: actions.quitToTitle,
+    screen, button, startShift: actions.startShift, closeWeek: actions.closeWeek, playFinale: actions.playFinale, quitToTitle: actions.quitToTitle,
     openGarage: extras.openGarage, share: doShare,
   });
 
@@ -525,6 +525,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (s.phase === 'board') parts.push(s.offers.map((o) => o.id).join(','));
     if (s.phase === 'update') parts.push(s.updateChoices.map((u) => u.id).join(','), s.activeUpdates.length);
     if (s.phase === 'continue') parts.push(s.pendingEnd ?? '-');
+    if (s.phase === 'finale') parts.push(s.cutscene ? 'scene' : 'card');
     if (s.phase === 'shiftEnd' || s.phase === 'week') parts.push(Math.round(walletBalance())); // the garage opens over both
     return parts.join('|');
   }
@@ -563,6 +564,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         break;
       case 'week':
         if (s.summary?.week) week.buildWeek(s.summary, relang);
+        break;
+      case 'finale':
+        if (!s.cutscene) week.buildFinale();
         break;
       default:
         break;
@@ -645,10 +649,21 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         else handled = false;
         break;
       case 'week':
-        if (k === 'Enter') act(actions.startShift);
+        if (s.summary?.week?.finale) {
+          if (k === 'Enter' || k === 'Escape') act(actions.playFinale);
+          else handled = false;
+        } else if (k === 'Enter') act(actions.startShift);
         else if (k === 'Escape') act(actions.quitToTitle);
         else if (lower === 'g') extras.openGarage('vehicles');
         else if (lower === 'r') layer.querySelector<HTMLElement>('.btn-ranks')?.click();
+        else handled = false;
+        break;
+      case 'finale':
+        // The key that skipped the scene gets here too, before its card is built.
+        if (!layer.childElementCount) handled = false;
+        else if (k === 'Enter') act(actions.startShift);
+        else if (k === 'Escape') act(actions.quitToTitle);
+        else if (lower === 's') layer.querySelector<HTMLElement>('.btn-share')?.click();
         else handled = false;
         break;
       default:

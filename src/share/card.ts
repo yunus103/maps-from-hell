@@ -3,18 +3,21 @@ import { getLang, tx } from '../game/lang';
 import { deliver } from './output';
 import { activeVehicle } from '../game/vehicles';
 import { equippedCosmetic } from '../game/cosmetics';
+import type { Totals } from '../game/totals';
 import { decimal } from '../ui/format';
 
-// End-of-shift share card: a 1200×630 PNG (the size link previews use) plus a Wordle-style text version.
+// Share card of a shift, or of the whole career after the final scene: a 1200×630 PNG (the size link previews use) plus
+// a Wordle-style text version.
 
 export type ShareMark = 'ok' | 'late' | 'fail' | 'wall';
-export type ShareData = {
+type ShiftShare = {
   summary: ShiftSummary;
   marks: ShareMark[]; // one per order outcome and fake-wall hit, in order
   walls: number;
   smashed: number; // packages ruined
   header?: string; // e.g. "Daily Route #12"; replaces the default kicker
 };
+export type ShareData = ShiftShare | { career: Totals };
 
 const W = 1200;
 const H = 630;
@@ -39,10 +42,16 @@ const T = {
   walls_stat: { en: 'Walls hit {n}', tr: 'Duvara {n} kez' },
   smashed_stat: { en: 'Packages smashed {n}', tr: 'Kırılan paket {n}' },
   drift: { en: 'Drift {n}', tr: 'Drift {n}' },
+  career_kicker: { en: 'The end (of the demo)', tr: 'Demo bitti' },
+  career_head: { en: "I don't need YOLDAŞ any more. She's taking it badly.", tr: "Artık YOLDAŞ'a muhtaç değilim. Kendisi kabullenemedi." },
+  career_work: { en: '{w} weeks · {d} deliveries', tr: '{w} hafta · {d} teslimat' },
+  career_lies: { en: 'Caught {c} lies, fell for {b}', tr: '{c} yalan yakaladım, {b} yalan yuttum' },
+  career_stolen: { en: 'She stole ₺{n}', tr: 'Benden ₺{n} çaldı' },
   footer: { en: 'your route, our idea · mapsfromhell.com', tr: 'senin rotan, bizim fikrimiz · mapsfromhell.com' },
 } satisfies Record<string, L10n>;
 
 function headline(d: ShareData): string {
+  if ('career' in d) return tx(T.career_head);
   const s = d.summary;
   if (s.reason === 'towed') return tx(T.towed);
   if (s.reason === 'fired') return tx(T.fired);
@@ -53,6 +62,7 @@ function headline(d: ShareData): string {
 }
 
 function portrait(d: ShareData): string {
+  if ('career' in d) return 'offended.png';
   const s = d.summary;
   if (s.reason === 'fired') return 'offended.png';
   if (s.reason === 'towed') return 'panic.png';
@@ -76,7 +86,14 @@ function rideLine(): string {
 
 const num = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');
 
+const kickerOf = (d: ShareData): string => ('career' in d ? tx(T.career_kicker) : d.header ?? tx(T.kicker));
+const marksOf = (d: ShareData): ShareMark[] => ('career' in d ? [] : d.marks);
+
 function statLines(d: ShareData): string[] {
+  if ('career' in d) {
+    const c = d.career;
+    return [tx(T.career_work, { w: c.weeks, d: num(c.deliveries) }), tx(T.career_lies, { c: num(c.caught), b: num(c.believed) }), tx(T.career_stolen, { n: num(c.stolen) }), rideLine()];
+  }
   const s = d.summary;
   const a = [tx(T.trusted, { n: s.trusted }), tx(T.walls_stat, { n: d.walls })];
   if (d.smashed > 0) a.push(tx(T.smashed_stat, { n: d.smashed }));
@@ -173,7 +190,7 @@ export async function renderShareCard(d: ShareData): Promise<Blob> {
   if (face) g.drawImage(face, faceX, L.bottom - L.face + 10, L.face, L.face);
 
   // Kicker pill (Daily Route header goes here).
-  const kicker = d.header ?? `YOLDAŞ · ${tx(T.kicker)}`;
+  const kicker = 'header' in d && d.header ? d.header : `YOLDAŞ · ${kickerOf(d)}`;
   g.font = `900 26px ${FONT}`;
   const kw = g.measureText(kicker).width + 36;
   g.fillStyle = L.pill;
@@ -208,9 +225,10 @@ export async function renderShareCard(d: ShareData): Promise<Blob> {
   }
 
   // Marks fill the space left above the bottom edge, shrinking to fit both the width and the height.
-  const rows = markRows(d.marks);
+  const marks = marksOf(d);
+  const rows = markRows(marks);
   if (rows.length) {
-    const perRow = Math.ceil(d.marks.slice(-MAX_MARKS).length / rows.length);
+    const perRow = Math.ceil(marks.slice(-MAX_MARKS).length / rows.length);
     const room = Math.max(L.bottom - y, 30);
     const px = Math.max(16, Math.min(MARK_MAX_PX, textW / (perRow * 1.2), room / (rows.length * 1.15 + 0.3)));
     g.font = `${px}px ${FONT}`;
@@ -233,8 +251,8 @@ export async function renderShareCard(d: ShareData): Promise<Blob> {
 }
 
 export function shareText(d: ShareData): string {
-  const rows = markRows(d.marks);
-  return [`Maps From Hell · ${d.header ?? tx(T.kicker)}`, headline(d), ...rows, ...statLines(d), 'https://mapsfromhell.com/?utm_source=share'].join('\n');
+  const rows = markRows(marksOf(d));
+  return [`Maps From Hell · ${kickerOf(d)}`, headline(d), ...rows, ...statLines(d), 'https://mapsfromhell.com/?utm_source=share'].join('\n');
 }
 
 export async function shareCard(d: ShareData): Promise<'shared' | 'saved' | 'cancelled'> {

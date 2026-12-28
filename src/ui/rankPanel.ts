@@ -22,6 +22,7 @@ const T = {
   new_cards: { tr: 'Yeni kartlar: {name}', en: 'New cards: {name}' },
   gift: { tr: 'Hediye: {name}', en: 'Gift: {name}' },
   cosmetic: { tr: 'Garajda açıldı: {name}', en: 'Now in the garage: {name}' },
+  replay: { tr: 'Finali bir daha izle', en: 'Watch the finale again' },
   malf: { tr: 'Arızalar {found}/{total}', en: 'Malfunctions {found}/{total}' },
   stories: { tr: 'Hikâyeler {found}/{total}', en: 'Stories {found}/{total}' },
 } satisfies Record<string, L10n>;
@@ -54,7 +55,8 @@ export function powerRow(parent: HTMLElement, rank: RankDef, cls: string) {
 }
 
 // The six ranks: what I have, what the next one brings, and for the later ones only their names.
-export function openRanks(host: HTMLElement, opener?: HTMLElement | null) {
+// `replayFinale`: where the final scene can be started from.
+export function openRanks(host: HTMLElement, opener?: HTMLElement | null, replayFinale?: () => void) {
   const d = openDialog(host, { cls: 'dlg-ranks', title: T.title, opener });
   el('p', 'rk-about', d.body, tx(T.about, { n: RAISE_PCT }));
   const now = currentRankIndex();
@@ -71,6 +73,15 @@ export function openRanks(host: HTMLElement, opener?: HTMLElement | null) {
     const what = !known ? tx(T.secret) : r.power ? `${tx(r.power.name)}: ${tx(r.power.desc)}` : tx(T.intern);
     const cards = UNLOCKS[r.index].filter((u) => u.kind === 'card').length;
     el('span', 'rk-what', text, r.index === now + 1 && cards ? `${what} ${tx(T.cards, { n: cards })}.` : what);
+  }
+  if (replayFinale && !RANKS[now + 1]) {
+    const b = el('button', 'btn btn-secondary rk-replay', d.body);
+    b.type = 'button';
+    el('span', 'btn-label', b, tx(T.replay));
+    b.onclick = () => {
+      d.close();
+      replayFinale();
+    };
   }
   const m = collectionCount('malfunction');
   const s = collectionCount('story');

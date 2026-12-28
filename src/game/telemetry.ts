@@ -112,6 +112,10 @@ export function introEnded(outcome: 'watched' | 'skipped' | 'failed', beat: stri
   track('intro_end', { outcome, beat, seconds: Math.round(seconds), replay });
 }
 
+export function finaleSeen(skipped: boolean, seconds: number, replay: boolean) {
+  track('finale_seen', { skipped, seconds: Math.round(seconds), replay });
+}
+
 // Time actually played, told by src/net/analytics.ts (the page in front) and main.ts (each frame with the car moving).
 // Sent in parts, so a page that dies loses little: `seconds` adds up to the play time, `session_seconds` is the
 // running total of this page load, and the last part's `stage` is where the player left.
@@ -159,7 +163,7 @@ export function reportPlay() {
   part.seconds = part.drive = part.frames = part.slow = 0;
 }
 
-export function shared(kind: 'card' | 'clip', result: string) {
+export function shared(kind: 'card' | 'clip' | 'finale', result: string) {
   track('shared', { kind, result });
 }
 

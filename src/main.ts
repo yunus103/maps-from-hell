@@ -4,7 +4,7 @@ import { chunk, joinLater, lateArrivals, onArrival, prefetch, within } from './n
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, createFrameMeter, installPerf, PERF } from './debug';
-import { readInput } from './input';
+import { readInput, type DriveInput } from './input';
 import { Car, carParams } from './car';
 import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
@@ -84,6 +84,8 @@ import { watchCrashes } from './net/crashMark';
 import { readJSON, writeJSON } from './storage';
 import { droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
+import { totals } from './game/totals';
+import { finalePlace } from './game/missions/finale';
 
 initAnalytics(); // before the first await, so a boot that fails is counted too
 const atStage = watchCrashes(TIER);
@@ -99,7 +101,9 @@ const params = new URLSearchParams(location.search);
 const DEV = params.has('dev');
 const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
-const CLOCK_PHASES: GamePhase[] = ['ftue', 'city', 'board', 'driving', 'update', 'continue'];
+const PARKED: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: true, reset: false };
+const SETTLE_STEPS = 90;
+const CLOCK_PHASES: GamePhase[] = ['ftue', 'city', 'board', 'driving', 'update', 'continue', 'finale'];
 const NO_CITY_EVENTS: CityEvent[] = [];
 const FREE_CLOCK = 0.5; // free drive's traffic density: midday, outside both rush hours
 const CRASH_LINE_COOLDOWN = 8; // s; also starts on a fake-road hit, which has its own line
@@ -515,6 +519,11 @@ const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
 const DAILY_LOG_KEY = 'mfh.daily.log.v1'; // the daily's marks, for sharing its result again later
 function shareShift() {
   const st = game!.shift.state;
+  if (st.phase === 'finale') {
+    const sent = shareCard({ career: totals() });
+    sent.then((result) => shared('finale', result), () => {});
+    return sent;
+  }
   const sum = st.summary!;
   const kept = sum.daily ? readJSON<(typeof runLog & { day: number }) | null>(DAILY_LOG_KEY, null) : null;
   const log = kept && kept.day === sum.daily ? kept : runLog;
@@ -622,6 +631,7 @@ function createGame(graph: WorldGraph) {
     continueShift: () => void showRewardedAd().then((ok) => ok && shift.acceptContinue()),
     declineContinue: () => shift.declineContinue(),
     closeWeek: () => shift.closeWeek(),
+    playFinale: () => onceBuilt(finalePlace(graph.spawn).spawn, () => shift.startFinale()),
     resume: () => shift.setPaused(false),
     quitToTitle: () => {
       voice.stop();
@@ -853,6 +863,14 @@ function placeCar(x: number, z: number, heading: number) {
   accumulator = 0;
   details?.placed(performance.now() - start);
 }
+// A scene outside the drive phases: the car is let down onto its wheels before the picture, not during it.
+function settleCar() {
+  for (let i = 0; i < SETTLE_STEPS; i++) {
+    car.step(PARKED, PHYSICS_DT);
+    world.step();
+  }
+  car.syncVisual(1);
+}
 // The road's answer to a fake street: a frozen beat, a push-in, debris.
 function fakeHitFx() {
   hitStop = FAKE_HIT_STOP;
@@ -1065,6 +1083,9 @@ function musicFor(phase: GamePhase) {
     setTimeout(() => game?.shift.state.phase === 'shiftEnd' && playSting('jingle_payout'), PAYOUT_JINGLE_DELAY);
   } else if (phase === 'week' && game?.shift.state.summary?.week?.status === 'reached') {
     playSting('jingle_payout');
+  } else if (phase === 'finale') {
+    radioOn = false;
+    playMusic('radio_son_teslimat');
   }
 }
 
@@ -1074,6 +1095,7 @@ function onPhase(phase: GamePhase) {
   musicFor(phase);
   // Voice keeps talking over menus (board/update/end lines); only the pause screen silences it.
   game!.voice.setPaused(phase === 'paused');
+  if (phase !== 'finale') game!.cutscene.letGo();
   if ((phase === 'title' || phase === 'free') && clockLit) {
     clockLit = false;
     lighting.setPreset(timeOfDay.getValue());
@@ -1169,13 +1191,13 @@ function updateGame(dt: number, impact: number) {
         if (e.kind === 'dropoff' && e.place) lastDropoff = e.place;
         break;
       case 'cutscene':
-        cutscene.play(e.req, () => shift.cutsceneDone(e.req));
-        break;
-      case 'upset':
-        nav.upset();
+        cutscene.play(e.req, (skipped) => shift.cutsceneDone(e.req, skipped));
         break;
       case 'door':
         if (!cutscene.active()) doorFigure.show(e.moment, lastDropoff, sample);
+        break;
+      case 'upset':
+        nav.upset();
         break;
       case 'doorClear':
         doorFigure.hide();
@@ -1190,6 +1212,7 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'placeCar':
         placeCar(e.spawn.x, e.spawn.z, e.spawn.heading);
+        if (shift.state.phase === 'finale') settleCar();
         damage.reset();
         load.setLoad(null);
         drift.reset();
@@ -1430,7 +1453,7 @@ renderer.setAnimationLoop((time) => {
   const simulate = !game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase));
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
   // display still lands on ~30 (or ~60) fps, not every 6th frame. The 1 ms slack keeps a 60 Hz display at 60.
-  const frameMs = !booted ? 0 : !simulate ? MENU_FRAME_MS : settings.fpsCap ? 1000 / settings.fpsCap : 0;
+  const frameMs = !booted ? 0 : !simulate && !game?.cutscene.active() ? MENU_FRAME_MS : settings.fpsCap ? 1000 / settings.fpsCap : 0;
   if (frameMs) {
     if (time - lastPacedFrame < frameMs - 1) return;
     lastPacedFrame = Math.max(lastPacedFrame + frameMs, time - frameMs);
