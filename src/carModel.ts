@@ -5,6 +5,7 @@ import { coatKey, shadeCoat } from './coat';
 import { gltfLoader } from './gltf';
 import { freeImage } from './net/files';
 import { MOBILE } from './quality';
+import { WHEEL_MAT, tyreWidth, wheelGeometry as partWheel } from './partsModel';
 import { splitTwoSided, twoSidedPair } from './twoSided';
 
 // Prototype "sedan" proportions. Car faces +Z, wheels touch y = 0.
@@ -40,7 +41,7 @@ const PAINT = 0xffffff;
 const PAINT_SHADE = 0x999999;
 
 export type Livery = 'courier' | 'taxi' | 'yoldas';
-export type Socket = 'mirror' | 'rear' | 'roof' | 'horn';
+export type Socket = 'mirror' | 'rear' | 'roof' | 'horn' | 'body'; // no GLB has a 'body' one: model space
 
 export type CarModel = {
   group: THREE.Group; // car.ts drives its transform (and its scale, for placeholder vehicles)
@@ -55,6 +56,7 @@ export type CarModel = {
   leans: boolean; // two-wheeler: garageLook leans `body` into corners
   stage: boolean; // the garage's: full detail whatever the device
   respray: boolean; // a bought paint: the courier livery's odd-coloured door goes too
+  tyres: number; // bought tyre level, 0 = the GLB's own wheels
   dims: ModelDims;
 };
 
@@ -304,7 +306,7 @@ export function createCarModel(stage = false): CarModel {
     body.add(pivot);
     return { pivot, spin };
   });
-  const model: CarModel = { group, body, wheels, paint, livery: 'courier', root: null, file: null, template: null, want: null, leans: false, stage, respray: false, dims: FALLBACK_DIMS };
+  const model: CarModel = { group, body, wheels, paint, livery: 'courier', root: null, file: null, template: null, want: null, leans: false, stage, respray: false, tyres: 0, dims: FALLBACK_DIMS };
   const start = activeVehicle().model ?? DEFAULT_MODEL;
   if (!loaded.get(start)) buildFallback(model);
   setVehicleModel(model, start);
@@ -391,6 +393,7 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
     node.position.set(0, 0, 0);
     spin.add(node);
   });
+  fitTyres(model);
 
   const cosmetics: THREE.Object3D[] = [];
   model.body.traverse((o) => o.name.startsWith('cosmetic-') && cosmetics.push(o));
@@ -402,6 +405,36 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
   model.body.rotation.set(0, 0, 0);
   for (const c of cosmetics) socketOf(model, c.userData.socket).add(c);
   showLiveryParts(model);
+}
+
+export function setTyres(model: CarModel, level: number) {
+  if (model.tyres === level) return;
+  model.tyres = level;
+  fitTyres(model);
+}
+
+// The bought wheels in place of the GLB's, at their size and hub: wider, a little more of it outwards.
+type StockWheel = { geometry: THREE.BufferGeometry; material: THREE.Material };
+function fitTyres(model: CarModel) {
+  if (!model.file) return; // the code-built car keeps its own
+  model.wheels.forEach(({ spin }, i) => {
+    const node = spin.children[0];
+    if (!(node instanceof THREE.Mesh)) return;
+    const stock: StockWheel = (node.userData.stock ??= { geometry: node.geometry, material: node.material });
+    node.scale.set(1, 1, 1);
+    node.position.set(0, 0, 0);
+    node.rotation.set(0, 0, 0);
+    if (!model.tyres) return void Object.assign(node, stock);
+    if (!stock.geometry.boundingBox) stock.geometry.computeBoundingBox();
+    const { min, max } = stock.geometry.boundingBox!;
+    const half = (max.x - min.x) / 2;
+    const wide = half * tyreWidth(model.tyres, model.leans);
+    const side = model.leans ? 0 : Math.sign(WHEEL_LAYOUT[i].x);
+    Object.assign(node, { geometry: partWheel(model.tyres, model.leans), material: WHEEL_MAT });
+    node.scale.set(wide, model.dims.wheelR[i], model.dims.wheelR[i]);
+    node.position.x = (min.x + max.x) / 2 + side * (wide - half) * 0.5;
+    if (side < 0) node.rotation.y = Math.PI; // outer face outwards
+  });
 }
 
 const measured = new WeakMap<THREE.Group, ModelDims>(); // by template: every vertex is looked at
