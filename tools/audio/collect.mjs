@@ -144,12 +144,13 @@ export const customerSpeaker = (nameEn) =>
 export async function collect() {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom', logLevel: 'error' });
   const items = [];
+  const voiceless = []; // speakers without a voice in voices.json yet: their lines can be listed, not generated
   const labels = {}; // subtitle label (en) -> speaker key, for the runtime
   const add = (tier, speaker, text, extra = {}) => {
     if (text.includes('{')) return; // params are filled at runtime: TTS fallback
     const s = spoken(text).trim();
     if (!/\p{L}/u.test(s)) return; // "…" alone
-    items.push({ tier, speaker, lang: LANG, text: s, ...extra });
+    (CONFIG.speakers[speaker] ? items : voiceless).push({ tier, speaker, lang: LANG, text: s, ...extra });
   };
   try {
     const lines = await server.ssrLoadModule('/src/game/lines.ts');
@@ -205,8 +206,7 @@ export async function collect() {
     for (const l of Object.values(cust.CAKE_LINES).flat(2)) add(4, l.voice, l[LANG], { group: 1, sub: 2 });
     const { PARROT_LINES, TV_LINES } = await server.ssrLoadModule('/src/game/loadLines.ts');
     for (const [speaker, list] of [['parrot', Object.values(PARROT_LINES).flatMap((s) => Object.values(s))], ['spiker', Object.values(TV_LINES).flat()]]) {
-      if (CONFIG.speakers[speaker]) for (const l of list) add(4, speaker, l[LANG]);
-      else console.warn(`${speaker}: no voice in voices.json yet, ${list.length} lines left out`);
+      for (const l of list) add(4, speaker, l[LANG]);
     }
 
     // Pedestrian barks: every archetype in its own voice; gather/argue lines exist once per voice.
@@ -242,10 +242,14 @@ export async function collect() {
     ...block(source('shift.ts'), 'PED_LINES'),
     ...block(source('mechanic.ts'), 'HINT_LINE'),
   ]) add(5, 'yoldas', t);
+  for (const m of source('missions/bigJobs.ts').matchAll(new RegExp(String.raw`\byoldas: l\(${LIT}`, 'g'))) add(5, 'yoldas', unquote(m[1]));
+  for (const m of source('missions/finale.ts').matchAll(new RegExp(String.raw`\bsays\('(\w+)', ${LIT}`, 'g'))) add(5, 'yoldas', unquote(m[2]), { mood: m[1] });
   for (const t of block(source('mechanic.ts'), 'LINES')) add(5, 'mechanic', t);
   // Kerem's online meeting: the boss on the phone, and his answers.
   for (const t of block(source('passengers.ts'), 'MEETING_BOSS')) add(4, 'customer_m', t);
   for (const t of block(source('passengers.ts'), 'MEETING_KEREM')) add(3, 'plaza', t);
+
+  if (voiceless.length) console.warn(`no voice in voices.json yet: ${[...new Set(voiceless.map((it) => it.speaker))].join(', ')} (${voiceless.length} lines left out)`);
 
   // Dedupe by speaker + text, keeping the most urgent tier.
   const seen = new Map();
@@ -255,5 +259,5 @@ export async function collect() {
     if (!prev) seen.set(k, it);
     else if (it.group && (!prev.group || it.group < prev.group)) [prev.group, prev.sub] = [it.group, it.sub];
   }
-  return { items: [...seen.values()], labels };
+  return { items: [...seen.values()], labels, voiceless };
 }
