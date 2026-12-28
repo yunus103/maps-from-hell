@@ -103,8 +103,8 @@ export const seenUpdates = (): readonly UpdateId[] => save.seen;
 export const updateDue = (): boolean => save.updatedFor <= save.done; // the shift at hand has no update yet
 export const weekCards = (): readonly UpdateId[] => save.cards;
 export const lastWeekCards = (): readonly UpdateId[] => save.lastCards;
-// Two cards in the first shift of a week, one in each later one. A shift quit and started again owes nothing twice.
-export const cardsDue = (): number => save.done + 2 - save.picked;
+// One card a shift. A shift quit and started again owes nothing twice.
+export const cardDue = (): boolean => save.picked <= save.done;
 export const cardsPicked = (): number => save.picked;
 export function setWeekUpdates(updates: readonly UpdateId[], seen: readonly UpdateId[]) {
   save.updates = [...updates];

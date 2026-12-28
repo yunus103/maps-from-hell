@@ -15,7 +15,6 @@ import { career, careerShifts } from '../game/progression';
 import { weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { replacedBy } from '../game/updates';
-import { cardsDue } from '../game/week';
 import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
@@ -417,8 +416,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const head = el('div', 'scr-head', sc);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(s.carrying ? S.carry_title : S.cards_title));
-    const sub = el('p', 'scr-sub', ht, tx(s.carrying ? S.carry_sub : s.daily === null ? S.cards_sub_week : S.cards_sub_day));
-    if (!s.carrying && s.daily === null && cardsDue() > 1) sub.append(` ${tx(S.cards_left, { n: cardsDue() })}`);
+    el('p', 'scr-sub', ht, tx(s.carrying ? S.carry_sub : s.daily === null ? S.cards_sub_week : S.cards_sub_day));
 
     if (s.carrying) {
       const grid = el('div', 'carry-grid', sc);

@@ -238,7 +238,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 - [ok] Few, strong, kept for the whole week. Cards nobody notices go.
 - [ok] Picked at the start of a shift, after the day's update is shown: one of three. Nothing interrupts the driving.
-- [for now] Two in the first shift of a week, one in each later shift (4-6 per week).
+- [ok] One in each shift, the first of the week too (3-5 per week): two picks in a row felt odd in play (Dec 28).
 - [ok] Ranks unlock new cards, so a promotion is felt. The final game gets more cards.
 - [ok] The list (17):
   - Mahalle Bilgisi: 2 closed roads shown in advance. Its stronger form Ezbere Bilirim: 5.
