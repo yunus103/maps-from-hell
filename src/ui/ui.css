@@ -699,11 +699,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .ticket-locked {
   display: flex; align-items: center; gap: 0.6em; max-width: 100%; padding: 0.45em 1em;
   background: var(--paper); border: 0.14em dashed var(--ink); border-radius: 0.8em;
-  color: var(--ink); opacity: 0.6; filter: grayscale(1); pointer-events: none; font-weight: 900;
+  color: var(--ink); opacity: 0.8; filter: grayscale(1); pointer-events: none; font-weight: 900;
 }
 .locked-ico { font-size: 1.5em; }
 .locked-name, .locked-need { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.locked-need { opacity: 0.8; }
 .pair {
   position: relative; display: flex; align-items: center; gap: 1.2em; max-width: 100%; min-height: 44px; padding: 0.45em 1.2em;
   font: inherit; color: var(--ink); text-align: left; cursor: pointer; pointer-events: auto;
@@ -714,6 +713,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .pair-stops { display: flex; align-items: center; gap: 0.3em; }
 .pair-ico { width: 1.5em; height: 1.5em; }
 .pair-img { width: 2.4em; height: 2.4em; object-fit: contain; }
+.pair-img.fb { width: auto; height: auto; font-size: 1.9em; line-height: 1; }
 .pair-arrow { font-size: 1.3em; font-weight: 900; margin-inline: 0.15em; }
 .pair-text, .pair-stat { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
 .pair-text strong { font-size: 1.35em; font-weight: 900; }
@@ -1087,7 +1087,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   /* board / update: room for a two-line docked subtitle */
   .screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
-  .scr-board .scr-sub { display: none; }
+  .scr-board:not(.scr-only) .scr-sub { display: none; } /* one fixed job: why there is nothing to choose */
   .screen.scr-board:has(.tip-help) { gap: 0.3em; } /* the tip ends above the subtitle */
   /* the explanation as one paragraph across the width: two lines instead of four */
   .tip-help { max-width: 100%; padding: 0.35em 0.8em; gap: 0.6em; }
@@ -1168,6 +1168,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .pair { padding: 0.15em 1em; gap: 1em; font-size: 11px; }
   .pair-key { display: none; }
   #ui:has(.pair) .hud-result.docked { display: none; } /* the folded receipt would lie on the strip */
+  #ui:has(.hud-result.show.docked) .ticket-locked { visibility: hidden; } /* the teaser gives its place to the receipt while that is up */
   .locked-ico { font-size: 1.3em; }
 
   /* continue: info on the left, the two big buttons on the right, between the thumbs */
@@ -1201,6 +1202,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .hud-order :is(.order-cell, .dest-pointer) { padding-inline: 0.25em 0.4em; }
 }
 @container app (max-height: 500px) and (max-width: 720px) {
+  .sub-text { -webkit-line-clamp: 4; line-clamp: 4; } /* the band between the thumbs is narrow here: the longest lines lost their end */
   .hud-order:not(:has(.order-second.show)) .order-item:not(.live) { display: none; } /* with two orders the picture says which one is next */
   /* an SE with the clip button too has no room: the strip drops to its own row under the corner buttons, centred
      between the tip row and the phone */
