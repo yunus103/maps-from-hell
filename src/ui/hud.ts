@@ -1,6 +1,6 @@
 import './ui.css';
 import type {
-  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, PackageKind, Place, RoadGraph, ShiftEvent, ShiftState, TipReason,
+  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, Place, RoadGraph, ShiftEvent, ShiftState, TipReason,
 } from '../game/types';
 import { getLang, onLangChange, tx } from '../game/lang';
 import { S } from './strings';
@@ -8,6 +8,7 @@ import { playSfx } from '../sfx';
 import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
 import { SS } from './settingsPanel';
 import { createDestPointer } from './destPointer';
+import { createLoadArt } from './loadArt';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
@@ -81,11 +82,8 @@ const STAR_POP_MS = 110; // between stars
 const STAMP_SFX_MS = 750; // matches the receipt stamp's CSS animation delay
 const COIN_TICK_MS = 90;
 const LONG_NAME = 16; // chars; longer place names get a smaller font on the phone card
-// Package cell bar turns red below this condition (heavy: the 4-star cap, passenger: the 3-star cap).
-const PKG_DANGER: Record<PackageKind, number> = { normal: 0, fragile: 35, urgent: 0, heavy: 50, passenger: 40 };
-const PKG_LABEL: Record<PackageKind, L10n> = {
-  normal: S.lbl_fragile, fragile: S.lbl_fragile, urgent: S.lbl_urgent, heavy: S.lbl_heavy, passenger: S.lbl_passenger,
-};
+const COMFORT_DANGER = 40; // the comfort bar turns red below this (the 3-star cap)
+const LOAD_POP_MS = 900;
 type Tone = 'good' | 'bad' | 'info' | 'late';
 
 type Part = 'status' | 'order' | 'phone' | 'speed' | 'hint' | 'radio';
@@ -163,10 +161,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   el('span', 'leg-arrow', orderRoute, '→');
   const legDrop = el('span', 'leg leg-drop', orderRoute);
   const pkgBox = el('div', 'order-cell order-pkg', order);
-  let pkgLabel: L10n = S.lbl_fragile;
-  const pkgFragile = pic(ICON + 'fragile.svg', '🥚', 'cell-ico pkg-fragile', pkgBox);
+  let pkgLabel: L10n = S.lbl_urgent;
   const pkgUrgent = pic(ICON + 'urgent.svg', '⏰', 'cell-ico pkg-urgent', pkgBox);
-  const pkgHeavy = pic(ICON + 'heavy.svg', '📦', 'cell-ico pkg-heavy', pkgBox);
   const pkgPassenger = pic(ICON + 'passenger.svg', '🧍', 'cell-ico pkg-passenger', pkgBox);
   const pkgBar = el('div', 'bar bar-thin', pkgBox);
   const pkgFill = el('div', 'bar-fill', pkgBar);
@@ -364,6 +360,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setClass(ratingChip, 'warn', s.rating < RATING_WARN);
   }
 
+  let drawLoad: ReturnType<typeof createLoadArt> | null = null; // from the pickup on
+
   function updateOrder(s: ShiftState) {
     const o = s.order;
     setClass(order, 'has-order', o !== null);
@@ -374,13 +372,23 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       orderItem.textContent = '';
       if (offer.item.icon.includes('/')) pic(offer.item.icon, '📦', 'item-img', orderItem);
       else el('span', 'item-img fb', orderItem, offer.item.icon);
-      setClass(pkgBox, 'show', offer.package !== 'normal');
-      setClass(pkgFragile, 'show', offer.package === 'fragile');
+      drawLoad = null;
+      orderItem.classList.remove('live', 'wide');
+      // A load shows its own state in the drawing; only a deadline or a passenger needs the bar.
+      setClass(pkgBox, 'show', !o.load && (offer.package === 'urgent' || offer.package === 'passenger'));
       setClass(pkgUrgent, 'show', offer.package === 'urgent');
-      setClass(pkgHeavy, 'show', offer.package === 'heavy');
       setClass(pkgPassenger, 'show', offer.package === 'passenger');
-      pkgLabel = PKG_LABEL[offer.package];
+      pkgLabel = offer.package === 'passenger' ? S.lbl_passenger : S.lbl_urgent;
       pkgBox.title = tx(pkgLabel);
+    }
+    if (o.load && o.phase === 'toDropoff') {
+      if (!drawLoad) {
+        orderItem.textContent = '';
+        drawLoad = createLoadArt(orderItem, o.load);
+        orderItem.classList.add('live');
+        orderItem.classList.toggle('wide', orderItem.querySelector('.wide') !== null);
+      }
+      drawLoad(o.load);
     }
     setText(legPick, tx(offer.pickup.name));
     setText(legDrop, tx(offer.dropoff.name));
@@ -388,9 +396,9 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setClass(legDrop, 'active', o.phase === 'toDropoff');
 
     const r = o.elapsed / Math.max(1, offer.expectedTime);
-    if (offer.package === 'fragile' || offer.package === 'heavy' || offer.package === 'passenger') {
+    if (offer.package === 'passenger') {
       setFrac(pkgFill, o.packageHealth / 100);
-      setClass(pkgBox, 'danger', o.packageHealth < PKG_DANGER[offer.package]);
+      setClass(pkgBox, 'danger', o.packageHealth < COMFORT_DANGER);
     } else if (offer.package === 'urgent') {
       setFrac(pkgFill, 1 - o.elapsed / (2 * offer.expectedTime));
       setClass(pkgBox, 'danger', r > 1.5);
@@ -640,13 +648,16 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
 
   const ratingLine = (after: number) => `${tx(S.res_rating)} ${decimal(prevRating, 1)} → ${decimal(after, 1)}`;
 
+  const ARRIVED = { fine: S.res_fine, battered: S.res_battered, mess: S.res_mess };
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
     const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}`];
-    if (r.offer.package === 'fragile') {
-      lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${pct(Math.round(r.condition))}`);
-    } else if (r.offer.package === 'heavy') {
-      lines.push(`${tx(S.res_condition)} ${pct(Math.round(r.condition))}`);
+    if (r.load && r.arrived) {
+      const { soul, left, total, writing } = r.load;
+      const reads = writing?.[total - left];
+      if (soul === 'eggs') lines.push(tx(S.res_eggs, { n: left, total }));
+      else if (reads) lines.push(tx(S.res_cake, { text: tx({ en: reads.en.join(' ').trim(), tr: reads.tr.join(' ').trim() }) }));
+      else lines.push(tx(S.res_load, { how: tx(ARRIVED[r.arrived]) }));
     } else if (r.offer.package === 'passenger') {
       lines.push(`${tx(S.res_comfort)} ${pct(Math.round(r.condition))}`);
     }
@@ -658,7 +669,6 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     // FTUE hire always reads as a win whatever its stars.
     let tone: Tone, title: L10n, stamp: L10n;
     if (ftue) [tone, title, stamp] = ['good', S.hired_title, S.hired_stamp];
-    else if (r.ruined) [tone, title, stamp] = ['bad', S.toast_ruined, S.stamp_ruined];
     else if (r.late) [tone, title, stamp] = ['late', S.res_late, S.stamp_late];
     else if (r.stars <= 2) [tone, title, stamp] = ['bad', S.res_delivered, S.stamp_meh];
     else [tone, title, stamp] = [r.stars >= 4 ? 'good' : 'info', S.res_delivered, S.stamp_delivered];
@@ -752,7 +762,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function pkgWobble(strength: number) {
     const a = 6 + 14 * Math.max(0, Math.min(1, strength)); // deg
     wobble?.cancel();
-    wobble = pkgBox.animate(
+    wobble = (pkgBox.classList.contains('show') ? pkgBox : orderItem).animate(
       [
         { transform: 'rotate(0) scale(1)' },
         { transform: `rotate(${-a}deg) scale(1.12)` },
@@ -762,6 +772,14 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       ],
       { duration: WOBBLE_MS, easing: 'ease-out' },
     );
+  }
+
+  // A comic-book sound that jumps out of the drawing, below the strip's edge.
+  function loadPop(text: string) {
+    order.querySelector('.load-pop')?.remove();
+    const p = el('span', 'load-pop', order, text);
+    p.style.left = `${orderItem.offsetLeft + orderItem.offsetWidth / 2}px`;
+    window.setTimeout(() => p.remove(), LOAD_POP_MS);
   }
 
   function urgentTick(level: 1 | 2) {
@@ -794,14 +812,15 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     tipRow.classList.remove('noted', 'gain', 'loss');
   }
 
-  function tipMoved(delta: number, reason: TipReason) {
-    const again = noteReason === reason;
+  // `own`: the load's own words for what happened ("3 eggs broke").
+  function tipMoved(delta: number, reason: TipReason, own?: L10n) {
+    const again = noteReason === reason && !own;
     noteSum = again ? noteSum + delta : delta;
     const good = noteSum > 0 || reason === 'dodge' || reason === 'forgiven';
     clearTipNote();
     noteReason = reason;
     const why = TIP_WHY[reason];
-    noteMain.textContent = tx(good ? why.up : why.down) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
+    noteMain.textContent = tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
     // Each idea is explained once, ever. The intro has its own captions for them.
     if (!again) {
       const explain = why.told && delta !== 0 && !told[reason] && !root.classList.contains('intro-on');
@@ -849,7 +868,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function event(e: NavEvent | ShiftEvent | HudFx) {
     switch (e.type) {
       case 'toast':
-        toast(tx(e.text, e.params), { sub: e.sub ? tx(e.sub, e.params) : undefined, icon: e.icon, kind: e.tone });
+        toast(tx(e.text, e.params), { sub: e.sub ? tx(e.sub, e.params) : undefined, icon: e.icon, kind: e.tone, ms: e.ms });
         break;
       case 'wrongDoor':
         toast(tx(S.toast_wrong_door), { kind: 'bad' });
@@ -859,6 +878,9 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'pkgWobble':
         pkgWobble(e.strength);
+        break;
+      case 'loadPop':
+        loadPop(tx(e.text));
         break;
       case 'urgentTick':
         urgentTick(e.level);
@@ -881,13 +903,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       case 'target':
         target = e.place;
         break;
-      case 'packageRuined': {
-        const item = cur?.order?.offer.item;
-        slam(tx(S.stamp_smashed), 'bad', { sub: item ? tx(item.name) : tx(S.toast_ruined), icon: item?.icon, priority: 2, cause: 'order' });
-        break;
-      }
       case 'tip':
-        tipMoved(e.delta, e.reason);
+        tipMoved(e.delta, e.reason, e.why);
         break;
       case 'safe':
         safeMoved(e.delta);

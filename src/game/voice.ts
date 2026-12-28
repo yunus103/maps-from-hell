@@ -103,7 +103,7 @@ interface Clip {
 // nav line that waited NAV_HOLD_CRITICAL (and then replayed if they had barely started).
 const CRITICAL = new Set<LineId>([
   'shift_start', 'shift_board', 'shift_update', 'shift_evening', 'shift_evening_low', 'shift_end',
-  're_tip', 're_five_star', 're_two_star', 're_one_star', 're_cake_ruined', 're_picked_up', 're_cancel', 're_suspended', 're_towed',
+  're_tip', 're_five_star', 're_two_star', 're_one_star', 're_mess', 're_picked_up', 're_cancel', 're_suspended', 're_towed',
   're_crash_mine', 're_dead_end', 're_combo',
   'ftue_1', 'ftue_3', 'ftue_hint_tells', 'ftue_pickup', 'ftue_hired',
   'upd_reverse', 'upd_sponsored', 'upd_silent', 'upd_honesty', 'upd_rhyme', 'upd_beta', 'upd_ai', 'upd_speedrun', 'upd_offline',
@@ -553,7 +553,7 @@ export function createVoice(): Voice & VoiceHold {
     talk.push(p.talk);
     if (req.topic) topicAt.set(req.topic, clock);
     if (req.topic === 'crash') folded = 0;
-    free?.onPlay?.();
+    (free ?? req.opts).onPlay?.();
     const end = () => {
       if (cur === p && !p.done) finish(p);
     };

@@ -182,6 +182,36 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .item-img { width: 2.8em; height: 2.8em; }
 .item-img.fb { width: auto; height: auto; font-size: 1.9em; }
+/* the live drawing of the load, from the pickup on (loadArt.ts): it takes the place of the condition bar */
+.order-item.live { width: 5.2em; }
+.order-item.live.wide { width: 8em; }
+.load-art { display: block; width: 100%; height: 100%; font-family: var(--font); font-weight: 900; }
+.load-art text { stroke: none; fill: var(--ink); text-anchor: middle; }
+.la-num { font-size: 25px; }
+.la-ice { font-size: 13px; fill: #a3224a !important; }
+.la-move { transition: transform 0.12s linear; }
+.la-drum, .la-bird { transform-box: fill-box; transform-origin: center; }
+.la-spin { animation: la-shake 0.12s linear infinite; }
+.la-spin .la-drum { animation: la-turn 0.35s linear infinite; }
+.la-ball { animation: la-ball 2.4s ease-in-out infinite; }
+.la-swim { animation: la-swim 2.2s ease-in-out infinite; }
+.la-drip { animation: la-drip 1.1s ease-in infinite; }
+@keyframes la-shake { 0%, 100% { transform: translate(-1.2px, 0); } 50% { transform: translate(1.2px, -0.8px); } }
+@keyframes la-turn { to { transform: rotate(360deg); } }
+@keyframes la-ball { 0%, 100% { transform: translate(-20px, 6px); } 30% { transform: translate(8px, -8px); } 65% { transform: translate(20px, 4px); } }
+@keyframes la-swim { 0%, 100% { transform: translateX(-3px); } 50% { transform: translateX(3px); } }
+@keyframes la-drip { from { transform: translateY(-3px); opacity: 1; } to { transform: translateY(13px); opacity: 0.2; } }
+.load-pop {
+  position: absolute; top: 100%; z-index: 2; margin-top: -0.7em; padding: 0 0.45em; pointer-events: none; white-space: nowrap;
+  background: var(--gold); border: var(--line); border-radius: 0.6em; font-weight: 900; font-size: max(12px, 1.05em);
+  transform: translateX(-50%) rotate(-5deg); animation: load-pop 0.9s ease-out both;
+}
+@keyframes load-pop {
+  0% { transform: translateX(-50%) rotate(-12deg) scale(0.4); opacity: 0; }
+  20% { transform: translateX(-50%) rotate(-5deg) scale(1.15); opacity: 1; }
+  75% { transform: translateX(-50%) rotate(-5deg) scale(1); opacity: 1; }
+  100% { transform: translateX(-50%) rotate(-5deg) scale(1); opacity: 0; }
+}
 .order-route { flex: 0 1 auto; display: flex; align-items: center; gap: 0.35em; min-width: 0; font-size: 1.05em; }
 .leg { flex: 0 1 auto; min-width: 2.5em; max-width: 11em; line-height: 1.1; opacity: 0.45; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .leg-arrow { flex: none; }
@@ -1158,10 +1188,10 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .hud-order :is(.order-cell, .dest-pointer) { padding-inline: 0.25em 0.4em; }
 }
 @container app (max-height: 500px) and (max-width: 720px) {
-  .hud-order .order-item { display: none; }
+  .hud-order .order-item:not(.live) { display: none; }
   /* an SE with the clip button too has no room: the strip drops to its own row under the corner buttons, centred
      between the tip row and the phone */
-  #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud:not([data-phase="ftue"]) .hud-order:has(.order-pkg.show) {
+  #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud:not([data-phase="ftue"]) .hud-order:has(.order-pkg.show, .order-item.live) {
     top: calc(var(--inset-t) + 44px + 0.6em);
     left: var(--inset-l); right: var(--inset-r);
   }

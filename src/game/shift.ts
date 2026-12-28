@@ -7,6 +7,7 @@ import {
   EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, calledOffFare, carPos, deliver, distanceFare, isLate, legSeconds, resetOrderMemory, routeLeg,
   shouldCancel, startOrder, updatePackage,
 } from './orders';
+import { lossLira, lossWhy } from './loads';
 import { createTip } from './tip';
 import { partsPay } from './vehicles';
 import { finishShift, payRaise, savedSafe, weekSeed, weekView } from './week';
@@ -53,12 +54,11 @@ const SPONSOR_MIN_EXTRA = 20;
 const SPONSOR_MAX_EXTRA = 220;
 const SPONSOR_TIME_SHARE = 0.5;
 const SPONSOR_AD_PAY = 15; // ₺ for driving past the sponsor, × mods.adMul
-// YOLDAŞ Insurance: following a lie into a fake street is the joke, not the end of the order. The crash's package
-// damage (over a short window, the impact can span frames) is capped, costs no tip (her cut is the loss) and can't
-// ruin it; a package ruined later on that order costs half the rating.
+// YOLDAŞ Insurance: following a lie into a fake street is the joke, not the end of the order. Over a short window (the
+// impact can span frames) what the crash does to the load costs no tip (her cut is the loss), and a passenger's
+// comfort falls by so much at most.
 const INSURE_WINDOW = 0.6; // s after the hit
-const INSURE_MAX_LOSS = 35; // condition points that hit may take
-const INSURED_RATING_SHARE = 0.5;
+const INSURE_MAX_LOSS = 35; // comfort points that hit may take
 const FTUE_PICKUP_HINT_DIST = 25; // m
 const FTUE_TELL_HINT_DELAY = 3; // s after the scripted crash
 const RESULT_HOLD = 2; // s on the road with the delivery/cancel result before the next screen: its count-up and stamp take 1.1
@@ -394,8 +394,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     then?.();
   }
 
-  function rate(stars: number, share = 1) {
-    state.rating = Math.min(5, Math.max(0, state.rating + (stars - state.rating) * RATING_WEIGHT * share));
+  function rate(stars: number) {
+    state.rating = Math.min(5, Math.max(0, state.rating + (stars - state.rating) * RATING_WEIGHT));
   }
 
   function endShift(reason: EndReason) {
@@ -542,8 +542,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       state.money += ad;
       emit({ type: 'money', amount: ad, reason: 'ad' });
     }
-    rate(result.stars, result.ruined && order.insured ? INSURED_RATING_SHARE : 1);
-    const line = result.ruined ? 're_cake_ruined' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star'
+    rate(result.stars);
+    const line = result.load?.soul === 'fish' ? 'load_fish_bye' : result.arrived === 'mess' ? 're_mess' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star'
       : result.tip > 0 && !result.late ? 're_tip' : null;
     if (line) voice.say(line, { ctx: rideCtx(order) });
     starsSum += result.stars;
@@ -607,17 +607,18 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (!ftue) runningTip.update(order, dt);
     if (order.phase === 'toDropoff') {
       const before = order.packageHealth;
-      let ruined = updatePackage(order, car, dt, state.mods);
+      const beat = updatePackage(order, car, dt, state.mods);
       insureT -= dt;
-      if (insureT > 0 && order.packageHealth < before) {
+      if (beat && order.load) {
+        emit({ type: 'load', beat });
+        if (beat.lost > 0 && insureT <= 0 && !ftue) runningTip.loadHit(lossLira(order.load, beat.lost), lossWhy(order.load, beat.lost));
+      } else if (insureT > 0 && order.packageHealth < before) {
         const loss = Math.min(before - order.packageHealth, insureLeft);
         if (before - order.packageHealth > loss && !order.insured) voice.say('re_insured', { valid: () => state.order === order, ctx: rideCtx(order) });
         order.insured = true;
         insureLeft -= loss;
         order.packageHealth = Math.max(1, before - loss);
-        ruined = false;
-      } else if (!ftue && order.offer.package !== 'passenger') runningTip.loadHit(before - order.packageHealth); // a rider reacts in person
-      if (ruined) emit({ type: 'packageRuined' });
+      }
     }
     // Passenger comfort ran out: they get out, which counts as a cancel.
     if (!ftue && order.offer.package === 'passenger' && order.packageHealth <= 0) return cancelOrder();

@@ -1,6 +1,6 @@
 // S6 mission layer contract (lead-owned). Plain data and types: no three / DOM. Everything the missions modules,
 // the shift hooks and the view (cutscene player, door figure) agree on lives here.
-import type { L10n, PackageKind, ShopTag } from '../types';
+import type { L10n, LoadSoul, PackageKind, ShopTag } from '../types';
 
 // ---------- Per-district tuning (distances, pay) ----------
 // Later districts are much larger than Beşiktaş (~800 × 500 m): their legs grow, so these are per map, not constants.
@@ -80,7 +80,7 @@ export interface DoorMoment {
 // ---------- Cargo / vehicle jobs ----------
 export interface VehicleJobVariant {
   id: string;
-  item: { name: L10n; emoji: string; package: PackageKind; shop: ShopTag | null; fragility?: number };
+  item: { name: L10n; emoji: string; package: PackageKind; shop: ShopTag | null; soul?: LoadSoul };
   phone?: L10n; // the customer's line when the order is taken
   door?: L10n; // their line at the door
 }

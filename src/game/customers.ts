@@ -1,5 +1,5 @@
 // Customer flavour: names, ticket notes, delivery reactions and worried phone calls.
-import type { CustomerPortrait, DeliveryResult, L10n } from './types';
+import type { CustomerPortrait, DeliveryResult, L10n, LoadArrival } from './types';
 
 const same = (s: string): L10n => ({ en: s, tr: s });
 const c = (name: L10n, portrait: CustomerPortrait) => ({ name, portrait });
@@ -134,7 +134,11 @@ export const ITEM_NOTES: Record<string, L10n[]> = {
     { en: "He bites. He's a good boy, but he bites.", tr: 'Isırır. İyi çocuktur ama ısırır.' },
     { en: "Don't make eye contact with Paşa.", tr: "Paşa'yla göz göze gelme." },
   ],
-  tea_glasses: [{ en: "Grandma's set. Twelve glasses, twelve saucers.", tr: 'Babaannemin takımı. On iki bardak, on iki tabak.' }],
+  parrot: [
+    { en: 'His name is Coco. He repeats whatever he hears.', tr: 'Adı Limon. Ne duyarsa tekrar eder.' },
+    { en: "Don't swear near him. He learns fast.", tr: 'Yanında küfür etme. Çabuk kapar.' },
+  ],
+  tea_glasses: [{ en: "Grandma's set. Six glasses, six saucers.", tr: 'Babaannemin takımı. Altı bardak, altı tabak.' }],
   phone: [
     { en: "Don't open it. I'll know.", tr: 'Açma. Anlarım.' },
     { en: 'No screen protector yet. Careful.', tr: 'Ekran koruyucusu yok. Dikkat.' },
@@ -218,7 +222,7 @@ type VoicedLine = L10n & { voice: CustomerVoice };
 const f = (l: L10n): VoicedLine => ({ ...l, voice: 'customer_f' });
 const m = (l: L10n): VoicedLine => ({ ...l, voice: 'customer_m' });
 
-type ReactionKey = 'fast' | 'late' | 'damaged' | 'ruined' | 'heavy' | 'heavyDamaged' | 'ok';
+type ReactionKey = 'fast' | 'late' | 'battered' | 'mess' | 'heavy' | 'heavyBattered' | 'ok';
 
 // Door lines (every delivery). Each category has both voices: a customer only says lines of their own voice.
 export const CUSTOMER_LINES: Record<ReactionKey, VoicedLine[]> = {
@@ -236,12 +240,12 @@ export const CUSTOMER_LINES: Record<ReactionKey, VoicedLine[]> = {
     f({ en: "The app kept saying 'two minutes'. Some two minutes.", tr: "Uygulama 'iki dakika' deyip duruyordu, iki dakika bu mu?" }),
     f({ en: "Well, you're here. Better late than never.", tr: 'Neyse, geldin ya. Geç olsun güç olmasın.' }),
   ],
-  damaged: [
+  battered: [
     f({ en: 'Why is it all bent like this?', tr: 'Bu niye böyle yamulmuş?' }),
     m({ en: 'Did you hold the box upside down, abi?', tr: 'Kutuyu ters mi tuttun abi?' }),
     f({ en: "It didn't look like this in the photo...", tr: 'Fotoğrafta böyle değildi ama...' }),
   ],
-  ruined: [
+  mess: [
     f({ en: 'What is this? Is this what I ordered?', tr: 'Bu ne ya? Ben bunu mu sipariş ettim?' }),
     m({ en: "Abi, it's all mixed up inside. What am I supposed to do with this?", tr: 'Abi bunun içi karışmış, ne yapacağım ben bunu?' }),
     m({ en: "Fine, I'm giving you your rating. Guess how many.", tr: 'Tamam, puanını veriyorum. Tahmin et kaç.' }),
@@ -251,7 +255,7 @@ export const CUSTOMER_LINES: Record<ReactionKey, VoicedLine[]> = {
     m({ en: 'Oh, thanks. My back gave out anyway.', tr: 'Oh be, sağ ol. Belim tutuldu zaten.' }),
     f({ en: "Leave it by the door, my son will carry it in when he's back.", tr: 'Kapının önüne bırak, oğlan gelince taşır.' }),
   ],
-  heavyDamaged: [
+  heavyBattered: [
     m({ en: 'Why is it rattling now?', tr: 'Bu niye tıkırdıyor şimdi?' }),
     f({ en: 'The corner of this is all caved in.', tr: 'Köşesi göçmüş bunun ya.' }),
   ],
@@ -263,22 +267,234 @@ export const CUSTOMER_LINES: Record<ReactionKey, VoicedLine[]> = {
   ],
 };
 
-const ITEM_LINES: Record<string, Partial<Record<'ok' | 'damaged' | 'ruined' | 'late', VoicedLine[]>>> = {
-  cake: {
-    ok: [f({ en: 'The cake is perfectly intact. Bravo, honestly.', tr: 'Pasta sapasağlam, valla bravo.' })],
-    ruined: [m({ en: "Abi, that's not a cake, that's cement.", tr: 'Bu pasta değil abi, harç olmuş.' })],
+// The load's own words, by item id, else by kind of load (LoadSoul). {n} = what is left of it.
+export const ITEM_LINES: Record<string, Partial<Record<LoadArrival | 'late', VoicedLine[]>>> = {
+  eggs: {
+    fine: [
+      f({ en: 'Thirty. I counted. Well done.', tr: 'Otuz. Saydım. Helal olsun.' }),
+      m({ en: 'Not one broken? Did you carry them on your lap?', tr: 'Bir tane bile kırılmamış. Kucağında mı getirdin?' }),
+    ],
+    battered: [
+      f({ en: '{n} eggs. Enough for an omelette.', tr: '{n} yumurta. Omlete yeter.' }),
+      m({ en: '{n} eggs. Did the rest hatch and walk off?', tr: '{n} yumurta. Kalanı civciv olup gitti herhalde.' }),
+    ],
+    mess: [
+      f({ en: 'I ordered thirty eggs and got menemen.', tr: 'Otuz yumurta istedim, menemen gelmiş.' }),
+      m({ en: 'You started the omelette without me.', tr: 'Omlete bensiz başlamışsın.' }),
+    ],
   },
-  eggs: { ruined: [f({ en: 'I ordered thirty eggs and got menemen.', tr: 'Otuz yumurta istedim, menemen gelmiş.' })] },
-  icecream: { late: [m({ en: "I ordered ice cream and you brought soup.", tr: 'Dondurma diye çorba getirmişsin.' })] },
+  glasses: {
+    fine: [
+      f({ en: 'All six. Come in, have a tea then.', tr: 'Altısı da sağlam. Gel bi çay iç o zaman.' }),
+      m({ en: 'Listen to that ring. Not a single crack.', tr: 'Sese bak, tertemiz. Çatlak yok.' }),
+    ],
+    battered: [
+      f({ en: "{n} glasses. We'll invite fewer guests.", tr: '{n} bardak. Misafiri az çağırırız.' }),
+      m({ en: "{n} glasses left. I didn't like the brother-in-law anyway.", tr: '{n} bardak kalmış. Bacanağa çay yok.' }),
+    ],
+    mess: [
+      f({ en: "Broken glass brings luck, they say. We'll win the lottery.", tr: 'Nazar çıkmıştır diyelim. Epey nazar varmış.' }),
+      m({ en: "We'll take turns drinking tea, then.", tr: 'Çayı sırayla içeceğiz artık.' }),
+    ],
+  },
+  vase: {
+    fine: [f({ en: 'Not a scratch. My mother-in-law will have nothing to say.', tr: 'Çizik bile yok. Kaynanam laf bulamayacak.' })],
+    battered: [
+      f({ en: "I'll turn the cracked side to the wall.", tr: 'Çatlağı duvara çeviririm, anlamaz.' }),
+      m({ en: "There's a crack in it. We'll say it's the design.", tr: 'Çatlamış bu. Desenli deriz.' }),
+    ],
+    mess: [
+      f({ en: 'The flowers are fine. The vase is a puzzle.', tr: 'Çiçekler iyi. Vazo yapboz olmuş.' }),
+      m({ en: "It holds flowers. Water, I don't know.", tr: 'Çiçek tutar da su tutmaz bu.' }),
+    ],
+  },
+  phone: {
+    fine: [m({ en: 'Spotless. I scratched the last one myself on day one.', tr: 'Tertemiz. Eskisini ilk gün ben çizmiştim.' })],
+    battered: [
+      f({ en: 'A crack on day one. A new record.', tr: 'İlk günden çatlak. Rekor bende artık.' }),
+      m({ en: "It came pre-cracked. Saves me the trouble.", tr: 'Çatlak gelmiş. Beni uğraştırmadın.' }),
+    ],
+    mess: [
+      f({ en: 'Is this a screen or a spider web?', tr: 'Ekran mı bu, örümcek ağı mı?' }),
+      m({ en: 'It rings, I just cannot see who it is.', tr: 'Çalıyor da kim arıyor göremiyorum.' }),
+    ],
+  },
+  tv: {
+    fine: [m({ en: "It's on already? What's the score?", tr: 'Açık mı geldi bu? Maç kaç kaç?' })],
+    battered: [
+      f({ en: "The crack runs right through the goal.", tr: 'Çatlak tam kalenin üstünden geçiyor.' }),
+      m({ en: "There's a line on it. We'll call it offside.", tr: 'Çizgi var bunda. Ofsayt çizgisi deriz.' }),
+    ],
+    mess: [
+      f({ en: "I can see eleven screens. One match, eleven screens.", tr: 'On bir parça olmuş. Her oyuncuya bir ekran.' }),
+      m({ en: "We'll listen to the final on the radio, then.", tr: 'Finali radyodan dinleriz artık.' }),
+    ],
+  },
   fish: {
-    ok: [f({ en: 'Bulut! Are you okay, buddy?', tr: 'Bulut! İyi misin oğlum?' })],
-    damaged: [m({ en: "Bulut's not right anymore, look at the way he's staring.", tr: "Bulut'un ayarları kaçmış, bak nasıl bakıyor." })],
+    fine: [
+      f({ en: 'Bulut! Are you okay, buddy?', tr: 'Bulut! İyi misin oğlum?' }),
+      m({ en: 'Bulut! Who called you Nurettin?', tr: 'Bulut! Nurettin de kim?' }),
+    ],
+    battered: [
+      m({ en: "Bulut's not right anymore, look at the way he's staring.", tr: "Bulut'un ayarları kaçmış, bak nasıl bakıyor." }),
+      f({ en: "Bulut's a bit dizzy. So am I.", tr: "Bulut'un başı dönmüş. Benim de." }),
+    ],
+    mess: [
+      f({ en: 'Quick, water! Bulut is standing up!', tr: 'Su getirin su! Bulut ayakta kalmış!' }),
+      m({ en: "Half a glass of water. Bulut came on foot, basically.", tr: 'Yarım bardak su kalmış. Bulut yürüyerek gelmiş sayılır.' }),
+    ],
   },
-  medicine: { late: [m({ en: 'Grandma got better on her own. Thanks anyway.', tr: 'Babaannem kendi kendine iyileşti, sağ ol yine de.' })] },
+  cat: {
+    fine: [
+      f({ en: "Paşa's purring? He's never purred at me.", tr: 'Paşa mırlıyor mu? Bana bir kere mırlamadı.' }),
+      m({ en: 'Paşa likes you. He likes nobody.', tr: 'Paşa seni sevmiş. Paşa kimseyi sevmez.' }),
+    ],
+    battered: [
+      f({ en: "What did you do to Paşa? He's holding a grudge.", tr: "Paşa'ya ne yaptın? Küsmüş bu." }),
+      m({ en: "Paşa's a bit tense. Don't put your hand in.", tr: 'Paşa biraz gergin. Elini uzatma.' }),
+    ],
+    mess: [
+      f({ en: "Paşa's memorised your plate, be careful.", tr: 'Paşa plakanı ezberlemiş, dikkat et.' }),
+      m({ en: 'Leave the carrier and run, abi.', tr: 'Kafesi bırak, kaç abi.' }),
+    ],
+  },
+  parrot: {
+    fine: [
+      f({ en: "He's learned a new word. Who taught you that, Coco?", tr: 'Yeni laf öğrenmiş bu. Kim öğretti sana Limon?' }),
+      m({ en: "Why does he keep saying 'turn left, dear'?", tr: "Bu niye durmadan 'sola dön canım' diyor?" }),
+    ],
+    battered: [
+      f({ en: "Coco learned to swear. In twenty minutes!", tr: 'Limon küfür öğrenmiş. Yirmi dakikada!' }),
+      m({ en: 'A few feathers short. And his language is a disgrace.', tr: 'Tüyü eksik, ağzı da bozulmuş.' }),
+    ],
+    mess: [
+      f({ en: "He just called me 'man'. My own bird.", tr: "Bana 'lan' dedi. Kendi kuşum bana 'lan' dedi." }),
+      m({ en: "Is this a parrot or a plucked chicken?", tr: 'Papağan mı bu, yolunmuş tavuk mu?' }),
+    ],
+  },
+  tiers: {
+    fine: [
+      f({ en: 'Four tiers, all standing. The bride is crying with joy.', tr: 'Dört kat, dördü de ayakta. Gelin sevinçten ağlıyor.' }),
+      m({ en: 'Four tiers! Even our building is not this straight.', tr: 'Dört kat dimdik! Bizim apartman bu kadar düz değil.' }),
+    ],
+    battered: [
+      f({ en: "One tier short. The bride's side can skip cake.", tr: 'Bir kat eksik. Kız tarafı yemesin.' }),
+      m({ en: 'Where are the bride and groom? Eloped?', tr: 'Tepedeki gelinle damat nerede? Kaçmışlar mı?' }),
+    ],
+    mess: [
+      f({ en: 'We ordered four floors, you brought a bungalow.', tr: 'Dört katlı istedik, müstakil getirmişsin.' }),
+      m({ en: "It's shorter than the groom now.", tr: 'Damattan kısa kalmış bu.' }),
+    ],
+  },
+  cone: {
+    fine: [
+      f({ en: "It hasn't melted! Did you fly?", tr: 'Erimemiş! Uçarak mı geldin?' }),
+      m({ en: 'Still standing. Good man.', tr: 'Dimdik duruyor. Adamsın.' }),
+    ],
+    battered: [
+      f({ en: "It's leaning a bit. I'll eat from that side.", tr: 'Yana yatmış biraz. O taraftan başlarım.' }),
+      m({ en: 'Give it here quick, quick, quick!', tr: 'Ver ver, çabuk ver, akıyor!' }),
+    ],
+    mess: [
+      m({ en: 'I ordered ice cream and you brought soup.', tr: 'Dondurma diye çorba getirmişsin.' }),
+      f({ en: 'The cone is lovely. Where is the ice cream?', tr: 'Külah güzelmiş. Dondurması nerede?' }),
+    ],
+  },
+  melon: {
+    fine: [
+      m({ en: '(knocks) Hear that? Perfect.', tr: 'Tık tık. Sese bak, tam kıvamında.' }),
+      f({ en: "It's bigger than my kid. Thanks.", tr: 'Bizim oğlandan büyük bu. Sağ ol.' }),
+    ],
+    battered: [
+      m({ en: 'It has a bruise. Did it fight someone?', tr: 'Yanağı morarmış bunun. Kavga mı etti?' }),
+      f({ en: "It's gone flat on one side. At least it won't roll.", tr: 'Bir yanı düzleşmiş. İyi, yuvarlanmaz artık.' }),
+    ],
+    mess: [
+      f({ en: 'You brought watermelon juice. Is there a straw?', tr: 'Karpuz suyu getirmişsin. Pipeti var mı?' }),
+      m({ en: 'Sliced it on the way too. Full service.', tr: 'Yolda dilimlemişsin bile. Tam hizmet.' }),
+    ],
+  },
+  machine: {
+    fine: [f({ en: 'Why is it warm? Did you do a wash on the way?', tr: 'Bu niye sıcak? Yolda çamaşır mı yıkadın?' })],
+    battered: [
+      f({ en: "A dent. I'll put a doily on it.", tr: 'Göçmüş köşesi. Dantel örterim üstüne.' }),
+      m({ en: 'It rattles. The old one rattled too.', tr: 'Tıkırdıyor bu. Eskisi de tıkırdardı.' }),
+    ],
+    mess: [
+      f({ en: 'Does this wash clothes or eat them?', tr: 'Çamaşır mı yıkar bu, yer mi?' }),
+      m({ en: 'The drum is at the front, the door is at the back.', tr: 'Kapağı arkada, tamburu önde. Olsun.' }),
+    ],
+  },
+  printer: {
+    fine: [m({ en: "There's a page in it. 'Secret', it says. Yours?", tr: "İçinden kâğıt çıktı. 'Gizli' yazıyor. Senin mi?" })],
+    battered: [
+      m({ en: 'It printed something about you. You should read it.', tr: 'Senin hakkında bir şeyler basmış. Oku istersen.' }),
+      f({ en: 'It only prints diagonally now.', tr: 'Artık yamuk basıyor bu.' }),
+    ],
+    mess: [
+      f({ en: "It won't stop printing. Whose secrets are these?", tr: 'Durmadan basıyor. Kimin sırrı bunlar?' }),
+      m({ en: 'We ordered a printer, you brought a confetti machine.', tr: 'Yazıcı istedik, konfeti makinesi gelmiş.' }),
+    ],
+  },
   iskender: { late: [m({ en: 'The butter has set, abi. Rock solid.', tr: 'Tereyağı donmuş abi, taş gibi.' })] },
+  medicine: { late: [m({ en: 'Grandma got better on her own. Thanks anyway.', tr: 'Babaannem kendi kendine iyileşti, sağ ol yine de.' })] },
 };
 
-// First list with a line in this voice (item lines are one voice each; the generic lists always have both).
+// They read out what is left of the writing (WRITINGS in loads.ts): entry 0 = whole, then one per lost piece.
+export const CAKE_LINES: Record<string, VoicedLine[][]> = {
+  cake: [
+    [
+      f({ en: 'The cake is perfectly intact. Bravo, honestly.', tr: 'Pasta sapasağlam, valla bravo.' }),
+      m({ en: 'Every letter is there. I checked twice.', tr: 'Harf harf baktım, hepsi yerinde.' }),
+    ],
+    [
+      f({ en: "Half the name is gone. We'll call the kid that from now on.", tr: 'İsmin yarısı gitmiş. Çocuğa artık öyle sesleniriz.' }),
+      m({ en: "The name's cut short. A nickname, then.", tr: 'İsim yarım kalmış. Lakap olur, iyi.' }),
+    ],
+    [
+      f({ en: "'Happy birthday.' To whom? A mystery.", tr: "'İyi ki doğdun.' Kim doğmuş, belli değil." }),
+      m({ en: "No name on it. We'll use it for the neighbour's kid too.", tr: 'İsim yok. Komşunun çocuğuna da kullanırız.' }),
+    ],
+    [
+      f({ en: "'Happy birth.' The kid is seven.", tr: "'İyi ki doğ.' Doğdu ya zaten, yedi yaşında." }),
+      m({ en: "'Happy birth.' Is this an order?", tr: "'İyi ki doğ.' Emir mi bu, rica mı?" }),
+    ],
+    [
+      f({ en: "'Happy.' Good for it.", tr: "'İyi ki.' İyi ki ne? Meraktan çatladık." }),
+      m({ en: "'Happy.' Well, one of us is.", tr: "'İyi ki.' Lafın gerisi bagajda herhalde." }),
+    ],
+    [
+      f({ en: "'Hap.' Is it a cake or medicine?", tr: "'İyi.' Hâlini hatırını söylüyor pasta." }),
+      m({ en: "'Hap.' Short and sweet.", tr: "'İyi.' Pasta bize not vermiş." }),
+    ],
+  ],
+  vj_tp_nisan: [
+    [f({ en: 'Both names, side by side. God bless them.', tr: 'İki isim yan yana. Allah nazardan saklasın.' }), m({ en: 'Both names are there. The marriage can go ahead.', tr: 'İki isim de yerinde. Nişan tamamdır.' })],
+    [f({ en: "'Elif & Ca'. Who is Ca?", tr: "'Elif & Ca.' Ca kim?" }), m({ en: "The groom's name is short a letter. So is his salary.", tr: 'Damadın bir harfi eksik. Zaten biraz eksikti.' })],
+    [f({ en: "'Elif &'. And who? It's not too late to choose.", tr: "'Elif &.' Ve kim? Hâlâ seçebiliriz demek." }), m({ en: 'The groom fell off the cake. A sign.', tr: 'Damat pastadan düşmüş. Hayırdır inşallah.' })],
+    [f({ en: 'Only Elif is left. Strong girl.', tr: 'Bir tek Elif kalmış. Kendi kendine nişanlanıyor kız.' }), m({ en: "Where's my name? I'm the groom!", tr: 'Benim adım nerede? Damat benim!' })],
+    [f({ en: "'Eli'. That's her brother.", tr: "'Eli.' Kızın elini istedik, sadece elini vermişler." }), m({ en: "'Eli'. Close enough.", tr: "'Eli.' Biz kızı istemiştik, eli gelmiş." })],
+    [f({ en: "'El'. Very international.", tr: "'El.' El âlem ne der şimdi?" }), m({ en: "'El'. That's half a hello.", tr: "'El.' Yüzükler takılır yine de." })],
+  ],
+  vj_tp_kina: [
+    [f({ en: 'Spotless. The bride will cry anyway, that is the custom.', tr: 'Tertemiz. Gelin yine ağlar ama, âdet öyle.' }), m({ en: 'All there. Thank you, brother.', tr: 'Eksiksiz. Eyvallah kardeşim.' })],
+    [f({ en: "The writing says 'come' now instead of 'bride'.", tr: "'Kınalı gel.' Geldik işte, nereye gelelim?" }), m({ en: 'A few letters short. Nobody reads at a henna night.', tr: "'Kınalı gel.' Çağırıyor bizi pasta." })],
+    [f({ en: 'The bride is gone from the cake. She is still inside, relax.', tr: 'Pastadan gelin gitmiş. Kendisi içeride, merak etme.' }), m({ en: 'No bride on it. Do not tell the bride.', tr: 'Üstünde gelin yok. Geline söyleme.' })],
+    [f({ en: "'Kına.' At least they know why they came.", tr: "'Kına.' Eh, konu belli en azından." }), m({ en: "'Kına.' Straight to the point.", tr: "'Kına.' Lafı uzatmamış." })],
+    [f({ en: "'Kın.' For a sword, is it?", tr: "'Kın.' Kılıç mı koyacağız içine?" }), m({ en: "'Kın.' Fine, we will draw the rest with henna.", tr: "'Kın.' Kalanını kınayla yazarız." })],
+    [f({ en: 'Two letters. The bride was going to cry anyway.', tr: 'İki harf kalmış. Gelin zaten ağlayacaktı.' }), m({ en: 'Two letters. One each, for bride and groom.', tr: 'İki harf. Biri geline, biri damada.' })],
+  ],
+  vj_tp_sunnet: [
+    [f({ en: 'The cake survived. The kid is up the tree.', tr: 'Pasta sağlam. Çocuk ağaca çıktı, inmiyor.' }), m({ en: 'Good as new. Come in, there is pilav.', tr: 'Sapasağlam. Gel, pilav da var.' })],
+    [f({ en: "The kid's name is cut short. Don't say 'cut' today.", tr: 'Çocuğun adı kısalmış. Bugün bir de o kısalmasaydı.' }), m({ en: "The name got cut too. What a day for him.", tr: 'Adını da kesmişsiniz çocuğun. Bugün değil be abi.' })],
+    [f({ en: "The name's gone. He says he's not here either.", tr: 'İsim yok. Çocuk da zaten ben yokum diyor.' }), m({ en: 'No name. The kid says it is not his cake, he is leaving.', tr: 'İsim silinmiş. Çocuk bu benim pastam değil deyip kaçtı.' })],
+    [f({ en: "'Maşal'. A new word. Nice.", tr: "'Maşal.' Masal mı okuyacağız çocuğa?" }), m({ en: "'Maşal'. Almost a blessing.", tr: "'Maşal.' Dua yarıda kalmış." })],
+    [f({ en: "It says 'Masha'. Where's the bear?", tr: "'Maşa.' Koca Ayı nerede?" }), m({ en: "It says 'Masha'. The kid is thrilled, actually.", tr: "'Maşa.' Çocuk çok sevindi, çizgi film sandı." })],
+    [f({ en: "'Ma'. That is what he's been shouting all day.", tr: "'Ma.' Çocuk da sabahtan beri öyle bağırıyor." }), m({ en: "'Ma'. The cake is calling its mother too.", tr: "'Ma.' Pasta da annesini çağırıyor." })],
+  ],
+};
+
+// First list with a line in this voice (some item lists are one voice only; the generic lists always have both).
 function pickVoiced(lists: (VoicedLine[] | undefined)[], voice: CustomerVoice, rand: () => number): L10n {
   for (const list of lists) {
     const own = list?.filter((l) => l.voice === voice);
@@ -287,19 +503,23 @@ function pickVoiced(lists: (VoicedLine[] | undefined)[], voice: CustomerVoice, r
   throw new Error(`no ${voice} door line`);
 }
 
-// The customer's line at the door, in their own voice.
-// condition: the package's last packageHealth (fragile health / heavy box condition).
-export function customerLine(result: DeliveryResult, condition: number, rand: () => number, voice: CustomerVoice): L10n {
-  const kind = result.offer.package;
-  const item = ITEM_LINES[result.offer.item.id];
+// The customer's line at the door, in their own voice: what is wrong with it first, then the time, then thanks.
+export function customerLine(result: DeliveryResult, rand: () => number, voice: CustomerVoice): L10n {
+  const { load, arrived = 'fine' } = result;
+  const { item, package: kind } = result.offer;
+  const lines = ITEM_LINES[item.id] ?? (load && ITEM_LINES[load.soul]);
   const pick = (...lists: (VoicedLine[] | undefined)[]) => pickVoiced(lists, voice, rand);
-  if (result.ruined) return pick(item?.ruined, CUSTOMER_LINES.ruined);
-  if (kind === 'fragile' && condition < 50) return pick(item?.damaged, CUSTOMER_LINES.damaged);
-  if (kind === 'heavy' && condition < 50) return pick(item?.damaged, CUSTOMER_LINES.heavyDamaged);
-  if (result.late) return pick(item?.late, CUSTOMER_LINES.late);
+  if (load?.soul === 'cake' && (load.left < load.total || !result.late)) {
+    return pick((CAKE_LINES[item.id] ?? CAKE_LINES.cake)[load.total - load.left]);
+  }
+  if (load && arrived !== 'fine') {
+    const text = pick(lines?.[arrived], kind === 'heavy' && arrived === 'battered' ? CUSTOMER_LINES.heavyBattered : CUSTOMER_LINES[arrived]);
+    const left = (s: string) => s.replace('{n}', String(load.left));
+    return { en: left(text.en), tr: left(text.tr) };
+  }
+  if (result.late) return pick(lines?.late, CUSTOMER_LINES.late);
   if (kind === 'heavy' && rand() < 0.5) return pick(CUSTOMER_LINES.heavy);
-  if (result.stars >= 5) return pick(item?.ok, CUSTOMER_LINES.fast);
-  return pick(item?.ok, CUSTOMER_LINES.ok);
+  return pick(lines?.fine, result.stars >= 5 ? CUSTOMER_LINES.fast : CUSTOMER_LINES.ok);
 }
 
 // The customer calling because the tracker shows their package having a bad time.

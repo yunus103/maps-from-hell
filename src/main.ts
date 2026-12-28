@@ -55,7 +55,7 @@ import { createIntroGate } from './ui/introGate';
 import type { Intro } from './ui/intro';
 import { introSeen, markIntroSeen } from './game/intro/seen';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
-import { breakSfx, createJuice } from './fx/juice';
+import { createJuice } from './fx/juice';
 import { AGENT_GROUPS, batchedDepth, trafficModelsReady } from './world/agentMesh';
 import { pendingPedMeshes } from './world/pedRig';
 import { hornDown, hornUp, playSfx, preloadSfx } from './sfx';
@@ -1112,6 +1112,7 @@ function updateGame(dt: number, impact: number) {
       shift.onNavEvent(e);
       drift.onNavEvent(e);
       passengers.onNavEvent(e);
+      pkgFx.onNavEvent(e);
       hud.event(e);
     }
     // Obeying a lie into a fake road is the joke, not a punishment.
@@ -1152,7 +1153,7 @@ function updateGame(dt: number, impact: number) {
     game.garage.open(stop.open, { onRoad: true, order: shift.state.order?.offer.item ?? null, onClose: () => shift.setPaused(false) });
   }
   look.update(dt);
-  load.update(dt, impact);
+  load.update(dt, impact, shift.state.order?.load);
   shift.update(dt, sample);
   for (const e of shift.drain()) {
     hud.event(e);
@@ -1205,18 +1206,18 @@ function updateGame(dt: number, impact: number) {
         }
         break;
       }
-      case 'packageRuined':
-        juice.packageBreak(shift.state.order?.offer.item.id ?? '');
-        runLog.smashed++;
-        playSfx(breakSfx(shift.state.order?.offer.item.id ?? ''));
-        clipUi.offer();
+      case 'load': {
+        const soul = shift.state.order?.load?.soul;
+        if (soul && e.beat.lost > 0) juice.loadLost(soul, e.beat.power);
         break;
+      }
       case 'delivered':
         load.setLoad(null);
         setPassengerSeated(car.model, null);
-        if (e.result.ruined || e.result.late) juice.failed();
+        if (e.result.arrived === 'mess') runLog.smashed++;
+        if (e.result.late) juice.failed();
         else juice.delivered(e.result.stars);
-        runLog.marks.push(e.result.ruined ? 'fail' : e.result.late ? 'late' : 'ok');
+        runLog.marks.push(e.result.late ? 'late' : 'ok');
         nav.orderResult(e.result.late ? 'late' : 'onTime');
         break;
       case 'cancelled':

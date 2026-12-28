@@ -12,7 +12,7 @@ export type ShareData = {
   summary: ShiftSummary;
   marks: ShareMark[]; // one per order outcome and fake-wall hit, in order
   walls: number;
-  smashed: number; // packages ruined
+  smashed: number; // loads that arrived as a mess
   header?: string; // e.g. "Daily Route #12"; replaces the default kicker
 };
 

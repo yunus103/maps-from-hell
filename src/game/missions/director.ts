@@ -407,7 +407,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (offer.twist === 'sepet' && p?.basketShown) return null;
     if (p?.arrivalScene) return null;
     const jobDoor = jobLines(offer).door;
-    if (jobDoor && !result.ruined && result.stars >= 3) return customerMoment(offer, jobDoor);
+    if (jobDoor && (result.arrived ?? 'fine') === 'fine' && result.stars >= 3) return customerMoment(offer, jobDoor);
     if (offer.twist === 'kapici' && p) {
       const anchor = anchorOfPlace(offer.dropoff.id)?.id ?? null;
       if (p.neighbour) {
@@ -416,7 +416,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       return { anchor, spot: 'kapici', archetype: 'amca', line: line('kapiciDoor'), speaker: 'customer_m', label: KAPICI_LABEL };
     }
     const opener = stories.sentByShop(offer) ? { ...offer, customer: undefined, customerPortrait: undefined } : offer;
-    return customerMoment(opener, customerLine(result, result.condition, rnd, customerSpeakerOf(opener.customer ?? { en: 'Customer', tr: 'Müşteri' })));
+    return customerMoment(opener, customerLine(result, rnd, customerSpeakerOf(opener.customer ?? { en: 'Customer', tr: 'Müşteri' })));
   }
 
   function onDelivered(offer: OrderOffer, result: DeliveryResult) {
@@ -433,11 +433,11 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     stories.onStoryDelivered(offer, result);
   }
 
-  // Story modifiers on top of the shift's for the length of a story order: numbers multiply, booleans OR.
+  // A job's own modifiers on top of the shift's while it lasts: numbers multiply, booleans OR. None changes how often she lies.
   function withOrderMods(mods: ShiftModifiers, offer: OrderOffer | undefined): ShiftModifiers {
     if (!offer?.mission) return mods;
     const out: Record<string, number | boolean> = { ...mods };
-    for (const [k, v] of Object.entries({ ...stories.storyMods(offer), ...jobMods(offer) })) {
+    for (const [k, v] of Object.entries(jobMods(offer))) {
       out[k] = typeof v === 'number' ? (out[k] as number) * v : Boolean(out[k]) || Boolean(v);
     }
     return out as unknown as ShiftModifiers;

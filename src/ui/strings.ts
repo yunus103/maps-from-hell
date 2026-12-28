@@ -85,7 +85,6 @@ export const S = {
   toast_picked: { en: 'Package picked up', tr: 'Paket alındı' },
   toast_boarded: { en: 'Passenger on board', tr: 'Yolcu bindi' },
   toast_cancelled: { en: 'Customer cancelled', tr: 'Müşteri iptal etti' },
-  toast_ruined: { en: 'Package ruined', tr: 'Paket mahvoldu' },
   // beside the tip and the safe, two seconds each: why the tip moved (the amount follows), and once ever what it means
   tip_truth: { en: 'Right way', tr: 'Doğru yol' },
   tip_truth_told: { en: 'Every right turn adds to the tip', tr: 'Her doğru dönüş bahşişi artırır' },
@@ -128,8 +127,12 @@ export const S = {
   premium_locked: { en: 'Premium', tr: 'Premium' },
   res_late_by: { en: 'Late by {t}', tr: '{t} geç' },
   res_rating: { en: 'Rating', tr: 'Puan' },
-  res_pkg: { en: 'Package', tr: 'Paket' },
-  res_pkg_ruined: { en: 'Package ruined', tr: 'Paket mahvoldu' },
+  res_eggs: { en: '{n}/{total} eggs made it', tr: '{n}/{total} yumurta sağ' },
+  res_cake: { en: 'The cake says: {text}', tr: 'Pastada yazan: {text}' },
+  res_load: { en: 'Load: {how}', tr: 'Yük: {how}' },
+  res_fine: { en: 'spotless', tr: 'sapasağlam' },
+  res_battered: { en: 'a bit battered', tr: 'biraz hırpalanmış' },
+  res_mess: { en: 'a mess', tr: 'perişan' },
   res_cancel_body: { en: 'You took too long. Paid for the road you drove.', tr: 'Çok geciktin. Gittiğin yol kadar ödendi.' },
   res_cancel_fled: { en: 'The passenger got out and paid up to here.', tr: 'Yolcu yolda indi. Buraya kadarını ödedi.' },
   // at the door, while the order waits for something
@@ -153,7 +156,6 @@ export const S = {
 
   toast_drift_cash: { en: 'Drift bonus +₺{n}', tr: 'Drift bonusu +₺{n}' },
   toast_ped: { en: 'Pedestrian! −{n}★', tr: 'Yaya! −{n}★' },
-  res_condition: { en: 'Condition', tr: 'Durum' },
   res_comfort: { en: 'Comfort', tr: 'Konfor' },
   res_passenger: { en: 'Passenger', tr: 'Yolcu' },
 
@@ -186,17 +188,13 @@ export const S = {
   lbl_car: { en: 'Car', tr: 'Araç' },
   lbl_tip: { en: 'Tip', tr: 'Bahşiş' },
   lbl_safe: { en: "YOLDAŞ's safe", tr: 'YOLDAŞ’ın kasası' },
-  lbl_fragile: { en: 'Package', tr: 'Paket' },
-  lbl_heavy: { en: 'Load', tr: 'Yük' },
   lbl_passenger: { en: 'Comfort', tr: 'Konfor' },
   lbl_urgent: { en: 'Time', tr: 'Süre' },
   // Rubber stamps on the delivery receipt and the big centre slams
   stamp_delivered: { en: 'DELIVERED', tr: 'TESLİM' },
   stamp_meh: { en: 'ACCEPTABLE', tr: 'İDARE EDER' },
   stamp_late: { en: 'LATE', tr: 'GEÇ' },
-  stamp_ruined: { en: 'RUINED', tr: 'MAHVOLDU' },
   stamp_cancelled: { en: 'CANCELLED', tr: 'İPTAL' },
-  stamp_smashed: { en: 'SMASHED', tr: 'PARAMPARÇA' },
   stamp_not_road: { en: 'NOT A ROAD', tr: 'YOL DEĞİL' },
 
   share: { en: 'Share', tr: 'Paylaş' },

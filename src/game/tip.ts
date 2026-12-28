@@ -1,6 +1,6 @@
 // The running tip of the active order and YOLDAŞ's safe (GDD §2.0.1): one number in whole lira, moved by her (right
 // turns, lies) and by the load, plus lateness and the passenger. Plain TS; shift.ts tells it what happened.
-import type { ActiveOrder, NavCommand, NavEvent, OrderOffer, Place, RoadGraph, ShiftEvent, ShiftState, TipReason } from './types';
+import type { ActiveOrder, L10n, NavCommand, NavEvent, OrderOffer, Place, RoadGraph, ShiftEvent, ShiftState, TipReason } from './types';
 import { routeLeg, tipShare, type RoutePos } from './orders';
 import { safeCutMul } from './vehicles';
 
@@ -9,7 +9,7 @@ const SAFE_BACK = 20; // ₺ back from the safe for a lie seen through
 const IGNORED = 5; // ₺ off for not listening when she was right
 const LIE_CUT = 0.5; // share of the tip a believed lie puts into the safe
 const LOAD_MAX = 20; // ₺ a job's load can cost in all
-const LOAD_PER_POINT = 0.2; // ₺ per condition point lost
+const LOAD_KEEP = 5; // ₺ of the tip no load can take
 const LOAD_SETTLE = 0.4; // s: a crash spans frames, and YOLDAŞ's closed road is only known right after the hit
 
 type Decision = Extract<NavEvent, { type: 'decision' }>;
@@ -31,14 +31,15 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
   let forgiveLeft = 0; // believed lies without a cut left on this order
   let share = 1; // what lateness has left of the tip so far
   let meltOwed = 0; // melted, not yet a whole lira
-  let loadPoints = 0; // condition points lost by the player's own driving
+  let loadDue = 0; // ₺ of damage by the player's own driving so far
+  let loadWhy: L10n | undefined;
   let settleIn = -1; // s until the last damage is charged, < 0 = nothing to charge
   let taken = 0; // ₺ she put into the safe this shift
 
   function start(order: ActiveOrder) {
     forgiveLeft = state.mods.lieForgive;
     share = 1;
-    meltOwed = loadPoints = 0;
+    meltOwed = loadDue = 0;
     settleIn = -1;
     order.tip = startTip(order.offer, state.mods);
   }
@@ -57,11 +58,11 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
     return true;
   }
 
-  function move(order: ActiveOrder, delta: number, reason: TipReason): number {
+  function move(order: ActiveOrder, delta: number, reason: TipReason, why?: L10n): number {
     const before = order.tip;
     order.tip = Math.max(0, Math.min(Math.max(before, state.mods.tipCap), before + Math.round(delta)));
     const moved = order.tip - before;
-    if (moved !== 0) emit({ type: 'tip', value: order.tip, delta: moved, reason });
+    if (moved !== 0) emit({ type: 'tip', value: order.tip, delta: moved, reason, why });
     return moved;
   }
 
@@ -103,17 +104,18 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
     }
   }
 
-  function loadHit(points: number) {
-    loadPoints += points;
+  function loadHit(lira: number, why?: L10n) {
+    loadDue += lira;
+    loadWhy = why;
     if (settleIn < 0) settleIn = LOAD_SETTLE;
   }
 
   function settleLoad(order: ActiveOrder) {
     settleIn = -1;
-    const due = Math.floor(Math.min(LOAD_MAX, loadPoints * LOAD_PER_POINT)) - order.loadLoss;
+    const due = Math.min(LOAD_MAX, loadDue) - order.loadLoss;
     if (due <= 0) return;
     order.loadLoss += due;
-    move(order, -due, 'load');
+    move(order, -Math.min(due, Math.max(0, order.tip - LOAD_KEEP)), 'load', loadWhy);
   }
 
   function update(order: ActiveOrder, dt: number) {
@@ -135,7 +137,7 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
     called: (c: NavCommand) => void (straightAt = c.said === 'straight' ? c.node : -1),
     // Her closed road did it: she takes her cut, the load's share of the same crash is free.
     forgiveLoad(order: ActiveOrder) {
-      loadPoints = Math.min(loadPoints, order.loadLoss / LOAD_PER_POINT);
+      loadDue = Math.min(loadDue, order.loadLoss);
       settleIn = -1;
     },
     taken: () => taken,

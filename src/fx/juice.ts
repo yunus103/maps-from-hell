@@ -4,7 +4,8 @@ import { activeVehicleId, partLevels } from '../game/economy';
 import { activeVehicle } from '../game/vehicles';
 import { pipeMouths } from '../partsModel';
 import { MOBILE } from '../quality';
-import { playSfx, type SampleId } from '../sfx';
+import type { LoadSoul } from '../game/types';
+import { playSfx } from '../sfx';
 import { createBits, type Bit } from './bits';
 import { createSkids } from './skids';
 import { createSmoke } from './smoke';
@@ -48,26 +49,22 @@ type BreakStyle = { colors: THREE.Color[]; shape: 'blob' | 'shard' | 'chunk'; sp
 const col = (...c: number[]) => c.map((x) => new THREE.Color(x));
 const CREAM: BreakStyle = { colors: col(0xfff4e6, 0xf6c7d0, 0xe9b88f), shape: 'blob', splat: new THREE.Color(0xfff1e0) };
 const GLASS: BreakStyle = { colors: [new THREE.Color(1.5, 1.8, 2), ...col(0xbfd7e0, 0x9fb8c4)], shape: 'shard', splat: null };
-const BREAK_STYLES: Record<string, BreakStyle> = {
+const WOOD: BreakStyle = { colors: col(0xb98b5a, 0xf4ecd9, 0x8a5f3c), shape: 'chunk', splat: null };
+// What flies out of the car when a load loses a piece; a kind of load without a style loses nothing you could see.
+const BREAK_STYLES: Partial<Record<LoadSoul, BreakStyle>> = {
   cake: CREAM,
-  wedding_cake: CREAM,
-  baklava: { colors: col(0xe0a640, 0xc8843a, 0x6f9a4a), shape: 'blob', splat: new THREE.Color(0xe0a640) },
+  tiers: CREAM,
   eggs: { colors: col(0xfaf6ee, 0xffc93c, 0xf2e6d0), shape: 'blob', splat: new THREE.Color(0xffc93c) },
-  tea_glasses: GLASS,
+  glasses: GLASS,
   phone: GLASS,
   tv: GLASS,
-  vase_flowers: { ...GLASS, extra: new THREE.Color(0xe4b9a9) },
-  fish: { colors: col(0x7fc8f0, 0xa8dcf5), shape: 'blob', splat: new THREE.Color(0x7fc8f0), extra: new THREE.Color(0xf08a3c) },
+  vase: { ...GLASS, extra: new THREE.Color(0xe4b9a9) },
+  fish: { colors: col(0x7fc8f0, 0xa8dcf5), shape: 'blob', splat: null },
+  parrot: { colors: col(0x4f9a4c, 0xffc93c, 0xd4456b), shape: 'shard', splat: null },
+  printer: { colors: col(0xffffff, 0xf4ecd9), shape: 'shard', splat: null },
+  box: WOOD,
+  crate: WOOD,
 };
-// Sound for a package break, by the same item families as the burst.
-export function breakSfx(itemId: string): SampleId {
-  const st = BREAK_STYLES[itemId];
-  if (!st) return 'crunch_light';
-  return st.shape === 'shard' ? 'glass_break' : 'cake_splat';
-}
-
-const GENERIC: BreakStyle = { colors: col(0xb98b5a, 0xf4ecd9, 0x8a5f3c), shape: 'chunk', splat: null };
-
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
@@ -389,14 +386,15 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       dustCloud(x, gy, z, MOBILE ? 5 : 9, 3.4);
     },
 
-    // The package inside just broke: a burst out of the car matching what it was, plus a splat on the road.
-    packageBreak(itemId: string) {
+    // The load lost a piece: a small burst out of the car matching what it is, plus a splat on the road.
+    loadLost(soul: LoadSoul, power: number) {
+      const st = BREAK_STYLES[soul];
+      if (!st) return;
       axes();
-      const st = BREAK_STYLES[itemId] ?? GENERIC;
       const gy = groundY();
       const x = g.position.x, y = g.position.y + 1.5, z = g.position.z;
       const v = car.body.linvel();
-      emitBits(26, gy, () => {
+      emitBits(8 + Math.round(10 * power), gy, () => {
         const s = st.shape === 'shard' ? rand(0.08, 0.18) : rand(0.1, 0.26);
         return {
           x: x + rand(-0.4, 0.4), y, z: z + rand(-0.4, 0.4),
@@ -412,7 +410,6 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
           life: 3, color: st.extra, spin: 15, bounce: 0.7,
         }, gy);
       }
-      if (st.shape !== 'blob') dustCloud(x, gy, z, 3, 2);
       if (st.splat) {
         const s = splats[nextSplat];
         nextSplat = (nextSplat + 1) % splats.length;
@@ -438,7 +435,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       }));
     },
 
-    // Late, ruined or cancelled: one deadpan grey poof.
+    // Late or cancelled: one deadpan grey poof.
     failed() {
       dustCloud(g.position.x, groundY(), g.position.z, 4, 2.6);
     },
