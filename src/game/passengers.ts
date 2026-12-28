@@ -655,7 +655,8 @@ export function createPassengers(
   }
 
   function whisper(r: Ride, key: string, pool: L10n[], emoji: string) {
-    voice.sayText(pickFrom(key, pool, rand), { mood: 'helpful', emoji, priority: 'react', ttl: 6, valid: () => ride === r });
+    voice.sayText(pickFrom(key, pool, rand), { mood: 'helpful', emoji, priority: 'react', critical: true, ttl: 8, valid: () => ride === r });
+    r.moments--;
   }
 
   // ₺, gains already × passengerMul. TIP_MAX holds either way and anger never empties the tip.
@@ -680,7 +681,7 @@ export function createPassengers(
     return Math.hypot(cs.x - nd.x, cs.z - nd.z) < TURN_ETA * Math.max(cs.speed, 3);
   }
 
-  const mayTalk = (r: Ride, cs: CarSample) => r.moments > 0 && r.time > MOMENT_AFTER && talkCd <= 0 && !r.leaving && !turnNear(cs);
+  const mayTalk = (r: Ride, cs: CarSample) => r.stage === 0 && r.moments > 0 && r.time > MOMENT_AFTER && talkCd <= 0 && !r.leaving && !turnNear(cs);
 
   // Same cost as the navigator: road length from node n through exit x to the place.
   function exitCost(n: NodeId, x: EdgeId, place: Place): number {
@@ -810,26 +811,26 @@ export function createPassengers(
     const worse = f.stage > r.stage;
     r.minded = f.n;
     r.stage = f.stage;
+    if (worse) speak(f.stage === 1 ? 'warn' : 'angry', true);
     if (again) {
       const woken = f.cause === 'hit' && r.dozeIn === 0;
       note(r, WHY[f.cause!], 'bad', NOTE_TIME);
       if (f.cause === 'hit' && r.dozeIn < DOZE_AGAIN) r.dozeIn = DOZE_AGAIN;
-      if (worse) speak(f.stage === 1 ? 'warn' : 'angry', true);
-      else if (woken) speak('crash', true);
-      else if (f.stage < 2 && r.complaints < COMPLAINTS && complainCd <= 0 && (f.cause === 'hit' || f.cause === 'drift')) {
+      if (woken && !worse) speak('crash', true);
+      else if (!worse && f.stage < 2 && r.complaints < COMPLAINTS && complainCd <= 0 && (f.cause === 'hit' || f.cause === 'drift')) {
         if (speak(f.cause === 'hit' ? 'crash' : 'drift', false, f.cause === 'hit' ? CRASH_TTL : undefined)) {
           r.complaints++;
           complainCd = COMPLAINT_GAP;
         }
       }
-      if (woken) whisper(r, 'pas_woke', WHISPER_WOKE, '🤫');
+      if (woken && !worse && r.moments > 0) whisper(r, 'pas_woke', WHISPER_WOKE, '🤫');
     }
     if (f.stage < 2) {
       r.angryFor = 0;
       return;
     }
-    if (again) tip(worse ? -ANGRY_TIP : -ANGRY_AGAIN);
-    r.angryFor += dt;
+    if (worse || again) tip(worse ? -ANGRY_TIP : -ANGRY_AGAIN);
+    if (f.calm < ANGRY_EVERY) r.angryFor += dt; // driving calmly stops the leak at once
     if (r.angryFor >= ANGRY_EVERY) {
       r.angryFor = 0;
       tip(-1);
@@ -886,7 +887,7 @@ export function createPassengers(
     const kmh = cs.speed * 3.6;
     fastT = kmh > FAST_KMH ? fastT + dt : 0;
     slowT = kmh < SLOW_KMH && r.photo !== 'asked' ? slowT + dt : 0;
-    if (talkCd <= 0) {
+    if (talkCd <= 0 && r.stage === 0) {
       if (fastT > FAST_HOLD && !r.saidFast) r.saidFast = speak('fast');
       else if (slowT > SLOW_HOLD && !r.saidSlow) r.saidSlow = speak('slow');
     }
@@ -960,7 +961,6 @@ export function createPassengers(
     voice.setWhisper(true);
     if (r.chatted) return;
     r.chatted = true;
-    r.moments--;
     whisper(r, 'pas_sleeps', WHISPER_SLEEPS, '🤫');
   }
 

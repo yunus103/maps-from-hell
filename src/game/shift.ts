@@ -42,6 +42,7 @@ const RATING_WEIGHT = 0.15;
 const FIRE_RATING = 3.0;
 const CANCEL_STARS = 1;
 const RIDER_OUT_RATING = 0.15; // rating points a passenger who gets out early costs; never the job itself
+const RIDER_OUT_SAID = 2; // s for their last word in the car
 const RIDER_OUT_SPEED = 5; // m/s: they get out once the car is this slow...
 const RIDER_OUT_WAIT = 5; // s ...or after this long
 const REPAIR_PER_POINT = 1;
@@ -609,7 +610,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // Patience ran out: they say so, and get out as soon as the car lets them (or the door comes first). True once out.
   function riderLeaves(order: ActiveOrder, car: CarSample, dt: number): boolean {
     order.leaving = (order.leaving ?? 0) + dt;
-    if (order.leaving < 1 || (car.speed > RIDER_OUT_SPEED && order.leaving < RIDER_OUT_WAIT)) return false;
+    if (order.leaving < RIDER_OUT_SAID || (car.speed > RIDER_OUT_SPEED && order.leaving < RIDER_OUT_WAIT)) return false;
     emit({ type: 'riderOut' });
     const out = () => cancelOrder(true);
     if (!playCutscene(() => riderOutScene(order.offer.item.passenger!), order.offer, out)) out();
