@@ -181,6 +181,7 @@ const FINAL_JUNCTIONS = 2; // none this close to the door
 const WRONG_MAX = 150; // m a wrong open road may add (SPITE_MAX in yoldas/lies.ts)
 const WALL_SECONDS = 6; // s to back out of a closed road
 const SHIFTS = 60;
+const catches = [0, 0, 0]; // lies seen through that paid, at the cap, and off the way (no nearer than before)
 const junctions = [0, 0, 0, 0]; // passed, those where a lie was possible, right calls followed: turns, straight on
 const DT = 0.1;
 
@@ -191,6 +192,7 @@ function career(graph: WorldGraph, p: Player) {
   const sum = { base: 0, fares: 0, tips: 0, cut: 0, deliveries: 0, cancelled: 0, dodged: 0, followed: 0, total: 0, atCap: 0 };
   const incomes: number[] = [];
   junctions.fill(0);
+  catches.fill(0);
   const weeks: string[] = [];
   for (let n = 0; n < SHIFTS; n++) {
     const raise = payRaise();
@@ -212,7 +214,7 @@ function career(graph: WorldGraph, p: Player) {
   incomes.sort((a, b) => a - b);
   console.log(
     `\n${p.name.padEnd(8)} rank-0 income per shift ${avg(sum.base)} (10th..90th percentile ${incomes[Math.floor(SHIFTS * 0.1)].toFixed(0)}..${incomes[Math.floor(SHIFTS * 0.9)].toFixed(0)})` +
-    `  fares ${avg(sum.fares)} tips ${avg(sum.tips)} her cut ${avg(sum.cut)}  deliveries ${avg(sum.deliveries)} cancelled ${avg(sum.cancelled)} lies dodged ${avg(sum.dodged)} followed ${avg(sum.followed)} deliveries at the tip cap ${avg(sum.atCap)}  junctions per delivery ${(junctions[0] / sum.deliveries).toFixed(1)}, a lie possible at ${(junctions[1] / sum.deliveries).toFixed(1)}, right turns ${(junctions[2] / sum.deliveries).toFixed(1)} and straights ${(junctions[3] / sum.deliveries).toFixed(1)}`,
+    `  fares ${avg(sum.fares)} tips ${avg(sum.tips)} her cut ${avg(sum.cut)}  deliveries ${avg(sum.deliveries)} cancelled ${avg(sum.cancelled)} lies dodged ${avg(sum.dodged)} followed ${avg(sum.followed)} deliveries at the tip cap ${avg(sum.atCap)}  junctions per delivery ${(junctions[0] / sum.deliveries).toFixed(1)}, a lie possible at ${(junctions[1] / sum.deliveries).toFixed(1)}, right turns ${(junctions[2] / sum.deliveries).toFixed(1)} and straights ${(junctions[3] / sum.deliveries).toFixed(1)}, catches paid/at cap/off the way ${catches.join('/')}`,
   );
   console.log(`         weeks from ${week0} (earned/target+safe): ${weeks.join('  ')}`);
 }
@@ -229,6 +231,7 @@ function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: 
   };
   const drain = () => {
     for (const e of shift.drain()) {
+      if (e.type === 'tip' && e.reason === 'dodge') catches[e.delta > 0 ? 0 : e.value >= shift.state.mods.tipCap ? 1 : 2]++;
       if (e.type === 'layout') applyLayout(graph, e.seed);
       else if (e.type === 'placeCar') place(e.spawn.x, e.spawn.z, e.spawn.heading);
       else if (e.type === 'target') target = e.place;

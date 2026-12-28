@@ -804,7 +804,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     noteMain.textContent = tx(good ? why.up : why.down) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
     // Each idea is explained once, ever. The intro has its own captions for them.
     if (!again) {
-      const explain = why.told && !told[reason] && !root.classList.contains('intro-on');
+      const explain = why.told && delta !== 0 && !told[reason] && !root.classList.contains('intro-on');
       noteSub.textContent = explain ? tx(why.told!) : '';
       if (explain) {
         told[reason] = 1;

@@ -104,8 +104,8 @@ export const S = {
   tip_job_down: { en: 'Too loud', tr: 'Gürültü yaptın' },
   tip_help_title: { en: 'The tip and the safe', tr: 'Bahşiş ve kasa' },
   tip_help_short: {
-    en: 'Your tip grows with every right turn. YOLDAŞ lies sometimes: fall for it and half the tip goes into her safe. Catch her and some of it comes back.',
-    tr: 'Her doğru dönüşte bahşişin artar. YOLDAŞ bazen yalan söyler: yersen bahşişin yarısı onun kasasına gider, yakalarsan bir kısmı geri gelir.',
+    en: "Right turns grow the tip. Fall for YOLDAŞ's lie and half goes into her safe; catch it and some comes back.",
+    tr: 'Doğru dönüş bahşişi artırır. YOLDAŞ’ın yalanını yersen yarısı kasasına gider, yakalarsan bir kısmı geri gelir.',
   },
   tip_help_body: {
     en: "The fare is always yours. The tip moves on the road: every right turn that brings you closer adds about ₺5, ignoring YOLDAŞ when she's right or damaging the load takes a little. Fall for a lie and half the tip goes into her safe; catch one and about ₺20 comes back. Reach the week's target and the whole safe is yours.",
@@ -181,7 +181,7 @@ export const S = {
 
   // HUD cell labels
   lbl_shift: { en: 'Shift', tr: 'Mesai' },
-  lbl_cash: { en: 'Cash', tr: 'Kasa' },
+  lbl_cash: { en: 'Earned', tr: 'Kazanç' },
   lbl_rating: { en: 'Rating', tr: 'Puan' },
   lbl_car: { en: 'Car', tr: 'Araç' },
   lbl_tip: { en: 'Tip', tr: 'Bahşiş' },

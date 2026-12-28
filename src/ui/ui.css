@@ -139,7 +139,7 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
 .gain .chip-tip .chip-val { color: var(--green); }
 .loss .chip-tip .chip-val { color: var(--red); }
 .chip-safe { gap: 0.3em; padding-block: 0.15em; background: var(--asphalt); color: var(--cream); }
-.chip-safe .chip-ico { width: 1.45em; height: 1.45em; }
+.chip-safe .chip-ico { width: 1.6em; height: 1.6em; }
 .chip-safe .chip-val { font-size: 1.1em; }
 .tip-note {
   display: flex; flex-direction: column; padding: 0.2em 0.7em; border: var(--line); border-radius: var(--radius);
@@ -1018,6 +1018,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
     max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 35.5em);
   }
   .hud-toasts { font-size: 11px; top: calc(var(--inset-t) + 5.3em); bottom: auto; }
+  .hud:has(.tip-row.noted .tip-note-sub:not(:empty)) .hud-toasts { top: calc(var(--inset-t) + 7em); } /* below the two-line tip note */
   .hud-door.show ~ .hud-toasts, #ui:has(.syn-toast.show) .hud[data-phase="driving"] .hud-toasts { top: calc(var(--inset-t) + 8.4em); }
   /* a synergy banner still up from the board when the drive starts */
   .hud[data-phase="driving"] ~ .syn-toast { top: calc(var(--inset-t) + 5.3em); flex-direction: row; gap: 0.7em; padding: 0.15em 0.9em 0.2em; font-size: 11px; }
@@ -1186,7 +1187,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .target-ico { display: none; }
   /* the receipt centres in the room left of the phone card, so it never covers the next turn */
   .hud-result {
-    --result-top: calc(var(--inset-t) + 5.4em); /* under the tip row too, and the stamp clear of the strip */
+    --result-top: calc(var(--inset-t) + 5.9em); /* under the tip row too, and the stamp clear of the strip */
     left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
     max-width: min(34em, 100cqw - var(--inset-l) - var(--inset-r) - 17em);
   }
