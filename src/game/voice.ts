@@ -112,7 +112,7 @@ const CRITICAL = new Set<LineId>([
 
 // YOLDAŞ v2 reactions the player must hear (mood changes, lie punchlines); the navigator gives them a valid() so a
 // late one drops instead of playing out of context.
-const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|door_wrong)/;
+const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|fell_|morning_|door_wrong)/;
 
 // Crash-like reactions share one topic, so a pile-up gets one line.
 function topicOf(id: LineId): string {
