@@ -76,6 +76,7 @@ export const S = {
   toast_next_door: { en: 'Still to go: {item}', tr: 'Sırada: {item}' },
   also_aboard: { en: 'Second order: {item}', tr: 'İkinci sipariş: {item}' },
   toast_cancelled: { en: 'Customer cancelled', tr: 'Müşteri iptal etti' },
+  toast_rider_out: { en: 'Passenger got out', tr: 'Yolcu indi' },
   // beside the tip and the safe, two seconds each: why the tip moved (the amount follows), and once ever what it means
   tip_truth: { en: 'Right way', tr: 'Doğru yol' },
   tip_truth_told: { en: 'Every right turn adds to the tip', tr: 'Her doğru dönüş bahşişi artırır' },
@@ -125,7 +126,7 @@ export const S = {
   res_battered: { en: 'a bit battered', tr: 'biraz hırpalanmış' },
   res_mess: { en: 'a mess', tr: 'perişan' },
   res_cancel_body: { en: 'You took too long. Paid for the road you drove.', tr: 'Çok geciktin. Gittiğin yol kadar ödendi.' },
-  res_cancel_fled: { en: 'The passenger got out and paid up to here.', tr: 'Yolcu yolda indi. Buraya kadarını ödedi.' },
+  res_cancel_fled: { en: 'Ran out of patience. Paid up to here.', tr: 'Sabrı bitti. Buraya kadarını ödedi.' },
   // at the door, while the order waits for something
   door_horn: { en: 'Honk to get the customer down', tr: 'Kornaya bas, müşteri insin' },
   door_coming: { en: 'Customer’s on the way down', tr: 'Müşteri iniyor, bekle' },
@@ -178,13 +179,13 @@ export const S = {
   lbl_car: { en: 'Car', tr: 'Araç' },
   lbl_tip: { en: 'Tip', tr: 'Bahşiş' },
   lbl_safe: { en: "YOLDAŞ's safe", tr: 'YOLDAŞ’ın kasası' },
-  lbl_passenger: { en: 'Patience', tr: 'Sabır' },
   lbl_urgent: { en: 'Time', tr: 'Süre' },
   // Rubber stamps on the delivery receipt and the big centre slams
   stamp_delivered: { en: 'DELIVERED', tr: 'TESLİM' },
   stamp_meh: { en: 'ACCEPTABLE', tr: 'İDARE EDER' },
   stamp_late: { en: 'LATE', tr: 'GEÇ' },
   stamp_cancelled: { en: 'CANCELLED', tr: 'İPTAL' },
+  stamp_rider_out: { en: 'ON FOOT', tr: 'YAYA' },
   stamp_not_road: { en: 'NOT A ROAD', tr: 'YOL DEĞİL' },
 
   share: { en: 'Share', tr: 'Paylaş' },

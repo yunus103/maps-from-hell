@@ -61,6 +61,7 @@ const COMPLAINTS = 2; // drift / crash lines per ride besides the warning and th
 const COMPLAINT_GAP = 10; // s
 const CHEERS = 2; // drift lines of a drift lover per ride
 const CHEER_GAP = 7;
+const AGE_TIME = 4; // s the card shows how young Nuri Dede feels
 const NOTE_TIME = 2.2; // s the card says why patience fell
 const FAST_KMH = 70;
 const FAST_HOLD = 1.5;
@@ -91,6 +92,7 @@ type LineKey =
 export interface PassengerDef {
   name: L10n;
   emoji: string;
+  short: string; // where the full name does not fit
   tagline: L10n; // card hint at how far to trust their directions
   color: number; // figure clothes
   speaker: Speaker;
@@ -119,6 +121,7 @@ const SLEEPER = t('Night-Shift İsmail', 'Gececi İsmail');
 export const PASSENGERS: Record<PassengerId, PassengerDef> = {
   teyze: {
     name: TEYZE,
+    short: 'Ayşe',
     emoji: '👵',
     tagline: t('Knows every back street', 'Her ara sokağı bilir'),
     color: 0x7a4b8c,
@@ -178,8 +181,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   abi: {
     name: ABI,
+    short: 'Emre',
     emoji: '😎',
-    tagline: t('Knows the night spots', 'Gece mekanlarını bilir'),
+    tagline: t('Knows the night spots', 'Her mekânı bilir'),
     color: 0x1f1f24,
     speaker: speaker(ABI, 0.8, 1.25, 2),
     honesty: 0.4,
@@ -222,6 +226,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   plaza: {
     name: PLAZA,
+    short: 'Kerem',
     emoji: '💼',
     tagline: t('Same commute every day', 'Her gün aynı yoldan geçer'),
     color: 0x2f4a6d,
@@ -274,6 +279,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   tourist: {
     name: TOURIST,
+    short: 'Steve',
     emoji: '📸',
     tagline: t('Guidebook from 1987', 'Rehber kitabı 1987 baskı'),
     color: 0xe3a33b,
@@ -311,6 +317,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   grandpa: {
     name: GRANDPA,
+    short: 'Nuri',
     emoji: '👴',
     tagline: t('Last drove in 1987', 'En son 1987\'de araba sürdü'),
     color: 0x5b4a36,
@@ -359,6 +366,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   bride: {
     name: BRIDE,
+    short: 'Selin',
     emoji: '👰',
     tagline: t('Was here for the rehearsal', 'Provaya buraya gelmişti'),
     color: 0xf2efe9,
@@ -402,8 +410,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   student: {
     name: STUDENT,
+    short: 'Deniz',
     emoji: '🎧',
-    tagline: t('Walks to the dorm every night', 'Her gece yurda yürür'),
+    tagline: t('Walks home every night', 'Her gece yurda yürür'),
     color: 0x3f7f6a,
     speaker: speaker(STUDENT, 1.0, 0.85, 2),
     honesty: 0.45,
@@ -442,8 +451,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   sleeper: {
     name: SLEEPER,
+    short: 'İsmail',
     emoji: '😴',
-    tagline: t('Off the night shift, let him sleep', 'Geceden çıktı, bırak uyusun'),
+    tagline: t('Fresh off the night shift', 'Geceden çıktı, bırak uyusun'),
     color: 0x4c5f73,
     speaker: speaker(SLEEPER, 0.85, 0.9, 1),
     honesty: 0.5,
@@ -573,7 +583,7 @@ interface Ride {
   saidSlow: boolean;
   leaving: boolean;
   note: PassengerView['note'];
-  noteFor: number; // s it stays; Infinity = until the next one
+  noteFor: number; // s it stays
   dozeIn: number; // s until the night-shift worker is asleep; 0 = asleep, Infinity = nobody sleeps here
   heard: Heard | null; // what Kerem's meeting just heard from YOLDAŞ
   heardFor: number;
@@ -850,7 +860,7 @@ export function createPassengers(
         if (ages) {
           const i = r.slides++;
           if (i < ages.length) {
-            note(r, { en: `Feels ${ages[i]} years old`, tr: `${ages[i]} yaşında hissediyor` }, 'info', Infinity);
+            note(r, { en: `Feels ${ages[i]} years old`, tr: `${ages[i]} yaşında hissediyor` }, 'info', AGE_TIME);
             voice.sayText(lines.drift[i], { speaker: r.def.speaker, priority: 'react', ttl: 5, valid: () => ride === r });
             talkCd = TALK_GAP;
             cheerCd = CHEER_GAP;

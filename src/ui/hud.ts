@@ -86,7 +86,6 @@ const STAR_POP_MS = 110; // between stars
 const STAMP_SFX_MS = 750; // matches the receipt stamp's CSS animation delay
 const COIN_TICK_MS = 90;
 const LONG_NAME = 16; // chars; longer place names get a smaller font on the phone card
-const COMFORT_DANGER = 40; // the comfort bar turns red below this (the 3-star cap)
 const LOAD_POP_MS = 900;
 type Tone = 'good' | 'bad' | 'info' | 'late';
 
@@ -169,9 +168,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   el('span', 'leg-arrow', orderRoute, '→');
   const legDrop = el('span', 'leg leg-drop', orderRoute);
   const pkgBox = el('div', 'order-cell order-pkg', order);
-  let pkgLabel: L10n = S.lbl_urgent;
-  const pkgUrgent = pic(ICON + 'urgent.svg', '⏰', 'cell-ico pkg-urgent', pkgBox);
-  const pkgPassenger = pic(ICON + 'passenger.svg', '🧍', 'cell-ico pkg-passenger', pkgBox);
+  pic(ICON + 'urgent.svg', '⏰', 'cell-ico', pkgBox);
   const pkgBar = el('div', 'bar bar-thin', pkgBox);
   const pkgFill = el('div', 'bar-fill', pkgBar);
 
@@ -274,7 +271,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       e.title = tx(text);
       e.setAttribute('aria-label', tx(text));
     }
-    pkgBox.title = tx(pkgLabel);
+    pkgBox.title = tx(S.lbl_urgent);
     lock.textContent = `🔒 ${tx(S.premium_locked)}`;
     deadText.textContent = tx(S.phone_dead);
     orderLast.textContent = tx(S.last_order);
@@ -388,12 +385,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       else el('span', 'item-img fb', orderItem, offer.item.icon);
       drawLoad = null;
       orderItem.classList.remove('live', 'wide');
-      // A load shows its own state in the drawing; only a deadline or a passenger needs the bar.
-      setClass(pkgBox, 'show', !o.load && (offer.package === 'urgent' || offer.package === 'passenger'));
-      setClass(pkgUrgent, 'show', offer.package === 'urgent');
-      setClass(pkgPassenger, 'show', offer.package === 'passenger');
-      pkgLabel = offer.package === 'passenger' ? S.lbl_passenger : S.lbl_urgent;
-      pkgBox.title = tx(pkgLabel);
+      // A load shows its own state in the drawing and a passenger on their card (ui/passengerCard.ts); only a deadline needs the bar.
+      setClass(pkgBox, 'show', !o.load && offer.package === 'urgent');
     }
     if (o.load && o.phase === 'toDropoff') {
       if (!drawLoad) {
@@ -421,10 +414,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setClass(legDrop, 'active', o.phase === 'toDropoff');
 
     const r = o.elapsed / Math.max(1, offer.expectedTime);
-    if (offer.package === 'passenger') {
-      setFrac(pkgFill, o.packageHealth / 100);
-      setClass(pkgBox, 'danger', o.packageHealth < COMFORT_DANGER);
-    } else if (offer.package === 'urgent') {
+    if (offer.package === 'urgent') {
       setFrac(pkgFill, 1 - o.elapsed / (2 * offer.expectedTime));
       setClass(pkgBox, 'danger', r > 1.5);
     }
@@ -709,7 +699,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function cancelledBanner(pay: number, fled: boolean) {
     const lines = [tx(fled ? S.res_cancel_fled : S.res_cancel_body)];
     if (cur) lines.push(ratingLine(cur.rating));
-    showResult('bad', { title: tx(S.toast_cancelled), amount: pay, lines, stamp: tx(S.stamp_cancelled) });
+    showResult('bad', { title: tx(fled ? S.toast_rider_out : S.toast_cancelled), amount: pay, lines, stamp: tx(fled ? S.stamp_rider_out : S.stamp_cancelled) });
   }
 
   function hit(points: number) {
