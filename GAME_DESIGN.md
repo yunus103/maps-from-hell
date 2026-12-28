@@ -64,6 +64,13 @@
 | D52 | **Shift pace after the Dec 20 playtest:** a shift is **10 minutes** (13 → 9 on Dec 20 felt too short, 10 on Dec 21) with ~5 deliveries. Orders are a little longer, never forced: short cards drop off 500–950 m away and pickups come from the nearer half of the shops, so a delivery has more junctions for lies (lie chance per delivery back up to 35 % → 60 % over the shift). Vehicle prices +15 %; the first vehicle stays ~2 shifts away. YOLDAŞ can reach Küplere binmiş in two deliberately defiant deliveries (heat cap per delivery 55, slower cooling). **Eased slightly the same evening** (she got angry a bit too easily): heat cap per delivery 45, ignoring her call +10 (+13 from the second time in a delivery), dodging a lie +5, cooling 1/25 per s on her route. Scripted run of defiant deliveries from a calm start: ignoring every call still reaches Küplere binmiş in 2, ignoring two calls in three in 2–3 (median 3), half in ~3; a player who ignores ~15 % of calls ends a 5-delivery shift there 4 % of the time (was 17 %) | ✅ Decided (Dec 21 2026) |
 | D53 | **Visual language: the pilot street, everywhere.** The hand-painted look of the Yanıkkapı pilot (style bible) is final for the whole map: warm painted facades, brick pavements, cobbled side streets, avenues stay asphalt. Houses come from a painted kit, not one by one. Every trade has its own window, goods and interior; no trade twice side by side, few tea houses (see §15) | ✅ Decided and built (Dec 23 2026) |
 | D54 | **Title menu fits one screen:** start shift, daily route, free drive, garage and "More"; everything else (card guide, how it works, settings, language, install) sits behind "More". No scrolling at any size | ✅ Decided and built (Dec 23 2026) |
+| D55 | **Core design v3.** One goal: from an intern who depends on YOLDAŞ to a courier who does not need her. A week of 3-5 shifts with an income target; reaching it brings a promotion, a raise and a real power (see §2.0). Replaces the star-based ranks of D32 | ✅ Decided (Dec 28 2026), not built |
+| D56 | **Lies are about money and pure chance.** The tip is shown in lira, a believed lie puts half of it into YOLDAŞ's safe, a lie seen through brings some back. No lie quota, no certain clue, no on-screen lie hint, no extra button while driving. Replaces the trust multiplier and the lie budget of D25 | ✅ Decided (Dec 28 2026), not built |
+| D57 | **YOLDAŞ updates and courier cards are split.** She gets a new update every shift (30 listed, up to 3 stacked in a week, one per group); the player picks cards at the start of a shift, keeps them for the week and unlocks new ones by rank (17 listed). Replaces the mixed card pick of D26 | ✅ Decided (Dec 28 2026), not built |
+| D58 | **Money buys vehicles and visible parts**, no rank lock. Prices go up; the exact numbers are tuned by playing | ✅ Decided (Dec 28 2026), not built |
+| D59 | **Every job has something of its own** (eggs break, the cake slides, a parrot repeats her directions), sweet and never harsh, shown with one small drawing next to the tip | ✅ Decided (Dec 28 2026), not built |
+| D60 | **Demo on the web, store version in Unity.** The demo has every system of §2.0 and 19 YOLDAŞ updates; the voice-heavy updates, ramps, the sea scene and two jobs wait for the full game. Play's closed test may run on the web build while the Unity version is made | ✅ Decided (Dec 28 2026), not built |
+| D60 | **Scope.** The demo is today's game with all of §2.0: 19 shifts from intern to the final cutscene, not a cut-down trial. The full game adds more İstanbul districts, districts of İzmir and Ankara, more cards, updates, jobs and voices, and purchases | ✅ Decided (Dec 28 2026) |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -110,13 +117,239 @@ Pick order → Pick up → Drive → YOLDAŞ gives a command
 
 The prototype had no real decision: the player followed the GPS or didn't, with no cost either way. The mechanics below put a **decision at every intersection**.
 
+### 2.0 Core design v3 (Dec 26-28 2026, CURRENT)
+
+> Settled with the owner in one long talk. **Not built yet**: the live game still runs the older rules below. Where this section and an older one disagree, this one wins.
+> Direction, not hard rules: it changes when a better idea comes up, and all numbers get tuned by playing.
+> Marks: [ok] agreed, [for now] agreed until something better.
+
+#### The whole in one breath
+
+You start as an intern who depends on YOLDAŞ and work your way up to a courier who does not need her.
+"Your navigation lies to you and steals your money, and you try to become good enough not to need it."
+
+Why the change: the old game had no goal. Every shift restarted from zero, cards ran out before they mattered, rank was a silent counter.
+
+#### Scope: what the demo is
+
+- [ok] **The demo is today's game with everything in §2.0**: five weeks, 19 shifts, from intern to the final cutscene. It is not a cut-down trial.
+- [ok] **The full game** adds: several more İstanbul districts, some districts of İzmir and Ankara, more cards, updates, jobs and voice lines, and purchases.
+- [ok] **Moved from the demo to the full game (Dec 28):** the 11 updates that need a lot of voicing (influencer, horoscope, documentary, overly polite, arabesk, bleep, gossip, dolmuş, early bird, clock directions, compass), ramps, the sea scene, the drummer and rooster jobs. The demo ships 19 updates: the 14 that exist plus confessor, scenic, wedding convoys, battery 5 % and night shift. Every system in §2.0 is in the demo.
+- [ok] Playing must never feel repetitive: updates, jobs, cards and lines are chosen so that shift 10 does not feel like shift 3.
+- [ok] The player must always feel what each thing is for (rank, money, vehicles, parts, cards). Our social media videos explain it too.
+
+#### 2.0.1 Lies and money
+
+- [ok] No extra button while driving. The steering wheel is the answer: take her road or take another.
+- [ok] Lying is the heart of the game and is felt from the very first shift. No kind of lie waits for a rank.
+- [ok] Lies must cost something. The tip is shown in lira and grows with every right turn. It replaces the x1-x4 trust multiplier.
+- [for now] Fall for a lie: half of the tip goes into YOLDAŞ's safe ("Komisyonumu aldım canım", angry: "Enayi parası, cebe!").
+  - Why she does it: the app is a startup's product and this is how it earns. A background idea, it does not have to be said in the game.
+- [for now] See through it: the tip grows and about 20 lira comes back from the safe, if it holds any.
+- [for now] Ignore her when she was right: the tip drops a little and she gets angrier.
+- [ok] Bends with only one way change neither tip nor mood.
+- [ok] Seeing through any kind of lie is always a win, never a loss (today dodging a self-serving detour lowers trust: that must go).
+- [ok] The on-screen hint "Bu bir yalan olabilir" goes away completely.
+- [ok] No lie quota, only chance. At every junction where a wrong road exists she lies with a chance of about 1 in 4, never right before the door. About 2 per delivery on average, sometimes 0, sometimes 5.
+- [ok] Catching a lie must not be easy: no clue is ever certain.
+  - The target arrow: honest calls also go against it (streets wind).
+  - The shaking voice: about 1 in 3 lies and 1 in 10 honest calls. May be dropped if it does not work.
+  - Rough odds: one clue about 40 % a lie, both together about 70 %.
+  - Goal: a careful player catches about half of the lies, a new one about a third.
+- Dropped: the "Yalancı!" button, the "Yemin et!" power, a different lying habit each week.
+
+- [ok] One tip number, moved by two things: YOLDAŞ (right turns add about 5 lira, a believed lie takes half into the safe) and the load (a few lira per damage, at most 20 in total, this money does not go into the safe).
+- [ok] Never two losses for one event: when YOLDAŞ's closed road also damages the load, only her cut is taken; the damage still shows and the customer still comments.
+- [ok] The tip must not be farmed by driving around: it has a maximum, and circling must earn nothing.
+  - [ok] A turn only pays when it brings the player closer to the door than ever before in this job. The tip tops out at 120 lira. Being late still lowers it, as today.
+- [ok] The safe stays visible in a corner while driving. The tip takes the place of today's trust multiplier, no new box. One explanation at a time, gone after two seconds.
+
+Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a taxi, 3 eggs gone, 54; fooled into a wall, 2 more eggs gone, 27 (27 in the safe); 4 right turns 47; lie seen through 72 (7 left in the safe). Total 222, 25 of 30 eggs.
+
+#### 2.0.2 Mood
+
+- [ok] Voice and lines stay as they are: flirty when calm, slang when angry, swearing when furious. This is a big part of the fun.
+- [ok] Mood has only a small effect on play. It is separate from the updates.
+- [ok] It changes the kind of lie, not the number or the money: calm means longer ways and now and then a real shortcut, angry means closed roads more often.
+  - Angry and no closed road ahead: she may pull the player one street aside first and send them into one from there.
+- [ok] Not listening when she was right makes her angrier; listening and delivering on time calm her down.
+- [for now] Some mornings she starts angry over her own trouble and says why ("Biri bana tek yıldız vermiş, sen misin lan?"). Today a player who obeys never sees her angry.
+- [ok] Many more lines for falling for a lie and seeing through one, per mood. The owner edits the list before voicing.
+
+#### 2.0.3 The week
+
+- [ok] A week is 3-5 shifts with one target: money earned that week. Spending does not lower it, money in YOLDAŞ's safe does not count.
+
+| Week | Shifts | Target (lira) |
+|---|---|---|
+| 1 | 3 | 2,500 |
+| 2 | 3 | 3,300 |
+| 3 | 4 | 5,000 |
+| 4 | 4 | 5,800 |
+| 5 | 5 | 8,000 |
+
+- [ok] Target reached: promotion, a raise on every job (about +15 % per rank), and everything in the safe is yours.
+- [ok] Target missed: you keep your money and play the week again.
+- [for now] The safe carries over when the target is missed.
+- [ok] The car is towed: the shift ends early, which can cost the week's target. One continue per shift stays, free today, for an ad in the final version.
+- [ok] Each week belongs to one regular: three visits, then the finale. Order: Nermin, Rıza, Sinan, Kemal, Eleni (all exist and are voiced).
+- [for now] The finale is not a choice on the board: it is the fixed first job of the next week.
+- The balance of pay per shift against the target matters most; the owner stressed it.
+
+- [ok] The first shift: her first lie, one easy update, the first card, the first visit to Nermin Teyze, and enough money at the end for the first vehicle part.
+
+#### 2.0.4 Ranks
+
+| Rank | Besides the raise | Status |
+|---|---|---|
+| Çaylak | Minimap while driving: streets only, no route. It never lies and never gives a lie away | [ok] |
+| Kurye | Carry one card into the next week | [ok] |
+| Kıdemli Kurye | Two orders at once | [ok] |
+| Sokakların Kurdu | One "big job" on the board every shift: hard, pays about three times | [for now] |
+| YOLDAŞ'a Muhtaç Değil | Final cutscene, the demo ends | [for now] |
+
+- [ok] After the finale, weeks go on with a rising target.
+- [ok] Vehicles have no rank lock.
+
+#### 2.0.5 YOLDAŞ updates (the best idea so far, says the owner)
+
+- [ok] Every shift opens with a new update that the player does not choose. The player's own cards are only the player's powers.
+- [ok] The update is random, but it must not repeat: one that was already seen comes back only after the others had their turn. The demo has 19 shifts and the list has 30, so a player can finish it without seeing one twice.
+- [ok] They stack inside the week: 1, 2, then at most 3. Reset with the new week.
+  - [for now] From the fourth shift of a week the oldest one leaves when the new one comes.
+- [ok] They must fit together: at most one per group, plus a list of forbidden pairs. The assistant writes the rules once the list is set.
+  - Speech: silent, rhyming, teyze voice
+  - Direction: left and right swapped
+  - Lies: how she lies (never "no lies at all")
+  - Road and business: heavy traffic, ads, sponsor
+- [ok] Each one must be felt. Test: not noticed within 30 seconds means it is out. The shift opens with an update screen on the phone and her first line in the new state.
+- Dropped for now: updates raising the pay.
+- [ok] The agreed list, 30 for now, more later (14 exist today, marked *):
+  - Speech: rhyming*, silent*, beta voice*, teyze voice*, crowdsourced*; new: influencer ("Arkadaşlar selam, sağa dönüyoruz."), horoscope ("Başaklar bugün sola dönmesin."), documentary ("Genç kurye, doğal ortamında sağa yöneliyor."), overly polite, arabesk (old-fashioned, sorrowful; the voicing must be right), bleep (harmless words bleeped like swearing), gossip, dolmuş ("Sağdan kaptan, inecek var.")
+  - Directions: left-right swapped*, 1987 map*, confidence meter*, premium trial*; new: early bird ("Sağ, sol, yine sol. Aklında tut."), clock directions, compass
+  - Lies: AI, twice the lies*, merge, two voices*; new: confessor ("Yalandı o bu arada."), scenic (her lies are always the long way)
+  - Road and screen: sponsored route* (a different shop every shift), fullscreen ad*, live traffic*; new: wedding convoys, battery 5 % (the target arrow flickers), night shift
+- [for now] Premium trial (one perfect minute) and merge (one of the two voices is honest) keep a short or partial honesty; no update may make her fully honest.
+- [ok] The new ones need a lot of voicing: every speech update needs its own recordings of the directions. The owner edits the lines first.
+- [ok] Gossip: written stories told through a shift. They must not repeat and must not clash with stacked updates.
+- Dropped: honesty patch (a YOLDAŞ who never lies breaks the game), door number, leaked build, speedrun, drift analytics, passenger rating, emotion engine; and the ideas battery-saving speech, uncle, pilot, soap opera, sleepy, corporate, rating, paranoid.
+
+#### 2.0.6 Courier cards
+
+- [ok] Few, strong, kept for the whole week. Cards nobody notices go.
+- [ok] Picked at the start of a shift, after the day's update is shown: one of three. Nothing interrupts the driving.
+- [for now] Two in the first shift of a week, one in each later shift (4-6 per week).
+- [ok] Ranks unlock new cards, so a promotion is felt. The final game gets more cards.
+- [ok] The list (17):
+  - Mahalle Bilgisi: 2 closed roads shown in advance. Its stronger form Ezbere Bilirim: 5.
+  - Yalan Avcısı: twice the money back from the safe when a lie is seen through.
+  - Güven Kredisi: no cut for the first believed lie of each delivery.
+  - Enayi Sigortası (new): the safe pays back double when the week's target is reached.
+  - Duvar Koleksiyoncusu (new): every newly hit closed road pays.
+  - Gönlünü Yap: calm YOLDAŞ gives real shortcuts more often.
+  - Gözü Doymaz (new): the tip tops out at 200 instead of 120.
+  - Son Sipariş (new): the last delivery of a shift pays double.
+  - Pazarlıkçı: late tips melt half as fast. Tatlı Dil: more passengers, bigger tips.
+  - Sağlam Koli, Kasko, Sanayi Tanıdığı: load safer, car safer, repairs half price.
+  - Şahin Ruhu: drifts pay more. Its stronger form Dede Yadigârı Şahin: double.
+  - Makasçı (new): passing traffic closely without touching pays.
+- [for now] Unlocked by rank: Stajyer = Mahalle Bilgisi, Yalan Avcısı, Sağlam Koli, Kasko, Şahin Ruhu, Tatlı Dil, Pazarlıkçı. Çaylak = Güven Kredisi, Duvar Koleksiyoncusu, Sanayi Tanıdığı. Kurye = Enayi Sigortası, Makasçı, Gönlünü Yap. Kıdemli Kurye = Gözü Doymaz, Dede Yadigârı Şahin. Sokakların Kurdu = Son Sipariş, Ezbere Bilirim.
+- [ok] The player must feel it: a rank screen shows what the next rank opens, perhaps partly hidden to stay mysterious. After a promotion the new cards are shown and the first pick of the week holds at least one of them.
+- A stronger form is only offered while its base card is held and the rank allows it, and replaces it.
+- Dropped: Vurdumduymaz, Korsan Harita (now a rank reward), Gaza Gelen, Egzoz Patlatma, Ödül Avcısı, Sesinden Tanırım, Esnaf Selamı, Teyze Ağı.
+
+#### 2.0.7 Money, vehicles, parts
+
+- [ok] Money buys vehicles, vehicles open better-paid jobs, those make the target easier. The game must show what everything is for.
+- [ok] Vehicle parts for money (Earn to Die feeling): engine = speed, tyres = grip, body = toughness. 3 levels each, the first about 400 lira, affordable after the first shift.
+- [ok] Each level adds about 2 % pay, a full vehicle 18 %.
+- [ok] Parts must be visible: tyres and rims change, the exhaust gets louder and flames stronger. Bumpers later.
+- [ok] Prices go up. Starting point, tuned by playing: moto 2,000, minivan 4,500, van 6,000, taxi 7,500, hatch 9,000, electric SUV 12,000, muscle 16,000.
+- Rough pace: 19 shifts to the finale, about 29,000 lira, so 3-4 vehicles and a good part of the upgrades. Owning everything comes after the finale.
+- [ok] The 17 vehicle jobs stay; they are the reason to buy a vehicle.
+
+#### 2.0.8 Closed roads
+
+- [ok] The layout stays the same for a whole week (today it changes every shift).
+- [ok] A closed road you found stays on the map for that week, for everyone, without a card. The card "Mahalle Bilgisi" shows two more in advance.
+- [ok] Obstacles must look natural and be a good crash. Painted fake walls are the best trick: from 4 spots to about 10, only the week's ones are up. Not every obstacle is a wall.
+- [ok] Ramps: the car flies a little and lands on the road. The new map has none yet.
+- [for now] The sea: at one or two spots on the shore, a 2-3 second scene, fishermen pull you out, no damage. It must not be visible beforehand. Can come later.
+
+#### 2.0.9 Loads and jobs
+
+- [ok] The same lie hurts in a different place depending on the load. Every job should feel like its own little story, so nothing repeats.
+- [ok] Keep it sweet, never harsh or forced: no job ends with zero pay, one hit never destroys everything.
+- [ok] The job's fare is always paid; the load only moves the tip. Losses have a floor and a limit per hit.
+
+| Load | What it asks for | On screen |
+|---|---|---|
+| Eggs | Avoid hits: one hit breaks 2-5 of 30, at least 15 always survive | "24 of 30 eggs left" |
+| Cake | Smooth turns: slides in sharp ones, settles when driven straight | The cake leans |
+| Ice cream | Speed: keeps melting, never fully | The cone shrinks |
+| Heavy load | Early braking: stops late, swings in turns | The load sways |
+| Passenger | Patience (see "Passengers") | The face changes |
+
+- [ok] The customer at the door reacts to what arrived (all fine / a bit battered / a mess), and YOLDAŞ comments on the load on the way.
+- [ok] The vehicle bonuses (taxi: passengers, moto: food and urgent, van: heavy, ...) and the 17 vehicle jobs stay as they are. A few small moments may be added while building, shown to the owner first.
+
+##### The soul of each job (agreed so far)
+
+- [ok] Every job has one thing of its own: some about the tip, some funny, some about driving. Not everything is a problem or about money. Rework the existing jobs, add a few new ones.
+- [ok] Eggs: hits break some, a counter falls, the tip shrinks.
+- [ok] Tea glasses, vase: they clink all the way, the sound changes with each hit.
+- [ok] Goldfish: YOLDAŞ names it and cannot let go at the door ("Güle güle Nurettin.").
+- [ok] Watermelon: rolls from side to side with a thump; the player must feel it comes from the turns.
+- [ok] Washing machine: starts its spin cycle and the car shakes; it must be clear that the machine does it.
+- [ok] Döner, lahmacun: YOLDAŞ gets hungry ("Bir ısırık alsak anlamaz.").
+- [ok] Parrot (new): repeats YOLDAŞ's directions and shouts wrong ones at the wrong moment ("Sustur şu tavuğu!").
+- [ok] Night passenger: sleeps, YOLDAŞ whispers the way, a hit wakes him ("Geldik mi?").
+- [for now] Angry cat growls or purrs with the driving. TV switches on and a match commentator describes the driving. Printer prints YOLDAŞ's secret notes on each hit.
+- [ok] Cake: slides in sharp turns, settles when driven straight; if it slides too far, letters fall off the writing ("İyi ki doğ") and the customer reads it at the door. Wedding cake: the top tier falls.
+- [ok] Ice cream: the cone shrinks as it melts and the tip slowly drops with it, never to zero.
+- [ok] Bouquet: calm YOLDAŞ "Bana mı?", angry "Kim alır ki senden".
+- [ok] Passengers: Kerem is in an online meeting and it hears YOLDAŞ swear; Nuri Dede gets younger with every drift; Steve shouts to stop and takes photos.
+- [ok] New jobs besides the parrot: a drummer whose rhythm follows the speed, a rooster that answers the horn.
+- Dropped for vehicle jobs: houses telling each other (Çarşı Turu), the owner riding on the sofa (Orta Boy Eşya).
+- Dropped: the phone charger idea, the Maraş ice cream prank (needs its own animation).
+- Dropped: YOLDAŞ never lying on medicine jobs. No job and no vehicle may change how often she lies: today the electric SUV and Sinan's proposal job do, both go. [for now] The electric SUV gets a "cousin discount" instead: she takes only half of her cut.
+
+##### Passengers
+
+- [ok] Patience: first a warning, then anger (the tip starts to drop), at the very end the passenger gets out: short scene, voiced. The ride up to there is paid, the shift goes on.
+- [ok] Getting out must be rare and depend on the character; most only complain. Jobs must not keep ending halfway.
+- [ok] Happy passengers: a slightly bigger tip and voiced happy reactions. They do not help against YOLDAŞ.
+
+##### How a load is shown
+
+- [ok] One small drawing of the load in a corner; whatever happens to the load is seen there. The tip stands next to it, with a short reason when it changes, plus a sound and a line from YOLDAŞ. No extra 3D models.
+- [ok] The cause must always be clear (watermelon rolls against the turn; the washing machine announces its spin cycle).
+- [ok] The screen must not look crowded: careful UI work.
+
+#### 2.0.10 Not important now
+
+- Daily Route. Old players' saves need no migration.
+
+#### Measured on the real map (rough simulation)
+
+- A delivery has about 14 real junctions; at about 9 of them a wrong road exists.
+- A closed road straight at a junction: about 1 per delivery, none in 37 % of deliveries. If she may first pull the player one street aside, 87 % of deliveries have at least one chance.
+- Going against the target arrow: 16 % of honest calls, 50 % of closed-road lies, 77 % of wrong-open-road lies.
+- Income estimate used: 1,150 lira per shift.
+
 ### 2.1 Compliance Multiplier
+
+> Replaced by the lira tip and YOLDAŞ's safe (§2.0).
+
 - Following a correct YOLDAŞ command raises the tip multiplier (x1 → x2 → x3 …).
 - Ignoring a command resets it.
 - **But YOLDAŞ sometimes lies.** Following a lie means a wall, a dead end, stairs, a lake.
 - Every intersection is a small bet.
 
 ### 2.2 YOLDAŞ Tells (the skill ceiling)
+
+> Changed in §2.0: no clue is ever certain.
+
 YOLDAŞ gives itself away when lying, like a poker tell:
 - Hesitation in the voice ("Uhh… turn left.")
 - A one-frame glitch on the app icon
@@ -144,6 +377,8 @@ Package types change how the same route plays:
 When the player discovers a fake road, they can report it (Waze-style satire). Reports raise the district's **Map Accuracy %** and earn rewards. Weekly YOLDAŞ updates partially re-break the map.
 
 ### 2.7 YOLDAŞ v2 (Dec 10 2026 rework, D25)
+
+> Lie budget, tells and the effect of mood are changed in §2.0; the mood voices stay.
 
 **Why:** the code review on Dec 10 found one lie type only (an undiscovered fake street), noisy tells (a tell meant a lie only ~68% of the time at level 0), a hidden stress value never voiced, and polite AI-sounding lines. YOLDAŞ stays rule-based (no LLM) but should feel smart and reactive.
 
@@ -239,6 +474,9 @@ Shift starts (morning)
 ```
 
 ### 4.1 YOLDAŞ Updates (run modifiers)
+
+> Changed in §2.0: updates come by themselves each morning and stack within a week; the player picks only courier cards, at the start of a shift.
+
 Stackable modifiers, mostly cursed, some with upside. Examples:
 
 | Update | Effect |
@@ -487,6 +725,8 @@ Time: 2:31
 
 ## 9. Retention (why come back)
 
+> The main pull is now the week, its target and the promotion (§2.0). Ranks no longer come from stars.
+
 1. **Daily Route** — shareable, one shot per day.
 2. **Shift variety** — update combos, orders, events.
 3. **Unlock chain** — districts, vehicles, YOLDAŞ versions.
@@ -500,6 +740,8 @@ Time: 2:31
 ---
 
 ## 10. Vehicles
+
+> §2.0: vehicles cost only money (no rank lock), prices go up, and they get visible parts to buy.
 
 Vehicles change **play style**, not just stats. Each opens different parts of the districts.
 
@@ -608,6 +850,8 @@ Built on Turkish car culture:
 ---
 
 ## 16. v1 Launch Scope
+
+> Old. The demo and the full game are described in §2.0 "Scope" (D60).
 
 - 2 districts: **Mahalle** + **Historic Peninsula**
 - Career chapter 1, Mesai, Daily Route, Free Drive
