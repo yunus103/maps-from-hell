@@ -52,21 +52,19 @@ export function run() {
           cards = [lastCards[Math.floor(rand() * lastCards.length)]];
           carried++;
         }
-        for (let pick = 0; pick < (shift === 1 ? 2 : 1); pick++) {
-          const first = shift === 1 && pick === 0 && rank > 0;
-          const list = cardChoices(cards, (id) => cardRankIndex(id) <= rank, rand, (id) => first && cardRankIndex(id) === rank);
-          check(list.length === 3, `rank ${rank}: only ${list.length} cards to pick from`);
-          check(new Set(list).size === list.length, 'the same card twice');
-          check(list.every((x) => cardRankIndex(x.id) <= rank), 'a locked card offered');
-          check(list.every((x) => !cards.includes(x)), 'a held card offered again');
-          check(list.every((x) => !x.upgradeOf || cards.some((h) => h.id === x.upgradeOf)), 'a stronger form without its base');
-          check(list.every((x) => !cards.some((h) => h.upgradeOf === x.id)), 'a base offered beside its stronger form');
-          // Rank 4 opens a card and a stronger form; the last rank opens none.
-          const opens = PERKS.some((p) => cardRankIndex(p.id) === rank && !p.upgradeOf && !cards.includes(p));
-          if (first && promoted && opens) check(list.some((x) => cardRankIndex(x.id) === rank), `no new card after the promotion to rank ${rank}`);
-          for (const x of list) offered.set(x.id, (offered.get(x.id) ?? 0) + 1);
-          cards = installCard(cards, list[Math.floor(rand() * list.length)]);
-        }
+        const first = shift === 1 && rank > 0;
+        const list = cardChoices(cards, (id) => cardRankIndex(id) <= rank, rand, (id) => first && cardRankIndex(id) === rank);
+        check(list.length === 3, `rank ${rank}: only ${list.length} cards to pick from`);
+        check(new Set(list).size === list.length, 'the same card twice');
+        check(list.every((x) => cardRankIndex(x.id) <= rank), 'a locked card offered');
+        check(list.every((x) => !cards.includes(x)), 'a held card offered again');
+        check(list.every((x) => !x.upgradeOf || cards.some((h) => h.id === x.upgradeOf)), 'a stronger form without its base');
+        check(list.every((x) => !cards.some((h) => h.upgradeOf === x.id)), 'a base offered beside its stronger form');
+        // Rank 4 opens a card and a stronger form; the last rank opens none.
+        const opens = PERKS.some((p) => cardRankIndex(p.id) === rank && !p.upgradeOf && !cards.includes(p));
+        if (first && promoted && opens) check(list.some((x) => cardRankIndex(x.id) === rank), `no new card after the promotion to rank ${rank}`);
+        for (const x of list) offered.set(x.id, (offered.get(x.id) ?? 0) + 1);
+        cards = installCard(cards, list[Math.floor(rand() * list.length)]);
       }
       lastCards = cards;
       promoted = rand() >= retry;

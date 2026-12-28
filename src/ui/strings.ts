@@ -259,7 +259,6 @@ export const S = {
   cards_title: { en: 'Pick a card', tr: 'Bir kart seç' },
   cards_sub_week: { en: "It's yours until the end of the week.", tr: 'Hafta bitene kadar senin.' },
   cards_sub_day: { en: "It's yours for today.", tr: 'Bugünlük senin.' },
-  cards_left: { en: '{n} picks left', tr: '{n} seçim hakkın var' },
   cards_held: { en: 'You have', tr: 'Elindekiler' },
   carry_title: { en: 'Keep one card', tr: 'Bir kartını yanında tut' },
   carry_sub: { en: 'New week. The other cards stay behind.', tr: 'Yeni hafta. Diğer kartlar geride kalıyor.' },

@@ -12,7 +12,7 @@ import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
-import { cardsDue, cardsPicked, carryCard, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
+import { cardDue, cardsPicked, carryCard, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
 import { tx } from './lang';
@@ -498,7 +498,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     else if (state.week) {
       // The same three however often the shift is quit and started again; a new rank's first pick shows what it opened.
       const isNew = (id: UpdateId) => cardsPicked() === 0 && weekRank() > 0 && cardRankIndex(id) === weekRank();
-      state.cardChoices = cardsDue() > 0 ? cardChoices(state.cards, isCardUnlocked, seededRandom(weekSeed() + cardsPicked()), isNew) : [];
+      state.cardChoices = cardDue() ? cardChoices(state.cards, isCardUnlocked, seededRandom(weekSeed() + cardsPicked()), isNew) : [];
     } else state.cardChoices = state.cards.length ? [] : cardChoices([], (id) => !cardById(id).mods.safePaidMul, rnd); // no safe to open on the Daily Route
     if (state.cardChoices.length) return setPhase('cards');
     // The board is built in update() once main has applied the shift's layout.
