@@ -10,7 +10,9 @@ import { seededRandom } from '../src/game/shift';
 import { finishShift, knownRoads, weekView } from '../src/game/week';
 import { exitCost } from '../src/game/yoldas/lies';
 import { removeKey } from '../src/storage';
-import { MAP_FILE, createRoadGraph, exitDir, setback, type WorldGraph } from '../src/world/roadGraph';
+import { setDistrictData } from '../src/world/districtMap';
+import { MAP_FILE, createRoadGraph, exitDir, type WorldGraph } from '../src/world/roadGraph';
+import { closeStreets, withMurals } from '../src/world/trapLayout';
 
 const DT = 1 / 15;
 const SPEED = 9;
@@ -18,55 +20,6 @@ const PER_SHIFT = 5; // deliveries
 const LEG_LIMIT = 400; // s
 
 type Driver = 'obeys' | 'catches half' | 'ignores 3' | 'defies';
-
-// The layout rules of world/traps.ts without the set pieces: the authored murals join the candidates, every junction
-// keeps two true streets, the map stays connected.
-const SPOTS = JSON.parse(readFileSync('src/world/muralSpots.json', 'utf8')).besiktas as { x: number; z: number }[];
-function applyLayout(graph: WorldGraph, seed: number) {
-  const rand = seededRandom(seed);
-  const cands = graph.map.traps.map((c) => ({ edge: c.edge, t: blockerAt(graph, c.edge) }));
-  for (const sp of SPOTS) {
-    const pos = graph.locate(sp.x, sp.z);
-    if (pos.kind !== 'edge') continue;
-    const have = cands.find((c) => c.edge === pos.edge);
-    if (have) have.t = pos.t;
-    else cands.push({ edge: pos.edge, t: pos.t });
-  }
-  for (const e of graph.edges) e.fake = false;
-  const fake = new Set<EdgeId>();
-  const ok = () => {
-    if (graph.nodes.some((n) => n.edges.filter((id) => !fake.has(id)).length < 2)) return false;
-    const seen = new Set([0]);
-    const stack = [0];
-    while (stack.length) {
-      const n = stack.pop()!;
-      for (const id of graph.nodes[n].edges) {
-        const o = graph.other(id, n);
-        if (!fake.has(id) && !seen.has(o)) seen.add(o), stack.push(o);
-      }
-    }
-    return seen.size === graph.nodes.length;
-  };
-  for (const c of cands.sort(() => rand() - 0.5)) {
-    if (fake.size >= graph.map.trapCount) break;
-    fake.add(c.edge);
-    if (!ok()) {
-      fake.delete(c.edge);
-      continue;
-    }
-    const at = graph.sample(c.edge, c.t);
-    Object.assign(graph.edges[c.edge], { fake: true, blocker: 'van', blockerT: c.t, blockerX: at.x, blockerZ: at.z });
-  }
-  graph.refresh();
-}
-
-// About where traps.ts blockerT() puts it (always measured from end a here).
-function blockerAt(graph: WorldGraph, id: EdgeId): number {
-  const e = graph.edges[id];
-  if (e.length < 55) return 0.5;
-  const run = Math.min(Math.max(25 + 0.4 * (e.length - 40), 25), 45);
-  return Math.min(setback(graph, id, e.a) + run, Math.max(e.length - setback(graph, id, e.b) - 20, e.length / 2)) / e.length;
-}
 
 function drive(graph: WorldGraph, driver: Driver, runs: number, mods: Partial<ShiftModifiers> = {}, printed = true) {
   const rand = seededRandom(4321);
@@ -201,7 +154,7 @@ function drive(graph: WorldGraph, driver: Driver, runs: number, mods: Partial<Sh
       }
       nav.setModifiers({ ...BASE_MODIFIERS, ...mods });
       nav.reset();
-      if (weekView().shift === 1) applyLayout(graph, 1 + d);
+      if (weekView().shift === 1) closeStreets(graph, graph.map.traps, 1 + d);
       nav.setSeed(null);
       const sp = graph.spawn;
       const at = carPos(graph, sp.x, sp.z, sp.heading);
@@ -247,6 +200,8 @@ function drive(graph: WorldGraph, driver: Driver, runs: number, mods: Partial<Sh
 
 export async function run() {
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${MAP_FILE}`, 'utf8')));
+  setDistrictData(graph.map);
+  withMurals(graph);
   const n = Number(process.env.LIE_DELIVERIES ?? 400);
   const lied = drive(graph, 'obeys', n);
   const honest = drive(graph, 'obeys', n, { honest: true }, false);

@@ -62,7 +62,7 @@ export async function run() {
   const file = process.env.MAP ? `map/${process.env.MAP}` : MAP_FILE;
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${file}`, 'utf8')));
   setDistrictData(graph.map);
-  const closable = withMurals(graph);
+  withMurals(graph);
   const rand = seededRandom(Number(process.env.SEED ?? 11));
   const brain = createTrafficBrain(graph, {
     cars: POOL - DOLMUS,
@@ -194,7 +194,7 @@ export async function run() {
   let dbgN = 0;
 
   for (let shift = 0; shift < SHIFTS; shift++) {
-    closeStreets(graph, closable, (shift + 1) * 7919);
+    closeStreets(graph, graph.map.traps, (shift + 1) * 7919);
     plStart();
     brain.setDensity(1);
     brain.reset(pl.x, pl.z);

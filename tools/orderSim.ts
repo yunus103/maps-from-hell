@@ -17,13 +17,13 @@ const BOARDS = 60;
 export async function run() {
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${MAP_FILE}`, 'utf8')));
   setDistrictData(graph.map);
-  const closable = withMurals(graph);
+  withMurals(graph);
   const rand = seededRandom(7);
   const rows: { kind: string; len: number; t: number; fare: number; tip: number }[] = [];
   let dupShops = 0;
   let shortBoards = 0;
   for (let s = 1; s <= BOARDS; s++) {
-    if (s % 6 === 1) closeStreets(graph, closable, s * 7919);
+    if (s % 6 === 1) closeStreets(graph, graph.map.traps, s * 7919);
     const at = graph.openPlaces[Math.floor(rand() * graph.openPlaces.length)];
     const offers = makeOffers(graph, carPos(graph, at.x, at.z, rand() * 6), rand, BASE_MODIFIERS);
     const ids = offers.map((o) => o.pickup.id);
@@ -61,7 +61,7 @@ function tipBench(graph: WorldGraph, tipStart = 40, baseFare = 150) {
 const decision = (outcome: DecisionOutcome, node: NodeId) => ({ type: 'decision', outcome, node }) as Extract<NavEvent, { type: 'decision' }>;
 
 function example(graph: WorldGraph) {
-  closeStreets(graph, closable, 7919);
+  closeStreets(graph, graph.map.traps, 7919);
   const { state, tip, order } = tipBench(graph);
   // A long honest route: its junctions in order are the turns below.
   const [from, to] = [graph.openPlaces[0], graph.openPlaces.reduce((a, p) => (graph.placeDist(graph.openPlaces[0], p) > graph.placeDist(graph.openPlaces[0], a) ? p : a))];
@@ -206,7 +206,7 @@ function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: 
   const drain = () => {
     for (const e of shift.drain()) {
       if (e.type === 'tip' && e.reason === 'dodge') catches[e.delta > 0 ? 0 : e.value >= shift.state.mods.tipCap ? 1 : 2]++;
-      if (e.type === 'layout') closeStreets(graph, closable, e.seed);
+      if (e.type === 'layout') closeStreets(graph, graph.map.traps, e.seed);
       else if (e.type === 'placeCar') place(e.spawn.x, e.spawn.z, e.spawn.heading);
       else if (e.type === 'target') target = e.place;
       else if (e.type === 'delivered' && e.result.tip >= shift.state.mods.tipCap) capped();
