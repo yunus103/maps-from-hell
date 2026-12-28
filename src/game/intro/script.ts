@@ -96,10 +96,10 @@ export const INTRO: IntroBeat[] = [
     id: 'ranks',
     mood: 'neutral',
     line: t(
-      'Her yıldız bir rütbe puanı; rütbe atladıkça yeni araçlar, kartlar açılır.',
-      'Every star is a rank point; each new rank unlocks vehicles and cards.',
+      'Her haftanın bir hedefi var. Tutturdun mu terfi: zam, yeni bir güç, bir de benim kasa.',
+      'Every week has a target. Hit it and you get promoted: a raise, a new power and my safe.',
     ),
-    captions: [t('★ = rütbe puanı · Rütbe ↑ → yeni araç, kart', '★ = rank point · Rank ↑ → new vehicles, cards')],
+    captions: [t('Haftanın hedefi → terfi, zam, yeni güç', 'Target of the week → promotion, raise, new power')],
   },
   {
     id: 'top',

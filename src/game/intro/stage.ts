@@ -4,8 +4,8 @@ import type { DriveInput } from '../../input';
 import { ITEMS } from '../orders';
 import { PASSENGERS } from '../passengers';
 import { BASE_MODIFIERS, type ActiveOrder, type NavView, type NodeId, type OrderOffer, type RoadGraph, type ShiftState, type ShiftSummary } from '../types';
-import { RANKS, type ShiftProgress } from '../progression';
 import { clockText } from '../shift';
+import { weekRule } from '../week';
 import type { IntroBeatId } from './script';
 
 // Length of each Turkish clip (s). The staging's cues are written on these; a voice of another length stretches them.
@@ -209,13 +209,11 @@ export function introSummary(reason: 'time' | 'towed'): ShiftSummary {
   const slip = SLIPS[reason];
   const total = slip.fares + slip.tips + slip.discoveryBonus - slip.repairBill;
   return {
-    ...slip, reason, cancelled: 1, adIncome: 0, total, wallet: total, best: 1180, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
+    ...slip, reason, cancelled: 1, adIncome: 0, total, best: 1180, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
     pedsHit: 0, unranked: false, bestDrift: 0, unfinished: null, rating: 4.4,
+    week: {
+      view: { week: 1, shift: 1, ...weekRule(1), earned: total + slip.repairBill },
+      status: 'running', safePaid: 0, safeLeft: 0, rankBefore: 0, rankAfter: 0, finale: false,
+    },
   };
-}
-
-// A first shift that earns the first promotion.
-export function introProgress(): ShiftProgress {
-  const view = (rank: number, points: number) => ({ rank: RANKS[rank], points, next: RANKS[rank + 1], shifts: 1 });
-  return { pointsGained: 36, before: view(0, 0), after: view(1, 36), rankUps: [RANKS[1]], unlocked: [] };
 }
