@@ -282,6 +282,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   relabel();
   onLangChange(() => {
     relabel();
+    last.delete(healthText); // %100 / 100%
     staleSub = sub.classList.contains('show') ? subText.textContent : null;
   });
 

@@ -116,6 +116,7 @@ export const S = {
   daily_hint: { en: 'Same route for everyone today. One try.', tr: 'Bugün herkese aynı rota. Tek deneme.' },
   badge_twist: { en: 'Surprise', tr: 'Sürpriz' },
   phone_dead: { en: 'Battery 1%', tr: 'Pil %1' },
+  battery_low: { en: '5%', tr: '%5' },
   premium_locked: { en: 'Premium', tr: 'Premium' },
   res_late_by: { en: 'Late by {t}', tr: '{t} geç' },
   res_rating: { en: 'Rating', tr: 'Puan' },
