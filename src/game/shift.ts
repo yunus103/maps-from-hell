@@ -147,6 +147,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     clock01: 0,
     clockText: clockText(0),
     money: 0,
+    spent: 0,
     rating: RATING_START,
     health: 100,
     deliveries: 0,
@@ -808,6 +809,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.clock01 = 0;
     state.clockText = clockText(0);
     state.money = 0;
+    state.spent = 0;
     state.rating = RATING_START;
     state.health = 100;
     state.deliveries = 0;
@@ -1144,6 +1146,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const fromShift = Math.min(cost, Math.max(0, state.money));
     walletDue += cost - fromShift;
     state.money -= fromShift;
+    state.spent += fromShift;
     repairs += cost;
     repairPending += cost;
     if (repairClock <= 0) flushRepair();

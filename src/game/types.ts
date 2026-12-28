@@ -634,6 +634,7 @@ export interface ShiftState {
   clock01: number; // 0 = 09:00, 1 = 19:00
   clockText: string; // "14:35"
   money: number;
+  spent: number; // ₺ of the shift's takings that went into repairs: gone from `money`, still earned for the week
   rating: number; // 0..5
   health: number; // 0..100
   deliveries: number;
