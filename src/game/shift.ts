@@ -1148,6 +1148,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         const back = runningTip.fromSafe(Infinity);
         tips += back;
         state.money += back;
+        emit({ type: 'tip', value: 0, delta: 0, reason: 'dodge' }); // names the catch, as at a junction
       }
       if (phase === 'driving') discover('malfunction', e.kind === 'door' ? 'lie_wrong_door' : `lie_${e.kind}`);
     } else if (e.type === 'fakeRoadHit') {

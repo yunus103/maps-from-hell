@@ -67,7 +67,10 @@ const HINT_HIDE_KMH = 8;
 const RESULT_MS = 4000; // at most: the shift's hold ends it earlier (dockResult), and the next menu (screens.ts) waits for it
 const DOCK_MS = 2600; // the receipt's last line over that menu, for whoever had no time to read it on the road
 const TIP_NOTE_MS = 2000; // why the tip just moved, beside the tip and the safe
-const TIP_TOLD_KEY = 'mfh.tipTold.v1'; // reasons already explained once, ever
+const TIP_TOLD_KEY = 'mfh.tipTold.v2'; // how often each reason was explained, ever
+const LIE_NOTE_MS = 2800; // how a lie ended: the same note, bigger and longer
+const LIE_TOLD_TIMES = 2; // with what the safe is for, the first times
+const SAFE_COUNT_MS = 450; // the safe's figure runs to its new value
 const COIN_FLY_MS = 550; // tip → safe and back
 const WARN_TOAST_MS = 4500;
 const MORE_TOAST_MS = 2000; // one of two orders is over
@@ -150,12 +153,17 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   pic(ICON + 'health.svg', '🔧', 'chip-ico', healthChip);
   const healthText = el('span', 'chip-val num', healthChip);
   const tipRow = el('div', 'tip-row', status);
+  const loadBox = el('div', 'load-box', tipRow); // the live drawing of what is in the car
   const tipChip = name(el('div', 'chip chip-tip', tipRow), S.lbl_tip);
   pic(ICON + 'coin.svg', '🪙', 'chip-ico', tipChip);
-  const tipText = el('span', 'chip-val num', tipChip);
+  const tipBody = el('span', 'chip-body', tipChip);
+  const tipName = el('span', 'chip-name', tipBody);
+  const tipText = el('span', 'chip-val num', tipBody);
   const safeChip = name(el('div', 'chip chip-safe', tipRow), S.lbl_safe);
   pic(ICON + 'safe.svg', '🔒', 'chip-ico', safeChip);
-  const safeText = el('span', 'chip-val num', safeChip);
+  const safeBody = el('span', 'chip-body', safeChip);
+  const safeName = el('span', 'chip-name', safeBody);
+  const safeText = el('span', 'chip-val num', safeBody);
   const tipNote = el('div', 'tip-note', tipRow);
   const noteMain = el('span', 'tip-note-main', tipNote);
   const noteSub = el('span', 'tip-note-sub', tipNote);
@@ -272,6 +280,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       e.title = tx(text);
       e.setAttribute('aria-label', tx(text));
     }
+    tipName.textContent = tx(S.lbl_tip);
+    safeName.textContent = tx(S.chip_safe);
     pkgBox.title = tx(S.lbl_urgent);
     lock.textContent = `🔒 ${tx(S.premium_locked)}`;
     deadText.textContent = tx(S.phone_dead);
@@ -377,6 +387,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function updateOrder(s: ShiftState) {
     const o = s.order;
     setClass(order, 'has-order', o !== null);
+    setClass(loadBox, 'show', !!o?.load && o.phase === 'toDropoff');
     if (!o) return;
     const offer = o.offer;
     setClass(orderLast, 'show', s.lastOrder && !s.second);
@@ -386,16 +397,14 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       if (offer.item.icon.includes('/')) pic(offer.item.icon, itemEmoji(offer.item), 'item-img', orderItem);
       else el('span', 'item-img fb', orderItem, offer.item.icon);
       drawLoad = null;
-      orderItem.classList.remove('live', 'wide');
       // A load shows its own state in the drawing and a passenger on their card (ui/passengerCard.ts); only a deadline needs the bar.
       setClass(pkgBox, 'show', !o.load && offer.package === 'urgent');
     }
     if (o.load && o.phase === 'toDropoff') {
       if (!drawLoad) {
-        orderItem.textContent = '';
-        drawLoad = createLoadArt(orderItem, o.load);
-        orderItem.classList.add('live');
-        orderItem.classList.toggle('wide', orderItem.querySelector('.wide') !== null);
+        loadBox.textContent = '';
+        drawLoad = createLoadArt(loadBox, o.load);
+        loadBox.classList.toggle('wide', loadBox.querySelector('.wide') !== null);
       }
       drawLoad(o.load);
     }
@@ -780,7 +789,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function pkgWobble(strength: number) {
     const a = 6 + 14 * Math.max(0, Math.min(1, strength)); // deg
     wobble?.cancel();
-    wobble = (pkgBox.classList.contains('show') ? pkgBox : orderItem).animate(
+    wobble = (loadBox.classList.contains('show') ? loadBox : pkgBox).animate(
       [
         { transform: 'rotate(0) scale(1)' },
         { transform: `rotate(${-a}deg) scale(1.12)` },
@@ -792,11 +801,11 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     );
   }
 
-  // A comic-book sound that jumps out of the drawing, below the strip's edge.
+  // A comic-book sound that jumps out of the drawing, below its box.
   function loadPop(text: string) {
-    order.querySelector('.load-pop')?.remove();
-    const p = el('span', 'load-pop', order, text);
-    p.style.left = `${orderItem.offsetLeft + orderItem.offsetWidth / 2}px`;
+    tipRow.querySelector('.load-pop')?.remove();
+    const p = el('span', 'load-pop', tipRow, text);
+    p.style.left = `${loadBox.offsetLeft + loadBox.offsetWidth / 2}px`;
     window.setTimeout(() => p.remove(), LOAD_POP_MS);
   }
 
@@ -810,24 +819,39 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // ---- the tip, the safe and why they moved ----
   const TIP_WHY: Record<TipReason, { up: L10n; down: L10n; told?: L10n }> = {
     truth: { up: S.tip_truth, down: S.tip_truth, told: S.tip_truth_told },
-    dodge: { up: S.tip_dodge, down: S.tip_dodge, told: S.tip_dodge_told },
-    lie: { up: S.tip_lie, down: S.tip_lie, told: S.tip_lie_told },
+    dodge: { up: S.tip_dodge, down: S.tip_dodge, },
+    lie: { up: S.tip_lie, down: S.tip_lie, },
     ignored: { up: S.tip_ignored, down: S.tip_ignored, told: S.tip_ignored_told },
     forgiven: { up: S.tip_forgiven, down: S.tip_forgiven },
     load: { up: S.tip_load, down: S.tip_load, told: S.tip_load_told },
     passenger: { up: S.tip_ride_up, down: S.tip_ride_down },
     job: { up: S.tip_job_up, down: S.tip_job_down },
   };
-  const told = readJSON<Partial<Record<TipReason, 1>>>(TIP_TOLD_KEY, {});
+  const told = readJSON<Partial<Record<TipReason, number>>>(TIP_TOLD_KEY, {});
+  function tell(reason: TipReason) {
+    told[reason] = (told[reason] ?? 0) + 1;
+    writeJSON(TIP_TOLD_KEY, told);
+  }
   let noteTimer = 0;
   let noteReason: TipReason | null = null; // on screen now: the same reason again adds up instead of flickering
   let noteSum = 0;
+  let backNow = 0; // ₺ just out of the safe
   let safeHold = 0; // performance.now() until which the safe's figure waits for the coin on its way
 
   function clearTipNote() {
     clearTimeout(noteTimer);
     noteReason = null;
-    tipRow.classList.remove('noted', 'gain', 'loss');
+    tipRow.classList.remove('noted', 'gain', 'loss', 'lied');
+  }
+
+  // Where a lie's money went; the first times what to do about it too.
+  function lieMoney(caught: boolean, delta: number): string {
+    const n = backNow || Math.abs(delta);
+    const what = !caught ? (n ? S.lie_fell_cut : S.lie_fell_none) : backNow ? S.lie_caught_back : n ? S.lie_caught_tip : S.lie_caught_none;
+    const reason = caught ? 'dodge' : 'lie';
+    const explain = n > 0 && (told[reason] ?? 0) < LIE_TOLD_TIMES;
+    if (explain) tell(reason);
+    return tx(what, { n }) + (explain ? `. ${tx(caught ? S.lie_caught_told : S.lie_fell_told)}` : '');
   }
 
   // `own`: the load's own words for what happened ("3 eggs broke").
@@ -838,18 +862,21 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     clearTipNote();
     noteReason = reason;
     const why = TIP_WHY[reason];
-    noteMain.textContent = tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
+    const intro = root.classList.contains('intro-on'); // it has its own captions
+    const lie = !intro && (reason === 'lie' || reason === 'dodge');
+    noteMain.textContent = lie ? tx(good ? S.lie_caught : S.lie_fell) : tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
     // Each idea is explained once, ever. The intro has its own captions for them.
-    if (!again) {
-      const explain = why.told && delta !== 0 && !told[reason] && !root.classList.contains('intro-on');
+    // A phone has no room for a second line beside the load: there the coin and the safe's figure tell the rest.
+    if (viewport.h < SHORT_SCREEN) noteSub.textContent = '';
+    else if (lie) noteSub.textContent = lieMoney(good, delta);
+    else if (!again) {
+      const explain = why.told && delta !== 0 && !told[reason] && !intro;
       noteSub.textContent = explain ? tx(why.told!) : '';
-      if (explain) {
-        told[reason] = 1;
-        writeJSON(TIP_TOLD_KEY, told);
-      }
+      if (explain) tell(reason);
     }
     tipRow.classList.add('noted', good ? 'gain' : 'loss');
-    noteTimer = window.setTimeout(clearTipNote, TIP_NOTE_MS);
+    tipRow.classList.toggle('lied', lie);
+    noteTimer = window.setTimeout(clearTipNote, lie ? LIE_NOTE_MS : TIP_NOTE_MS);
     if (good) {
       if (!again) playSfx('coin', 0.35);
       pulse(tipChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 450);
@@ -859,7 +886,18 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   }
 
   // A coin crosses from the tip to the safe when she takes her cut, and back when a lie is seen through.
-  function safeMoved(delta: number) {
+  function runSafe(from: number, to: number) {
+    const t0 = performance.now();
+    safeHold = t0 + SAFE_COUNT_MS;
+    const step = () => {
+      const k = Math.min((performance.now() - t0) / SAFE_COUNT_MS, 1);
+      setNum(safeText, Math.round(from + (to - from) * k), money);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  function safeMoved(value: number, delta: number) {
     const into = delta > 0;
     const [from, to] = into ? [tipChip, safeChip] : [safeChip, tipChip];
     const x = (e: HTMLElement) => e.offsetLeft + e.offsetWidth / 2;
@@ -875,10 +913,11 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       { duration: COIN_FLY_MS, easing: 'ease-in-out' },
     );
     window.setTimeout(() => coin.remove(), COIN_FLY_MS);
-    if (!into) return;
-    safeHold = performance.now() + COIN_FLY_MS;
+    if (!into) return runSafe(value - delta, value);
+    safeHold = performance.now() + COIN_FLY_MS + SAFE_COUNT_MS;
     window.setTimeout(() => {
-      playSfx('coin', 0.6);
+      playSfx('coin', 0.5);
+      runSafe(value - delta, value);
       pulse(safeChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', background: '#f1c4b4' }, { transform: 'scale(1)' }], 500);
     }, COIN_FLY_MS);
   }
@@ -930,9 +969,11 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'tip':
         tipMoved(e.delta, e.reason, e.why);
+        backNow = 0;
         break;
       case 'safe':
-        safeMoved(e.delta);
+        if (e.reason === 'caught') backNow = -e.delta; // the tip event of the same catch follows
+        safeMoved(e.value, e.delta);
         break;
       case 'money':
         if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });

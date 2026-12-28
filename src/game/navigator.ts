@@ -111,7 +111,6 @@ const MOOD_LINE_TTL = 5;
 const XS_LINE_TTL = 6;
 const TROUBLE_CHANCE = 0.1; // shifts she starts angry over trouble of her own
 const TROUBLE_LINE_TTL = 15; // s: it explains her mood, so it waits for the slot
-const DRIVING_SPEED = 2; // m/s: mood cools only while actually driving
 const SIGH_AFTER = 3;
 // The next command waits for YOLDAŞ's previous line to finish, unless the intersection is already close.
 const QUIET_AFTER_LINE = 2;
@@ -181,7 +180,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   const mem = loadMemory();
   let xsPending = false; // cross-shift line still to say at this shift's first pickup
   const shiftLies = { followed: 0, dodged: 0 };
-  let onRoute = false; // the car is on the street YOLDAŞ called (mood only cools there)
   let closest = Infinity; // route metres to the target from the nearest junction called on this leg
   let trap: SideTrap | null = null; // the player is on the side street of a closed road she is leading into
   let daily = false;
@@ -371,7 +369,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     mood.level() ? (`md_arrive_${side}_${mood.level()}` as LineId) : side === 'left' ? 'dir_arrive_left' : 'dir_arrive_right';
 
   function startDelivery() {
-    mood.startDelivery();
     insiderRolled = false;
     door = null;
   }
@@ -424,10 +421,13 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     if (insider) return `ins_${said}`;
     // Two updates that both colour the call (one of speech, one of directions) take turns.
     const voices: LineId[] = [];
-    if (mods.teyzeVoice) voices.push(`tz_${said}`);
-    if (mods.rhyme) voices.push(`rhyme_${said}${RHYMES[Math.floor(rnd() * RHYMES.length)]}`);
+    // Angry, she drops the act: no put-on voice, and her own calls in between the updates that change the words.
+    const angry = m >= 2;
+    if (mods.teyzeVoice && !angry) voices.push(`tz_${said}`);
+    if (mods.rhyme && !angry) voices.push(`rhyme_${said}${RHYMES[Math.floor(rnd() * RHYMES.length)]}`);
     if (mods.oldMap) voices.push(`old_${said}`);
     if (mods.confidence) voices.push(`conf_${said}`);
+    if (voices.length && angry) voices.push(moodDir(said, m));
     if (voices.length) return voices[Math.floor(rnd() * voices.length)];
     if (stammer) return `stam_${said}`;
     return moodDir(said, m);
@@ -741,7 +741,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     const cost = (e: EdgeId) => c.costs.get(e) ?? Infinity;
     let outcome: DecisionOutcome;
     if (x === meantEdge) {
-      onRoute = true;
       if (c.trap) {
         trap = c.trap; // not sprung yet: this counts once the player takes or skips the closed road
         return;
@@ -753,7 +752,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     // Another exit as short as the meant one is not ignoring the truth (grids are full of ties), nor is the wrong one of
     // two streets on the called side.
     else outcome = cost(x) <= c.bestCost + TIE || c.sameTurn.includes(x) ? 'followTruth' : 'ignoreTruth';
-    if (x !== meantEdge) onRoute = outcome === 'followTruth';
     // Taking the only way on says nothing about trust.
     if ([...c.costs.keys()].filter((e) => !discovered.has(e)).length < 2) {
       events.push({ type: 'decision', outcome, node: n, bend: true });
@@ -811,8 +809,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     events.push({ type: 'recalc' });
     recalcShow = RECALC_SHOW;
     recalcs++;
-    onRoute = false;
-    feel('recalc');
     // Right after a fake-road crash the crash line already covers it.
     if (fakeQuiet > 0) return;
     const m = mood.level();
@@ -1069,7 +1065,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       quiet = QUIET_AFTER_LINE;
       if (kind !== 'dropoff') recalcs = 0;
       needResolve = place !== null;
-      onRoute = place !== null;
       if (!place) upcoming = null;
     },
     setModifiers(m) {
@@ -1161,8 +1156,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       recalcShow -= dt;
       preciseHold -= dt;
       sighCooldown -= dt;
-      const cooling = onRoute && !!target && car.speed > DRIVING_SPEED && offTime <= OFF_LOST && recalcShow <= 0;
-      if (!scripted()) mood.tick(dt, cooling);
+      mood.tick(dt);
       if (target && mods.premium) {
         const was = premiumPerfect();
         premiumT += dt;

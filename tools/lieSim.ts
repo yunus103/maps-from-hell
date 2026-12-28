@@ -203,6 +203,8 @@ export async function run() {
   setDistrictData(graph.map);
   withMurals(graph);
   const n = Number(process.env.LIE_DELIVERIES ?? 400);
+  const only = process.env.LIE_DRIVER as Driver | undefined; // one driver alone, to run several at once
+  if (only) return void drive(graph, only, n);
   const lied = drive(graph, 'obeys', n);
   const honest = drive(graph, 'obeys', n, { lieChanceMul: 0 }, false);
   console.log(`believing every lie costs ${(lied.s - honest.s).toFixed(0)} s of driving per delivery (${lied.s.toFixed(0)} against ${honest.s.toFixed(0)} s, ${honest.calls.toFixed(1)} real calls)`);

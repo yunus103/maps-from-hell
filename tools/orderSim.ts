@@ -152,7 +152,7 @@ export const PLAYERS: Player[] = [
   { name: 'picky', speed: 13, believes: 0.3, ignores: 0.02, crashes: 0.2, picky: true }, // good, and always takes the best-paid offer
   { name: 'slow', speed: 8, believes: 0.5, ignores: 0.05, crashes: 0.5, picky: false }, // average, at ~30 km/h
 ];
-const LIE_CHANCE = 0.25; // per junction with a wrong road (GDD §2.0.1)
+const LIE_CHANCE = 0.45; // per junction with a wrong road (yoldas/lies.ts)
 const FINAL_JUNCTIONS = 2; // none this close to the door
 const WRONG_MAX = 150; // m a wrong open road may add (SPITE_MAX in yoldas/lies.ts)
 const WALL_SECONDS = 6; // s to back out of a closed road

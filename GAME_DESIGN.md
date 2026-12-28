@@ -150,11 +150,11 @@ Why the change: the old game had no goal. Every shift restarted from zero, cards
 - [ok] Bends with only one way change neither tip nor mood.
 - [ok] Seeing through any kind of lie is always a win, never a loss (today dodging a self-serving detour lowers trust: that must go).
 - [ok] The on-screen hint "Bu bir yalan olabilir" goes away completely.
-- [ok] No lie quota, only chance. At every junction where a wrong road exists she lies with a chance of about 1 in 4, never right before the door. About 2 per delivery on average, sometimes 0, sometimes 5.
+- [ok] No lie quota, only chance, never right before the door. About 1 call in 6 is a lie, 3.5 per delivery on average, sometimes 0, sometimes 7 (raised by the owner on Dec 28, it was 1 in 8).
 - [ok] Catching a lie must not be easy: no clue is ever certain.
   - The target arrow: honest calls also go against it (streets wind).
   - The shaking voice: about 1 in 3 lies and 1 in 10 honest calls. May be dropped if it does not work.
-  - Rough odds: one clue about 40 % a lie, both together about 70 %.
+  - Measured odds: no clue 9 % a lie, one clue 40-49 %, both together about 75 %.
   - Goal: a careful player catches about half of the lies, a new one about a third.
 - Dropped: the "Yalancı!" button, the "Yemin et!" power, a different lying habit each week.
 
@@ -163,6 +163,7 @@ Why the change: the old game had no goal. Every shift restarted from zero, cards
 - [ok] The tip must not be farmed by driving around: it has a maximum, and circling must earn nothing.
   - [ok] A turn only pays when it brings the player closer to the door than ever before in this job. The tip tops out at 120 lira. Being late still lowers it, as today.
 - [ok] The safe stays visible in a corner while driving. The tip takes the place of today's trust multiplier, no new box. One explanation at a time, gone after two seconds.
+- [ok] How a lie ended is shown beside the tip, never over the road: "Yalanı yuttun!" / "Yalanı yakaladın!", a coin flies between tip and safe, the safe's figure runs up or down with a small coin sound. A phone shows only the short words.
 
 Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a taxi, 3 eggs gone, 54; fooled into a wall, 2 more eggs gone, 27 (27 in the safe); 4 right turns 47; lie seen through 72 (7 left in the safe). Total 222, 25 of 30 eggs.
 
@@ -173,6 +174,10 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 - [ok] It changes the kind of lie, not the number or the money: calm means longer ways and now and then a real shortcut, angry means closed roads more often.
   - Angry and no closed road ahead: she may pull the player one street aside first and send them into one from there.
 - [ok] Not listening when she was right makes her angrier; listening and delivering on time calm her down.
+  - An honest call ignored +8 (another within 8 s does not count), a call followed -2, only -1 while furious, on time -8, cancelled +10. Levels at 25 / 50 / 75.
+  - Catching a lie never angers her, and one doubt within 12 s after her own lie is free.
+  - So: five or six wrong turns in a shift leave her calm, never listening makes her furious in about 2.5 minutes, and calming down from there takes about 3 minutes of listening. One good turn must not end it.
+- [for now] The put-on voices (auntie, rhyming) drop when she is angry: she shouts in her own voice and goes back to the act once calm. Full voice packs per mood are for the store version.
 - [for now] Some mornings she starts angry over her own trouble and says why ("Biri bana tek yıldız vermiş, sen misin lan?"). Today a player who obeys never sees her angry.
 - [ok] Many more lines for falling for a lie and seeing through one, per mood. The owner edits the list before voicing.
 

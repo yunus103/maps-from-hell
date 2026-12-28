@@ -3,14 +3,14 @@ import type { EdgeId, LieKind, NodeId, Place, RoadGraph, YoldasMood } from '../t
 // Lies (GDD §2.0.1): no quota, only chance. At every junction where a wrong road exists YOLDAŞ may lie, except right
 // before the door. Her mood picks the kind of lie, not how many.
 
-export const LIE_SLACK_S = 25; // s added to each order's time budget for the lies an average delivery carries
+export const LIE_SLACK_S = 30; // s added to each order's time budget for the lies an average delivery carries
 
 export const TIE = 1; // m: exits within this of the best are equally good (grids are full of ties)
-// Chance per junction to send the car into a closed road, and else down an open wrong one, by mood. Together about 1 in 4
-// and about two lies per delivery in every mood (tools/lieSim.ts). A closed road at hand is rare, so it is seldom wasted.
-const CLOSED_CHANCE: Record<YoldasMood, number> = { 0: 0.5, 1: 0.55, 2: 0.8, 3: 0.85 };
-const OPEN_CHANCE: Record<YoldasMood, number> = { 0: 0.27, 1: 0.26, 2: 0.2, 3: 0.18 };
-const CHANCE_MAX = 0.8; // however many modifiers stack up
+// Chance per junction to send the car into a closed road, and else down an open wrong one, by mood. Together about
+// 3.5 lies per delivery and 1 call in 6 (tools/lieSim.ts). A closed road at hand is rare, so it is seldom wasted.
+const CLOSED_CHANCE: Record<YoldasMood, number> = { 0: 0.65, 1: 0.7, 2: 0.9, 3: 0.95 };
+const OPEN_CHANCE: Record<YoldasMood, number> = { 0: 0.47, 1: 0.46, 2: 0.35, 3: 0.3 };
+const CHANCE_MAX = 0.95; // however many modifiers stack up
 const SPITE_SHARE: Record<YoldasMood, number> = { 0: 0, 1: 0.25, 2: 0.7, 3: 1 }; // of the open ones: on purpose, the rest are "nicer routes"
 const DOOR_CHANCE = 0.12; // per delivery
 const FINAL_JUNCTIONS = 1; // no lie at the last junctions before the target…

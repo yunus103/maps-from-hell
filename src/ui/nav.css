@@ -41,9 +41,9 @@ html.is-touch .minimap { top: calc(var(--inset-t) + max(44px, 2.6em) + 0.8em); }
 .mm-canvas { display: block; width: 100%; height: 100%; }
 
 /* phone landscape (root 10 px): the corner buttons and the phone own the right edge, so the map goes top-left under
-   the status strip and the tip row (they end ≈ 58 px below inset-t), above the steering pad */
+   the status strip and the tip row (with a load's drawing they end ≈ 64 px below inset-t), above the steering pad */
 @container app (max-height: 500px) {
-  .minimap, html.is-touch .minimap { right: auto; left: var(--inset-l); top: calc(var(--inset-t) + 66px); width: 96px; height: 96px; }
+  .minimap, html.is-touch .minimap { right: auto; left: var(--inset-l); top: calc(var(--inset-t) + 72px); width: 96px; height: 96px; }
 }
 /* Safari with its bars (≈ 340 px): smaller map; the phone is a flat card and its mood meter spans it */
 @container app (max-height: 360px) {
