@@ -7,6 +7,10 @@ import { vehicleBought } from './telemetry';
 const KEY = 'mfh.garage.v1';
 
 export type Slot = 'paint' | 'mirror' | 'sticker' | 'roof' | 'horn';
+export type PartId = 'engine' | 'tyres' | 'body';
+export type PartLevels = Record<PartId, number>; // 0 = stock
+export const PARTS: PartId[] = ['engine', 'tyres', 'body'];
+export const PART_MAX = 3;
 
 interface Save {
   wallet: number;
@@ -14,16 +18,18 @@ interface Save {
   vehicle: string; // active
   cosmetics: string[]; // owned
   equipped: Partial<Record<Slot, string>>;
+  parts: Record<string, Partial<PartLevels>>; // by vehicle
 }
 
 function read(): Save {
-  const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {} };
+  const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {}, parts: {} };
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (v && typeof v.wallet === 'number') {
     const s = { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
     // The pat-pat was replaced by the taxi.
     s.vehicles = [...new Set(s.vehicles.map((id) => (id === 'patpat' ? 'taxi' : id)))];
     if (s.vehicle === 'patpat') s.vehicle = 'taxi';
+    if (!s.parts || typeof s.parts !== 'object') s.parts = {};
     return s;
   }
   return fresh;
@@ -65,6 +71,22 @@ export function buyVehicle(id: string, price: number): boolean {
   save.vehicle = id;
   commit();
   vehicleBought(id, price);
+  return true;
+}
+
+export function partLevels(vehicle: string): PartLevels {
+  const own = save.parts[vehicle] ?? {};
+  const level = (p: PartId) => Math.min(PART_MAX, Math.max(0, Math.floor(Number(own[p]) || 0)));
+  return { engine: level('engine'), tyres: level('tyres'), body: level('body') };
+}
+
+// The part's next level, for a vehicle the player owns.
+export function buyPart(vehicle: string, part: PartId, price: number): boolean {
+  const own = partLevels(vehicle);
+  if (!ownsVehicle(vehicle) || own[part] >= PART_MAX || price > save.wallet) return false;
+  save.wallet -= price; // not spend(): listeners must never see the money gone and the part missing
+  save.parts[vehicle] = { ...own, [part]: own[part] + 1 };
+  commit();
   return true;
 }
 

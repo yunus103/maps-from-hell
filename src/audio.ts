@@ -44,6 +44,7 @@ type Engine = {
 let ac: AudioContext | null = null;
 let out: GainNode; // overall volume (audioParams.volume)
 let master: GainNode; // game sounds: engine, impacts, sfx; muted while the game is paused
+let world: GainNode; // the car's and the city's running sounds, under the master; silent in the garage
 let voiceBus: GainNode;
 let musicBus: GainNode; // music volume
 let musicDuck: GainNode; // loops only: dips under voice and stings
@@ -84,6 +85,9 @@ function init() {
   master = ac.createGain();
   master.gain.value = channelGain('sfx');
   master.connect(out);
+  world = ac.createGain();
+  world.gain.value = inGarage ? 0 : 1;
+  world.connect(master);
   // Voice and music skip the pause mute: menus have music, and voice pauses itself (voice.ts).
   voiceBus = ac.createGain();
   voiceBus.gain.value = VOICE_GAIN * channelGain('voice');
@@ -94,7 +98,7 @@ function init() {
   musicDuck = ac.createGain();
   musicDuck.connect(musicBus);
   ambBus = ac.createGain();
-  ambBus.connect(master);
+  ambBus.connect(world);
 
   // Engine: firing-frequency saw + sub square + rough harmonic through a lowpass.
   const o1 = ac.createOscillator();
@@ -114,7 +118,7 @@ function init() {
   o1.connect(lp);
   o2.connect(sub).connect(lp);
   o3.connect(rough).connect(lp);
-  lp.connect(gain).connect(master);
+  lp.connect(gain).connect(world);
   for (const o of [o1, o2, o3]) o.start();
   engine = { o1, o2, o3, sub, rough, lp, gain, profile: null };
 
@@ -133,7 +137,7 @@ function init() {
   bp.Q.value = 4;
   screech = ac.createGain();
   screech.gain.value = 0;
-  noise.connect(bp).connect(screech).connect(master);
+  noise.connect(bp).connect(screech).connect(world);
   screechBp = bp;
 
   // Wind: the same noise, low-passed, rising with speed.
@@ -146,7 +150,7 @@ function init() {
   windLp.frequency.value = 700;
   wind = ac.createGain();
   wind.gain.value = 0;
-  windNoise.connect(windLp).connect(wind).connect(master);
+  windNoise.connect(windLp).connect(wind).connect(world);
   readyResolve(ac);
   loadScreechLoop(ac);
 }
@@ -224,7 +228,7 @@ function channelGain(ch: Channel): number {
 function applyMix() {
   if (!ac) return;
   const t = ac.currentTime;
-  master.gain.setTargetAtTime(paused ? 0 : channelGain('sfx'), t, 0.05);
+  master.gain.setTargetAtTime(sfxGain(), t, 0.05);
   musicBus.gain.setTargetAtTime(musicParams.volume * channelGain('music'), t, 0.05);
   voiceBus.gain.setTargetAtTime(VOICE_GAIN * channelGain('voice') * (npcTalking ? DUCK_NPC_VOICE : 1), t, 0.05);
 }
@@ -242,11 +246,21 @@ export function setNpcDuck(on: boolean) {
 // speechSynthesis volume (0..1) for the voice fallback, which bypasses the voice bus.
 export const ttsVolume = () => Math.min(1, channelGain('voice'));
 
+// The garage is open over a paused game: its own sounds (till, horns, engine) play, the car's and the city's don't.
+let inGarage = false;
+export function setGarageAudio(on: boolean) {
+  inGarage = on;
+  if (!ac) return;
+  master.gain.setTargetAtTime(sfxGain(), ac.currentTime, 0.05);
+  world.gain.setTargetAtTime(on ? 0 : 1, ac.currentTime, 0.05);
+}
+const sfxGain = () => (paused && !inGarage ? 0 : channelGain('sfx'));
+
 // Mutes game sounds via the master gain; the engine graph keeps running so resuming is seamless. Music and voice go on.
 export function setAudioPaused(p: boolean) {
   paused = p;
   if (!ac) return;
-  master.gain.setTargetAtTime(p ? 0 : channelGain('sfx'), ac.currentTime, 0.05);
+  master.gain.setTargetAtTime(sfxGain(), ac.currentTime, 0.05);
   out.gain.setTargetAtTime(audioParams.volume, ac.currentTime, 0.05);
 }
 
@@ -517,11 +531,51 @@ function applyEngineProfile(snd: EngineSound, t: number) {
   engine.rough.gain.setTargetAtTime(snd.rough, t, 0.05);
 }
 
+const REV_S = 1.5;
+
+// Two blips of the throttle in this engine's voice: a part just fitted or tried on in the garage.
+export function revEngine(snd: EngineSound) {
+  if (!ac) return;
+  const t = ac.currentTime;
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 2;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(0.12 * snd.vol, t + 0.08);
+  g.gain.setValueAtTime(0.12 * snd.vol, t + REV_S - 0.35);
+  g.gain.linearRampToValueAtTime(0.0001, t + REV_S);
+  lp.connect(g).connect(master);
+  const blips: [number, number][] = [[0, 0.1], [0.22, 0.6], [0.5, 0.2], [0.85, 1], [REV_S, 0.1]]; // [s, revs 0..1]
+  const voices: [OscillatorType, number, number][] = snd.electric
+    ? [['sine', 1, 1], ['sine', 0.5, snd.sub], ['sine', 2.02, snd.rough]]
+    : [['sawtooth', 1, 1], ['square', 0.5, snd.sub], ['triangle', 2.02, snd.rough]];
+  for (const [type, ratio, level] of voices) {
+    const o = ac.createOscillator();
+    o.type = type;
+    const mix = ac.createGain();
+    mix.gain.value = level;
+    o.connect(mix).connect(lp);
+    for (const [at, rev] of blips) {
+      const f = ((snd.idle + rev * snd.span) / 30) * ratio;
+      if (at === 0) o.frequency.setValueAtTime(f, t);
+      else o.frequency.linearRampToValueAtTime(f, t + at);
+    }
+    o.start(t);
+    o.stop(t + REV_S);
+  }
+  for (const [at, rev] of blips) {
+    const f = snd.lpBase + rev * (snd.lpRev + snd.lpThr);
+    if (at === 0) lp.frequency.setValueAtTime(f, t);
+    else lp.frequency.linearRampToValueAtTime(f, t + at);
+  }
+}
+
 export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSpeed: number, impact: number) {
   if (!ac) return;
   const t = ac.currentTime;
   if (impact > 0 && !paused) thump(Math.min(impact / IMPACT_FULL, 1));
-  master.gain.setTargetAtTime(paused ? 0 : channelGain('sfx'), t, 0.05);
+  master.gain.setTargetAtTime(sfxGain(), t, 0.05);
   out.gain.setTargetAtTime(audioParams.volume, t, 0.05);
 
   const snd = activeVehicle().sound;

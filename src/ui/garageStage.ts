@@ -12,11 +12,12 @@ import {
   createCarModel, DEFAULT_MODEL, fetchVehicleModel, loadVehicleModel, setVehicleModel, socketOf, trimVehicleModels, vehicleModelLoaded,
   type CarModel, type ModelDims, type Socket,
 } from '../carModel';
-import { equipped, type Slot } from '../game/economy';
+import { PARTS, equipped, partLevels, type PartId, type Slot } from '../game/economy';
 import { SLOTS } from '../game/cosmetics';
 import { dressModel, type Look } from '../game/garageLook';
 import { activeVehicle, VEHICLE_ORDER, VEHICLES, type VehicleDef } from '../game/vehicles';
 import { within } from '../net/files';
+import { pipeMouths } from '../partsModel';
 import { MOBILE } from '../quality';
 import { breathe } from './boot';
 
@@ -43,9 +44,13 @@ const MAX_POLAR = 1.54; // rad: just above the floor
 // Views per slot, with the car fixed nose to +z: camera azimuth (OrbitControls theta: 0 = in front, π = behind) and
 // elevation (may dip below the aim). Whole-car views take `fit` × the overview distance and aim `aim` of the way
 // from the car's centre to the socket; close-ups take `dist` (m, from the bounding radius r, sized for a 4:3 frame
-// with a 30° lens) from the socket, `drop` m below it. Paint keeps the overview.
-type View = { theta: number; elev: number; socket: Socket; fit?: number; aim?: number; dist?: (r: number) => number; drop?: number };
-const VIEWS: Partial<Record<Slot, View>> = {
+// with a 30° lens) from the socket, `drop` m below it. Paint keeps the overview. A part has no socket but a point.
+export type Focus = Slot | PartId;
+type View = { theta: number; elev: number; socket: Socket | ((d: ModelDims) => THREE.Vector3); fit?: number; aim?: number; dist?: (r: number) => number; drop?: number };
+const VIEWS: Partial<Record<Focus, View>> = {
+  engine: { theta: -2.6, elev: 0.14, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.45, b.min.z), dist: (r) => 0.9 + r * 0.85 },
+  tyres: { theta: 0.95, elev: 0.1, socket: ({ bounds: b, wheelR }) => new THREE.Vector3(b.max.x * 0.8, wheelR[0], b.max.z * 0.45), dist: (r) => 0.8 + r * 0.7 },
+  body: { theta: 0.55, elev: 0.12, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.5, b.max.z * 0.75), dist: (r) => 1 + r * 0.95 },
   // The charm hangs inside behind glass baked opaque: a front three-quarter of the car, the charm itself in the inset.
   mirror: { theta: 0.6, elev: 0.22, socket: 'mirror', fit: 1, aim: 0.3 },
   // Raised behind the car, looking down onto the rear glass (most are raked back), close enough to read the
@@ -64,6 +69,7 @@ type Stage = {
   probe: CarModel; // off stage: takes the next vehicle to compile and upload it
   blob: THREE.Mesh;
   floor: THREE.Group;
+  flames: THREE.Group;
   inset: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; holder: THREE.Group; bar: THREE.Mesh };
 };
 let st: Stage | null = null; // set once it is ready to draw
@@ -194,6 +200,21 @@ function create(renderer: THREE.WebGLRenderer): Stage {
   blob.renderOrder = 1; // over the transparent floor
   scene.add(floor, blob);
 
+  // Exhaust flames for the engine part's try-out, one per side; the tips point backwards.
+  const flames = new THREE.Group();
+  flames.visible = false;
+  const cone = new THREE.ConeGeometry(0.06, 0.5, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.25);
+  const outer = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+  const inner = new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (let i = 0; i < 2; i++) {
+    const f = new THREE.Group();
+    const core = new THREE.Mesh(cone, inner);
+    core.scale.set(0.5, 0.5, 0.55);
+    f.add(new THREE.Mesh(cone, outer), core);
+    flames.add(f);
+  }
+  scene.add(flames);
+
   const camera = new THREE.PerspectiveCamera(FOV_WIDE, 1, 0.1, 120);
   const model = createCarModel(true);
   scene.add(model.group);
@@ -213,7 +234,7 @@ function create(renderer: THREE.WebGLRenderer): Stage {
     grabbing = false;
     idleAt = performance.now();
   });
-  return { renderer, scene, camera, controls, model, probe: createCarModel(true), blob, floor, inset: createInset() };
+  return { renderer, scene, camera, controls, model, probe: createCarModel(true), blob, floor, flames, inset: createInset() };
 }
 
 // The mirror charm on its own, as seen from the driver's seat: a clone of the car's charm under a dark mirror bar,
@@ -339,7 +360,7 @@ async function furnish(p: Stage, env: Promise<THREE.Texture>): Promise<void> {
 // framed into: the hole, less the inset's band when the inset sits in the hole's corner.
 const raw = { hx: 0, hy: 0, hw: 0, hh: 0 };
 const frame = { w: 0, h: 0, hx: 0, hy: 0, hw: 0, hh: 0 };
-let focus: Slot | null = null;
+let focus: Focus | null = null;
 let fitted: ModelDims | null = null;
 let radius = 3; // m, bounding sphere with room for a roof item
 let diag = 5; // m, the footprint's diagonal: the widest the car gets on screen as it spins
@@ -512,7 +533,8 @@ function reframe(fly: boolean) {
   controls.maxDistance = homeDistance(camera) * 1.7;
   if (view) {
     p.model.group.updateMatrixWorld(true);
-    socketOf(p.model, view.socket).getWorldPosition(toT);
+    if (typeof view.socket === 'string') socketOf(p.model, view.socket).getWorldPosition(toT);
+    else toT.copy(view.socket(p.model.dims)).multiply(p.model.group.scale);
     if (view.aim !== undefined) toT.lerpVectors(homeTarget, toT, view.aim);
     toT.y -= view.drop ?? 0;
     const d = view.fit ? homeDistance(camera) * view.fit : viewDistance(camera, view.dist?.(radius) ?? radius);
@@ -536,6 +558,30 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 
 // ---------- loop ----------
 let charm: THREE.Object3D | null = null;
 let running = false;
+
+// Two spits of flame, timed to audio.ts revEngine's second blip.
+const SPITS = [[0.82, 0.98], [1.04, 1.24]]; // s after the start
+let spitting = -1; // s since the start, -1 = not
+export function spitFlames(v: VehicleDef, engine: number) {
+  if (!st) return;
+  const { flames } = st;
+  const mouths = pipeMouths(fileOf(v), engine);
+  flames.children.forEach((f, i) => {
+    f.visible = i < mouths.length;
+    if (f.visible) f.position.set(...mouths[i]);
+  });
+  const outer = (flames.children[0].children[0] as THREE.Mesh).material as THREE.MeshBasicMaterial;
+  outer.color.set(v.sound.electric ? 0x2f9dff : 0xff7a1c);
+  flames.userData.size = 0.7 + engine * 0.35;
+  spitting = 0;
+}
+function updateFlames({ flames }: Stage, dt: number) {
+  if (spitting < 0) return;
+  spitting += dt;
+  flames.visible = SPITS.some(([a, b]) => spitting > a && spitting < b);
+  if (spitting > SPITS[1][1]) spitting = -1;
+  if (flames.visible) for (const f of flames.children) f.scale.setScalar(flames.userData.size * (0.75 + Math.random() * 0.5));
+}
 
 function loop(p: Stage) {
   let last = performance.now();
@@ -579,6 +625,7 @@ function loop(p: Stage) {
       controls.update(dt);
     }
     charm?.rotation.set(0, 0, Math.sin(t * 2.2) * 0.18);
+    updateFlames(p, dt);
     p.renderer.render(p.scene, camera);
     const twin = p.inset.holder.children[0];
     if (insetOn && twin && charm) {
@@ -639,6 +686,8 @@ export function unmountStage() {
   preloadRun++; // the rest of the downloads would compete with the game
   aheadOf = '';
   onGrab = null;
+  spitting = -1;
+  if (st) st.flames.visible = false;
   frame.w = 0;
 }
 
@@ -727,7 +776,8 @@ let redress: (() => void) | null = null; // once more, after a lost context
 // every dress builds fresh meshes (the sticker a canvas texture).
 export function dressStage(v: VehicleDef, look: Look) {
   redress = () => dressStage(v, look);
-  const key = `${v.id}|${SLOTS.map((s) => (s in look ? look[s] : equipped(s)) ?? '').join('|')}`;
+  const parts = { ...partLevels(v.id), ...look.parts };
+  const key = `${v.id}|${SLOTS.map((s) => (s in look ? look[s] : equipped(s)) ?? '').join('|')}|${PARTS.map((p) => parts[p])}`;
   const file = fileOf(v);
   wanted = file;
   if (file !== aheadOf) preload(file).catch(() => {});
@@ -780,9 +830,9 @@ function dispose(root: THREE.Object3D) {
   });
 }
 
-// Flies the camera to a slot's close-up; null (or paint) goes to the overview. A slot asked for again flies back
+// Flies the camera to a slot's or a part's close-up; null (or paint) goes to the overview. A slot asked for again flies back
 // to it (the player may have orbited away); within the overview the player's angle stays.
-export function focusStage(slot: Slot | null) {
+export function focusStage(slot: Focus | null) {
   const view = slot ? VIEWS[slot] : undefined;
   const was = focus ? VIEWS[focus] : undefined;
   focus = slot;

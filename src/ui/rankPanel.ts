@@ -1,7 +1,6 @@
 import type { L10n } from '../game/types';
 import type { ShiftProgress, Unlock } from '../game/progression';
 import { collectionCount } from '../game/progression';
-import { VEHICLES } from '../game/vehicles';
 import { UPDATES } from '../game/updates';
 import { cosmetic } from '../game/cosmetics';
 import { getLang, tx } from '../game/lang';
@@ -20,7 +19,6 @@ const T = {
   gained: { tr: '+{n} ★ rütbe puanı', en: '+{n} ★ rank points' },
   left: { tr: '{rank} için {n} ★ kaldı', en: '{n} ★ to {rank}' },
   top: { tr: 'Son rütbe. Bu şehir artık senden sorulur.', en: 'Top rank. The city answers to you now.' },
-  vehicle: { tr: 'Galeride açıldı: {name}', en: 'Now at the dealer: {name}' },
   card: { tr: 'Kart havuzuna girdi: {name}', en: 'New in the card pool: {name}' },
   gift: { tr: 'Hediye: {name}', en: 'Gift: {name}' },
   cosmetic: { tr: 'Garajda açıldı: {name}', en: 'Now in the garage: {name}' },
@@ -36,8 +34,7 @@ function unlockLines(unlocked: Unlock[]): string[] {
     if (name) names.set(kind, [...(names.get(kind) ?? []), tx(name)]);
   };
   for (const u of unlocked) {
-    if (u.kind === 'vehicle') add(T.vehicle, VEHICLES[u.id].name);
-    else if (u.kind === 'card') add(T.card, UPDATES.find((x) => x.id === u.id)?.name);
+    if (u.kind === 'card') add(T.card, UPDATES.find((x) => x.id === u.id)?.name);
     else if (u.kind === 'cosmetic') add(u.gift ? T.gift : T.cosmetic, cosmetic(u.id)?.name);
   }
   return [...names].map(([kind, list]) => tx(kind, { name: list.join(', ') }));

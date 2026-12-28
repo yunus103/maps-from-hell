@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Car } from '../car';
-import { DEFAULT_MODEL, modelParams, setAttachment, setVehicleModel, type CarModel } from '../carModel';
-import { equipped, onEconomyChange, type Slot } from './economy';
+import { DEFAULT_MODEL, modelParams, setAttachment, setTyres, setVehicleModel, type CarModel } from '../carModel';
+import { kitMesh } from '../partsModel';
+import { PARTS, equipped, onEconomyChange, partLevels, type PartId, type Slot } from './economy';
 import { activeVehicle, type VehicleDef } from './vehicles';
 import { cosmetic, equippedCosmetic, type CosmeticDef } from './cosmetics';
 import { cameraParams } from '../chaseCamera';
@@ -189,8 +190,9 @@ function stickerMesh(text: string, size: { w: number; h: number }): THREE.Object
 
 const ONE = { x: 1, y: 1, z: 1 };
 
-// A loadout override, for the garage's try-on: a slot given here (an id, or null for empty) wins over the equipped one.
-export type Look = Partial<Record<Slot, string | null>>;
+// A loadout override, for the garage's try-on: a slot given here (an id, or null for empty) wins over the equipped
+// one, a part level over the bought one.
+export type Look = Partial<Record<Slot, string | null>> & { parts?: Partial<Record<PartId, number>> };
 const worn = (slot: Slot, look?: Look): CosmeticDef | undefined =>
   look && slot in look ? cosmetic(look[slot] ?? undefined) : equippedCosmetic(slot);
 export const paintOf = (v: VehicleDef, look?: Look): string => worn('paint', look)?.color || v.paint;
@@ -203,6 +205,10 @@ export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.O
   model.group.scale.set(s.x, s.y, s.z);
   model.paint.color.set(paintOf(v, look));
   model.respray = !!worn('paint', look)?.color;
+
+  const parts = { ...partLevels(v.id), ...look?.parts };
+  setTyres(model, parts.tyres);
+  setAttachment(model, 'kit', 'body', kitMesh(file, parts));
 
   const mirror = worn('mirror', look);
   const charm = mirror ? MIRROR[mirror.id]() : null;
@@ -234,7 +240,11 @@ export function createGarageLook(car: Car) {
   let lean = 0;
 
   const SLOTS: Slot[] = ['paint', 'mirror', 'sticker', 'roof'];
-  const loadout = () => [activeVehicle().id, ...SLOTS.map(equipped)].join();
+  const loadout = () => {
+    const { id } = activeVehicle();
+    const parts = partLevels(id);
+    return [id, ...SLOTS.map(equipped), ...PARTS.map((p) => parts[p])].join();
+  };
   let dressed = '';
 
   function apply() {

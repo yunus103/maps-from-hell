@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import type { Car } from '../car';
+import { activeVehicleId, partLevels } from '../game/economy';
+import { activeVehicle } from '../game/vehicles';
+import { pipeMouths } from '../partsModel';
 import { MOBILE } from '../quality';
 import { playSfx, type SampleId } from '../sfx';
 import { createBits, type Bit } from './bits';
@@ -22,6 +25,11 @@ const SLIP_FROM = 9 * DEG;
 const SLIP_FULL = 28 * DEG;
 const SPARK_COLOR = new THREE.Color(3.2, 2.1, 0.7); // > 1: blooms
 const FLAME_COLORS = [new THREE.Color(3, 1.3, 0.35), new THREE.Color(2.6, 2, 0.6)];
+const SPARK_FLAMES = [new THREE.Color(0.4, 1.4, 3), new THREE.Color(1.2, 2.2, 3)]; // an electric motor's
+// A tuned engine: flames and bangs grow per level, and gear changes under power spit one, at this chance by level.
+const HEAT_PER_LEVEL = 0.35;
+const SHIFT_POP = [0, 0.35, 0.6, 0.9];
+const SHIFT_POP_GAP = 0.7; // s
 // Exhaust pops through a drift boost: a quick double bang at the start, then one every POP_GAP s.
 const POP_DOUBLE = 0.07; // s
 const POP_GAP = [0.12, 0.32]; // s
@@ -117,6 +125,9 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   let flameAcc = 0;
   let wasBoosting = false;
   let popIn = 0; // s to the next exhaust pop while boosting
+  let gear = 1;
+  let shiftPopIn = 0; // s until a gear change may spit again
+  const mouth = new THREE.Vector3();
   let chugAcc = 0;
   let chugNext = 0;
   const chugTex = softPuffTexture();
@@ -204,11 +215,14 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   // Half-length of the shown vehicle (model bounds × placeholder scale).
   const halfL = () => (car.model.dims.bounds.max.z - car.model.dims.bounds.min.z) * g.scale.z * 0.5;
 
-  // Exhaust position: rear bumper, low, a quarter of the width off-centre.
+  const engineLevel = () => partLevels(activeVehicleId()).engine;
+  const heat = () => 1 + HEAT_PER_LEVEL * engineLevel();
+  const flame = () => pick(activeVehicle().sound.electric ? SPARK_FLAMES : FLAME_COLORS);
+
+  // One of the pipes' mouths in the world.
   function exhaust() {
-    const { bounds } = car.model.dims;
-    const side = (bounds.max.x - bounds.min.x) * g.scale.x * 0.25;
-    return at.copy(g.position).addScaledVector(fwd, bounds.min.z * g.scale.z - 0.1).addScaledVector(left, -side).setY(g.position.y + 0.4);
+    const [x, y, z] = pick(pipeMouths(car.model.file ?? '', engineLevel()));
+    return mouth.set(x, y + car.model.body.position.y, z).multiply(g.scale).applyQuaternion(g.quaternion).add(g.position);
   }
 
   // Vehicles with an `fx_exhaust` empty (the pat-pat's stack) puff soot rings, faster as the engine revs.
@@ -246,13 +260,24 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   // One backfire: a spit of flame streaks out of the exhaust, a soot puff and the bang.
   function pop(power: number) {
     const e = exhaust();
-    emitBits(Math.round(10 * power), groundY(), () => ({
+    const h = heat();
+    emitBits(Math.round(10 * power * h), groundY(), () => ({
       x: e.x, y: e.y, z: e.z,
       vx: -fwd.x * rand(4, 9) * power + rand(-1.5, 1.5), vy: rand(0.3, 2), vz: -fwd.z * rand(4, 9) * power + rand(-1.5, 1.5),
-      sx: 0.09, sy: 0.09, sz: 0.45, life: rand(0.15, 0.3), color: pick(FLAME_COLORS), streak: true, gravity: 2, drag: 4,
+      sx: 0.09 * h, sy: 0.09 * h, sz: 0.45 * h, life: rand(0.15, 0.3), color: flame(), streak: true, gravity: 2, drag: 4,
     }));
     puff(e.x, e.y, e.z, -fwd.x * 1.5, 0.8, -fwd.z * 1.5, 0.9 + 0.5 * power, 0.6, 0.45, SOOT);
-    playSfx('pop', Math.min(1, 0.45 + 0.35 * power));
+    playSfx('pop', Math.min(1, 0.45 + 0.35 * power) * (0.8 + 0.2 * h));
+  }
+
+  // Upshifts of a tuned engine spit a flame.
+  function shiftFx(dt: number) {
+    const up = car.stats.gear > gear;
+    gear = car.stats.gear;
+    shiftPopIn -= dt;
+    if (!up || shiftPopIn > 0 || Math.random() >= SHIFT_POP[engineLevel()]) return;
+    shiftPopIn = SHIFT_POP_GAP;
+    pop(rand(0.4, 0.7));
   }
 
   function boostFx(dt: number) {
@@ -260,10 +285,11 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
     if (boosting && !wasBoosting) {
       const e = exhaust();
       const gy = groundY();
-      emitBits(22, gy, () => ({
+      const h = heat();
+      emitBits(22 * h, gy, () => ({
         x: e.x, y: e.y, z: e.z,
         vx: -fwd.x * rand(5, 11) + rand(-2.5, 2.5), vy: rand(0.5, 3.5), vz: -fwd.z * rand(5, 11) + rand(-2.5, 2.5),
-        sx: 0.08, sy: 0.08, sz: 0.55, life: rand(0.25, 0.5), color: pick(FLAME_COLORS), streak: true, gravity: 4, drag: 3,
+        sx: 0.08 * h, sy: 0.08 * h, sz: 0.55 * h, life: rand(0.25, 0.5), color: flame(), streak: true, gravity: 4, drag: 3,
       }));
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
@@ -281,13 +307,14 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
     }
     flameAcc += dt * (MOBILE ? 25 : 45);
     const gy = flameAcc >= 1 ? groundY() : 0;
+    const h = heat();
     while (flameAcc >= 1) {
       flameAcc -= 1;
       const e = exhaust();
       bits.emit({
         x: e.x, y: e.y, z: e.z,
         vx: -fwd.x * rand(3, 6) + rand(-0.5, 0.5), vy: rand(0, 0.8), vz: -fwd.z * rand(3, 6) + rand(-0.5, 0.5),
-        sx: 0.12, sy: 0.12, sz: 0.35, life: rand(0.12, 0.22), color: pick(FLAME_COLORS), streak: true, gravity: -1, drag: 4,
+        sx: 0.12 * h, sy: 0.12 * h, sz: 0.35 * h, life: rand(0.12, 0.22), color: flame(), streak: true, gravity: -1, drag: 4,
       }, gy);
     }
   }
@@ -307,6 +334,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
       axes();
       if (simulate && dt > 0) {
         tires(dt, chain, handbrake);
+        shiftFx(dt);
         boostFx(dt);
         chug(dt);
       }
