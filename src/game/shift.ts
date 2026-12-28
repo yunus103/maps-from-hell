@@ -762,7 +762,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         order.packageHealth = Math.max(1, before - loss);
       }
     }
-    if (!ftue && order.offer.package === 'passenger' && order.packageHealth <= 0) {
+    if (!ftue && order.offer.package === 'passenger' && (order.packageHealth <= 0 || order.leaving !== undefined)) {
       if (!mayLeave(order.offer)) order.packageHealth = SULK;
       else if (riderLeaves(order, car, dt)) return;
     }
