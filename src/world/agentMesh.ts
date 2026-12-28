@@ -35,7 +35,7 @@ function agentGeometry(draw: (fixed: MeshBuilder, paint: MeshBuilder) => void): 
 // baked colour and AO; white on code-built geometry), with the instance colour applied only to vertices whose
 // `paint` attribute is 1, so glass, tyres and lights keep their colour on a red car.
 // Its emissiveIntensity must follow worldMaterial's (city.ts copies it each frame).
-export function createAgentMaterial(): THREE.MeshStandardMaterial {
+function createAgentMaterial(): THREE.MeshStandardMaterial {
   const mat = worldMaterial.clone();
   mat.vertexColors = true;
   mat.onBeforeCompile = (s) => {
@@ -54,6 +54,10 @@ vColor.rgb *= color;
   };
   return mat;
 }
+
+// One for everybody: the vehicles that share it are one draw (agentBatch).
+let shared: THREE.MeshStandardMaterial | undefined;
+export const agentMaterial = () => (shared ??= createAgentMaterial());
 
 // GLB traffic variants (tools/models/pack_traffic.py). Colour comes from their baked COLOR_0 (greyscale on 'paint', the
 // tinted body); of the other material names only 'lamp' matters, for the night glow. Vehicle pools spread their slots over the pool's variants (slot i -> variant i % n);
@@ -74,6 +78,8 @@ const LAMPS: Record<string, LampPair> = {
   dolmus: pair(0.755, 0.75, 2.71),
   moto: { front: null, rear: { x: 0.29, y: 0.83, z: -1.08 } },
 };
+export const CAR_VARIANTS = POOLS.car;
+export type CarVariant = (typeof CAR_VARIANTS)[number];
 const slotVariant = (pool: Pool, slot: number) => POOLS[pool][slot % POOLS[pool].length];
 export const trafficLamps = (pool: Pool, slot: number) => LAMPS[slotVariant(pool, slot)];
 export const isTaxiSlot = (slot: number) => slotVariant('car', slot) === 'taxi';

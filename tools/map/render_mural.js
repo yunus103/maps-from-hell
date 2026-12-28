@@ -1,19 +1,22 @@
 // Runs in the game's page (tools/map/render_mural.py): renders each mural spot's two faces and returns them as raw
 // sRGB pixels with the sky cut out, stored GAIN times darker than the street's linear light (traps.ts MURAL, GAIN).
 (async () => {
-  const H = 12, FACE_D = 0.3, WALL_D = 14, CAM_BACK = 6.2, EYE = 2.9, W_PX = 1024, SS = 2, GAIN = __MURAL_GAIN__;
+  const H = 12, FACE_D = 0.3, WALL_D = 14, CAM_BACK = 6.2, EYE = 2.9, W_PX = 1024, SS = 2, GAIN = __MURAL_GAIN__, ONLY = __MURAL_IDS__;
   const { renderer, scene, camera, controls, car, graph } = __mfh;
   const THREE = await import('/node_modules/.vite/deps/three.js' + (performance.getEntriesByType('resource').map((r) => r.name).find((n) => n.includes('/deps/three.js'))?.split('/deps/three.js')[1] ?? ''));
+  const { cityStream } = await import('/src/world/cityMap.ts');
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!controls.enabled) document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyC', bubbles: true }));
   controls.enableDamping = false;
   const out = [];
-  for (const { id, edge, t } of __mural.list()) {
+  for (const { id, edge, t } of __mural.list().filter((m) => ONLY.includes(m.id))) {
     for (const face of ['ab', 'ba']) {
       const e = graph.edges[edge], half = e.width / 2 + graph.map.sidewalk, lat = e.oneWay ? 0 : e.width / 4;
+      __mural.open(); // other set pieces' cars would end up in the picture
       const pose = __mural.force(id, face, WALL_D + FACE_D - CAM_BACK);
       const wall = graph.sample(edge, t), dir = [Math.sin(pose.heading), Math.cos(pose.heading)], along = face === 'ab' ? 1 : -1;
       const under = graph.sample(edge, t - (along * (WALL_D + FACE_D - CAM_BACK)) / e.length);
+      await cityStream.placeAt(pose.x, pose.z); // the street may be across the city
       car.place(pose.x, pose.z, pose.heading);
       const eye = new THREE.Vector3(pose.x - dir[0] * CAM_BACK, under.y + EYE, pose.z - dir[1] * CAM_BACK);
       const aim = eye.clone().add(new THREE.Vector3(dir[0] * 10, 0, dir[1] * 10));

@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import type { BlockerKind, RoadEdge, RoadGraph, Traps } from '../game/types';
+import type { BlockerKind, RoadEdge, Traps } from '../game/types';
 import { textureSoon } from '../bootAssets';
 import { MeshBuilder } from '../meshBuilder';
 import { lightHooks, PRESETS } from '../lighting';
 import { worldMaterial } from '../palette';
 import { staticCastersChanged } from '../shadowCache';
+import { agentMaterial, CAR_VARIANTS, createInstanced, sedanGeometry } from './agentMesh';
 import { buildPiece, type SetPiece } from './blockers';
-import { MAP_DIR, MAP_ID } from './mapSelect';
-import { FTUE_SEED, setback as mouth, type WorldGraph } from './roadGraph';
-import spotsJson from './muralSpots.json?raw';
+import { MAP_DIR } from './mapSelect';
+import type { WorldGraph } from './roadGraph';
+import { blockerT, closeStreets, withMurals } from './trapLayout';
 
 // The painted street (Wile E. Coyote): a wall across the street carrying the real view of that same street beyond
 // it. Murals stand only at authored spots (muralSpots.json, kept out of city.json because the map export rewrites
@@ -23,11 +24,7 @@ import spotsJson from './muralSpots.json?raw';
 const MURAL = { h: 12, d: 0.3 };
 const GAIN = 1.3;
 const PIER = { w: 0.45, h: 4.6 };
-const SPOT_SNAP = 3; // m: a spot sits on the street whose centreline passes this close
-
-type Spot = { id: string; x: number; z: number };
-const SPOTS: Spot[] = (JSON.parse(spotsJson) as Record<string, Spot[]>)[MAP_ID] ?? [];
-
+const FOOT = 0.2; // m of bare wall below the paint
 // Light on an upward white surface (sun + sky fill, per channel): the render's daylight is 1.
 const sky = new THREE.Color();
 const lightOn = (p: typeof PRESETS.day, sunY: number, out: THREE.Color) =>
@@ -60,11 +57,11 @@ function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, 
   const frame = new THREE.Matrix4().makeTranslation(at.x, at.y, at.z).multiply(new THREE.Matrix4().makeRotationY(yaw));
   const { h, d } = MURAL;
   const mb = new MeshBuilder();
-  mb.boxIn(frame, -half, half, -0.4, 0.06, -d, d, 'concrete'); // footing: the painted road starts on it
+  mb.boxIn(frame, -half, half, -0.4, FOOT, -d - 0.05, d + 0.05, 'concrete'); // the one thing an attentive driver sees in time
   // brick piers where the wall meets the building lines, capped: the wall reads as built, not as a billboard
   for (const s of [-1, 1]) {
     const x0 = s < 0 ? -half : half - PIER.w;
-    mb.boxIn(frame, x0, x0 + PIER.w, 0.06, PIER.h, -d - 0.06, d + 0.06, 'kiremit');
+    mb.boxIn(frame, x0, x0 + PIER.w, 0, PIER.h, -d - 0.06, d + 0.06, 'kiremit');
     mb.boxIn(frame, x0 - 0.05, x0 + PIER.w + 0.05, PIER.h, PIER.h + 0.14, -d - 0.1, d + 0.1, 'trim');
   }
   const mesh = new THREE.Mesh(mb.build(), worldMaterial);
@@ -107,136 +104,13 @@ function buildMural(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, 
   return { mesh, collider };
 }
 
-// Chance a candidate uses its second set piece; those are mostly the late-reveal kinds.
-const SECOND_KIND = 0.6;
-
-function mulberry32(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Every node keeps at least two true streets and all nodes stay connected, so every place has a true route and
-// no junction becomes a dead end.
-function layoutOk(graph: RoadGraph, fake: Set<number>): boolean {
-  const open = (e: RoadEdge) => !fake.has(e.id);
-  if (graph.nodes.some((n) => n.edges.filter((id) => open(graph.edges[id])).length < 2)) return false;
-  const seen = new Set([0]);
-  const stack = [0];
-  while (stack.length) {
-    const n = stack.pop()!;
-    for (const id of graph.nodes[n].edges) {
-      if (!open(graph.edges[id])) continue;
-      const o = graph.other(id, n);
-      if (!seen.has(o)) {
-        seen.add(o);
-        stack.push(o);
-      }
-    }
-  }
-  return seen.size === graph.nodes.length;
-}
-
-// Optional placement hints the map may add to a candidate; `mural` = the authored spot's id (t is the spot's).
-type Candidate = WorldGraph['map']['traps'][number] & { tMin?: number; tMax?: number; mural?: string };
-
-// Edges shorter than this get their blocker in the middle and only kinds that stay hidden until close.
-const SHORT = 55;
-const LATE: BlockerKind[] = ['wedding', 'van'];
-const RUN_TURN = 0.26; // rad: a straight run-up ends where the heading turns more than this
-const FAR_RUN = 20; // m the blocker keeps from the far junction mouth
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
-const angle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-const heading = (p: number[], q: number[]) => Math.atan2(q[0] - p[0], q[2] - p[2]);
-
-// Arc length from one end before the edge first bends away from its starting heading.
-function straightRun(e: RoadEdge, fromA: boolean): number {
-  const pts = fromA ? e.pts : [...e.pts].reverse();
-  const h0 = heading(pts[0], pts[1]);
-  let run = 0;
-  for (let i = 1; i < pts.length; i++) {
-    if (angle(heading(pts[i - 1], pts[i]), h0) > RUN_TURN) break;
-    run += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]);
-  }
-  return run;
-}
-
-// Blocker spot: far enough past the junction mouth (where the curb starts) for the car to get up to speed, measured
-// from the end with the longer straight run-up, where the lie is most likely told from; short edges get the middle.
-export function blockerT(graph: WorldGraph, c: Candidate, e: RoadEdge): number {
-  let t = 0.5;
-  if (e.length >= SHORT) {
-    const fromA = straightRun(e, true) >= straightRun(e, false);
-    const d = clamp(25 + 0.4 * (e.length - 40), 25, 45);
-    // Past the middle is fine (the lie comes from this end), but a car from the far end still gets a run-up.
-    const far = e.length - mouth(graph, e.id, fromA ? e.b : e.a) - FAR_RUN;
-    const s = Math.min(mouth(graph, e.id, fromA ? e.a : e.b) + d, Math.max(far, e.length / 2));
-    t = fromA ? s / e.length : 1 - s / e.length;
-  }
-  return clamp(t, c.tMin ?? 0, c.tMax ?? 1);
-}
-
-// The kind a random layout shows for variant v: plain walls look placed, so they become double-parked vans (or a
-// wedding when the other variant is already the van); a mural only stands at its authored spot, so the map's own
-// mural kinds dig a pit; short edges take late reveals.
-function poolKind(c: Candidate, e: RoadEdge, v: number): BlockerKind {
-  if (c.mural) return 'mural';
-  const k = c.kinds[v];
-  if (e.length < SHORT) return LATE.includes(k) ? k : v === 0 ? 'van' : 'wedding';
-  if (k === 'wall') return c.kinds.includes('van') ? 'wedding' : 'van';
-  if (k === 'mural') return 'pit';
-  return k;
-}
-
-// Nearest centreline point of edge e to (x, z): arc fraction and distance.
-function nearestOn(e: RoadEdge, x: number, z: number) {
-  let best = { t: 0, d: Infinity };
-  for (let i = 1; i < e.pts.length; i++) {
-    const p = e.pts[i - 1];
-    const q = e.pts[i];
-    const dx = q[0] - p[0];
-    const dz = q[2] - p[2];
-    const l2 = dx * dx + dz * dz;
-    const u = l2 > 0 ? clamp(((x - p[0]) * dx + (z - p[2]) * dz) / l2, 0, 1) : 0;
-    const d = Math.hypot(p[0] + dx * u - x, p[2] + dz * u - z);
-    if (d < best.d) best = { t: (e.cum[i - 1] + u * (e.cum[i] - e.cum[i - 1])) / e.length, d };
-  }
-  return best;
-}
-
-// The map's candidates with the authored mural spots merged in: a spot takes over its street's candidate (or adds
-// one) and always shows its mural there. Written back to the map so parked cars, carts and bus stops keep clear.
-function withMurals(graph: WorldGraph): Candidate[] {
-  const list = [...(graph.map.traps as Candidate[])];
-  for (const sp of SPOTS) {
-    let hit: { e: RoadEdge; t: number; d: number } | null = null;
-    for (const e of graph.edges) {
-      const n = nearestOn(e, sp.x, sp.z);
-      if (n.d <= SPOT_SNAP && (!hit || n.d < hit.d)) hit = { e, ...n };
-    }
-    const i = hit ? list.findIndex((c) => c.edge === hit.e.id) : -1;
-    if (!hit || list[i]?.ftue) {
-      console.warn(`[traps] mural spot ${sp.id}: ${hit ? 'on an FTUE street' : 'no street there (map changed?)'}`);
-      continue;
-    }
-    const c: Candidate = { edge: hit.e.id, t: hit.t, kinds: ['mural', 'mural'], mural: sp.id };
-    if (i >= 0) list[i] = c;
-    else list.push(c);
-  }
-  graph.map.traps = list;
-  return list;
-}
-
 // Set pieces are built the first time a layout uses them, at that layout's spot, and kept for later layouts.
 // reroll only flips visibility, colliders and edge fields once a piece exists. The new ones
 // near where a drive starts are built at once, the others one by one, nearest first.
 const SOON = 60; // m: seconds of driving, for the frames the others take
 const IN_SIGHT = 150; // m
 const EVERY = 3; // frames
+const CARS = 48; // vehicles in the set pieces that are up, a quarter of them of each model
 export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph): Traps {
   // Never shown: the shader warm-up compiles the murals' program with it. The first real one is built as a drive starts.
   const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1);
@@ -248,12 +122,43 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
   warm.name = 'trap-warm';
   scene.add(warm);
 
-  const traps = withMurals(graph).map((c) => {
-    const edge = graph.edges[c.edge];
-    return { c, edge, t: c.mural ? c.t : blockerT(graph, c, edge), built: new Map<BlockerKind, { t: number; piece: SetPiece }>() };
-  });
+  const list = withMurals(graph);
+  const traps = list.map((c) => ({ c, edge: graph.edges[c.edge], built: new Map<BlockerKind, { t: number; piece: SetPiece }>() }));
+
+  // The vehicles of the set pieces that are up: slots of the shared vehicle batch, which spreads the variants over them
+  // (slot i draws variant i % n) and hides those scaled to nothing.
+  const cars = createInstanced(sedanGeometry(false), agentMaterial(), CARS, true);
+  const none = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (let i = 0; i < CARS; i++) cars.setMatrixAt(i, none);
+  scene.add(cars);
+  const slots = new Map<SetPiece, number[]>();
+  const color = new THREE.Color();
+  function show(p: SetPiece, on: boolean) {
+    p.mesh.visible = on;
+    p.collider.setEnabled(on);
+    if (!p.cars || on === slots.has(p)) return;
+    if (on) {
+      const taken = new Set([...slots.values()].flat());
+      slots.set(p, p.cars.flatMap((c) => {
+        let i = CAR_VARIANTS.indexOf(c.variant);
+        while (taken.has(i)) i += CAR_VARIANTS.length;
+        if (i >= CARS) for (i = 0; taken.has(i); ) i++; // no more of that model: another one
+        if (i >= CARS) return [];
+        taken.add(i);
+        cars.setMatrixAt(i, c.at);
+        cars.setColorAt(i, color.setHex(c.color));
+        return [i];
+      }));
+    } else {
+      for (const i of slots.get(p)!) cars.setMatrixAt(i, none);
+      slots.delete(p);
+    }
+    cars.instanceMatrix.needsUpdate = true;
+    if (cars.instanceColor) cars.instanceColor.needsUpdate = true;
+  }
 
   function dispose(p: SetPiece) {
+    show(p, false);
     scene.remove(p.mesh);
     p.mesh.traverse((o) => {
       if (o instanceof THREE.Mesh) o.geometry.dispose();
@@ -270,45 +175,40 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
     built.set(kind, { t, piece: p });
     return p;
   }
-  // Variant index per candidate (-1 = open street).
-  function pick(seed: number): number[] {
-    if (seed === FTUE_SEED) return traps.map((t) => (t.c.ftue ? 0 : -1));
-    const rand = mulberry32(seed);
-    const order = traps.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
-    }
-    const chosen = traps.map(() => -1);
-    const fake = new Set<number>();
-    for (const i of order) {
-      if (fake.size >= graph.map.trapCount) break;
-      fake.add(traps[i].edge.id);
-      if (layoutOk(graph, fake)) chosen[i] = rand() < SECOND_KIND ? 1 : 0;
-      else fake.delete(traps[i].edge.id);
-    }
-    return chosen;
-  }
 
   // Dev console: __mural.list() names the spots; __mural.force(id, 'ab' | 'ba') puts that spot's wall up now (the rest
   // of the layout stays) and returns the car pose, in its lane, from which the chase camera sees that face 14 m out.
+  // __mural.close(edge, kind, face, carBack) puts any set piece up and returns a pose on the street, any distance before
+  // it; __mural.layout(seed) rerolls and lists what is closed, __mural.open() clears the streets.
   if (import.meta.env.DEV) {
+    const stand = (i: number, kind: BlockerKind, t: number, face: 'ab' | 'ba', carBack: number, straight = false) => {
+      const { edge, built } = traps[i];
+      const p = piece(i, kind, t);
+      for (const { piece: o } of built.values()) show(o, o === p);
+      const at = graph.sample(edge.id, t);
+      Object.assign(edge, { fake: true, blocker: kind, blockerT: t, blockerX: at.x, blockerZ: at.z });
+      graph.refresh();
+      const s = face === 'ab' ? 1 : -1; // travel along +dir (a->b) or against it
+      const from = graph.sample(edge.id, t - (s * carBack) / edge.length);
+      const lat = edge.oneWay ? 0 : edge.width / 4; // the right-hand lane, as the render
+      const [dx, dz] = straight ? [at.dirX * s, at.dirZ * s] : [from.dirX * s, from.dirZ * s];
+      const [x, z] = straight ? [at.x - dx * carBack, at.z - dz * carBack] : [from.x, from.z];
+      return { x: x - dz * lat, z: z + dx * lat, heading: Math.atan2(dx, dz) };
+    };
     const api = {
-      list: () => traps.filter((tr) => tr.c.mural).map((tr) => ({ id: tr.c.mural, edge: tr.edge.id, t: +tr.t.toFixed(3), street: graph.map.edges[tr.edge.id]?.name })),
+      list: () => traps.filter((tr) => tr.c.mural).map((tr) => ({ id: tr.c.mural, edge: tr.edge.id, t: +tr.c.t.toFixed(3), street: graph.map.edges[tr.edge.id]?.name })),
       force(id: string, face: 'ab' | 'ba' = 'ab', carBack = 8.1) {
         const i = traps.findIndex((tr) => tr.c.mural === id);
-        if (i < 0) return null;
-        const { edge, t } = traps[i];
-        const p = piece(i, 'mural', t);
-        p.mesh.visible = true;
-        p.collider.setEnabled(true);
-        const at = graph.sample(edge.id, t);
-        Object.assign(edge, { fake: true, blocker: 'mural', blockerT: t, blockerX: at.x, blockerZ: at.z });
-        graph.refresh();
-        const s = face === 'ab' ? 1 : -1; // travel along +dir (a->b) or against it
-        const lat = edge.oneWay ? 0 : edge.width / 4; // the right-hand lane, as the render
-        const [dx, dz] = [at.dirX * s, at.dirZ * s];
-        return { x: at.x - dx * carBack - dz * lat, z: at.z - dz * carBack + dx * lat, heading: Math.atan2(dx, dz) };
+        return i < 0 ? null : stand(i, 'mural', traps[i].c.t, face, carBack, true);
+      },
+      close(edge: number, kind: BlockerKind, face: 'ab' | 'ba' = 'ab', carBack = 20) {
+        const i = traps.findIndex((tr) => tr.edge.id === edge);
+        return i < 0 ? null : stand(i, kind, kind === 'mural' ? traps[i].c.t : blockerT(graph, traps[i].c, traps[i].edge), face, carBack);
+      },
+      open: () => traps.forEach(({ built }) => built.forEach(({ piece: p }) => show(p, false))),
+      layout(seed: number) {
+        out.reroll(seed);
+        return traps.filter((tr) => tr.edge.fake).map((tr) => ({ edge: tr.edge.id, kind: tr.edge.blocker, x: tr.edge.blockerX, z: tr.edge.blockerZ, street: graph.map.edges[tr.edge.id]?.name }));
       },
     };
     (window as unknown as { __mural: typeof api }).__mural = api;
@@ -318,42 +218,27 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
   let missing: { d: number; build: () => void }[] = [];
   const extent = new THREE.Box3();
   const building = () => missing.length > 0 && missing[0].d < IN_SIGHT;
-  return {
+  const out: Traps = {
     building,
     reroll(seed) {
       const mine = ++turn;
       missing = [];
-      const ftue = seed === FTUE_SEED;
-      pick(seed).forEach((v, i) => {
-        const { c, edge, built } = traps[i];
-        edge.fake = v >= 0;
-        edge.blocker = null;
-        edge.blockerT = 0.5;
-        if (v >= 0) {
-          // The FTUE layout keeps its authored spot and kind.
-          edge.blocker = ftue ? c.kinds[v] : poolKind(c, edge, v);
-          edge.blockerT = ftue ? c.t : traps[i].t;
-        }
-        const at = graph.sample(edge.id, edge.blockerT);
-        edge.blockerX = at.x;
-        edge.blockerZ = at.z;
-        const kind = edge.blocker, t = edge.blockerT;
-        const show = (active: SetPiece | null) => {
+      closeStreets(graph, list, seed).forEach((closed, i) => {
+        const { edge, built } = traps[i];
+        const put = (active: SetPiece | null) => {
           for (const { piece: p } of built.values()) {
             if (p.mesh.visible !== (p === active)) staticCastersChanged(scene, extent.setFromObject(p.mesh));
-            p.mesh.visible = p === active;
-            p.collider.setEnabled(p === active);
+            show(p, p === active);
           }
         };
-        const have = kind && built.get(kind);
-        show(have && have.t === t ? have.piece : null);
-        if (!kind || have?.t === t) return;
-        const d = Math.min(...[graph.map.spawn, graph.map.ftue.spawn].map((s) => Math.hypot(s.x - at.x, s.z - at.z)));
-        const build = () => show(piece(i, kind, t));
+        const have = closed && built.get(closed.kind);
+        put(have && have.t === closed.t ? have.piece : null);
+        if (!closed || have?.t === closed.t) return;
+        const d = Math.min(...[graph.map.spawn, graph.map.ftue.spawn].map((s) => Math.hypot(s.x - edge.blockerX, s.z - edge.blockerZ)));
+        const build = () => put(piece(i, closed.kind, closed.t));
         if (d < SOON) build();
         else missing.push({ d, build });
       });
-      graph.refresh();
       missing.sort((a, b) => a.d - b.d);
       let frame = 0;
       const next = () => {
@@ -364,4 +249,5 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
       next();
     },
   };
+  return out;
 }

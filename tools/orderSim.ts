@@ -3,6 +3,8 @@
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/orderSim.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
 import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
+import { setDistrictData } from '../src/world/districtMap';
+import { closeStreets, withMurals } from '../src/world/trapLayout';
 import { BASE_MODIFIERS } from '../src/game/types';
 import type { ActiveOrder, CarSample, DecisionOutcome, EdgeId, NavEvent, NodeId, OrderOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
 import { carPos, makeOffers, routeLeg, startOrder } from '../src/game/orders';
@@ -12,44 +14,16 @@ import { payRaise, weekView } from '../src/game/week';
 
 const BOARDS = 60;
 
-// Same rules as world/traps.ts reroll (without the set pieces): shuffled candidates, every node keeps two true
-// streets and the map stays connected.
-function applyLayout(graph: WorldGraph, seed: number) {
-  const rand = seededRandom(seed);
-  const edges = graph.map.traps.map((c) => graph.edges[c.edge]);
-  for (const e of edges) e.fake = false;
-  const order = edges.map((_, i) => i).sort(() => rand() - 0.5);
-  const fake = new Set<number>();
-  const ok = () => {
-    if (graph.nodes.some((n) => n.edges.filter((id) => !fake.has(id)).length < 2)) return false;
-    const seen = new Set([0]);
-    const stack = [0];
-    while (stack.length) {
-      const n = stack.pop()!;
-      for (const id of graph.nodes[n].edges) {
-        const o = graph.other(id, n);
-        if (!fake.has(id) && !seen.has(o)) seen.add(o), stack.push(o);
-      }
-    }
-    return seen.size === graph.nodes.length;
-  };
-  for (const i of order) {
-    if (fake.size >= graph.map.trapCount) break;
-    fake.add(edges[i].id);
-    if (!ok()) fake.delete(edges[i].id);
-  }
-  for (const id of fake) graph.edges[id].fake = true;
-  graph.refresh();
-}
-
 export async function run() {
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${MAP_FILE}`, 'utf8')));
+  setDistrictData(graph.map);
+  withMurals(graph);
   const rand = seededRandom(7);
   const rows: { kind: string; len: number; t: number; fare: number; tip: number }[] = [];
   let dupShops = 0;
   let shortBoards = 0;
   for (let s = 1; s <= BOARDS; s++) {
-    if (s % 6 === 1) applyLayout(graph, s * 7919);
+    if (s % 6 === 1) closeStreets(graph, graph.map.traps, s * 7919);
     const at = graph.openPlaces[Math.floor(rand() * graph.openPlaces.length)];
     const offers = makeOffers(graph, carPos(graph, at.x, at.z, rand() * 6), rand, BASE_MODIFIERS);
     const ids = offers.map((o) => o.pickup.id);
@@ -87,7 +61,7 @@ function tipBench(graph: WorldGraph, tipStart = 40, baseFare = 150) {
 const decision = (outcome: DecisionOutcome, node: NodeId) => ({ type: 'decision', outcome, node }) as Extract<NavEvent, { type: 'decision' }>;
 
 function example(graph: WorldGraph) {
-  applyLayout(graph, 7919);
+  closeStreets(graph, graph.map.traps, 7919);
   const { state, tip, order } = tipBench(graph);
   // A long honest route: its junctions in order are the turns below.
   const [from, to] = [graph.openPlaces[0], graph.openPlaces.reduce((a, p) => (graph.placeDist(graph.openPlaces[0], p) > graph.placeDist(graph.openPlaces[0], a) ? p : a))];
@@ -232,7 +206,7 @@ function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: 
   const drain = () => {
     for (const e of shift.drain()) {
       if (e.type === 'tip' && e.reason === 'dodge') catches[e.delta > 0 ? 0 : e.value >= shift.state.mods.tipCap ? 1 : 2]++;
-      if (e.type === 'layout') applyLayout(graph, e.seed);
+      if (e.type === 'layout') closeStreets(graph, graph.map.traps, e.seed);
       else if (e.type === 'placeCar') place(e.spawn.x, e.spawn.z, e.spawn.heading);
       else if (e.type === 'target') target = e.place;
       else if (e.type === 'delivered' && e.result.tip >= shift.state.mods.tipCap) capped();

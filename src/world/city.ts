@@ -3,7 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { City, CityEvent } from '../game/types';
 import type { YieldObstacle } from './trafficBrain';
 import { worldMaterial } from '../palette';
-import { createAgentMaterial } from './agentMesh';
+import { agentMaterial } from './agentMesh';
 import { createParked } from './parked';
 import { createTraffic } from './traffic';
 import { createPedestrians } from './pedestrians';
@@ -18,7 +18,7 @@ const BYSTANDER_M = 20; // a crowd shout (SpeakerRef 'near') is pinned on someon
 // `camera` keeps traffic and pedestrians from popping in or out in view; `clock01` (the shift clock) drives rush
 // hours. Pedestrians see the traffic cars; traffic yields to their crossings (a frame late, which is fine).
 export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, camera: THREE.Camera, clock01: () => number): City {
-  const material = createAgentMaterial();
+  const material = agentMaterial();
   const parked = createParked(scene, world, graph, material);
   const traffic = createTraffic(scene, world, graph, material, parked, camera, clock01);
   const peds = createPedestrians(scene, graph, material, camera, clock01);

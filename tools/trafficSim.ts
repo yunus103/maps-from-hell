@@ -5,7 +5,9 @@
 // crossings (yield hook); DEBUG=1 prints the context of every violation.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/trafficSim.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
-import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
+import { MAP_FILE, createRoadGraph } from '../src/world/roadGraph';
+import { setDistrictData } from '../src/world/districtMap';
+import { closeStreets, withMurals } from '../src/world/trapLayout';
 import type { CarSample, CityEvent, SpeedClass } from '../src/game/types';
 import { seededRandom } from '../src/game/shift';
 import { createTrafficBrain, type TCar, type TrafficView } from '../src/world/trafficBrain';
@@ -40,34 +42,6 @@ const FRAME_JUMP_MAX = 4; // deg
 const R_MIN = { car: 2.25, dolmus: 2.25, moto: 1.5 }; // m (cars: the tightest acute street corners are ≈ 2.3 m)
 const YAW_SLACK = 0.5; // m/s
 
-function applyLayout(graph: WorldGraph, seed: number) {
-  const rand = seededRandom(seed);
-  const edges = graph.map.traps.map((c) => graph.edges[c.edge]);
-  for (const e of edges) e.fake = false;
-  const order = edges.map((_, i) => i).sort(() => rand() - 0.5);
-  const fake = new Set<number>();
-  const connected = () => {
-    if (graph.nodes.some((n) => n.edges.filter((id) => !fake.has(id)).length < 2)) return false;
-    const seen = new Set([0]);
-    const stack = [0];
-    while (stack.length) {
-      const n = stack.pop()!;
-      for (const id of graph.nodes[n].edges) {
-        const o = graph.other(id, n);
-        if (!fake.has(id) && !seen.has(o)) seen.add(o), stack.push(o);
-      }
-    }
-    return seen.size === graph.nodes.length;
-  };
-  for (const i of order) {
-    if (fake.size >= graph.map.trapCount) break;
-    fake.add(edges[i].id);
-    if (!connected()) fake.delete(edges[i].id);
-  }
-  for (const id of fake) graph.edges[id].fake = true;
-  graph.refresh();
-}
-
 // Rectangles (centre, heading, half sizes) overlap? Separating axis test on the four box axes.
 type Box = { x: number; z: number; heading: number; halfL: number; halfW: number };
 function overlap(a: Box, b: Box) {
@@ -87,6 +61,8 @@ function overlap(a: Box, b: Box) {
 export async function run() {
   const file = process.env.MAP ? `map/${process.env.MAP}` : MAP_FILE;
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${file}`, 'utf8')));
+  setDistrictData(graph.map);
+  withMurals(graph);
   const rand = seededRandom(Number(process.env.SEED ?? 11));
   const brain = createTrafficBrain(graph, {
     cars: POOL - DOLMUS,
@@ -218,7 +194,7 @@ export async function run() {
   let dbgN = 0;
 
   for (let shift = 0; shift < SHIFTS; shift++) {
-    applyLayout(graph, (shift + 1) * 7919);
+    closeStreets(graph, graph.map.traps, (shift + 1) * 7919);
     plStart();
     brain.setDensity(1);
     brain.reset(pl.x, pl.z);

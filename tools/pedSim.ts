@@ -5,7 +5,9 @@
 // conflicts with AI cars, near misses, close-pass and hit barks, and CPU cost.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/pedSim.ts')).run();await s.close()})"
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
+import { MAP_FILE, createRoadGraph } from '../src/world/roadGraph';
+import { setDistrictData } from '../src/world/districtMap';
+import { closeStreets, withMurals } from '../src/world/trapLayout';
 import type { CarSample, CityEvent } from '../src/game/types';
 import { seededRandom } from '../src/game/shift';
 import { createTrafficBrain, type TrafficView } from '../src/world/trafficBrain';
@@ -38,37 +40,11 @@ const CURB_RUN_FOR = 5;
 const HONK_EVERY = Number(process.env.HONK ?? 10); // s between horn blasts (the owner honks past crowds)
 const PLAYER_GAP_CHECK = 4; // s: a crossing started with the player this close in time counts as stepping out on him
 
-function applyLayout(graph: WorldGraph, seed: number) {
-  const rand = seededRandom(seed);
-  const edges = graph.map.traps.map((c) => graph.edges[c.edge]);
-  for (const e of edges) e.fake = false;
-  const order = edges.map((_, i) => i).sort(() => rand() - 0.5);
-  const fake = new Set<number>();
-  const connected = () => {
-    if (graph.nodes.some((n) => n.edges.filter((id) => !fake.has(id)).length < 2)) return false;
-    const seen = new Set([0]);
-    const stack = [0];
-    while (stack.length) {
-      const n = stack.pop()!;
-      for (const id of graph.nodes[n].edges) {
-        const o = graph.other(id, n);
-        if (!fake.has(id) && !seen.has(o)) seen.add(o), stack.push(o);
-      }
-    }
-    return seen.size === graph.nodes.length;
-  };
-  for (const i of order) {
-    if (fake.size >= graph.map.trapCount) break;
-    fake.add(edges[i].id);
-    if (!connected()) fake.delete(edges[i].id);
-  }
-  for (const id of fake) graph.edges[id].fake = true;
-  graph.refresh();
-}
-
 export async function run() {
   const file = process.env.MAP ? `map/${process.env.MAP}` : MAP_FILE;
   const graph = createRoadGraph(JSON.parse(readFileSync(`public/${file}`, 'utf8')));
+  setDistrictData(graph.map);
+  withMurals(graph);
   const rand = seededRandom(11);
   const traffic = createTrafficBrain(graph, {
     cars: POOL - DOLMUS, dolmus: DOLMUS, base: 14, carDims: { halfL: 2.2, halfW: 0.92 }, dolmusDims: { halfL: 2.7, halfW: 1.0 },
@@ -222,7 +198,7 @@ export async function run() {
   const roadDepth = nav.roadDepth;
 
   for (let shift = 0; shift < SHIFTS; shift++) {
-    applyLayout(graph, (shift + 1) * 7919);
+    closeStreets(graph, graph.map.traps, (shift + 1) * 7919);
     plStart();
     traffic.setDensity(1);
     traffic.reset(pl.x, pl.z);

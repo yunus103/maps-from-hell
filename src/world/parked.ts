@@ -4,7 +4,7 @@ import { QUALITY } from '../quality';
 import { AGENT_GROUPS, SEDAN, createInstanced, sedanGeometry } from './agentMesh';
 import { setback, type WorldGraph } from './roadGraph';
 import { hyp } from '../hyp';
-import { blockerT } from './traps';
+import { blockerT } from './trapLayout';
 
 // Static cars along the curbs: one InstancedMesh, fixed colliders the player can hit (camera ignores them).
 
