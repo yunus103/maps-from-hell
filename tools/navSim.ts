@@ -62,7 +62,7 @@ async function scenario(graph: WorldGraph, name: string, target: Place, path: It
   const { createNavigator } = await import('../src/game/navigator');
   const said: string[] = [];
   const nav = createNavigator(graph, stubVoice(said), () => 0.99); // 0.99: never rolls a lie or a tell
-  nav.setModifiers({ ...BASE_MODIFIERS, honest: true });
+  nav.setModifiers({ ...BASE_MODIFIERS, lieChanceMul: 0 });
   nav.setTarget(target, 'dropoff');
   let prev: number | null = null;
   let jumps = 0;

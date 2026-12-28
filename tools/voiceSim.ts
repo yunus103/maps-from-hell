@@ -64,7 +64,7 @@ export async function run() {
       cmd++; // delivered: the navigator drops its command
       v.say('re_five_star');
     }],
-    [1.6, (v) => v.say('shift_update')],
+    [1.6, (v) => v.say('upd_reverse')],
   ]);
   sim('crash burst (3 crashes + a fake road in 2.5 s)', 8, [
     [0, (v) => v.say('re_crash_1', { ttl: 4 })],
