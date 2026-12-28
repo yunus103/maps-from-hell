@@ -7,6 +7,7 @@ export type Lang = 'en' | 'tr';
 export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
+import type { WeekResult, WeekView } from './week';
 
 // ---------- Road network (world) ----------
 
@@ -309,7 +310,8 @@ export interface NavScript {
 
 export type NavEvent =
   | { type: 'command'; command: NavCommand }
-  | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; detour?: boolean } // detour: the command was a safe detour
+  // detour: the command was a safe detour. bend: only one way led on, so it says nothing about trust (no tip, no mood).
+  | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; detour?: boolean; bend?: boolean }
   | { type: 'recalc' }
   | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean; followed: boolean } // first = not yet discovered this shift; followed = YOLDAŞ sent the car in
   | { type: 'told'; command: NavCommand } // the command's line was handed to the voice
@@ -595,6 +597,7 @@ export interface ShiftSummary {
   repairCapped?: boolean;
   city?: CityId;
   stars?: number;
+  week?: WeekResult; // what this shift did to the week; absent on the Daily Route
 }
 
 export interface DailyStatus {
@@ -614,6 +617,8 @@ export interface ShiftState {
   health: number; // 0..100
   multiplier: number;
   deliveries: number;
+  safe: number; // ₺ in YOLDAŞ's safe: her cut of the tips she lied the player out of (game/week.ts keeps it between shifts)
+  week: WeekView | null; // null outside the career (Daily Route, free drive, FTUE)
   order: ActiveOrder | null;
   offers: OrderOffer[];
   updateChoices: UpdateDef[];
@@ -628,6 +633,11 @@ export interface ShiftState {
   locked: LockedCard | null; // board teaser the active vehicle cannot take (missions/vehicleJobs.ts)
   cutscene: CutsceneRequest | null; // playing: the shift's clocks are frozen until cutsceneDone()
 }
+
+// Why the running tip moved: a right turn, a lie seen through, a believed lie (half goes into the safe), a right call
+// ignored, a believed lie the Trust Credit card paid for, damage to the load, the passenger.
+export type TipReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'forgiven' | 'load' | 'passenger';
+export type SafeReason = 'cut' | 'caught' | 'payout';
 
 // Why the trust multiplier moved: a YOLDAŞ decision, the Trust Credit card, or a cancelled order.
 export type MultReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'detour' | 'forgiven' | 'cancel';
@@ -646,6 +656,8 @@ export type ShiftEvent =
   | { type: 'cancelled'; fled?: boolean } // fled: the passenger got out of a rough ride
   | { type: 'packageRuined' }
   | { type: 'multiplier'; value: number; delta: number; reason: MultReason }
+  | { type: 'tip'; value: number; delta: number; reason: TipReason } // ₺, the active order's tip after the change
+  | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
   | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate

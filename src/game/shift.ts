@@ -137,6 +137,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     health: 100,
     multiplier: 1,
     deliveries: 0,
+    safe: 0,
+    week: null,
     order: null,
     offers: [],
     updateChoices: [],
