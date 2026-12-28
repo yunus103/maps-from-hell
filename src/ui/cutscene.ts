@@ -101,6 +101,8 @@ const EYE = 1.6; // m
 const CAR_BODY = 1.4; // m either way from the car's middle: with CAR_WIDE around it, its body
 const CAR_WIDE = 1.35; // m off that line: a figure clear of the car
 const CAR_CAM = 3.2; // m off that line: the camera clear of it
+const CAR_WHOLE = 6.5; // m: from farther than this all of the car fits in the picture
+const CAR_FAR = [1.5]; // the car rolls this much farther than guessed (a slope), as a share of the way
 const CAM_ROOM = 0.7; // m free around the camera
 const VIEW_STEP = 0.5; // m between the checks along the view: a person could walk it
 const ROLE_ARCH: Record<string, Archetype> = {
@@ -489,8 +491,9 @@ export function createCutscenePlayer(
       const d = Math.hypot(e.x - s.x, e.z - s.z);
       if (d < VIEW_MIN || d > VIEW_MAX || offLine(e.x, e.z) < CAR_CAM) return [];
       // the car belongs in the picture, next to the figure
-      const cos = ((s.x - e.x) * (carTop.x - e.x) + (s.z - e.z) * (carTop.z - e.z)) / (d * Math.hypot(carTop.x - e.x, carTop.z - e.z));
-      return [{ s, e, cost: s.cost + Math.abs(d - VIEW) * 0.3 + (cos > 0.93 ? 0 : 2) }];
+      const toCar = Math.hypot(carTop.x - e.x, carTop.z - e.z);
+      const cos = ((s.x - e.x) * (carTop.x - e.x) + (s.z - e.z) * (carTop.z - e.z)) / (d * toCar);
+      return [{ s, e, cost: s.cost + Math.abs(d - VIEW) * 0.3 + (cos > 0.93 ? 0 : 3) + Math.max(CAR_WHOLE - toCar, 0) * 0.6 }];
     })).sort((a, b) => a.cost - b.cost);
     if (!pairs.length) return false;
     const { s, e } = pairs.find((p) => openView(p.e, p.s)) ?? pairs[0];
@@ -505,7 +508,8 @@ export function createCutscenePlayer(
 
   // Nothing at the camera, nothing on the way that a walking person would bump into, and the figure seen whole.
   function openView(e: { x: number; y: number; z: number }, s: { x: number; y: number; z: number }): boolean {
-    if (!seenFrom(new THREE.Vector3(e.x, e.y + EYE, e.z), s.x, s.y, s.z, true)) return false;
+    const cam = new THREE.Vector3(e.x, e.y + EYE, e.z);
+    if (!seenFrom(cam, s.x, s.y, s.z, true) || !pastCar(cam, head.set(s.x, s.y + KNEE, s.z), BODY_DROP, BODY_CLEAR, CAR_FAR)) return false;
     if ([[0, 0], [CAM_ROOM, 0], [-CAM_ROOM, 0], [0, CAM_ROOM], [0, -CAM_ROOM]].some(([dx, dz]) => probe!.blocked(e.x + dx, e.y, e.z + dz))) return false;
     const n = Math.floor(Math.hypot(e.x - s.x, e.z - s.z) / VIEW_STEP);
     for (let i = 1; i < n; i++) {
