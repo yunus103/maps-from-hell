@@ -44,7 +44,6 @@ html.is-touch .scr-pause .pause-btns .btn.pause-wide { justify-content: center; 
 .set-how { display: flex; flex-direction: column; gap: 0.4em; margin-top: 0.3em; padding-top: 0.8em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
 .set-how-h { margin: 0.3em 0 0; font-size: 1em; font-weight: 900; color: var(--orange-hi); }
 .set-how-p { margin: 0; font-size: max(12px, 0.95em); line-height: 1.4; }
-.set-how-list { margin: 0; padding-left: 1.2em; font-size: max(12px, 0.95em); line-height: 1.45; }
 /* key guide: key caps, then what they do; two columns where they fit */
 .set-keylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); gap: 0.5em 1.4em; margin: 0; }
 .set-key { display: flex; align-items: center; gap: 0.7em; }

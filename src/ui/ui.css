@@ -103,14 +103,14 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
 
 /* ================================ HUD layout ================================
    Every HUD part is absolutely placed off the --inset-* edges. Bands (root em, desktop / touch tablet):
-   top-left status strip + trust chip → drift meter below them · top-centre order strip (dest pointer inside it),
+   top-left status strip + tip row → drift meter below them · top-centre order strip (dest pointer inside it),
    centred between the status column and the corner row → receipt / hint / synergy / clip offer under it ·
    top-right corner row (radio first, 2.6em or 44 px) → minimap below it · right-middle YOLDAŞ phone with the
    passenger card on its left · bottom: subtitles centre, speed right. Touch keeps the bottom corners for the thumb
    clusters (touch.css, --tb): speed and subtitles move into the band between the clusters. Phone landscape (max-height 500px, where the root
    size is always the 10 px floor) has its own compact plan further down. */
 
-/* ---- status (top-left): one strip of icon + value cells, the trust multiplier chip under it. No text labels: the
+/* ---- status (top-left): one strip of icon + value cells, the running tip and the safe under it. No text labels: the
    icons say what each value is (their names stay as hover titles / screen-reader labels). ---- */
 .hud-status {
   position: absolute; top: var(--inset-t); left: var(--inset-l);
@@ -131,24 +131,31 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
 .st-rating.warn, .st-health.warn { animation: warn 0.9s steps(2) infinite; }
 .st-rating.warn .chip-val, .st-health.warn .chip-val { color: var(--red); }
 @keyframes warn { 50% { background: #f1c4b4; } }
-/* trust multiplier: a bar segment per whole step (×1→×2→×3→×4; --steps, set by the HUD) */
-.chip-trust .chip-val { min-width: 2.6em; } /* ink like the other values: orange-lo on cream is under 4.5:1 at phone size */
-.chip-trust.hot { background: #ffd9a8; }
-.trust-bar { --steps: 3; width: 6.5em; flex: none; background: color-mix(in oklab, var(--ink) 22%, var(--cream)); }
-.trust-bar .bar-fill { background: var(--orange); }
-.trust-bar::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--steps) - 0.14em), var(--ink) 0 calc(100% / var(--steps)));
+/* the job's running tip, YOLDAŞ's safe, and for two seconds beside them why the tip moved (hud.ts tipMoved) */
+.tip-row { position: relative; display: flex; align-items: center; gap: 0.45em; }
+.chip-tip .chip-val { min-width: 2.2em; } /* ₺9 → ₺120 without the safe moving over */
+.chip-tip.full { background: #ffd9a8; }
+.chip-tip.danger .chip-val { color: var(--red); }
+.gain .chip-tip .chip-val { color: var(--green); }
+.loss .chip-tip .chip-val { color: var(--red); }
+.chip-safe { gap: 0.3em; padding-block: 0.15em; background: var(--asphalt); color: var(--cream); }
+.chip-safe .chip-ico { width: 1.45em; height: 1.45em; }
+.chip-safe .chip-val { font-size: 1.1em; }
+.tip-note {
+  display: flex; flex-direction: column; padding: 0.2em 0.7em; border: var(--line); border-radius: var(--radius);
+  color: var(--ink); line-height: 1.15; white-space: nowrap; opacity: 0; visibility: hidden;
 }
-/* what just moved it (hud.ts trustNote): the step beside the value, and the reason in the bar's place */
-.trust-step, .trust-why { display: none; }
-.chip-trust:is(.gain, .loss) .trust-step:not(:empty) { display: block; font-size: 1.15em; font-weight: 900; color: var(--green); }
-.chip-trust.loss .trust-step:not(:empty) { color: var(--red); }
-.chip-trust.why .trust-bar { display: none; }
-.chip-trust.why .trust-why { display: block; font-weight: 800; line-height: 1.15; text-wrap: balance; }
-.chip-trust.why .chip-val { min-width: 0; }
-.chip-trust.gain { background: #cfe3c9; }
-.chip-trust.loss { background: #f1c4b4; }
+.noted .tip-note { opacity: 1; visibility: visible; animation: note-in 0.2s cubic-bezier(.2, .9, .3, 1.3); }
+.gain .tip-note { background: #cfe3c9; }
+.loss .tip-note { background: #f1c4b4; }
+.tip-note-main { font-weight: 900; }
+.tip-note-sub { font-size: max(11px, 0.85em); font-weight: 700; }
+.tip-note-sub:empty { display: none; }
+@keyframes note-in { from { opacity: 0; transform: translateX(-0.8em); } }
+.tip-coin {
+  position: absolute; top: 50%; z-index: 1; padding: 0.1em 0.45em; pointer-events: none;
+  background: var(--gold); color: var(--ink); border: var(--line); border-radius: 99px; font-weight: 900; white-space: nowrap;
+}
 
 /* ---- order strip (top-centre) ---- */
 /* centred, so it is capped to stay clear of the status column (≈18em) on the left and the corner/minimap
@@ -189,26 +196,15 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .cell-ico { width: 1.7em; height: 1.7em; }
 .cell-val { font-size: 1.25em; font-weight: 900; min-width: 2.2em; }
-.order-tip { flex-wrap: nowrap; }
 /* the target pointer is the strip's last cell (FTUE: its only one) */
 .hud-order .dest-pointer:not(.show) { display: none; }
 .hud[data-phase="ftue"] .hud-order > :not(.dest-pointer) { display: none; }
-.order-tip.danger .cell-val { color: var(--red); animation: blink 0.6s steps(2) infinite; }
-@keyframes blink { 50% { opacity: 0.35; } }
 .order-pkg { display: none; }
 .order-pkg.show { display: flex; }
 .order-pkg .cell-ico { display: none; }
 .order-pkg .cell-ico.show { display: block; }
 .order-pkg .fb.cell-ico.show { display: inline-grid; }
 .order-pkg.danger { background: #f1c4b4; }
-.order-tip { position: relative; }
-/* passenger tip reaction: "+₺5" floats up from the tip cell */
-.tip-float {
-  position: absolute; left: 50%; top: -0.2em; pointer-events: none; white-space: nowrap;
-  font-size: 1.35em; font-weight: 900; text-shadow: 0 0.1em 0 var(--ink);
-}
-.tip-float.up { color: #8fe0a8; }
-.tip-float.down { color: #ff9a8a; }
 
 /* ---- YOLDAŞ phone (right, vertically centred; ≈ 27.6em tall). The minimap above it ends at inset-t + 12em,
    the touch pedals below start at 100% − 2.06 × --tb. The passenger card sits on its left (passenger.css). ---- */
@@ -453,13 +449,13 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .with-face .result-lines { justify-content: flex-start; }
 .result-line { font-size: max(12px, 1.05em); line-height: 1.25; }
 @keyframes result-in { from { opacity: 0; transform: translateX(-50%) translateY(-0.8em) scale(0.85); } }
-/* folded over the next menu for a moment: amount, stars, pay and trust bonus in one row (two on an upright phone), above
+/* folded over the next menu for a moment: amount, stars and pay in one row (two on an upright phone), above
    the subtitle */
 .hud-result.docked {
   top: auto; bottom: calc(var(--inset-b) + 4.6em); left: 50%; width: max-content; min-width: 0; max-width: calc(100cqw - var(--inset-l) - var(--inset-r));
   padding: 0.35em 1em 0.4em; border-radius: 0.9em; box-shadow: var(--drop); pointer-events: none; animation-name: result-dock;
 }
-.docked :is(.result-face-box, .result-stamp, .result-mult, .result-line:not(:first-child, .result-bonus)) { display: none; }
+.docked :is(.result-face-box, .result-stamp, .result-line:not(:first-child)) { display: none; }
 .docked .result-body { flex-flow: row wrap; align-items: center; justify-content: center; gap: 0 0.8em; white-space: nowrap; }
 .docked .result-title { font-size: 1em; }
 .docked .result-big { font-size: 1.5em; }
@@ -685,30 +681,22 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .stop-drop .stop-name { color: var(--green); }
 .ticket-stats, .ticket-pay { display: flex; justify-content: space-between; gap: 0.8em; }
 .stat, .pay-cell { display: flex; flex-direction: column; min-width: 0; }
-/* fare | max tip: a dashed divider keeps the two labels from reading as one phrase on a narrow ticket */
+/* fare | tip: a dashed divider keeps the two labels from reading as one phrase on a narrow ticket */
 .pay-tip { padding-left: 0.7em; border-left: 0.14em dashed rgba(38, 34, 31, 0.35); text-align: right; }
 .stat-label { font-size: max(11px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; font-weight: 900; }
 .stat-val { font-size: 1.15em; font-weight: 900; }
 .pay-tip { align-items: flex-end; }
 .pay-val { display: inline-flex; align-items: center; gap: 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; }
 .pay-tip .pay-val { color: var(--green); }
-.ticket-pay.boosted { gap: 0.4em; }
 .ticket-pay .pay-val { white-space: nowrap; }
-/* a bit smaller: two 4-digit values and the ×N badge still fit a 20em card on one line */
-.ticket-pay.boosted .pay-val { color: var(--orange-lo); font-size: 1.45em; }
-.pay-mult {
-  align-self: center; padding: 0.15em 0.5em; border-radius: 0.6em;
-  background: var(--orange); color: var(--ink); border: 0.12em solid var(--ink); font-weight: 900;
-}
-.head-meta .meta-trust { color: var(--orange-lo); }
-.trust-tip {
+.tip-help {
   display: flex; align-items: center; gap: 0.8em; max-width: min(44em, 100%); padding: 0.6em 1em;
   background: var(--cream); border: var(--line); border-radius: 0.9em; box-shadow: var(--drop); color: var(--ink);
 }
-.trust-tip-ico { width: 2.2em; height: 2.2em; flex: none; }
-.trust-tip-ico.fb { width: auto; height: auto; font-size: 1.8em; }
-.trust-tip-body { display: flex; flex-direction: column; gap: 0.15em; font-size: max(12px, 0.95em); line-height: 1.3; }
-.trust-tip-body strong { color: var(--orange-lo); text-transform: uppercase; letter-spacing: 0.06em; font-size: max(11px, 0.85em); }
+.tip-help-ico { width: 2.2em; height: 2.2em; flex: none; }
+.tip-help-ico.fb { width: auto; height: auto; font-size: 1.8em; }
+.tip-help-body { display: flex; flex-direction: column; gap: 0.15em; font-size: max(12px, 0.95em); line-height: 1.3; }
+.tip-help-body strong { color: var(--orange-lo); text-transform: uppercase; letter-spacing: 0.06em; font-size: max(11px, 0.85em); }
 .pay-ico { width: 1em; height: 1em; }
 
 /* ---- YOLDAŞ update: card flip ---- */
@@ -981,7 +969,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
 /* ================ phone landscape HUD (max-height 500px; the root size is always the 10 px floor here) ================
    Checked at 852×393 with the iPhone notch (insets l/r 59, t 12, b 21; --tb ≈ 71 px) and 915×412 Android:
-   left   status strip (y 12…39) · trust chip (y 44…70) · minimap 96 px under them (perk), drift meter on its right ·
+   left   status strip (y 12…39) · tip row (y 44…70) · minimap 96 px under them (perk), drift meter on its right ·
           steering pad at the bottom
    centre order strip with the target pointer (y 12…50), centred in the band between the status strip and the corner
           · under it one slim line (door hint or toast), and the receipt · speed and two-line subtitles between the clusters
@@ -992,7 +980,6 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .chip-ico { width: 1.5em; height: 1.5em; }
   .chip-val { font-size: max(12px, 1.2em); }
   .st-cell { padding: 0.1em 0.5em 0.1em 0.35em; gap: 0.25em; }
-  .trust-bar { width: 5em; }
   .hud-order { --status-w: 24em; font-size: max(11px, 0.9em); }
   .order-route { display: none; } /* the phone already names the current target */
   /* top: below the corner buttons (44 px + gap) */
@@ -1024,7 +1011,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
     left: auto; right: calc(var(--inset-r) + 0.6em); max-width: min(14em, 24cqw); transform: none;
     flex-direction: column; align-items: flex-start; gap: 0.2em; line-height: 1.2;
   }
-  /* one slim line at a time under the order strip and the trust row, above the road and the drift meter; centred between
+  /* one slim line at a time under the order strip and the tip row, above the road and the drift meter; centred between
      the left edge and the phone, and never wider than the passenger card on the phone's left leaves */
   .hud-toasts, .hud-door, .hud[data-phase="driving"] ~ .syn-toast {
     left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
@@ -1048,7 +1035,6 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .hud-door { top: calc(var(--inset-t) + 5.3em); padding-block: 0.25em 0.3em; }
   .hud-door .hint-text { font-size: 1.2em; }
   .hint-horn { width: 1.7em; height: 1.7em; }
-  .chip-trust.why { max-width: 23em; padding-block: 0.15em; } /* two lines before it reaches the order strip */
   .hud-slam { font-size: max(11px, 0.7em); }
 
   .screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); gap: 0.7em; }
@@ -1056,12 +1042,12 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
   .scr-board .scr-sub { display: none; }
-  .screen.scr-board:has(.trust-tip) { gap: 0.3em; } /* the tip ends above the subtitle */
-  /* the trust tip as one paragraph across the width: two lines instead of four */
-  .trust-tip { max-width: 100%; padding: 0.35em 0.8em; gap: 0.6em; }
-  .trust-tip-ico { width: 1.6em; height: 1.6em; }
-  .trust-tip-body { display: block; }
-  .trust-tip-body strong { margin-right: 0.5em; }
+  .screen.scr-board:has(.tip-help) { gap: 0.3em; } /* the tip ends above the subtitle */
+  /* the explanation as one paragraph across the width: two lines instead of four */
+  .tip-help { max-width: 100%; padding: 0.35em 0.8em; gap: 0.6em; }
+  .tip-help-ico { width: 1.6em; height: 1.6em; }
+  .tip-help-body { display: block; }
+  .tip-help-body strong { margin-right: 0.5em; }
   .scr-head { gap: 0.4em 0.6em; padding-right: 7em; } /* clear of the corner buttons */
   /* touch: the corner is 2 × 44 px + gap; board / update head chips end left of it */
   html.is-touch .scr-head { padding-right: calc(88px + 1.6em); }
@@ -1095,8 +1081,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .ticket-img.fb { font-size: 2.4em; }
   .ticket-item { font-size: 1.15em; }
   .ticket-route { padding: 0.3em 0; gap: 0.1em; }
-  .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.3em; }
-  .trust-tip-body { font-size: max(12px, 1.05em); }
+  .pay-val { font-size: 1.3em; }
+  .tip-help-body { font-size: max(12px, 1.05em); }
 
   /* the text column is wider than the art, so a description takes two or three lines, not five */
   .upd-cards { grid-template-columns: repeat(3, minmax(0, 13em)); gap: 1.4em; }
@@ -1162,20 +1148,18 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 /* an SE in landscape: the order strip drops its item art to clear the radio button */
 /* Phone landscape: with a package cell the strip ran under the radio (an iPhone 15 too, not only an SE). The band is
    measured to the corner as it is (radio, reset, pause; clip recording is off by default on phones) and to the status
-   column with a 4-digit wallet, and the strip packs tighter: the tip's figure already counts down, so its bar goes;
-   the package bar is the only condition readout and only narrows. */
+   column with a 4-digit wallet, and the strip packs tighter: the package bar is the only condition readout and only narrows. */
 @container app (max-height: 500px) {
   .hud-order { --status-w: 23em; gap: 0.4em; padding-right: 0.45em; }
   html.is-touch .hud-order { --corner-w: calc(3 * max(44px, 2.6em) + 2em); }
   html.is-touch #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
-  .hud-order .order-tip .bar { display: none; }
   .hud-order .order-pkg .bar { min-width: 2.6em; }
   .hud-order :is(.order-cell, .dest-pointer) { padding-inline: 0.25em 0.4em; }
 }
 @container app (max-height: 500px) and (max-width: 720px) {
   .hud-order .order-item { display: none; }
   /* an SE with the clip button too has no room: the strip drops to its own row under the corner buttons, centred
-     between the trust row and the phone */
+     between the tip row and the phone */
   #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud:not([data-phase="ftue"]) .hud-order:has(.order-pkg.show) {
     top: calc(var(--inset-t) + 44px + 0.6em);
     left: var(--inset-l); right: var(--inset-r);
@@ -1202,7 +1186,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .target-ico { display: none; }
   /* the receipt centres in the room left of the phone card, so it never covers the next turn */
   .hud-result {
-    --result-top: calc(var(--inset-t) + 5.4em); /* under the trust row too, and the stamp clear of the strip */
+    --result-top: calc(var(--inset-t) + 5.4em); /* under the tip row too, and the stamp clear of the strip */
     left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
     max-width: min(34em, 100cqw - var(--inset-l) - var(--inset-r) - 17em);
   }
@@ -1358,7 +1342,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
 }
 /* upright tablets: a wider title column, so the menu doesn't float as a phone strip in the middle */
 @container app (orientation: portrait) and (min-width: 700px) {
-  .ticket-pay .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.35em; } /* three narrow tickets: fare and tip apart */
+  .ticket-pay .pay-val { font-size: 1.35em; } /* three narrow tickets: fare and tip apart */
   .stop-name { white-space: normal; } /* room to wrap a long place name instead of cutting it */
   .title-col { width: min(36em, 100%); }
   .title-logo { width: min(32em, 100%); }
@@ -1393,7 +1377,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .ticket-stats .stat-val { font-size: 1em; }
   .ticket-pay .pay-cell { flex-direction: row; align-items: baseline; gap: 0.35em; }
   .ticket-pay .pay-tip { padding-left: 0; border-left: none; }
-  .ticket-pay .pay-val, .ticket-pay.boosted .pay-val { font-size: 1.35em; }
+  .ticket-pay .pay-val { font-size: 1.35em; }
   .ticket-img { width: 3.4em; height: 3.4em; }
   .ticket-img.fb { font-size: 2.6em; }
   .badges { justify-content: flex-start; min-height: 0; }

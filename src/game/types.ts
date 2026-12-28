@@ -189,7 +189,7 @@ export type LineId =
   | 'upd_ad' | 'upd_mood' | 'upd_door' | 'upd_leak' // wave-2 YOLDAŞ updates (speedrun/passenger/traffic are back in use)
   // Courier perk installs (YOLDAŞ grumbles: perks work against her) and a synergy completed
   | 'prk_hunter' | 'prk_local' | 'prk_box' | 'prk_sahin' | 'prk_esnaf' | 'prk_deaf' | 'prk_sweet' | 'prk_kasko'
-  | 'prk_exhaust' | 'prk_pirate' | 'prk_buddy' | 'prk_ear' | 'prk_hype' | 'prk_sanayi' | 'prk_credit' | 'prk_haggle'
+  | 'prk_exhaust' | 'prk_pirate' | 'prk_buddy' | 'prk_ear' | 'prk_sanayi' | 'prk_credit' | 'prk_haggle'
   | 'prk_bounty' | 'prk_teyze_net' | 'prk_dede' | 'prk_ezber' | 'syn_hit'
   | 'cut_in' // YOLDAŞ cutting herself off for a turn command
   | 're_crash_burst'; // several crashes in a few seconds
@@ -366,7 +366,7 @@ export interface OrderOffer {
   routeLength: number; // m, car → pickup → dropoff over true roads
   expectedTime: number; // s, already scaled by modifiers
   baseFare: number;
-  tipMax: number;
+  tipStart: number; // ₺ the running tip starts with (tip.ts)
   customer?: L10n; // who ordered (shown on the ticket); for passengers, the passenger's name
   note?: L10n; // flavour note: "Ring twice, the dog is asleep"
   twist?: OrderTwist;
@@ -384,9 +384,10 @@ export interface ActiveOrder {
   offer: OrderOffer;
   phase: 'toPickup' | 'toDropoff';
   elapsed: number; // s since accepted
-  tipNow: number; // current tip before multiplier
+  tip: number; // ₺, whole: the one running tip (tip.ts), paid as it stands at the door
   packageHealth: number; // 0..100 condition: fragile health, heavy box condition, passenger comfort; 100 otherwise
-  tipBonus: number; // ₺ added after the multiplier at delivery (passenger reactions); may be negative, final tip clamps at 0
+  loadLoss: number; // ₺ of the tip the damaged load has cost so far
+  passengerTip: number; // ₺ the passenger's reactions added (or cut); moves the star
   twistDone?: boolean; // the order's twist has happened
   doorWait?: DoorWait; // set every frame the delivery is held at the door, gone as soon as the car leaves
   insured?: boolean; // YOLDAŞ Insurance capped a hit from a fake street it sent the car into
@@ -395,12 +396,11 @@ export interface ActiveOrder {
 export interface DeliveryResult {
   offer: OrderOffer;
   stars: number; // 1..5: the worse of time and condition (passenger mood moves it ±1)
-  fare: number; // baseFare + trustBonus (0 if ruined)
-  tip: number; // tipNow × condition share × tipTrustMul(multiplier) × tipMul + tipBonus
+  fare: number; // baseFare, always paid
+  tip: number;
   ruined: boolean;
   late: boolean;
   condition: number; // 0..100 packageHealth at the door (100 for normal/urgent)
-  trustBonus: number; // ₺ of the fare paid by the compliance multiplier
   lateBy: number; // s past expectedTime, 0 when on time
   customerPortrait?: CustomerPortrait; // = offer.customerPortrait: UI shows <p>_happy (≥ 4★) / <p>_angry
 }
@@ -411,7 +411,7 @@ export type UpdateId =
   | 'speedrun' | 'leak' | 'ad' | 'traffic' | 'mood' | 'door' | 'passenger_rating'
   // Courier perks (family 'perk')
   | 'p_hunter' | 'p_local' | 'p_box' | 'p_sahin' | 'p_esnaf' | 'p_deaf' | 'p_sweet' | 'p_kasko' | 'p_exhaust'
-  | 'p_pirate' | 'p_buddy' | 'p_ear' | 'p_hype' | 'p_sanayi' | 'p_credit' | 'p_haggle' | 'p_bounty'
+  | 'p_pirate' | 'p_buddy' | 'p_ear' | 'p_sanayi' | 'p_credit' | 'p_haggle' | 'p_bounty'
   | 'p_teyze_net' | 'p_dede' | 'p_ezber';
 
 export type CardFamily = 'update' | 'perk'; // cursed YOLDAŞ update (pays tips) / courier perk (makes you stronger)
@@ -419,7 +419,7 @@ export type CardTag = 'lie' | 'drift' | 'passenger' | 'package' | 'local' | 'car
 export type CardRarity = 'common' | 'rare' | 'legendary';
 export type SynergyId =
   | 'dust' | 'cake' | 'esnaf' | 'teyze_tongue' | 'hunt' | 'ezber' | 'old_soil' | 'ad_break' | 'dert' | 'door_door'
-  | 'patience' | 'traffic_beast' | 'good_cop' | 'black_box' | 'mult_beast' | 'heart';
+  | 'patience' | 'traffic_beast' | 'good_cop' | 'black_box' | 'heart';
 
 // Two held cards that combine: each slot is satisfied by any one of its ids (a base card or its upgrade).
 export interface SynergyDef {
@@ -432,10 +432,10 @@ export interface SynergyDef {
 }
 
 export interface ShiftModifiers {
-  tipMul: number;
+  tipMul: number; // × the tip a job starts with
+  tipCap: number; // ₺ the running tip tops out at (combine: max)
   lieChanceMul: number;
   tellChanceMul: number;
-  multiplierGainMul: number;
   timeBudgetMul: number;
   callDistance: number; // m before the node at which a command is spoken
   swapLeftRight: boolean;
@@ -463,7 +463,7 @@ export interface ShiftModifiers {
   moodGainMul: number; // × heat gains (anger)
   insiderMul: number; // × insider-call chance
   // S5 card hooks
-  lieBounty: number; // ₺ per dodged lie
+  lieBounty: number; // ₺ more back from the safe per lie seen through
   lieBountyMul: number; // × lieBounty
   doorBounty: number; // ₺ extra when a wrong-door lie is seen through
   packageDamageMul: number; // × fragile package loss (hits and drift)
@@ -476,8 +476,7 @@ export interface ShiftModifiers {
   discoveryMul: number; // × fake-street discovery bonus
   adPerDelivery: number; // ₺ ad income per finished delivery
   adMul: number; // × all ad income (sponsor and adPerDelivery)
-  lieForgive: number; // per order: this many followed lies cost one multiplier step instead of a reset
-  multMax: number; // compliance multiplier cap (combine: max)
+  lieForgive: number; // per order: this many believed lies cost nothing
   passengerNegMul: number; // × negative passenger tip reactions (on top of passengerMul)
   passengerHonesty: number; // added to a passenger's direction-call honesty
   passengerTalkMul: number; // × passenger direction-call chance
@@ -489,9 +488,9 @@ export interface ShiftModifiers {
 
 export const BASE_MODIFIERS: ShiftModifiers = {
   tipMul: 1,
+  tipCap: 120,
   lieChanceMul: 1,
   tellChanceMul: 1,
-  multiplierGainMul: 1,
   timeBudgetMul: 1,
   callDistance: 40,
   swapLeftRight: false,
@@ -531,7 +530,6 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   adPerDelivery: 0,
   adMul: 1,
   lieForgive: 0,
-  multMax: 4,
   passengerNegMul: 1,
   passengerHonesty: 0,
   passengerTalkMul: 1,
@@ -570,8 +568,8 @@ export interface ShiftSummary {
   discoveries: number;
   discoveryBonus: number;
   repairBill: number;
+  safeCut?: number; // ₺ YOLDAŞ put into her safe this shift; absent in summaries stored by older builds
   total: number;
-  bestMultiplier: number;
   trusted: number; // followTruth count
   liesDodged: number;
   liesFollowed: number;
@@ -615,7 +613,6 @@ export interface ShiftState {
   money: number;
   rating: number; // 0..5
   health: number; // 0..100
-  multiplier: number;
   deliveries: number;
   safe: number; // ₺ in YOLDAŞ's safe: her cut of the tips she lied the player out of (game/week.ts keeps it between shifts)
   week: WeekView | null; // null outside the career (Daily Route, free drive, FTUE)
@@ -635,12 +632,9 @@ export interface ShiftState {
 }
 
 // Why the running tip moved: a right turn, a lie seen through, a believed lie (half goes into the safe), a right call
-// ignored, a believed lie the Trust Credit card paid for, damage to the load, the passenger.
-export type TipReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'forgiven' | 'load' | 'passenger';
+// ignored, a believed lie the Trust Credit card paid for, damage to the load, the passenger, a vehicle job's own rule.
+export type TipReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'forgiven' | 'load' | 'passenger' | 'job';
 export type SafeReason = 'cut' | 'caught' | 'payout';
-
-// Why the trust multiplier moved: a YOLDAŞ decision, the Trust Credit card, or a cancelled order.
-export type MultReason = 'truth' | 'dodge' | 'lie' | 'ignored' | 'detour' | 'forgiven' | 'cancel';
 
 export type ShiftEvent =
   | { type: 'phase'; phase: GamePhase }
@@ -653,16 +647,14 @@ export type ShiftEvent =
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
   | { type: 'pickedUp'; ride: boolean }
   | { type: 'delivered'; result: DeliveryResult }
-  | { type: 'cancelled'; fled?: boolean } // fled: the passenger got out of a rough ride
+  | { type: 'cancelled'; pay: number; fled?: boolean } // pay: ₺ for the road driven; fled: the passenger got out of a rough ride
   | { type: 'packageRuined' }
-  | { type: 'multiplier'; value: number; delta: number; reason: MultReason }
   | { type: 'tip'; value: number; delta: number; reason: TipReason } // ₺, the active order's tip after the change
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
   | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
-  | { type: 'tipAdjust'; delta: number } // passenger reaction changed the active order's tipBonus
   | { type: 'shiftEnd'; reason: EndReason }
   | { type: 'cutscene'; req: CutsceneRequest } // view plays it, then calls shift.cutsceneDone()
   | { type: 'door'; moment: DoorMoment } // the customer appears at the door with one line
@@ -685,7 +677,7 @@ export interface Shift {
   applyDamage(points: number): void; // ignored in ftue/free
   acceptContinue(): void; // 'continue' → car to ≥ 50 % or rating to ≥ 3.5, unranked, resume where the shift stopped (never in a daily)
   declineContinue(): void; // 'continue' → shiftEnd with the pending reason
-  adjustTip(delta: number): void; // ₺ into the active order's tipBonus (driving + order only), emits tipAdjust
+  adjustTip(delta: number): void; // ₺ a passenger's reaction moves the active order's tip by (driving + order only)
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet

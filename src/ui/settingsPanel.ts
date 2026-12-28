@@ -201,18 +201,17 @@ function graphicsTab(box: HTMLElement) {
   return () => {};
 }
 
-// ESP and the swear filter, then how the game works: the goal, the trust multiplier and how to spot a lie.
+// ESP and the swear filter, then how the game works: the goal, the tip and the safe, and what gives a lie away.
 function gameplayTab(box: HTMLElement) {
   const syncEsp = switchRow(box, 'esp', SS.esp, SS.esp_on, SS.esp_off);
   const syncSwear = switchRow(box, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
   const how = el('section', 'set-how', box);
   el('h3', 'set-sec', how, tx(SS.how_title));
   el('p', 'set-how-p', how, tx(SS.how_goal));
-  el('h4', 'set-how-h', how, tx(S.lbl_mult));
-  el('p', 'set-how-p', how, tx(S.trust_tip_body));
-  el('h4', 'set-how-h', how, tx(S.tells_title));
-  const list = el('ul', 'set-how-list', how);
-  for (const t of [S.tell_hesitate, S.tell_suggest, S.tell_precise, S.tell_glitch]) el('li', '', list, tx(t));
+  el('h4', 'set-how-h', how, tx(S.tip_help_title));
+  el('p', 'set-how-p', how, tx(S.tip_help_body));
+  el('h4', 'set-how-h', how, tx(S.lie_help_title));
+  el('p', 'set-how-p', how, tx(S.lie_help_body));
   return () => {
     syncEsp();
     syncSwear();

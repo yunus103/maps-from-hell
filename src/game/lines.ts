@@ -619,7 +619,7 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🔄🙂',
   },
   ftue_hint_tells: {
-    text: t('I said “uhh”, did you hear it? That’s how you can tell.', '“Şey” dedim, duydun mu? İşte öyle anlarsın.'),
+    text: t('I said “uhh”, did you hear it? Sometimes that’s a lie. Sometimes I’m just thinking.', '“Şey” dedim, duydun mu? Bazen yalandır, bazen düşünüyorumdur.'),
     mood: 'deceptive',
     emoji: '🤔🤥',
   },
@@ -825,7 +825,6 @@ export const LINES: Record<LineId, Line> = {
   prk_pirate: { text: t('Say no to piracy.', 'Korsana dur de.'), mood: 'offended', emoji: '🏴‍☠️🗺️' },
   prk_buddy: { text: t('Play along and I might do you a favour or two. Might.', 'Suyuma gidersen belki iki kıyak geçerim. O da belki.'), mood: 'helpful', emoji: '🤝😏' },
   prk_ear: { text: t("So you'd know me by my cough. Go on then.", 'Öksürüğünden tanırım diyorsun yani. Hadi bakalım.'), mood: 'sarcastic', emoji: '👂😶' },
-  prk_hype: { text: t('Hyped up again. Oi, calm down.', 'Gaza geldin yine. Lan bi sakin ol.'), mood: 'annoyed', emoji: '🔥📈' },
   prk_sanayi: { text: t("Oh, got an uncle at the repair shops, have we?", 'Oo, sanayide dayın var demek.'), mood: 'sarcastic', emoji: '🔧👨‍🔧' },
   prk_credit: { text: t("I'm out of trust, mate. Don't ask for credit either.", 'Bende güven kalmadı koçum, veresiye de teklif etme.'), mood: 'annoyed', emoji: '💳🚫' },
   prk_haggle: {

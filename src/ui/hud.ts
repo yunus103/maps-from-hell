@@ -1,6 +1,6 @@
 import './ui.css';
 import type {
-  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, MultReason, NavEvent, NavMapInfo, NavView, PackageKind, Place, RoadGraph, ShiftEvent, ShiftState, TellKind,
+  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, PackageKind, Place, RoadGraph, ShiftEvent, ShiftState, TipReason,
 } from '../game/types';
 import { getLang, onLangChange, tx } from '../game/lang';
 import { S } from './strings';
@@ -11,7 +11,6 @@ import { createDestPointer } from './destPointer';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
-import { tipTrustMul } from '../game/orders';
 import { readJSON, writeJSON } from '../storage';
 import { HORN } from './touch';
 import { viewport } from './viewport';
@@ -51,10 +50,7 @@ const mmss = (sec: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 const pct = (n: number) => (getLang() === 'tr' ? `%${n}` : `${n}%`); // Turkish writes the sign first
-// The multiplier moves in quarter steps (×1.25), and a gain card makes thirds.
-export const multLabel = (m: number) => `×${decimal(m)}`;
-const stepLabel = (d: number) => `${d > 0 ? '+' : '−'}${decimal(Math.abs(d))}`;
-const signedMoney = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
+const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(Math.round(n))}`;
 
 // ---------- HUD ----------
 
@@ -65,17 +61,14 @@ const HINT_MS = 10000;
 const HINT_HIDE_KMH = 8;
 const RESULT_MS = 4000; // at most: the shift's hold ends it earlier (dockResult), and the next menu (screens.ts) waits for it
 const DOCK_MS = 2600; // the receipt's last line over that menu, for whoever had no time to read it on the road
-const TRUST_STEP_MS = 1600; // the step on the trust chip...
-const TRUST_WHY_MS = 2600; // ...with the reason beside it...
-const TRUST_LOST_MS = 3600; // ...and when trust was lost
-const TRUST_WHY_TIMES = 3; // each good reason is spelled out this many times, ever; then the step alone says it
-const TRUST_WHY_KEY = 'mfh.trustWhy.v1';
-const TELL_TOAST_MS = 4500;
+const TIP_NOTE_MS = 2000; // why the tip just moved, beside the tip and the safe
+const TIP_TOLD_KEY = 'mfh.tipTold.v1'; // reasons already explained once, ever
+const COIN_FLY_MS = 550; // tip → safe and back
+const WARN_TOAST_MS = 4500;
 const HIT_TOAST_MIN = 3; // HP; smaller hits only flash
 const RATING_WARN = 3.5;
 const SHAKE_MS = 300;
 const WOBBLE_MS = 450;
-const TIP_FLOAT_MS = 1100;
 const SLAM_MS = 1500;
 const RADIO_NAME_MS = 3500; // the station name stays beside the radio button this long after a change
 // Toast stack above the centre stamp: at most this many (fewer on short screens); a full stack drops its least
@@ -129,8 +122,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const flash = el('div', 'hud-flash', hud);
 
   // Status (top-left): one strip of icon + value cells (no text labels: the icons say what they are; the names stay
-  // as hover titles and screen-reader labels), and the trust multiplier on its own chip under it, the one HUD element
-  // that is always on screen for the whole shift (Dec 20).
+  // as hover titles and screen-reader labels). Under it the job's running tip and YOLDAŞ's safe, and beside them, for
+  // two seconds, why the tip just moved.
   const status = el('div', 'hud-part hud-status', hud);
   const labels: [HTMLElement, L10n][] = [];
   const name = (e: HTMLElement, text: L10n) => {
@@ -151,28 +144,24 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const healthChip = cell('st-health', S.lbl_car);
   pic(ICON + 'health.svg', '🔧', 'chip-ico', healthChip);
   const healthText = el('span', 'chip-val num', healthChip);
-  // Trust multiplier: one bar segment per whole step up to the cap (quarter steps fill it).
-  const trustChip = name(el('div', 'chip chip-trust', status), S.lbl_mult);
-  pic(ICON + 'multiplier.svg', '🔥', 'chip-ico', trustChip);
-  const trustText = el('span', 'chip-val num', trustChip);
-  const trustBar = el('div', 'bar trust-bar', trustChip);
-  const trustFill = el('div', 'bar-fill', trustBar);
-  const trustStep = el('span', 'trust-step num', trustChip);
-  const trustWhy = el('span', 'trust-why', trustChip);
-  let trustMax = 0;
+  const tipRow = el('div', 'tip-row', status);
+  const tipChip = name(el('div', 'chip chip-tip', tipRow), S.lbl_tip);
+  pic(ICON + 'coin.svg', '🪙', 'chip-ico', tipChip);
+  const tipText = el('span', 'chip-val num', tipChip);
+  const safeChip = name(el('div', 'chip chip-safe', tipRow), S.lbl_safe);
+  pic(ICON + 'safe.svg', '🔒', 'chip-ico', safeChip);
+  const safeText = el('span', 'chip-val num', safeChip);
+  const tipNote = el('div', 'tip-note', tipRow);
+  const noteMain = el('span', 'tip-note-main', tipNote);
+  const noteSub = el('span', 'tip-note-sub', tipNote);
 
-  // Order strip (top-centre): item, tip, package state, and the crow-flies pointer to the current target.
+  // Order strip (top-centre): item, package state, and the crow-flies pointer to the current target.
   const order = el('div', 'hud-part hud-order', hud);
   const orderItem = el('div', 'order-item', order);
   const orderRoute = el('div', 'order-route', order);
   const legPick = el('span', 'leg leg-pick', orderRoute);
   el('span', 'leg-arrow', orderRoute, '→');
   const legDrop = el('span', 'leg leg-drop', orderRoute);
-  const tipBox = name(el('div', 'order-cell order-tip', order), S.lbl_tip);
-  pic(ICON + 'coin.svg', '🪙', 'cell-ico', tipBox);
-  const tipText = el('span', 'cell-val num', tipBox);
-  const tipBar = el('div', 'bar bar-thin', tipBox);
-  const tipFill = el('div', 'bar-fill', tipBar);
   const pkgBox = el('div', 'order-cell order-pkg', order);
   let pkgLabel: L10n = S.lbl_fragile;
   const pkgFragile = pic(ICON + 'fragile.svg', '🥚', 'cell-ico pkg-fragile', pkgBox);
@@ -289,7 +278,6 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   onLangChange(() => {
     relabel();
     staleSub = sub.classList.contains('show') ? subText.textContent : null;
-    last.delete(trustText); // its decimal mark
   });
 
   // ---- change-tracked writes: update() runs every frame, so touch the DOM only when a value changed ----
@@ -328,12 +316,10 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // Previous frame's values: events are drained after the shift changed them, so these are the "before".
   let cur: ShiftState | null = null;
   let prevRating = 5;
-  let prevMult = 1;
-  let prevTipBonus = 0;
+  let prevPassengerTip = 0;
   let subKind = '';
   let wobble: Animation | null = null;
   let resultTimer = 0;
-  let toldTells = new Set<TellKind>();
   let target: Place | null = null; // where the shift sends the car now: a stop on the way is neither end of the order
 
   let shownPhase: string = '';
@@ -354,7 +340,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     if (isMenu(effective)) {
       clearToasts();
       clearSlam();
-      clearTrustNote();
+      clearTipNote();
     }
     const vis = VISIBLE[effective];
     // The radio lives in the corner row, above the screens layer: it leaves with the pause instead of greying out.
@@ -366,13 +352,12 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function updateStatus(s: ShiftState) {
     setText(clockText, s.clockText);
     setNum(moneyText, Math.round(s.money), money);
-    setNum(trustText, s.multiplier, multLabel);
-    setFrac(trustFill, (s.multiplier - 1) / (s.mods.multMax - 1));
-    if (trustMax !== s.mods.multMax) {
-      trustMax = s.mods.multMax;
-      trustBar.style.setProperty('--steps', String(Math.round(trustMax - 1)));
+    if (s.order) {
+      setNum(tipText, s.order.tip, money);
+      setClass(tipChip, 'full', s.order.tip >= s.mods.tipCap);
+      setClass(tipChip, 'danger', s.order.elapsed > s.order.offer.expectedTime);
     }
-    setClass(trustChip, 'hot', s.multiplier >= 3);
+    if (performance.now() >= safeHold) setNum(safeText, s.safe, money);
     setText(ratingText, decimal(s.rating, 1));
     setNum(healthText, Math.max(0, Math.round(s.health)), pct);
     setClass(healthChip, 'warn', s.health < 40);
@@ -403,9 +388,6 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setClass(legDrop, 'active', o.phase === 'toDropoff');
 
     const r = o.elapsed / Math.max(1, offer.expectedTime);
-    setNum(tipText, Math.round(Math.max(0, o.tipNow * tipTrustMul(s.multiplier) * s.mods.tipMul + o.tipBonus)), money);
-    setFrac(tipFill, offer.tipMax > 0 ? o.tipNow / offer.tipMax : 0);
-    setClass(tipBox, 'danger', r > 1.5);
     if (offer.package === 'fragile' || offer.package === 'heavy' || offer.package === 'passenger') {
       setFrac(pkgFill, o.packageHealth / 100);
       setClass(pkgBox, 'danger', o.packageHealth < PKG_DANGER[offer.package]);
@@ -514,14 +496,11 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     if (ph === 'driving' || ph === 'ftue') updatePhone(v);
 
     if (ph === 'driving' && s.rating < RATING_WARN && prevRating >= RATING_WARN) {
-      toast(tx(S.toast_rating_low), { kind: 'bad', ms: TELL_TOAST_MS, priority: 2 });
+      toast(tx(S.toast_rating_low), { kind: 'bad', ms: WARN_TOAST_MS, priority: 2 });
     }
     cur = s;
     prevRating = s.rating;
-    prevMult = s.multiplier;
-    if (s.order) {
-      prevTipBonus = s.order.tipBonus;
-    }
+    if (s.order) prevPassengerTip = s.order.passengerTip;
   }
 
   // subText holds the rendered line without its *emphasis* markers.
@@ -543,7 +522,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // ---- result banner (delivery / cancel), shown while the shift holds on the road ----
 
   // A receipt: title, a big amount that counts up, optional star row, detail lines and a rubber stamp.
-  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; mult?: string; bonus?: string; stamp: string; portrait?: string };
+  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; stamp: string; portrait?: string };
   let countRaf = 0;
   let resultEnds = 0; // performance.now() when the receipt goes away; menus wait for it
   let resultAmount = '';
@@ -565,12 +544,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       }
     }
     const lines = el('div', 'result-lines', body);
-    r.lines.forEach((l, i) => {
-      const line = el('div', 'result-line', lines, l);
-      if (i > 0) return;
-      if (r.mult) el('span', 'result-mult', line, ` (${r.mult})`);
-      if (r.bonus) el('div', 'result-line result-bonus', lines, r.bonus); // what trusting YOLDAŞ paid: the folded receipt keeps it
-    });
+    for (const l of r.lines) el('div', 'result-line', lines, l);
     el('div', `result-stamp stamp-${tone}`, result, r.stamp);
     clearTimeout(stampTimer);
     stampTimer = window.setTimeout(() => playSfx('stamp'), STAMP_SFX_MS);
@@ -668,9 +642,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
 
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const mult = prevMult > 1 ? tx(S.meta_trust, { m: multLabel(prevMult) }) : undefined;
     const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}`];
-    const bonus = Math.round(r.trustBonus) > 0 ? `${tx(S.res_trust_bonus)} +${money(r.trustBonus)}` : undefined;
     if (r.offer.package === 'fragile') {
       lines.push(r.ruined ? tx(S.res_pkg_ruined) : `${tx(S.res_pkg)} ${pct(Math.round(r.condition))}`);
     } else if (r.offer.package === 'heavy') {
@@ -679,7 +651,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       lines.push(`${tx(S.res_comfort)} ${pct(Math.round(r.condition))}`);
     }
     if (r.late && r.lateBy > 0) lines.push(tx(S.res_late_by, { t: mmss(r.lateBy) }));
-    if (Math.round(prevTipBonus) !== 0) lines.push(`${tx(S.res_tip_bonus)} ${signedMoney(prevTipBonus)}`);
+    if (prevPassengerTip !== 0) lines.push(`${tx(S.res_passenger)} ${signed(prevPassengerTip)}`);
     if (ftue) lines.push(tx(S.res_ftue));
     else if (cur) lines.push(ratingLine(cur.rating));
     // Tone, title and stamp all come from the same facts, so a late delivery never reads as a clean one and the
@@ -693,16 +665,15 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     // customerPortrait is being added on the gameplay side; read it optionally until then.
     const face = (r as DeliveryResult & { customerPortrait?: string }).customerPortrait;
     showResult(tone, {
-      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, mult, bonus, stamp: tx(stamp),
+      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, stamp: tx(stamp),
       portrait: face ? `ui/customers/${face}_${r.stars <= 2 ? 'angry' : 'happy'}.png` : undefined,
     });
   }
 
-  function cancelledBanner(fled: boolean) {
+  function cancelledBanner(pay: number, fled: boolean) {
     const lines = [tx(fled ? S.res_cancel_fled : S.res_cancel_body)];
     if (cur) lines.push(ratingLine(cur.rating));
-    if (prevMult > 1) lines.push(tx(S.toast_mult_lost));
-    showResult('bad', { title: tx(S.toast_cancelled), amount: 0, lines, stamp: tx(S.stamp_cancelled) });
+    showResult('bad', { title: tx(S.toast_cancelled), amount: pay, lines, stamp: tx(S.stamp_cancelled) });
   }
 
   function hit(points: number) {
@@ -713,7 +684,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
 
   // ---- events: toasts and one-shot animations ----
 
-  // priority: 0 flavour (money, multiplier up), 1 default, 2 must-read (tells, warnings).
+  // priority: 0 flavour (money), 1 default, 2 must-read (warnings).
   // cause 'order': goes away when the order ends.
   type Cause = 'order';
   type Toast = { node: HTMLElement; main: string; priority: number; cause: Cause | null; timer: number };
@@ -796,47 +767,83 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function urgentTick(level: 1 | 2) {
     const bg = level === 2 ? '#e8826f' : '#ffd9a0';
     const frames: Keyframe[] = [{ transform: 'scale(1)' }, { transform: 'scale(1.18)', background: bg }, { transform: 'scale(1)' }];
-    pulse(tipBox, frames, 500);
+    pulse(tipChip, frames, 500);
     if (pkgBox.classList.contains('show')) pulse(pkgBox, frames, 500);
   }
 
-  // ---- trust chip note: the step beside the value, and why ----
-  const whyShown = readJSON<Partial<Record<MultReason, number>>>(TRUST_WHY_KEY, {});
-  let trustTimer = 0;
-  function clearTrustNote() {
-    clearTimeout(trustTimer);
-    trustChip.classList.remove('gain', 'loss', 'why');
-  }
-  function trustNote(tone: 'gain' | 'loss', step: string, why: string, ms: number) {
-    clearTrustNote();
-    trustStep.textContent = step;
-    trustWhy.textContent = why;
-    trustChip.classList.add(tone);
-    if (why) trustChip.classList.add('why');
-    trustTimer = window.setTimeout(clearTrustNote, ms);
-  }
-  // The intro teaches with these, so there the reason always shows and does not count.
-  function explainGain(reason: MultReason): boolean {
-    if (root.classList.contains('intro-on')) return true;
-    const n = whyShown[reason] ?? 0;
-    if (n >= TRUST_WHY_TIMES) return false;
-    whyShown[reason] = n + 1;
-    writeJSON(TRUST_WHY_KEY, whyShown);
-    return true;
+  // ---- the tip, the safe and why they moved ----
+  const TIP_WHY: Record<TipReason, { up: L10n; down: L10n; told?: L10n }> = {
+    truth: { up: S.tip_truth, down: S.tip_truth, told: S.tip_truth_told },
+    dodge: { up: S.tip_dodge, down: S.tip_dodge, told: S.tip_dodge_told },
+    lie: { up: S.tip_lie, down: S.tip_lie, told: S.tip_lie_told },
+    ignored: { up: S.tip_ignored, down: S.tip_ignored, told: S.tip_ignored_told },
+    forgiven: { up: S.tip_forgiven, down: S.tip_forgiven },
+    load: { up: S.tip_load, down: S.tip_load, told: S.tip_load_told },
+    passenger: { up: S.tip_ride_up, down: S.tip_ride_down },
+    job: { up: S.tip_job_up, down: S.tip_job_down },
+  };
+  const told = readJSON<Partial<Record<TipReason, 1>>>(TIP_TOLD_KEY, {});
+  let noteTimer = 0;
+  let noteReason: TipReason | null = null; // on screen now: the same reason again adds up instead of flickering
+  let noteSum = 0;
+  let safeHold = 0; // performance.now() until which the safe's figure waits for the coin on its way
+
+  function clearTipNote() {
+    clearTimeout(noteTimer);
+    noteReason = null;
+    tipRow.classList.remove('noted', 'gain', 'loss');
   }
 
-  function tipFloat(delta: number) {
-    const f = el('span', `tip-float num ${delta > 0 ? 'up' : 'down'}`, tipBox, signedMoney(delta));
-    f.animate(
+  function tipMoved(delta: number, reason: TipReason) {
+    const again = noteReason === reason;
+    noteSum = again ? noteSum + delta : delta;
+    const good = noteSum > 0 || reason === 'dodge' || reason === 'forgiven';
+    clearTipNote();
+    noteReason = reason;
+    const why = TIP_WHY[reason];
+    noteMain.textContent = tx(good ? why.up : why.down) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
+    // Each idea is explained once, ever. The intro has its own captions for them.
+    if (!again) {
+      const explain = why.told && !told[reason] && !root.classList.contains('intro-on');
+      noteSub.textContent = explain ? tx(why.told!) : '';
+      if (explain) {
+        told[reason] = 1;
+        writeJSON(TIP_TOLD_KEY, told);
+      }
+    }
+    tipRow.classList.add('noted', good ? 'gain' : 'loss');
+    noteTimer = window.setTimeout(clearTipNote, TIP_NOTE_MS);
+    if (good) {
+      if (!again) playSfx('coin', 0.35);
+      pulse(tipChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 450);
+    } else {
+      pulse(tipChip, [0, -5, 5, -3, 0].map((x) => ({ transform: `translateX(${x}px)` })), 450);
+    }
+  }
+
+  // A coin crosses from the tip to the safe when she takes her cut, and back when a lie is seen through.
+  function safeMoved(delta: number) {
+    const into = delta > 0;
+    const [from, to] = into ? [tipChip, safeChip] : [safeChip, tipChip];
+    const x = (e: HTMLElement) => e.offsetLeft + e.offsetWidth / 2;
+    const coin = el('span', 'tip-coin num', tipRow, money(Math.abs(delta)));
+    coin.style.left = `${x(from)}px`;
+    const dx = x(to) - x(from);
+    coin.animate(
       [
-        { opacity: 0, transform: 'translate(-50%, 0.4em) scale(0.8)' },
-        { opacity: 1, transform: 'translate(-50%, -0.6em) scale(1.1)', offset: 0.2 },
-        { opacity: 1, transform: 'translate(-50%, -1.6em) scale(1)', offset: 0.75 },
-        { opacity: 0, transform: 'translate(-50%, -2.4em) scale(1)' },
+        { transform: 'translate(-50%, -50%) scale(0.7)' },
+        { transform: `translate(calc(-50% + ${dx / 2}px), -120%) scale(1.15)`, offset: 0.5 },
+        { transform: `translate(calc(-50% + ${dx}px), -50%) scale(0.8)` },
       ],
-      { duration: TIP_FLOAT_MS, easing: 'ease-out' },
-    ).onfinish = () => f.remove();
-    pulse(tipBox, [{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 350);
+      { duration: COIN_FLY_MS, easing: 'ease-in-out' },
+    );
+    window.setTimeout(() => coin.remove(), COIN_FLY_MS);
+    if (!into) return;
+    safeHold = performance.now() + COIN_FLY_MS;
+    window.setTimeout(() => {
+      playSfx('coin', 0.6);
+      pulse(safeChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.3)', background: '#f1c4b4' }, { transform: 'scale(1)' }], 500);
+    }, COIN_FLY_MS);
   }
 
   function event(e: NavEvent | ShiftEvent | HudFx) {
@@ -856,9 +863,6 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       case 'urgentTick':
         urgentTick(e.level);
         break;
-      case 'tipAdjust':
-        if (cur?.phase === 'driving') tipFloat(e.delta);
-        break;
       case 'penalty':
         toast(tx(S.toast_ped, { n: decimal(e.amount, 2) }), { icon: '🚶', kind: 'bad' });
         flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
@@ -872,54 +876,22 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'cancelled':
         orderOver();
-        cancelledBanner(!!e.fled);
+        cancelledBanner(e.pay, !!e.fled);
         break;
       case 'target':
         target = e.place;
         break;
-      case 'told': {
-        const tell = e.command.tell;
-        if (tell && cur?.phase === 'driving' && !toldTells.has(tell)) {
-          toldTells.add(tell);
-          toast(tx(S.tell_spotted), { sub: tx(S[`tell_${tell}`]), kind: 'info', ms: TELL_TOAST_MS, priority: 2 });
-        }
-        break;
-      }
       case 'packageRuined': {
         const item = cur?.order?.offer.item;
         slam(tx(S.stamp_smashed), 'bad', { sub: item ? tx(item.name) : tx(S.toast_ruined), icon: item?.icon, priority: 2, cause: 'order' });
         break;
       }
-      case 'multiplier': {
-        if (cur?.phase === 'ftue') break; // the tutorial hides the status chips and teaches lies its own way
-        if (e.delta > 0) {
-          const whole = Math.floor(e.value) > Math.floor(e.value - e.delta);
-          pulse(trustChip, [{ transform: 'scale(1)' }, { transform: `scale(${whole ? 1.3 : 1.12})` }, { transform: 'scale(1)' }], whole ? 700 : 450);
-          const why = explainGain(e.reason) ? tx(e.reason === 'dodge' ? S.trust_why_dodge : S.trust_why_truth) : '';
-          trustNote('gain', stepLabel(e.delta), why, why ? TRUST_WHY_MS : TRUST_STEP_MS);
-        } else {
-          pulse(
-            trustChip,
-            [
-              { transform: 'translateX(0)', filter: 'grayscale(1)' },
-              { transform: 'translateX(-6px)', filter: 'grayscale(1)' },
-              { transform: 'translateX(6px)', filter: 'grayscale(1)' },
-              { transform: 'translateX(-4px)', filter: 'grayscale(1)' },
-              { transform: 'translateX(0)', filter: 'grayscale(0)' },
-            ],
-            700,
-          );
-          // A cancel says it on its own banner; a trust broken at ×1 is still named, so the lesson lands.
-          if (e.reason === 'lie' || e.reason === 'ignored') {
-            const why = tx(e.reason === 'lie' ? S.trust_lost_lie : S.trust_lost_ignored);
-            trustNote('loss', '', `${why} ${tx(e.delta < 0 ? S.trust_fell : S.trust_stays)}`, TRUST_LOST_MS);
-          } else if (e.reason === 'detour' || e.reason === 'forgiven') {
-            const step = e.delta < 0 ? stepLabel(e.delta) : '';
-            trustNote('loss', step, tx(e.reason === 'detour' ? S.trust_lost_detour : S.trust_lost_forgiven), TRUST_LOST_MS);
-          }
-        }
+      case 'tip':
+        tipMoved(e.delta, e.reason);
         break;
-      }
+      case 'safe':
+        safeMoved(e.delta);
+        break;
       case 'money':
         if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });
         else if (e.reason === 'ad') toast(tx(S.toast_ad, { n: Math.round(e.amount) }), { kind: 'info', priority: 0 });
@@ -933,11 +905,10 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         if (e.phase === 'shiftEnd' || e.phase === 'continue' || e.phase === 'title' || e.phase === 'free') {
           clearToasts();
           clearSlam();
-          clearTrustNote();
+          clearTipNote();
           hideResult();
         } else if (result.classList.contains('docked')) hideResult();
         else if ((e.phase === 'update' || e.phase === 'board') && result.classList.contains('show')) dockResult();
-        if (e.phase === 'shiftEnd') toldTells = new Set();
         break;
       default:
         break;

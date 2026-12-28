@@ -24,12 +24,14 @@ const FALLBACK_DROPOFF_DIST = 90; // m: floor when nothing on the map reaches th
 const FALLBACK_PASSENGER_DIST = 120;
 const NEAR_PICKUP = 200; // m along the given route: items with a shop this close are preferred
 const NEAR_SHOPS = 0.5; // pickups come from the nearer half of the matching shops (at least one)
-const FARE_BASE = 15;
-const HEAVY_FARE = 1.4;
-const PASSENGER_FARE = 1.3;
-const TIP_SHARE = 0.65;
-const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1.3, urgent: 1.4, heavy: 1.2, passenger: 1 };
-const TIP_LONG = 1.3;
+const FARE_BASE = 40;
+const HEAVY_FARE = 1.25;
+const PASSENGER_FARE = 1.2;
+const TIP_START = 40; // ₺ on a plain job; the road moves it from there (tip.ts)
+const TIP_START_MAX = 60;
+const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1, urgent: 1.15, heavy: 1.1, passenger: 1 };
+const TIP_LONG = 1.2;
+const TIP_PAY_SHARE = 0.5; // of a mission order's extra pay that also shows in its starting tip
 const CROSS_CHANCE = 0.3; // per board, on a map with two districts
 const CROSS_MIN = 1300; // m, full route car → pickup → dropoff
 const CROSS_MAX = 2200;
@@ -44,10 +46,8 @@ const CANCEL_AT = 2.5; // × expected time
 const STARS_4_UNTIL = 1.3; // × expected time
 const STARS_3_UNTIL = 1.7;
 const COND_STARS: [number, number][] = [[85, 5], [60, 4], [35, 3], [10, 2]]; // condition ≥ → stars, else 1
-const COND_TIP_MIN = 0.3; // tip share at condition 0
-const FARE_TRUST_SHARE = 0.15; // × (multiplier − 1) of the fare paid on top: ×4 → +45 %
-const TIP_TRUST_SHARE = 0.5; // × (multiplier − 1) added to the tip: ×4 → tip ×2.5 (a full ×4 tip made ~₺2000 shifts)
-const PASSENGER_STAR_UP = 8; // ₺ tipBonus from passenger reactions: +1 star
+const RIDE_SHARE_MIN = 0.2; // of the fare, paid even when a job is called off right after it was taken
+const PASSENGER_STAR_UP = 8; // ₺ from passenger reactions: +1 star
 const PASSENGER_STAR_DOWN = -5; // −1 star
 const FRAGILE_MIN_IMPACT = 3; // m/s
 const FRAGILE_HIT_FREE = 2;
@@ -307,6 +307,7 @@ export function buildOffer(
   const expectedTime = Math.max(MIN_TIME, raw * (scale?.time ?? 1));
   const fare = Math.round(FARE_BASE + distanceFare(routeLength));
   const v = activeVehicle();
+  const pay = scale?.pay ?? 1;
   const fareMul = (kind === 'heavy' ? HEAVY_FARE : kind === 'passenger' ? PASSENGER_FARE : 1) * (scale ? scale.pay : fareMulFor(v, item));
   return {
     id: nextOfferId++,
@@ -318,8 +319,7 @@ export function buildOffer(
     routeLength,
     expectedTime,
     baseFare: Math.round(fare * fareMul),
-    // The tip is a share of the distance fare, so heavy/passenger fare bonuses don't compound into it.
-    tipMax: Math.round(TIP_SHARE * fare * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind] * v.tipMul * (scale?.pay ?? 1)),
+    tipStart: Math.round(Math.min(TIP_START_MAX, TIP_START * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind] * v.tipMul * (1 + (pay - 1) * TIP_PAY_SHARE))),
   };
 }
 
@@ -455,7 +455,7 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
       const out = offers.slice();
       out[slot] = {
         ...built, customer: old.customer, customerPortrait: old.customerPortrait, note,
-        baseFare: Math.round(built.baseFare * CROSS_PAY), tipMax: Math.round(built.tipMax * CROSS_PAY),
+        baseFare: Math.round(built.baseFare * CROSS_PAY), tipStart: Math.round(built.tipStart * CROSS_PAY),
       };
       return out;
     }
@@ -463,26 +463,20 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
   return offers;
 }
 
-// The tip's factor at a trust multiplier.
-export const tipTrustMul = (multiplier: number): number => 1 + (multiplier - 1) * TIP_TRUST_SHARE;
-
-// The fare's share of the trust multiplier.
-export const trustBonusFor = (baseFare: number, multiplier: number): number =>
-  Math.round(baseFare * (multiplier - 1) * FARE_TRUST_SHARE);
-
-// What an offer pays at this multiplier on time and undamaged: the board's preview of deliver().
-export function payoutAt(offer: OrderOffer, multiplier: number, mods: ShiftModifiers): { fare: number; tip: number } {
-  return { fare: offer.baseFare + trustBonusFor(offer.baseFare, multiplier), tip: Math.round(offer.tipMax * tipTrustMul(multiplier) * mods.tipMul) };
-}
-
 export function startOrder(offer: OrderOffer): ActiveOrder {
-  return { offer, phase: 'toPickup', elapsed: 0, tipNow: offer.tipMax, packageHealth: 100, tipBonus: 0 };
+  return { offer, phase: 'toPickup', elapsed: 0, tip: offer.tipStart, packageHealth: 100, loadLoss: 0, passengerTip: 0 };
 }
 
-export function tipAt(order: ActiveOrder, mods: ShiftModifiers): number {
+// What lateness leaves of the tip.
+export function tipShare(order: ActiveOrder, mods: ShiftModifiers): number {
   const T = order.offer.expectedTime;
   const late = Math.max(0, order.elapsed - T) / T;
-  return order.offer.tipMax * Math.max(TIP_FLOOR, 1 - TIP_DECAY * mods.tipDecayMul * late);
+  return Math.max(TIP_FLOOR, 1 - TIP_DECAY * mods.tipDecayMul * late);
+}
+
+// A job called off on the way pays for the road already driven. left: m of route still to go.
+export function calledOffFare(offer: OrderOffer, left: number): number {
+  return Math.round(offer.baseFare * Math.min(1, Math.max(RIDE_SHARE_MIN, 1 - left / offer.routeLength)));
 }
 
 export function isLate(order: ActiveOrder): boolean {
@@ -522,9 +516,8 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mo
   }
 }
 
-// Stars are the worse of time and condition; the tip follows the same two, so a late, battered package can never
-// earn a big tip, and the compliance multiplier pays part of itself on the fare so a late order still rewards trust.
-export function deliver(order: ActiveOrder, multiplier: number, mods: ShiftModifiers): DeliveryResult {
+// Stars are the worse of time and condition. The fare is always paid; the tip is what the road left of it.
+export function deliver(order: ActiveOrder): DeliveryResult {
   const T = order.offer.expectedTime;
   const e = order.elapsed;
   const kind = order.offer.package;
@@ -533,22 +526,19 @@ export function deliver(order: ActiveOrder, multiplier: number, mods: ShiftModif
   const timeStars = e <= T ? 5 : e <= STARS_4_UNTIL * T ? 4 : e <= STARS_3_UNTIL * T ? 3 : 2;
   const condStars = COND_STARS.find(([min]) => condition >= min)?.[1] ?? (kind === 'heavy' ? 2 : 1);
   let stars = ruined ? 1 : Math.min(timeStars, condStars);
-  if (!ruined && kind === 'passenger') {
-    if (order.tipBonus >= PASSENGER_STAR_UP) stars++;
-    else if (order.tipBonus <= PASSENGER_STAR_DOWN) stars--;
+  if (kind === 'passenger') {
+    if (order.passengerTip >= PASSENGER_STAR_UP) stars++;
+    else if (order.passengerTip <= PASSENGER_STAR_DOWN) stars--;
     stars = Math.min(5, Math.max(1, stars));
   }
-  const condShare = COND_TIP_MIN + (1 - COND_TIP_MIN) * (condition / 100);
-  const trustBonus = ruined ? 0 : trustBonusFor(order.offer.baseFare, multiplier);
   return {
     offer: order.offer,
     stars,
-    fare: ruined ? 0 : order.offer.baseFare + trustBonus,
-    tip: ruined ? 0 : Math.max(0, Math.round(order.tipNow * condShare * tipTrustMul(multiplier) * mods.tipMul + order.tipBonus)),
+    fare: order.offer.baseFare,
+    tip: order.tip,
     ruined,
     late: e > T,
     condition: Math.round(condition),
-    trustBonus,
     lateBy: Math.max(0, e - T),
     customerPortrait: order.offer.customerPortrait,
   };

@@ -486,8 +486,8 @@ export function lockedCard(ctx: BoardCtx): LockedCard | null {
   const built = build(ctx, j, variant, boardPlaces(ctx));
   if (!built) return null;
   waypoints.delete(built.offer.id);
-  // The tip as that vehicle would pay it (tipMax was built with the active vehicle's tipMul).
-  const tip = (built.offer.tipMax * best.tipMul) / active.tipMul;
+  // The tip as that vehicle would pay it (tipStart was built with the active vehicle's tipMul).
+  const tip = (built.offer.tipStart * best.tipMul) / active.tipMul;
   return {
     job: j.id, name: j.name, needs: best.id, pay: Math.round(built.offer.baseFare + tip),
     icon: variant.rider ? itemEmojiOf(variant.rider) : variant.item.emoji,

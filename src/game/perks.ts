@@ -8,7 +8,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_hunter', family: 'perk', rarity: 'common', tags: ['lie', 'money'], card: '', line: 'prk_hunter',
     name: t('Lie Hunter', 'Yalan Avcısı'),
-    desc: t('+₺8 for every lie you see through.', 'Yakaladığın her yalan için +₺8.'),
+    desc: t('Every lie you see through brings ₺8 more back from the safe.', 'Yakaladığın her yalanda kasadan ₺8 fazla geri gelir.'),
     mods: { lieBounty: 8 },
   },
   {
@@ -78,12 +78,6 @@ export const PERKS: UpdateDef[] = [
     mods: { tellChanceMul: 1.5 },
   },
   {
-    id: 'p_hype', family: 'perk', rarity: 'common', tags: ['money'], card: '', line: 'prk_hype',
-    name: t('Hyped', 'Gaza Gelen'),
-    desc: t('The trust multiplier climbs 30% faster.', 'Güven çarpanı %30 daha hızlı yükselir.'),
-    mods: { multiplierGainMul: 1.3 },
-  },
-  {
     id: 'p_sanayi', family: 'perk', rarity: 'common', tags: ['car', 'money'], card: '', line: 'prk_sanayi',
     name: t('Guy at the Garages', 'Sanayi Tanıdığı'),
     desc: t('Mechanic and end-of-shift repair bill 50% off.', 'Tamirci ve vardiya sonu tamir kesintisi %50 indirimli.'),
@@ -92,7 +86,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_credit', family: 'perk', rarity: 'rare', tags: ['money', 'lie'], card: '', line: 'prk_credit',
     name: t('Trust Credit', 'Güven Kredisi'),
-    desc: t('Fall for a lie and the trust multiplier drops one step instead of resetting (once per delivery).', 'Yalanı yersen güven çarpanı sıfırlanmaz, bir basamak düşer (teslimat başına 1 kez).'),
+    desc: t('She takes no cut for the first lie you fall for in each delivery.', 'Her teslimatta yediğin ilk yalandan kesinti yapamaz.'),
     mods: { lieForgive: 1 },
   },
   {
@@ -104,7 +98,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_bounty', family: 'perk', rarity: 'rare', tags: ['lie', 'money'], card: '', line: 'prk_bounty', upgradeOf: 'p_hunter',
     name: t('Bounty Hunter', 'Ödül Avcısı'),
-    desc: t('₺15 for every lie you see through.', 'Yakaladığın her yalan için ₺15.'),
+    desc: t('Every lie you see through brings ₺15 more back from the safe.', 'Yakaladığın her yalanda kasadan ₺15 fazla geri gelir.'),
     mods: { lieBounty: 15 },
   },
   {

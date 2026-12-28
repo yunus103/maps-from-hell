@@ -1591,7 +1591,7 @@ renderer.setAnimationLoop((time) => {
   const dv = game?.drift.view();
   debug.update(
     dt,
-    (st ? `\nphase ${st.phase}  ${st.clockText}  x${st.multiplier}  hp ${Math.round(st.health)}` : '') +
+    (st ? `\nphase ${st.phase}  ${st.clockText}  tip ${st.order?.tip ?? '-'}  safe ${st.safe}  hp ${Math.round(st.health)}` : '') +
       (dv ? `\ndrift x${dv.chain} ${Math.round(dv.points)}  total ${dv.shiftTotal}` : '') +
       `\nspeed ${Math.round(s.speed * 3.6)} km/h  gear ${s.gear}\n` +
       `angle ${Math.round(s.beta * RAD_TO_DEG)}°\n` +
