@@ -69,6 +69,7 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
     if (pid === 'sleeper') el('span', 'pcard-face fb', faceBox, p === 'annoyed' ? '😠' : PASSENGERS[pid].emoji); // no portraits yet
     else pic(`ui/passengers/${pid}_${p}.png`, PASSENGERS[pid].emoji, 'pcard-face', faceBox);
   }
+  addEventListener('resize', () => (id = null)); // built again: the full name may fit now, or not any more
   let tip = NaN;
   let want: Want = null;
   let note: PassengerView['note'] = null;
@@ -87,6 +88,7 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
     setPortrait(v.id, portraitFor(v.mood));
     faceBox.style.setProperty('--tint', `#${def.color.toString(16).padStart(6, '0')}`);
     name.textContent = tx(def.name);
+    if (name.scrollWidth > name.clientWidth) name.textContent = def.short;
     tag.textContent = tx(def.tagline);
     waitIco.textContent = def.emoji;
     waitText.textContent = tx(S.waiting);

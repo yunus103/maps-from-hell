@@ -100,7 +100,12 @@
   .pcard-face-box { width: 2.6em; height: 2.6em; }
   .pcard-face.fb { font-size: 1.6em; }
   .pcard-name { font-size: 11px; }
-  .pcard-tag { font-size: 11px; }
+  /* no room for the tagline beside the face: only what just changed, across the whole card */
+  .pcard-top { flex-wrap: wrap; row-gap: 0.25em; }
+  .pcard-info { display: contents; }
+  .pcard-name { align-self: center; max-width: calc(100% - 3.1em); }
+  .pcard-tag { font-size: 11px; width: 100%; }
+  .pcard-tag:not(.bad, .info) { display: none; }
   .pcard-row { margin-top: 0.3em; }
   .pcard-bubble { height: 2.5em; margin-top: 0.45em; }
   .pcard-want { width: 2em; height: 2em; }

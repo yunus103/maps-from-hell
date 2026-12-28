@@ -88,6 +88,21 @@ const HEAD = 1.5; // m above the feet: where the camera has to see a figure
 const KEEP_OUT_CAST = 1.8; // m around each figure: no street pedestrians in the scene
 const KEEP_OUT_LINE = 1.5; // m around the camera's line to the cast
 const CARS_PAST = 1.5; // m past the farthest figure: traffic in the shot nearer than that is not drawn
+// Beside the car (no anchor): one figure at the kerb, filmed from the carriageway, where no awning, stall or shop front
+// can stand in the way. The car may have stopped anywhere, even nose first in a shop.
+const KERB = 0.7; // m past the kerb: where the figure stands
+const BESIDE = [2.2, 2.8, 3.5, 4.5, 6, 8]; // m from the car's middle
+const BESIDE_TRY = 12; // best spots tried with every camera
+const ROAD_REACH = 18; // m around the car
+const LANES = [0, 0.5, -0.5]; // of the half carriageway: where across the street the camera stands
+const VIEW = 6.5; // m from the figure to the camera, about
+const VIEW_MIN = 4.5, VIEW_MAX = 9;
+const EYE = 1.6; // m
+const CAR_BODY = 1.4; // m either way from the car's middle: with CAR_WIDE around it, its body
+const CAR_WIDE = 1.35; // m off that line: a figure clear of the car
+const CAR_CAM = 3.2; // m off that line: the camera clear of it
+const CAM_ROOM = 0.7; // m free around the camera
+const VIEW_STEP = 0.5; // m between the checks along the view: a person could walk it
 const ROLE_ARCH: Record<string, Archetype> = {
   customer: 'kadin', kapici: 'amca', fishmonger: 'amca', courier: 'genc_m', neighbour: 'teyze', friend: 'genc_m', passenger: 'genc_f',
 };
@@ -98,12 +113,15 @@ type Shot = { p: THREE.Vector3; look: THREE.Vector3; fov: number };
 type Actor = { role: string; pose: PedPose; mix: number };
 type Phase = 'idle' | 'in' | 'hold' | 'out' | 'stay'; // stay: over, its last shot still up (scene.stay)
 
+type RoadPoint = { x: number; y: number; z: number; dirX: number; dirZ: number; half: number }; // half: of the carriageway
+
 // What the scene needs to know about the world to stage its figures (main.ts implements it with the physics world).
 export interface StageProbe {
   near(x: number, z: number): void; // build the colliders around a stage far from the car before testing it
   blocked(x: number, y: number, z: number): boolean; // a standing person with feet at (x, y, z) overlaps something solid
   ground(x: number, y: number, z: number): number | null; // floor height under a point (looks ~1 m up and down)
   clear(a: THREE.Vector3, b: THREE.Vector3): boolean; // nothing solid (the car included) between two points
+  road(x: number, z: number, r: number): RoadPoint[]; // the middle of the streets within r, about one point a metre
   keepOut(spots: readonly { x: number; z: number; r: number }[]): void; // street pedestrians stay out of these circles
   keepCarsOut(shot: ShotView | null): void; // traffic is not drawn in this view up to its far distance
   // The balcony module on the facade through (x, z) facing (ox, oz) nearest that point, higher than minY (its floor
@@ -181,7 +199,7 @@ export function createCutscenePlayer(
   let fromFov = 50;
   const m4 = new THREE.Matrix4();
   const fwd = new THREE.Vector3();
-  let prevX = 0, prevZ = 0, carSpeed = 0; // m/s, from frame to frame (where the car will come to rest)
+  let prevX = 0, prevZ = 0, carVx = 0, carVz = 0; // m/s, from frame to frame (where the car will come to rest)
 
   let beat = -1;
   let beatT = 0;
@@ -215,6 +233,12 @@ export function createCutscenePlayer(
     return { x: car.position.x, y: car.position.y, z: car.position.z, fx: fwd.x, fz: fwd.z };
   }
 
+  // m along its heading until it stands; negative while it rolls back down a hill
+  function stopAhead(c: { fx: number; fz: number }): number {
+    const v = carVx * c.fx + carVz * c.fz;
+    return Math.sign(v) * Math.min((v * v) / (2 * STOP_DECEL), STOP_MAX);
+  }
+
   // right of a heading (0 = +Z) is (-cos h, sin h); forward is (sin h, cos h)
   // In-car (phone calls): a front three-quarter from the road side, the driver's side, with the car filling the frame.
   function setCarShot(car: THREE.Object3D) {
@@ -243,19 +267,24 @@ export function createCutscenePlayer(
     keepPedsOut();
   }
 
+  let beside = false; // staged at the kerb next to the car, every sight line checked (besideCar)
   let fixed = 0; // leading actors staged on purpose off the ground (the balcony figure): never moved
 
   function stage(car: THREE.Object3D) {
     // where the car will come to rest: a scene starts as the car rolls into the zone, braking
     const c = carFrame(car);
-    const stop = Math.min((carSpeed * carSpeed) / (2 * STOP_DECEL), STOP_MAX);
+    const stop = stopAhead(c);
     carTop.set(c.x + c.fx * stop, c.y + CAR_TOP, c.z + c.fz * stop);
     carNow.set(c.x, c.y + CAR_TOP, c.z);
     carFx = c.fx;
     carFz = c.fz;
     placeCast(car);
     if (req!.scene.shot) keepPedsOut(); // placed by hand: nothing to correct
-    else if (!incar) {
+    else if (beside) {
+      face();
+      inFrame([actors[0].pose], headOf(actors[0].pose).clone());
+      keepPedsOut();
+    } else if (!incar) {
       settleCast();
       frame();
       spreadCast();
@@ -268,7 +297,7 @@ export function createCutscenePlayer(
     const s = req!.scene;
     cast = 0;
     fixed = 0;
-    incar = false;
+    incar = beside = false;
     basket.visible = false;
     if (s.shot) {
       setShot(s.shot);
@@ -348,8 +377,9 @@ export function createCutscenePlayer(
     // No anchor: the cast on the sidewalk where the car will come to rest, filmed from the road ahead of it, so the
     // car rolls into the frame and the figures are seen from the front (not from behind, out of the facade).
     const c = carFrame(car);
+    if (besideCar()) return;
     const rx = -c.fz, rz = c.fx;
-    const stop = Math.min((carSpeed * carSpeed) / (2 * STOP_DECEL), STOP_MAX);
+    const stop = stopAhead(c);
     const sx = c.x + c.fx * stop, sz = c.z + c.fz * stop;
     const faceX = sx + c.fx * 3, faceZ = sz + c.fz * 3; // between the car and the camera
     roles().forEach((role, i) => {
@@ -417,6 +447,73 @@ export function createCutscenePlayer(
       if (spot) [p.x, p.y, p.z] = spot;
       placed.push(p);
     }
+  }
+
+  // m from the car's middle line, anywhere on its way to rest
+  function offLine(x: number, z: number): number {
+    const ax = carNow.x - carFx * CAR_BODY, az = carNow.z - carFz * CAR_BODY;
+    const dx = carTop.x + carFx * CAR_BODY - ax, dz = carTop.z + carFz * CAR_BODY - az;
+    const k = Math.min(Math.max(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0), 1);
+    return Math.hypot(x - ax - dx * k, z - az - dz * k);
+  }
+
+  // Stages the only figure of a scene without an anchor. The first pair that passes every check wins, tried from the
+  // most to the least wanted; with none, the best spot is still filmed from the road. False = nothing to go by here.
+  function besideCar(): boolean {
+    const list = roles();
+    if (!probe || list.length !== 1) return false;
+    const road = probe.road(carTop.x, carTop.z, ROAD_REACH);
+    if (!road.length) return false;
+    // the street a spot belongs to, and m past its kerb (negative on the carriageway)
+    const past = (x: number, z: number, r: RoadPoint) => Math.hypot(r.x - x, r.z - z) - r.half;
+    const streetAt = (x: number, z: number) => road.reduce((m, r) => (past(x, z, r) < past(x, z, m) ? r : m));
+
+    const spots: { x: number; y: number; z: number; cost: number }[] = [];
+    for (const d of BESIDE)
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = carTop.x + Math.sin(a) * d, z = carTop.z + Math.cos(a) * d;
+        if (offLine(x, z) < CAR_WIDE) continue;
+        const street = streetAt(x, z);
+        const y = probe.ground(x, street.y, z); // not the car's height: it may stand on something
+        if (y == null || probe.blocked(x, y, z)) continue;
+        const off = past(x, z, street);
+        const right = -carFz * Math.sin(a) + carFx * Math.cos(a) > 0;
+        spots.push({ x, y, z, cost: Math.abs(off - KERB) + (off < 0 ? 1.5 : 0) + d * 0.4 + (right ? 0 : 0.5) });
+      }
+    if (!spots.length) return false;
+    spots.sort((a, b) => a.cost - b.cost).splice(BESIDE_TRY);
+
+    const eyes = road.flatMap((r) => LANES.map((l) => ({ x: r.x + r.dirZ * l * r.half, y: r.y, z: r.z - r.dirX * l * r.half })));
+    const pairs = spots.flatMap((s) => eyes.flatMap((e) => {
+      const d = Math.hypot(e.x - s.x, e.z - s.z);
+      if (d < VIEW_MIN || d > VIEW_MAX || offLine(e.x, e.z) < CAR_CAM) return [];
+      // the car belongs in the picture, next to the figure
+      const cos = ((s.x - e.x) * (carTop.x - e.x) + (s.z - e.z) * (carTop.z - e.z)) / (d * Math.hypot(carTop.x - e.x, carTop.z - e.z));
+      return [{ s, e, cost: s.cost + Math.abs(d - VIEW) * 0.3 + (cos > 0.93 ? 0 : 2) }];
+    })).sort((a, b) => a.cost - b.cost);
+    if (!pairs.length) return false;
+    const { s, e } = pairs.find((p) => openView(p.e, p.s)) ?? pairs[0];
+
+    beside = true;
+    addActor(list[0], s.x, s.y, s.z, 0);
+    shot.p.set(e.x, e.y + EYE, e.z);
+    shot.look.set(s.x + (carTop.x - s.x) * 0.4, s.y + 1.1, s.z + (carTop.z - s.z) * 0.4);
+    shot.fov = 42;
+    return true;
+  }
+
+  // Nothing at the camera, nothing on the way that a walking person would bump into, and the figure seen whole.
+  function openView(e: { x: number; y: number; z: number }, s: { x: number; y: number; z: number }): boolean {
+    if (!seenFrom(new THREE.Vector3(e.x, e.y + EYE, e.z), s.x, s.y, s.z, true)) return false;
+    if ([[0, 0], [CAM_ROOM, 0], [-CAM_ROOM, 0], [0, CAM_ROOM], [0, -CAM_ROOM]].some(([dx, dz]) => probe!.blocked(e.x + dx, e.y, e.z + dz))) return false;
+    const n = Math.floor(Math.hypot(e.x - s.x, e.z - s.z) / VIEW_STEP);
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      const x = e.x + (s.x - e.x) * k, z = e.z + (s.z - e.z) * k, y = e.y + (s.y - e.y) * k;
+      if (probe!.blocked(x, probe!.ground(x, y, z) ?? y, z)) return false;
+    }
+    return true;
   }
 
   // (px, pz) and q seen one behind the other from the camera
@@ -628,9 +725,12 @@ export function createCutscenePlayer(
       const k = len ? d / len : 0;
       spots.push({ x: shot.p.x + (cx - shot.p.x) * k, z: shot.p.z + (cz - shot.p.z) * k, r: KEEP_OUT_LINE });
     }
+    // nobody walks through the standing car
+    for (const k of beside ? [-1, 0, 1] : []) spots.push({ x: carTop.x + carFx * k * CAR_BODY, z: carTop.z + carFz * k * CAR_BODY, r: KEEP_OUT_CAST });
     probe.keepOut(spots);
     let far = cast ? 0 : shot.p.distanceTo(shot.look);
     for (let i = 0; i < cast; i++) far = Math.max(far, shot.p.distanceTo(headOf(actors[i].pose)));
+    if (beside) far = Math.max(far, shot.p.distanceTo(carTop) + CAR_HALF_L);
     probe.keepCarsOut({ p: shot.p.toArray(), look: shot.look.toArray(), fov: shot.fov, aspect: camera.aspect, far: far + CARS_PAST });
   }
 
@@ -795,7 +895,7 @@ export function createCutscenePlayer(
     ownsCamera: () => phase === 'in' || phase === 'hold' || phase === 'stay',
     active: () => phase === 'in' || phase === 'hold',
     update(dt, car) {
-      if (dt > 0) carSpeed = Math.hypot(car.position.x - prevX, car.position.z - prevZ) / dt;
+      if (dt > 0) [carVx, carVz] = [(car.position.x - prevX) / dt, (car.position.z - prevZ) / dt];
       prevX = car.position.x;
       prevZ = car.position.z;
       if (phase === 'idle') return;

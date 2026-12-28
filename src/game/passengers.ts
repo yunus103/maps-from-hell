@@ -91,6 +91,7 @@ type LineKey =
 export interface PassengerDef {
   name: L10n;
   emoji: string;
+  short: string; // where the full name does not fit
   tagline: L10n; // card hint at how far to trust their directions
   color: number; // figure clothes
   speaker: Speaker;
@@ -119,6 +120,7 @@ const SLEEPER = t('Night-Shift İsmail', 'Gececi İsmail');
 export const PASSENGERS: Record<PassengerId, PassengerDef> = {
   teyze: {
     name: TEYZE,
+    short: 'Ayşe',
     emoji: '👵',
     tagline: t('Knows every back street', 'Her ara sokağı bilir'),
     color: 0x7a4b8c,
@@ -178,6 +180,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   abi: {
     name: ABI,
+    short: 'Emre',
     emoji: '😎',
     tagline: t('Knows the night spots', 'Gece mekanlarını bilir'),
     color: 0x1f1f24,
@@ -222,6 +225,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   plaza: {
     name: PLAZA,
+    short: 'Kerem',
     emoji: '💼',
     tagline: t('Same commute every day', 'Her gün aynı yoldan geçer'),
     color: 0x2f4a6d,
@@ -274,6 +278,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   tourist: {
     name: TOURIST,
+    short: 'Steve',
     emoji: '📸',
     tagline: t('Guidebook from 1987', 'Rehber kitabı 1987 baskı'),
     color: 0xe3a33b,
@@ -311,6 +316,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   grandpa: {
     name: GRANDPA,
+    short: 'Nuri',
     emoji: '👴',
     tagline: t('Last drove in 1987', 'En son 1987\'de araba sürdü'),
     color: 0x5b4a36,
@@ -359,6 +365,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   bride: {
     name: BRIDE,
+    short: 'Selin',
     emoji: '👰',
     tagline: t('Was here for the rehearsal', 'Provaya buraya gelmişti'),
     color: 0xf2efe9,
@@ -402,6 +409,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   student: {
     name: STUDENT,
+    short: 'Deniz',
     emoji: '🎧',
     tagline: t('Walks to the dorm every night', 'Her gece yurda yürür'),
     color: 0x3f7f6a,
@@ -442,6 +450,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 
   sleeper: {
     name: SLEEPER,
+    short: 'İsmail',
     emoji: '😴',
     tagline: t('Off the night shift, let him sleep', 'Geceden çıktı, bırak uyusun'),
     color: 0x4c5f73,

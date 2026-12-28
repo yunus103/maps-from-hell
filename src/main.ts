@@ -546,6 +546,7 @@ const probeRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
 let propSolidList: PropSolid[] = [];
 let balconyList: { x: number; y: number; z: number; sx: number; sz: number }[] = [];
 const BALCONY_NEAR = 6; // m along the facade from the door
+const ROAD_STEP = 1; // m between the points of the streets around a stage
 const BALCONY_PLANE = 1.5; // m off the facade plane
 later(() => mapPlacements()
   .then((l) => {
@@ -567,7 +568,7 @@ const inProp = (x: number, y: number, z: number) =>
     const t = Math.max(-s.hl, Math.min(s.hl, dx * s.ax + dz * s.az));
     return Math.hypot(dx - s.ax * t, dz - s.az * t) < s.r + STAND_R;
   });
-function stageProbe(city: { setKeepOut: StageProbe['keepOut']; setCarKeepOut: StageProbe['keepCarsOut'] }): StageProbe {
+function stageProbe(graph: WorldGraph, city: { setKeepOut: StageProbe['keepOut']; setCarKeepOut: StageProbe['keepCarsOut'] }): StageProbe {
   return {
     near: (x, z) => void cityStream.placeNow(x, z),
     blocked: (x, y, z) =>
@@ -585,6 +586,19 @@ function stageProbe(city: { setKeepOut: StageProbe['keepOut']; setCarKeepOut: St
       probeRay.origin = { x: a.x, y: a.y, z: a.z };
       probeRay.dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len, z: (b.z - a.z) / len };
       return !world.castRay(probeRay, Math.max(len - 0.3, 0), true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
+    },
+    road(x, z, r) {
+      const out: ReturnType<StageProbe['road']> = [];
+      for (const e of graph.edges) {
+        const mid = graph.sample(e.id, 0.5);
+        if (Math.hypot(mid.x - x, mid.z - z) > e.length / 2 + r) continue;
+        const n = Math.max(1, Math.ceil(e.length / ROAD_STEP));
+        for (let i = 0; i <= n; i++) {
+          const p = graph.sample(e.id, i / n);
+          if (Math.hypot(p.x - x, p.z - z) <= r) out.push({ ...p, half: e.width / 2 });
+        }
+      }
+      return out;
     },
     keepOut: (spots) => city.setKeepOut(spots),
     keepCarsOut: (shot) => city.setCarKeepOut(shot),
@@ -666,7 +680,7 @@ function createGame(graph: WorldGraph) {
   });
   const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
-  const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot, stageProbe(city));
+  const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot, stageProbe(graph, city));
   const doorFigure = createDoorFigure(scene, voice);
   nav.reset();
   return {
@@ -1487,8 +1501,8 @@ renderer.setAnimationLoop((time) => {
 
   const cutscene = game?.cutscene;
   const input = readInput(dt);
-  // A cutscene holds the wheel: pedals off, brakes until the car stands.
-  if (cutscene?.active()) Object.assign(input, { steer: 0, throttle: 0, brake: car.stats.vLong > 1 ? 1 : 0, handbrake: false });
+  // A cutscene holds the wheel: pedals off, brakes until the car stands, the handbrake so it does not roll down a hill.
+  if (cutscene?.active()) Object.assign(input, { steer: 0, throttle: 0, brake: car.stats.vLong > 1 ? 1 : 0, handbrake: car.stats.vLong <= 1 });
   if (intro) Object.assign(input, intro.input());
   touchUi.setVisible(simulate && !intro);
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
