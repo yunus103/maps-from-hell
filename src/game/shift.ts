@@ -1093,7 +1093,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (delta < 0 && insureT > 0) return; // her closed road just took her cut: one event, one loss
     const moved = runningTip.move(order, delta, reason);
     if (reason === 'passenger') order.passengerTip += moved;
-    if (reason === 'passenger' && moved > 0) felt('p_sweet');
+    if (reason === 'passenger' && moved > 0 && order.offer.package === 'passenger') felt('p_sweet');
   }
 
   function nearMiss() {
