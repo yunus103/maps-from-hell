@@ -24,6 +24,7 @@ import { S } from './ui/strings';
 import { createVoice } from './game/voice';
 import { deferStreetVoices } from './voiceClips';
 import { crashLine } from './game/lines';
+import { finaleDue } from './game/week';
 import { createNavigator } from './game/navigator';
 import { createShift, needsFtue } from './game/shift';
 import { createDamage } from './game/damage';
@@ -634,8 +635,10 @@ function createGame(graph: WorldGraph) {
   const passengers = createPassengers(createPassengerFigure(scene), graph, voice, shift);
   const load = createLoad(car.model);
   const garageStop = createGarageStop(scene, graph);
+  const playFinale = () => onceBuilt(finalePlace(graph.spawn).spawn, () => shift.startFinale());
   const actions: ScreenActions = {
     startShift: () => {
+      if (shift.state.phase === 'title' && finaleDue()) return playFinale(); // the page was closed before it played
       voice.stop();
       nav.reset();
       shift.startShift();
@@ -649,7 +652,7 @@ function createGame(graph: WorldGraph) {
     continueShift: () => void showRewardedAd().then((ok) => ok && shift.acceptContinue()),
     declineContinue: () => shift.declineContinue(),
     closeWeek: () => shift.closeWeek(),
-    playFinale: () => onceBuilt(finalePlace(graph.spawn).spawn, () => shift.startFinale()),
+    playFinale,
     resume: () => shift.setPaused(false),
     quitToTitle: () => {
       voice.stop();
@@ -1176,7 +1179,7 @@ function updateGame(dt: number, impact: number) {
       if (crashLineCooldown <= 0) {
         crashLineCooldown = CRASH_LINE_COOLDOWN;
         const c = crashLine();
-        voice.say(c.id, { ttl: CRASH_LINE_TTL, params: c.params });
+        voice.say(c.id, { ttl: CRASH_LINE_TTL, params: c.params, ctx: { ride: false, traffic: cityEvents.some((e) => e.type === 'trafficHit') } });
       }
     }
   } else {

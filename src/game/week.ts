@@ -5,13 +5,13 @@ import type { EdgeId, UpdateId } from './types';
 
 const KEY = 'mfh.week.v1';
 
-// Starting values from the owner's design talk, tuned by playing.
+// Tuned to whole shifts driven in the real game (Dec 28): about 3 deliveries and 700 ₺ in week 1.
 const WEEKS: { shifts: number; target: number }[] = [
-  { shifts: 3, target: 2400 },
-  { shifts: 3, target: 3000 },
-  { shifts: 4, target: 4200 },
-  { shifts: 4, target: 5000 },
-  { shifts: 5, target: 7000 },
+  { shifts: 3, target: 1400 },
+  { shifts: 3, target: 2000 },
+  { shifts: 4, target: 3000 },
+  { shifts: 4, target: 3500 },
+  { shifts: 5, target: 5000 },
 ];
 export const LAST_WEEK = WEEKS.length; // reaching this one is the finale; weeks go on after it
 const LATER_GROWTH = 1.12; // × target per week after the finale
@@ -55,10 +55,11 @@ interface Save {
   updatedFor: number; // the last shift of this week that got its update
   picked: number; // cards chosen this week
   lastCards: UpdateId[]; // last week's cards, until one of them is carried over
+  finaleDue: number; // 1 from winning the story's last week until its final scene has played: a reload must not skip it
 }
 
 const newSeed = () => 1 + Math.floor(Math.random() * 0x7ffffffe); // never the FTUE layout (0)
-const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [] });
+const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [], finaleDue: 0 });
 
 function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
@@ -102,6 +103,12 @@ export const weekUpdates = (): readonly UpdateId[] => save.updates;
 export const seenUpdates = (): readonly UpdateId[] => save.seen;
 export const updateDue = (): boolean => save.updatedFor <= save.done; // the shift at hand has no update yet
 export const weekCards = (): readonly UpdateId[] => save.cards;
+export const finaleDue = (): boolean => save.finaleDue > 0;
+export function finalePlayed() {
+  if (!save.finaleDue) return;
+  save.finaleDue = 0;
+  commit();
+}
 export const lastWeekCards = (): readonly UpdateId[] => save.lastCards;
 // One card a shift. A shift quit and started again owes nothing twice.
 export const cardDue = (): boolean => save.picked <= save.done;
@@ -138,11 +145,13 @@ export function finishShift(income: number, safe: number): WeekResult {
   }
   const reached = save.earned >= target;
   const safePaid = reached ? save.safe : 0;
+  const finale = reached && save.week === LAST_WEEK;
+  if (finale) save.finaleDue = 1;
   if (reached) {
     save.week++;
     save.safe = 0;
   }
   Object.assign(save, { done: 0, earned: 0, seed: newSeed(), roads: [], updates: [], cards: [], updatedFor: 0, picked: 0, lastCards: save.cards });
   commit();
-  return { view, status: reached ? 'reached' : 'missed', safePaid, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale: reached && view.week === LAST_WEEK };
+  return { view, status: reached ? 'reached' : 'missed', safePaid, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale };
 }

@@ -87,7 +87,11 @@ const birthday = (name: string) => {
     [['İyi ki doğdun', name], ['İyi ki doğdun', half], ['İyi ki doğdun', ''], ['İyi ki doğ', ''], ['İyi ki', ''], ['İyi', '']],
   );
 };
-const WRITINGS: Record<string, { en: Lines; tr: Lines }[]> = {
+const WRITINGS: Record<string, { en: Lines; tr: Lines }[]> = { // by item, or by the regular who ordered it
+  sinan: lines(
+    [['Marry', 'me'], ['Marry', 'm'], ['Marry', ''], ['Marr', ''], ['Mar', ''], ['Ma', '']],
+    [['Evlen', 'benimle'], ['Evlen', 'beni'], ['Evlen', 'ben'], ['Evlen', ''], ['Evle', ''], ['Ev', '']],
+  ),
   vj_tp_nisan: same([['Elif &', 'Can'], ['Elif &', 'Ca'], ['Elif &', ''], ['Elif', ''], ['Eli', ''], ['El', '']]),
   vj_tp_kina: same([['Kınalı', 'gelin'], ['Kınalı', 'gel'], ['Kınalı', ''], ['Kına', ''], ['Kın', ''], ['Kı', '']]),
   vj_tp_sunnet: same([['Maşallah', 'Mert'], ['Maşallah', 'Me'], ['Maşallah', ''], ['Maşal', ''], ['Maşa', ''], ['Ma', '']]),
@@ -98,14 +102,14 @@ export const soulOf = (item: ItemDef): LoadSoul | undefined =>
 
 const between = ([a, b]: number[], rand: () => number) => a + rand() * (b - a);
 
-export function newLoad(item: ItemDef, orderId: number, rand: () => number = Math.random): LoadState | undefined {
+export function newLoad(item: ItemDef, orderId: number, rand: () => number = Math.random, writer: string = item.id): LoadState | undefined {
   const soul = soulOf(item);
   if (!soul) return undefined;
   const { total } = RULES[soul];
   return {
     soul, total, left: total, lean: 0, leanV: 0, level: soul === 'cat' ? TEMPER_START : 0, on: false,
     time: 0, wait: 0, next: soul === 'machine' ? between(SPIN_FIRST, rand) : TV_ON, turn: 0, heading: null, meltFrom: null,
-    ...(soul === 'cake' ? { writing: WRITINGS[item.id] ?? birthday(CAKE_NAMES[Math.abs(orderId) % CAKE_NAMES.length]) } : {}),
+    ...(soul === 'cake' ? { writing: WRITINGS[writer] ?? birthday(CAKE_NAMES[Math.abs(orderId) % CAKE_NAMES.length]) } : {}),
   };
 }
 

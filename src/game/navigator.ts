@@ -35,8 +35,9 @@ import { knownRoads, learnRoad } from './week';
 
 // Lies are rolled per junction (yoldas/lies.ts); merge and the user comments keep their own rules below.
 // Crowdsourced Routes: share of junctions answered by a user comment, and how often the comment is wrong.
-const CROWD_SHARE = 0.5;
+const CROWD_SHARE = 0.4;
 const CROWD_WRONG = 0.4;
+const CROWD_WRONG_GAP = 45; // s between wrong comments: one costs a detour, one after another a trip in circles
 // Merge Update: the lying persona makes up for the honest one.
 const MERGE_LIE_MUL = 2;
 const FIRST_LIE_MUL = 10;
@@ -349,6 +350,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   }
 
   let clock = 0; // s of navigator time
+  let crowdWrongAt = 0; // on it: no wrong user comment before
   const fresh = (s: number) => {
     const until = clock + s;
     return () => clock < until;
@@ -673,7 +675,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
         crowd = true;
         const detours = exits.filter((x) => !graph.edges[x].fake && (costs.get(x) ?? Infinity) > bestCost + TIE && turnTo(x) !== 'uturn');
         const wrong = [...fresh, ...detours];
-        if (wrong.length && rnd() < CROWD_WRONG) meant = wrong[Math.floor(rnd() * wrong.length)];
+        if (wrong.length && clock >= crowdWrongAt && rnd() < CROWD_WRONG) {
+          meant = wrong[Math.floor(rnd() * wrong.length)];
+          crowdWrongAt = clock + CROWD_WRONG_GAP;
+        }
       } else if (mods.merge ? !honestNow : liesOn()) {
         ({ meant, kind, trap: next, insider, byCard } = truthRoll(n, ein, place, best, turnTo, events, trap));
       }

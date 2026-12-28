@@ -1,4 +1,5 @@
-import type { L10n, Mood } from './types';
+import type { L10n, Mood, Variant } from './types';
+import { crashed, parcel } from './linesExtra';
 
 // YOLDAŞ v2 lines (GDD §2.7), approved by the owner on Dec 11 2026. Merged into LINES (lines.ts).
 // Mood suffix: _1 Alıngan, _2 Sinirli, _3 Küplere binmiş (Sakin uses the original lines in lines.ts).
@@ -7,7 +8,7 @@ import type { L10n, Mood } from './types';
 
 interface YLine {
   text: L10n;
-  variants?: L10n[];
+  variants?: Variant[];
   mood: Mood;
   emoji: string;
 }
@@ -293,8 +294,8 @@ export const YOLDAS_LINES = {
   re_picked_up_m2: {
     text: t('Got it, now step on it!', 'Aldın, hadi bas!'),
     variants: [
-      t('Package aboard, don\'t dawdle, idiot!', 'Paket araçta, oyalanma mal!'),
-      t('Got it? Don\'t crash this time, stupid!', 'Aldın mı? Bu sefer çarpma salak!'),
+      parcel(t('Package aboard, don\'t dawdle, idiot!', 'Paket araçta, oyalanma mal!')),
+      crashed(t('Got it? Don\'t crash this time, stupid!', 'Aldın mı? Bu sefer çarpma salak!')),
     ],
     mood: 'annoyed',
     emoji: '📦😠',
@@ -302,8 +303,8 @@ export const YOLDAS_LINES = {
   re_picked_up_m3: {
     text: t('Got it? Step on it, man!', 'Aldın mı? Bas lan!'),
     variants: [
-      t('Package aboard, don\'t crash this time, man!', 'Paket araçta, bu sefer çarpma lan!'),
-      t('Take the damn package and fuck off!', 'Al şu paketi de siktir git!'),
+      crashed(t('Package aboard, don\'t crash this time, man!', 'Paket araçta, bu sefer çarpma lan!')),
+      parcel(t('Take the damn package and fuck off!', 'Al şu paketi de siktir git!')),
     ],
     mood: 'angry',
     emoji: '📦🤬',

@@ -2,7 +2,7 @@ import type { L10n, Lang, LineCtx, LineId, Mood, Variant, YoldasMood } from './t
 import { LOAD_LINES } from './loadLines';
 import { YOLDAS_LINES } from './yoldasLines';
 import { pickIndex } from './lineBag';
-import { EXTRA_VARIANTS, parcel } from './linesExtra';
+import { EXTRA_VARIANTS, parcel, wall } from './linesExtra';
 
 export interface Line {
   text: L10n; // variant 0
@@ -252,7 +252,7 @@ export const LINES: Record<LineId, Line> = {
   },
   // Crash ladder, in order within a shift (lines.ts crashLine): deny, blame the map vendor, blame the driver, sorry.
   re_crash_1: {
-    text: t('That building was not on my map.', 'O bina haritamda yoktu.'),
+    text: wall(t('That building was not on my map.', 'O bina haritamda yoktu.')),
     variants: [
       t('Who put that there? Not me.', 'Onu oraya kim koydu? Ben değil.'),
       t('That was not there yesterday. I checked.', 'Dün orada yoktu. Baktım.'),
@@ -535,7 +535,7 @@ export const LINES: Record<LineId, Line> = {
   },
   re_drift_3: { text: t('…Impressive.', '…Etkileyici.'), mood: 'impressed', emoji: '😳' },
   re_picked_up: {
-    text: t('Order picked up. Deliver it to {name}.', 'Sipariş alındı. {name} bekliyor.'),
+    text: parcel(t('Order picked up. Deliver it to {name}.', 'Sipariş alındı. {name} bekliyor.')),
     variants: [
       parcel(t('Package aboard. {name} is watching the map.', 'Paket araçta. {name} haritayı izliyor.')),
     ],
@@ -942,7 +942,7 @@ export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
 export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
 const fits = (v: Variant, ctx: LineCtx | undefined) =>
-  v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride : true;
+  v.only === 'wall' ? !ctx?.traffic : v.only === 'crashed' ? !ctx?.ride && crashes > 0 : v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride : true;
 
 // Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
 // fit the job are left out; such a narrower pool keeps a bag of its own.
@@ -951,7 +951,7 @@ export function lineText(id: LineId, ctx?: LineCtx): L10n {
   if (!l.variants?.length) return l.text;
   const full: Variant[] = [l.text, ...l.variants];
   const all = full.filter((v) => fits(v, ctx));
-  const key = all.length === full.length ? id : `${id}|${ctx?.ride ? 'ride' : ctx?.handover ? 'handover' : 'parcel'}`;
+  const key = all.length === full.length ? id : `${id}|${ctx?.ride ? 'ride' : ctx?.handover ? 'handover' : 'parcel'}${all.length}`;
   return all[pickIndex(key, all.length)];
 }
 

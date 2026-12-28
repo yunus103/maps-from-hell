@@ -45,12 +45,15 @@ export function createGarageStop(scene: THREE.Scene, graph: RoadGraph) {
     if (!live) return { open: null, fx };
 
     const p = places.find((q) => Math.hypot(car.x - q.x, car.z - q.z) < ZONE_RADIUS) ?? null;
+    // Here for an order: stopping hands it over, it doesn't open the shop.
+    const onJob = [s.order, s.second].some((o) => o && p && (o.offer.pickup.id === p.id || o.offer.dropoff.id === p.id));
     if (p !== at) {
       at = p;
       hold = 0;
       used = false;
-      if (p) fx.push({ type: 'toast', text: p.name, sub: HINT[p.kind], icon: p.kind === 'garage' ? '🔧' : '🚗', tone: 'info' });
+      if (p && !onJob) fx.push({ type: 'toast', text: p.name, sub: HINT[p.kind], icon: p.kind === 'garage' ? '🔧' : '🚗', tone: 'info' });
     }
+    if (onJob) used = true;
     if (!p || used) return { open: null, fx };
     hold = car.speed < STOP_SPEED ? hold + dt : 0;
     if (hold < STOP_HOLD) return { open: null, fx };

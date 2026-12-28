@@ -221,11 +221,13 @@ export interface SayOptions {
 export interface LineCtx {
   ride: boolean;
   handover?: boolean;
+  traffic?: boolean; // a crash into another vehicle
 }
 
 // A line variant; `only` keeps it to the jobs it fits: parcel = not on a passenger ride, handover = only when
-// arriving at a package dropoff ("hand it over"), ride = only on a passenger ride.
-export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' };
+// arriving at a package dropoff ("hand it over"), ride = only on a passenger ride, wall = not after hitting a vehicle,
+// crashed = a parcel, in a shift that already saw a crash.
+export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' };
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
 

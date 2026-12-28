@@ -202,7 +202,7 @@ export function introNav(): NavView {
 }
 
 const SLIPS = {
-  time: { fares: 760, tips: 370, safeCut: 80, discoveries: 2, discoveryBonus: 10, repairBill: 90, deliveries: 5, trusted: 21, liesDodged: 5, liesFollowed: 2 },
+  time: { fares: 480, tips: 270, safeCut: 80, discoveries: 2, discoveryBonus: 10, repairBill: 40, deliveries: 3, trusted: 21, liesDodged: 5, liesFollowed: 2 },
   towed: { fares: 240, tips: 90, discoveries: 0, discoveryBonus: 0, repairBill: 90, deliveries: 2, trusted: 6, liesDodged: 1, liesFollowed: 1 },
 };
 export function introSummary(reason: 'time' | 'towed'): ShiftSummary {

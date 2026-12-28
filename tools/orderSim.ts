@@ -144,13 +144,13 @@ export interface Player {
   pick?: (offers: OrderOffer[]) => number; // instead: its own choice on the board (careerSim)
   pickPair?: (pair: PairOffer, offers: OrderOffer[]) => boolean; // takes two at once when they are offered
 }
-// Speeds are set so the average player makes the ~5 deliveries of a 10-minute shift (GDD D52).
+// Speeds with stops, mistakes and turning round in them: 36-42 km/h in whole shifts driven in the real game (Dec 28).
 export const PLAYERS: Player[] = [
-  { name: 'weak', speed: 13.5, believes: 0.7, ignores: 0.12, crashes: 1, picky: false },
-  { name: 'average', speed: 16.5, believes: 0.5, ignores: 0.05, crashes: 0.5, picky: false },
-  { name: 'good', speed: 16.5, believes: 0.3, ignores: 0.02, crashes: 0.2, picky: false },
-  { name: 'picky', speed: 16.5, believes: 0.3, ignores: 0.02, crashes: 0.2, picky: true }, // good, and always takes the best-paid offer
-  { name: 'slow', speed: 11.5, believes: 0.5, ignores: 0.05, crashes: 0.5, picky: false }, // average, at ~40 km/h
+  { name: 'weak', speed: 9, believes: 0.7, ignores: 0.12, crashes: 1, picky: false },
+  { name: 'average', speed: 11, believes: 0.5, ignores: 0.05, crashes: 0.5, picky: false },
+  { name: 'good', speed: 13, believes: 0.3, ignores: 0.02, crashes: 0.2, picky: false },
+  { name: 'picky', speed: 13, believes: 0.3, ignores: 0.02, crashes: 0.2, picky: true }, // good, and always takes the best-paid offer
+  { name: 'slow', speed: 8, believes: 0.5, ignores: 0.05, crashes: 0.5, picky: false }, // average, at ~30 km/h
 ];
 const LIE_CHANCE = 0.25; // per junction with a wrong road (GDD §2.0.1)
 const FINAL_JUNCTIONS = 2; // none this close to the door

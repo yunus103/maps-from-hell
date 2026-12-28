@@ -6,6 +6,8 @@ import type { L10n, LineId, Variant } from './types';
 const t = (en: string, tr: string): L10n => ({ en, tr });
 // Package or food wording: never on a passenger ride. Handing the package over: only at a package dropoff.
 export const parcel = (l: L10n): Variant => ({ ...l, only: 'parcel' });
+export const crashed = (l: L10n): Variant => ({ ...l, only: 'crashed' });
+export const wall = (l: L10n): Variant => ({ ...l, only: 'wall' });
 const handover = (l: L10n): Variant => ({ ...l, only: 'handover' });
 const ride = (l: L10n): Variant => ({ ...l, only: 'ride' });
 
@@ -440,8 +442,8 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, Variant[]>> = {
     t('Sulking\'s over. Come here, handsome.', 'Küslük bitti. Gel buraya, yakışıklı.'),
   ],
   re_crash_1: [
-    t('Was there a building there? There wasn\'t.', 'Orada bina var mıydı? Yoktu.'),
-    t('This wall is brand new, I\'m sure.', 'Bu duvar yeni dikilmiş, eminim.'),
+    wall(t('Was there a building there? There wasn\'t.', 'Orada bina var mıydı? Yoktu.')),
+    wall(t('This wall is brand new, I\'m sure.', 'Bu duvar yeni dikilmiş, eminim.')),
     t('This spot is empty on my map. I swear.', 'Haritamda burası boş. Yemin ederim.'),
   ],
   re_crash_2: [

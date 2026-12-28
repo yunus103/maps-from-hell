@@ -460,7 +460,8 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
 }
 
 export function startOrder(offer: OrderOffer): ActiveOrder {
-  return { offer, phase: 'toPickup', elapsed: 0, tip: offer.tipStart, packageHealth: 100, load: newLoad(offer.item, offer.id), loadLoss: 0, passengerTip: 0 };
+  const writer = offer.mission?.kind === 'regular' ? offer.mission.regular : undefined;
+  return { offer, phase: 'toPickup', elapsed: 0, tip: offer.tipStart, packageHealth: 100, load: newLoad(offer.item, offer.id, undefined, writer), loadLoss: 0, passengerTip: 0 };
 }
 
 // What lateness leaves of the tip.

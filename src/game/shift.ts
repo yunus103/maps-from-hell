@@ -12,7 +12,7 @@ import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
-import { cardDue, cardsPicked, carryCard, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
+import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
 import { tx } from './lang';
@@ -615,7 +615,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // on it: the week is banked, and the next one starts the same with or without it.
   function startFinale() {
     if (weekRank() < MAX_RANK || (state.phase !== 'week' && state.phase !== 'title')) return;
-    const replay = state.phase === 'title';
+    const replay = !finaleDue();
     const { spawn, scene } = finalePlace({ x: carX, z: carZ, heading: carHeading });
     dropUpdates();
     clearOrder();
@@ -628,6 +628,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     cutsceneResume = (skipped) => {
       voice.flush();
       finaleSeen(skipped, cutsceneT, replay);
+      finalePlayed();
     };
     emit({ type: 'cutscene', req: state.cutscene });
   }
