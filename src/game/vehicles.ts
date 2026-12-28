@@ -370,7 +370,7 @@ let active = resolve();
 onEconomyChange(() => (active = resolve()));
 export const activeVehicle = (): VehicleDef => active; // parts included
 
-// × every fare and tip of the active vehicle: 1 stock, 1.18 with every part at its top.
+// × every fare of the active vehicle: 1 stock, 1.18 with every part at its top.
 export const partsPay = (): number => payOf(partLevels(active.id));
 export const payOf = (l: PartLevels): number => 1 + PAY_PER_LEVEL * PARTS.reduce((n, p) => n + l[p], 0);
 // × what a believed lie moves into YOLDAŞ's safe: the electric SUV is her cousin.

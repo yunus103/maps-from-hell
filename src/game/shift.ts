@@ -8,6 +8,7 @@ import {
   shouldCancel, startOrder, updatePackage,
 } from './orders';
 import { createTip } from './tip';
+import { partsPay } from './vehicles';
 import { finishShift, payRaise, savedSafe, weekSeed, weekView } from './week';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
@@ -228,6 +229,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   const here = () => carPos(graph, carX, carZ, carHeading);
+  // × every fare: the rank's raise and the vehicle's parts (they can be bought mid-shift). The Daily Route pays everyone the same.
+  const fareMul = () => (state.daily === null ? fareRaise * partsPay() : 1);
   const runningTip = createTip(graph, state, emit);
   let target: Place | null = null; // where the shift sends the car now
 
@@ -286,8 +289,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function toBoard() {
     const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
-    state.offers = b.offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * fareRaise) }));
-    state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * fareRaise) };
+    const raise = fareMul();
+    state.offers = b.offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * raise) }));
+    state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * raise) };
     emit({ type: 'doorClear' });
     setPhase('board');
   }
@@ -321,7 +325,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       ...o,
       dropoff: place,
       expectedTime: Math.max(o.expectedTime, order.elapsed + legSeconds(leg) + TWIST_SLACK),
-      baseFare: o.baseFare + Math.round(distanceFare(leg.length) * fareRaise),
+      baseFare: o.baseFare + Math.round(distanceFare(leg.length) * fareMul()),
     };
     order.twistDone = true;
     legClock = 0;

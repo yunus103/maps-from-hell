@@ -2,6 +2,7 @@
 // turns, lies) and by the load, plus lateness and the passenger. Plain TS; shift.ts tells it what happened.
 import type { ActiveOrder, NavCommand, NavEvent, OrderOffer, Place, RoadGraph, ShiftEvent, ShiftState, TipReason } from './types';
 import { routeLeg, tipShare, type RoutePos } from './orders';
+import { safeCutMul } from './vehicles';
 
 const TURN = 5; // ₺ for a right turn (a "go straight" pays nothing: there is one every 50 m)
 const SAFE_BACK = 20; // ₺ back from the safe for a lie seen through
@@ -69,7 +70,7 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
       forgiveLeft--;
       return void emit({ type: 'tip', value: order.tip, delta: 0, reason: 'forgiven' });
     }
-    const cut = Math.floor(order.tip * LIE_CUT);
+    const cut = Math.floor(order.tip * LIE_CUT * safeCutMul());
     order.tip -= cut;
     state.safe += cut;
     taken += cut;
