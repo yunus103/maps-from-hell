@@ -2,6 +2,7 @@
 // node tools/map/pilot/shots.mjs <views.json> <outDir> <suffix> [query] [--only=1,3] [--size=1376x768] [--stats]
 // views.json: [{ "name", "cam": [x,y,z], "look": [x,y,z], "fov"?, "light"?: preset, "car"?: [x,z,heading], "chase"?: true }]
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -90,7 +91,7 @@ try {
   console.log('problems:', [...new Set(problems)].slice(0, 12));
 } finally {
   ws.close();
-  chrome.kill();
-  await sleep(800);
-  try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a lock */ }
+  if (chrome.kill()) await once(chrome, 'exit');
+  // Chrome's child processes let go of the profile a little after the exit, so locked files are tried again.
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { console.warn(`Chrome profile left behind: ${profile} (${e.code})`); }
 }

@@ -7,6 +7,7 @@
 // stream around it). --map serves /map/besiktas/* from another folder (a try-out patch), --atlas the same for
 // lm_atlas.webp. Two runs at a time, a third one waits.
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -154,9 +155,9 @@ try {
   console.log(errors.length ? `CONSOLE ERRORS ${errors.length}:\n${[...new Set(errors)].slice(0, 12).join('\n')}` : 'no console errors');
 } finally {
   ws?.close();
-  chrome.kill();
-  await sleep(500);
-  try { rmSync(profile, { recursive: true, force: true }); } catch { /* Chrome may still hold a file */ }
+  if (chrome.kill()) await once(chrome, 'exit');
+  // Chrome's child processes let go of the profile a little after the exit, so locked files are tried again.
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch (e) { console.warn(`Chrome profile left behind: ${profile} (${e.code})`); }
   mutex.close();
 }
 process.exit(0);
