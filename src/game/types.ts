@@ -325,7 +325,6 @@ export type NavEvent =
 export interface Navigator {
   setTarget(place: Place | null, kind: TargetKind | null, ride: boolean): void; // issues a fresh command
   setModifiers(m: ShiftModifiers): void;
-  setDifficulty(level: number): void; // level = deliveries completed this shift
   setScript(s: NavScript | null): void;
   reset(): void; // new shift: forget discovered fake roads and state
   relocate(): void; // car was teleported (R reset): re-route from wherever it lands

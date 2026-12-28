@@ -1,26 +1,28 @@
 import type { EdgeId, LieKind, NodeId, Place, RoadGraph, YoldasMood } from '../types';
 
-// Lie budget (GDD §2.7): a planned number of lies per delivery, spread over the route instead of rolled per junction.
+// Lies (GDD §2.0.1): no quota, only chance. At every junction where a wrong road exists YOLDAŞ may lie, except right
+// before the door. Her mood picks the kind of lie, not how many.
 
-export const LIE_SLACK_S = 18; // s added to each order's time budget for the lies it will carry
+export const LIE_SLACK_S = 25; // s added to each order's time budget for the lies an average delivery carries
 
 export const TIE = 1; // m: exits within this of the best are equally good (grids are full of ties)
-const SPACING = 2; // honest junctions after a lie
-const SHORT_LEG = 4; // junctions: a leg shorter than this carries at most one lie
-const FINAL_JUNCTIONS = 2; // no lie at the last junctions before the target…
-const FINAL_DIST = 120; // …nor this close (route metres) to it
+// Chance per junction to send the car into a closed road, and else down an open wrong one, by mood. Together about 1 in 4
+// and about two lies per delivery in every mood (tools/lieSim.ts). A closed road at hand is rare, so it is seldom wasted.
+const CLOSED_CHANCE: Record<YoldasMood, number> = { 0: 0.5, 1: 0.55, 2: 0.8, 3: 0.85 };
+const OPEN_CHANCE: Record<YoldasMood, number> = { 0: 0.27, 1: 0.26, 2: 0.2, 3: 0.18 };
+const CHANCE_MAX = 0.8; // however many modifiers stack up
+const SPITE_SHARE: Record<YoldasMood, number> = { 0: 0, 1: 0.25, 2: 0.7, 3: 1 }; // of the open ones: on purpose, the rest are "nicer routes"
+const DOOR_CHANCE = 0.12; // per delivery
+const FINAL_JUNCTIONS = 1; // no lie at the last junctions before the target…
+const FINAL_DIST = 90; // …nor this close (route metres) to it
 const FAKE_MIN_BLOCKER = 25; // m from the junction to the blocker, so the gag is seen
-const DETOUR_MIN = 85;
-const DETOUR_MAX = 130;
-const SPITE_MAX = 150;
-const W_FAKE = 3;
-const W_DETOUR = 2;
-const W_SPITE: Record<YoldasMood, number> = { 0: 0, 1: 0, 2: 2, 3: 4 };
-const DOOR_CHANCE = 0.25;
+// A wrong open road is this much longer: less is no lie anybody notices, more ruins the delivery.
+const WRONG_MIN = 25;
+const WRONG_MAX = 210;
+const ASIDE_MAX = 220; // m of extra way, back again included, to a closed road beside the route
 const DOOR_MIN = 60;
 const DOOR_MAX = 110;
 const DOOR_END_PAD = 4; // m kept clear of the junction disc for a decoy on the same street
-const DROP_JUNCTIONS_GUESS = 8; // dropoff leg junctions before any delivery was seen
 
 // Cost of leaving junction n along x toward place (Infinity for a fake street).
 export function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number {
@@ -31,10 +33,27 @@ export function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): 
   return e.length + graph.distToPlace(graph.other(x, n), place);
 }
 
-export function plannedLies(level: number, lieChanceMul: number, rnd: () => number): number {
-  const base = Math.min(0.6, 0.35 + 0.07 * level); // level = deliveries done this shift; lying is the game, keep it frequent
-  if (lieChanceMul >= 2) return 1 + (rnd() < base ? 1 : 0) + (rnd() < base ? 1 : 0);
-  return 1 + (rnd() < base * lieChanceMul ? 1 : 0);
+// The exit an honest call names at n, reached along ein; null when nothing leads on.
+function bestExit(graph: RoadGraph, n: NodeId, ein: EdgeId | null, place: Place): EdgeId | null {
+  let best: EdgeId | null = null;
+  let bestCost = Infinity;
+  for (const x of graph.nodes[n].edges) {
+    if (x === ein) continue;
+    const c = exitCost(graph, n, x, place);
+    if (c < bestCost) {
+      bestCost = c;
+      best = x;
+    }
+  }
+  return best;
+}
+
+// Can a call into x be told from one into the honest exit? Two streets on the right are one and the same "right", and
+// "turn round" is no call at a junction.
+function tellsApart(graph: RoadGraph, n: NodeId, ein: EdgeId | null, x: EdgeId, best: EdgeId | null): boolean {
+  if (ein === null) return true;
+  const turn = (e: EdgeId) => graph.turn(graph.other(ein, n), n, graph.other(e, n));
+  return turn(x) !== 'uturn' && (best === null || turn(x) !== turn(best));
 }
 
 export interface RouteJunction {
@@ -51,17 +70,8 @@ export function routeJunctions(graph: RoadGraph, n: NodeId, ein: EdgeId | null, 
   for (let step = 0; step < 200; step++) {
     const edges = graph.nodes[cur].edges;
     if (edges.length >= 3) out.push({ node: cur, ein: from, dist: graph.distToPlace(cur, place) });
-    let best: EdgeId | null = null;
-    let bestCost = Infinity;
-    for (const x of edges) {
-      if (x === from) continue;
-      const c = exitCost(graph, cur, x, place);
-      if (c < bestCost) {
-        bestCost = c;
-        best = x;
-      }
-    }
-    if (best === null || bestCost === Infinity || best === place.edge) break;
+    const best = bestExit(graph, cur, from, place);
+    if (best === null || best === place.edge) break;
     from = best;
     cur = graph.other(best, cur);
   }
@@ -73,110 +83,101 @@ export interface LieCtx {
   place: Place;
   discovered: ReadonlySet<EdgeId>;
   mood: YoldasMood;
+  chanceMul: number;
   spiteMul: number;
 }
 
-export interface LieOption {
+// The closed road a side street leads to: at `node`, reached along `ein`, she goes on into `exit`.
+export interface SideTrap {
+  node: NodeId;
+  ein: EdgeId;
+  exit: EdgeId;
+}
+
+export interface Lie {
   kind: Exclude<LieKind, 'door'>;
-  exits: EdgeId[];
-  w: number;
+  exit: EdgeId;
+  trap: SideTrap | null; // set: `exit` is only the side street, the closed road comes at the next junction
 }
 
-// Lie types possible at junction n approached along ein.
-export function lieOptions(ctx: LieCtx, n: NodeId, ein: EdgeId | null): LieOption[] {
-  const { graph, place } = ctx;
-  const exits = graph.nodes[n].edges.filter((x) => x !== ein);
-  let best = Infinity;
-  const cost = new Map<EdgeId, number>();
-  for (const x of exits) {
-    const c = exitCost(graph, n, x, place);
-    cost.set(x, c);
-    best = Math.min(best, c);
-  }
-  if (best === Infinity) return [];
-  const from = ein === null ? null : graph.other(ein, n);
-  const real = exits.filter((x) => {
-    const c = cost.get(x)!;
-    return c !== Infinity && c > best + TIE && (from === null || graph.turn(from, n, graph.other(x, n)) !== 'uturn');
-  });
-  const fake = exits.filter((x) => {
+// Undiscovered closed roads a car reaching n along ein could be sent into.
+function closedExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
+  const { graph } = ctx;
+  const best = bestExit(graph, n, ein, ctx.place);
+  return graph.nodes[n].edges.filter((x) => {
     const e = graph.edges[x];
-    return e.fake && !ctx.discovered.has(x) && (n === e.a ? e.blockerT : 1 - e.blockerT) * e.length >= FAKE_MIN_BLOCKER;
+    if (x === ein || !e.fake || ctx.discovered.has(x) || !tellsApart(graph, n, ein, x, best)) return false;
+    return (n === e.a ? e.blockerT : 1 - e.blockerT) * e.length >= FAKE_MIN_BLOCKER;
   });
-  const detour = real.filter((x) => {
-    const extra = cost.get(x)! - best;
-    return extra >= DETOUR_MIN && extra <= DETOUR_MAX;
-  });
-  const spite = real.filter((x) => cost.get(x)! - best <= SPITE_MAX);
-  const out: LieOption[] = [];
-  if (fake.length) out.push({ kind: 'fake', exits: fake, w: W_FAKE });
-  if (detour.length) out.push({ kind: 'detour', exits: detour, w: W_DETOUR });
-  const ws = W_SPITE[ctx.mood] * ctx.spiteMul;
-  if (spite.length && ws > 0) out.push({ kind: 'spite', exits: spite, w: ws });
-  return out;
 }
 
-function pick(options: LieOption[], rnd: () => number): { kind: LieOption['kind']; exit: EdgeId } {
-  let r = rnd() * options.reduce((s, o) => s + o.w, 0);
-  const o = options.find((x) => (r -= x.w) < 0) ?? options[options.length - 1];
-  return { kind: o.kind, exit: o.exits[Math.floor(rnd() * o.exits.length)] };
+// Metres really driven from n through exit x to place when every later call is honest: no turning round in the street,
+// so one wrong turn can mean going all the way round a block.
+function drivenLength(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number {
+  let cur = n;
+  let e = x;
+  let sum = 0;
+  for (let step = 0; step < 60; step++) {
+    if (e === place.edge) return sum + exitCost(graph, cur, e, place);
+    sum += graph.edges[e].length;
+    cur = graph.other(e, cur);
+    const next = bestExit(graph, cur, e, place);
+    if (next === null) return Infinity;
+    e = next;
+  }
+  return Infinity;
+}
+
+// Open exits of n that are clearly longer than the best one.
+function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
+  const { graph, place } = ctx;
+  const best = bestExit(graph, n, ein, place);
+  if (best === null) return [];
+  const driven = drivenLength(graph, n, best, place);
+  return graph.nodes[n].edges.filter((x) => {
+    if (x === ein || x === best || graph.edges[x].fake || !tellsApart(graph, n, ein, x, best)) return false;
+    const extra = drivenLength(graph, n, x, place) - driven;
+    return extra >= WRONG_MIN && extra <= WRONG_MAX;
+  });
+}
+
+// Ways into a closed road from junction route[0]. Angry and none ahead: one street aside there may be one.
+function closedLies(ctx: LieCtx, route: RouteJunction[]): Lie[] {
+  const { graph, place } = ctx;
+  const { node, ein } = route[0];
+  const here = closedExits(ctx, node, ein).map((exit): Lie => ({ kind: 'fake', exit, trap: null }));
+  if (here.length || ctx.mood < 2 || route.some((j, i) => approachOk(route, i) && closedExits(ctx, j.node, j.ein).length)) return here;
+  const best = bestExit(graph, node, ein, place);
+  return graph.nodes[node].edges.flatMap((exit) => {
+    const n = graph.other(exit, node);
+    const rest = graph.distToPlace(n, place);
+    if (exit === ein || graph.edges[exit].fake || exit === place.edge || rest < FINAL_DIST) return [];
+    if (!tellsApart(graph, node, ein, exit, best)) return [];
+    const extra = graph.edges[exit].length + rest - route[0].dist;
+    if (extra <= TIE || extra > ASIDE_MAX) return [];
+    return closedExits(ctx, n, exit).map((x): Lie => ({ kind: 'fake', exit, trap: { node: n, ein: exit, exit: x } }));
+  });
 }
 
 const approachOk = (route: RouteJunction[], i: number) => i < route.length - FINAL_JUNCTIONS && route[i].dist >= FINAL_DIST;
 
-const legCap = (lies: number, junctions: number) => (junctions < SHORT_LEG ? Math.min(lies, 1) : lies);
-
 // Is junction route[0] clear of the final approach (also used for the insider call)?
 export const awayFromTarget = (route: RouteJunction[]) => route.length > 0 && approachOk(route, 0);
 
-// The current delivery's lie budget, split over its pickup and dropoff legs.
-export function createLiePlan() {
-  let total = 0;
-  let spent = 0;
-  let left = 0; // this leg
-  let sinceLie = SPACING;
-  let dropMean = DROP_JUNCTIONS_GUESS;
-
-  return {
-    startPickup(planned: number, pickupJunctions: number, rnd: () => number) {
-      total = planned;
-      spent = 0;
-      sinceLie = SPACING;
-      // The dropoff is not known yet: its share uses the running mean of past dropoff legs.
-      const share = (planned * pickupJunctions) / Math.max(1, pickupJunctions + dropMean);
-      left = legCap(Math.floor(share) + (rnd() < share % 1 ? 1 : 0), pickupJunctions);
-    },
-    // Unspent pickup lies carry over to the dropoff leg.
-    startDropoff(dropJunctions: number) {
-      dropMean += (dropJunctions - dropMean) * 0.2;
-      sinceLie = SPACING;
-      left = legCap(total - spent, dropJunctions);
-    },
-    // Wrong door: decided at the start of the dropoff leg, counts toward the budget.
-    wantDoor(level: number, rnd: () => number, chanceMul = 1): boolean {
-      return left > 0 && level >= 1 && rnd() < DOOR_CHANCE * chanceMul;
-    },
-    spendDoor() {
-      left--;
-      spent++;
-    },
-    // A fresh call at junction route[0]: maybe a lie (null = honest).
-    atJunction(route: RouteJunction[], ctx: LieCtx, rnd: () => number): { kind: LieOption['kind']; exit: EdgeId } | null {
-      sinceLie++;
-      if (left <= 0 || sinceLie <= SPACING || !approachOk(route, 0)) return null;
-      const here = lieOptions(ctx, route[0].node, route[0].ein);
-      if (!here.length) return null;
-      let slots = 0;
-      for (let i = 0; i < route.length; i++) if (approachOk(route, i) && lieOptions(ctx, route[i].node, route[i].ein).length) slots++;
-      // Spacing eats junctions between the lies still to tell, so the budget is spent where it can be.
-      if (rnd() >= Math.min(1, left / Math.max(1, slots - SPACING * (left - 1)))) return null;
-      left--;
-      spent++;
-      sinceLie = 0;
-      return pick(here, rnd);
-    },
-  };
+// The call at junction route[0]: maybe a lie (null = honest).
+export function rollLie(ctx: LieCtx, route: RouteJunction[], rnd: () => number): Lie | null {
+  if (!approachOk(route, 0)) return null;
+  const { mood } = ctx;
+  const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
+  const hit = (chance: number) => rnd() < Math.min(CHANCE_MAX, chance * ctx.chanceMul);
+  const closed = closedLies(ctx, route);
+  if (closed.length && hit(CLOSED_CHANCE[mood])) return pick(closed);
+  const wrong = wrongExits(ctx, route[0].node, route[0].ein);
+  if (!wrong.length || !hit(OPEN_CHANCE[mood])) return null;
+  return { kind: rnd() < SPITE_SHARE[mood] * ctx.spiteMul ? 'spite' : 'detour', exit: pick(wrong), trap: null };
 }
+
+export const rollDoor = (chanceMul: number, rnd: () => number) => rnd() < DOOR_CHANCE * chanceMul;
 
 // A decoy for the wrong-door lie: the other end of the same street if it is long enough, else a place nearby.
 export function pickDecoy(graph: RoadGraph, real: Place, rnd: () => number): Place | null {

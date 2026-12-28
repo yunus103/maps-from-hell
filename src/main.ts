@@ -1182,9 +1182,6 @@ function updateGame(dt: number, impact: number) {
         voice.setModifiers(e.mods);
         syncDensity();
         break;
-      case 'difficulty':
-        nav.setDifficulty(e.level);
-        break;
       case 'placeCar':
         placeCar(e.spawn.x, e.spawn.z, e.spawn.heading);
         damage.reset();

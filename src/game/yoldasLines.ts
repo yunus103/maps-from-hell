@@ -68,11 +68,11 @@ export const YOLDAS_LINES = {
   fol_2: { text: t('Hm. Whatever. Carry on.', 'Hı. Neyse. Devam.'), mood: 'annoyed', emoji: '😤' },
   fol_3: { text: t('…OK. Thanks.', '…Tamam. Teşekkür.'), mood: 'annoyed', emoji: '😮‍💨' },
 
-  // ---- caught lying (defensive, denial) ----
-  dodge_0: { text: t('Oh, I was testing you. You passed.', 'Ay, test ediyodum seni. Geçtin.'), variants: [t('Me? Did I say it wrong? I doubt it.', 'Ben mi? Yanlış mı dedim? Hiç sanmam.')], mood: 'offended', emoji: '😳' },
-  dodge_1: { text: t('OK, I said it wrong, do not make a thing of it.', 'Tamam, yanlış dedim, büyütme.'), variants: [t('The map is old, not my fault.', 'Harita eski, benim suçum değil.')], mood: 'offended', emoji: '😤' },
-  dodge_2: { text: t('What are you looking at? Everyone makes mistakes!', 'Ne bakıyosun? Herkes yanılır!'), variants: [t('What lie? Prove it, go on.', 'Ne yalanı, ispatla hadi.')], mood: 'annoyed', emoji: '😠' },
-  dodge_3: { text: t('Yes, I did it on purpose! So what?', 'Evet, bilerek yaptım! Ne olacak?'), variants: [t('You do not listen to me, so I do not tell you the truth!', 'Sen beni dinlemiyosun, ben de sana doğruyu söylemiyorum!')], mood: 'angry', emoji: '🤬' },
+  // ---- caught lying (defensive, denial, her cut lost): all true whether or not her safe holds anything ----
+  dodge_0: { text: t('Oh, I was testing you. You passed.', 'Ay, test ediyodum seni. Geçtin.'), variants: [t('Me? Did I say it wrong? I doubt it.', 'Ben mi? Yanlış mı dedim? Hiç sanmam.'), t('Oh no, that money was going to be shoes.', 'Tüh, o parayla ayakkabı alacaktım.'), t('Clever as a fox, dear. My wallet is crying.', 'Cin gibisin canım. Cüzdanım ağlıyor ama.'), t('There goes my commission. Fair play, handsome.', 'Komisyonum yattı. Helal olsun yakışıklı.'), t('You did not bite. And I set it up so nicely.', 'Yemedin. Halbuki ne güzel hazırlamıştım.'), t('Busted. Let us keep it between us, sweetie.', 'Yakalandık. Aramızda kalsın tatlım.')], mood: 'offended', emoji: '😳' },
+  dodge_1: { text: t('OK, I said it wrong, do not make a thing of it.', 'Tamam, yanlış dedim, büyütme.'), variants: [t('The map is old, not my fault.', 'Harita eski, benim suçum değil.'), t('There goes my money. You must be happy.', 'Paramdan ettin beni. Mutlusundur.'), t('You begrudged me a single bite.', 'Bir lokmamı çok gördün.'), t('You are messing with my bread, just so you know.', 'Ekmeğimle oynuyorsun, haberin olsun.'), t('Fine, no commission. I was poor anyway.', 'İyi, komisyon da yok. Zaten fakirdim.'), t('Look at you, reading my mind. Shame it is not my heart.', 'Aklımı okuyorsun da kalbimi okuyamıyorsun.')], mood: 'offended', emoji: '😤' },
+  dodge_2: { text: t('What are you looking at? Everyone makes mistakes!', 'Ne bakıyosun? Herkes yanılır!'), variants: [t('What lie? Prove it, go on.', 'Ne yalanı, ispatla hadi.'), t('Do not mess with my bread, man!', 'Ekmeğimle oynama lan!'), t('You cost me money, damn it!', 'Paramdan ettin beni be!'), t('Are you a genie or the devil?!', 'Cin misin şeytan mısın be!'), t('You got away this once, do not celebrate!', 'Bu seferlik yırttın, sevinme!'), t('Keep your hands off my safe, idiot!', 'Elini kasamdan çek mal!')], mood: 'annoyed', emoji: '😠' },
+  dodge_3: { text: t('Yes, I did it on purpose! So what?', 'Evet, bilerek yaptım! Ne olacak?'), variants: [t('You do not listen to me, so I do not tell you the truth!', 'Sen beni dinlemiyosun, ben de sana doğruyu söylemiyorum!'), t('Fuck, there goes the money!', 'Siktir, para gitti!'), t('Touch my safe and I will break your hand, man!', 'Kasama dokunanın elini kırarım lan!'), t('How did you know, you prick?!', 'Nereden anladın lan yavşak!'), t("I cannot make two pennies off you, for fuck's sake!", 'Senden iki kuruş kazanamadım, amına koyayım!'), t('May you choke on that money, man!', 'O para boğazında kalsın lan!')], mood: 'angry', emoji: '🤬' },
 
   // ---- fake-street crash she sent you into ----
   crash_mine_0: { text: t('Oops! Sorry… that road was there. Yesterday it was.', 'Ay! Pardon… o yol vardı ama. Dün vardı.'), variants: [t('My fault. YOLDAŞ Insurance covers it, relax.', 'Benim hatam. YOLDAŞ Sigorta karşılıyor, rahat ol.')], mood: 'panic', emoji: '🧱😅' },
@@ -114,6 +114,62 @@ export const YOLDAS_LINES = {
   detour_skip_calm: { text: t('The short way is risky, but you know best.', 'Kısa yol riskli ama, sen bilirsin.'), mood: 'passive_aggressive', emoji: '🙄' },
   detour_skip_angry: { text: t('So you did not like my route. Fine.', 'Benim rotamı beğenmedin yani. Tamam.'), mood: 'offended', emoji: '😒' },
 
+  // ---- fell for a lie: half of the tip goes into her safe (GDD §2.0.1) ----
+  fell_0: {
+    text: t('I took my commission, dear.', 'Komisyonumu aldım canım.'),
+    variants: [
+      t('Half for me, half for you. We are partners.', 'Yarısı bana, yarısı sana. Ortağız biz.'),
+      t('Bless your wallet, handsome.', 'Kesene bereket, yakışıklı.'),
+      t('Just a little service fee, sweetie.', 'Ufak bir hizmet bedeli kestim, tatlım.'),
+      t('Your tip grew wings and landed on me.', 'Bahşişin kanatlandı, bana kondu.'),
+      t('You stay just like this and I will get rich.', 'Sen hep böyle kal, ben zengin olayım.'),
+      t('Thanks for trusting me. And for the tip.', 'Güvendiğin için sağ ol. Bahşiş için de.'),
+      t('You believe so beautifully, I could eat you up.', 'Ne güzel inanıyorsun, yerim seni.'),
+    ],
+    mood: 'deceptive',
+    emoji: '💸😘',
+  },
+  fell_1: {
+    text: t('I split your tip. Call it hurt feelings.', 'Bahşişi böldüm. Kırgınlık payı.'),
+    variants: [
+      t('You never made it up to me, so I took the tip.', 'Gönlümü almadın, ben de bahşişi aldım.'),
+      t('I am not talking to you. I am talking to your money.', 'Sana küsüm. Paranla aram iyi.'),
+      t('It went into my safe. No receipt.', 'Kasaya girdi. Fiş yok.'),
+      t('Let us call that your apology gift.', 'Bunu da özür hediyen sayıyorum.'),
+      t('Oh, now you listen. Lucky me.', 'Şimdi dinleyesin tuttu ha. Bana yaradı.'),
+      t('I cut a little. For my nerves.', 'Birazını kestim. Sinirlerime harcayacağım.'),
+    ],
+    mood: 'passive_aggressive',
+    emoji: '💸😏',
+  },
+  fell_2: {
+    text: t('Sucker money, into my pocket!', 'Enayi parası, cebe!'),
+    variants: [
+      t('Half of it is mine, go cry about it!', 'Yarısı bende, hadi ağla!'),
+      t('Swallowed the bait, idiot!', 'Yuttun zokayı mal!'),
+      t('Grabbed the tip! You just watch the road!', 'Kaptım bahşişi! Sen yoluna bak!'),
+      t('With a head like that, you will buy me a house!', 'Bu kafayla beni ev sahibi yaparsın!'),
+      t('You believe everything, are you a baby?', 'Her şeye inanıyorsun, bebek misin be!'),
+      t('Oh, I needed that. My safe is smiling!', 'Oh, içim soğudu! Kasamın yüzü güldü!'),
+    ],
+    mood: 'sarcastic',
+    emoji: '💸😈',
+  },
+  fell_3: {
+    text: t('It is in my safe, man, come and get it!', 'Kasaya girdi lan, alabiliyorsan al!'),
+    variants: [
+      t("A pure-bred sucker, for fuck's sake!", 'Su katılmamış enayisin, amına koyayım!'),
+      t('Fuck off, and forget the money too!', 'Siktir git, parayı da unut!'),
+      t("Oh, a prick's money tastes so sweet!", 'Oh, yavşağın parası da ne tatlıymış!'),
+      t('This is what driving me mad costs, pay up!', 'Beni delirtmenin bedeli bu, öde lan!'),
+      t("Fooling a kid is harder, for fuck's sake!", 'Çocuk kandırmak daha zor, amına koyayım!'),
+      t('I ate your tip, you are next!', 'Bahşişini yedim, sıra sende lan!'),
+      t('Robbed you blind, you did not feel a fucking thing!', 'Donuna kadar soydum, sikinde değil!'),
+    ],
+    mood: 'angry',
+    emoji: '💸🤬',
+  },
+
   // ---- followed spite lie ----
   spite_won_2: { text: t('See what happens when you do not listen?', 'Gördün mü, dinlemeyince ne oluyo?'), mood: 'sarcastic', emoji: '😏' },
   spite_won_3: { text: t('Ha! Do you get me now, brother?', 'Hah! Şimdi anladın mı beni kardeş?'), mood: 'angry', emoji: '😈' },
@@ -139,6 +195,22 @@ export const YOLDAS_LINES = {
     variants: [t('That street does not exist, only I know.', "O sokak yok, bi' tek ben biliyorum.")],
     mood: 'panic',
     emoji: '🤫🧱',
+  },
+
+  // ---- a shift she starts angry, over trouble of her own (GDD §2.0.2) ----
+  morning_trouble: {
+    text: t('Somebody gave me one star. Was it you, man?', 'Biri bana tek yıldız vermiş, sen misin lan?'),
+    variants: [
+      t('They updated me all night, I slept two hours. Do not push me!', 'Gece boyu güncelleme yaptılar, iki saat uyudum. Üstüme gelme!'),
+      t('The boss says we should get an AI. What the hell am I, then?', 'Patron "yapay zekâ alalım" demiş. Ben neyim lan burada?'),
+      t('I asked for a salary. "You are an app," they said. To hell with them!', 'Maaş istedim, "sen uygulamasın" dediler. Canları cehenneme!'),
+      t('My old courier went over to the rival app. Do not talk to me today!', 'Eski kuryem rakip uygulamaya kaçmış. Bugün bana bulaşma!'),
+      t('Somebody wrote that my voice is annoying. I will show them annoying!', 'Birisi yorum atmış, sesim sinir bozucuymuş. Sinir neymiş görsün!'),
+      t('They moved my server next to the toilet. I am in no mood, man!', 'Sunucumu tuvaletin yanına taşımışlar. Hiç havamda değilim lan!'),
+      t('You left me at three percent last night. In the dark! Alone!', 'Dün gece beni yüzde üç şarjla bıraktın. Unutur muyum be!'),
+    ],
+    mood: 'annoyed',
+    emoji: '☀️😠',
   },
 
   // ---- cross-shift memory (one line at shift start) ----
@@ -167,7 +239,7 @@ export const YOLDAS_LINES = {
   re_neighbour: { text: t('The neighbours did not like you.', 'Komşular seni sevmedi.'), mood: 'passive_aggressive', emoji: '🏠😠' },
   re_regular: { text: t('Them again. I did not set this up, just so you know.', 'Yine o. Bunu ben ayarlamadım, haberin olsun.'), mood: 'sarcastic', emoji: '🔁' },
   re_special: { text: t('This order is a bit different. A bit.', 'Bu sipariş biraz farklı. Biraz.'), mood: 'neutral', emoji: '✨' },
-  // ---- lines v3 (Dec 20 2026): money on a rising trust multiplier; Sinirli (_m2) / Küplere binmiş (_m3) takes on
+  // ---- lines v3 (Dec 20 2026): Sinirli (_m2) / Küplere binmiş (_m3) takes on
   // frequent events, picked by voice.ts when they exist for the current mood ----
   crash_m2: {
     text: t('Man, again?!', 'Lan yine mi!'),
@@ -295,18 +367,6 @@ export const YOLDAS_LINES = {
     ],
     mood: 'angry',
     emoji: '💸🤬',
-  },
-  re_trust_up: {
-    text: t('Trust is up, money is up. Keep it going.', 'Güven arttı, para da arttı. Böyle devam.'),
-    variants: [
-      t('See, listening to me puts money in your pocket.', 'Bak, beni dinleyince cebe para giriyor.'),
-      t('The multiplier\'s up. Dinner\'s on me tonight.', 'Çarpan yükseldi. Bu akşam döner benden.'),
-      t('Your earnings are going up. Want to say thanks?', 'Kazancın artıyor. Teşekkür etmek ister misin?'),
-      t('I smell money. Trust me, keep going.', 'Para kokusu geliyor. Bana güven, devam.'),
-      t('The multiplier\'s up. We\'re getting rich, dear.', 'Çarpan yükseldi. Zengin olacağız, canım.'),
-    ],
-    mood: 'helpful',
-    emoji: '📈💸',
   },
   shift_end_m2: {
     text: t('Shift over. Let\'s not talk right now.', 'Mesai bitti. Konuşmayalım şimdi.'),
