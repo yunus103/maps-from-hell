@@ -296,6 +296,14 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
 
+  // The title and the final scene play without the shift's updates: YOLDAŞ talks aloud there and the sun is up.
+  function dropUpdates() {
+    state.activeUpdates = [];
+    state.cards = [];
+    state.mods = { ...BASE_MODIFIERS };
+    emit({ type: 'mods', mods: state.mods });
+  }
+
   function clearOrder() {
     const phoneWasDead = state.mods.phoneDead;
     state.order = null;
@@ -565,6 +573,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (weekRank() < MAX_RANK || (state.phase !== 'week' && state.phase !== 'title')) return;
     const replay = state.phase === 'title';
     const { spawn, scene } = finalePlace({ x: carX, z: carZ, heading: carHeading });
+    dropUpdates();
     clearOrder();
     state.health = 100; // no smoking wreck in the last picture
     state.clock01 = FINALE_CLOCK;
@@ -935,6 +944,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function toTitle() {
     shiftLeft(); // no-op unless a shift is still running (quit from the pause menu)
+    dropUpdates();
     clearOrder();
     clearHold();
     state.pausedFrom = null;
