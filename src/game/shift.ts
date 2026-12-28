@@ -753,7 +753,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       insureT -= dt;
       if (beat && order.load) {
         emit({ type: 'load', beat });
-        if (beat.lost > 0 && order.offer.package === 'fragile') felt('p_box');
+        if (beat.lost > 0) felt('p_box');
         if (beat.lost > 0 && insureT <= 0 && !ftue) runningTip.loadHit(lossLira(order.load, beat.lost), lossWhy(order.load, beat.lost));
       } else if (insureT > 0 && order.packageHealth < before) {
         const loss = Math.min(before - order.packageHealth, insureLeft);

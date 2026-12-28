@@ -8,14 +8,14 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_local', family: 'perk', card: '', line: 'prk_local',
     name: t('Local Knowledge', 'Mahalle Bilgisi'),
-    desc: t('Two closed roads are on your map from the start.', 'İki kapalı yol baştan haritanda.'),
+    desc: t("Two closed roads you haven't found are always on your map.", 'Bulmadığın iki kapalı yol hep haritanda.'),
     felt: t('2 closed roads on your map', '2 kapalı yol haritanda'),
     mods: { revealFakes: 2 },
   },
   {
     id: 'p_ezber', family: 'perk', card: '', line: 'prk_ezber', upgradeOf: 'p_local',
     name: t('Know It by Heart', 'Ezbere Bilirim'),
-    desc: t('Five closed roads are on your map from the start.', 'Beş kapalı yol baştan haritanda.'),
+    desc: t("Five closed roads you haven't found are always on your map.", 'Bulmadığın beş kapalı yol hep haritanda.'),
     felt: t('5 closed roads on your map', '5 kapalı yol haritanda'),
     mods: { revealFakes: 5 },
   },
@@ -60,7 +60,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_last', family: 'perk', card: '', line: 'prk_last',
     name: t('Last Order', 'Son Sipariş'),
-    desc: t('The last delivery of the shift pays double.', 'Mesainin son teslimatı iki kat öder.'),
+    desc: t('One delivery at the end of the shift pays double.', 'Mesainin sonunda bir teslimat iki kat öder.'),
     felt: t('This delivery pays double', 'Bu teslimat iki kat öder'),
     mods: { lastOrderMul: 2 },
   },
@@ -81,7 +81,7 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_box', family: 'perk', card: '', line: 'prk_box',
     name: t('Sturdy Box', 'Sağlam Koli'),
-    desc: t('Fragile loads take 40% less damage.', 'Kırılacak yük %40 az hasar alır.'),
+    desc: t('Loads take 40% less damage.', 'Yükler %40 az hasar alır.'),
     felt: t('The load got off lightly', 'Yük ucuz atlattı'),
     mods: { packageDamageMul: 0.6 },
   },
