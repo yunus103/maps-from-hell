@@ -166,6 +166,7 @@ export type LineId =
   | 're_ignore_1' | 're_ignore_2' | 're_dodged' | 're_combo' | 're_late' | 're_cancel' | 're_mess'
   | 're_tip' | 're_five_star' | 're_two_star' | 're_one_star' | 're_suspended' | 're_towed' | 're_dead_end' | 're_drift_3'
   | 're_picked_up' // param {name}
+  | 'two_taken' | 'two_first' | 'two_done' // two orders at once: accepted, one door done, both done
   | 're_crash_sorry' | 're_crash_count' // crash ladder (lines.ts crashLine); count: param {n}
   | 're_fake_own' | 're_fake_again' // fake road found without being sent there / the same one again
   | 're_mem_right' | 're_mem_wrong' // "last time you didn't trust me here…"
@@ -415,6 +416,14 @@ export interface OrderOffer {
   mission?: MissionTag; // regular visit, special or vehicle job (missions/contract.ts); absent = procedural order
 }
 
+// Two cards of the board that share the way, for the rank that carries both at once (game/double.ts).
+export interface PairOffer {
+  orders: [OrderOffer, OrderOffer]; // the cards, with the time each needs on the shared round
+  stops: number[]; // index into `orders`, per stop: both pickups, then both doors
+  length: number; // m, the whole round
+  bonus: number; // ₺ when both arrive
+}
+
 export type CustomerPortrait = 'aunt' | 'uncle' | 'woman' | 'office' | 'kid'; // ui/customers/<p>_{happy,angry}.png
 
 // Why the car stands at the final door and the order is not delivered yet: the horn, the customer on the way down, the
@@ -461,6 +470,7 @@ export interface DeliveryResult {
   late: boolean;
   condition: number; // 0..100 passenger patience at the door, else 100
   lateBy: number; // s past expectedTime, 0 when on time
+  pair?: number; // ₺ on top: the second of two orders at once, and both arrived
   customerPortrait?: CustomerPortrait; // = offer.customerPortrait: UI shows <p>_happy (≥ 4★) / <p>_angry
 }
 
@@ -605,7 +615,7 @@ export interface ShiftSummary {
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
   bestDrift: number; // all-time best drift score (storage)
-  unfinished: { item: ItemDef; phase: 'toPickup' | 'toDropoff' } | null; // order still running when the shift ended
+  unfinished: { item: ItemDef; phase: 'toPickup' | 'toDropoff'; both?: boolean } | null; // order still running when the shift ended; both: two of them
   daily?: number; // Daily Route number when this was a daily run
   rating: number; // courier rating at the end of the shift (0..5)
   // Garage wallet after this shift was banked, and any loss beyond it that was waived. Absent in summaries stored
@@ -640,8 +650,10 @@ export interface ShiftState {
   deliveries: number;
   safe: number; // ₺ in YOLDAŞ's safe: her cut of the tips she lied the player out of (game/week.ts keeps it between shifts)
   week: WeekView | null; // null outside the career (Daily Route, free drive, FTUE)
-  order: ActiveOrder | null;
+  order: ActiveOrder | null; // with two at once: whose stop comes next; it also carries the running tip
+  second: ActiveOrder | null; // the other one of the two
   offers: OrderOffer[];
+  pair: PairOffer | null; // board: two of the offers may be taken together
   activeUpdates: UpdateDef[]; // YOLDAŞ's updates in force, oldest first; the last one is today's
   cards: UpdateDef[]; // the courier's own
   cardChoices: UpdateDef[]; // phase 'cards': one of these
@@ -672,9 +684,10 @@ export type ShiftEvent =
   | { type: 'placeCar'; spawn: Spawn }
   | { type: 'layout'; seed: number; daily?: boolean } // before a shift/FTUE/free drive starts: main calls traps.reroll(seed) and nav.setSeed(daily ? seed : null)
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
+  // more: the other one of two orders goes on, so the drive does not stop here
   | { type: 'pickedUp'; ride: boolean }
-  | { type: 'delivered'; result: DeliveryResult }
-  | { type: 'cancelled'; pay: number; fled?: boolean } // pay: ₺ for the road driven; fled: the passenger ran out of patience
+  | { type: 'delivered'; result: DeliveryResult; more?: boolean }
+  | { type: 'cancelled'; pay: number; fled?: boolean; more?: boolean } // pay: ₺ for the road driven; fled: the passenger ran out of patience
   | { type: 'riderOut' } // the passenger is getting out before the door: their scene, then 'cancelled' with fled
   | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
   | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
@@ -698,6 +711,7 @@ export interface Shift {
   dailyStatus(): DailyStatus;
   toTitle(): void; // phase 'title'
   pickOffer(index: number): void; // board → driving
+  pickPair(): void; // board → driving with both orders of state.pair
   closeUpdate(): void; // update → cards, or board when no card is due
   pickCard(index: number): void; // cards → the next pick, or board
   nearMiss(): void; // the car passed traffic closely without touching it
@@ -747,6 +761,7 @@ export interface ScreenActions {
   startShift(): void;
   freeDrive(): void;
   pickOffer(index: number): void;
+  pickPair(): void;
   closeUpdate(): void;
   pickCard(index: number): void;
   continueShift(): void; // main.ts runs the rewarded-ad hook, then shift.acceptContinue()

@@ -256,6 +256,12 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     return t;
   }
 
+  // Two orders at once: no twist, no arrival scene, nothing planned for either.
+  function startPair() {
+    ordersStarted += 2;
+    plan = newPlan(-1);
+  }
+
   function onAccept(offer: OrderOffer) {
     if (offer.mission?.kind === 'regular') host.voice.say('re_regular');
     else if (offer.mission?.kind === 'special') host.voice.say('re_special');
@@ -480,7 +486,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   }
 
   return {
-    resetShift, board, rollTwist, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
+    resetShift, board, rollTwist, startPair, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
     withOrderMods,
     acceptScene, pickupScene, arrivalScene, ftueScene, cutsceneRequest, hint: stories.nextHint,
   };

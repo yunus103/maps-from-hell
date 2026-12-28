@@ -273,6 +273,13 @@ export const setRookieTimeScale = (mul: number) => void (rookieTimeScale = mul);
 
 export const distanceFare = (m: number): number => districtTuning().farePerM * m;
 
+// legs: the way from accepting the job to its door; the slack is for two stops, so a door with more before it gets more.
+export function timeBudget(kind: PackageKind, legs: Leg[]): number {
+  const kindMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
+  const slack = ((EXPECTED_SLACK + LIE_SLACK_S) * legs.length) / 2;
+  return (legs.reduce((s, l) => s + legSeconds(l), 0) + slack) * kindMul * rookieTimeScale;
+}
+
 // pay: × fare and tip in place of the vehicle's fare bonus (mission orders); time: × the time budget.
 interface OfferScale { pay: number; time: number }
 
@@ -284,9 +291,7 @@ export function buildOffer(
   const toPickup = routeLeg(graph, from, pickup);
   const toDropoff = routeLeg(graph, toPickup.end, dropoff);
   const routeLength = toPickup.length + toDropoff.length;
-  const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
-  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * rookieTimeScale;
-  const expectedTime = Math.max(MIN_TIME, raw * (scale?.time ?? 1));
+  const expectedTime = Math.max(MIN_TIME, timeBudget(kind, [toPickup, toDropoff]) * (scale?.time ?? 1));
   const fare = Math.round(FARE_BASE + distanceFare(routeLength));
   const v = activeVehicle();
   const pay = scale?.pay ?? 1;

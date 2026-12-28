@@ -1,6 +1,9 @@
 // Whole careers through the real shift code on the real map, tiles and anchors included: which story visit and finale
 // comes when, ranks, targets and the safe. Uses orderSim's made-up players. One career per process (the saves are
-// module state): add a name (weak | average | good | shy | stubborn) and the number of shifts.
+// module state): add a name (weak | average | good | shy | stubborn), the number of shifts, a seed, and 'single' for a
+// player who never takes two orders at once. Later ranks right away: put
+// globalThis.localStorage=(m=>({getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}))(new Map([['mfh.week.v1','{\"week\":4}']]));
+// in front of the import.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/careerSim.ts')).run('average',25);await s.close()})"
 import { existsSync, readFileSync } from 'node:fs';
 import { createRoadGraph, loadMap } from '../src/world/roadGraph';
@@ -8,14 +11,14 @@ import { setDistrictData } from '../src/world/districtMap';
 import { withMurals } from '../src/world/trapLayout';
 import { RANKS } from '../src/game/progression';
 import { createShift, seededRandom } from '../src/game/shift';
-import { weekView } from '../src/game/week';
+import { payRaise, weekView } from '../src/game/week';
 import { walletBalance } from '../src/game/economy';
 import type { OrderOffer } from '../src/game/types';
 import { PLAYERS, VOICE, playShift, type Player } from './orderSim';
 
 const tag = (o: OrderOffer): string => (o.mission?.kind === 'regular' ? `${o.mission.regular}_${o.mission.visit + 1}` : o.mission?.kind === 'special' ? o.mission.special.toUpperCase() : '');
 
-export async function run(name = 'average', shifts = 25, seed = 11) {
+export async function run(name = 'average', shifts = 25, seed = 11, two = 'pairs') {
   Object.assign(globalThis, {
     location: new URL('http://localhost/'),
     fetch: async (u: string) => {
@@ -38,8 +41,18 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
   const delivered = new Set<number>(); // indexes in `picks`
   const big = { shown: 0, taken: 0, done: 0, fares: 0, twice: 0 };
   let bigToday = 0;
+  const pairs = { offered: 0, taken: 0, both: 0, paid: 0 };
+  const all = { flat: 0, boards: 0, income: 0, jobs: 0, late: 0, tips: 0 };
   const p: Player = {
     ...base,
+    pickPair(_, offers) {
+      pairs.offered++;
+      if (two === 'single' || (offers.some((o) => tag(o)) && rand() < story)) return false;
+      boards++;
+      pairs.taken++;
+      picks.push('');
+      return true;
+    },
     pick(offers) {
       boards++;
       const bigAt = offers.findIndex((o) => o.mission?.kind === 'big');
@@ -77,8 +90,20 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
     picks = [];
     bigToday = 0;
     delivered.clear();
-    playShift(graph, shift, p, rand, () => delivered.add(picks.length - 1));
+    const raise = payRaise();
+    playShift(graph, shift, p, rand, (r) => {
+      delivered.add(picks.length - 1);
+      if (r.late) all.late++;
+      if (!r.pair) return;
+      pairs.both++;
+      pairs.paid += r.pair;
+    });
     const s = shift.state.summary!;
+    all.income += s.total + s.repairs + s.repairBill;
+    all.flat += s.total + s.repairs + s.repairBill - s.fares * (1 - 1 / raise);
+    all.jobs += s.deliveries;
+    all.tips += s.tips;
+    all.boards += boards;
     // Called off or caught by the clock: the story was not told and has to come back.
     for (const [k, t] of picks.entries()) {
       if (t.startsWith('big_')) {
@@ -100,6 +125,9 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
     );
   }
   console.log(`big jobs: on ${big.shown} boards (${big.twice} a second time in a shift), taken ${big.taken}, delivered delivered ${big.done}, mean fare ${Math.round(big.fares / Math.max(1, big.done))}`);
+  const each = (v: number) => (v / Number(shifts)).toFixed(1);
+  console.log(`per shift: income ${each(all.income)} (${each(all.flat)} without the raises), tips ${each(all.tips)}, boards ${each(all.boards)}, deliveries ${each(all.jobs)}, late ${each(all.late)}`);
+  console.log(`two at once: offered on ${pairs.offered} boards, taken ${pairs.taken}, both delivered ${pairs.both}, bonuses ${pairs.paid}`);
   console.log(`stories told: ${[...told].join(' ')}`);
   console.log(problems.length ? `PROBLEMS: ${problems.join('; ')}` : 'no story told twice, none forced where it should not be');
 }

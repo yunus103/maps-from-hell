@@ -18,7 +18,7 @@ import { PRESETS, createLighting } from './lighting';
 import { createPost } from './post';
 import { CANVAS_AA, MOBILE, QUALITY, TIER, createAdaptiveQuality, qualityLadder, type QualityLevel } from './quality';
 import { onSettingsChange, settings } from './settings';
-import type { CarSample, CityEvent, GamePhase, Place, ScreenActions, Traps } from './game/types';
+import type { ActiveOrder, CarSample, CityEvent, GamePhase, Place, ScreenActions, ShiftState, Traps } from './game/types';
 import { getLang, onLangChange, setLang, tx } from './game/lang';
 import { S } from './ui/strings';
 import { createVoice } from './game/voice';
@@ -629,6 +629,7 @@ function createGame(graph: WorldGraph) {
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
     freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),
     pickOffer: (i) => shift.pickOffer(i),
+    pickPair: () => shift.pickPair(),
     closeUpdate: () => shift.closeUpdate(),
     pickCard: (i) => shift.pickCard(i),
     continueShift: () => void showRewardedAd().then((ok) => ok && shift.acceptContinue()),
@@ -1111,6 +1112,10 @@ function syncDensity() {
   city.setDensity(shift.state.phase === 'ftue' ? 0 : trafficMul, jam, convoy);
 }
 
+// The crate on the roof: the order being delivered, or the one waiting behind it.
+const isHeavy = (o: ActiveOrder | null) => o?.phase === 'toDropoff' && o.offer.package === 'heavy';
+const heavyAboard = (s: ShiftState) => (isHeavy(s.order) ? s.order : isHeavy(s.second) ? s.second : null);
+
 // Everything after physics: city, damage, navigator, drift, passengers, package feedback, mechanic, shift, and
 // routing of shift events to their consumers.
 let lastDropoff: Place | null = null; // the door figure's spot on maps without door anchors
@@ -1181,10 +1186,11 @@ function updateGame(dt: number, impact: number) {
   for (const fx of stop.fx) hud.event(fx);
   if (stop.open) {
     shift.setPaused(true);
-    game.garage.open(stop.open, { onRoad: true, order: shift.state.order?.offer.item ?? null, onClose: () => shift.setPaused(false) });
+    const { order, second } = shift.state;
+    game.garage.open(stop.open, { onRoad: true, orders: [order, second].flatMap((o) => (o ? [o.offer.item] : [])), onClose: () => shift.setPaused(false) });
   }
   look.update(dt);
-  load.update(dt, impact, shift.state.order?.load);
+  load.update(dt, impact, heavyAboard(shift.state)?.load);
   shift.update(dt, sample);
   for (const e of shift.drain()) {
     hud.event(e);
@@ -1233,7 +1239,7 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'pickedUp': {
         const offer = shift.state.order?.offer;
-        load.setLoad(offer?.package ?? null);
+        load.setLoad(heavyAboard(shift.state) ? 'heavy' : null);
         // The waving curb figure hides on boarding (passengers.ts); the seated one takes over.
         if (offer?.package === 'passenger') {
           const id = offer.item.passenger;
@@ -1250,7 +1256,7 @@ function updateGame(dt: number, impact: number) {
         break;
       }
       case 'delivered':
-        load.setLoad(null);
+        load.setLoad(heavyAboard(shift.state) ? 'heavy' : null);
         setPassengerSeated(car.model, null);
         if (e.result.arrived === 'mess') runLog.smashed++;
         if (e.result.late) juice.failed();
@@ -1259,7 +1265,7 @@ function updateGame(dt: number, impact: number) {
         nav.orderResult(e.result.late ? 'late' : 'onTime');
         break;
       case 'cancelled':
-        load.setLoad(null);
+        load.setLoad(heavyAboard(shift.state) ? 'heavy' : null);
         setPassengerSeated(car.model, null);
         juice.failed();
         runLog.marks.push('fail');

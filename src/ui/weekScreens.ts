@@ -221,7 +221,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(T.waived), money(sum.forgiven), 'record');
     if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
-    if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.item.name), 'neg');
+    if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.both ? S.two_parcels : sum.unfinished.item.name), 'neg');
     row(tx(S.row_rating), `★ ${decimal(sum.rating, 1)}`, sum.rating < 3 ? 'neg' : '');
     if (sum.unranked) row(tx(T.unranked), tx(T.yes));
     row(tx(S.row_best), money(sum.best));

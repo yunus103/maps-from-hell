@@ -6,7 +6,7 @@ import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGra
 import { setDistrictData } from '../src/world/districtMap';
 import { closeStreets, withMurals } from '../src/world/trapLayout';
 import { BASE_MODIFIERS } from '../src/game/types';
-import type { ActiveOrder, CarSample, DecisionOutcome, DeliveryResult, EdgeId, NavEvent, NodeId, OrderOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
+import type { ActiveOrder, CarSample, DecisionOutcome, DeliveryResult, EdgeId, NavEvent, NodeId, OrderOffer, PairOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
 import { ITEMS, carPos, makeOffers, routeLeg, startOrder } from '../src/game/orders';
 import { createShift, seededRandom } from '../src/game/shift';
 import { createTip } from '../src/game/tip';
@@ -142,6 +142,7 @@ export interface Player {
   crashes: number; // own crashes per km
   picky: boolean; // takes the offer that pays best for its time
   pick?: (offers: OrderOffer[]) => number; // instead: its own choice on the board (careerSim)
+  pickPair?: (pair: PairOffer, offers: OrderOffer[]) => boolean; // takes two at once when they are offered
 }
 // Speeds are set so the average player makes the ~5 deliveries of a 10-minute shift (GDD D52).
 export const PLAYERS: Player[] = [
@@ -227,8 +228,8 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
     if (st.phase === 'shiftEnd') return;
     if (st.phase === 'board' && st.offers.length) {
       const worth = (o: OrderOffer) => (o.baseFare + o.tipStart) / (o.routeLength / p.speed + 12);
-      const i = p.pick ? p.pick(st.offers) : p.picky ? st.offers.reduce((b, o, k) => (worth(o) > worth(st.offers[b]) ? k : b), 0) : Math.floor(rand() * st.offers.length);
-      shift.pickOffer(i);
+      if (st.pair && p.pickPair?.(st.pair, st.offers)) shift.pickPair();
+      else shift.pickOffer(p.pick ? p.pick(st.offers) : p.picky ? st.offers.reduce((b, o, k) => (worth(o) > worth(st.offers[b]) ? k : b), 0) : Math.floor(rand() * st.offers.length));
     } else if (st.phase === 'update') shift.closeUpdate();
     else if (st.phase === 'cards') shift.pickCard(Math.floor(rand() * st.cardChoices.length));
     else if (st.phase === 'continue') shift.declineContinue();
@@ -297,4 +298,5 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
     if (impact > 0) shift.applyDamage(impact - 2);
     drain();
   }
+  throw new Error(`shift never ended: ${shift.state.phase}, ${shift.state.order?.offer.item.id ?? 'no order'}`);
 }
