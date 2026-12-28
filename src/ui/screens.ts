@@ -29,6 +29,7 @@ import { openMoreMenu } from './moreMenu';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { jobById } from '../game/missions/vehicleJobs';
+import { itemEmoji } from '../game/orders';
 
 const ICON = 'ui/icons/';
 // A new screen ignores input this long, so a key mashed for the previous screen can't pick blind here.
@@ -252,11 +253,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     }
 
     const art = el('div', 'ticket-art', card);
-    if (o.item.icon.includes('/')) pic(o.item.icon, '📦', 'ticket-img', art);
+    if (o.item.icon.includes('/')) pic(o.item.icon, itemEmoji(o.item), 'ticket-img', art);
     else el('span', 'ticket-img fb', art, o.item.icon);
     el('div', 'ticket-item', card, tx(o.item.name));
-    // Passenger items may already be named after the passenger: don't print the name twice.
-    if (o.customer && tx(o.customer) !== tx(o.item.name)) {
+    // Passenger items may already be named after the passenger ("Nuri Dede (kahveye)"): don't print the name twice.
+    if (o.customer && !tx(o.item.name).startsWith(tx(o.customer))) {
       const c = el('div', 'ticket-cust', card);
       el('span', 'ticket-cust-label', c, tx(o.package === 'passenger' ? S.ticket_passenger : S.ticket_customer));
       el('span', 'ticket-cust-name', c, tx(o.customer));
@@ -303,7 +304,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     p.stops.forEach((who, i) => {
       if (i === 2) el('span', 'pair-arrow', stops, '→');
       if (i % 2 === 0) pic(ICON + (i === 0 ? 'pickup.svg' : 'destination.svg'), i === 0 ? '🏪' : '🏠', 'pair-ico', stops);
-      pic(p.orders[who].item.icon, '📦', 'pair-img', stops);
+      pic(p.orders[who].item.icon, itemEmoji(p.orders[who].item), 'pair-img', stops);
     });
     const text = el('span', 'pair-text', strip);
     el('strong', '', text, tx(S.pair_take));
@@ -318,11 +319,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   function buildBoard(s: ShiftState) {
-    const sc = screen('scr-board');
+    const only = s.offers.length === 1 && s.offers[0].mission && s.offers[0].customer;
+    const sc = screen(`scr-board${only ? ' scr-only' : ''}`);
     const head = el('div', 'scr-head', sc);
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
-    const only = s.offers.length === 1 && s.offers[0].mission && s.offers[0].customer;
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
     el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : tx(S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);

@@ -18,6 +18,7 @@ import { readJSON, writeJSON } from '../storage';
 import { HORN } from './touch';
 import { viewport } from './viewport';
 import { decimal } from './format';
+import { itemEmoji } from '../game/orders';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
 
@@ -381,7 +382,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     if (last.get(orderItem) !== offer.id) {
       last.set(orderItem, offer.id);
       orderItem.textContent = '';
-      if (offer.item.icon.includes('/')) pic(offer.item.icon, '📦', 'item-img', orderItem);
+      if (offer.item.icon.includes('/')) pic(offer.item.icon, itemEmoji(offer.item), 'item-img', orderItem);
       else el('span', 'item-img fb', orderItem, offer.item.icon);
       drawLoad = null;
       orderItem.classList.remove('live', 'wide');
@@ -404,7 +405,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       orderSecond.textContent = '';
       if (second) {
         orderSecond.title = tx(S.also_aboard, { item: tx(second.item.name) });
-        pic(second.item.icon, '📦', 'second-img', orderSecond);
+        pic(second.item.icon, itemEmoji(second.item), 'second-img', orderSecond);
       }
     }
     setClass(orderSecond, 'aboard', s.second?.phase === 'toDropoff');
