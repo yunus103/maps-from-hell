@@ -569,6 +569,33 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '📦✅',
   },
+  two_taken: {
+    text: t('Two at once? Look at you, all grown up.', 'İkisi birden ha? Sen ne ara büyüdün canım?'),
+    variants: [
+      t('Two customers, one car, and me. It got crowded in here.', 'İki müşteri, bir araba, bir de ben. Kalabalık olduk.'),
+      t("Took them both. We'll find out at the door whose is whose.", 'İkisini de aldın. Hangisi kiminmiş, kapıda anlarız.'),
+    ],
+    mood: 'impressed',
+    emoji: '📦📦',
+  },
+  two_first: {
+    text: t("One down. Don't forget the one in the back.", 'Biri gitti, biri kaldı. Arkadakini unutma.'),
+    variants: [
+      t('You did hand over the right one? Never mind, too late now.', 'Doğru paketi verdin, değil mi? Neyse, geçti artık.'),
+      t('First door done. The other one has been watching the map all this time.', 'İlk kapı tamam. Öbürü deminden beri haritaya bakıyor.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '📦➡️',
+  },
+  two_done: {
+    text: t("Both where they belong. I was sure you'd mix them up.", 'İkisi de yerini buldu. Karıştırırsın diye bekliyordum.'),
+    variants: [
+      t('Two doors, no mix-up. Ruined my mood.', 'İki kapı, sıfır vukuat. Moralimi bozdun.'),
+      t('A double delivery. I do the talking, you get the money.', 'Çifte teslimat. Çenesi yorulan ben, parayı alan sen.'),
+    ],
+    mood: 'impressed',
+    emoji: '📦📦✅',
+  },
   re_honesty_over: {
     text: t('Honesty patch rolled back. Feedback was: too honest.', 'Dürüstlük yaması geri alındı. Geri bildirim: fazla dürüst.'),
     mood: 'deceptive',

@@ -20,6 +20,9 @@ export const S = {
 
   board_title: { en: 'New orders', tr: 'Yeni siparişler' },
   board_sub: { en: 'Pick one. The other two go to someone hungrier.', tr: 'Birini seç. Diğer ikisini daha aç biri kapar.' },
+  pair_take: { en: 'Take both', tr: 'İkisini birden al' },
+  pair_bonus: { en: 'Double delivery +{pay}', tr: 'Çifte teslimat +{pay}' },
+  pair_pay: { en: 'Both fares', tr: 'İki ücret' },
   fare: { en: 'Fare', tr: 'Ücret' },
   route: { en: 'Route', tr: 'Rota' },
   eta: { en: 'Time', tr: 'Süre' },
@@ -73,6 +76,9 @@ export const S = {
 
   toast_picked: { en: 'Package picked up', tr: 'Paket alındı' },
   toast_boarded: { en: 'Passenger on board', tr: 'Yolcu bindi' },
+  toast_first_door: { en: 'First door +{pay}', tr: 'İlk kapı tamam +{pay}' },
+  toast_next_door: { en: 'Still to go: {item}', tr: 'Sırada: {item}' },
+  also_aboard: { en: 'Second order: {item}', tr: 'İkinci sipariş: {item}' },
   toast_cancelled: { en: 'Customer cancelled', tr: 'Müşteri iptal etti' },
   // beside the tip and the safe, two seconds each: why the tip moved (the amount follows), and once ever what it means
   tip_truth: { en: 'Right way', tr: 'Doğru yol' },
@@ -107,6 +113,7 @@ export const S = {
   res_delivered: { en: 'Delivered', tr: 'Teslim edildi' },
   res_late: { en: 'Delivered late', tr: 'Geç teslim' },
   res_tip: { en: 'Tip', tr: 'Bahşiş' },
+  res_pair: { en: 'Double', tr: 'Çifte' },
   daily_btn: { en: 'Daily Route #{n}', tr: 'Günün Rotası #{n}' },
   daily_header: { en: 'Daily Route #{n}', tr: 'Günün Rotası #{n}' },
   daily_tomorrow: { en: 'tomorrow again', tr: 'yarın yine' },
@@ -166,6 +173,7 @@ export const S = {
   row_best_chain: { en: 'Best chain', tr: 'En iyi zincir' },
   row_best_drift: { en: 'All-time best drift', tr: 'Drift rekoru' },
   row_peds: { en: 'Pedestrians hit', tr: 'Çarpılan yaya' },
+  two_parcels: { en: '2 parcels', tr: '2 paket' },
   row_unfinished: { en: 'Left in the car', tr: 'Arabada kalan' },
 
   // HUD cell labels

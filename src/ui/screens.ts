@@ -1,5 +1,5 @@
 import type {
-  DailyStatus, EndReason, L10n, OrderOffer, ScreenActions, Screens, ShiftState, ShiftSummary, UpdateDef,
+  DailyStatus, EndReason, L10n, OrderOffer, PairOffer, ScreenActions, Screens, ShiftState, ShiftSummary, UpdateDef,
 } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
@@ -327,6 +327,30 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('span', '', tv, `+${money(tip)}`);
   }
 
+  // Two of the cards in one tap (and key 4), under the tickets: what gets picked up, then where it goes, in order.
+  function pairStrip(parent: HTMLElement, p: PairOffer) {
+    const strip = el('button', 'pair', parent);
+    strip.type = 'button';
+    strip.onclick = () => act(actions.pickPair);
+    el('kbd', 'kbd pair-key', strip, '4');
+    const stops = el('span', 'pair-stops', strip);
+    p.stops.forEach((who, i) => {
+      if (i === 2) el('span', 'pair-arrow', stops, '→');
+      if (i % 2 === 0) pic(ICON + (i === 0 ? 'pickup.svg' : 'destination.svg'), i === 0 ? '🏪' : '🏠', 'pair-ico', stops);
+      pic(p.orders[who].item.icon, '📦', 'pair-img', stops);
+    });
+    const text = el('span', 'pair-text', strip);
+    el('strong', '', text, tx(S.pair_take));
+    el('span', 'pair-sub', text, tx(S.pair_bonus, { pay: money(p.bonus) }));
+    const stat = (label: L10n, value: string) => {
+      const c = el('span', 'pair-stat', strip);
+      el('span', 'stat-label', c, tx(label));
+      el('span', 'pair-val num', c, value);
+    };
+    stat(S.route, `${decimal(p.length / 1000, 1)} km`);
+    stat(S.pair_pay, money(p.orders[0].baseFare + p.orders[1].baseFare));
+  }
+
   function buildBoard(s: ShiftState) {
     const sc = screen('scr-board');
     const head = el('div', 'scr-head', sc);
@@ -351,8 +375,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('strong', '', body, tx(S.tip_help_title));
       el('span', '', body, tx(S.tip_help_short));
     }
+    if (s.pair) pairStrip(sc, s.pair);
     const lk = s.locked;
-    if (lk && !explain) {
+    if (lk && !explain && !s.pair) {
       // A teaser strip under the tickets, not a fourth card: not clickable, no key.
       const v = VEHICLES[lk.needs as VehicleId];
       const card = el('div', 'ticket-locked', sc);
@@ -623,6 +648,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         break;
       case 'board':
         if (n >= 0 && n < s.offers.length) act(() => actions.pickOffer(n));
+        else if (k === '4' && s.pair) act(actions.pickPair);
         else handled = false;
         break;
       case 'update':

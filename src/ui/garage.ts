@@ -152,7 +152,7 @@ type Cta = { label: string; act?: () => void; short?: boolean };
 export type GarageOpts = {
   onClose?: () => void;
   onRoad?: boolean; // opened from a place mid-shift
-  order?: ItemDef | null; // the running order's item: vehicles that can't carry it can't be picked
+  orders?: ItemDef[]; // the running orders' items: vehicles that can't carry them can't be picked
   views?: ReadonlyMap<VehicleId, HTMLImageElement>; // non-interactive intro only
 };
 
@@ -270,7 +270,7 @@ export function createGarage(root: HTMLElement) {
   // ---------- rules ----------
   function vehicleCta(v: VehicleDef): Cta {
     if (activeVehicleId() === v.id) return { label: tx(G.upgrade), act: () => setCat('parts') };
-    if (opts.order && !carries(v, opts.order)) return { label: tx(G.finish_order) };
+    if (opts.orders?.some((i) => !carries(v, i))) return { label: tx(G.finish_order) };
     if (ownsVehicle(v.id)) return { label: tx(G.select), act: () => selectVehicle(v.id) };
     const short = v.price - walletBalance();
     if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };

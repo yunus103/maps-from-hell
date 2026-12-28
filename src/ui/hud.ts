@@ -66,6 +66,7 @@ const TIP_NOTE_MS = 2000; // why the tip just moved, beside the tip and the safe
 const TIP_TOLD_KEY = 'mfh.tipTold.v1'; // reasons already explained once, ever
 const COIN_FLY_MS = 550; // tip → safe and back
 const WARN_TOAST_MS = 4500;
+const MORE_TOAST_MS = 2000; // one of two orders is over
 const HIT_TOAST_MIN = 3; // HP; smaller hits only flash
 const RATING_WARN = 3.5;
 const SHAKE_MS = 300;
@@ -202,6 +203,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   faceImg.alt = '';
   faceImg.onerror = () => faceImg.classList.add('missing');
   const moodMeter = createMoodMeter(screen);
+  const orderSecond = el('div', 'order-second', order); // two orders at once: the one that is not next
   const destPointer = createDestPointer(order);
   const minimap = createMinimap(hud);
 
@@ -394,6 +396,17 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       }
       drawLoad(o.load);
     }
+    const second = s.second?.offer;
+    if (last.get(orderSecond) !== (second?.id ?? -1)) {
+      last.set(orderSecond, second?.id ?? -1);
+      setClass(orderSecond, 'show', second !== undefined);
+      orderSecond.textContent = '';
+      if (second) {
+        orderSecond.title = tx(S.also_aboard, { item: tx(second.item.name) });
+        pic(second.item.icon, '📦', 'second-img', orderSecond);
+      }
+    }
+    setClass(orderSecond, 'aboard', s.second?.phase === 'toDropoff');
     setText(legPick, tx(offer.pickup.name));
     setText(legDrop, tx(offer.dropoff.name));
     setClass(legPick, 'active', o.phase === 'toPickup');
@@ -655,7 +668,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const ARRIVED = { fine: S.res_fine, battered: S.res_battered, mess: S.res_mess };
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}`];
+    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${r.pair ? ` · ${tx(S.res_pair)} ${money(r.pair)}` : ''}`];
     if (r.load && r.arrived) {
       const { soul, left, total, writing } = r.load;
       const reads = writing?.[total - left];
@@ -679,7 +692,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     // customerPortrait is being added on the gameplay side; read it optionally until then.
     const face = (r as DeliveryResult & { customerPortrait?: string }).customerPortrait;
     showResult(tone, {
-      title: tx(title), amount: r.fare + r.tip, stars: r.stars, lines, stamp: tx(stamp),
+      title: tx(title), amount: r.fare + r.tip + (r.pair ?? 0), stars: r.stars, lines, stamp: tx(stamp),
       portrait: face ? `ui/customers/${face}_${r.stars <= 2 ? 'angry' : 'happy'}.png` : undefined,
     });
   }
@@ -895,14 +908,21 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'delivered':
         orderOver();
-        deliveredBanner(e.result);
+        // The other parcel is on its way already: one line, no receipt over the road.
+        if (e.more) {
+          toast(tx(S.toast_first_door, { pay: money(e.result.fare + e.result.tip) }), {
+            sub: cur?.order ? tx(S.toast_next_door, { item: tx(cur.order.offer.item.name) }) : undefined, icon: 'cash.svg', kind: 'good', ms: MORE_TOAST_MS, priority: 2,
+          });
+          playSfx('coin', 0.6);
+        } else deliveredBanner(e.result);
         break;
       case 'pickedUp':
         toast(tx(e.ride ? S.toast_boarded : S.toast_picked), { icon: 'pickup.svg', kind: 'good', cause: 'order' });
         break;
       case 'cancelled':
         orderOver();
-        cancelledBanner(e.pay, !!e.fled);
+        if (e.more) toast(`${tx(S.toast_cancelled)}${e.pay > 0 ? ` +${money(e.pay)}` : ''}`, { sub: cur?.order ? tx(S.toast_next_door, { item: tx(cur.order.offer.item.name) }) : undefined, kind: 'bad', ms: MORE_TOAST_MS, priority: 2 });
+        else cancelledBanner(e.pay, !!e.fled);
         break;
       case 'target':
         target = e.place;

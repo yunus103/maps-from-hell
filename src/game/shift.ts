@@ -8,6 +8,7 @@ import {
   shouldCancel, startOrder, updatePackage,
 } from './orders';
 import { lossLira, lossWhy } from './loads';
+import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
@@ -147,7 +148,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     safe: 0,
     week: null,
     order: null,
+    second: null,
     offers: [],
+    pair: null,
     updateChoices: [],
     activeUpdates: [],
     mods: { ...BASE_MODIFIERS },
@@ -200,6 +203,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let carHeading = graph.spawn.heading;
   let cutsceneResume: ((skipped: boolean) => void) | null = null;
   let cutsceneT = 0;
+  let stops: ActiveOrder[] = []; // two orders at once: whose stop comes when, the current one first; empty with one order
+  let pairBonus = 0; // ₺ due when the second of the two arrives as well
   let fareRaise = 1; // the rank's raise on every job of the run
   let legClock = 0; // s since the current leg started
   let insureT = 0; // s of the current insurance window left
@@ -278,6 +283,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function clearOrder() {
     const phoneWasDead = state.mods.phoneDead;
     state.order = null;
+    state.second = null;
+    stops = [];
     state.cutscene = null;
     cutsceneResume = null;
     emit({ type: 'navScript', script: null });
@@ -294,13 +301,41 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     lateSaid = false;
     comboSaid = false;
     legClock = 0;
+    pairBonus = 0;
     setTarget(order.offer.pickup, 'pickup');
+  }
+
+  // Two at once, after a pickup: on to the next stop, whoever it belongs to. There is one running tip, the next door's,
+  // so it goes along.
+  function nextStop() {
+    stops = stops.slice(1);
+    const next = stops[0];
+    next.tip = state.order!.tip;
+    state.order = next;
+    state.second = stops.find((o) => o !== next)!;
+    legClock = 0;
+    if (next.phase === 'toPickup') return setTarget(next.offer.pickup, 'pickup');
+    sayPickedUp(next);
+    setTarget(next.offer.dropoff, 'dropoff');
+  }
+
+  // One of the two is over: the other one goes on as a single order, with a tip of its own.
+  function goOn(next: ActiveOrder) {
+    state.order = next;
+    runningTip.start(next);
+    lateSaid = comboSaid = false;
+    legClock = 0;
+    if (next.phase === 'toPickup') setTarget(next.offer.pickup, 'pickup');
+    else setTarget(next.offer.dropoff, 'dropoff');
   }
 
   function toBoard() {
     const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
     const raise = fareMul();
-    state.offers = b.offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * raise) }));
+    const two = state.week !== null && rankPowers(weekRank()).twoOrders;
+    const offers = two ? withPair(graph, here(), rnd, state.mods, b.offers) : b.offers;
+    state.offers = offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * raise) }));
+    state.pair = two ? findPair(graph, here(), state.offers, state.mods) : null;
     state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * raise) };
     emit({ type: 'doorClear' });
     setPhase('board');
@@ -415,7 +450,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function endShift(reason: EndReason) {
     const o = state.order;
-    const unfinished = o ? { item: o.offer.item, phase: o.phase } : null;
+    const unfinished = o ? { item: o.offer.item, phase: o.phase, both: state.second !== null } : null;
     voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
     const gross = fares + tips + adIncome + discoveryBonus + driftCash + cardCash;
     const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
@@ -538,15 +573,21 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     endShift(state.pendingEnd);
   }
 
+  function sayPickedUp(order: ActiveOrder) {
+    // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too.
+    voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid: () => state.order === order, ctx: rideCtx(order) });
+  }
+
   function pickUp(order: ActiveOrder) {
     order.phase = 'toDropoff';
     legClock = 0;
     emit({ type: 'pickedUp', ride: rideCtx(order).ride });
+    if (state.second) return; // the next update goes on to nextStop(), once everyone has seen this one aboard
     // Lines about this order are moot once it is delivered or cancelled.
     const valid = () => state.order === order;
-    // Some names end in a dot ("Kardeşler Apt.") and the line ends in one too. Not in the FTUE: its scripted lie is
-    // the next junction, a few seconds away, and this line could hold it until the junction had been passed.
-    if (state.phase !== 'ftue') voice.say('re_picked_up', { params: { name: tx(order.offer.dropoff.name).replace(/\.$/, '') }, valid, ctx: rideCtx(order) });
+    // Not in the FTUE: its scripted lie is the next junction, a few seconds away, and this line could hold it until
+    // the junction had been passed.
+    if (state.phase !== 'ftue') sayPickedUp(order);
     if (state.phase === 'driving' && order.offer.twist === 'phone_dead') {
       voice.say('re_phone_dead', { valid });
       syncMods();
@@ -571,19 +612,25 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       const o = order.offer;
       result = { ...result, stars: 5, late: false, lateBy: 0, fare: o.baseFare, tip: o.tipStart, condition: 100 };
     }
-    emit({ type: 'delivered', result });
+    if (state.second) emit({ type: 'delivered', result, more: true });
+    else {
+      if (pairBonus > 0) result = { ...result, pair: pairBonus };
+      emit({ type: 'delivered', result });
+    }
     clearOrder();
     return result;
   }
 
   function finishDelivery(order: ActiveOrder) {
+    const other = state.second;
     const result = complete(order);
     const door = missions.doorMoment(order, result, rnd);
     if (door) emit({ type: 'door', moment: door });
     missions.onDelivered(order.offer, result);
-    fares += result.fare;
+    const fare = result.fare + (result.pair ?? 0);
+    fares += fare;
     tips += result.tip;
-    state.money += result.fare + result.tip;
+    state.money += fare + result.tip;
     const ad = Math.round(state.mods.adPerDelivery * state.mods.adMul);
     if (ad > 0) {
       adIncome += ad;
@@ -593,10 +640,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     rate(result.stars);
     const line = result.load?.soul === 'fish' ? 'load_fish_bye' : result.arrived === 'mess' ? 're_mess' : result.stars >= 5 ? 're_five_star' : result.stars === 2 ? 're_two_star' : result.stars <= 1 ? 're_one_star'
       : result.tip > 0 && !result.late ? 're_tip' : null;
-    if (line) voice.say(line, { ctx: rideCtx(order) });
+    if (other) voice.say('two_first', { valid: () => state.order === other });
+    else if (result.pair && result.stars >= 4) voice.say('two_done');
+    else if (line) voice.say(line, { ctx: rideCtx(order) });
     starsSum += result.stars;
     state.deliveries++;
     firstTime('first_delivery');
+    if (other) return goOn(other);
     expireOneOrder();
     syncMods();
     if (!checkEnd(toUpdateOrBoard)) hold(RESULT_HOLD, toUpdateOrBoard);
@@ -618,6 +668,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function cancelOrder(riderOut = false) {
     const o = state.order;
     if (!o || !target) return;
+    const other = state.second;
     missions.onCancelled(o.offer);
     const left = routeLeg(graph, here(), target).length + (o.phase === 'toPickup' ? graph.placeDist(o.offer.pickup, o.offer.dropoff) : 0);
     const pay = calledOffFare(o.offer, left);
@@ -631,7 +682,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       rate(CANCEL_STARS);
     }
     clearOrder();
-    emit({ type: 'cancelled', pay, fled: riderOut });
+    emit({ type: 'cancelled', pay, fled: riderOut, more: other !== null });
+    if (other) {
+      pairBonus = 0;
+      return goOn(other);
+    }
     expireOneOrder();
     syncMods();
     // A bad order still earns the next update: the shift should not stall on a rough start.
@@ -660,9 +715,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function updateOrder(dt: number, car: CarSample, ftue: boolean) {
+    if (state.second && stops.length > 2 && state.order?.phase === 'toDropoff') nextStop(); // just picked up, a pickup or both doors still to go
     const order = state.order;
     if (!order) return;
     order.elapsed += dt;
+    // The other parcel lies safe in the back: only the one on the strip, the next to be delivered, can be damaged.
+    if (state.second) state.second.elapsed += dt;
     order.doorWait = undefined;
     legClock += dt;
     if (!ftue) runningTip.update(order, dt);
@@ -732,7 +790,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.safe = 0;
     state.week = null;
     state.order = null;
+    state.second = null;
+    stops = [];
     state.offers = [];
+    state.pair = null;
     state.updateChoices = [];
     state.activeUpdates = [];
     state.mods = { ...BASE_MODIFIERS };
@@ -870,15 +931,35 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setPhase('title');
   }
 
-  function pickOffer(index: number) {
-    const offer = state.offers[index];
-    if (state.phase !== 'board' || !offer) return;
+  function leaveBoard() {
     state.offers = [];
+    state.pair = null;
     state.locked = null;
     voice.drop('shift_start');
     voice.drop('shift_fixed');
     emit({ type: 'doorClear' });
     setPhase('driving');
+  }
+
+  // No twists on two at once: the round is as agreed on the board.
+  function pickPair() {
+    const { pair } = state;
+    if (state.phase !== 'board' || !pair) return;
+    leaveBoard();
+    missions.startPair();
+    const orders = pair.orders.map(startOrder);
+    const round = pair.stops.map((i) => orders[i]);
+    activate(round[0]);
+    stops = round;
+    state.second = round[1];
+    pairBonus = pair.bonus;
+    voice.say('two_taken', { valid: () => state.second !== null });
+  }
+
+  function pickOffer(index: number) {
+    const offer = state.offers[index];
+    if (state.phase !== 'board' || !offer) return;
+    leaveBoard();
     const order = startOrder({ ...offer, twist: missions.rollTwist(offer, rnd) });
     activate(order);
     if (offer.mission) syncMods();
@@ -1097,7 +1178,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   return {
-    state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
+    state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickPair, pickUpdate, setPaused, update, onNavEvent, applyDamage,
     acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

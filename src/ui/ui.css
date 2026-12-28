@@ -221,6 +221,12 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .leg-pick.active { color: var(--orange-lo); }
 .leg-drop.active { color: var(--green); }
 .leg-arrow { opacity: 0.6; }
+/* two orders at once: a small picture of the other one, pale until it is in the car */
+.order-second { display: none; flex: none; width: 2em; height: 2em; place-items: center; background: var(--paper); border: var(--line); border-radius: 50%; }
+.order-second.show { display: grid; }
+.second-img { width: 1.5em; height: 1.5em; object-fit: contain; }
+.second-img.fb { width: auto; height: auto; }
+.order-second:not(.aboard) .second-img { opacity: 0.45; }
 .order-cell {
   display: flex; align-items: center; gap: 0.35em; flex: none;
   padding: 0.25em 0.55em 0.25em 0.3em;
@@ -527,7 +533,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .btn:hover { transform: translateY(-0.1em); box-shadow: 0 0.35em 0 var(--ink); }
 .btn:active { transform: translateY(0.2em); box-shadow: 0 0.05em 0 var(--ink); }
-.btn:focus-visible, .ticket:focus-visible, .upd:focus-visible, .lang-btn:focus-visible {
+.btn:focus-visible, .ticket:focus-visible, .pair:focus-visible, .upd:focus-visible, .lang-btn:focus-visible {
   outline: 0.2em solid var(--gold); outline-offset: 0.25em;
 }
 .btn-primary { background: var(--orange); }
@@ -701,6 +707,21 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .locked-ico { font-size: 1.5em; }
 .locked-name, .locked-need { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .locked-need { opacity: 0.8; }
+.pair {
+  position: relative; display: flex; align-items: center; gap: 1.2em; max-width: 100%; min-height: 44px; padding: 0.45em 1.2em;
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer; pointer-events: auto;
+  background: var(--gold); border: var(--line); border-radius: 0.9em; box-shadow: var(--drop); transition: transform 0.12s;
+}
+.pair:hover { transform: translateY(-0.2em); }
+.pair-key { position: absolute; top: -0.7em; left: -0.7em; }
+.pair-stops { display: flex; align-items: center; gap: 0.3em; }
+.pair-ico { width: 1.5em; height: 1.5em; }
+.pair-img { width: 2.4em; height: 2.4em; object-fit: contain; }
+.pair-arrow { font-size: 1.3em; font-weight: 900; margin-inline: 0.15em; }
+.pair-text, .pair-stat { display: flex; flex-direction: column; line-height: 1.15; white-space: nowrap; }
+.pair-text strong { font-size: 1.35em; font-weight: 900; }
+.pair-sub { font-weight: 700; }
+.pair-val { font-size: 1.35em; font-weight: 900; }
 .ticket-art { display: grid; place-items: center; height: 7em; }
 .ticket-img { width: 7em; height: 7em; object-fit: contain; }
 .ticket-img.fb { width: auto; height: auto; font-size: 4.5em; }
@@ -1152,6 +1173,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .ticket:not(.ticket-big) .ticket-note, .ticket-big .ticket-cust { display: none; } /* no room on a phone; customer name stays, or why it is hard */
   .big-tab { left: 0.5em; transform: rotate(-2deg); } /* the badges are at the right */
   .ticket-locked { padding: 0.2em 0.8em; font-size: 11px; gap: 0.5em; }
+  .pair { padding: 0.15em 1em; gap: 1em; font-size: 11px; }
+  .pair-key { display: none; }
   .locked-ico { font-size: 1.3em; }
 
   /* continue: info on the left, the two big buttons on the right, between the thumbs */
@@ -1187,7 +1210,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .hud-order :is(.order-cell, .dest-pointer) { padding-inline: 0.25em 0.4em; }
 }
 @container app (max-height: 500px) and (max-width: 720px) {
-  .hud-order .order-item:not(.live) { display: none; }
+  .hud-order:not(:has(.order-second.show)) .order-item:not(.live) { display: none; } /* with two orders the picture says which one is next */
   /* an SE with the clip button too has no room: the strip drops to its own row under the corner buttons, centred
      between the tip row and the phone */
   #ui:has(.corner.drive .cbtn-clip:not([hidden])) .hud:not([data-phase="ftue"]) .hud-order:has(.order-pkg.show, .order-item.live) {
@@ -1415,6 +1438,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .ticket-item { text-align: left; font-size: 1.2em; }
   .ticket-cust { justify-content: flex-start; margin-top: 0; }
   .ticket-locked { flex-wrap: wrap; }
+  .pair { flex-wrap: wrap; justify-content: center; gap: 0.4em 1.2em; }
 
   .upd-cards { grid-template-columns: minmax(0, 1fr); width: min(30em, 100%); gap: 1.1em; }
   .upd { flex-direction: row; align-items: center; gap: 1em; text-align: left; }
