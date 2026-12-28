@@ -47,6 +47,7 @@ import { createDriftScore } from './game/drift';
 import { createMechanic } from './game/mechanic';
 import { createPackageFx } from './game/packageFx';
 import { createPassengers } from './game/passengers';
+import { createPassengerFigure } from './game/passengerFigure';
 import { createLoad } from './game/load';
 import { showRewardedAd } from './game/ads';
 import { createDriftMeter } from './ui/driftMeter';
@@ -606,7 +607,7 @@ function createGame(graph: WorldGraph) {
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
-  const passengers = createPassengers(scene, graph, voice, shift);
+  const passengers = createPassengers(createPassengerFigure(scene), graph, voice, shift);
   const load = createLoad(car.model);
   const garageStop = createGarageStop(scene, graph);
   const actions: ScreenActions = {
@@ -1095,6 +1096,7 @@ function updateGame(dt: number, impact: number) {
   const live = DRIVE_PHASES.includes(phase);
   // The city keeps moving behind menus; it freezes with the pause screen and has nothing to show on the title.
   const cityEvents = phase === 'paused' || phase === 'title' ? NO_CITY_EVENTS : city.update(dt, sample, live);
+  sample.nearMiss = cityEvents.some((e) => e.type === 'nearMiss');
   crashLineCooldown -= dt;
   if (live) {
     let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul * (game?.shift.state.mods.carDamageMul ?? 1);
@@ -1205,6 +1207,9 @@ function updateGame(dt: number, impact: number) {
         }
         break;
       }
+      case 'riderOut': // their scene shows them on the pavement
+        setPassengerSeated(car.model, null);
+        break;
       case 'packageRuined':
         juice.packageBreak(shift.state.order?.offer.item.id ?? '');
         runLog.smashed++;

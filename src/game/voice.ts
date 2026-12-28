@@ -29,6 +29,7 @@ const SETTLE = 3.5;
 // TALK_WINDOW seconds was speech. Nav and critical lines ignore it. TALK_CAP = 1 switches it off.
 const TALK_CAP = 0.3;
 const TALK_WINDOW = 20;
+const WHISPER = 0.4; // × YOLDAŞ's volume while a passenger sleeps
 const REACT_TTL = 3; // s a reaction may wait for the slot before it is out of date
 const CHATTER_TTL = 1.5;
 const NAV_TTL = 6; // a nav line without its own valid()
@@ -185,6 +186,7 @@ export function createVoice(): Voice & VoiceHold {
   let mods: ShiftModifiers = BASE_MODIFIERS;
   let paused = false;
   let held = false;
+  let whisper = false;
   let unlocked = false;
   let cur: Playing | null = null;
   let pending: Request[] = []; // waiting for the slot, in say() order
@@ -572,7 +574,7 @@ export function createVoice(): Voice & VoiceHold {
       u.lang = v.lang;
       u.rate = rate;
       u.pitch = pitch;
-      u.volume = ttsVolume();
+      u.volume = ttsVolume() * loudness(p);
       u.onend = end;
       u.onerror = end;
       synth.speak(u);
@@ -597,10 +599,12 @@ export function createVoice(): Voice & VoiceHold {
     p.tts('no-clip');
   }
 
+  const loudness = (p: Playing) => (whisper && p.req.yoldas && !p.req.beat ? WHISPER : 1);
+
   function startClip(p: Playing, buf: AudioBuffer, end: () => void) {
     const c = p.clip!;
     p.loadWait = -1;
-    c.stop = playVoiceBuffer(buf, c.offset, end);
+    c.stop = playVoiceBuffer(buf, c.offset, end, loudness(p));
     c.startedAt = audioTime();
     // The clip starts now (after any load wait): the subtitle follows its real length.
     p.estimate = p.age + (buf.duration - c.offset) + 0.3;
@@ -783,6 +787,9 @@ export function createVoice(): Voice & VoiceHold {
     },
     turnAhead(eta) {
       turnEta = eta;
+    },
+    setWhisper(on) {
+      whisper = on;
     },
     setMood(level) {
       moodLevel = level;

@@ -44,6 +44,9 @@
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 
+.pcard-tag.bad { color: var(--red); opacity: 1; font-style: normal; font-weight: 800; }
+.pcard-tag.info { color: var(--teal-lo); opacity: 1; font-style: normal; font-weight: 800; }
+
 .pcard-row { display: flex; align-items: center; gap: 0.4em; margin-top: 0.45em; }
 .pcard-mood-ico { font-size: 1.25em; line-height: 1; }
 .pcard-mood {

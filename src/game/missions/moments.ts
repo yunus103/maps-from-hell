@@ -1,5 +1,6 @@
-import type { ActiveOrder, L10n, OrderOffer } from '../types';
+import type { ActiveOrder, L10n, OrderOffer, PassengerId } from '../types';
 import type { CutsceneBeat, CutsceneDef } from './contract';
+import { pickFrom } from '../lineBag';
 import { readJSON, writeJSON } from '../../storage';
 import { anchorById, anchorOfPlace } from '../../world/tiles/anchors';
 import { districtAt, type DistrictKey } from '../../world/districtMap';
@@ -97,6 +98,50 @@ const FIRST_DAY: Moment = {
     ],
   },
 };
+
+// ---------- A passenger gets out (game/patience.ts) ----------
+// On the pavement beside the car, wherever it stands: 'spot' without an anchor. Who may leave: patience.ts TEMPER.
+const AYSE = l('Ayşe Teyze', 'Auntie Ayşe');
+const KEREM = l('Plazacı Kerem', 'Office Guy Kerem');
+const RIDER_OUT: Partial<Record<PassengerId, Omit<CutsceneDef, 'id'>[]>> = {
+  teyze: [
+    {
+      template: 'spot', cast: { rider: 'teyze' },
+      beats: [
+        beat('teyze', AYSE, l('Al, buraya kadarının parası. Ehliyeti bakkaldan mı aldın sen?', 'Here, that covers it up to here. Did you get your licence at the corner shop?'), 'rider', 'angry'),
+        beat('yoldas', YOLDAS, l('Yumurtaları da götürdü. Menemen hayal oldu.', 'She took the eggs too. There goes the menemen.')),
+      ],
+    },
+    {
+      template: 'spot', cast: { rider: 'teyze' },
+      beats: [
+        beat('teyze', AYSE, l('Dizlerim sızlıyor ama yürürüm! Senin arabandan sağlamdır!', "My knees ache, but I'll walk! They're in better shape than your car!"), 'rider', 'angry'),
+        beat('yoldas', YOLDAS, l('Seni bütün apartmana anlatacak, haberin olsun.', "The whole building will hear about you, just so you know.")),
+      ],
+    },
+  ],
+  plaza: [
+    {
+      template: 'spot', cast: { rider: 'business' },
+      beats: [
+        beat('plaza', KEREM, l('Hakan Bey, geç kalıyorum. Hayır, trafik değil. Şoför.', "Hakan Bey, I'm running late. No, not the traffic. The driver."), 'rider', 'phone'),
+        beat('yoldas', YOLDAS, l('Plazacı gitti. Toplantı da tam ısınmıştı ya.', 'There goes the office guy. And the meeting was just getting good.')),
+      ],
+    },
+    {
+      template: 'spot', cast: { rider: 'business' },
+      beats: [
+        beat('plaza', KEREM, l('Buraya kadarını ödedim. Fişini de kesersin artık.', "I've paid up to here. And I'll be needing a receipt."), 'rider', 'angry'),
+        beat('yoldas', YOLDAS, l('Adam indi, hâlâ fiş diyor. Bas gidelim.', "He's out of the car and still on about the receipt. Step on it.")),
+      ],
+    },
+  ],
+};
+
+export function riderOutScene(id: PassengerId): CutsceneDef | null {
+  const list = RIDER_OUT[id];
+  return list ? { id: `iniyor_${id}`, ...pickFrom(`rider_out_${id}`, list) } : null;
+}
 
 // ---------- The pool ----------
 const MOMENTS: Moment[] = [
@@ -526,6 +571,7 @@ export const ftueScene = (at: 'pickup' | 'arrival'): CutsceneDef => ({ id: `ftue
 export function devMoments(): Record<string, CutsceneDef> {
   const out: Record<string, CutsceneDef> = { ftue_pickup: ftueScene('pickup'), ftue_arrival: ftueScene('arrival'), ilk_gun: { id: 'ilk_gun', ...FIRST_DAY.scene } };
   for (const m of MOMENTS) out[m.id] = { id: m.id, ...m.scene };
+  for (const [who, list] of Object.entries(RIDER_OUT)) list.forEach((s, i) => (out[`iniyor_${who}_${i + 1}`] = { id: `iniyor_${who}`, ...s }));
   return out;
 }
 

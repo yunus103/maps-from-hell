@@ -2,22 +2,28 @@ import './passenger.css';
 import type { GamePhase, L10n, PassengerId, PassengerView, Turn } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { PASSENGERS } from '../game/passengers';
+import { ANGRY_AT, WARN_AT } from '../game/patience';
 import { el, money, pic } from './hud';
 
 const ICON = 'ui/icons/';
 const S = {
   waiting: { en: 'Waiting at pickup', tr: 'Alım noktasında bekliyor' } as L10n,
 };
+type Want = PassengerView['wants'];
 const WANT_SRC: Partial<Record<Turn, string>> = { left: 'turn_left.svg', right: 'turn_right.svg', straight: 'straight.svg' };
 const WANT_FB: Partial<Record<Turn, string>> = { left: '↰', right: '↱', straight: '↑' };
+const HAPPY = 0.8;
 const MOOD_DROP_SHAKE = 0.08; // a mood fall this big in one frame (a crash) shakes the portrait
 
+// The faces change where the passenger speaks up (game/patience.ts): warned, then angry.
+const WARNED = WARN_AT / 100;
+const ANGRY = ANGRY_AT / 100;
 function moodFace(m: number): string {
-  return m >= 0.75 ? '😄' : m >= 0.5 ? '🙂' : m >= 0.3 ? '😐' : m >= 0.15 ? '😠' : '🤬';
+  return m >= HAPPY ? '😄' : m > WARNED ? '🙂' : m > ANGRY ? '😐' : m > 0.12 ? '😠' : '🤬';
 }
 
 type Portrait = 'happy' | 'neutral' | 'annoyed';
-const portraitFor = (m: number): Portrait => (m >= 0.6 ? 'happy' : m >= 0.3 ? 'neutral' : 'annoyed');
+const portraitFor = (m: number): Portrait => (m > WARNED ? 'happy' : m > ANGRY ? 'neutral' : 'annoyed');
 
 // Restart a one-shot CSS animation class. Re-added a frame later (this runs inside the render loop's frame), so the
 // removal gets styled in between without forcing a layout mid-frame.
@@ -60,10 +66,12 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
   function setPortrait(pid: PassengerId, p: Portrait) {
     portrait = p;
     faceBox.replaceChildren();
-    pic(`ui/passengers/${pid}_${p}.png`, PASSENGERS[pid].emoji, 'pcard-face', faceBox);
+    if (pid === 'sleeper') el('span', 'pcard-face fb', faceBox, p === 'annoyed' ? '😠' : PASSENGERS[pid].emoji); // no portraits yet
+    else pic(`ui/passengers/${pid}_${p}.png`, PASSENGERS[pid].emoji, 'pcard-face', faceBox);
   }
   let tip = NaN;
-  let want: Turn | null = null;
+  let want: Want = null;
+  let note: PassengerView['note'] = null;
 
   function setShown(s: boolean) {
     if (s !== shown) card.classList.toggle('show', (shown = s));
@@ -85,6 +93,8 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
     mood = -1;
     tip = NaN;
     want = null;
+    note = null;
+    tag.className = 'pcard-tag';
     bubble.classList.remove('show');
   }
 
@@ -100,10 +110,16 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
         if (mood >= 0 && mood - v.mood > MOOD_DROP_SHAKE) kick(faceBox, 'shake');
         mood = v.mood;
         moodFill.style.setProperty('--v', mood.toFixed(3));
-        const f = moodFace(mood);
-        if (f !== face01) moodIco.textContent = face01 = f;
         const p = portraitFor(mood);
         if (p !== portrait) setPortrait(v.id, p);
+      }
+      const f = v.asleep ? '💤' : moodFace(mood);
+      if (f !== face01) moodIco.textContent = face01 = f;
+      // Why their patience fell takes the tagline's place for a moment: the player always knows, and nothing new opens.
+      if (v.note !== note) {
+        note = v.note;
+        tag.textContent = tx(note ? note.text : PASSENGERS[v.id].tagline);
+        tag.className = `pcard-tag${note ? ` ${note.tone}` : ''}`;
       }
       if (v.tipDelta !== tip) {
         if (!Number.isNaN(tip)) kick(faceBox, v.tipDelta > tip ? 'bounce' : 'shake');
@@ -116,9 +132,10 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
         want = v.wants;
         bubble.classList.toggle('show', want !== null);
         if (want) {
-          wantImg.classList.remove('missing');
-          wantImg.src = ICON + (WANT_SRC[want] ?? 'straight.svg');
-          wantFb.textContent = WANT_FB[want] ?? '↑';
+          const photo = want === 'photo';
+          wantImg.classList.toggle('missing', photo);
+          if (!photo) wantImg.src = ICON + (WANT_SRC[want as Turn] ?? 'straight.svg');
+          wantFb.textContent = photo ? '📸' : WANT_FB[want as Turn] ?? '↑';
           kick(bubble, 'pop');
         }
       }

@@ -499,7 +499,7 @@ export function lockedCard(ctx: BoardCtx): LockedCard | null {
   };
 }
 
-const RIDER_EMOJI: Record<PassengerId, string> = { teyze: '👵', abi: '😎', plaza: '💼', tourist: '📸', grandpa: '👴', bride: '👰', student: '🎧' };
+const RIDER_EMOJI: Record<PassengerId, string> = { teyze: '👵', abi: '😎', plaza: '💼', tourist: '📸', grandpa: '👴', bride: '👰', student: '🎧', sleeper: '😴' };
 const itemEmojiOf = (p: PassengerId) => RIDER_EMOJI[p];
 
 export function jobRule(offer: OrderOffer): JobRule {

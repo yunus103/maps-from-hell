@@ -290,11 +290,16 @@ export function fetchBuffer(url: string): Promise<AudioBuffer | null> {
 }
 
 // One-shot through the voice bus (no pause mute). Returns a stop function; onEnded fires only on a natural end.
-export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () => void): (() => void) | null {
+export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () => void, volume = 1): (() => void) | null {
   if (!ac) return null;
   const src = ac.createBufferSource();
   src.buffer = buf;
-  src.connect(voiceBus);
+  if (volume === 1) src.connect(voiceBus);
+  else {
+    const gain = ac.createGain();
+    gain.gain.value = volume;
+    src.connect(gain).connect(voiceBus);
+  }
   let stopped = false;
   src.onended = () => {
     if (!stopped) onEnded();

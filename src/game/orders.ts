@@ -8,6 +8,7 @@ import { districtAt, districts } from '../world/districtMap';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
 import { LIE_SLACK_S } from './yoldas/lies';
 import { districtTuning } from './missions/tuning';
+import { feelRide } from './patience';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
 // streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
@@ -58,9 +59,6 @@ const HEAVY_MIN_IMPACT = 6;
 const HEAVY_HIT_FREE = 5;
 const HEAVY_HIT_MUL = 4;
 const HEAVY_FLOOR = 1; // a heavy box is never ruined
-const PASSENGER_MIN_IMPACT = 4;
-const PASSENGER_HIT_FREE = 3;
-const PASSENGER_HIT_MUL = 5;
 // Board variety
 const FRAGILE_SLOT_CHANCE = 0.6; // slot B: fragile, else heavy
 const PASSENGER_SLOT_CHANCE = 0.5; // slot C: passenger, else urgent
@@ -144,6 +142,7 @@ export const ITEMS: ItemDef[] = [
   passenger('grandpa', '👴', 'Grandpa (ride)', 'Dede (yolcu)'),
   passenger('bride', '👰', 'Bride (ride)', 'Gelin (yolcu)'),
   passenger('student', '🎧', 'Student (ride)', 'Öğrenci (yolcu)'),
+  { ...passenger('sleeper', '😴', 'Night-shift worker (ride)', 'Gececi (yolcu)'), icon: '😴' }, // no portraits yet
 ];
 
 // Shown on the ticket as the customer; must match the names in passengers.ts PASSENGERS.
@@ -155,6 +154,7 @@ export const PASSENGER_NAMES: Record<PassengerId, L10n> = {
   grandpa: { en: 'Grandpa Nuri', tr: 'Nuri Dede' },
   bride: { en: 'Bride Selin', tr: 'Gelin Selin' },
   student: { en: 'Student Deniz', tr: 'Öğrenci Deniz' },
+  sleeper: { en: 'Night-Shift İsmail', tr: 'Gececi İsmail' },
 };
 
 export const itemEmoji = (i: ItemDef): string => (i.icon.includes('/') ? ART_EMOJI[i.id] ?? '📦' : i.icon);
@@ -487,8 +487,8 @@ export function shouldCancel(order: ActiveOrder): boolean {
   return order.elapsed >= CANCEL_AT * order.offer.expectedTime;
 }
 
-// Condition while the package is aboard: fragile health, heavy box condition, passenger comfort.
-// Returns true only on the frame a fragile package becomes ruined (comfort 0 is handled by the shift).
+// Condition while the package is aboard: fragile health, heavy box condition, passenger patience.
+// Returns true only on the frame a fragile package becomes ruined (patience 0 is handled by the shift).
 export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mods: ShiftModifiers): boolean {
   if (order.packageHealth <= 0) return false;
   const impact = car.impact;
@@ -507,9 +507,7 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mo
       }
       return false;
     case 'passenger':
-      if (impact >= PASSENGER_MIN_IMPACT) {
-        order.packageHealth = Math.max(0, order.packageHealth - (impact - PASSENGER_HIT_FREE) * PASSENGER_HIT_MUL);
-      }
+      feelRide(order, car, dt);
       return false;
     default:
       return false;

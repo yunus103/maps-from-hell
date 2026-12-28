@@ -7,11 +7,8 @@ import type { PassengerId } from './types';
 // (world/pedRig.ts), so waiting customers look like everybody else. Only one exists at a time.
 
 const WHO: Record<PassengerId, Archetype> = {
-  teyze: 'teyze', abi: 'genc_m', plaza: 'business', tourist: 'genc_f', grandpa: 'amca', bride: 'kadin', student: 'genc_m',
-};
-// Without the id, passengers are told apart by their clothes colour (passengers.ts PASSENGERS[id].color).
-const CAST: Record<number, Archetype> = {
-  0x7a4b8c: 'teyze', 0x1f1f24: 'genc_m', 0x2f4a6d: 'business', 0xe3a33b: 'genc_f', 0x5b4a36: 'amca', 0xf2efe9: 'kadin', 0x3f7f6a: 'genc_m',
+  teyze: 'teyze', abi: 'genc_m', plaza: 'business', tourist: 'genc_m', grandpa: 'amca', bride: 'kadin', student: 'genc_m',
+  sleeper: 'esnaf',
 };
 
 // Waves for WAVE s, then a rest, while the car is between NEAR and FAR away; otherwise just waits.
@@ -22,8 +19,8 @@ const WAVE_NEAR = 6;
 const FADE = 0.3; // s
 
 export interface PassengerFigure {
-  // y: ground (sidewalk) height; yaw: facing direction (0 = +Z); who: which passenger (else guessed from the colour)
-  show(x: number, y: number, z: number, yaw: number, color: number, who?: PassengerId): void;
+  // y: ground (sidewalk) height; yaw: facing direction (0 = +Z); who: which passenger
+  show(x: number, y: number, z: number, yaw: number, color: number, who: PassengerId): void;
   hide(): void;
   update(dt: number, car: { x: number; z: number } | null): void;
 }
@@ -48,7 +45,7 @@ export function createPassengerFigure(scene: THREE.Scene): PassengerFigure {
     show(x, y, z, yaw, color, who) {
       if (color !== lastColor) {
         lastColor = color;
-        pose.arch = (who && WHO[who]) ?? CAST[color] ?? 'genc_m';
+        pose.arch = WHO[who];
         seed = 1 + (color % 100000);
         pickLook(pose.arch, false, rand, pose.look);
         // the outfit colour is the passenger's own
