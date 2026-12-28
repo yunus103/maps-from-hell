@@ -12,7 +12,9 @@ export interface Totals {
 }
 
 const fresh = (): Totals => ({ weeks: 0, deliveries: 0, caught: 0, believed: 0, stolen: 0 });
-const save: Totals = { ...fresh(), ...readJSON<Partial<Totals> | null>(KEY, null) };
+const save = fresh();
+const stored = readJSON<Partial<Totals> | null>(KEY, null);
+for (const k of Object.keys(save) as (keyof Totals)[]) if (Number.isFinite(stored?.[k])) save[k] = stored![k]!;
 
 export const totals = (): Readonly<Totals> => save;
 

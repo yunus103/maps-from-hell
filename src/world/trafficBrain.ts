@@ -12,7 +12,8 @@ import { hyp } from '../hyp';
 // and a small director spaces the special events the player can see.
 
 // female: the kadın sürücü car (rare, a bit hesitant; someone shouts at it when the player tangles with it).
-export type Persona = 'normal' | 'aggressive' | 'dolmus' | 'taxi' | 'parker' | 'courier' | 'female'; // truck: add here
+// wedding: a car of the honking convoy (Wedding Season update).
+export type Persona = 'normal' | 'aggressive' | 'dolmus' | 'taxi' | 'parker' | 'courier' | 'female' | 'wedding'; // truck: add here
 export type Blink = 0 | 1 | 2 | 3; // off, left, right, hazards
 type Special = 'none' | 'curb' | 'uturn' | 'park';
 type Mode = 'drive' | 'knocked' | 'wreck';
@@ -120,6 +121,26 @@ const PLAYER_STILL = 1; // m/s: slower than this the player counts as parked
 const PLAYER_ROUND_T = 1.5; // s stopped behind a parked player before going round it
 const OT_SIGNAL = 1.0;
 const OT_BACK_GAP = 4; // m past the obstacle before pulling back in
+// Live Traffic: the whole pool packed into a small bubble and crawling. Cars may appear on screen too, as long as a
+// building hides them, or the street ahead of a player faster than the traffic would run empty.
+const JAM_BUBBLE = 115; // m
+const JAM_SPAWN_MIN = 30;
+const JAM_CLEAR = 8; // m between two cars at the spawn
+const JAM_AHEAD = 0.75; // of the spawns go to the streets the player is about to drive
+const JAM_HOPS = 3; // streets ahead
+const JAM_ONCOMING = 0.35; // of those; the rest queue in the player's own direction
+const JAM_DESPAWN_R = 135;
+const JAM_PACE = 0.32; // of a car's cruise
+// Wedding Season: one convoy, never far from the player.
+const CONVOY = 4; // cars; fewer on a small pool
+const CONVOY_STEP = 8; // m from one car to the next at the spawn
+const CONVOY_RING: [number, number] = [45, 130]; // m from the player at the spawn
+const CONVOY_AHEAD = 80; // m: a route goes to the junction nearest to this far ahead of the player...
+const CONVOY_STRAY = 0.4; // ...or somewhere else this often
+const CONVOY_RETRY = 0.4; // s between spawn attempts
+const CONVOY_HORN: [number, number] = [0.5, 2.2]; // s between horns
+const CONVOY_SEEN = 38; // m: this close it counts as met
+const CONVOY_CD = 45; // s between two such events
 const DISTRICT_W: Record<DistrictId, number> = { carsi: 1.3, meydan: 1.3, sahil: 1, mahalle: 0.8, sanayi: 0.75 };
 
 type Drive = {
@@ -142,6 +163,7 @@ const DRIVE: Record<Persona, Drive> = {
   aggressive: { speed: [1.05, 1.15], headway: 0.7, minGap: 1.4, accel: 3.8, honkAfter: 1.2, honkChance: 0.75, honkCd: 4, yieldMax: 1, gapTake: 10, otClear: 50, aLat: 4.2 },
   taxi: { speed: [1, 1.1], headway: 0.9, minGap: 1.8, accel: 3.4, honkAfter: 1.5, honkChance: 0.6, honkCd: 5, yieldMax: 1.5, gapTake: 6, otClear: 55, aLat: 3.6 },
   courier: { speed: [1.05, 1.2], headway: 0.8, minGap: 1.2, accel: 3.6, honkAfter: 1, honkChance: 0.5, honkCd: 4, yieldMax: 1.5, gapTake: 8, otClear: 50, aLat: 4 },
+  wedding: { speed: [0.45, 0.45], headway: 0.9, minGap: 1.8, accel: 2.4, honkAfter: 1, honkChance: 1, honkCd: 2, yieldMax: 1.5, gapTake: 0, otClear: 200, aLat: 2.4 },
   female: { speed: [0.75, 0.88], headway: 1.7, minGap: 3, accel: 2.2, honkAfter: 4, honkChance: 0.1, honkCd: 10, yieldMax: 3.5, gapTake: 0, otClear: 90, aLat: 2.4 },
 };
 const AGGRESSIVE_SHARE = 0.18;
@@ -169,6 +191,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export interface TrafficView {
   visible(x: number, y: number, z: number, r: number): boolean; // camera frustum within view distance
+  covered?(x: number, y: number, z: number): boolean; // a building stands between the camera and a car there
 }
 
 export interface TCar {
@@ -176,6 +199,7 @@ export interface TCar {
   kind: 'car' | 'dolmus' | 'moto';
   slot: number; // instance slot in its kind's mesh
   persona: Persona;
+  wed: number; // place in the wedding convoy (0 = the bride's car), −1 none; kept after a crash, for the ribbons
   halfL: number;
   halfW: number;
   active: boolean;
@@ -290,13 +314,14 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   const avenueNode = nodes.map((n) => n.edges.some((id) => edges[id].speed === 'avenue'));
   const motos = opt.motos ?? 0;
   const pool = opt.cars + opt.dolmus + motos;
+  const convoySize = Math.min(CONVOY, Math.max(2, Math.floor(opt.cars / 3)));
   const cars: TCar[] = [];
   for (let i = 0; i < pool; i++) {
     const kind = i < opt.cars ? 'car' : i < opt.cars + opt.dolmus ? 'dolmus' : 'moto';
     const dims = kind === 'car' ? opt.carDims : kind === 'dolmus' ? opt.dolmusDims : opt.motoDims!;
     const slot = kind === 'car' ? i : kind === 'dolmus' ? i - opt.cars : i - opt.cars - opt.dolmus;
     cars.push({
-      id: i, kind, slot, persona: kind === 'dolmus' ? 'dolmus' : kind === 'moto' ? 'courier' : opt.isTaxi(slot) ? 'taxi' : 'normal',
+      id: i, kind, slot, persona: kind === 'dolmus' ? 'dolmus' : kind === 'moto' ? 'courier' : opt.isTaxi(slot) ? 'taxi' : 'normal', wed: -1,
       halfL: dims.halfL, halfW: dims.halfW, active: false, gen: 0, mode: 'drive', visible: false, unseenT: 0,
       edge: 0, dir: 1, s: 0, lat: 0, latGoal: 0, rel: 0, path: null, pathD: 0, pathNode: -1, committed: false,
       next: 0, nextDir: 1, nextPath: null, route: [], ri: 0, cruise: 8, speed: 0, prevSpeed: 0,
@@ -313,6 +338,12 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
 
   let time = 0;
   let density = 1;
+  let jam = false;
+  let jamEdges: number[] = []; // the player's street and those ahead of it
+  let convoy = false;
+  let convoyT = 0; // s to the next spawn attempt
+  let convoyHornT = 0;
+  let convoySeenT = 0;
   let clock = 0;
   let px = graph.spawn.x;
   let pz = graph.spawn.z;
@@ -346,13 +377,33 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   // 09:00 starts in the morning rush, easing off by ~10:15; the evening rush builds from ~16:30.
   const rush = (c01: number) => 1 + 0.3 * Math.max(0, 1 - c01 / 0.12) + 0.35 * smooth((c01 - 0.75) / 0.15);
   const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-  const target = () => Math.min(pool, Math.max(0, Math.round(opt.base * density * rush(clock) * DISTRICT_W[district])));
+  const target = () => Math.min(convoy ? pool - convoySize : pool, Math.max(0, Math.round(opt.base * density * rush(clock) * DISTRICT_W[district])));
 
   function districtAt(x: number, z: number): DistrictId {
     const p = graph.locate(x, z);
     if (p.kind === 'edge') return edges[p.edge].district;
     if (p.kind === 'node') return edges[nodes[p.node].edges[0]].district;
     return district;
+  }
+
+  // Streets within `hops` junctions ahead of the player, its own first.
+  function streetsAhead(hops: number): number[] {
+    const p = graph.locate(px, pz);
+    if (p.kind === 'off') return [];
+    const out = p.kind === 'edge' ? [p.edge] : [];
+    let front = p.kind === 'node' ? [p.node] : [edges[p.edge].a, edges[p.edge].b].filter((n) => (nodes[n].x - px) * pfx + (nodes[n].z - pz) * pfz > 0);
+    for (let h = 0; h < hops; h++) {
+      const next: number[] = [];
+      for (const n of front) {
+        for (const id of nodes[n].edges) {
+          if (out.includes(id) || !L.usable(id)) continue;
+          out.push(id);
+          next.push(edges[id].a === n ? edges[id].b : edges[id].a);
+        }
+      }
+      front = next;
+    }
+    return out;
   }
 
   // ---------- placement ----------
@@ -394,6 +445,17 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     return best;
   }
 
+  // The convoy keeps crossing the player's way.
+  function convoyGoal(from: number): number {
+    if (rand() < CONVOY_STRAY) return pickGoal(from);
+    const x = px + pfx * CONVOY_AHEAD, z = pz + pfz * CONVOY_AHEAD;
+    let best = -1;
+    for (let n = 0; n < nodes.length; n++) {
+      if (n !== from && (best < 0 || hyp(nodes[n].x - x, nodes[n].z - z) < hyp(nodes[best].x - x, nodes[best].z - z))) best = n;
+    }
+    return best;
+  }
+
   // Sets next / nextDir / nextPath for the junction at the end of the current lane, re-planning when needed.
   function planNext(c: TCar) {
     const e = edges[c.edge];
@@ -404,9 +466,11 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       c.ri = 0;
       c.route.length = 0;
       for (let k = 0; k < 4 && !c.route.length; k++) {
-        const goal = pickGoal(node);
+        const goal = c.persona === 'wedding' ? convoyGoal(node) : pickGoal(node);
         if (goal >= 0) L.route(node, c.edge, goal, big(c), c.route);
       }
+      // Whoever leads plans for the cars behind.
+      if (c.persona === 'wedding') for (const o of cars) if (o.active && o.persona === 'wedding' && o.wed > c.wed) o.route.push(...c.route);
       if (!c.route.length) {
         // Nowhere legal to go but back: dead end (or every exit fake / wrong way).
         const legal = nodes[node].edges.filter((id) => id !== c.edge && L.usable(id) && L.legal(id, node));
@@ -554,6 +618,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   // Waited long at the line behind a car stuck in the box: take another exit whose path is clear of everyone
   // in the junction (the route is re-planned from there).
   function reroute(c: TCar, node: number) {
+    if (c.persona === 'wedding') return; // the convoy stays together
     const e = edges[c.edge];
     for (const id of nodes[node].edges) {
       if (id === c.edge || id === c.next || !L.usable(id) || !L.legal(id, node) || (big(c) && edges[id].speed === 'alley')) continue;
@@ -962,6 +1027,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.unseenT = 0;
     c.mode = 'drive';
     c.persona = personaFor(c);
+    c.wed = -1;
     c.edge = edge;
     c.dir = dir;
     c.s = s;
@@ -1001,8 +1067,9 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   // A spot on a random lane in the ring [min, max] around the player; `view` set: out of view and heading in.
   function findSpot(c: TCar, min: number, max: number, view: TrafficView | null, tries: number) {
     for (let t = 0; t < tries; t++) {
-      const e = edges[Math.floor(rand() * edges.length)];
-      if (!L.usable(e.id) || rand() * 1.3 > DISTRICT_W[e.district] || (big(c) && e.speed === 'alley')) continue;
+      const ahead = jam && jamEdges.length > 0 && rand() < JAM_AHEAD;
+      const e = edges[ahead ? jamEdges[Math.floor(rand() * jamEdges.length)] : Math.floor(rand() * edges.length)];
+      if (!L.usable(e.id) || (!ahead && rand() * 1.3 > DISTRICT_W[e.district]) || (big(c) && e.speed === 'alley')) continue;
       const dir: 1 | -1 = e.oneWay || rand() < 0.5 ? 1 : -1;
       const s0 = L.sStart(e, dir) + 3, s1 = L.sEnd(e, dir) - 3;
       if (s1 <= s0) continue;
@@ -1010,15 +1077,78 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       const q = L.lanePoint(e, dir, s, L.laneOff(e));
       const d2 = dist2P(q.x, q.z);
       if (d2 < min * min || d2 > max * max) continue;
+      if (ahead && (px - q.x) * q.dx + (pz - q.z) * q.dz > 0 && rand() > JAM_ONCOMING) continue;
       if (view) {
-        if (t < tries * 0.75 && (px - q.x) * q.dx + (pz - q.z) * q.dz <= 0) continue; // mostly lanes heading in
-        if (view.visible(q.x, q.y + 0.8, q.z, 4)) continue;
+        if (!ahead && t < tries * 0.75 && (px - q.x) * q.dx + (pz - q.z) * q.dz <= 0) continue; // mostly lanes heading in
+        if (view.visible(q.x, q.y + 0.8, q.z, 4) && !(jam && view.covered?.(q.x, q.y, q.z))) continue;
       }
       const x = q.x, z = q.z;
-      if (cars.some((o) => o.active && (o.x - x) ** 2 + (o.z - z) ** 2 < SPAWN_CLEAR * SPAWN_CLEAR)) continue;
+      if (cars.some((o) => o.active && (o.x - x) ** 2 + (o.z - z) ** 2 < (jam ? JAM_CLEAR : SPAWN_CLEAR) ** 2)) continue;
       return { edge: e.id, dir, s };
     }
     return null;
+  }
+
+  // A stretch of lane out of view near the player, long enough for the whole convoy, and the cars to put on it.
+  function spawnConvoy(view: TrafficView | null) {
+    const members = cars
+      .filter((c) => c.kind === 'car' && !opt.isTaxi(c.slot) && (!c.active || (c.wed < 0 && (!view || despawnable(c, STUCK_FAR)))))
+      .sort((a, b) => Number(a.active) - Number(b.active))
+      .slice(0, convoySize);
+    if (members.length < convoySize) return false;
+    for (let t = 0; t < 30; t++) {
+      const e = edges[Math.floor(rand() * edges.length)];
+      if (!L.usable(e.id) || e.speed === 'alley') continue;
+      const dir: 1 | -1 = e.oneWay || rand() < 0.5 ? 1 : -1;
+      const s1 = L.sEnd(e, dir) - 3 - rand() * 10;
+      if (s1 - (convoySize - 1) * CONVOY_STEP < L.sStart(e, dir) + 3) continue;
+      const fits = members.every((_, i) => {
+        const q = L.lanePoint(e, dir, s1 - i * CONVOY_STEP, L.laneOff(e));
+        const { x, y, z } = q;
+        const d2 = dist2P(x, z);
+        if (d2 < CONVOY_RING[0] ** 2 || d2 > CONVOY_RING[1] ** 2) return false;
+        if (cars.some((o) => o.active && !members.includes(o) && hyp(o.x - x, o.z - z) < SPAWN_CLEAR / 2)) return false;
+        return !view || !view.visible(x, y + 0.8, z, 4) || !!view.covered?.(x, y, z);
+      });
+      if (!fits) continue;
+      members.forEach((c, i) => {
+        if (c.active) deactivate(c);
+        activate(c, e.id, dir, s1 - i * CONVOY_STEP);
+        c.persona = 'wedding';
+        c.wed = i;
+        c.cruise = CLASS_SPEED[e.speed] * P(c).speed[0];
+        c.speed = c.prevSpeed = c.cruise;
+        c.spT = Infinity; // no curb stops
+        c.route = i === 0 ? [] : [...members[0].route];
+        c.ri = 0;
+        planNext(c);
+        stats.spawns++;
+      });
+      return true;
+    }
+    return false;
+  }
+
+  function updateConvoy(dt: number, view: TrafficView) {
+    convoySeenT -= dt;
+    const members = cars.filter((c) => c.active && c.persona === 'wedding');
+    convoyT -= dt;
+    // Crashed apart, or left far behind: a new one comes along.
+    if (members.length < 2 && convoyT <= 0) {
+      convoyT = CONVOY_RETRY;
+      spawnConvoy(view);
+      return;
+    }
+    convoyHornT -= dt;
+    if (convoyHornT <= 0 && members.length) {
+      convoyHornT = rnd(rand, CONVOY_HORN);
+      const c = members[Math.floor(rand() * members.length)];
+      honks.push({ x: c.x, z: c.z });
+    }
+    if (live && convoySeenT <= 0 && members.some((c) => c.visible && dist2P(c.x, c.z) < CONVOY_SEEN ** 2)) {
+      convoySeenT = CONVOY_CD;
+      events.push({ type: 'convoy' });
+    }
   }
 
   function freeCar(): TCar | undefined {
@@ -1029,31 +1159,38 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   function fill(n: number) {
     for (let k = 0; k < n; k++) {
       const c = freeCar();
-      const spot = c && findSpot(c, RESET_MIN, BUBBLE, null, 60);
+      const spot = c && (jam ? findSpot(c, JAM_SPAWN_MIN, JAM_BUBBLE, null, 60) : findSpot(c, RESET_MIN, BUBBLE, null, 60));
       if (!c || !spot) return;
       activate(c, spot.edge, spot.dir, spot.s);
       stats.resetFills++;
     }
   }
 
+  function refill() {
+    for (const c of cars) if (c.active) deactivate(c);
+    jamEdges = jam ? streetsAhead(JAM_HOPS) : [];
+    if (convoy) spawnConvoy(null);
+    fill(target());
+  }
+
   function population(dt: number, view: TrafficView) {
     const want = target();
-    let n = cars.reduce((a, c) => a + (c.active ? 1 : 0), 0);
+    let n = cars.reduce((a, c) => a + (c.active && c.persona !== 'wedding' ? 1 : 0), 0);
     for (const c of cars) {
       if (!c.active) continue;
       const gone =
-        despawnable(c, DESPAWN_R)
+        despawnable(c, jam ? JAM_DESPAWN_R : DESPAWN_R)
         || (c.mode === 'wreck' && despawnable(c, WRECK_FAR))
         || (c.waitT > STUCK_T && despawnable(c, STUCK_FAR));
       if (gone) {
         deactivate(c);
         stats.despawns++;
-        n--;
+        if (c.persona !== 'wedding') n--;
       }
     }
     if (n > want + 1) {
       let far: TCar | null = null;
-      for (const c of cars) if (c.active && despawnable(c, SURPLUS_R) && (!far || dist2P(c.x, c.z) > dist2P(far.x, far.z))) far = c;
+      for (const c of cars) if (c.active && c.persona !== 'wedding' && despawnable(c, SURPLUS_R) && (!far || dist2P(c.x, c.z) > dist2P(far.x, far.z))) far = c;
       if (far) {
         deactivate(far);
         stats.despawns++;
@@ -1063,7 +1200,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     if (n < want && spawnT <= 0) {
       spawnT = SPAWN_EVERY;
       const c = freeCar();
-      const spot = c && findSpot(c, SPAWN_MIN, BUBBLE, view, 12);
+      const spot = c && (jam ? findSpot(c, JAM_SPAWN_MIN, JAM_BUBBLE, view, 24) : findSpot(c, SPAWN_MIN, BUBBLE, view, 12));
       if (c && spot) {
         activate(c, spot.edge, spot.dir, spot.s);
         stats.spawns++;
@@ -1078,6 +1215,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.special = 'none';
     c.ot = 0;
     c.mode = 'knocked';
+    if (c.persona === 'wedding') c.persona = 'normal'; // out of the convoy
     c.knockT = KNOCK_T;
     c.kvx = Math.sin(c.heading) * c.speed;
     c.kvz = Math.cos(c.heading) * c.speed;
@@ -1308,7 +1446,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     }
 
     // ---- target speed ----
-    let v = c.cruise;
+    let v = jam && c.kind !== 'moto' ? c.cruise * JAM_PACE : c.cruise;
     if (c.recoverT > 0) {
       c.recoverT -= dt;
       c.blink = 1;
@@ -1763,6 +1901,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
 
   return {
     cars,
+    convoySize,
     stats,
     // shouts: where drivers' shouts at the player go (optional: the headless sims leave it out).
     update(
@@ -1784,6 +1923,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       districtT -= dt;
       if (districtT <= 0) {
         district = districtAt(px, pz);
+        jamEdges = jam ? streetsAhead(JAM_HOPS) : [];
         districtT = 1;
       }
       for (const c of cars) {
@@ -1792,6 +1932,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
         c.unseenT = c.visible ? 0 : c.unseenT + dt;
       }
       population(dt, view);
+      if (convoy) updateConvoy(dt, view);
       hitId = -1;
       if (live && car.impact >= HIT_IMPACT) {
         let best = HIT_REACH;
@@ -1803,22 +1944,25 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       for (const c of cars) if (c.active) step(c, dt, car);
       cut = false;
     },
-    setDensity(mul: number) {
-      if (mul === density) return;
+    // jammed: Live Traffic; wedding: a convoy is out.
+    setDensity(mul: number, jammed = false, wedding = false) {
+      if (mul === density && jammed === jam && wedding === convoy) return;
       density = mul;
-      if (cut) {
-        for (const c of cars) if (c.active) deactivate(c);
-        fill(target());
-      }
+      jam = jammed;
+      convoy = wedding;
+      if (cut) refill();
     },
     // A scene cut (shift start, respawn, new layout): every car re-placed around (x, z), none closer than RESET_MIN.
-    reset(x: number, z: number) {
+    reset(x: number, z: number, heading?: number) {
       px = x;
       pz = z;
+      if (heading !== undefined) {
+        pfx = Math.sin(heading);
+        pfz = Math.cos(heading);
+      }
       district = districtAt(x, z);
       for (const o of occ) o.length = 0;
-      for (const c of cars) if (c.active) deactivate(c);
-      fill(target());
+      refill();
       cut = true;
     },
     // Crossings traffic must yield to this frame (pedestrians); the list is read, not copied, until replaced.

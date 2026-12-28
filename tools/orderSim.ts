@@ -173,7 +173,7 @@ function career(graph: WorldGraph, p: Player) {
     const raise = payRaise();
     playShift(graph, shift, p, rand, (r, cap) => { if (r.tip >= cap) sum.atCap++; });
     const s = shift.state.summary!;
-    const base = s.fares / raise + s.tips + s.adIncome + s.discoveryBonus + s.driftCash + (s.cardCash ?? 0);
+    const base = s.fares / raise + s.tips + s.discoveryBonus + s.driftCash + (s.cardCash ?? 0);
     incomes.push(base);
     sum.base += base;
     sum.fares += s.fares / raise;
@@ -229,10 +229,9 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
       const worth = (o: OrderOffer) => (o.baseFare + o.tipStart) / (o.routeLength / p.speed + 12);
       const i = p.pick ? p.pick(st.offers) : p.picky ? st.offers.reduce((b, o, k) => (worth(o) > worth(st.offers[b]) ? k : b), 0) : Math.floor(rand() * st.offers.length);
       shift.pickOffer(i);
-    } else if (st.phase === 'update') {
-      const i = st.updateChoices.findIndex((u) => u.family === 'perk');
-      shift.pickUpdate(Math.max(0, i));
-    } else if (st.phase === 'continue') shift.declineContinue();
+    } else if (st.phase === 'update') shift.closeUpdate();
+    else if (st.phase === 'cards') shift.pickCard(Math.floor(rand() * st.cardChoices.length));
+    else if (st.phase === 'continue') shift.declineContinue();
     if (st.cutscene) shift.cutsceneDone();
     if (st.order?.doorWait === 'horn') shift.honk();
     drain();

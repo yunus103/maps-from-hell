@@ -160,7 +160,6 @@ export type LineId =
   | 'hes_left' | 'hes_right' | 'hes_straight' // tell: hesitation
   | 'sug_left' | 'sug_right' | 'sug_straight' // tell: "I would suggest"
   | 'pre_left' | 'pre_right' | 'pre_straight' // tell: suspiciously precise distance, param {d}
-  | 'rude_left' | 'rude_right' | 'rude_straight' // Honesty Patch
   | 'rhyme_left' | 'rhyme_right' | 'rhyme_straight' | 'rhyme_left_2' | 'rhyme_right_2' | 'rhyme_straight_2' // Rhyme Engine
   | 'rhyme_left_3' | 'rhyme_right_3' | 'rhyme_straight_3'
   | 're_recalc' | 're_recalc_sigh' | 're_crash_1' | 're_crash_2' | 're_crash_3' | 're_crash_mine'
@@ -170,7 +169,7 @@ export type LineId =
   | 're_crash_sorry' | 're_crash_count' // crash ladder (lines.ts crashLine); count: param {n}
   | 're_fake_own' | 're_fake_again' // fake road found without being sent there / the same one again
   | 're_mem_right' | 're_mem_wrong' // "last time you didn't trust me here…"
-  | 're_detour_skip' | 're_honesty_over' | 're_premium_over' | 're_insured'
+  | 're_detour_skip' | 're_premium_over' | 're_insured'
   | 're_addr_change' | 're_chain' | 're_phone_dead' | 're_phone_back' // order twists
   | 'ad_sponsor' // param {name}
   | 'conf_left' | 'conf_right' | 'conf_straight' // Confidence Meter, param {p}
@@ -184,18 +183,19 @@ export type LineId =
   | 'fk_teagarden_mine' | 'fk_teagarden_own' | 'fk_market_mine' | 'fk_market_own' | 'fk_pit_mine' | 'fk_pit_own'
   | 'fk_parking_mine' | 'fk_parking_own'
   | 'ftue_1' | 'ftue_2_left' | 'ftue_2_right' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
-  | 'shift_start' | 'shift_board' | 'shift_update' | 'shift_evening' | 'shift_evening_low' | 'shift_end'
+  | 'shift_start' | 'shift_board' | 'shift_evening' | 'shift_evening_low' | 'shift_end'
   | 'shift_fixed' // the first job of the shift is not a choice
   | 'week_reached' | 'week_missed'
   | 'ad_kebab' | 'ad_premium'
-  | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
-  | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic' // speedrun/passenger/traffic: cut, unused
-  | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge'
-  | 'upd_ad' | 'upd_mood' | 'upd_door' | 'upd_leak' // wave-2 YOLDAŞ updates (speedrun/passenger/traffic are back in use)
-  // Courier perk installs (YOLDAŞ grumbles: perks work against her) and a synergy completed
-  | 'prk_hunter' | 'prk_local' | 'prk_box' | 'prk_sahin' | 'prk_esnaf' | 'prk_deaf' | 'prk_sweet' | 'prk_kasko'
-  | 'prk_exhaust' | 'prk_pirate' | 'prk_buddy' | 'prk_ear' | 'prk_sanayi' | 'prk_credit' | 'prk_haggle'
-  | 'prk_bounty' | 'prk_teyze_net' | 'prk_dede' | 'prk_ezber' | 'syn_hit'
+  | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_rhyme' | 'upd_beta' | 'upd_ai' | 'upd_offline' | 'upd_traffic'
+  | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge' | 'upd_ad'
+  | 'upd_confessor' | 'upd_scenic' | 'upd_convoy' | 'upd_battery' | 'upd_night'
+  | 'confess_calm' | 'confess_angry' // Confessor: admits the lie a moment later
+  | 'scenic_view' | 'scenic_skip' // Scenic: praises her long way, or mourns the skipped one
+  | 'convoy_near' | 'battery_low' | 'night_start' | 'night_late'
+  // Courier cards picked (YOLDAŞ grumbles: they work against her)
+  | 'prk_hunter' | 'prk_local' | 'prk_box' | 'prk_sahin' | 'prk_sweet' | 'prk_kasko' | 'prk_buddy' | 'prk_sanayi'
+  | 'prk_credit' | 'prk_haggle' | 'prk_dede' | 'prk_ezber' | 'prk_fool' | 'prk_walls' | 'prk_greedy' | 'prk_last' | 'prk_weaver'
   | 'cut_in' // YOLDAŞ cutting herself off for a turn command
   | 're_crash_burst'; // several crashes in a few seconds
 
@@ -292,6 +292,7 @@ export interface NavView {
   distance: number | null; // metres to the node (or place); null = hide
   distanceText: string | null; // formatted; "237.4 m" for the precise tell; null when hidden
   glitch: boolean; // icon glitch tell is playing
+  trial?: number; // Premium Trial: s of perfect directions left
   locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
   target: TargetKind | null;
   mood: YoldasMood; // YOLDAŞ v2 mood level (mood meter, portrait)
@@ -324,8 +325,8 @@ export type NavEvent =
   | { type: 'mood'; level: YoldasMood; prev: YoldasMood } // YOLDAŞ mood level changed
   | { type: 'lie'; kind: LieKind; node: NodeId } // a lie was told (node -1 for wrong door)
   | { type: 'wrongDoor' } // the car reached the wrong-door decoy; routing now goes to the real place
-  | { type: 'insider'; node: NodeId } // a happy YOLDAŞ gave a guaranteed-true insider call
-  | { type: 'adPassed' } // Sponsored Route: the car drove past the sponsor (ad income)
+  | { type: 'insider'; node: NodeId; card: boolean } // a happy YOLDAŞ gave a guaranteed-true insider call; card: only thanks to one
+  | { type: 'adPassed'; name: L10n } // Sponsored Route: the car drove past the sponsor
   | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
 export interface Navigator {
@@ -464,100 +465,72 @@ export interface DeliveryResult {
 }
 
 export type UpdateId =
-  | 'reverse_lr' | 'sponsored' | 'silent' | 'honesty' | 'rhyme' | 'beta_voice' | 'ai' | 'offline' | 'drift_analytics'
-  | 'confidence' | 'crowdsourced' | 'premium' | 'teyze_voice' | 'merge'
-  | 'speedrun' | 'leak' | 'ad' | 'traffic' | 'mood' | 'door' | 'passenger_rating'
-  // Courier perks (family 'perk')
-  | 'p_hunter' | 'p_local' | 'p_box' | 'p_sahin' | 'p_esnaf' | 'p_deaf' | 'p_sweet' | 'p_kasko' | 'p_exhaust'
-  | 'p_pirate' | 'p_buddy' | 'p_ear' | 'p_sanayi' | 'p_credit' | 'p_haggle' | 'p_bounty'
-  | 'p_teyze_net' | 'p_dede' | 'p_ezber';
+  | 'reverse_lr' | 'sponsored' | 'silent' | 'rhyme' | 'beta_voice' | 'ai' | 'offline' | 'confidence' | 'crowdsourced'
+  | 'premium' | 'teyze_voice' | 'merge' | 'ad' | 'traffic' | 'confessor' | 'scenic' | 'convoy' | 'battery' | 'night'
+  // The courier's own cards (family 'perk')
+  | 'p_hunter' | 'p_local' | 'p_box' | 'p_sahin' | 'p_sweet' | 'p_kasko' | 'p_buddy' | 'p_sanayi' | 'p_credit'
+  | 'p_haggle' | 'p_dede' | 'p_ezber' | 'p_fool' | 'p_walls' | 'p_greedy' | 'p_last' | 'p_weaver';
 
-export type CardFamily = 'update' | 'perk'; // cursed YOLDAŞ update (pays tips) / courier perk (makes you stronger)
-export type CardTag = 'lie' | 'drift' | 'passenger' | 'package' | 'local' | 'car' | 'money' | 'nav';
-export type CardRarity = 'common' | 'rare' | 'legendary';
-export type SynergyId =
-  | 'dust' | 'cake' | 'esnaf' | 'teyze_tongue' | 'hunt' | 'ezber' | 'old_soil' | 'ad_break' | 'dert' | 'door_door'
-  | 'patience' | 'traffic_beast' | 'good_cop' | 'black_box' | 'heart';
-
-// Two held cards that combine: each slot is satisfied by any one of its ids (a base card or its upgrade).
-export interface SynergyDef {
-  id: SynergyId;
-  name: L10n;
-  desc: L10n; // the bonus, one short line
-  cards: [UpdateId[], UpdateId[]];
-  mods: Partial<ShiftModifiers>; // merged after the cards (same rules as combineUpdates)
-  hidden?: boolean; // "???" in the card guide until first completed in play
-}
+export type CardFamily = 'update' | 'perk'; // YOLDAŞ's update of the day (not a choice) / the courier's card (a power)
+export type UpdateGroup = 'speech' | 'directions' | 'lies' | 'road'; // at most one update per group at a time
 
 export interface ShiftModifiers {
-  tipMul: number; // × the tip a job starts with
   tipCap: number; // ₺ the running tip tops out at (combine: max)
   lieChanceMul: number;
   tellChanceMul: number;
-  timeBudgetMul: number;
   callDistance: number; // m before the node at which a command is spoken
   swapLeftRight: boolean;
   silent: boolean;
   rhyme: boolean;
-  rude: boolean;
   betaVoice: boolean;
   hideDistance: boolean;
-  honest: boolean; // Honesty Patch: no lies (one delivery)
-  sponsored: boolean; // orders detour past a sponsor shop
+  sponsored: boolean; // the way leads past the shift's sponsor shop
   oldMap: boolean; // 1987 Map: old street names, more fake-street lies
   confidence: boolean; // lines state a (lying) % certainty
   crowd: boolean; // some directions are user comments
   premium: boolean; // perfect for a while, then some directions locked
   teyzeVoice: boolean; // landmark directions
   merge: boolean; // two personas alternate, one of them lies
+  confessor: boolean; // she admits a lie a moment later
+  scenic: boolean; // every lie is the long way round, and she praises the view
+  convoy: boolean; // a slow honking wedding convoy crosses the player's way
+  jam: boolean; // Live Traffic: crawling cars packed around the player
+  battery: boolean; // her phone and the target arrow flicker
+  ad: boolean; // a skippable ad covers her phone now and then
+  night: boolean; // the shift runs from evening to dawn
   phoneDead: boolean; // per order (phone_dead twist): YOLDAŞ is silent and shows nothing
   driftCashMul: number; // × ₺ paid per banked drift point
   passengerMul: number; // × passenger tip reactions (both ways); > 1 also makes passenger offers likelier
   trafficMul: number; // × ambient traffic density
   // YOLDAŞ v2 hooks for wave-2 cards (combineUpdates: counts add, muls multiply, booleans OR)
   revealFakes: number; // undiscovered fake streets shown on the pause map
-  hidePointer: boolean; // destination pointer hidden
-  spiteMul: number; // × spite-lie weight
-  moodGainMul: number; // × heat gains (anger)
   insiderMul: number; // × insider-call chance
   // S5 card hooks
-  lieBounty: number; // ₺ more back from the safe per lie seen through
-  lieBountyMul: number; // × lieBounty
-  doorBounty: number; // ₺ extra when a wrong-door lie is seen through
+  safeBackMul: number; // × ₺ back from the safe per lie seen through
+  safePaidMul: number; // × the safe when the week's target opens it
+  wallPay: number; // ₺ per closed road hit for the first time
+  nearMissPay: number; // ₺ per car passed closely without touching it
+  lastOrderMul: number; // × what the last order of the shift pays
   packageDamageMul: number; // × what hits and turns do to the load
-  packageDriftMul: number; // × the pull on the load while drifting
   carDamageMul: number; // × car health lost
   boostTimeMul: number; // × car drift-boost duration (flames and pops only, no push)
-  popLinkMul: number; // × the drift chain's link window after a drift long enough to pop the exhaust
   mechanicMul: number; // × mechanic price per point
   repairBillMul: number; // × end-of-shift repair bill
-  discoveryMul: number; // × fake-street discovery bonus
-  adPerDelivery: number; // ₺ ad income per finished delivery
-  adMul: number; // × all ad income (sponsor and adPerDelivery)
   lieForgive: number; // per order: this many believed lies cost nothing
-  passengerNegMul: number; // × negative passenger tip reactions (on top of passengerMul)
-  passengerHonesty: number; // added to a passenger's direction-call honesty
-  passengerTalkMul: number; // × passenger direction-call chance
-  doorLieMul: number; // × wrong-door lie weight
   tipDecayMul: number; // × how fast a late order's tip decays
   minimap: boolean; // driving minimap (a rank power)
-  minimapFakes: boolean; // revealed fake streets are drawn on the minimap too
 }
 
 export const BASE_MODIFIERS: ShiftModifiers = {
-  tipMul: 1,
   tipCap: 120,
   lieChanceMul: 1,
   tellChanceMul: 1,
-  timeBudgetMul: 1,
   callDistance: 40,
   swapLeftRight: false,
   silent: false,
   rhyme: false,
-  rude: false,
   betaVoice: false,
   hideDistance: false,
-  honest: false,
   sponsored: false,
   oldMap: false,
   confidence: false,
@@ -565,55 +538,48 @@ export const BASE_MODIFIERS: ShiftModifiers = {
   premium: false,
   teyzeVoice: false,
   merge: false,
+  confessor: false,
+  scenic: false,
+  convoy: false,
+  jam: false,
+  battery: false,
+  ad: false,
+  night: false,
   phoneDead: false,
   driftCashMul: 1,
   passengerMul: 1,
   trafficMul: 1,
   revealFakes: 0,
-  hidePointer: false,
-  spiteMul: 1,
-  moodGainMul: 1,
   insiderMul: 1,
-  lieBounty: 0,
-  lieBountyMul: 1,
-  doorBounty: 0,
+  safeBackMul: 1,
+  safePaidMul: 1,
+  wallPay: 0,
+  nearMissPay: 0,
+  lastOrderMul: 1,
   packageDamageMul: 1,
-  packageDriftMul: 1,
   carDamageMul: 1,
   boostTimeMul: 1,
-  popLinkMul: 1,
   mechanicMul: 1,
   repairBillMul: 1,
-  discoveryMul: 1,
-  adPerDelivery: 0,
-  adMul: 1,
   lieForgive: 0,
-  passengerNegMul: 1,
-  passengerHonesty: 0,
-  passengerTalkMul: 1,
-  doorLieMul: 1,
   tipDecayMul: 1,
   minimap: false,
-  minimapFakes: false,
 };
 
 export interface UpdateDef {
   id: UpdateId;
   name: L10n;
-  desc: L10n; // effect, one short line, e.g. "Left and right swapped. ×2 tips"
+  desc: L10n; // what it does, one or two short lines
   card: string; // 'ui/cards/reverse_lr.png'; '' = no art, the UI draws the card
   line: LineId; // spoken when installed
   family: CardFamily;
-  tags: CardTag[];
-  rarity: CardRarity;
-  slot?: 'voice'; // changes how YOLDAŞ talks: only one at a time, a new one replaces the old
-  upgradeOf?: UpdateId; // offered only while that card is held; replaces it
-  leak?: boolean; // Sızıntı Sürüm: a face-down card that installs a random update
-  mods: Partial<ShiftModifiers>; // muls multiply (tipMul bonuses add), booleans OR, callDistance takes the min
-  oneOrder?: boolean; // expires when the next order is resolved (delivered or cancelled)
+  group?: UpdateGroup; // updates only
+  upgradeOf?: UpdateId; // cards only: offered only while that card is held; replaces it
+  felt?: L10n; // cards only: what the player is told the moment the card helps
+  mods: Partial<ShiftModifiers>; // merge rules: updates.ts combineUpdates
 }
 
-export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'week' | 'free' | 'city' | 'finale'; // week: the end of a week, after its last shiftEnd; finale: the last scene, then its end card
+export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'cards' | 'paused' | 'continue' | 'shiftEnd' | 'week' | 'free' | 'city' | 'finale'; // week: the end of a week, after its last shiftEnd; finale: the last scene, then its end card
 export type EndReason = 'time' | 'fired' | 'towed';
 
 export interface ShiftSummary {
@@ -622,7 +588,6 @@ export interface ShiftSummary {
   cancelled: number;
   fares: number;
   tips: number;
-  adIncome: number;
   discoveries: number;
   discoveryBonus: number;
   repairBill: number;
@@ -635,7 +600,7 @@ export interface ShiftSummary {
   driftScore: number; // banked drift points this shift
   bestChain: number; // longest drift chain multiplier
   driftCash: number; // ₺ earned from drift points
-  cardCash?: number; // ₺ from card effects: lie and door bounties, the leaked build (S5)
+  cardCash?: number; // ₺ the courier's cards paid
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
@@ -669,6 +634,7 @@ export interface ShiftState {
   clock01: number; // 0 = 09:00, 1 = 19:00
   clockText: string; // "14:35"
   money: number;
+  spent: number; // ₺ of the shift's takings that went into repairs: gone from `money`, still earned for the week
   rating: number; // 0..5
   health: number; // 0..100
   deliveries: number;
@@ -676,8 +642,12 @@ export interface ShiftState {
   week: WeekView | null; // null outside the career (Daily Route, free drive, FTUE)
   order: ActiveOrder | null;
   offers: OrderOffer[];
-  updateChoices: UpdateDef[];
-  activeUpdates: UpdateDef[];
+  activeUpdates: UpdateDef[]; // YOLDAŞ's updates in force, oldest first; the last one is today's
+  cards: UpdateDef[]; // the courier's own
+  cardChoices: UpdateDef[]; // phase 'cards': one of these
+  carrying: boolean; // ...and they are last week's cards, one of them comes along
+  sponsor: Place | null; // Sponsored Route: this shift's shop
+  lastOrder: boolean; // the next delivery is the shift's last one and pays by the Last Order card
   mods: ShiftModifiers;
   summary: ShiftSummary | null;
   continueUsed: boolean;
@@ -709,9 +679,8 @@ export type ShiftEvent =
   | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
   | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
-  | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
-  | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
-  | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
+  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'repair' } // repair: negative amount
+  | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }
   | { type: 'upset' } // an order YOLDAŞ takes personally: she is angry from here on
@@ -729,7 +698,9 @@ export interface Shift {
   dailyStatus(): DailyStatus;
   toTitle(): void; // phase 'title'
   pickOffer(index: number): void; // board → driving
-  pickUpdate(index: number): void; // update → board
+  closeUpdate(): void; // update → cards, or board when no card is due
+  pickCard(index: number): void; // cards → the next pick, or board
+  nearMiss(): void; // the car passed traffic closely without touching it
   setPaused(p: boolean): void; // ftue/driving/free ↔ paused
   update(dt: number, car: CarSample): void; // no-op unless phase is ftue/driving/free
   onNavEvent(e: NavEvent): void;
@@ -776,7 +747,8 @@ export interface ScreenActions {
   startShift(): void;
   freeDrive(): void;
   pickOffer(index: number): void;
-  pickUpdate(index: number): void;
+  closeUpdate(): void;
+  pickCard(index: number): void;
   continueShift(): void; // main.ts runs the rewarded-ad hook, then shift.acceptContinue()
   declineContinue(): void;
   closeWeek(): void; // from the last shift of a week to the week's own screen
@@ -804,6 +776,7 @@ export type HudFx =
 export type CityEvent =
   | { type: 'nearMiss'; target: 'car' | 'ped' }
   | { type: 'pedHit' }
+  | { type: 'convoy' } // the wedding convoy came close, in view
   | { type: 'trafficHit'; impact: number };
 
 // A pedestrian's shout (hook for voice / HUD); hey, scream, fist, grumble and stop already play their sounds.
@@ -816,8 +789,9 @@ export type CityBark = {
 
 export interface City {
   update(dt: number, car: CarSample, live: boolean): CityEvent[]; // live = the car is simulated; events only then
-  setDensity(mul: number): void; // ShiftModifiers.trafficMul; 0 = no moving traffic (FTUE)
-  reset(x: number, z: number): void; // respawn moving agents at least ~40 m from (x, z)
+  // ShiftModifiers.trafficMul; 0 = no moving traffic (FTUE). jam: crawling and packed; convoy: a wedding is out.
+  setDensity(mul: number, jam?: boolean, convoy?: boolean): void;
+  reset(x: number, z: number, heading?: number): void; // respawn moving agents at least ~40 m from (x, z)
   drainBarks(): readonly CityBark[]; // pedestrian shouts since the last call
   honk(x: number, z: number, heading: number): void; // the player's horn: pedestrians react
   setKeepOut(spots: readonly { x: number; z: number; r: number }[]): void; // no pedestrians drawn here (cutscene stage)
