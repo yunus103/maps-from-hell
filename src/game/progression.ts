@@ -5,27 +5,49 @@ import { CITIES, type CityId } from './cities';
 import { grantCosmetic, ownsCosmetic } from './economy';
 import { UPDATES } from './updates';
 import { SYNERGIES } from './synergies';
+import { weekRank } from './week';
 
 const KEY = 'mfh.career.v1';
 
-export interface RankDef { index: number; name: L10n; points: number }
+// power: what the rank brings besides the raise (rankPowers switches it on)
+export interface RankDef { index: number; name: L10n; power: { name: L10n; desc: L10n } | null }
 export type Unlock =
   | { kind: 'card'; id: UpdateId }
   | { kind: 'cosmetic'; id: string; gift: boolean } // gift: granted free; else becomes purchasable
   | { kind: 'placeholder'; note: string }; // wave-2 content slot, not shown to players
-export interface CareerView { rank: RankDef; points: number; next: RankDef | null; shifts: number }
-export interface ShiftProgress { pointsGained: number; before: CareerView; after: CareerView; rankUps: RankDef[]; unlocked: Unlock[] }
+export interface CareerView { rank: RankDef; next: RankDef | null; shifts: number }
+export interface ShiftProgress { rank: RankDef; promoted: boolean; unlocked: Unlock[] } // unlocked: by this shift's promotion
 export type CollectionId = 'malfunction' | 'story' | 'synergy';
 
-const r = (index: number, tr: string, en: string, points: number): RankDef => ({ index, name: { tr, en }, points });
+const t = (tr: string, en: string): L10n => ({ tr, en });
+const r = (index: number, name: L10n, power: RankDef['power']): RankDef => ({ index, name, power });
+// Every reached week is one rank (week.ts weekRank).
 export const RANKS: RankDef[] = [
-  r(0, 'Stajyer', 'Intern', 0),
-  r(1, 'Çaylak', 'Rookie', 30),
-  r(2, 'Kurye', 'Courier', 100),
-  r(3, 'Kıdemli Kurye', 'Senior Courier', 220),
-  r(4, 'Sokakların Kurdu', 'Street Wolf', 400),
-  r(5, "YOLDAŞ'a Muhtaç Değil", "Doesn't Need YOLDAŞ", 650),
+  r(0, t('Stajyer', 'Intern'), null),
+  r(1, t('Çaylak', 'Rookie'), {
+    name: t('Mini harita', 'Minimap'),
+    desc: t('Sürerken sokaklar köşede. Yol göstermez ama yalan da söylemez.', 'The streets in the corner while you drive. No route, but no lies either.'),
+  }),
+  r(2, t('Kurye', 'Courier'), {
+    name: t('Cepte kart', 'Card in the pocket'),
+    desc: t('Bir kartın sonraki haftaya seninle gelir.', 'One of your cards comes along into the next week.'),
+  }),
+  r(3, t('Kıdemli Kurye', 'Senior Courier'), {
+    name: t('Çifte sipariş', 'Double order'),
+    desc: t('Aynı anda iki sipariş taşırsın.', 'You carry two orders at once.'),
+  }),
+  r(4, t('Sokakların Kurdu', 'Street Wolf'), {
+    name: t('Büyük iş', 'Big job'),
+    desc: t('Her mesai panoda bir büyük iş: zor, ama üç katı ödüyor.', 'One big job on the board every shift: hard, but it pays triple.'),
+  }),
+  r(5, t("YOLDAŞ'a Muhtaç Değil", "Doesn't Need YOLDAŞ"), {
+    name: t('Final', 'The finale'),
+    desc: t('YOLDAŞ bunu duymasın.', "Don't let YOLDAŞ hear about this."),
+  }),
 ];
+
+export interface RankPowers { minimap: boolean; carryCard: boolean; twoOrders: boolean; bigJob: boolean }
+export const rankPowers = (rank: number): RankPowers => ({ minimap: rank >= 1, carryCard: rank >= 2, twoOrders: rank >= 3, bigJob: rank >= 4 });
 
 const card = (id: UpdateId): Unlock => ({ kind: 'card', id });
 const cosmetic = (id: string, gift: boolean): Unlock => ({ kind: 'cosmetic', id, gift });
@@ -85,13 +107,19 @@ export const STORIES: { id: string; name: L10n }[] = [
   { id: 'eleni_1', name: { tr: 'Madam Eleni: Sepet', en: 'Madame Eleni: The Basket' } },
   { id: 'eleni_2', name: { tr: 'Madam Eleni: Lakerda', en: 'Madame Eleni: Lakerda' } },
   { id: 'eleni_3', name: { tr: 'Madam Eleni: Kız Kardeş', en: 'Madame Eleni: The Sister' } },
+  { id: 'pinar_1', name: { tr: 'Pınar: Mama', en: 'Pınar: Cat Food' } },
+  { id: 'pinar_2', name: { tr: 'Pınar: Yirmi Kilo Kum', en: 'Pınar: Twenty Kilos of Litter' } },
+  { id: 'pinar_3', name: { tr: 'Pınar: On Dördüncü Kedi', en: 'Pınar: Cat Number Fourteen' } },
+  { id: 'kerem_1', name: { tr: 'Kerem: Mute', en: 'Kerem: On Mute' } },
+  { id: 'kerem_2', name: { tr: 'Kerem: Yazıcı', en: 'Kerem: The Printer' } },
+  { id: 'kerem_3', name: { tr: 'Kerem: Künefe', en: 'Kerem: Künefe' } },
   { id: 'olta', name: { tr: 'Olta', en: 'The Fishing Reel' } },
   { id: 'vapur', name: { tr: 'Vapur', en: 'The Ferry' } },
   { id: 'duvak', name: { tr: 'Duvak', en: 'The Veil' } },
 ];
 
-interface Save { points: number; shifts: number; found: Record<CollectionId, string[]>; city: CityId }
-const fresh = (): Save => ({ points: 0, shifts: 0, found: { malfunction: [], story: [], synergy: [] }, city: 'istanbul' });
+interface Save { shifts: number; found: Record<CollectionId, string[]>; city: CityId }
+const fresh = (): Save => ({ shifts: 0, found: { malfunction: [], story: [], synergy: [] }, city: 'istanbul' });
 
 const ids = (v: unknown, known: { id: string }[]): string[] =>
   (Array.isArray(v) ? v.filter((x): x is string => known.some((k) => k.id === x)) : []);
@@ -101,7 +129,7 @@ function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (!v || typeof v !== 'object') return fresh();
   const city = CITIES.find((c) => c.id === v.city && c.open)?.id ?? 'istanbul';
-  return { points: count(v.points), shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES), synergy: ids(v.found?.synergy, SYNERGIES) }, city };
+  return { shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES), synergy: ids(v.found?.synergy, SYNERGIES) }, city };
 }
 
 const save = read();
@@ -112,13 +140,6 @@ function commit() {
   for (const f of listeners) f();
 }
 
-const rankAt = (points: number): RankDef => RANKS.reduce((best, k) => (points >= k.points ? k : best), RANKS[0]);
-const view = (): CareerView => {
-  const rank = rankAt(save.points);
-  return { rank, points: save.points, next: RANKS[rank.index + 1] ?? null, shifts: save.shifts };
-};
-const curRank = (): number => rankAt(save.points).index;
-
 function unlockRank(match: (u: Unlock) => boolean): RankDef | null {
   const i = UNLOCKS.findIndex((list) => list.some(match));
   return i < 0 ? null : RANKS[i];
@@ -126,34 +147,30 @@ function unlockRank(match: (u: Unlock) => boolean): RankDef | null {
 const cardRank = (id: UpdateId) => unlockRank((u) => u.kind === 'card' && u.id === id);
 export const cardRankDef = (id: UpdateId): RankDef => cardRank(id) ?? RANKS[0];
 export const cardRankIndex = (id: UpdateId): number => cardRank(id)?.index ?? 0;
-export const currentRankIndex = (): number => curRank();
+export const currentRankIndex = (): number => weekRank();
 export const cosmeticRank = (id: string): RankDef | null => unlockRank((u) => u.kind === 'cosmetic' && u.id === id);
 
 export const isGiftCosmetic = (id: string): boolean =>
   UNLOCKS.some((list) => list.some((u) => u.kind === 'cosmetic' && u.id === id && u.gift));
 
-export const career = (): CareerView => view();
+export const career = (): CareerView => ({ rank: RANKS[weekRank()], next: RANKS[weekRank() + 1] ?? null, shifts: save.shifts });
 export const careerShifts = (): number => save.shifts; // finished real shifts so far (FTUE excluded)
-export const rookieTimeMul = (): number => (curRank() === 0 ? 1.4 : curRank() === 1 ? 1.2 : 1);
-export const isCardUnlocked = (id: UpdateId): boolean => (cardRank(id)?.index ?? 0) <= curRank();
+export const rookieTimeMul = (): number => (weekRank() === 0 ? 1.4 : weekRank() === 1 ? 1.2 : 1);
+export const isCardUnlocked = (id: UpdateId): boolean => (cardRank(id)?.index ?? 0) <= weekRank();
 export const isCosmeticUnlocked = (id: string): boolean => {
   const k = cosmeticRank(id);
-  return !k || k.index <= curRank() || ownsCosmetic(id, 1);
+  return !k || k.index <= weekRank() || ownsCosmetic(id, 1);
 };
 
-export function recordShift(stars: number): ShiftProgress { // end of a real shift
-  const before = view();
-  save.points = Math.max(0, save.points + stars);
+// End of a real shift, after week.ts finishShift moved the week on.
+export function recordShift(rankBefore: number): ShiftProgress {
   save.shifts += 1;
-  const after = view();
-  const rankUps = RANKS.slice(before.rank.index + 1, after.rank.index + 1);
-  const unlocked = rankUps.flatMap((k) => UNLOCKS[k.index]).filter((u) => u.kind !== 'placeholder');
-  // Every rank up to the current one, not just this shift's rank-ups: the Dec 20 threshold cut put some saves a rank
-  // higher without a rank-up, and their gift would otherwise never come. grantCosmetic ignores ones already owned.
-  for (const k of RANKS.slice(0, after.rank.index + 1))
-    for (const u of UNLOCKS[k.index]) if (u.kind === 'cosmetic' && u.gift) grantCosmetic(u.id);
+  const rank = RANKS[weekRank()];
+  const promoted = rank.index > rankBefore;
+  const unlocked = promoted ? UNLOCKS[rank.index].filter((u) => u.kind !== 'placeholder') : [];
+  for (const u of unlocked) if (u.kind === 'cosmetic' && u.gift) grantCosmetic(u.id);
   commit();
-  return { pointsGained: stars, before, after, rankUps, unlocked };
+  return { rank, promoted, unlocked };
 }
 
 const list = (c: CollectionId): { id: string }[] => (c === 'malfunction' ? MALFUNCTIONS : c === 'story' ? STORIES : SYNERGIES);

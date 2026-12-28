@@ -58,9 +58,7 @@
   #ui { font-size: clamp(12px, min(var(--app-h) * 0.015, var(--app-w) * 0.011), 24px); }
   /* and the sentences sized below 1em keep 12 px (phones keep the 11 px floor: their slip needs the room) */
   #ui .slip-row:not(.total, .muted) { font-size: max(12px, 0.98em); }
-  #ui .slip-row.muted, #ui .upd-chip, #ui .dial-name, #ui .rank-left { font-size: max(12px, 0.9em); }
-  #ui .board-tag, #ui .rank-coll { font-size: max(12px, 0.85em); }
-  #ui .slip-foot { font-size: max(12px, 0.75em); }
+  #ui .slip-row.muted, #ui .upd-chip, #ui .dial-name { font-size: max(12px, 0.9em); }
   #ui .gar-sub { font-size: max(12px, 0.92em); }
   #ui .target-name.long { font-size: max(12px, 0.85em); }
 }
@@ -127,6 +125,10 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
 .chip-ico { width: 1.7em; height: 1.7em; flex: none; }
 .chip-val { font-size: 1.3em; font-weight: 900; letter-spacing: 0.01em; white-space: nowrap; }
 .st-money .chip-val { color: var(--green); }
+.st-money.wk-on { /* a thin line under the cash: how far the week's target is */
+  background: linear-gradient(var(--green), var(--green)) 0.4em 100% / calc((100% - 0.9em) * var(--v, 0)) 0.2em no-repeat,
+    linear-gradient(rgba(38, 34, 31, 0.2), rgba(38, 34, 31, 0.2)) 0.4em 100% / calc(100% - 0.9em) 0.2em no-repeat;
+}
 .st-health .chip-val { min-width: 2.4em; }
 .st-rating.warn, .st-health.warn { animation: warn 0.9s steps(2) infinite; }
 .st-rating.warn .chip-val, .st-health.warn .chip-val { color: var(--red); }
@@ -340,7 +342,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .hud-sub.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 /* menus: a wide, smaller strip docked at the very bottom, below the cards */
-.hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
+.hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="week"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
   bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em); font-size: 1.1em; padding: 0.4em 1em 0.5em;
 }
 /* wide screens: beside the payout slip, not over its last lines and buttons */
@@ -607,13 +609,14 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .stamp-green { color: var(--green); }
 /* sits over the muted stats, not the money rows */
-.stamp-red { color: var(--red); font-size: 2.6em; right: 8%; bottom: 14%; transform: rotate(-14deg); }
+.stamp-red { color: var(--red); font-size: 1.5em; right: 0; bottom: auto; top: 0.3em; }
 @keyframes stamp { from { opacity: 0; transform: rotate(-12deg) scale(2.2); } }
 .stamp-red { animation-name: stamp-red; }
 @keyframes stamp-red { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } }
 
 /* ---- order board: gig-app tickets ---- */
 .tickets { display: grid; grid-template-columns: repeat(3, minmax(0, 20em)); gap: 1.6em; }
+.ticket:only-child { grid-column: 2; }
 .ticket {
   pointer-events: auto; cursor: pointer; position: relative;
   display: flex; flex-direction: column; align-items: stretch; gap: 0.7em;
@@ -659,7 +662,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .locked-ico { font-size: 1.5em; }
 .locked-name, .locked-need { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .locked-need { opacity: 0.8; }
-.slip-hint { margin: 0.4em 0 0; font-weight: 900; text-align: center; color: var(--orange-lo); }
 .ticket-art { display: grid; place-items: center; height: 7em; }
 .ticket-img { width: 7em; height: 7em; object-fit: contain; }
 .ticket-img.fb { width: auto; height: auto; font-size: 4.5em; }
@@ -800,12 +802,11 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   animation: print 0.7s cubic-bezier(.2, .8, .3, 1) both;
 }
 @keyframes print { from { clip-path: inset(0 0 100% 0); transform: translateY(-1.5em); } to { clip-path: inset(0 0 0 0); } }
-.slip-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.25em; padding-bottom: 0.8em; border-bottom: 0.14em dashed var(--ink); }
-.slip-ico { width: 3.6em; height: 3.6em; }
+.slip-head { position: relative; display: flex; align-items: center; gap: 0.8em; padding-bottom: 0.8em; border-bottom: 0.14em dashed var(--ink); }
+.slip-ico { width: 3em; height: 3em; flex: none; }
 .slip-kicker { font-size: max(11px, 0.78em); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.65; }
-.slip-title { margin: 0; font-family: var(--font); font-size: 2em; font-weight: 900; line-height: 1.05; }
+.slip-title { margin: 0; font-family: var(--font); font-size: 1.9em; font-weight: 900; line-height: 1.05; }
 .end-fired .slip-title, .end-towed .slip-title { color: var(--red); }
-.slip-sub { margin: 0; font-size: max(12px, 0.9em); line-height: 1.35; opacity: 0.8; }
 .slip-rows { display: flex; flex-direction: column; gap: 0.3em; padding: 0.8em 0; }
 .slip-row { display: flex; align-items: baseline; gap: 0.4em; font-size: max(11px, 0.98em); }
 .slip-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -817,8 +818,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .slip-row.total .slip-dots { border-bottom: none; }
 .slip-row.record .slip-label, .slip-row.record .slip-val { color: var(--green); font-weight: 900; }
 .slip-row.muted { opacity: 0.7; font-size: max(11px, 0.9em); }
-.slip-cut { height: 0; border-top: 0.14em dashed var(--ink); margin: 0.4em 0; opacity: 0.5; }
-.slip-foot { margin: 0; font-size: max(11px, 0.75em); text-align: center; opacity: 0.6; }
 /* two equal columns, so the rows line up whatever the labels */
 .end-btns {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; width: min(38em, 100%);
@@ -827,13 +826,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   background: rgba(38, 34, 31, 0.9); box-shadow: 0 -0.4em 1.2em rgba(38, 34, 31, 0.6);
 }
 .end-btns .btn { min-width: 0; width: 100%; justify-content: center; white-space: nowrap; }
-
-/* continued shift: never a record, so a rubber stamp in the header corner says so (clear of every row) */
-.stamp-unranked {
-  color: #44558c; font-size: 1.1em; right: 0.5em; bottom: auto; top: 0.9em;
-  transform: rotate(9deg); animation-name: stamp-unranked; animation-delay: 0.6s;
-}
-@keyframes stamp-unranked { from { opacity: 0; transform: rotate(9deg) scale(2.2); } }
+.end-btns:has(> :nth-child(4)) .btn-primary { grid-column: 1 / -1; }
+.end-btns:has(> :nth-child(4)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* ---- continue: one second chance per shift ---- */
 .cont {
@@ -994,8 +988,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .phone-dist.small { font-size: max(11px, 0.95em); min-height: 1.8em; }
   .phone-target { margin-bottom: 0; padding: 0.25em 0.4em; }
   .turn-side { font-size: 11px; }
-  .target-label, .stat-label, .sub-who, .slip-kicker, .slip-row, .slip-row.muted, .slip-foot { font-size: 11px; }
-  .slip-sub { font-size: 12px; }
+  .target-label, .stat-label, .sub-who, .slip-kicker, .slip-row, .slip-row.muted { font-size: 11px; }
   .speed-val { font-size: 2.4em; }
   .hud-sub { font-size: max(12px, 1em); max-width: min(60cqw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--inset-b) + 0.6em); }
   .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
@@ -1003,7 +996,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="free"]) .hud-sub {
     font-size: max(12px, 1em); bottom: calc(var(--inset-b) + 3em); max-width: min(34em, 100cqw - 2 * var(--thumb-band));
   }
-  .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
+  .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="week"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
     font-size: max(12px, 0.95em); bottom: calc(0.4 * var(--inset-b)); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
   }
   /* the slip and its buttons fill the screen, but for the corner under the buttons */
@@ -1103,27 +1096,23 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
   .screen.scr-end { flex-direction: row; justify-content: center; align-items: center; }
   .slip { width: min(40em, 100%, 100cqw - 18em); padding: 1em 1.2em; font-size: max(11px, 0.85em); flex: 0 1 auto; }
-  .slip-head { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 0.6em; padding-bottom: 0.5em; }
+  .slip-head { padding-bottom: 0.4em; }
   .slip-ico { width: 2em; height: 2em; }
   .slip-title { font-size: 1.5em; }
-  .slip-sub { flex-basis: 100%; }
   .slip-rows { display: grid; grid-auto-flow: column; grid-template: repeat(var(--half), auto) / repeat(2, minmax(0, 1fr)); column-gap: 1.6em; row-gap: 0.15em; padding: 0.5em 0; }
-  .slip-cut { display: none; }
   .slip-row.total { margin-top: 0; padding-top: 0.2em; font-size: 1.2em; }
-  .stamp-red { font-size: 2em; }
+  .stamp-red { font-size: 1.1em; top: -0.2em; }
   /* a column beside the slip, starting under the corner's sound and fullscreen buttons */
-  .end-btns {
+  .end-btns, .end-btns:has(> :nth-child(4)) {
     grid-template-columns: minmax(0, 1fr); width: auto; align-self: flex-start; margin-top: calc(var(--inset-t) + max(44px, 2.6em) + 1.1em);
     position: sticky; top: calc(var(--inset-t) + max(44px, 2.6em) + 1.1em); bottom: auto; padding: 0; background: none; box-shadow: none;
   }
   .end-btns .btn { min-width: 11em; }
-  .stamp-unranked { font-size: max(11px, 0.95em); top: 52%; right: 6%; } /* the empty foot of the right column */
 
   .ticket-cust { font-size: 11px; margin-top: -0.1em; }
   .ticket-note { display: none; } /* no room on a phone; customer name stays */
   .ticket-locked { padding: 0.2em 0.8em; font-size: 11px; gap: 0.5em; }
   .locked-ico { font-size: 1.3em; }
-  .slip-hint { font-size: 11px; margin-top: 0.2em; }
 
   /* continue: info on the left, the two big buttons on the right, between the thumbs */
   .screen.scr-continue { padding-bottom: calc(var(--inset-b) + 2.2em); } /* clear of the docked subtitle */
@@ -1358,6 +1347,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   /* compact rows, so three tickets fit an upright phone: art | name, customer · stops | pay with the labels inline ·
      route and time on one line; the quote goes */
   .tickets { grid-template-columns: minmax(0, 1fr); width: min(30em, 100%); gap: 0.8em; }
+  .ticket:only-child { grid-column: 1; }
   .ticket {
     display: grid; grid-template-columns: 3.4em minmax(0, 1fr) auto; column-gap: 0.7em; row-gap: 0.2em; align-items: center;
     grid-template-areas: "badges badges badges" "art item item" "art cust cust" "route route pay" "stats stats stats";

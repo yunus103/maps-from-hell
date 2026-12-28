@@ -11,7 +11,8 @@ import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { career, careerShifts, rookieTimeMul, isFound } from '../game/progression';
+import { career, careerShifts, isFound } from '../game/progression';
+import { weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { replacedBy } from '../game/updates';
 import { synergiesWith } from '../game/synergies';
@@ -20,7 +21,7 @@ import { openCardGuide, tagChips, rarityLabel } from './cardGuide';
 import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
-import { buildRankPanel } from './rankPanel';
+import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
 import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
 import { holdForRotate } from './touch';
@@ -70,19 +71,13 @@ const INPUT_GRACE_MS = 600;
 const GS = {
   garage: { en: 'Garage', tr: 'Garaj' },
   wallet: { en: 'Wallet', tr: 'Cüzdan' },
-  row_wallet: { en: 'Wallet now', tr: 'Cüzdanda' },
-  row_forgiven: { en: 'Usta waived the rest', tr: 'Usta kalanı sildi' },
-  row_repair_free: { en: 'Repairs: on the company', tr: 'Tamir: şirketten' },
-  row_repair_capped: { en: 'Repair bill (capped)', tr: 'Tamir faturası (tavan)' },
-  rank: { en: 'Rank: {rank} · {points}/{next} ★', tr: 'Rütbe: {rank} · {points}/{next} ★' },
-  rank_max: { en: 'Rank: {rank} · {points} ★', tr: 'Rütbe: {rank} · {points} ★' },
   signing: { en: 'Signing bonus: {pay} in your wallet', tr: 'İşe giriş avansı: {pay} cüzdanda' },
-  slack: { en: 'Intern slack: +{n}% time', tr: 'Stajyere tolerans: +%{n} süre' },
-  slack_rookie: { en: 'Rookie slack: +{n}% time', tr: 'Çaylağa tolerans: +%{n} süre' },
 } satisfies Record<string, L10n>;
 // Mission cards (S6)
 const MS = {
   special: { en: 'Special job', tr: 'Özel görev' },
+  only_title: { en: 'Your first job is settled', tr: 'İlk işin belli' },
+  only_sub: { en: '{name} asked for you by name. No choosing.', tr: '{name} seni ismen istedi. Seçmek yok.' },
   locked: { en: '🔒 Needs {vehicle} · {pay}', tr: '🔒 {vehicle} gerekir · {pay}' },
 } satisfies Record<string, L10n>;
 
@@ -117,6 +112,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   let state: ShiftState | null = null;
   let builtKey = '';
+  let summary: ShiftSummary | null = null; // of the end screen on show
   let prevPhase = '';
   let hired = false;
   let locked = false; // one action per built screen, so a double click/keypress can't pick twice
@@ -185,10 +181,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     more.onclick = openMore; // an overlay like the garage: not routed through act()
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
-    const cr = career();
-    el('p', 'rank-line', status, tx(cr.next ? GS.rank : GS.rank_max, {
-      rank: tx(cr.rank.name), points: cr.points, next: cr.next?.points ?? 0,
-    }));
+    el('p', 'rank-line', status, `${tx(career().rank.name)} · ${weekLine(weekView())}`);
     if (hired) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(FTUE_PAY) }));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
@@ -322,11 +315,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const f = el('div', 'pay-cell', pay);
     el('span', 'stat-label', f, tx(S.fare));
     el('span', 'pay-val num', f, money(o.baseFare));
+    const tip = startTip(o, s.mods);
+    if (tip <= 0) return; // story jobs with a fixed fee
     const t = el('div', 'pay-cell pay-tip', pay);
     el('span', 'stat-label', t, tx(S.lbl_tip));
     const tv = el('span', 'pay-val num', t);
     pic(ICON + 'coin.svg', '', 'pay-ico', tv);
-    el('span', '', tv, `+${money(startTip(o, s.mods))}`);
+    el('span', '', tv, `+${money(tip)}`);
   }
 
   function buildBoard(s: ShiftState) {
@@ -334,18 +329,19 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const head = el('div', 'scr-head', sc);
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
-    el('h2', 'scr-title', ht, tx(S.board_title));
-    el('p', 'scr-sub', ht, tx(S.board_sub));
-    const slack = rookieTimeMul();
-    if (slack > 1 && s.daily === null) el('span', 'board-tag', ht, tx(career().rank.index === 0 ? GS.slack : GS.slack_rookie, { n: Math.round((slack - 1) * 100) }));
+    const only = s.offers.length === 1 && s.offers[0].mission && s.offers[0].customer;
+    el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
+    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : tx(S.board_sub));
+    if (s.week) weekStrip(head, s.week, s.money);
     const meta = el('div', 'head-meta num', head);
     el('span', '', meta, s.clockText);
-    el('span', '', meta, money(s.money));
+    if (!s.week) el('span', '', meta, money(s.money));
     el('span', '', meta, `★ ${decimal(s.rating, 1)}`);
     const row = el('div', 'tickets', sc);
     s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i, s));
     // The one plain explanation of the tip and the safe: first real shift, until the first delivery.
-    if (careerShifts() === 0 && s.daily === null && s.deliveries === 0) {
+    const explain = careerShifts() === 0 && s.daily === null && s.deliveries === 0;
+    if (explain) {
       const tip = el('div', 'tip-help', sc);
       pic(ICON + 'safe.svg', '🔒', 'tip-help-ico', tip);
       const body = el('div', 'tip-help-body', tip);
@@ -353,7 +349,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', '', body, tx(S.tip_help_short));
     }
     const lk = s.locked;
-    if (lk) {
+    if (lk && !explain) {
       // A teaser strip under the tickets, not a fourth card: not clickable, no key.
       const v = VEHICLES[lk.needs as VehicleId];
       const card = el('div', 'ticket-locked', sc);
@@ -499,88 +495,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     button(btns, S.cont_no, 'Esc', actions.declineContinue, daily ? 'btn-primary btn-big' : 'btn-secondary');
   }
 
-  // ---------- shift end ----------
-  function buildEnd(sum: ShiftSummary) {
-    const rating = sum.rating;
-    const sc = screen(`scr-end end-${sum.reason}`);
-    const slip = el('div', 'slip', sc);
-    const head = el('div', 'slip-head', slip);
-    const icon = sum.reason === 'fired' ? 'suspended.svg' : sum.reason === 'towed' ? 'wrecked.svg' : 'timer.svg';
-    pic(ICON + icon, sum.reason === 'towed' ? '🚗' : sum.reason === 'fired' ? '🚫' : '🌇', 'slip-ico', head);
-    el('div', 'slip-kicker', head, sum.daily ? tx(S.daily_header, { n: sum.daily }) : `YOLDAŞ · ${tx(S.slip_title)}`);
-    const title = sum.reason === 'fired' ? S.end_fired : sum.reason === 'towed' ? S.end_towed : S.end_time;
-    const subT = sum.reason === 'fired' ? S.end_fired_sub : sum.reason === 'towed' ? S.end_towed_sub : S.end_time_sub;
-    el('h2', 'slip-title', head, tx(title));
-    el('p', 'slip-sub', head, tx(subT));
-
-    const rows = el('div', 'slip-rows', slip);
-    const row = (label: string, val: string, cls = '') => {
-      const r = el('div', `slip-row ${cls}`, rows);
-      el('span', 'slip-label', r, label);
-      el('span', 'slip-dots', r);
-      el('span', 'slip-val num', r, val);
-    };
-    row(tx(S.row_deliveries), String(sum.deliveries));
-    if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
-    if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.item.name), 'neg');
-    row(tx(S.row_fares), money(sum.fares));
-    row(tx(S.row_tips), money(sum.tips));
-    if (sum.safeCut) row(tx(S.row_safe), money(sum.safeCut), 'muted'); // already out of the tips above
-    if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
-    if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
-    if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
-    if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
-    if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
-    if (sum.repairFree) row(tx(GS.row_repair_free), money(0), 'record');
-    else if (sum.repairBill > 0) row(tx(sum.repairCapped ? GS.row_repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
-    // Repairs can outrun the takings: show the real net, in red, rather than a flat ₺0.
-    row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
-    if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
-    const wk = sum.week;
-    if (wk?.safePaid) row(tx(S.row_safe_paid), `+${money(wk.safePaid)}`, 'record');
-    if (sum.wallet !== undefined) row(tx(GS.row_wallet), money(sum.wallet), 'wallet');
-    if (wk) {
-      const label = wk.status === 'reached' ? S.row_week_reached : wk.status === 'missed' ? S.row_week_missed : S.row_week;
-      row(tx(label, { n: wk.view.week }), `${pts(wk.view.earned)} / ${pts(wk.view.target)} ₺`, wk.status === 'missed' ? 'neg' : 'record');
-    }
-    row(tx(S.row_rating), `★ ${decimal(rating, 1)}`, rating < 3 ? 'neg' : '');
-    // Unranked shifts never set records: the stored best is shown as is.
-    const record = !sum.unranked && sum.total > 0 && sum.total >= sum.best;
-    row(record ? tx(S.row_new_best) : tx(S.row_best), money(record ? sum.total : sum.best), record ? 'record' : 'muted');
-    el('div', 'slip-cut', rows);
-    row(tx(S.row_drift_score), pts(sum.driftScore), 'muted');
-    if (sum.bestChain > 1) row(tx(S.row_best_chain), `×${sum.bestChain}`, 'muted');
-    const driftRecord = !sum.unranked && sum.driftScore > 0 && sum.driftScore >= sum.bestDrift;
-    if (sum.bestDrift > 0 || driftRecord) {
-      row(driftRecord ? tx(S.row_new_best_drift) : tx(S.row_best_drift), pts(driftRecord ? sum.driftScore : sum.bestDrift), driftRecord ? 'record' : 'muted');
-    }
-    row(tx(S.row_trusted), String(sum.trusted), 'muted');
-    row(tx(S.row_dodged), String(sum.liesDodged), 'muted');
-    row(tx(S.row_followed), String(sum.liesFollowed), 'muted');
-    if (sum.pedsHit > 0) row(tx(S.row_peds), String(sum.pedsHit), 'muted');
-    rows.style.setProperty('--half', String(Math.max(8, Math.ceil(rows.querySelectorAll('.slip-row').length / 2)))); // phones: two columns
-    if (sum.progress) buildRankPanel(slip, sum.progress);
-    if (sum.hint) el('p', 'slip-hint', slip, tx(sum.hint));
-    el('p', 'slip-foot', slip, tx(S.slip_footer));
-
-    if (sum.reason !== 'time') {
-      el('div', 'stamp stamp-red', slip, tx(sum.reason === 'fired' ? S.stamp_fired : S.stamp_towed));
-    }
-    if (sum.unranked) el('div', 'stamp stamp-unranked', slip, tx(S.stamp_unranked));
-
-    const btns = el('div', 'end-btns', sc);
-    button(btns, S.new_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
-    button(btns, S.to_title, 'Esc', actions.quitToTitle, 'btn-secondary');
-    garageButton(btns);
-    shareBtn = button(btns, S.share, 'S', doShare, 'btn-secondary btn-share');
-    shareBtn.onclick = doShare;
-  }
+  // ---------- shift end, week end ----------
+  const week = createWeekScreens({
+    screen, button, startShift: actions.startShift, closeWeek: actions.closeWeek, quitToTitle: actions.quitToTitle,
+    openGarage: extras.openGarage, share: doShare,
+  });
 
   // Not routed through act(): sharing keeps the screen, and the share sheet needs this click's user activation.
-  let shareBtn: HTMLButtonElement | null = null;
-  function doShare() {
-    const b = shareBtn;
-    const label = b?.querySelector('.btn-label');
+  function doShare(b: HTMLElement) {
+    const label = b.querySelector('.btn-label');
     extras.share().then(
       (r) => {
         if (r === 'saved' && label) label.textContent = tx(S.share_saved);
@@ -599,11 +522,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (s.phase === 'board') parts.push(s.offers.map((o) => o.id).join(','));
     if (s.phase === 'update') parts.push(s.updateChoices.map((u) => u.id).join(','), s.activeUpdates.length);
     if (s.phase === 'continue') parts.push(s.pendingEnd ?? '-');
-    if (s.phase === 'shiftEnd') parts.push(s.summary ? `${s.summary.reason}:${s.summary.total}` : '-');
+    if (s.phase === 'shiftEnd' || s.phase === 'week') parts.push(Math.round(walletBalance())); // the garage opens over both
     return parts.join('|');
   }
 
-  // relang: the same screen rebuilt for a language switch. It keeps its input grace clock and skips the entry
+  // relang: the same screen rebuilt for a language switch (or after shopping in the garage over it). It keeps its input grace clock and skips the entry
   // animations, so the click that follows the switch lands on a still layout.
   function build(s: ShiftState, relang: boolean) {
     const moreOpen = relang && !!layer.querySelector('.dlg-more'); // its own language switch rebuilds the title under it
@@ -633,7 +556,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         if (s.pendingEnd) buildContinue(s.pendingEnd, s.daily !== null);
         break;
       case 'shiftEnd':
-        if (s.summary) buildEnd(s.summary);
+        if (s.summary) week.buildEnd(s.summary, s);
+        break;
+      case 'week':
+        if (s.summary?.week) week.buildWeek(s.summary, relang);
         break;
       default:
         break;
@@ -659,7 +585,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (afterDelivery && s.phase !== layer.dataset.phase && performance.now() < extras.receiptUntil()) return;
     const key = keyOf(s);
     if (key !== builtKey) {
-      const relang = withoutLang(key) === withoutLang(builtKey) && builtKey !== '';
+      const same = (s.phase === 'shiftEnd' || s.phase === 'week') && layer.dataset.phase === s.phase && summary === s.summary;
+      const relang = same || (withoutLang(key) === withoutLang(builtKey) && builtKey !== '');
+      summary = s.summary;
       builtKey = key;
       build(s, relang);
     }
@@ -706,10 +634,18 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         else handled = false;
         break;
       case 'shiftEnd':
+        if (weekEnded(s.summary) && (k === 'Enter' || k === 'Escape')) act(actions.closeWeek);
+        else if (k === 'Enter') act(actions.startShift);
+        else if (k === 'Escape') act(actions.quitToTitle);
+        else if (lower === 's') layer.querySelector<HTMLElement>('.btn-share')?.click();
+        else if (lower === 'g' && !weekEnded(s.summary)) extras.openGarage('vehicles');
+        else handled = false;
+        break;
+      case 'week':
         if (k === 'Enter') act(actions.startShift);
         else if (k === 'Escape') act(actions.quitToTitle);
-        else if (lower === 's') doShare();
         else if (lower === 'g') extras.openGarage('vehicles');
+        else if (lower === 'r') layer.querySelector<HTMLElement>('.btn-ranks')?.click();
         else handled = false;
         break;
       default:

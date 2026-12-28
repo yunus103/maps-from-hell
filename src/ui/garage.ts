@@ -602,7 +602,7 @@ export function createGarage(root: HTMLElement) {
     open(at: GarageTab, o: GarageOpts = {}) {
       opts = o;
       noStage = false;
-      cat = at === 'vehicles' ? 'dealer' : 'paint';
+      cat = at === 'vehicles' ? 'dealer' : at === 'parts' ? 'parts' : 'paint';
       veh = activeVehicle().id;
       sel = isSlot(cat) ? equippedId(cat) : null;
       scrollToSel = true;

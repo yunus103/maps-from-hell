@@ -10,7 +10,7 @@ import type { City, Damage, L10n, OrderOffer, RoadGraph, Screens, TipReason, Tur
 import type { VehicleId } from '../game/vehicles';
 import { INTRO, type IntroBeat, type IntroBeatId } from '../game/intro/script';
 import {
-  BEAT_SECONDS, ROUTES, buildPath, createDriver, introNav, introOffers, introOrder, introProgress, introShift, introSummary,
+  BEAT_SECONDS, ROUTES, buildPath, createDriver, introNav, introOffers, introOrder, introShift, introSummary,
   type Driver,
 } from '../game/intro/stage';
 import { clockText } from '../game/shift';
@@ -48,6 +48,7 @@ const T = {
   glitch: { tr: 'Titreyen ok', en: 'Glitching arrow' },
   card: { tr: '+1 kart', en: '+1 card' },
   cards: { tr: '+{n} kart', en: '+{n} cards' },
+  week: { tr: '{n}. hafta', en: 'Week {n}' },
 } satisfies Record<string, L10n>;
 
 export interface IntroDeps {
@@ -146,7 +147,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     ringBox.classList.toggle('on', !!r && r.width > 0);
     if (!r || r.width === 0) return;
     const o = root.getBoundingClientRect();
-    const pad = ringSel!.includes('slip-row') ? ROW_PAD : RING_PAD;
+    const pad = ringSel!.includes('end-note') ? ROW_PAD : RING_PAD;
     const at = `left:${r.left - o.left - RING_PAD}px;top:${r.top - o.top - pad}px;width:${r.width + 2 * RING_PAD}px;height:${r.height + 2 * pad}px`;
     if (at !== ringAt) ringBox.style.cssText = ringAt = at;
   }
@@ -311,7 +312,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     return RANKS.map((r, i) => {
       const row = el('div', 'intro-rung', box);
       row.style.setProperty('--i', String(i));
-      el('span', 'intro-rung-pts num', row, `★ ${r.points}`);
+      el('span', 'intro-rung-pts num', row, i ? tx(T.week, { n: i }) : '');
       el('span', 'intro-rung-name', row, tx(r.name));
       const gains = el('span', 'intro-rung-gains', row);
       const cards = UNLOCKS[i].filter((u) => u.kind === 'card').length;
@@ -327,7 +328,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
   }
 
   function slip(reason: 'time' | 'towed') {
-    shift.summary = { ...introSummary(reason), progress: reason === 'time' ? introProgress() : undefined };
+    shift.summary = introSummary(reason);
     shift.phase = 'shiftEnd';
     stand = true;
   }
@@ -591,12 +592,12 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         mode('intro-hide-garage', true);
       },
       cues: [
-        [0.8, () => ring('.slip-row.wallet')], // the slip has unrolled
+        [0.8, () => ring('.end-today')], // the slip has unrolled
         [1.3, () => {
           garage.open('vehicles', { views: opts.showroom });
           if (!opts.showroom.has(activeVehicle().id)) garage.show(SHOWROOM[0]); // a replay in a vehicle without a picture
         }],
-        [2.6, () => ring('.slip-row.neg')],
+        [2.6, () => ring('.end-note')],
         [4.5, () => {
           ring(null);
           mode('intro-hide-garage', false);
@@ -616,7 +617,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         opts.showroom.clear();
         panel.textContent = '';
         mode('intro-still', true); // the same slip again, not a new one printing
-        ring('.rank-panel');
+        ring('.slip .wk');
         caption(beat.captions[0]);
       },
       cues: [

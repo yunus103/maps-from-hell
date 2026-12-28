@@ -646,6 +646,17 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '☀️🛵',
   },
+  shift_fixed: {
+    text: t("Morning! No choosing today. Somebody asked for you by name.", 'Günaydın! Bugün seçmek yok. Seni ismen istediler.'),
+    variants: [
+      t("Your first job is settled. They wanted you, not me. Fine.", 'İlk işin belli. Beni değil seni istemişler. Olsun.'),
+      t("There's a job waiting for you. Special. I had nothing to do with it.", 'Seni bekleyen bir iş var. Özel. Benim hiç alakam yok.'),
+      t("The phone's been ringing since morning. It's for you. Never for me.", 'Sabahtan beri telefon çalıyor. Sana. Bana hiç aramazlar zaten.'),
+      t("One job this morning, and it can't wait. Hurry up, handsome.", 'Bu sabah tek iş var, o da beklemez. Hadi yakışıklı.'),
+    ],
+    mood: 'helpful',
+    emoji: '☎️⭐',
+  },
   shift_board: {
     text: t("Three new orders. Choose wisely. Or don't.", 'Üç yeni sipariş. Akıllıca seç. Ya da seçme.'),
     mood: 'sarcastic',
@@ -678,6 +689,29 @@ export const LINES: Record<LineId, Line> = {
     ),
     mood: 'helpful',
     emoji: '🏁🙂',
+  },
+  // The end of a week: her safe opens and the player is promoted, or the same week starts over.
+  week_reached: {
+    text: t("You hit the target. Take it, that's my safe. All of it. I'm not crying.", 'Hedefi tutturdun. Al, kasam senin. Hepsi. Ağlamıyorum.'),
+    variants: [
+      t("The boss praised you. I'd written you a reference. A bad one. He didn't read it.", 'Patron seni övdü canım. Referans yazmıştım sana, kötü yazmıştım. Okumamış.'),
+      t("Who told you the code to my safe? Oh. It was the target. Damn.", 'Kasanın şifresini kim söyledi sana? Ha, hedefmiş şifre. Tüh.'),
+      t("Look at you, getting somewhere in life. Don't forget who showed you the way. Sometimes.", 'Bak sen, adam oluyorsun. Yolu kim gösterdi unutma. Arada bir gösterdim yani.'),
+      t("I'd been saving that for my summer holiday. Enjoy it. Choke on it. Enjoy it.", 'Ben o parayla yazın tatile gidecektim. Afiyet olsun. Zıkkım olsun. Afiyet olsun.'),
+    ],
+    mood: 'offended',
+    emoji: '🎉🔓',
+  },
+  week_missed: {
+    text: t("We missed the target. Me? No, no, you missed it. I was just sitting here.", 'Hedef tutmadı. Ben mi? Yok, sen tutturamadın. Ben burada oturuyordum.'),
+    variants: [
+      t("Same week, one more time. My safe says hi, by the way.", 'Aynı hafta, bir daha. Bu arada kasamın selamı var.'),
+      t("It was so close! Actually it wasn't. I lied again.", 'Az kalmıştı ya! Yok kalmamıştı, yine yalan söyledim.'),
+      t("Don't be sad, handsome. Your money's yours. Mine's mine. Yours in my safe is mine too.", 'Üzülme yakışıklı. Paran senin. Benimki benim. Kasamdaki seninki de benim.'),
+      t("The boss asked about you. I said the traffic was bad. You owe me one.", 'Patron seni sordu. Trafik vardı dedim. Borçlusun bana.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '🔁🤷',
   },
 
   ad_kebab: {

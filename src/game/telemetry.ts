@@ -6,6 +6,7 @@
 import { readJSON, writeJSON } from '../storage';
 import { onSettingsChange, settings } from '../settings';
 import type { EndReason } from './types';
+import type { WeekResult, WeekView } from './week';
 
 const KEY = 'mfh.stats.v1';
 const DAY_MS = 86_400_000;
@@ -162,40 +163,47 @@ export function shared(kind: 'card' | 'clip', result: string) {
   track('shared', { kind, result });
 }
 
-let running: { started: number; daily: boolean; progress: () => { deliveries: number; earnings: number } } | null = null;
+// Null on the Daily Route, which is outside the weeks.
+const weekProps = (w: WeekView | null | undefined): EventProps => ({ week: w?.week ?? null, shift_in_week: w?.shift ?? null });
+
+let running: { started: number; daily: boolean; week: WeekView | null; progress: () => { deliveries: number; earnings: number } } | null = null;
 
 function abandon(via: 'title' | 'restart' | 'closed') {
   if (!running) return;
   const r = running;
   running = null;
   track('shift_end', {
-    outcome: 'abandoned', via, daily: r.daily, ...r.progress(), seconds: Math.round((Date.now() - r.started) / 1000),
+    outcome: 'abandoned', via, daily: r.daily, ...weekProps(r.week), ...r.progress(), seconds: Math.round((Date.now() - r.started) / 1000),
   });
 }
 
 // `progress`: deliveries and earnings so far, read if the shift is abandoned.
-export function shiftStarted(info: { daily: boolean; city: string; vehicle: string }, progress: () => { deliveries: number; earnings: number }) {
+export function shiftStarted(info: { daily: boolean; city: string; vehicle: string }, week: WeekView | null, progress: () => { deliveries: number; earnings: number }) {
   abandon('restart');
-  running = { started: Date.now(), daily: info.daily, progress };
+  running = { started: Date.now(), daily: info.daily, week, progress };
   count((s) => s.shiftsStarted++);
   const n = stats?.shiftsStarted ?? 1;
-  track('shift_start', { shift_number: n, ...info });
+  track('shift_start', { shift_number: n, ...info, ...weekProps(week) });
   if (n === 2) track('second_shift_started');
 }
 
 export function shiftEnded(info: {
   reason: EndReason; daily: boolean; unranked: boolean; earnings: number; deliveries: number; liesCaught: number;
-  liesFollowed: number; rating: number;
+  liesFollowed: number; rating: number; week: WeekResult | undefined;
 }) {
   const seconds = running ? Math.round((Date.now() - running.started) / 1000) : null;
   running = null;
   count((s) => s.shiftsCompleted++);
   track('shift_end', {
-    outcome: 'completed', reason: info.reason, daily: info.daily, unranked: info.unranked, earnings: Math.round(info.earnings),
+    outcome: 'completed', reason: info.reason, daily: info.daily, unranked: info.unranked, ...weekProps(info.week?.view), earnings: Math.round(info.earnings),
     deliveries: info.deliveries, lies_caught: info.liesCaught, lies_followed: info.liesFollowed,
     rating: Math.round(info.rating * 10) / 10, seconds,
   });
   if (stats?.shiftsCompleted === 1) track('first_shift_completed');
+  const w = info.week;
+  if (w && w.status !== 'running') {
+    track(`week_${w.status}`, { week: w.view.week, shifts: w.view.shifts, earned: w.view.earned, target: w.view.target, safe_paid: Math.round(w.safePaid) });
+  }
 }
 
 // Back to the title (pause menu quit), or the page is going away, with a shift still running.

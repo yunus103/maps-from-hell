@@ -2,8 +2,6 @@ import './nav.css';
 import type { NavMapInfo, NavView, RoadGraph } from '../game/types';
 import { el } from './hud';
 
-const PICKUP = '#d9702e';
-const DROPOFF = '#2f7d4f';
 const ROAD = '#d8cfba';
 const FAKE = '#e5645a';
 const RADIUS = 120; // metres from the car to the rim
@@ -11,7 +9,8 @@ const MAX_TEX = 2048; // longest side of the pre-rendered street image, px
 const MAX_PX_PER_M = 1.5;
 const FRAME_MS = 1000 / 15;
 
-// Korsan Harita: car-centred, heading-up street map. Streets, car, destination, fake streets; never a route line.
+// A rank's power: car-centred, heading-up street map. Streets, the car and the closed roads she got caught on. No route
+// and no destination: next to a wrong-door lie the real place would give her away.
 // All streets are drawn once into an offscreen image; a frame is one rotated drawImage plus a few markers.
 export function createMinimap(parent: HTMLElement) {
   const root = el('div', 'hud-part minimap', parent);
@@ -123,23 +122,6 @@ export function createMinimap(parent: HTMLElement) {
     const info = getInfo();
     for (const id of info.discovered) mark(id, '✕');
     if (fakes) for (const id of info.revealed) mark(id, '?');
-
-    if (nav.dest) {
-      toScreen(nav.dest.x, nav.dest.z, p);
-      const rim = c * 0.9;
-      const d = Math.hypot(p[0] - c, p[1] - c);
-      if (d > rim) {
-        p[0] = c + ((p[0] - c) * rim) / d;
-        p[1] = c + ((p[1] - c) * rim) / d;
-      }
-      g.fillStyle = nav.target === 'pickup' ? PICKUP : DROPOFF;
-      g.strokeStyle = '#26221f';
-      g.lineWidth = Math.max(2, c * 0.04);
-      g.beginPath();
-      g.arc(p[0], p[1], c * 0.09, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-    }
 
     const s = c * 0.1;
     g.fillStyle = '#26221f';

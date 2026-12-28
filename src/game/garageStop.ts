@@ -5,7 +5,7 @@ import { ADDS_LIGHT } from '../direct';
 import { splitTwoSided, twoSidedPair } from '../twoSided';
 import type { CarSample, HudFx, L10n, Place, RoadGraph, ShiftState } from './types';
 
-export type GarageTab = 'vehicles' | 'cosmetics';
+export type GarageTab = 'vehicles' | 'parts' | 'cosmetics';
 
 const ZONE_RADIUS = 6; // m, same as the mechanic and order zones
 const STOP_SPEED = 1; // m/s

@@ -9,7 +9,7 @@ import {
 } from './orders';
 import { createTip } from './tip';
 import { partsPay } from './vehicles';
-import { finishShift, payRaise, savedSafe, weekSeed, weekView } from './week';
+import { finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
@@ -18,7 +18,7 @@ import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { activeVehicleId, bank, spend, walletBalance } from './economy';
 import { cityById, type CityId } from './cities';
-import { careerShifts, discover, recordShift, rookieTimeMul, setLastCity } from './progression';
+import { careerShifts, currentRankIndex, discover, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
@@ -247,7 +247,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function syncMods() {
     const o = state.order;
     const phoneDead = o?.offer.twist === 'phone_dead' && o.phase === 'toDropoff';
-    state.mods = missions.withOrderMods({ ...combineUpdates(state.activeUpdates), phoneDead }, o?.offer);
+    const mods = combineUpdates(state.activeUpdates);
+    const minimap = mods.minimap || (state.week !== null && rankPowers(weekRank()).minimap);
+    state.mods = missions.withOrderMods({ ...mods, minimap, phoneDead }, o?.offer);
     emit({ type: 'mods', mods: state.mods });
   }
 
@@ -424,13 +426,14 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (state.repairFree) summary.repairFree = true;
     else if (repairBill < rawBill) summary.repairCapped = true;
     if (cardCash > 0) summary.cardCash = cardCash;
+    const rankBefore = currentRankIndex();
+    // The week counts what was earned: repairs are spending, and spending does not lower it.
     if (state.daily === null) {
+      summary.week = finishShift(gross, state.safe);
       const hint = missions.hint();
       if (hint) summary.hint = hint;
     }
-    summary.progress = recordShift(starsSum);
-    // The week counts what was earned: repairs are spending, and spending does not lower it.
-    if (state.daily === null) summary.week = finishShift(gross, state.safe);
+    summary.progress = recordShift(rankBefore);
     Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0)));
     if (state.daily !== null) {
       summary.daily = state.daily;
@@ -439,13 +442,22 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.summary = summary;
     shiftEnded({
       reason, daily: state.daily !== null, unranked: state.unranked, earnings: total, deliveries: state.deliveries,
-      liesCaught: liesDodged, liesFollowed, rating: state.rating,
+      liesCaught: liesDodged, liesFollowed, rating: state.rating, week: summary.week,
     });
     state.pendingEnd = null;
     resumeAfterContinue = null;
     clearOrder();
     emit({ type: 'shiftEnd', reason });
     setPhase('shiftEnd');
+  }
+
+  // The week's own screen, after the slip of its last shift. Everything it shows is already banked and saved.
+  function closeWeek() {
+    const status = state.summary?.week?.status;
+    if (state.phase !== 'shiftEnd' || !status || status === 'running') return;
+    setPhase('week');
+    voice.flush();
+    voice.say(status === 'reached' ? 'week_reached' : 'week_missed');
   }
 
   // Back on the road where the shift stopped: the order (if any) and a pending result hold are untouched.
@@ -765,6 +777,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       state.week = weekView();
       state.safe = savedSafe();
       fareRaise = payRaise();
+      syncMods(); // the rank's powers
     }
     state.repairFree = careerShifts() === 0;
     setRookieTimeScale(daily === null ? rookieTimeMul() : 1);
@@ -775,9 +788,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     emit({ type: 'layout', seed, daily: daily !== null });
     layoutInFlight = true;
     placeCar(graph.spawn);
-    voice.say('shift_start'); // also announces the board, so it plays while the board is open
+    // Also announces the board, so it plays while the board is open.
+    voice.say(daily === null && missions.hint() ? 'shift_fixed' : 'shift_start');
     shiftStarted(
       { daily: daily !== null, city: state.city, vehicle: activeVehicleId() },
+      state.week,
       () => ({ deliveries: state.deliveries, earnings: Math.round(state.money) }),
     );
     // The board is built in update() once main has applied the new layout.
@@ -809,6 +824,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.offers = [];
     state.locked = null;
     voice.drop('shift_start');
+    voice.drop('shift_fixed');
     emit({ type: 'doorClear' });
     setPhase('driving');
     const order = startOrder({ ...offer, twist: missions.rollTwist(offer, rnd) });
@@ -1030,6 +1046,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   return {
     state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
-    acceptContinue, declineContinue, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
+    acceptContinue, declineContinue, closeWeek, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

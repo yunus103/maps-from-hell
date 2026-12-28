@@ -95,6 +95,7 @@ const VISIBLE: Record<GamePhase, Part[]> = {
   board: [],
   update: [],
   shiftEnd: [],
+  week: [],
   paused: [], // replaced by the phase it was paused from
   continue: [],
   ftue: ['phone', 'speed', 'hint', 'order'], // the order strip shows only its target pointer here (CSS)
@@ -352,6 +353,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function updateStatus(s: ShiftState) {
     setText(clockText, s.clockText);
     setNum(moneyText, Math.round(s.money), money);
+    if (s.week) setFrac(moneyChip, (s.week.earned + s.money) / s.week.target); // a thin line under the cash: the week so far
+    setClass(moneyChip, 'wk-on', s.week !== null);
     if (s.order) {
       setNum(tipText, s.order.tip, money);
       setClass(tipChip, 'full', s.order.tip >= s.mods.tipCap);

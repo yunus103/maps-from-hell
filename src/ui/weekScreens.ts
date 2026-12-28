@@ -1,0 +1,300 @@
+import type { L10n, ShiftState, ShiftSummary } from '../game/types';
+import type { WeekView } from '../game/week';
+import { getLang, tx } from '../game/lang';
+import { PARTS, partLevels, walletBalance } from '../game/economy';
+import { activeVehicle, partPrice } from '../game/vehicles';
+import type { GarageTab } from '../game/garageStop';
+import { playSfx } from '../sfx';
+import { S } from './strings';
+import { decimal } from './format';
+import { el, money, pic } from './hud';
+import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
+import './career.css';
+
+// The week as the player meets it: the strip where a shift is started, the slip after a shift and the screen that
+// closes a week.
+
+const ICON = 'ui/icons/';
+const COUNT_MS = 900; // the safe's money arriving in the wallet
+const COINS = 7;
+
+const T = {
+  where: { tr: '{n}. hafta · mesai {s}/{of}', en: 'Week {n} · shift {s}/{of}' },
+  left: { tr: 'Hedefe {pay}, {n} mesai kaldı', en: '{pay} to go, {n} shifts left' },
+  left_last: { tr: 'Hedefe {pay}, son mesai', en: '{pay} to go, last shift' },
+  full: { tr: 'Hedef tuttu! Gerisi keyfine', en: 'Target reached! The rest is a bonus' },
+  reached: { tr: 'Hedef tuttu!', en: 'Target reached!' },
+  missed: { tr: 'Hedefe {pay} yetmedi', en: '{pay} short of the target' },
+  today: { tr: 'Bugün kazandığın', en: 'Earned today' },
+  jobs: { tr: '{n} teslimat', en: '{n} deliveries' },
+  job: { tr: '1 teslimat', en: '1 delivery' },
+  repair: { tr: 'tamir −{pay}', en: 'repairs −{pay}' },
+  wallet: { tr: 'cüzdanda {pay}', en: '{pay} in the wallet' },
+  record: { tr: 'Rekor!', en: 'Record!' },
+  safe: { tr: 'YOLDAŞ’ın kasasında {pay}. Hedefi tuttur, senin.', en: "{pay} in YOLDAŞ's safe. Hit the target and it's yours." },
+  safe_won: { tr: 'YOLDAŞ’ın kasasındaki {pay} artık senin', en: "The {pay} in YOLDAŞ's safe is yours now" },
+  first_part: { tr: 'Garajda ilk parçan seni bekliyor', en: 'Your first part is waiting in the garage' },
+  first_part_sub: { tr: '{pay}, paran yetiyor', en: '{pay}, you can afford it' },
+  details: { tr: 'Ayrıntılar', en: 'Details' },
+  summary: { tr: 'Özet', en: 'Summary' },
+  next_shift: { tr: '{n}. mesaiye başla', en: 'Start shift {n}' },
+  close_week: { tr: 'Haftayı kapat', en: 'Close the week' },
+  garage: { tr: 'Garaj', en: 'Garage' },
+  unranked: { tr: 'Rekorlara sayılmadı', en: 'Not counted for records' },
+  yes: { tr: 'devam ettin', en: 'you continued' },
+  waived: { tr: 'Usta kalanı sildi', en: 'Usta waived the rest' },
+  repair_free: { tr: 'Tamir: şirketten', en: 'Repairs: on the company' },
+  repair_capped: { tr: 'Tamir faturası (tavan)', en: 'Repair bill (capped)' },
+  // the end of a week
+  week_done: { tr: '{n}. hafta tamam', en: 'Week {n} done' },
+  week_n: { tr: '{n}. hafta', en: 'Week {n}' },
+  promoted: { tr: 'Terfi aldın!', en: 'Promoted!' },
+  top: { tr: 'Hedef yine tuttu!', en: 'Target reached again!' },
+  safe_open: { tr: 'YOLDAŞ’ın kasası açıldı', en: "YOLDAŞ's safe is open" },
+  safe_empty: { tr: 'YOLDAŞ’ın kasası boş çıktı', en: "YOLDAŞ's safe was empty" },
+  safe_empty_sub: { tr: 'Sana pek yalan yutturamamış.', en: "She couldn't fool you much." },
+  to_wallet: { tr: 'Cüzdan {pay}', en: 'Wallet {pay}' },
+  raise: { tr: '%{n} zam', en: '{n}% raise' },
+  raise_sub: { tr: 'Artık her iş daha çok ödüyor.', en: 'Every job pays more now.' },
+  next_job: { tr: 'Yarın ilk iş belli. {hint}', en: "Tomorrow's first job is settled. {hint}" },
+  next_week: { tr: '{n}. haftaya başla', en: 'Start week {n}' },
+  not_yet: { tr: 'Olmadı, bir daha', en: 'Not this time' },
+  kept: { tr: 'Kazandığın {pay} cebinde', en: 'The {pay} you earned is yours' },
+  kept_sub: { tr: 'Hedefe {pay} yetmedi, o kadar.', en: '{pay} short of the target, that is all.' },
+  safe_waits: { tr: 'YOLDAŞ’ın kasasında {pay} duruyor', en: "{pay} still sits in YOLDAŞ's safe" },
+  safe_waits_sub: { tr: 'Bir yere kaçmıyor. Hedefi tuttur, al.', en: "It's not going anywhere. Hit the target and take it." },
+  same_week: { tr: 'Aynı hafta baştan', en: 'Same week, from the top' },
+  same_week_sub: { tr: '{n} mesai, hedef {pay}', en: '{n} shifts, target {pay}' },
+  retry: { tr: 'Haftayı tekrarla', en: 'Try the week again' },
+} satisfies Record<string, L10n>;
+
+const pts = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');
+
+const weekLeft = (w: WeekView, earned: number, shiftsLeft: number): string => {
+  const pay = w.target - earned;
+  return pay <= 0 ? tx(T.full) : tx(shiftsLeft === 1 ? T.left_last : T.left, { pay: money(pay), n: shiftsLeft });
+};
+
+export const weekLine = (w: WeekView): string => `${tx(T.where, { n: w.week, s: w.shift, of: w.shifts })} · ${money(w.earned)} / ${money(w.target)}`;
+
+// Week, shift, a bar towards the target. `today`: ₺ of the bar's end that this shift brought.
+function weekBar(parent: HTMLElement, w: WeekView, earned: number, today = 0): HTMLElement {
+  const box = el('div', 'wk', parent);
+  const top = el('div', 'wk-top', box);
+  el('span', 'wk-where', top, tx(T.where, { n: w.week, s: w.shift, of: w.shifts }));
+  el('span', 'wk-num num', top, `${money(earned)} / ${money(w.target)}`);
+  const bar = el('div', 'wk-bar', box);
+  const share = (v: number) => `${Math.min(1, Math.max(0, v / w.target)) * 100}%`;
+  el('div', 'wk-fill wk-today', bar).style.width = share(earned);
+  if (today > 0) el('div', 'wk-fill', bar).style.width = share(earned - today);
+  return box;
+}
+
+// Before a shift (order board, city picker). `msg` spells out what is missing.
+export function weekStrip(parent: HTMLElement, w: WeekView, money: number, msg = false) {
+  const earned = w.earned + Math.max(0, money);
+  const box = weekBar(parent, w, earned);
+  box.classList.add('wk-strip');
+  if (msg) el('div', 'wk-msg', box, weekLeft(w, earned, w.shifts - w.shift + 1));
+}
+
+type Button = (parent: HTMLElement, label: L10n, key: string, onClick: () => void, cls?: string) => HTMLButtonElement;
+export interface WeekScreenDeps {
+  screen(cls: string): HTMLElement;
+  button: Button;
+  startShift(): void;
+  closeWeek(): void;
+  quitToTitle(): void;
+  openGarage(tab: GarageTab): void;
+  share(b: HTMLButtonElement): void;
+}
+
+export const weekEnded = (s: ShiftSummary | null): boolean => !!s?.week && s.week.status !== 'running';
+
+export function createWeekScreens(deps: WeekScreenDeps) {
+  const label = (text: L10n, params?: Record<string, string | number>): L10n => ({ tr: tx(text, params), en: tx(text, params) });
+  // The garage is an overlay, the screen underneath stays: not through act().
+  const garageButton = (parent: HTMLElement) =>
+    void (deps.button(parent, T.garage, 'G', () => undefined, 'btn-secondary').onclick = () => deps.openGarage('vehicles'));
+
+  function firstPartPrice(sum: ShiftSummary): number | null {
+    const v = activeVehicle();
+    if (sum.week?.view.week !== 1 || sum.week.status !== 'running' || PARTS.some((p) => partLevels(v.id)[p] > 0)) return null;
+    const price = partPrice(v, 1);
+    return price <= walletBalance() ? price : null;
+  }
+
+  function buildEnd(sum: ShiftSummary, s: ShiftState) {
+    const sc = deps.screen(`scr-end end-${sum.reason}`);
+    const slip = el('div', 'slip', sc);
+    const head = el('div', 'slip-head', slip);
+    const icon = sum.reason === 'fired' ? 'suspended.svg' : sum.reason === 'towed' ? 'wrecked.svg' : 'timer.svg';
+    pic(ICON + icon, sum.reason === 'towed' ? '🚗' : sum.reason === 'fired' ? '🚫' : '🌇', 'slip-ico', head);
+    const ht = el('div', 'slip-head-text', head);
+    if (sum.daily) el('div', 'slip-kicker', ht, tx(S.daily_header, { n: sum.daily }));
+    el('h2', 'slip-title', ht, tx(sum.reason === 'fired' ? S.end_fired : sum.reason === 'towed' ? S.end_towed : S.end_time));
+    if (sum.reason !== 'time') el('div', 'stamp stamp-red', head, tx(sum.reason === 'fired' ? S.stamp_fired : S.stamp_towed));
+
+    const main = el('div', 'end-main', slip);
+    const wk = sum.week;
+    const repairs = sum.repairs + sum.repairBill;
+    const today = sum.total + repairs; // what the week counts
+    const hero = el('div', 'end-today', main);
+    el('span', 'end-today-label', hero, tx(T.today));
+    if (!sum.unranked && sum.total > 0 && sum.total >= sum.best) el('span', 'end-record', hero, tx(T.record));
+    el('span', 'end-today-val num', hero, money(today));
+    const notes = [tx(sum.deliveries === 1 ? T.job : T.jobs, { n: sum.deliveries })];
+    if (repairs > 0) notes.push(tx(T.repair, { pay: money(repairs) }));
+    if (sum.wallet !== undefined) notes.push(tx(T.wallet, { pay: money(walletBalance()) }));
+    el('p', 'end-note', main, notes.join(' · '));
+
+    if (wk) {
+      const { view, status } = wk;
+      const box = weekBar(main, view, view.earned, today);
+      const text = status === 'reached' ? tx(T.reached) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
+        : weekLeft(view, view.earned, view.shifts - view.shift);
+      el('div', `wk-msg${status === 'missed' ? ' bad' : view.earned >= view.target ? ' good' : ''}`, box, text);
+      const inSafe = status === 'reached' ? wk.safePaid : s.safe;
+      if (inSafe >= 1) {
+        const safe = el('div', 'end-safe', main);
+        pic(`${ICON}safe.svg`, '🔒', 'end-safe-ico', safe);
+        el('span', '', safe, tx(status === 'reached' ? T.safe_won : T.safe, { pay: money(inSafe) }));
+      }
+      const part = firstPartPrice(sum);
+      if (part !== null) {
+        const b = el('button', 'end-part', main);
+        b.type = 'button';
+        pic(`${ICON}mechanic.svg`, '🔧', 'end-safe-ico', b);
+        const text2 = el('span', 'end-part-text', b);
+        el('strong', '', text2, tx(T.first_part));
+        el('small', '', text2, tx(T.first_part_sub, { pay: money(part) }));
+        el('span', 'end-part-go', b, '›');
+        b.onclick = () => deps.openGarage('parts');
+      }
+    }
+    detailRows(el('div', 'slip-rows', slip), sum);
+    const more = el('button', 'end-more', slip, tx(T.details));
+    more.type = 'button';
+    more.onclick = () => (more.textContent = tx(slip.classList.toggle('open') ? T.summary : T.details));
+
+    const btns = el('div', 'end-btns', sc);
+    if (weekEnded(sum)) deps.button(btns, T.close_week, 'Enter', deps.closeWeek, 'btn-primary btn-big');
+    else {
+      deps.button(btns, wk ? label(T.next_shift, { n: wk.view.shift + 1 }) : S.new_shift, 'Enter', deps.startShift, 'btn-primary btn-big');
+      garageButton(btns);
+      deps.button(btns, S.to_title, 'Esc', deps.quitToTitle, 'btn-secondary');
+    }
+    const share = deps.button(btns, S.share, 'S', () => undefined, 'btn-secondary btn-share');
+    share.onclick = () => deps.share(share);
+  }
+
+  function detailRows(rows: HTMLElement, sum: ShiftSummary) {
+    const row = (name: string, val: string, cls = '') => {
+      const r = el('div', `slip-row ${cls}`, rows);
+      el('span', 'slip-label', r, name);
+      el('span', 'slip-dots', r);
+      el('span', 'slip-val num', r, val);
+    };
+    row(tx(S.row_fares), money(sum.fares));
+    row(tx(S.row_tips), money(sum.tips));
+    if (sum.safeCut) row(tx(S.row_safe), money(sum.safeCut), 'muted'); // already out of the tips above
+    if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
+    if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
+    if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
+    if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
+    if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
+    if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
+    else if (sum.repairBill > 0) row(tx(sum.repairCapped ? T.repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
+    // Repairs can outrun the takings: the real net, in red, rather than a flat ₺0.
+    row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
+    if (sum.forgiven) row(tx(T.waived), money(sum.forgiven), 'record');
+    if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
+    if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.item.name), 'neg');
+    row(tx(S.row_rating), `★ ${decimal(sum.rating, 1)}`, sum.rating < 3 ? 'neg' : '');
+    if (sum.unranked) row(tx(T.unranked), tx(T.yes));
+    row(tx(S.row_best), money(sum.best));
+    row(tx(S.row_trusted), String(sum.trusted));
+    row(tx(S.row_dodged), String(sum.liesDodged));
+    row(tx(S.row_followed), String(sum.liesFollowed));
+    if (sum.pedsHit > 0) row(tx(S.row_peds), String(sum.pedsHit));
+    if (sum.driftScore > 0) row(tx(S.row_drift_score), pts(sum.driftScore));
+    if (sum.bestChain > 1) row(tx(S.row_best_chain), `×${sum.bestChain}`);
+    if (sum.bestDrift > 0) row(tx(S.row_best_drift), pts(sum.bestDrift));
+    rows.style.setProperty('--half', String(Math.ceil(rows.childElementCount / 2))); // phones: two columns
+  }
+
+  // `still`: the same screen rebuilt (language, a purchase in the garage), nothing plays again.
+  function buildWeek(sum: ShiftSummary, still: boolean) {
+    const wk = sum.week!;
+    const { view } = wk;
+    const won = wk.status === 'reached';
+    const promoted = wk.rankAfter > wk.rankBefore;
+    const sc = deps.screen(`scr-week week-${wk.status}`);
+    const card = el('div', 'wkend', sc);
+
+    const hero = el('div', 'wkend-hero', card);
+    pic(`ui/yoldas/${won ? 'offended' : 'sarcastic'}.png`, won ? '😤' : '😏', 'wkend-face', hero);
+    el('div', 'slip-kicker', hero, tx(won ? T.week_done : T.week_n, { n: view.week }));
+    el('h2', 'wkend-title', hero, tx(promoted ? T.promoted : won ? T.top : T.not_yet));
+    if (promoted) el('div', 'wkend-rank', hero, tx(sum.progress!.rank.name));
+
+    const gains = el('div', 'wkend-gains', card);
+    const gain = (icon: string, fallback: string, title: string, sub: string, cls = '') => {
+      const row = el('div', `won ${cls}`, gains);
+      pic(ICON + icon, fallback, 'won-ico', row);
+      const text = el('div', 'won-text', row);
+      el('strong', '', text, title);
+      return { row, sub: el('span', '', text, sub) };
+    };
+    if (won) {
+      const paid = Math.round(wk.safePaid);
+      if (paid > 0) {
+        const { row, sub } = gain('safe.svg', '🔓', tx(T.safe_open), tx(T.to_wallet, { pay: money(walletBalance()) }), 'won-safe');
+        el('span', 'won-val num', row, `+${money(paid)}`);
+        if (!still) payOut(row, sub, paid);
+      } else gain('safe.svg', '🔓', tx(T.safe_empty), tx(T.safe_empty_sub));
+      if (promoted) {
+        gain('cash.svg', '💵', tx(T.raise, { n: RAISE_PCT }), tx(T.raise_sub));
+        powerRow(gains, sum.progress!.rank, 'won');
+        const lines = unlockLines(sum.progress!.unlocked);
+        if (lines.length) el('p', 'wkend-more', gains, lines.join(' · '));
+      }
+      if (sum.hint) el('p', 'wkend-next', gains, tx(T.next_job, { hint: tx(sum.hint) }));
+    } else {
+      gain('cash.svg', '💵', tx(T.kept, { pay: money(view.earned) }), tx(T.kept_sub, { pay: money(view.target - view.earned) }));
+      if (wk.safeLeft >= 1) gain('safe.svg', '🔒', tx(T.safe_waits, { pay: money(wk.safeLeft) }), tx(T.safe_waits_sub));
+      gain('continue.svg', '🔁', tx(T.same_week), tx(T.same_week_sub, { n: view.shifts, pay: money(view.target) }));
+    }
+
+    const btns = el('div', 'week-btns', sc);
+    deps.button(btns, won ? label(T.next_week, { n: view.week + 1 }) : T.retry, 'Enter', deps.startShift, 'btn-primary btn-big');
+    const ranks = deps.button(btns, RANKS_LABEL, 'R', () => undefined, 'btn-secondary btn-ranks');
+    ranks.onclick = () => openRanks(sc, ranks);
+    garageButton(btns);
+    deps.button(btns, S.to_title, 'Esc', deps.quitToTitle, 'btn-secondary');
+  }
+
+  // The safe's coins jump over into the wallet line, which counts up.
+  function payOut(row: HTMLElement, line: HTMLElement, paid: number) {
+    for (let i = 0; i < COINS; i++) {
+      const c = pic(`${ICON}coin.svg`, '🪙', 'won-coin', row);
+      c.style.setProperty('--i', String(i));
+    }
+    const end = walletBalance();
+    const t0 = performance.now() + 500; // the card has landed
+    let coins = 0;
+    const tick = (now: number) => {
+      if (!line.isConnected) return;
+      const k = Math.min(1, Math.max(0, (now - t0) / COUNT_MS));
+      line.textContent = tx(T.to_wallet, { pay: money(end - paid * (1 - k)) });
+      if (k > coins / COINS) {
+        coins++;
+        playSfx('coin', 0.5);
+      }
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  return { buildEnd, buildWeek };
+}

@@ -1,4 +1,4 @@
-/* city picker, rank panel, board tag */
+/* city picker, the week (strip, slip, end of the week), ranks */
 .city-pick { color: var(--cream); }
 .city-pick .scr-title { text-align: center; }
 /* one row where three fit (a card's blurb would otherwise set its width and push the third down) */
@@ -18,35 +18,8 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .city-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7em; }
 .city-btns .btn { min-width: 12em; justify-content: center; }
 
-.board-tag {
-  display: inline-block; margin: 0.4em 0 0; padding: 0.15em 0.7em; font-size: max(11px, 0.85em); font-weight: 800;
-  color: var(--ink); background: var(--gold); border: 0.13em solid var(--ink); border-radius: 99px;
-}
 .rank-line { margin: 0; font-weight: 800; color: var(--cream); }
 .rank-line.rank-bonus { color: var(--gold); }
-
-.rank-panel { display: flex; flex-direction: column; gap: 0.4em; padding: 0.7em 0 0.2em; border-top: 0.14em dashed var(--ink); }
-.rank-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 0.6em; font-weight: 900; }
-.rank-name { color: var(--orange-lo); }
-.rank-promo { padding: 0.4em 0.6em; text-align: center; font-weight: 900; color: var(--ink); background: var(--gold); border: 0.14em solid var(--ink); border-radius: 0.5em; }
-.rank-bar { height: 0.7em; background: rgba(38, 34, 31, 0.18); border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
-.rank-fill { height: 100%; background: var(--green); }
-.rank-left { font-size: max(11px, 0.9em); opacity: 0.8; }
-.rank-unlocks { display: flex; flex-wrap: wrap; gap: 0.25em 0.4em; margin: 0; padding: 0; list-style: none; }
-.rank-chip { padding: 0.05em 0.55em; font-size: max(11px, 0.78em); font-weight: 700; background: rgba(38, 34, 31, 0.1); border-radius: 0.8em; }
-.rank-promo { font-size: max(11px, 0.92em); padding: 0.25em 0.5em; }
-@container app (max-height: 800px) {
-  .rank-panel { gap: 0.25em; padding-top: 0.45em; }
-  .rank-left, .rank-coll { font-size: max(11px, 0.8em); }
-  .scr-end .slip-rows { padding: 0.4em 0; row-gap: 0.1em; } /* row-gap only: phones set the two columns' gutter */
-  .screen.scr-end { padding-top: 1.5cqh; padding-bottom: 1em; gap: 0.8em; }
-  .screen.scr-end .slip { padding-top: 1.1em; padding-bottom: 1em; }
-  .scr-end .slip-head { padding-bottom: 0.5em; row-gap: 0.1em; }
-  .scr-end .slip-ico { width: 2.8em; height: 2.8em; }
-  .scr-end .slip-title { font-size: 1.7em; }
-  .scr-end .slip-row.total { margin-top: 0.1em; padding-top: 0.25em; }
-}
-.rank-coll { font-size: max(11px, 0.85em); opacity: 0.65; }
 
 /* upright phones: the city cards stack full width */
 @container app (orientation: portrait) and (max-width: 640px) {
@@ -59,15 +32,141 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .city-pick { gap: 0.7em; }
   .city-card { min-width: 9em; padding: 0.7em 0.9em; }
   .city-name { font-size: 1.2em; }
-  .rank-panel { grid-column: 1 / -1; gap: 0.25em; }
-  .rank-left, .rank-coll { font-size: 11px; }
-  .rank-chip { font-size: 11px; }
-  .rank-promo { font-size: 11px; padding: 0.15em 0.4em; }
-  .rank-panel { gap: 0.15em; padding-top: 0.3em; }
-  .scr-end .slip { padding-top: 0.6em; padding-bottom: 0.6em; }
-  .scr-end .slip-rows { row-gap: 0.05em; padding: 0.3em 0; }
-  .scr-end .slip-head { padding-bottom: 0.3em; }
-  .scr-end .slip-foot { font-size: 11px; line-height: 1.1; margin: 0; }
-  .scr-end .slip { padding-bottom: 0.4em; }
-  .rank-panel { padding-top: 0.2em; }
+}
+
+/* ---- the week: where, how much, a bar ---- */
+.wk { display: flex; flex-direction: column; gap: 0.3em; }
+.wk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8em; font-weight: 900; white-space: nowrap; }
+.wk-bar { position: relative; height: 0.9em; background: rgba(38, 34, 31, 0.18); border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
+.wk-fill { position: absolute; inset: 0 auto 0 0; background: var(--green); }
+.wk-today { background: #7cc08f; animation: wk-grow 0.7s 0.35s cubic-bezier(.2, .8, .3, 1) backwards; }
+.wk-strip .wk-today { background: var(--green); animation: none; }
+@keyframes wk-grow { from { width: 0; } }
+.wk-msg { font-weight: 900; }
+.wk-msg.good { color: var(--green); }
+.wk-msg.bad { color: var(--red); }
+.wk-strip {
+  width: 20em; max-width: 100%; padding: 0.4em 0.8em 0.5em; color: var(--ink);
+  background: var(--cream); border: var(--line); border-radius: 0.7em; box-shadow: var(--drop);
+}
+.wk-strip .wk-bar { height: 0.7em; }
+.city-pick .wk-strip { width: min(30em, 100%); font-size: 1.15em; }
+.city-pick .wk-msg { text-align: center; }
+
+/* ---- shift end ---- */
+.end-main { display: flex; flex-direction: column; gap: 0.8em; padding-top: 0.9em; font-family: var(--font); }
+.end-today { display: flex; align-items: center; gap: 0.6em; }
+.end-today-label { font-size: 1.15em; font-weight: 900; }
+.end-today-val { margin-left: auto; font-size: 2.6em; font-weight: 900; line-height: 1; color: var(--green); }
+.end-record { padding: 0.05em 0.6em; font-size: max(11px, 0.85em); font-weight: 900; background: var(--gold); border: 0.13em solid var(--ink); border-radius: 99px; }
+.end-note { margin: -0.5em 0 0; font-size: max(12px, 0.95em); opacity: 0.75; }
+.end-safe { display: flex; align-items: center; gap: 0.6em; padding: 0.4em 0.7em; color: var(--cream); background: var(--asphalt); border: var(--line); border-radius: 0.7em; line-height: 1.25; }
+.end-safe-ico { width: 1.9em; height: 1.9em; flex: none; }
+.end-safe-ico.fb { width: auto; height: auto; font-size: 1.4em; }
+.end-part {
+  pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 0.6em; padding: 0.45em 0.8em; text-align: left;
+  font: inherit; color: var(--ink); background: var(--gold); border: var(--line); border-radius: 0.7em; box-shadow: var(--drop);
+}
+.end-part-text { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.end-part small { font-size: max(11px, 0.85em); font-weight: 700; }
+.end-part-go { font-size: 1.8em; line-height: 1; font-weight: 900; }
+.end-more {
+  pointer-events: auto; cursor: pointer; display: block; margin: 0.7em auto 0; padding: 0.3em 1em;
+  font: 800 max(12px, 0.95em) var(--font); color: var(--ink); background: none; border: none; text-decoration: underline; text-underline-offset: 0.2em; opacity: 0.75;
+}
+:is(.end-part, .end-more):focus-visible { outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
+.slip .slip-rows, .slip.open .end-main { display: none; }
+.slip.open .slip-rows { display: flex; }
+
+/* ---- end of a week ---- */
+.wkend {
+  display: flex; align-items: center; gap: 1.8em; width: min(54em, 100%); padding: 1.6em 1.8em; flex: none;
+  color: var(--ink); background: var(--paper); border: var(--line); border-radius: 1.4em; box-shadow: 0 0.4em 0 var(--ink);
+  animation: logo-in 0.45s cubic-bezier(.2, .9, .3, 1.25) both;
+}
+.wkend-hero { flex: 0 0 18em; display: flex; flex-direction: column; align-items: center; gap: 0.2em; text-align: center; }
+.wkend-face { width: 9em; height: 9em; object-fit: contain; }
+.wkend-face.fb { width: auto; height: auto; font-size: 6em; line-height: 1; }
+.wkend-title { margin: 0; font-size: 2.1em; font-weight: 900; line-height: 1.05; }
+.week-reached .wkend-title { color: var(--green); }
+.week-missed .wkend-title { color: var(--orange-lo); }
+.wkend-rank {
+  margin-top: 0.35em; padding: 0.15em 0.7em 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; background: var(--gold);
+  border: var(--line); border-radius: 0.5em; box-shadow: var(--drop); transform: rotate(-3deg);
+  animation: rank-in 0.35s 0.35s cubic-bezier(.3, 1.6, .5, 1) backwards;
+}
+@keyframes rank-in { from { opacity: 0; transform: rotate(-3deg) scale(2.2); } }
+.wkend-gains { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6em; }
+.won { position: relative; display: flex; align-items: center; gap: 0.8em; padding: 0.5em 0.9em; background: rgba(38, 34, 31, 0.07); border-radius: 0.8em; }
+.won-ico { width: 2.4em; height: 2.4em; flex: none; }
+.won-ico.fb { display: grid; place-items: center; width: 1.3em; height: 1.3em; font-size: 1.85em; line-height: 1; }
+.won-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.won-text strong { font-size: 1.15em; font-weight: 900; }
+.won-text span { font-size: max(12px, 0.98em); opacity: 0.85; }
+.won-val { font-size: 1.8em; font-weight: 900; color: var(--green); white-space: nowrap; }
+.won-safe { background: #cfe3c9; }
+.won-safe .won-ico { animation: safe-shake 0.45s 0.3s; }
+@keyframes safe-shake { 25% { transform: rotate(-9deg); } 50% { transform: rotate(8deg); } 75% { transform: rotate(-6deg); } }
+/* out of the safe, over to the amount on the right */
+.won-coin {
+  position: absolute; left: 1.5em; top: 0.6em; width: 1.5em; height: 1.5em; opacity: 0; pointer-events: none;
+  animation: coin-out 0.55s calc(0.55s + var(--i) * 0.11s) ease-in-out both;
+}
+.won-coin.fb { font-size: 1.2em; }
+@keyframes coin-out { 0% { opacity: 0; translate: 0 0; } 15% { opacity: 1; } 50% { translate: 13em -2.4em; } 85% { opacity: 1; } 100% { opacity: 0; translate: 26em 0; } }
+.wkend-more, .wkend-next { margin: 0; font-size: max(12px, 0.95em); line-height: 1.3; }
+.wkend-next { font-weight: 900; color: var(--orange-lo); }
+.week-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8em; }
+.week-btns .btn { min-width: 0; justify-content: center; }
+.week-btns .btn-primary { min-width: 14em; }
+.screen.scr-week { padding-bottom: calc(var(--inset-b) + 4em); } /* room for her line */
+
+/* ---- ranks ---- */
+.dlg-ranks .dlg-shell { width: min(50em, 100%); }
+.rk-about, .rk-coll { margin: 0; line-height: 1.35; }
+.rk-coll { margin-top: 0.7em; font-size: max(11px, 0.85em); opacity: 0.75; }
+.rk-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0.6em; margin-top: 0.7em; }
+.rk { display: flex; align-items: center; gap: 0.7em; padding: 0.55em 0.8em; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; }
+.rk.now { background: var(--gold); }
+.rk.done { opacity: 0.75; }
+.rk.secret { background: #b9b0a0; border-style: dashed; }
+.rk-ico { flex: none; width: 1.4em; font-size: 1.6em; font-weight: 900; text-align: center; }
+.rk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.rk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; }
+.rk-head strong { font-size: 1.1em; font-weight: 900; }
+.rk-when { font-size: max(11px, 0.85em); font-weight: 900; white-space: nowrap; opacity: 0.7; }
+.rk-what { font-size: max(12px, 0.95em); opacity: 0.85; }
+
+@container app (max-height: 500px) {
+  .wk { gap: 0.15em; }
+  .wk-strip { width: auto; min-width: 17em; padding: 0.2em 0.6em 0.3em; }
+  .city-pick .wk-strip { width: min(26em, 100%); font-size: 1em; }
+  .end-main { gap: 0.55em; padding-top: 0.5em; }
+  .end-today-val { font-size: 2.2em; }
+  .end-more { margin-top: 0.3em; }
+  .slip.open .slip-rows { display: grid; }
+  .wkend { width: min(60em, 100%); gap: 1.2em; padding: 0.8em 1.2em; }
+  .wkend-hero { flex-basis: 15em; }
+  .wkend-face { width: 5.5em; height: 5.5em; }
+  .wkend-title { font-size: 1.7em; }
+  .wkend-rank { font-size: 1.4em; }
+  .wkend-gains { gap: 0.35em; }
+  .won { padding: 0.25em 0.7em; }
+  .won-ico { width: 1.9em; height: 1.9em; }
+  .won-ico.fb { font-size: 1.5em; }
+  .week-btns .btn { padding-block: 0.45em 0.5em; }
+  .screen.scr-week { padding: calc(var(--inset-t) + max(44px, 2.6em) + 0.5em) var(--inset-r) calc(var(--inset-b) + 2.6em) var(--inset-l); } /* clear of the corner buttons */
+  .dlg-ranks .dlg-shell { width: min(64em, 100%); }
+  .rk-list { gap: 0.4em 0.6em; margin-top: 0.4em; }
+  .rk { padding: 0.3em 0.7em; }
+  .rk-coll { margin-top: 0.4em; }
+}
+@container app (orientation: portrait) {
+  .wkend { flex-direction: column; gap: 1em; width: min(30em, 100%); }
+  .wkend-hero { flex-basis: auto; }
+  .wkend-gains { width: 100%; }
+  .week-btns { width: min(30em, 100%); }
+  .week-btns .btn { flex: 1 1 40%; }
+  .week-btns .btn-primary { flex-basis: 100%; }
+  .rk-list { grid-template: none / minmax(0, 1fr); grid-auto-flow: row; }
 }

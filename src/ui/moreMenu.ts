@@ -7,6 +7,7 @@ import { createTitleFullscreenButtons } from './fullscreen';
 import { FB, openFeedback } from './feedbackForm';
 import { el } from './hud';
 import { privacyLink } from './pauseMenu';
+import { RANKS_LABEL, openRanks } from './rankPanel';
 import { openSettings, SS } from './settingsPanel';
 import { S } from './strings';
 
@@ -39,6 +40,7 @@ export function openMoreMenu(o: {
       open();
     };
   };
+  item(RANKS_LABEL, () => openRanks(o.host, o.opener));
   item(S.guide_btn, () => openCardGuide(o.root));
   item(S.replay_intro, o.replayIntro);
   item(SS.settings, () => openSettings(o.host, o.opener));

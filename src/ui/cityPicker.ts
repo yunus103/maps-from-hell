@@ -1,8 +1,10 @@
 import type { L10n } from '../game/types';
 import { CITIES, type CityId } from '../game/cities';
 import { lastCity } from '../game/progression';
+import { weekView } from '../game/week';
 import { tx } from '../game/lang';
 import { el } from './hud';
+import { weekStrip } from './weekScreens';
 import './career.css';
 
 const T = {
@@ -36,6 +38,7 @@ export function createCityPicker(deps: CityPickerDeps) {
     cards.clear();
     const sc = el('div', 'screen city-pick', parent); // a .screen: insets, dimmed scene, scrolls when tall
     el('h2', 'scr-title', sc, tx(T.title));
+    weekStrip(sc, weekView(), 0, true);
     const row = el('div', 'city-cards', sc);
     CITIES.forEach((c, i) => {
       const card = el(c.open ? 'button' : 'div', `city-card${c.open ? '' : ' locked'}`, row);

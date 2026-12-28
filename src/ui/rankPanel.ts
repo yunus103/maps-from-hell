@@ -1,83 +1,78 @@
 import type { L10n } from '../game/types';
-import type { ShiftProgress, Unlock } from '../game/progression';
-import { collectionCount } from '../game/progression';
+import { RANKS, UNLOCKS, collectionCount, currentRankIndex, type RankDef, type Unlock } from '../game/progression';
+import { RAISE_PER_RANK } from '../game/week';
 import { UPDATES } from '../game/updates';
 import { cosmetic } from '../game/cosmetics';
-import { getLang, tx } from '../game/lang';
+import { tx } from '../game/lang';
+import { openDialog } from './dialog';
 import { el } from './hud';
 import './career.css';
 
-// "Terfi aldın! Artık {…}." by rank index.
-const PROMOTED_TR = ['Stajyersin', 'Çaylaksın', 'Kuryesin', 'Kıdemli Kuryesin', 'Sokakların Kurdusun', "YOLDAŞ'a Muhtaç Değilsin"];
-
-const PROMOTED_EN = [
-  "Promoted! You're an Intern now.", "Promoted! You're a Rookie now.", "Promoted! You're a Courier now.",
-  "Promoted! You're a Senior Courier now.", "Promoted! You're a Street Wolf now.", "Promoted! You don't need YOLDAŞ anymore.",
-];
+const POWER_ICON = ['', '🗺️', '🃏', '📦', '💰', '🎬']; // by rank index
+export const RAISE_PCT = Math.round(RAISE_PER_RANK * 100);
 
 const T = {
-  gained: { tr: '+{n} ★ rütbe puanı', en: '+{n} ★ rank points' },
-  left: { tr: '{rank} için {n} ★ kaldı', en: '{n} ★ to {rank}' },
-  top: { tr: 'Son rütbe. Bu şehir artık senden sorulur.', en: 'Top rank. The city answers to you now.' },
-  card: { tr: 'Kart havuzuna girdi: {name}', en: 'New in the card pool: {name}' },
+  title: { tr: 'Rütbeler', en: 'Ranks' },
+  about: { tr: 'Haftanın hedefini tuttur: terfi, %{n} zam ve YOLDAŞ’ın kasası senin.', en: "Hit the week's target: a promotion, a {n}% raise and YOLDAŞ's safe are yours." },
+  here: { tr: 'Buradasın', en: 'You are here' },
+  week: { tr: '{n}. hafta', en: 'Week {n}' },
+  intern: { tr: 'YOLDAŞ ne derse o. Şimdilik.', en: 'Whatever YOLDAŞ says. For now.' },
+  secret: { tr: 'Gelince görürsün', en: "You'll see when you get there" },
+  cards: { tr: '+{n} yeni kart', en: '+{n} new cards' },
+  new_cards: { tr: 'Yeni kartlar: {name}', en: 'New cards: {name}' },
   gift: { tr: 'Hediye: {name}', en: 'Gift: {name}' },
   cosmetic: { tr: 'Garajda açıldı: {name}', en: 'Now in the garage: {name}' },
   malf: { tr: 'Arızalar {found}/{total}', en: 'Malfunctions {found}/{total}' },
   stories: { tr: 'Hikâyeler {found}/{total}', en: 'Stories {found}/{total}' },
-  stories_soon: { tr: 'Hikâyeler: yakında', en: 'Stories: coming soon' },
 } satisfies Record<string, L10n>;
+export const RANKS_LABEL: L10n = T.title;
 
-// One line per kind, so a promotion that opens nine cards doesn't push the buttons off the screen.
-function unlockLines(unlocked: Unlock[]): string[] {
+// What a promotion opened besides the power: one line per kind.
+const NAMES_MAX = 2;
+export function unlockLines(unlocked: Unlock[]): string[] {
   const names = new Map<L10n, string[]>();
   const add = (kind: L10n, name?: L10n) => {
     if (name) names.set(kind, [...(names.get(kind) ?? []), tx(name)]);
   };
   for (const u of unlocked) {
-    if (u.kind === 'card') add(T.card, UPDATES.find((x) => x.id === u.id)?.name);
+    if (u.kind === 'card') add(T.new_cards, UPDATES.find((x) => x.id === u.id)?.name);
     else if (u.kind === 'cosmetic') add(u.gift ? T.gift : T.cosmetic, cosmetic(u.id)?.name);
   }
-  return [...names].map(([kind, list]) => tx(kind, { name: list.join(', ') }));
+  return [...names].map(([kind, list]) => {
+    const more = list.length - NAMES_MAX;
+    return tx(kind, { name: list.slice(0, NAMES_MAX).join(', ') + (more > 0 ? ` +${more}` : '') });
+  });
 }
 
-export function buildRankPanel(parent: HTMLElement, p: ShiftProgress) {
-  const { after } = p;
-  const box = el('div', 'rank-panel', parent);
-  const rankName = tx(after.rank.name);
+export function powerRow(parent: HTMLElement, rank: RankDef, cls: string) {
+  if (!rank.power) return;
+  const row = el('div', cls, parent);
+  el('span', 'won-ico fb', row, POWER_ICON[rank.index]);
+  const text = el('div', 'won-text', row);
+  el('strong', '', text, tx(rank.power.name));
+  el('span', '', text, tx(rank.power.desc));
+}
 
-  const top = el('div', 'rank-top', box);
-  el('span', 'rank-gain', top, tx(T.gained, { n: Math.round(p.pointsGained) }));
-  el('span', 'rank-name', top, rankName);
-
-  if (p.rankUps.length > 0) {
-    const last = p.rankUps[p.rankUps.length - 1];
-    const text = getLang() === 'tr'
-      ? `Terfi aldın! Artık ${PROMOTED_TR[last.index] ?? rankName}.`
-      : PROMOTED_EN[last.index] ?? tx(last.name);
-    el('div', 'rank-promo', box, text);
+// The six ranks: what I have, what the next one brings, and for the later ones only their names.
+export function openRanks(host: HTMLElement, opener?: HTMLElement | null) {
+  const d = openDialog(host, { cls: 'dlg-ranks', title: T.title, opener });
+  el('p', 'rk-about', d.body, tx(T.about, { n: RAISE_PCT }));
+  const now = currentRankIndex();
+  const list = el('div', 'rk-list', d.body);
+  for (const r of RANKS) {
+    const known = r.index <= now + 1;
+    const row = el('div', `rk${r.index === now ? ' now' : ''}${r.index < now ? ' done' : ''}${known ? '' : ' secret'}`, list);
+    const ico = r.index < now ? '✓' : !known ? '?' : r.power ? POWER_ICON[r.index] : '🛵';
+    el('span', 'rk-ico', row, ico);
+    const text = el('div', 'rk-text', row);
+    const head = el('div', 'rk-head', text);
+    el('strong', '', head, tx(r.name));
+    el('span', 'rk-when', head, r.index === now ? tx(T.here) : r.index > now ? tx(T.week, { n: r.index }) : '');
+    const what = !known ? tx(T.secret) : r.power ? `${tx(r.power.name)}: ${tx(r.power.desc)}` : tx(T.intern);
+    const cards = UNLOCKS[r.index].filter((u) => u.kind === 'card').length;
+    el('span', 'rk-what', text, r.index === now + 1 && cards ? `${what} ${tx(T.cards, { n: cards })}.` : what);
   }
-
-  const next = after.next;
-  if (next) {
-    const span = Math.max(1, next.points - after.rank.points);
-    const pct = Math.min(100, Math.max(0, ((after.points - after.rank.points) / span) * 100));
-    const bar = el('div', 'rank-bar', box);
-    el('div', 'rank-fill', bar).style.width = `${pct}%`;
-    el('div', 'rank-left', box, tx(T.left, { rank: tx(next.name), n: Math.max(0, Math.ceil(next.points - after.points)) }));
-  } else {
-    el('div', 'rank-left', box, tx(T.top));
-  }
-
-  const lines = unlockLines(p.unlocked);
-  if (lines.length > 0) {
-    const ul = el('ul', 'rank-unlocks', box);
-    for (const l of lines) el('li', 'rank-chip', ul, l);
-  }
-
   const m = collectionCount('malfunction');
   const s = collectionCount('story');
-  el('div', 'rank-coll', box, [
-    tx(T.malf, { found: m.found, total: m.total }),
-    s.total > 0 ? tx(T.stories, { found: s.found, total: s.total }) : tx(T.stories_soon),
-  ].join(' · '));
+  el('p', 'rk-coll', d.body, `${tx(T.malf, { found: m.found, total: m.total })} · ${tx(T.stories, { found: s.found, total: s.total })}`);
 }

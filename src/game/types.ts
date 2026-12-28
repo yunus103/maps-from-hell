@@ -182,6 +182,8 @@ export type LineId =
   | 'fk_parking_mine' | 'fk_parking_own'
   | 'ftue_1' | 'ftue_2_left' | 'ftue_2_right' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
   | 'shift_start' | 'shift_board' | 'shift_update' | 'shift_evening' | 'shift_evening_low' | 'shift_end'
+  | 'shift_fixed' // the first job of the shift is not a choice
+  | 'week_reached' | 'week_missed'
   | 'ad_kebab' | 'ad_premium'
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_honesty' | 'upd_rhyme' | 'upd_beta' | 'upd_ai'
   | 'upd_speedrun' | 'upd_offline' | 'upd_drift' | 'upd_passenger' | 'upd_traffic' // speedrun/passenger/traffic: cut, unused
@@ -480,7 +482,7 @@ export interface ShiftModifiers {
   passengerTalkMul: number; // × passenger direction-call chance
   doorLieMul: number; // × wrong-door lie weight
   tipDecayMul: number; // × how fast a late order's tip decays
-  minimap: boolean; // Korsan Harita: driving minimap
+  minimap: boolean; // driving minimap (a rank power)
   minimapFakes: boolean; // revealed fake streets are drawn on the minimap too
 }
 
@@ -553,7 +555,7 @@ export interface UpdateDef {
   oneOrder?: boolean; // expires when the next order is resolved (delivered or cancelled)
 }
 
-export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'free' | 'city';
+export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'week' | 'free' | 'city'; // week: the end of a week, after its last shiftEnd
 export type EndReason = 'time' | 'fired' | 'towed';
 
 export interface ShiftSummary {
@@ -588,7 +590,7 @@ export interface ShiftSummary {
   wallet?: number;
   forgiven?: number;
   progress?: ShiftProgress;
-  hint?: L10n; // one-line teaser for the next shift (next regular visit / special waiting)
+  hint?: L10n; // one-line teaser: the finale the next shift opens with
   repairFree?: boolean;
   repairCapped?: boolean;
   city?: CityId;
@@ -674,6 +676,7 @@ export interface Shift {
   applyDamage(points: number): void; // ignored in ftue/free
   acceptContinue(): void; // 'continue' → car to ≥ 50 % or rating to ≥ 3.5, unranked, resume where the shift stopped (never in a daily)
   declineContinue(): void; // 'continue' → shiftEnd with the pending reason
+  closeWeek(): void; // 'shiftEnd' of a week's last shift → 'week'
   adjustTip(delta: number): void; // ₺ a passenger's reaction moves the active order's tip by (driving + order only)
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
@@ -715,6 +718,7 @@ export interface ScreenActions {
   pickUpdate(index: number): void;
   continueShift(): void; // main.ts runs the rewarded-ad hook, then shift.acceptContinue()
   declineContinue(): void;
+  closeWeek(): void; // from the last shift of a week to the week's own screen
   resume(): void;
   quitToTitle(): void;
   setLang(l: Lang): void;
