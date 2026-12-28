@@ -390,7 +390,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   slot(['normal'], true);
   const fragileFirst = rand() < FRAGILE_SLOT_CHANCE && !vehicle.heavyFirst; // rand drawn either way (daily determinism)
   slot(fragileFirst ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
-  slot(rand() < PASSENGER_SLOT_CHANCE ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
+  slot(rand() < 1 - (1 - PASSENGER_SLOT_CHANCE) / mods.passengerMul ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
   for (const o of offers) {
     remember(recentItems, o.item.id, RECENT_ITEMS);
     if (o.pickup.kind === 'shop') remember(recentShops, o.pickup.id, RECENT_SHOPS);

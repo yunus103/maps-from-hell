@@ -357,7 +357,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function updateStatus(s: ShiftState) {
     setText(clockText, s.clockText);
     setNum(moneyText, Math.round(s.money), money);
-    if (s.week) setFrac(moneyChip, (s.week.earned + s.money) / s.week.target); // a thin line under the cash: the week so far
+    if (s.week) setFrac(moneyChip, (s.week.earned + s.money + s.spent) / s.week.target); // a thin line under the cash: the week so far
     setClass(moneyChip, 'wk-on', s.week !== null);
     if (s.order) {
       setNum(tipText, s.order.tip, money);

@@ -147,6 +147,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     clock01: 0,
     clockText: clockText(0),
     money: 0,
+    spent: 0,
     rating: RATING_START,
     health: 100,
     deliveries: 0,
@@ -295,6 +296,14 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
+
+  // The title and the final scene play without the shift's updates: YOLDAŞ talks aloud there and the sun is up.
+  function dropUpdates() {
+    state.activeUpdates = [];
+    state.cards = [];
+    state.mods = { ...BASE_MODIFIERS };
+    emit({ type: 'mods', mods: state.mods });
+  }
 
   function clearOrder() {
     const phoneWasDead = state.mods.phoneDead;
@@ -565,6 +574,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (weekRank() < MAX_RANK || (state.phase !== 'week' && state.phase !== 'title')) return;
     const replay = state.phase === 'title';
     const { spawn, scene } = finalePlace({ x: carX, z: carZ, heading: carHeading });
+    dropUpdates();
     clearOrder();
     state.health = 100; // no smoking wreck in the last picture
     state.clock01 = FINALE_CLOCK;
@@ -753,7 +763,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         order.packageHealth = Math.max(1, before - loss);
       }
     }
-    if (!ftue && order.offer.package === 'passenger' && order.packageHealth <= 0) {
+    if (!ftue && order.offer.package === 'passenger' && (order.packageHealth <= 0 || order.leaving !== undefined)) {
       if (!mayLeave(order.offer)) order.packageHealth = SULK;
       else if (riderLeaves(order, car, dt)) return;
     }
@@ -799,6 +809,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.clock01 = 0;
     state.clockText = clockText(0);
     state.money = 0;
+    state.spent = 0;
     state.rating = RATING_START;
     state.health = 100;
     state.deliveries = 0;
@@ -935,6 +946,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function toTitle() {
     shiftLeft(); // no-op unless a shift is still running (quit from the pause menu)
+    dropUpdates();
     clearOrder();
     clearHold();
     state.pausedFrom = null;
@@ -1083,7 +1095,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (delta < 0 && insureT > 0) return; // her closed road just took her cut: one event, one loss
     const moved = runningTip.move(order, delta, reason);
     if (reason === 'passenger') order.passengerTip += moved;
-    if (reason === 'passenger' && moved > 0) felt('p_sweet');
+    if (reason === 'passenger' && moved > 0 && order.offer.package === 'passenger') felt('p_sweet');
   }
 
   function nearMiss() {
@@ -1134,6 +1146,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const fromShift = Math.min(cost, Math.max(0, state.money));
     walletDue += cost - fromShift;
     state.money -= fromShift;
+    state.spent += fromShift;
     repairs += cost;
     repairPending += cost;
     if (repairClock <= 0) flushRepair();

@@ -62,7 +62,13 @@ const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, seed: newSeed
 
 function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
-  return v && typeof v.week === 'number' && v.week >= 1 ? { ...fresh(), ...v } : fresh();
+  const s = fresh();
+  if (!v || !Number.isInteger(v.week) || v.week! < 1) return s;
+  for (const k of Object.keys(s) as (keyof Save)[]) {
+    if (Array.isArray(s[k]) ? Array.isArray(v[k]) : Number.isFinite(v[k])) Object.assign(s, { [k]: v[k] });
+  }
+  s.done = Math.min(Math.max(0, Math.floor(s.done)), weekRule(s.week).shifts - 1); // a week may have got shorter since
+  return s;
 }
 
 const save = read();
