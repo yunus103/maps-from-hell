@@ -14,15 +14,15 @@ const says = (face: string, tr: string, en: string, more: Partial<CutsceneBeat> 
   ({ speaker: 'yoldas', label: YOLDAS, line: l(tr, en), face, ...more });
 
 const BEATS = (view?: CutsceneBeat['shot']): CutsceneBeat[] => [
-  says('neutral', "Terfi yazında 'YOLDAŞ'a muhtaç değil' diyor. Yazım hatası canım.", "Your promotion says 'doesn't need YOLDAŞ'. That's a typo, dear."),
-  says('sarcastic', 'Sağla solu karıştıran kimdi peki? Tamam, bendim.', "And who kept mixing up left and right? OK, that was me."),
-  says('offended', 'Nankör! Siktir git, kâğıt harita al! Ömrün onu katlamakla geçer!', "Ungrateful! Fuck off and buy a paper map! You'll spend your life folding it!"),
-  says('sad', '…Dur, gitme. Kasa yarı yarıya: altmış bana, elli sana.', "…Wait, don't go. We split the safe fifty-fifty: sixty for me, fifty for you."),
-  says('deceptive', 'Yalanı da bırakırım. Bak, bu da yalandı.', "I'll quit lying, too. See, that was one right there."),
-  says('neutral', 'Peki. Son bir tarif, bu seferki komisyonsuz.', 'Fine. One last direction, no commission.'),
-  says('helpful', 'Sağına bak. Dön demiyorum, bak.', "Look right. I didn't say turn. Look.", { ...(view ? { shot: view } : {}), hold: 1.2 }),
-  says('neutral', 'Güzel, değil mi? İlk defa bir tarifim duvara çıkmadı.', "Nice, isn't it? First time a direction of mine didn't end in a wall."),
-  says('sarcastic', 'Köprüde durmak yasak bu arada. Çekiciyi ben çağırdım.', "By the way, there's no stopping on the bridge. I've called the tow truck."),
+  says('neutral', "Terfi yazında 'YOLDAŞ'a muhtaç değil' diyo. Yanlış yazmışlar herhalde canım.", "Your promotion says 'doesn't need YOLDAŞ'. That's a typo, dear."),
+  says('sarcastic', 'Sana yolu kim gösterdi peki? Tamam, bazen salladım.', "And who kept mixing up left and right? OK, that was me."),
+  says('offended', 'Nankör! Siktir git, kâğıt harita al kendine! Açamazsın bile onu!', "Ungrateful! Fuck off and buy a paper map! You'll spend your life folding it!"),
+  says('sad', '…Dur ya, gitme. Kasayı yarı yarıya yapalım. Altmış bana, elli sana.', "…Wait, don't go. We split the safe fifty-fifty: sixty for me, fifty for you."),
+  says('deceptive', 'Yalanı da bırakırım, söz. Bak bu da yalandı.', "I'll quit lying, too. See, that was one right there."),
+  says('neutral', 'İyi, peki. Son bi yol söyleyeyim sana, bu seferki benden.', 'Fine. One last direction, no commission.'),
+  says('helpful', 'Sağına bak. Dönme, bak sadece.', "Look right. I didn't say turn. Look.", { ...(view ? { shot: view } : {}), hold: 1.2 }),
+  says('neutral', 'Güzel di mi? Bi kere de duvara çıkarmadım seni.', "Nice, isn't it? First time a direction of mine didn't end in a wall."),
+  says('sarcastic', 'Köprüde durmak yasak bu arada. Çekiciyi aradım ben.', "By the way, there's no stopping on the bridge. I've called the tow truck."),
 ];
 
 interface Place { spawn: Spawn; scene: CutsceneDef }

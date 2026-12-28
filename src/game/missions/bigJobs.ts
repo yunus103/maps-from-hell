@@ -43,22 +43,22 @@ const JOBS: BigJob[] = [
   {
     id: 'omlet', item: 'eggs', rule: { kind: 'plain' }, route: [1700, 2900], time: 0.8, cross: true,
     why: l('Otuz yumurta, iki semt, sıfır omlet.', 'Thirty eggs, two districts, zero omelettes.'),
-    yoldas: l('Ben yumurtaları sayarım, sen yola bak. Yirmi dokuz… Şaka şaka.', "I'll count the eggs, you watch the road. Twenty-nine… Just kidding."),
+    yoldas: l('Yumurtaları ben sayarım, sen yola bak. Yirmi dokuz... Şaka yaptım ya, korkma.', "I'll count the eggs, you watch the road. Twenty-nine… Just kidding."),
   },
   {
     id: 'derbi', item: 'tv', rule: { kind: 'timeAttack' }, route: [1100, 1900], time: 0.65,
     why: l('Derbi başlamak üzere, televizyon daha sende.', "The derby's about to kick off, and you've still got their TV."),
-    yoldas: l('Gol olursa sana ben söylerim. Kimin attığını da uydururum.', "If there's a goal, I'll tell you. I'll make up who scored."),
+    yoldas: l('Gol olursa ben sana söylerim. Kim attı bilmem ama.', "If there's a goal, I'll tell you. I'll make up who scored."),
   },
   {
     id: 'nikah', item: 'wedding_cake', rule: { kind: 'deadline' }, route: [1000, 1700], time: 0.8,
     why: l('Dört katlı pasta. Süre biterse nikâh da bitmiş olur.', 'A four-tier cake. When the time runs out, so does the wedding.'),
-    yoldas: l('Damatla iddiaya girdim, pasta sağlam varmaz dedim. Haberin olsun.', "I've a bet on with the groom that the cake won't make it. Just so you know."),
+    yoldas: l('Damatla iddiaya girdim, bu pasta sağlam gitmez dedim. Kaybettirme bana.', "I've a bet on with the groom that the cake won't make it. Just so you know."),
   },
   {
     id: 'kedi', item: 'cat', rule: { kind: 'quiet' }, route: [1500, 2600], time: 0.85,
     why: l('Yol uzun. Kornadan nefret ediyor, senden de.', 'Long road. Hates the horn. Hates you more.'),
-    yoldas: l('Arkadan biri tıslıyor. Sen misin, kedi mi?', "Somebody's hissing back there. Is that you or the cat?"),
+    yoldas: l('Arkadan biri tıslıyo. Sen değilsin di mi?', "Somebody's hissing back there. Is that you or the cat?"),
   },
 ];
 

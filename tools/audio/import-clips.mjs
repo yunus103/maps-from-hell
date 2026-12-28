@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { FFMPEG, ROOT, api, arg } from './lib.mjs';
+import { CONFIG, FFMPEG, ROOT, api, arg } from './lib.mjs';
 import { hasSwear, swearRanges } from '../../src/game/swears.ts';
 
 const BEEP_HZ = 1000;
@@ -90,7 +90,9 @@ async function poll() {
     mkdirSync(dirname(it.file), { recursive: true });
     const src = it.file.replace(/\.mp3$/, '.src.mp3');
     writeFileSync(src, bytes);
-    execFileSync(FFMPEG, ['-y', '-v', 'error', '-i', src, '-ac', '1', '-ar', '44100', '-b:a', '64k', it.file]);
+    const pitch = CONFIG.speakers[speaker].pitch;
+    const up = pitch ? ['-af', `aresample=44100,asetrate=${44100 * pitch},aresample=44100`] : []; // faster too: it is a parrot
+    execFileSync(FFMPEG, ['-y', '-v', 'error', '-i', src, ...up, '-ac', '1', '-ar', '44100', '-b:a', '64k', it.file]);
     rmSync(src);
     todo.delete(norm(it.request));
     seen.add(id);

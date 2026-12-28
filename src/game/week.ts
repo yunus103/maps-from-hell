@@ -5,13 +5,13 @@ import type { EdgeId, UpdateId } from './types';
 
 const KEY = 'mfh.week.v1';
 
-// Tuned to whole shifts driven in the real game (Dec 28): about 3 deliveries and 700 ₺ in week 1.
+// The owner makes about 1100 ₺ in a first shift (Dec 28), careerSim's average player about 700.
 const WEEKS: { shifts: number; target: number }[] = [
-  { shifts: 3, target: 1400 },
-  { shifts: 3, target: 2000 },
-  { shifts: 4, target: 3000 },
-  { shifts: 4, target: 3500 },
-  { shifts: 5, target: 5000 },
+  { shifts: 3, target: 2400 },
+  { shifts: 3, target: 2700 },
+  { shifts: 4, target: 3700 },
+  { shifts: 4, target: 4400 },
+  { shifts: 5, target: 6000 },
 ];
 export const LAST_WEEK = WEEKS.length; // reaching this one is the finale; weeks go on after it
 const LATER_GROWTH = 1.12; // × target per week after the finale

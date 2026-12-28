@@ -385,7 +385,8 @@ export function createVoice(): Voice & VoiceHold {
 
   // rank > 0: another system voice of the language for a character, where the OS has several.
   function voiceFor(lang: Lang, rank = 0): SpeechSynthesisVoice | null {
-    if (!synth) return null;
+    // Turkish has recorded clips: a line without one stays a subtitle rather than a robot voice.
+    if (!synth || lang === 'tr') return null;
     if (!picked[lang]) loadVoices();
     const v = ranked[lang][rank] ?? picked[lang];
     if (!v && !warned.has(lang)) {
@@ -501,7 +502,7 @@ export function createVoice(): Voice & VoiceHold {
     if (req.id) {
       const line = LINES[req.id];
       // The Merge persona's voice only has the first take of the plain directions.
-      const words = req.opts.persona === 'b' && req.id.startsWith('dir_') ? line.text : lineText(req.id, req.opts.ctx);
+      const words = req.opts.persona === 'b' && req.id.startsWith('dir_') ? line.text : lineText(req.id, req.opts.ctx, (v) => !!clipFor(speakerKey(req, true, undefined), lang, fill(v[lang], req.opts.params, lang)));
       text = fill(words[lang], req.opts.params, lang);
       mood = line.mood;
       emoji = line.emoji;

@@ -108,15 +108,15 @@ const RIDER_OUT: Partial<Record<PassengerId, Omit<CutsceneDef, 'id'>[]>> = {
     {
       template: 'spot', cast: { rider: 'teyze' },
       beats: [
-        beat('teyze', AYSE, l('Al, buraya kadarının parası. Ehliyeti bakkaldan mı aldın sen?', 'Here, that covers it up to here. Did you get your licence at the corner shop?'), 'rider', 'angry'),
-        beat('yoldas', YOLDAS, l('Yumurtaları da götürdü. Menemen hayal oldu.', 'She took the eggs too. There goes the menemen.')),
+        beat('teyze', AYSE, l('Al şunu, buraya kadarının parası. Ehliyeti nerden aldın sen, bakkaldan mı?', 'Here, that covers it up to here. Did you get your licence at the corner shop?'), 'rider', 'angry'),
+        beat('yoldas', YOLDAS, l('Yumurtaları da aldı gitti. Menemen yalan oldu.', 'She took the eggs too. There goes the menemen.')),
       ],
     },
     {
       template: 'spot', cast: { rider: 'teyze' },
       beats: [
-        beat('teyze', AYSE, l('Dizlerim sızlıyor ama yürürüm! Senin arabandan sağlamdır!', "My knees ache, but I'll walk! They're in better shape than your car!"), 'rider', 'angry'),
-        beat('yoldas', YOLDAS, l('Seni bütün apartmana anlatacak, haberin olsun.', "The whole building will hear about you, just so you know.")),
+        beat('teyze', AYSE, l('Dizlerim ağrıyor ama yürürüm, senin arabana binmekten iyidir!', "My knees ache, but I'll walk! They're in better shape than your car!"), 'rider', 'angry'),
+        beat('yoldas', YOLDAS, l('Bu seni bütün apartmana anlatır, haberin olsun.', "The whole building will hear about you, just so you know.")),
       ],
     },
   ],
@@ -124,15 +124,15 @@ const RIDER_OUT: Partial<Record<PassengerId, Omit<CutsceneDef, 'id'>[]>> = {
     {
       template: 'spot', cast: { rider: 'business' },
       beats: [
-        beat('plaza', KEREM, l('Hakan Bey, geç kalıyorum. Hayır, trafik değil. Şoför.', "Hakan Bey, I'm running late. No, not the traffic. The driver."), 'rider', 'phone'),
-        beat('yoldas', YOLDAS, l('Plazacı gitti. Toplantı da tam ısınmıştı ya.', 'There goes the office guy. And the meeting was just getting good.')),
+        beat('plaza', KEREM, l('Hakan Bey, gecikeceğim biraz. Yok, trafik değil. Şoför.', "Hakan Bey, I'm running late. No, not the traffic. The driver."), 'rider', 'phone'),
+        beat('yoldas', YOLDAS, l('Gitti plazacı. Toplantı da yeni ısınmıştı ya.', 'There goes the office guy. And the meeting was just getting good.')),
       ],
     },
     {
       template: 'spot', cast: { rider: 'business' },
       beats: [
-        beat('plaza', KEREM, l('Buraya kadarını ödedim. Fişini de kesersin artık.', "I've paid up to here. And I'll be needing a receipt."), 'rider', 'angry'),
-        beat('yoldas', YOLDAS, l('Adam indi, hâlâ fiş diyor. Bas gidelim.', "He's out of the car and still on about the receipt. Step on it.")),
+        beat('plaza', KEREM, l('Buraya kadarını ödedim. Fiş alayım bir zahmet.', "I've paid up to here. And I'll be needing a receipt."), 'rider', 'angry'),
+        beat('yoldas', YOLDAS, l('İndi, hâlâ fiş derdinde. Bas gidelim.', "He's out of the car and still on about the receipt. Step on it.")),
       ],
     },
   ],

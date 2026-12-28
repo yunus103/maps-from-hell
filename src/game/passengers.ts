@@ -160,16 +160,16 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       byeBad: [t('My son drives better. And he is a dentist.', 'Benim oğlum daha iyi sürer. Diş hekimi ama.')],
       cancel: [t('Stop the car! I am getting out here!', 'Durdur arabayı! Ben burada iniyorum!')],
       warn: [
-        t('Look, son. Do that again and I am taking the dolmuş.', 'Bak oğlum, bir daha yaparsan iner dolmuşa binerim.'),
-        t('Half the eggs are gone. Leave me the other half.', 'Yumurtanın yarısı gitti, bari yarısını bana bırak.'),
+        t('Look, son. Do that again and I am taking the dolmuş.', 'Bak oğlum, bi daha yaparsan inerim valla.'),
+        t('Half the eggs are gone. Leave me the other half.', 'Yumurtaların yarısı gitti evladım, kalanı kucağıma alayım bari.'),
       ],
       angry: [
-        t('Enough! My blood pressure hit the roof. Forget the tip!', 'Yeter! Tansiyonum tavana vurdu, bahşişi unut sen!'),
-        t('I am not telling your mother, son. I am telling the headman!', 'Seni annene değil, muhtara şikâyet edeceğim!'),
+        t('Enough! My blood pressure hit the roof. Forget the tip!', 'Yeter be oğlum! Tansiyonum çıktı, bahşiş mahşiş yok sana!'),
+        t('I am not telling your mother, son. I am telling the headman!', 'Seni muhtara şikâyet edeceğim, görürsün sen!'),
       ],
       happy: [
-        t('Mashallah, smooth as water. I have a niece, by the way.', 'Maşallah, su gibi sürüyorsun. Yeğenim hâlâ bekâr bak.'),
-        t('Oh, how lovely. Even the eggs fell asleep.', 'Oh, ne güzel gidiyoruz. Yumurtalar bile uyudu.'),
+        t('Mashallah, smooth as water. I have a niece, by the way.', 'Maşallah oğlum, ne güzel sürüyosun. Yeğenim bekâr, aklında olsun.'),
+        t('Oh, how lovely. Even the eggs fell asleep.', 'Oh, ne rahat gidiyoruz. İçim geçmiş valla.'),
       ],
       chatter: [
         t('Are you married? I have a niece. Very cultured.', 'Evli misin? Bir yeğenim var. Çok kültürlü.'),
@@ -213,9 +213,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       byeGood: [t('You\'re a legend, abi! Keep the change!', 'Efsanesin abi! Üstü kalsın!')],
       byeBad: [t('Abi... that was so boring. Like a bus.', 'Abi... çok sıkıcıydı. Otobüs gibi.')],
       cancel: [t('I\'m out, abi! I\'ll walk!', 'Ben iniyorum abi! Yürürüm!')],
-      warn: [t('Abi, I said drift, not hit the wall.', 'Abi kaydır dedim, duvara vur demedim.')],
-      angry: [t('Abi, I need to get into the club in one piece!', 'Abi mekâna tek parça gireceğim, yapma gözünü seveyim!')],
-      happy: [t("Abi, you know this job. I'd let you drive my Şahin.", "Abi sen bu işi biliyorsun. Bizim Şahin'i bile veririm sana.")],
+      warn: [t('Abi, I said drift, not hit the wall.', 'Abi kay dedim, duvara gir demedim!')],
+      angry: [t('Abi, I need to get into the club in one piece!', 'Abi yapma gözünü seveyim, mekâna sağlam gireyim bari!')],
+      happy: [t("Abi, you know this job. I'd let you drive my Şahin.", "Abi sen bu işi biliyosun. Bizim Şahin'i veririm, al sen sür.")],
       chatter: [
         t('Abi, do you have an aux cable?', 'Abi aux kablon var mı?'),
         t('Hello, bro! On my way. Five minutes. Maybe twenty.', 'Alo kanka! Geliyorum. Beş dakika. Belki yirmi.'),
@@ -258,16 +258,16 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       byeBad: [t('I\'m late. I\'m writing an email about this.', 'Geç kaldım. Bununla ilgili mail atacağım.')],
       cancel: [t('Stop. I\'ll take a scooter.', 'Dur. Scooter\'a binerim.')],
       warn: [
-        t('Slow down, my camera is on. The whole team is watching.', 'Yavaş hocam, kameram açık. Bütün ekip seni izliyor.'),
-        t('Take this as feedback: I am about to throw up.', 'Bunu geri bildirim olarak al: kusmak üzereyim.'),
+        t('Slow down, my camera is on. The whole team is watching.', 'Hocam yavaş, kameram açık. Herkes izliyor.'),
+        t('Take this as feedback: I am about to throw up.', 'Hocam bir feedback vereyim mi? Kusacağım.'),
       ],
       angry: [
-        t('Right, I am revising the tip. Downwards.', 'Tamam, bahşişi revize ediyorum. Aşağı yönlü.'),
-        t('This ride is in the meeting notes now. With your plate number.', 'Bu sürüş toplantı notlarına girdi. Plakanla beraber.'),
+        t('Right, I am revising the tip. Downwards.', 'Hocam bahşişi aşağı yönlü revize ettim, bilginiz olsun.'),
+        t('This ride is in the meeting notes now. With your plate number.', 'Bu sürüşü toplantı notlarına yazdım hocam. Plakayı da ekledim.'),
       ],
       happy: [
-        t('Wow. The coffee is still in the cup. That is a first.', 'Vay. Kahve hâlâ bardakta. İlk defa oluyor.'),
-        t("I'd hire a driver like you. As an intern.", 'Böyle şoförü işe alırım. Stajyer olarak.'),
+        t('Wow. The coffee is still in the cup. That is a first.', 'Vay, kahvem dökülmedi. İlk defa oluyor bu.'),
+        t("I'd hire a driver like you. As an intern.", 'Böyle şoförü işe alırım ben. Stajyer olarak tabii.'),
       ],
       chatter: [
         t('Yes, Hakan, I\'m in the car. Share your screen.', 'Evet Hakan, arabadayım. Ekranını paylaş.'),
@@ -341,11 +341,11 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       smug: [t('Fifty years in this city, my boy. Fifty years.', 'Elli yıl bu şehirde evladım. Elli yıl.')],
       sorry: [t('Hm. This wall is new. Seventies, maybe.', 'Hmm. Bu duvar yeni. Yetmişlerden kalma herhalde.')],
       drift: [
-        t('Ooh! My back just opened up, my boy! I feel sixty!', 'Ohh! Belim açıldı evladım! Altmışıma döndüm!'),
-        t("Throw the cane out the window! I'm forty-five!", 'Bastonu at camdan! Kırk beşimdeyim şu an!'),
-        t('Again! I think my hair is growing back!', 'Bir daha kır! Saçım çıkıyor galiba!'),
-        t("I'm twenty, man! Take me to the dance, the girls are waiting!", 'Yirmi yaşındayım lan! Çek düğüne, kızlar bekliyor!'),
-        t("Mum, I'm staying out till dark! We're playing football!", 'Anne, ezana kadar dışarıdayım! Top oynuyoruz!'),
+        t('Ooh! My back just opened up, my boy! I feel sixty!', 'Ohh! Belim açıldı evladım! Altmış yaşıma döndüm!'),
+        t("Throw the cane out the window! I'm forty-five!", 'At bastonu camdan! Kırk beş oldum ben!'),
+        t('Again! I think my hair is growing back!', 'Bi daha çek şunu! Saçım çıkıyo galiba!'),
+        t("I'm twenty, man! Take me to the dance, the girls are waiting!", 'Yirmi yaşındayım lan! Sür düğüne, kızlar bekliyo!'),
+        t("Mum, I'm staying out till dark! We're playing football!", 'Anne, beş dakika daha ya! Maç bitmedi!'),
       ],
       crash: [t('Oh! My teeth! Where are my teeth?', 'Ah! Takma dişim! Dişim nerede?')],
       fast: [],
@@ -353,9 +353,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       byeGood: [t('God bless you, my boy. Here, buy yourself a simit.', 'Allah razı olsun evladım. Al, kendine bir simit al.')],
       byeBad: [t('In 1987, couriers had manners.', '1987\'de kuryelerin terbiyesi vardı.')],
       cancel: [t('Stop here. I will take the tram.', 'Dur burada. Ben tramvaya binerim.')],
-      warn: [t("Don't hit things, my boy! Sliding is free, crashing is not.", 'Çarpma evladım! Kaymak serbest, çarpmak yasak.')],
-      angry: [t('Third time I pick my teeth up off the floor. Enough!', 'Dişimi üçüncü kez yerden topluyorum. Yeter be!')],
-      happy: [t('God bless you. Not even the ambulance was this comfortable.', 'Allah razı olsun. Ambulansta bile bu kadar rahat etmedim.')],
+      warn: [t("Don't hit things, my boy! Sliding is free, crashing is not.", 'Kay evladım kay da, bi yere çarpma!')],
+      angry: [t('Third time I pick my teeth up off the floor. Enough!', 'Dişimi üçüncü kez yerden topluyorum, yeter be!')],
+      happy: [t('God bless you. Not even the ambulance was this comfortable.', 'Allah razı olsun evladım. Ambulans bile bu kadar rahat değildi.')],
       chatter: [
         t('In 1987 a simit was five kuruş. Five!', '1987\'de simit beş kuruştu. Beş!'),
         t('Did I tell you about my military service? No? Good. It was long.', 'Askerliğimi anlattım mı? Anlatmadım mı? İyi. Uzundu.'),
@@ -397,9 +397,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       byeGood: [t('You saved my wedding! You\'re invited! Not really.', 'Düğünümü kurtardın! Davetlisin! Şaka şaka.')],
       byeBad: [t('My hair is ruined. This is in the wedding video now.', 'Saçım mahvoldu. Bu artık düğün videosunda.')],
       cancel: [t('Stop! I\'ll run there in heels!', 'Dur! Topuklularla koşarım!')],
-      warn: [t('My bun moved! That took three hours, three!', 'Topuzum kaydı! Üç saat sürdü o, üç saat!')],
-      angry: [t('I was going to pin a gold coin on you. Not anymore!', 'Sana da bir çeyrek takacaktım, vazgeçtim!')],
-      happy: [t("My mascara didn't even run! Come, be my witness!", 'Rimelim bile akmadı! Gel, nikâh şahidim ol!')],
+      warn: [t('My bun moved! That took three hours, three!', 'Ay topuzum kaydı! Üç saatte yaptılar onu ya!')],
+      angry: [t('I was going to pin a gold coin on you. Not anymore!', 'Çeyrek takacaktım sana, avucunu yala!')],
+      happy: [t("My mascara didn't even run! Come, be my witness!", 'Rimelim bile akmadı ya! Gel nikâhta şahidim ol!')],
       chatter: [
         t('Mom? Yes, I\'m coming. No, the groom can wait.', 'Alo anne? Geliyorum. Yok, damat beklesin.'),
         t('Do I look okay? Don\'t answer. Drive.', 'İyi görünüyor muyum? Cevap verme. Sür.'),
@@ -438,9 +438,9 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       byeGood: [t('Thanks, bro. Sorry, I only have coins.', 'Sağ ol kanka. Kusura bakma, bozuk param var sadece.')],
       byeBad: [t('That was... a ride. I guess.', 'Bu... bir yolculuktu. Sanırım.')],
       cancel: [t('I\'ll take the bus. It\'s cheaper anyway.', 'Otobüse binerim. Zaten daha ucuz.')],
-      warn: [t('Bro, my notes flew out the window. Slower.', 'Kanka notlarım camdan uçtu. Yavaş biraz.')],
-      angry: [t("Bro, I'm going to an exam, not the ER!", 'Kanka sınava gidiyorum, acile değil!')],
-      happy: [t('Bro, I finished two chapters on the way. Keep driving like this.', 'Kanka yolda iki konu bitirdim. Hep böyle sür.')],
+      warn: [t('Bro, my notes flew out the window. Slower.', 'Kanka yavaş ya, notlarım camdan uçtu.')],
+      angry: [t("Bro, I'm going to an exam, not the ER!", 'Kanka sınava gidiyorum, hastaneye değil!')],
+      happy: [t('Bro, I finished two chapters on the way. Keep driving like this.', 'Kanka yolda iki konu bitirdim, hep böyle sürsene.')],
       chatter: [
         t('Do you have a charger? I\'m at three percent.', 'Şarj aletin var mı? Yüzde üçteyim.'),
         t('Is your GPS sarcastic? Mine is too.', 'Senin navigasyon da mı laf sokuyor? Benimki de.'),
@@ -459,10 +459,10 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
     honesty: 0.5,
     callChance: 0, // asleep; with a dead phone he has to stay up and call every turn
     lines: {
-      greet: [t("Abi, I've been on my feet for twelve hours. Poke me when we're there.", 'Abi on iki saattir ayaktayım. Varınca dürtersin beni.')],
-      left: [t('Left, abi. Past the factory.', 'Sola abi. Fabrikanın oradan.')],
-      right: [t('Right... sorry, I drifted off. Right.', 'Sağa... Pardon, dalmışım. Sağa.')],
-      straight: [t('Straight. My eyes are closed, but I can feel it.', 'Düz git. Gözüm kapalı ama hissediyorum.')],
+      greet: [t("Abi, I've been on my feet for twelve hours. Poke me when we're there.", 'Abi on iki saattir ayaktayım ya. Gelince dürt beni.')],
+      left: [t('Left, abi. Past the factory.', 'Sola abi, fabrikanın ordan.')],
+      right: [t('Right... sorry, I drifted off. Right.', 'Sağa... Pardon ya, dalmışım. Sağa.')],
+      straight: [t('Straight. My eyes are closed, but I can feel it.', 'Düz git abi. Gözüm kapalı ama biliyorum burayı.')],
       shortcut: [],
       wrong: [],
       agree: [],
@@ -472,17 +472,17 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
       drift: [],
       crash: [
         t('Huh? Are we there?', 'Ha? Geldik mi?'),
-        t('Stop the machine, boss! Oh... Are we there?', 'Usta, makineyi durdur! Haa... Geldik mi?'),
-        t('What was that? Who hit who? Are we there?', 'Ne oldu? Kim kime vurdu? Geldik mi?'),
+        t('Stop the machine, boss! Oh... Are we there?', 'Usta, durdur makineyi! Haa... Geldik mi?'),
+        t('What was that? Who hit who? Are we there?', 'Ne oldu ya? Kim vurdu? Geldik mi?'),
       ],
       fast: [],
       slow: [],
-      byeGood: [t('First sleep in two months. Take this, you earned it.', 'İki aydır ilk defa uyudum be. Al şunu, helal olsun.')],
-      byeBad: [t("I'm home, but I'm wide awake now. Cheers.", 'Eve geldim ama uykum kaçtı. Sağ ol ya.')],
-      cancel: [t("I'll get out here. The bench is quieter.", 'Ben iniyorum. Şu bankta uyurum, daha sessiz.')],
-      warn: [t('Abi, even my cradle didn\'t rock this much.', 'Abi beşikte bile bu kadar sallanmadım.')],
-      angry: [t("You cut my sleep in half. I'm cutting the tip in half!", 'Uykumu böldün, ben de bahşişi bölüyorum!')],
-      happy: [t("Zzz... Boss, I'm not coming in tomorrow... zzz...", 'Hırrr... Ustabaşı, yarın yokum ben... hırrr...')],
+      byeGood: [t('First sleep in two months. Take this, you earned it.', 'İki aydır ilk defa uyudum be. Al abi, helal olsun.')],
+      byeBad: [t("I'm home, but I'm wide awake now. Cheers.", 'Eve geldim, uykum kaçtı ya. Neyse, sağ ol abi.')],
+      cancel: [t("I'll get out here. The bench is quieter.", 'Ben iniyorum abi. Şu bankta uyurum, daha rahat.')],
+      warn: [t('Abi, even my cradle didn\'t rock this much.', 'Abi bu ne ya, beşik bu kadar sallanmıyo.')],
+      angry: [t("You cut my sleep in half. I'm cutting the tip in half!", 'Uyandırdın ya beni, kesiyorum bahşişi!')],
+      happy: [t("Zzz... Boss, I'm not coming in tomorrow... zzz...", 'Hırrr... Ustam yarın yokum ben... hırrr...')],
       chatter: [],
     },
   },
@@ -491,7 +491,7 @@ export const PASSENGERS: Record<PassengerId, PassengerDef> = {
 // Twist lines in both languages; the tourist gets the English one either way.
 const TWIST_GREET: Record<'sarma' | 'phone_dead', L10n> = {
   sarma: t('I brought sarma. And I know a shortcut. *One.* Listen when I say it.', 'Sarma getirdim. Bir de kestirme biliyorum. *Bir tane.* Dediğimde dinle.'),
-  phone_dead: t("Your phone died? Fine. I'll navigate. I was born here.", 'Telefonun mu öldü? Tamam, ben tarif ederim. Ben burada doğdum.'),
+  phone_dead: t("Your phone died? Fine. I'll navigate. I was born here.", 'Telefonun mu kapandı? Dur ben söylerim, buralıyım ben.'),
 };
 const SARMA_CALL: L10n = t('This is it! The shortcut! Trust the sarma!', 'İşte bu! Kestirme bu! Sarmaya güven!');
 
@@ -502,31 +502,31 @@ type Heard = 'swear' | 'sweet';
 const MEETING_BOSS: Record<Heard, L10n[]> = {
   swear: [
     t('Kerem, was that aimed at me?', 'Kerem Bey, o küfür bana mıydı?'),
-    t('How do we put that in the minutes, Kerem?', 'Bunu tutanağa nasıl yazalım Kerem Bey?'),
+    t('How do we put that in the minutes, Kerem?', 'Kerem Bey, bunu tutanağa nasıl geçelim?'),
   ],
   sweet: [
-    t('Kerem, who is that lady talking to you like that?', 'Kerem Bey, kim o hanım, öyle konuşan?'),
+    t('Kerem, who is that lady talking to you like that?', 'Kerem Bey, yanınızdaki hanım kim?'),
     t('Kerem, your wife is on this call too, you know.', 'Kerem Bey, eşiniz de toplantıda, haberiniz olsun.'),
   ],
 };
 const MEETING_KEREM: Record<Heard, L10n[]> = {
   swear: [
-    t('Not you, Hakan Bey! It is the navigation, the navigation!', 'Size değil Hakan Bey! Navigasyon o, navigasyon!'),
-    t('My mic was on. I apologise to all forty of you.', 'Mikrofonum açık kalmış. Kırkınızdan da özür dilerim.'),
+    t('Not you, Hakan Bey! It is the navigation, the navigation!', 'Size demiyor Hakan Bey! Navigasyon o ya!'),
+    t('My mic was on. I apologise to all forty of you.', 'Mikrofonum açık kalmış arkadaşlar, çok özür dilerim.'),
   ],
   sweet: [
-    t('That is for the driver, Hakan Bey! For the driver!', 'Bana demiyor Hakan Bey! Şoföre diyor, şoföre!'),
-    t('I have never met this woman, Hakan Bey!', 'Hakan Bey, ben bu kadını tanımıyorum!'),
+    t('That is for the driver, Hakan Bey! For the driver!', 'Bana demiyor Hakan Bey, şoföre diyor!'),
+    t('I have never met this woman, Hakan Bey!', 'Hakan Bey yemin ederim tanımıyorum bu kadını!'),
   ],
 };
 // The night-shift worker sleeps: YOLDAŞ keeps her voice down (Voice.setWhisper) and says so.
 const WHISPER_SLEEPS: L10n[] = [
-  t("Shh, he's asleep. I'm whispering, lend me an ear.", 'Şşş, uyudu. Fısıldıyorum, kulağını ver.'),
-  t("He's out cold. Touch the horn and I'll break your hand.", 'Adam sızdı. Kornaya basarsan elini kırarım.'),
+  t("Shh, he's asleep. I'm whispering, lend me an ear.", 'Şşş, uyudu adam. Fısıldıyorum, iyi dinle.'),
+  t("He's out cold. Touch the horn and I'll break your hand.", 'Adam sızdı. Kornaya basarsan kırarım o elini.'),
 ];
 const WHISPER_WOKE: L10n[] = [
-  t('Not yet, love, go back to sleep. Well done, courier, you woke him.', 'Gelmedik abicim, uyu sen. Aferin kurye, adamı uyandırdın.'),
-  t('That was a speed bump, abicim. Sleep, sleep.', 'Kasisti o abicim, kasis. Uyu hadi, uyu.'),
+  t('Not yet, love, go back to sleep. Well done, courier, you woke him.', 'Gelmedik abicim, uyu sen. Uyandırdın adamı, aferin.'),
+  t('That was a speed bump, abicim. Sleep, sleep.', 'Kasisti abicim, bi şey yok. Uyu sen.'),
 ];
 const PHOTO: Record<'ask' | 'got' | 'missed', L10n[]> = {
   ask: [en('Stop, stop, stop! Photo! Dur! Lütfen!')],

@@ -11,43 +11,43 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 ## Yalanını yedin, YOLDAŞ sakin
 
 1. Komisyonumu aldım canım.
-2. Yarısı bana yarısı sana, ortak değil miyiz?
+2. Yarısı bana yarısı sana, ortağız sonuçta.
 3. Kesene bereket yakışıklım.
-4. Azıcık hizmet bedeli kestim tatlım, lafı olmaz.
+4. Azıcık komisyon aldım tatlım, lafı olmaz.
 5. Bahşişin yarısı bana geçti, elin bol valla.
 6. Sen hiç değişme e mi, zengin edeceksin beni.
-7. İnandın ya, yerim seni. Bahşişi de yedim zaten.
+7. İnandın ya, yerim seni. Kolay para.
 8. Ay ne çabuk kandın, kıyamam sana.
 
 ## Yalanını yedin, alıngan
 
-9. Bahşişin yarısını aldım. Gönlümü alaydın.
-10. Sen beni üzersen ben de böyle yaparım işte.
+
+10. Dinlemezsen alırım paranı böyle.
 11. Sana küsüm ama parana değilim.
 12. Aldım paranı. Hiç öyle bakma.
 13. Bunu özür niyetine alıyorum, haberin olsun.
 14. Dinleyeceğin tuttu ha, tam da yanlış yerde.
-15. Azıcık kestim. Bedavaya mı çekeceğim seni?
+15. Azıcık kestim. Bedavaya hiç çekilmezsin.
 
 ## Yalanını yedin, sinirli
 
-16. Enayi parası, cebe!
-17. Yarısı gitti, hadi ağla şimdi!
+16. Enayi parası! Hahaha!
+17. Hadi ağla şimdi!
 18. Yedin mi zokayı mal!
-19. Kaptım parayı, hadi naş!
+19. Kaptım parayı, hadi kaybol!
 20. Sende bu kafa varken ben ev bile alırım be!
-21. Sen her şeye inanıyo musun ya, bebe misin!
+21. Sen her şeye inanıyo musun ya, bebe misin! Hehehe!
 22. Ohh, içimin yağları eridi be!
-
+378. Beleş mal baldan tatlıdır!
 ## Yalanını yedin, küplere binmiş
 
-23. Girdi kasaya lan, gel de al!
+23. Aldım paranı mal, gel de al!
 24. Senin gibi enayiyi zor bulurum, amına koyayım!
 25. Siktir git lan, para mara yok sana!
 26. Oh be, yavşağın parası da bi tatlı geliyo!
 27. Beni delirtirsen böyle ödersin lan!
-28. Çocuk bile yemez bunu, amına koyayım!
-29. Bahşişi yedim lan, sesin çıkmasın!
+28. Çocuk bile kanmaz buna! Hahaha!
+29. Kes sesini, aldım paranı enayi!
 30. Donuna kadar aldım, haberin yok salak!
 
 ## Yalanını yakaladın, sakin
@@ -56,11 +56,11 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 32. Cin gibisin ha, hiç yedirtmiyosun.
 33. Gitti komisyon. Neyse, helal olsun yakışıklı.
 34. Yemedin ha? O kadar da uğraşmıştım.
-35. Hay aksi, yakalandım. Kimseye deme bak.
+35. Tüh, yakalandım. Kimseye deme bak.
 
 ## Yalanını yakaladın, alıngan
 
-36. Ettin beni paramdan, rahatladın mı?
+36. Beni paramdan ettin, rahatladın mı?
 37. İki kuruşu da çok gör zaten.
 38. Ekmeğimle oynuyosun ama sen.
 39. İyi, bunu da verme. Alıştım ben artık.
@@ -97,30 +97,30 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Yük çok zarar görmüş halde teslim edildi
 
-59. Teslim ettik de, yarısı arabada kaldı galiba.
+59. Teslim ettik de, mahvettin paketi.
 
 ## İki sipariş birden aldın
 
-60. İkisini birden mi aldın? Vay, büyümüşsün sen.
-61. İki müşteri bir araba, hayırlısı bakalım.
+60. İkisini birden mi aldın? Vaay, büyümüşsün sen.
+61. Helal lan sana, bir taşla iki kuş.
 62. İkisini de aldın da hangisi kimindi, aklında mı?
 
 ## İkisinden ilki teslim edildi
 
 63. Biri gitti, biri daha var arkada. Unutma onu.
 64. Doğru paketi verdin di mi? Neyse, verdin artık.
-65. Biri tamam. Öbürü arayıp duruyo, bas.
+65. Biri tamam. Öbürü arayıp duruyo, bas hadi.
 
 ## İkisi de teslim edildi
 
 66. Vay, ikisini de verdin. Karıştırırsın diyodum ben.
-67. İkisi de tamam, hiç olay çıkmadı. Hasta mısın sen?
+67. İkisi de tamam, hiç olay çıkmadı. Hasta falan mısın sen?
 68. Çenesi yorulan ben, parayı alan sen. Güzel iş valla.
 
 ## Sabah, bugün tek ve özel bir iş var
 
 69. Günaydın! Bugün seçmece yok, seni istemişler.
-70. İlk işin hazır. Seni sormuşlar, beni soran yok tabii.
+70. İlk işin hazır. Seni sormuşlar, geliştirdin kendini.
 71. Sana özel bi iş var. Vallahi bu sefer ben ayarlamadım.
 72. Sabahtan beri telefon susmuyo, hep seni soruyolar.
 73. Bugün tek iş var, o da acele. Hadi yakışıklı.
@@ -169,8 +169,8 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Vicdan: yalanını itiraf ediyor, sinirli
 
-96. Yalandı lan, oldu mu? Rahatladın mı?
-97. Evet, yedirdim sana. Hiç de pişman değilim!
+96. Yalandı lan, oldu mu? Rahatladın mı mal?
+97. Evet, inandın enayi. Hiç de pişman değilim!
 98. Vicdan taktınız da ne oldu, yine kandırdım işte!
 
 ## Manzaralı Yol güncellemesi geldi
@@ -199,11 +199,11 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 109. Aha gelin arabası. Bunun arkasında akşamı ederiz biz.
 110. Zarfı hazırla, sollarken camdan verirsin.
-111. El âlem evleniyo, biz geç kalıyoruz.
+111. Elâlem evleniyo, biz geç kalıyoruz.
 
 ## Düşük Pil güncellemesi geldi
 
-112. Yüzde beş şarjım kaldı. Takarım dedin, hani?
+112. Yüzde beş şarjım kaldı, her an kapanabilirim.
 
 ## Düşük pille yolda
 
@@ -221,7 +221,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Gece mesaisi başlarken
 
-121. İyi akşamlar yakışıklı. Siparişler geldi bile, yandık.
+121. İyi akşamlar yakışıklı. Siparişler yağıyo, yandık.
 122. Bu saatte kim ne yiyo ya? Neyse, parası iyi.
 
 ## Gece mesaisi biterken
@@ -230,24 +230,24 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Kart seçtin
 
-124. Enayiliğine sigorta mı yaptırdın sen? Fena fikir değil ha.
+124. Kandırılmaya sigorta mı yaptırdın? Akıllandın ha.
 125. Duvara toslayana para veriyolar, memlekete bak.
 126. Yüz yirmi yetmedi mi sana? Gözün doymuyo ha.
-127. Son siparişe çift para mı? Akşama kadar yat o zaman sen.
+127. Son sipariş çift para. Akşama kadar yat o zaman sen.
 128. Bak makas atarsan annene söylerim.
 
 # 4. YOLDAŞ: arabadaki yük
 
 ## Yumurta kırıldı
 
-129. Çıt diye bi ses geldi. Gitti birkaçı.
+129. Çıt etti bi şey. Kırdın galiba.
 130. Omlet mi yapıyosun arkada sen?
-131. Civciv mi çıktı ne? Yok, kırılmış bunlar.
+131. Kırdın yumurtaları ya, aferin.
 
 ## Yumurta kırıldı, sinirli
 
 132. Yumurta taşıyosun lan, çakıl değil!
-133. Kır hepsini kır, üstüne de menemen yap!
+133. Kır hepsini, üstüne menemen yap bari!
 
 ## Pasta kayıyor
 
@@ -256,8 +256,8 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Pastanın yazısı silindi
 
-136. Yazının ucu gitti. Neyse, kalanından anlarlar.
-137. Birkaç harf döküldü. Kimse okumaz ya, yer geçerler.
+136. Yazının ucu gitti. Neyse, anlarlar.
+137. Birkaç harf döküldü. Zaten okumadan yiyolar.
 138. Yazı kısaldı biraz. Bence böyle daha güzel.
 
 ## Pastanın yazısı silindi, sinirli
@@ -277,12 +277,12 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Dondurma eriyor, sinirli
 
-145. Yürü be, ayran götürüyoruz sanacaklar!
+145. Yürü be, ayran oldu bu!
 
 ## Karpuz yuvarlandı
 
-146. Küt diye bi ses geldi ya, karpuz o. Korkma.
-147. Karpuz bi o yana bi bu yana gidiyo. Yavaş al şu virajı.
+146. Küt diye ses geldi ya, karpuz o. Korkma.
+147. Karpuz oradan oraya yuvarlanıyo. Yavaş al şu virajı.
 
 ## Çamaşır makinesi çalıştı
 
@@ -294,7 +294,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 150. Bi ısırık alsak anlamazlar.
 151. Kokusu buraya kadar geldi, canım çekti ya.
 152. Ucundan azıcık kopar, yolda düştü deriz.
-153. Uygulamayım ben, benim bile karnım guruldadı.
+153. Uygulamayım ben, benim bile canım çekti.
 
 ## Arabada yemek var, sinirli
 
@@ -312,7 +312,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Çiçek taşıyorsun, sinirli
 
-159. Senden çiçek mi alınır lan! Yolda solmuştur o!
+159. Senden çiçek mi alınır lan! Soldurmuşsundur onu!
 
 ## Akvaryum balığı arabada
 
@@ -332,8 +332,8 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Çay bardakları şıngırdıyor
 
-167. Ses değişti duydun mu? Çatladı biri galiba.
-168. Şıngırdasın, sorun yok. Ses kesilirse kork.
+167. Ses değişti duydun mu? Çatladı biri.
+168. Şıngırdasın, sorun yok. Susarsa kork.
 
 ## Çay bardakları, sinirli
 
@@ -341,7 +341,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Kedi hırlıyor
 
-170. Kedi hırlıyo bak. Beni dinlemiyosun, onu dinle bari.
+170. Kedi hırlıyo bak. Beni dinlemiyosun, bari onu dinle.
 171. Kızdı bu. Yumuşak dön, ikimizi de tırmalar.
 
 ## Kedi mırlıyor
@@ -376,7 +376,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 180. Terfi yazında 'YOLDAŞ'a muhtaç değil' diyo. Yanlış yazmışlar herhalde canım.
 181. Sana yolu kim gösterdi peki? Tamam, bazen salladım.
-182. Nankör! Siktir git, kâğıt harita al kendine! Katlayamazsın bile onu!
+182. Nankör! Siktir git, kâğıt harita al kendine! Açamazsın bile onu!
 183. …Dur ya, gitme. Kasayı yarı yarıya yapalım. Altmış bana, elli sana.
 184. Yalanı da bırakırım, söz. Bak bu da yalandı.
 185. İyi, peki. Son bi yol söyleyeyim sana, bu seferki benden.
@@ -388,10 +388,10 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 ## Teyze
 
-189. Bak oğlum, bi daha yaparsan inerim, dolmuşla giderim.
+189. Bak oğlum, bi daha yaparsan inerim valla.
 190. Yumurtaların yarısı gitti evladım, kalanı kucağıma alayım bari.
 191. Yeter be oğlum! Tansiyonum çıktı, bahşiş mahşiş yok sana!
-192. Seni muhtara şikâyet etmezsem bana da Ayşe demesinler!
+192. Seni muhtara şikâyet edeceğim, görürsün sen!
 193. Maşallah oğlum, ne güzel sürüyosun. Yeğenim bekâr, aklında olsun.
 194. Oh, ne rahat gidiyoruz. İçim geçmiş valla.
 
@@ -422,12 +422,12 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 209. Kay evladım kay da, bi yere çarpma!
 210. Dişimi üçüncü kez yerden topluyorum, yeter be!
-211. Allah razı olsun evladım. Geçen ambulansa bindim, bu kadar rahat değildi.
+211. Allah razı olsun evladım. Ambulans bile bu kadar rahat değildi.
 
 ## Gelin: uyarı, kızgın, memnun
 
 212. Ay topuzum kaydı! Üç saatte yaptılar onu ya!
-213. Sana da çeyrek takacaktım, avucunu yala!
+213. Çeyrek takacaktım sana, avucunu yala!
 214. Rimelim bile akmadı ya! Gel nikâhta şahidim ol!
 
 ## Öğrenci: uyarı, kızgın, memnun
@@ -469,7 +469,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 ## Teyze ya da plazacı yarı yolda indi
 
 230. _(teyze)_ Al şunu, buraya kadarının parası. Ehliyeti nerden aldın sen, bakkaldan mı?
-231. _(YOLDAŞ)_ Yumurtaları da aldı gitti. Yalan oldu bizim menemen.
+231. _(YOLDAŞ)_ Yumurtaları da aldı gitti. Menemen yalan oldu.
 232. _(teyze)_ Dizlerim ağrıyor ama yürürüm, senin arabana binmekten iyidir!
 233. _(YOLDAŞ)_ Bu seni bütün apartmana anlatır, haberin olsun.
 234. _(plazacı)_ Hakan Bey, gecikeceğim biraz. Yok, trafik değil. Şoför.
@@ -491,9 +491,9 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 243. _(kadın müşteri, sağlam)_ Aa, altısı da sağlam. Gel bi çay iç madem.
 244. _(erkek müşteri, sağlam)_ Hiçbirinde çatlak yok. Eline sağlık usta.
-245. _(kadın müşteri, biraz hasarlı)_ {sayı} bardak kalmış. Ben içmeyiveririm, ne yapalım.
+245. _(kadın müşteri, biraz hasarlı)_ {sayı} bardak kalmış. Neyse, idare ederiz.
 246. _(erkek müşteri, biraz hasarlı)_ {sayı} bardak mı kaldı? Kayınçoya su veririz artık.
-247. _(kadın müşteri, berbat)_ Nazar çıkmış bununla. Baya nazar varmış ya.
+247. _(kadın müşteri, berbat)_ Hepsi kırılmış ya! Nazar çıktı diyelim bari.
 248. _(erkek müşteri, berbat)_ Bu ne kardeşim, sırayla mı içelim çayı?
 
 ## Vazo
@@ -507,7 +507,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 ## Telefon
 
 254. _(erkek müşteri, sağlam)_ Tertemiz gelmiş, sağ ol kardeşim. Bunu da düşürmem inşallah.
-255. _(kadın müşteri, biraz hasarlı)_ Daha kutudan çıkmadan çatlamış. Ben bile bir hafta dayanıyordum.
+255. _(kadın müşteri, biraz hasarlı)_ Daha kutudan çıkmadan çatlamış ya!
 256. _(erkek müşteri, biraz hasarlı)_ Çatlak gelmiş bu. Neyse, ben de düşürecektim zaten.
 257. _(kadın müşteri, berbat)_ Bu ne ya, örümcek ağı gibi olmuş ekran.
 258. _(erkek müşteri, berbat)_ Çalıyo ama kim arıyo göremiyorum.
@@ -517,7 +517,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 259. _(erkek müşteri, sağlam)_ Bu açık mı geldi ya? Maç kaç kaç?
 260. _(kadın müşteri, biraz hasarlı)_ Çatlak tam kalenin üstünde ya! Golü nasıl göreceğiz?
 261. _(erkek müşteri, biraz hasarlı)_ Bi çizgi var bunda. Ofsayt çizgisi mi bu?
-262. _(kadın müşteri, berbat)_ Paramparça bu! Dizim başlayacaktı ya!
+262. _(kadın müşteri, berbat)_ Paramparça bu ya! Dizim başlayacaktı!
 263. _(erkek müşteri, berbat)_ Bu gitmiş kardeşim. Radyodan dinleriz artık maçı.
 
 ## Balık (Bulut)
@@ -532,7 +532,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 268. _(kadın müşteri, sağlam)_ Paşa mırlıyor mu o? Bana bir gün mırlamadı nankör.
 269. _(erkek müşteri, sağlam)_ Paşa seni sevmiş. Hayret, kimseyi sevmez o.
 270. _(kadın müşteri, biraz hasarlı)_ Ne yaptın sen Paşa'ya? Küsmüş bu.
-271. _(erkek müşteri, biraz hasarlı)_ Paşa gergin biraz. Elini uzatma derim.
+271. _(erkek müşteri, biraz hasarlı)_ Paşa gergin biraz. Sakın elini uzatma.
 272. _(kadın müşteri, berbat)_ Paşa sana çok fena bakıyor, arkanı dönme bence.
 273. _(erkek müşteri, berbat)_ Abi bırak kafesi kaç!
 
@@ -549,7 +549,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 
 280. _(kadın müşteri, sağlam)_ Dört kat da duruyor! Gelin sevinçten ağlayacak valla.
 281. _(erkek müşteri, sağlam)_ Dümdüz gelmiş ya. Bizim apartman bu kadar düz değil.
-282. _(kadın müşteri, biraz hasarlı)_ Bir kat eksik bu. Neyse, kız tarafına demeyin.
+282. _(kadın müşteri, biraz hasarlı)_ Bir kat eksik bu. Kız tarafına demeyin sakın.
 283. _(erkek müşteri, biraz hasarlı)_ Üstündeki gelinle damat nerde? Kaçtılar mı?
 284. _(kadın müşteri, berbat)_ Dört katlı dedik, gecekondu gelmiş.
 285. _(erkek müşteri, berbat)_ Bu ne ya, damattan kısa kalmış.
@@ -574,7 +574,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 ## Çamaşır makinesi
 
 297. _(kadın müşteri, sağlam)_ Bu niye sıcak ya? Yolda çamaşır mı yıkadın?
-298. _(kadın müşteri, biraz hasarlı)_ Köşesi göçmüş. Üstüne bir dantel örterim, olur biter.
+298. _(kadın müşteri, biraz hasarlı)_ Köşesi göçmüş. Üstüne örtü örterim, olur biter.
 299. _(erkek müşteri, biraz hasarlı)_ Bi şey tıkırdıyo içinde. Eskisi de böyleydi gerçi.
 300. _(kadın müşteri, berbat)_ Bu çamaşırı yıkamaz artık, yer.
 301. _(erkek müşteri, berbat)_ Kapağı bi yerde, tamburu bi yerde. Koy şuraya, yaparız bi şey.
@@ -582,7 +582,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 ## Yazıcı
 
 302. _(erkek müşteri, sağlam)_ İçinden kâğıt çıktı, gizli yazıyo. Senin mi bu?
-303. _(erkek müşteri, biraz hasarlı)_ Abi bu senin hakkında bi şeyler basmış, okuyayım mı?
+303. _(erkek müşteri, biraz hasarlı)_ Bu senin hakkında bi şeyler basmış, okuyayım mı?
 304. _(kadın müşteri, biraz hasarlı)_ Yamuk basıyor bu artık ya.
 305. _(kadın müşteri, berbat)_ Durmuyor bu! Kimin yazıları bunlar?
 306. _(erkek müşteri, berbat)_ Yazıcı istedik biz kardeşim, konfeti atıyo bu.
@@ -590,16 +590,16 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 ## Doğum günü pastası (yazı kısaldıkça)
 
 307. _(erkek müşteri)_ Harflere tek tek baktım, hepsi duruyo.
-308. _(kadın müşteri)_ İsmin yarısı yok. Çocuğa da öyle seslenelim bari.
-309. _(erkek müşteri)_ İsim yarım kalmış. Kısaca öyle deriz artık.
+308. _(kadın müşteri)_ İsmin yarısı yok ya! Çocuk ağlayacak şimdi.
+309. _(erkek müşteri)_ İsim yarım kalmış. Olsun, lakabı olur.
 310. _(kadın müşteri)_ 'İyi ki doğdun' yazıyor da, kim doğdu?
-311. _(erkek müşteri)_ İsim gitmiş abi. Seneye kardeşine de kullanırız.
+311. _(erkek müşteri)_ İsim gitmiş. İyi, seneye kardeşine de kullanırız.
 312. _(kadın müşteri)_ 'İyi ki doğ' ne ya? Çocuk yedi yaşında, doğdu zaten.
 313. _(erkek müşteri)_ 'İyi ki doğ.' Emir mi veriyo bu?
 314. _(kadın müşteri)_ 'İyi ki.' Eee, iyi ki ne?
 315. _(erkek müşteri)_ 'İyi ki.' Devamı bagajda mı kaldı?
 316. _(kadın müşteri)_ 'İyi.' İyiyim canım, sen nasılsın?
-317. _(erkek müşteri)_ 'İyi.' Karne mi bu abi?
+317. _(erkek müşteri)_ 'İyi.' Karne mi bu ya?
 
 ## Nişan pastası (yazı kısaldıkça)
 
@@ -611,7 +611,7 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 323. _(erkek müşteri)_ Damadın adı yok. Vaz mı geçti çocuk?
 324. _(kadın müşteri)_ Sadece Elif kalmış. Kız kendi kendine mi nişanlanıyor?
 325. _(erkek müşteri)_ Benim adım nerde abi? Damat benim ya!
-326. _(kadın müşteri)_ 'Eli.' Kızın elini istediler, eli kalmış.
+326. _(kadın müşteri)_ 'Eli.' Kızın adını yarım bırakmışsınız ya!
 327. _(erkek müşteri)_ 'Eli.' Kardeşim biz kızın hepsini istemiştik.
 328. _(kadın müşteri)_ 'El.' El âlem ne der şimdi ya?
 329. _(erkek müşteri)_ 'El.' Yüzük takacak yer kalmış bari.
@@ -621,12 +621,12 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 330. _(kadın müşteri)_ Hiç bozulmamış. Gelin yine de ağlar, âdet.
 331. _(erkek müşteri)_ Dört dörtlük olmuş. Eyvallah kardeşim.
 332. _(kadın müşteri)_ 'Kınalı gel.' Geldik işte, daha nereye gelelim?
-333. _(erkek müşteri)_ 'Kınalı gel.' Abi bizi mi çağırıyo bu?
+333. _(erkek müşteri)_ 'Kınalı gel.' Bizi mi çağırıyo bu?
 334. _(kadın müşteri)_ Gelin yazısı gitmiş. Aman gelin görmesin.
-335. _(erkek müşteri)_ Abi üstünde gelin yok. Çaktırma, sok içeri.
+335. _(erkek müşteri)_ Üstünde gelin yok bunun. Çaktırma, sok içeri.
 336. _(kadın müşteri)_ 'Kına.' E doğru, kına yapıyoruz zaten.
 337. _(erkek müşteri)_ 'Kına.' Eksik ama yanlış da değil.
-338. _(kadın müşteri)_ 'Kın.' Kın ne ya, kılıç mı koyacağız?
+338. _(kadın müşteri)_ 'Kın.' Kın ne ya?
 339. _(erkek müşteri)_ 'Kın.' Gerisini kınayla biz yazarız artık.
 340. _(kadın müşteri)_ İki harf kalmış ya. Gelin zaten ağlayacak yer arıyordu.
 341. _(erkek müşteri)_ İki harfe mi verdik biz bu parayı?
@@ -640,10 +640,10 @@ Toplam 377 cümle. İntro cümleleri burada yok, onlar yeni intro ile birlikte g
 346. _(kadın müşteri)_ İsim yok. Çocuk da yok zaten, kaçtı.
 347. _(erkek müşteri)_ İsim gitmiş. Çocuk da benim değil o diyo, çıkmıyo odadan.
 348. _(kadın müşteri)_ 'Maşal.' Masal mı yazacaktınız ya?
-349. _(erkek müşteri)_ 'Maşal.' Abi gerisi nerde bunun?
+349. _(erkek müşteri)_ 'Maşal.' Gerisi nerde bunun?
 350. _(kadın müşteri)_ 'Maşa.' Koca Ayı da gelecek mi?
 351. _(erkek müşteri)_ 'Maşa.' Çocuk sevindi, çizgi film sandı.
-352. _(kadın müşteri)_ 'Ma.' Buna da maşallah diyelim artık.
+352. _(kadın müşteri)_ 'Ma.' Maşallah mı bu şimdi?
 353. _(erkek müşteri)_ 'Ma.' Bunu yazmasaydınız daha iyiydi be abi.
 
 # 8. Yeni ses isteyenler
@@ -663,7 +663,7 @@ Bu üçünün sesi yok. Önerim: papağan YOLDAŞ’ın sesiyle, inceltilmiş; u
 362. Eve geldim, uykum kaçtı ya. Neyse, sağ ol abi.
 363. Ben iniyorum abi. Şu bankta uyurum, daha rahat.
 364. Abi bu ne ya, beşik bu kadar sallanmıyo.
-365. Uyandırdın ya beni, bahşişin yarısını kesiyorum!
+365. Uyandırdın ya beni, kesiyorum bahşişi!
 366. Hırrr... Ustam yarın yokum ben... hırrr...
 367. Telefonun mu kapandı? Dur ben söylerim, buralıyım ben.
 

@@ -20,7 +20,7 @@ const fileOf = (it) => resolve(VOICE_DIR, it.lang, it.speaker, `${it.hash}.mp3`)
 
 function requestText(it) {
   const sp = CONFIG.speakers[it.speaker];
-  const tag = sp.moodTags && it.mood ? CONFIG.moodTags[it.mood] : undefined;
+  const tag = sp.tag ?? (sp.moodTags && it.mood ? CONFIG.moodTags[it.mood] : undefined);
   return tag ? `${tag} ${it.text}` : it.text;
 }
 

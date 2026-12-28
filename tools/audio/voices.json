@@ -3,6 +3,9 @@
   "format": "mp3_44100_64",
   "note": "ElevenLabs Voice Library voices only (no cloned/personal voices). Speaker keys match manifest.json and voice.ts.",
   "speakers": {
+    "parrot": { "voice": "mBUB5zYuPwfVE6DTcEjf", "name": "Eda Atlas", "role": "talking parrot: YOLDAŞ's own voice, pitched up on import", "stability": 0.4, "similarity": 0.75, "tag": "[high voice]", "pitch": 1.35 },
+    "spiker": { "voice": "DMdobxyLFDGdvukf5Z6e", "name": "Batu - Energetic, Expressive", "role": "match commentator on the TV load", "stability": 0.36, "similarity": 0.75, "tag": "[excited]" },
+    "sleeper": { "voice": "ORkGnO5IlUGZhkmcYgi5", "name": "YUSUF - hikaye kitap", "role": "Gececi İsmail, the sleeping passenger", "stability": 0.42, "similarity": 0.75, "tag": "[tired]" },
     "yoldas": { "voice": "mBUB5zYuPwfVE6DTcEjf", "name": "Eda Atlas", "role": "YOLDAŞ (persona a): bright corporate commercial voice", "stability": 0.5, "similarity": 0.75, "moodTags": true },
     "yoldas_b": { "voice": "IuRRIAcbQK5AQk1XevPj", "name": "Doga - Upbeat and Rich", "role": "YOLDAŞ persona b (Merge Update): upbeat broadcast male", "stability": 0.5, "similarity": 0.75, "moodTags": true },
     "teyze": { "voice": "qLdPxFtPuffoxx5gieBJ", "name": "Sibel Malkoç", "role": "Ayşe Teyze", "stability": 0.35, "similarity": 0.75 },

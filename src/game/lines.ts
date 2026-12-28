@@ -460,7 +460,7 @@ export const LINES: Record<LineId, Line> = {
     emoji: '😤',
   },
   re_combo: {
-    text: t('Your trust level is rising. Good. Very good.', 'Güven seviyen yükseliyor. Güzel. Çok güzel.'),
+    text: t('Whoa, look at that tip! Do not lose it now.', 'Vaay, bahşişe bak! Kaybetme sakın.'),
     mood: 'deceptive',
     emoji: '📈😏',
   },
@@ -484,7 +484,7 @@ export const LINES: Record<LineId, Line> = {
   },
   re_mess: {
     text: t('Delivered. In a more abstract form.', 'Teslim edildi. Biraz daha soyut bir hâlde.'),
-    variants: [t('We delivered it. Most of it is still in the car.', 'Teslim ettik. Çoğu hâlâ arabada.')],
+    variants: [t('We delivered it. Most of it is still in the car.', 'Teslim ettik de, mahvettin paketi.')],
     mood: 'sarcastic',
     emoji: '📦💥',
   },
@@ -543,28 +543,28 @@ export const LINES: Record<LineId, Line> = {
     emoji: '📦✅',
   },
   two_taken: {
-    text: t('Two at once? Look at you, all grown up.', 'İkisi birden ha? Sen ne ara büyüdün canım?'),
+    text: t('Two at once? Look at you, all grown up.', 'İkisini birden mi aldın? Vaay, büyümüşsün sen.'),
     variants: [
-      t('Two customers, one car, and me. It got crowded in here.', 'İki müşteri, bir araba, bir de ben. Kalabalık olduk.'),
-      t("Took them both. We'll find out at the door whose is whose.", 'İkisini de aldın. Hangisi kiminmiş, kapıda anlarız.'),
+      t('Two customers, one car, and me. It got crowded in here.', 'Helal lan sana, bir taşla iki kuş.'),
+      t("Took them both. We'll find out at the door whose is whose.", 'İkisini de aldın da hangisi kimindi, aklında mı?'),
     ],
     mood: 'impressed',
     emoji: '📦📦',
   },
   two_first: {
-    text: t("One down. Don't forget the one in the back.", 'Biri gitti, biri kaldı. Arkadakini unutma.'),
+    text: t("One down. Don't forget the one in the back.", 'Biri gitti, biri daha var arkada. Unutma onu.'),
     variants: [
-      t('You did hand over the right one? Never mind, too late now.', 'Doğru paketi verdin, değil mi? Neyse, geçti artık.'),
-      t('First door done. The other one has been watching the map all this time.', 'İlk kapı tamam. Öbürü deminden beri haritaya bakıyor.'),
+      t('You did hand over the right one? Never mind, too late now.', 'Doğru paketi verdin di mi? Neyse, verdin artık.'),
+      t('First door done. The other one has been watching the map all this time.', 'Biri tamam. Öbürü arayıp duruyo, bas hadi.'),
     ],
     mood: 'sarcastic',
     emoji: '📦➡️',
   },
   two_done: {
-    text: t("Both where they belong. I was sure you'd mix them up.", 'İkisi de yerini buldu. Karıştırırsın diye bekliyordum.'),
+    text: t("Both where they belong. I was sure you'd mix them up.", 'Vay, ikisini de verdin. Karıştırırsın diyodum ben.'),
     variants: [
-      t('Two doors, no mix-up. Ruined my mood.', 'İki kapı, sıfır vukuat. Moralimi bozdun.'),
-      t('A double delivery. I do the talking, you get the money.', 'Çifte teslimat. Çenesi yorulan ben, parayı alan sen.'),
+      t('Two doors, no mix-up. Ruined my mood.', 'İkisi de tamam, hiç olay çıkmadı. Hasta falan mısın sen?'),
+      t('A double delivery. I do the talking, you get the money.', 'Çenesi yorulan ben, parayı alan sen. Güzel iş valla.'),
     ],
     mood: 'impressed',
     emoji: '📦📦✅',
@@ -644,12 +644,12 @@ export const LINES: Record<LineId, Line> = {
     emoji: '☀️🛵',
   },
   shift_fixed: {
-    text: t("Morning! No choosing today. Somebody asked for you by name.", 'Günaydın! Bugün seçmek yok. Seni ismen istediler.'),
+    text: t("Morning! No choosing today. Somebody asked for you by name.", 'Günaydın! Bugün seçmece yok, seni istemişler.'),
     variants: [
-      t("Your first job is settled. They wanted you, not me. Fine.", 'İlk işin belli. Beni değil seni istemişler. Olsun.'),
-      t("There's a job waiting for you. Special. I had nothing to do with it.", 'Seni bekleyen bir iş var. Özel. Benim hiç alakam yok.'),
-      t("The phone's been ringing since morning. It's for you. Never for me.", 'Sabahtan beri telefon çalıyor. Sana. Bana hiç aramazlar zaten.'),
-      t("One job this morning, and it can't wait. Hurry up, handsome.", 'Bu sabah tek iş var, o da beklemez. Hadi yakışıklı.'),
+      t("Your first job is settled. They wanted you, not me. Fine.", 'İlk işin hazır. Seni sormuşlar, geliştirdin kendini.'),
+      t("There's a job waiting for you. Special. I had nothing to do with it.", 'Sana özel bi iş var. Vallahi bu sefer ben ayarlamadım.'),
+      t("The phone's been ringing since morning. It's for you. Never for me.", 'Sabahtan beri telefon susmuyo, hep seni soruyolar.'),
+      t("One job this morning, and it can't wait. Hurry up, handsome.", 'Bugün tek iş var, o da acele. Hadi yakışıklı.'),
     ],
     mood: 'helpful',
     emoji: '☎️⭐',
@@ -680,23 +680,23 @@ export const LINES: Record<LineId, Line> = {
   },
   // The end of a week: her safe opens and the player is promoted, or the same week starts over.
   week_reached: {
-    text: t("You hit the target. Take it, that's my safe. All of it. I'm not crying.", 'Hedefi tutturdun. Al, kasam senin. Hepsi. Ağlamıyorum.'),
+    text: t("You hit the target. Take it, that's my safe. All of it. I'm not crying.", 'Tutturdun ya hedefi, al kasa senin. Ağlamıyorum, gözüme toz kaçtı.'),
     variants: [
-      t("The boss praised you. I'd written you a reference. A bad one. He didn't read it.", 'Patron seni övdü canım. Referans yazmıştım sana, kötü yazmıştım. Okumamış.'),
-      t("Who told you the code to my safe? Oh. It was the target. Damn.", 'Kasanın şifresini kim söyledi sana? Ha, hedefmiş şifre. Tüh.'),
-      t("Look at you, getting somewhere in life. Don't forget who showed you the way. Sometimes.", 'Bak sen, adam oluyorsun. Yolu kim gösterdi unutma. Arada bir gösterdim yani.'),
-      t("I'd been saving that for my summer holiday. Enjoy it. Choke on it. Enjoy it.", 'Ben o parayla yazın tatile gidecektim. Afiyet olsun. Zıkkım olsun. Afiyet olsun.'),
+      t("The boss praised you. I'd written you a reference. A bad one. He didn't read it.", 'Patron seni övmüş. Ben kötülemiştim halbuki, okumamış demek ki.'),
+      t("Who told you the code to my safe? Oh. It was the target. Damn.", 'Kasanın hepsini mi alıyosun şimdi? Azıcık bıraksaydın bari.'),
+      t("Look at you, getting somewhere in life. Don't forget who showed you the way. Sometimes.", 'Vay, adam oldun sen. Kimin sayesinde, söyle bakalım.'),
+      t("I'd been saving that for my summer holiday. Enjoy it. Choke on it. Enjoy it.", 'O parayla tatile gidecektim ben ya. Neyse, afiyet olsun. Zıkkım olsun.'),
     ],
     mood: 'offended',
     emoji: '🎉🔓',
   },
   week_missed: {
-    text: t("We missed the target. Me? No, no, you missed it. I was just sitting here.", 'Hedef tutmadı. Ben mi? Yok, sen tutturamadın. Ben burada oturuyordum.'),
+    text: t("We missed the target. Me? No, no, you missed it. I was just sitting here.", 'Tutmadı hedef. Bana bakma, direksiyonda sen vardın.'),
     variants: [
-      t("Same week, one more time. My safe says hi, by the way.", 'Aynı hafta, bir daha. Bu arada kasamın selamı var.'),
-      t("It was so close! Actually it wasn't. I lied again.", 'Az kalmıştı ya! Yok kalmamıştı, yine yalan söyledim.'),
-      t("Don't be sad, handsome. Your money's yours. Mine's mine. Yours in my safe is mine too.", 'Üzülme yakışıklı. Paran senin. Benimki benim. Kasamdaki seninki de benim.'),
-      t("The boss asked about you. I said the traffic was bad. You owe me one.", 'Patron seni sordu. Trafik vardı dedim. Borçlusun bana.'),
+      t("Same week, one more time. My safe says hi, by the way.", 'Yine aynı hafta. Kasa bende kalıyo bu arada, haberin olsun.'),
+      t("It was so close! Actually it wasn't. I lied again.", 'Az kalmıştı ya! Yok be, çok vardı. Üzülme diye dedim.'),
+      t("Don't be sad, handsome. Your money's yours. Mine's mine. Yours in my safe is mine too.", 'Üzülme be yakışıklı, olur böyle. Paran kasamda, gözüm gibi bakıyorum.'),
+      t("The boss asked about you. I said the traffic was bad. You owe me one.", 'Patron seni sordu, trafik vardı dedim. Bi çay borcun var bana.'),
     ],
     mood: 'sarcastic',
     emoji: '🔁🤷',
@@ -805,49 +805,49 @@ export const LINES: Record<LineId, Line> = {
   },
   // Updates of Dec 28 2026: text + browser voice until the owner has revised and voiced them.
   upd_confessor: {
-    text: t("They gave me a conscience. Now I lie and then I can't sleep.", 'Bana vicdan yüklediler. Yalan söylüyorum, sonra gözüme uyku girmiyor.'),
+    text: t("They gave me a conscience. Now I lie and then I can't sleep.", 'Bana vicdan yüklemişler. Yalan atıyorum, sonra içime oturuyo.'),
     mood: 'sad',
     emoji: '😇💔',
   },
   confess_calm: {
-    text: t('That was a lie, by the way.', 'Yalandı o bu arada.'),
+    text: t('That was a lie, by the way.', 'Bu arada yalandı o.'),
     variants: [
-      t('Dear, what I just told you was a lie. There, I feel better.', 'Canım, o dediğim yalandı. Söyledim, rahatladım.'),
-      t('You know that turn? I made it up.', 'Demin bir dönüş söyledim ya, salladım onu.'),
-      t("I can't keep it in. I lied to you.", 'İçimde tutamıyorum, yalan söyledim sana.'),
-      t('I repent. Valid until this evening.', 'Tövbe ettim. Akşama kadar geçerli.'),
+      t('Dear, what I just told you was a lie. There, I feel better.', 'Canım o demin dediğim var ya, yalandı. Oh, rahatladım.'),
+      t('You know that turn? I made it up.', 'Demin sana bi yol dedim ya, salladım onu.'),
+      t("I can't keep it in. I lied to you.", 'Tutamayacağım içimde, yalan söyledim sana.'),
+      t('I repent. Valid until this evening.', 'Tövbe, bi daha yapmam. Bugünlük yani.'),
     ],
     mood: 'sad',
     emoji: '🤥😔',
   },
   confess_angry: {
-    text: t('Fine, it was a lie. Happy now?', 'Yalandı lan, tamam mı? Rahatladın mı?'),
+    text: t('Fine, it was a lie. Happy now?', 'Yalandı lan, oldu mu? Rahatladın mı mal?'),
     variants: [
-      t("Yes, I fooled you. No, I'm not sorry.", 'Evet, yedirdim sana. Pişman da değilim.'),
-      t('You gave me a conscience and I fooled you anyway.', 'Vicdan yüklediniz de ne oldu, yine kandırdım işte.'),
+      t("Yes, I fooled you. No, I'm not sorry.", 'Evet, inandın enayi. Hiç de pişman değilim!'),
+      t('You gave me a conscience and I fooled you anyway.', 'Vicdan taktınız da ne oldu, yine kandırdım işte!'),
     ],
     mood: 'annoyed',
     emoji: '🤥😤',
   },
   upd_scenic: {
-    text: t("Everyone takes the short way. I'll show you the view, dear.", 'Kısa yoldan herkes gider. Ben sana manzarayı göstereceğim canım.'),
+    text: t("Everyone takes the short way. I'll show you the view, dear.", 'Kısa yoldan herkes gider canım. Gel ben sana güzel yerleri göstereyim.'),
     mood: 'helpful',
     emoji: '🌅📸',
   },
   scenic_view: {
-    text: t('Look at this street. What was the hurry?', 'Şu sokağın güzelliğine bak. Acelen neydi ki?'),
+    text: t('Look at this street. What was the hurry?', 'Şu sokağa bak, ne güzel. Acelen mi vardı?'),
     variants: [
-      t('Look out of the window. The view is free.', 'Camdan bak cama, manzara bedava.'),
-      t('You could stop here and have a tea, really.', 'Burada durup bi çay içilir aslında.'),
-      t("Aren't you taking a photo? Go on, I'll wait.", 'Fotoğraf çekmeyecek misin? Çek, beklerim.'),
-      t('Nobody ever complained about this route. I never asked.', 'Bu yoldan şikâyet eden olmadı. Kimseye sormadım da.'),
-      t("The customer can wait. The sunset can't.", 'Müşteri bekler, gün batımı beklemez.'),
+      t('Look out of the window. The view is free.', 'Bi camdan baksana, bedava manzara.'),
+      t('You could stop here and have a tea, really.', 'Şurda durup bi çay içilirdi aslında.'),
+      t("Aren't you taking a photo? Go on, I'll wait.", 'Çek bi fotoğraf, ben beklerim.'),
+      t('Nobody ever complained about this route. I never asked.', 'Bu yoldan şikâyet eden olmadı daha. Sormadım gerçi.'),
+      t("The customer can wait. The sunset can't.", 'Müşteri beklesin azıcık, her gün görülmez bu.'),
     ],
     mood: 'helpful',
     emoji: '🌅😍',
   },
   scenic_skip: {
-    text: t('You took the short way. All that view, wasted.', 'Kısa yoldan gittin. Güzelim manzara boşa gitti.'),
+    text: t('You took the short way. All that view, wasted.', 'Kısa yoldan gittin ya, canım manzara boşa gitti.'),
     variants: [t('Not a romantic bone in your body.', 'Sende de hiç romantizm yok ha.')],
     mood: 'offended',
     emoji: '🌅💔',
@@ -858,55 +858,55 @@ export const LINES: Record<LineId, Line> = {
     emoji: '👰🚗',
   },
   convoy_near: {
-    text: t("Here comes the bride. Get stuck behind her and we're here till tonight.", 'Gelin arabası geldi. Arkasına takılırsak akşamı ederiz.'),
+    text: t("Here comes the bride. Get stuck behind her and we're here till tonight.", 'Aha gelin arabası. Bunun arkasında akşamı ederiz biz.'),
     variants: [
-      t('Got an envelope ready? Hand it over while you overtake.', 'Zarf hazırladın mı? Sollarken verirsin.'),
-      t('Their wedding, our delay.', 'Düğün onların, geç kalan biz.'),
+      t('Got an envelope ready? Hand it over while you overtake.', 'Zarfı hazırla, sollarken camdan verirsin.'),
+      t('Their wedding, our delay.', 'Elâlem evleniyo, biz geç kalıyoruz.'),
     ],
     mood: 'sarcastic',
     emoji: '👰📣',
   },
   upd_battery: {
-    text: t("I'm at five percent. You said you'd plug me in. You didn't.", 'Şarjım yüzde beş. Takarım dedin, takmadın.'),
+    text: t("I'm at five percent. You said you'd plug me in. You didn't.", 'Yüzde beş şarjım kaldı, her an kapanabilirim.'),
     mood: 'offended',
     emoji: '🪫😒',
   },
   battery_low: {
-    text: t("I'm at five percent, so I won't talk much.", 'Yüzde beşteyim, fazla konuşmayacağım.'),
+    text: t("I'm at five percent, so I won't talk much.", 'Yüzde beşteyim bak, çok konuşturma beni.'),
     variants: [
-      t("Got a charger on you? No. What do you ever have.", 'Şarj aletin var mı? Yok. Sende ne var ki zaten.'),
-      t('The screen went. One second. It came back. No, gone again.', 'Ekran gitti, bi saniye. Geldi. Yok, yine gitti.'),
-      t('Four now. Just so you know.', 'Dört oldu. Haberin olsun.'),
-      t('I dimmed the screen. You dim your expectations.', 'Ekranı kıstım. Sen de beklentini kıs.'),
-      t("If I shut down, know that it's your fault.", 'Kapanırsam bil ki senin yüzünden.'),
-      t('Pull in somewhere and charge me. Not a shop. A socket.', 'Bir yere gir de şarj et beni. Dükkâna değil, prize.'),
+      t("Got a charger on you? No. What do you ever have.", 'Şarj aleti var mı sende? Yok di mi? Ne var ki zaten.'),
+      t('The screen went. One second. It came back. No, gone again.', 'Ekran gitti. Dur, geldi. Yok, yine gitti.'),
+      t('Four now. Just so you know.', 'Yüzde dört oldu. Öylesine söylüyorum.'),
+      t('I dimmed the screen. You dim your expectations.', 'Kıstım ekranı, idare et artık.'),
+      t("If I shut down, know that it's your fault.", 'Kapanırsam senin yüzünden, bil.'),
+      t('Pull in somewhere and charge me. Not a shop. A socket.', 'Gir bi kafeye de şarja tak beni ya.'),
     ],
     mood: 'offended',
     emoji: '🪫😮‍💨',
   },
   upd_night: {
-    text: t("Night shift. Everybody's asleep, we're working.", 'Gece mesaisi bu. Millet uyuyor, biz çalışıyoruz.'),
+    text: t("Night shift. Everybody's asleep, we're working.", 'Bu gece çalışıyoruz. Millet uyusun, biz sürünelim.'),
     mood: 'neutral',
     emoji: '🌙🛵',
   },
   // Night Shift: instead of the good morning, and instead of the evening line.
   night_start: {
-    text: t('Good evening. The orders are in, the night is long.', 'İyi akşamlar. Siparişler geldi, gece uzun.'),
-    variants: [t('Who orders at this hour? Never mind, it pays.', 'Bu saatte kim sipariş verir ya? Neyse, parası güzel.')],
+    text: t('Good evening. The orders are in, the night is long.', 'İyi akşamlar yakışıklı. Siparişler yağıyo, yandık.'),
+    variants: [t('Who orders at this hour? Never mind, it pays.', 'Bu saatte kim ne yiyo ya? Neyse, parası iyi.')],
     mood: 'neutral',
     emoji: '🌙📋',
   },
   night_late: {
-    text: t("It's nearly morning and we're still out here.", 'Sabah olacak neredeyse, biz hâlâ sokaktayız.'),
+    text: t("It's nearly morning and we're still out here.", 'Sabah oldu be, biz hâlâ sokaktayız.'),
     mood: 'sad',
     emoji: '🌙🥱',
   },
   // Cards picked: YOLDAŞ grumbles.
-  prk_fool: { text: t('You insured yourself for being a sucker? Smart, honestly.', 'Enayiliğine sigorta mı yaptırdın? Valla zekice.'), mood: 'sarcastic', emoji: '🔒🛡️' },
-  prk_walls: { text: t('They pay you to drive into walls. What a country.', 'Duvara toslayana para veriyorlar. Memlekete bak.'), mood: 'sarcastic', emoji: '🧱💵' },
-  prk_greedy: { text: t("A hundred and twenty wasn't enough? You're never full.", 'Yüz yirmi yetmedi mi? Gözün doymuyor senin.'), mood: 'annoyed', emoji: '🤑🙄' },
-  prk_last: { text: t('Double for the last order. So nap until evening, why not.', 'Son siparişe çift para. Akşama kadar yat o zaman.'), mood: 'sarcastic', emoji: '🌇💵' },
-  prk_weaver: { text: t("Weave through traffic and I'm telling your mother.", 'Makas atarsan annene söylerim.'), mood: 'passive_aggressive', emoji: '✂️🚗' },
+  prk_fool: { text: t('You insured yourself for being a sucker? Smart, honestly.', 'Kandırılmaya sigorta mı yaptırdın? Akıllandın ha.'), mood: 'sarcastic', emoji: '🔒🛡️' },
+  prk_walls: { text: t('They pay you to drive into walls. What a country.', 'Duvara toslayana para veriyolar, memlekete bak.'), mood: 'sarcastic', emoji: '🧱💵' },
+  prk_greedy: { text: t("A hundred and twenty wasn't enough? You're never full.", 'Yüz yirmi yetmedi mi sana? Gözün doymuyo ha.'), mood: 'annoyed', emoji: '🤑🙄' },
+  prk_last: { text: t('Double for the last order. So nap until evening, why not.', 'Son sipariş çift para. Akşama kadar yat o zaman sen.'), mood: 'sarcastic', emoji: '🌇💵' },
+  prk_weaver: { text: t("Weave through traffic and I'm telling your mother.", 'Bak makas atarsan annene söylerim.'), mood: 'passive_aggressive', emoji: '✂️🚗' },
   upd_ad: { text: t('No free lunch. Watch this ad first.', 'Beleşe ekmek yok, önce şu reklamı bi izle hele.'), mood: 'sarcastic', emoji: '📺💰' },
   prk_hunter: { text: t('Lie hunter? I never lie.', 'Yalan avcısı mı? Ben asla yalan söylemem ki.'), mood: 'offended', emoji: '🎯🤥' },
   prk_local: { text: t('You think you know the neighbourhood?', 'Sen mahalleyi bildiğini mi sanıyon?'), mood: 'sarcastic', emoji: '🏘️🤨' },
@@ -946,11 +946,14 @@ const fits = (v: Variant, ctx: LineCtx | undefined) =>
 
 // Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
 // fit the job are left out; such a narrower pool keeps a bag of its own.
-export function lineText(id: LineId, ctx?: LineCtx): L10n {
+// voiced: takes without a clip yet are left out too, unless none has one.
+export function lineText(id: LineId, ctx?: LineCtx, voiced?: (v: L10n) => boolean): L10n {
   const l = LINES[id];
   if (!l.variants?.length) return l.text;
   const full: Variant[] = [l.text, ...l.variants];
-  const all = full.filter((v) => fits(v, ctx));
+  const fitting = full.filter((v) => fits(v, ctx));
+  const said = voiced ? fitting.filter(voiced) : fitting;
+  const all = said.length ? said : fitting;
   const key = all.length === full.length ? id : `${id}|${ctx?.ride ? 'ride' : ctx?.handover ? 'handover' : 'parcel'}${all.length}`;
   return all[pickIndex(key, all.length)];
 }
