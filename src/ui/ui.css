@@ -642,13 +642,11 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .stamp-green { color: var(--green); }
 /* sits over the muted stats, not the money rows */
-.stamp-red { color: var(--red); font-size: 1.5em; right: 0; bottom: auto; top: 0.3em; }
+.stamp-red { color: var(--red); font-size: 1.3em; right: 0; bottom: auto; top: 0.3em; }
 @keyframes stamp { from { opacity: 0; transform: rotate(-12deg) scale(2.2); } }
 .stamp-red { animation-name: stamp-red; }
-/* the long title runs under the stamp on a narrow slip: there it goes above the title */
-@container app (min-height: 501px) {
-  .end-fired .stamp-red { font-size: 1.15em; top: -1.25em; }
-}
+/* no room beside the long title on a narrow slip, and it says the same */
+@container app (min-height: 501px) { .end-fired .stamp-red { display: none; } }
 @keyframes stamp-red { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } }
 
 /* ---- order board: gig-app tickets ---- */
@@ -698,7 +696,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   font-size: 1.35em; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
   color: var(--cream); background: var(--orange-lo); border: 0.13em solid var(--ink); border-radius: 0.4em;
 }
-.ticket-big .ticket-note { font-style: normal; opacity: 1; background: rgba(38, 34, 31, 0.1); -webkit-line-clamp: 3; line-clamp: 3; }
+.ticket-big .ticket-note { font-style: normal; opacity: 1; background: rgba(38, 34, 31, 0.1); }
 /* locked vehicle-job teaser: a greyed strip under the tickets, not a card you can pick */
 .ticket-locked {
   display: flex; align-items: center; gap: 0.6em; max-width: 100%; padding: 0.45em 1em;
@@ -734,7 +732,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   padding: 0 0.6em; border-block: 0.35em solid transparent; /* not padding: a clamped line would show in it */
   border-radius: 0.6em; background: rgba(38, 34, 31, 0.07);
   font-size: max(12px, 0.9em); font-style: italic; font-weight: 700; line-height: 1.25; text-align: center; opacity: 0.85;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
 }
 .ticket-route { display: flex; flex-direction: column; gap: 0.25em; padding: 0.5em 0; border-top: 0.14em dashed rgba(38, 34, 31, 0.35); border-bottom: 0.14em dashed rgba(38, 34, 31, 0.35); }
 .stop { display: flex; align-items: center; gap: 0.45em; }
