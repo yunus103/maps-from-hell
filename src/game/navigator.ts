@@ -133,6 +133,7 @@ interface Cmd {
   bestCost: number;
   trap: SideTrap | null; // this call only leads to the side street of a closed road
   excuse: boolean; // a made-up reason follows the call
+  sameTurn: EdgeId[]; // other exits the same call could mean ("right" with two streets on the right)
   line: LineId;
   opts: SayOptions;
   spoken: boolean;
@@ -434,7 +435,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       opts = {};
     }
     firstLinePending = false;
-    cmd = { pub, costs, bestCost, line, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, trap: null, excuse: false, preSaid: null };
+    cmd = { pub, costs, bestCost, line, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, trap: null, excuse: false, sameTurn: [], preSaid: null };
     glitchTime = -1;
     events.push({ type: 'command', command: pub });
   }
@@ -677,6 +678,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     cmd.locked = locked;
     cmd.kind = kind;
     cmd.trap = next;
+    cmd.sameTurn = exits.filter((x) => x !== meant && turnTo(x) === turnTo(meant));
     cmd.excuse = !locked && tell === 'excuse';
     if (isScripted) cmd.glitch = true;
     if (mods.confidence && !locked) cmd.opts.params = { p: confidence(isLie) };
@@ -721,8 +723,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     }
     // Any way better than the one she lied about sees through it.
     else if (isLie) outcome = cost(x) < cost(meantEdge!) - TIE ? 'dodgeLie' : 'ignoreLie';
-    // Another exit as short as the meant one is not ignoring the truth (grids are full of ties).
-    else outcome = cost(x) <= c.bestCost + TIE ? 'followTruth' : 'ignoreTruth';
+    // Another exit as short as the meant one is not ignoring the truth (grids are full of ties), nor is the wrong one of
+    // two streets on the called side.
+    else outcome = cost(x) <= c.bestCost + TIE || c.sameTurn.includes(x) ? 'followTruth' : 'ignoreTruth';
     if (x !== meantEdge) onRoute = outcome === 'followTruth';
     // Taking the only way on says nothing about trust.
     if ([...c.costs.keys()].filter((e) => !discovered.has(e)).length < 2) {

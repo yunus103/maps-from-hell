@@ -117,7 +117,8 @@ function drive(graph: WorldGraph, driver: Driver, runs: number, mods: Partial<Sh
     const best = exits[0] ?? meant;
     if (c.isLie) return driver === 'defies' || (driver === 'catches half' && rand() < 0.5) ? best : meant;
     if (toIgnore <= 0 || rand() >= ignoreP) return meant;
-    const other = exits.find((x) => cost(x) > cost(meant) + 1 && cost(x) < cost(meant) + 200);
+    const turn = (x: EdgeId) => graph.turn(graph.other(e, n), n, graph.other(x, n));
+    const other = exits.find((x) => turn(x) !== turn(meant) && cost(x) > cost(meant) + 1 && cost(x) < cost(meant) + 200);
     if (other === undefined) return meant;
     toIgnore--;
     return other;
