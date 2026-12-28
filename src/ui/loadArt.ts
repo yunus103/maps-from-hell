@@ -31,7 +31,7 @@ function set(n: Element, key: string, value: string) {
   if (key === 'text') n.textContent = value;
   else n.setAttribute(key, value);
 }
-const show = (n: Element, on: boolean) => set(n, 'visibility', on ? 'visible' : 'hidden');
+const show = (n: Element, on: boolean) => set(n, 'visibility', on ? 'inherit' : 'hidden');
 const steps = (v: number, n: number) => Math.round(v * n) / n;
 
 // Cracks (or dents) that appear one by one as pieces are lost.
