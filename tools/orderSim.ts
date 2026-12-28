@@ -79,10 +79,10 @@ function example(graph: WorldGraph) {
   const note = (what: string) => steps.push(`${what} ${order.tip} (safe ${state.safe})`);
   for (let i = 0; i < 4; i++) turn('followTruth');
   note('4 right turns');
-  tip.loadHit(30); // condition points: three of the 30 eggs
+  tip.loadHit(6); // three of the 30 eggs
   tip.settleLoad(order);
   note('own crash');
-  tip.loadHit(20);
+  tip.loadHit(4);
   tip.believed(order);
   tip.forgiveLoad(order);
   tip.settleLoad(order);
