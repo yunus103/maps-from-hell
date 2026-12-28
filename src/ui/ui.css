@@ -645,6 +645,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .stamp-red { color: var(--red); font-size: 1.5em; right: 0; bottom: auto; top: 0.3em; }
 @keyframes stamp { from { opacity: 0; transform: rotate(-12deg) scale(2.2); } }
 .stamp-red { animation-name: stamp-red; }
+/* the long title runs under the stamp on a narrow slip: there it goes above the title */
+@container app (min-height: 501px) {
+  .end-fired .stamp-red { font-size: 1.15em; top: -1.25em; }
+}
 @keyframes stamp-red { from { opacity: 0; transform: rotate(-14deg) scale(2.2); } }
 
 /* ---- order board: gig-app tickets ---- */
