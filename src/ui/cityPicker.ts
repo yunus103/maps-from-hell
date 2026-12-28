@@ -11,7 +11,7 @@ const T = {
   title: { tr: 'Bugün nerede mesai?', en: 'Where are you working today?' },
   start: { tr: 'Burada başla', en: 'Start here' },
   soon: { tr: 'Yakında', en: 'Coming soon' },
-  back: { tr: 'Başlığa dön', en: 'Back to title' },
+  back: { tr: 'Ana menüye dön', en: 'Back to title' },
 } satisfies Record<string, L10n>;
 
 type Button = (parent: HTMLElement, label: L10n, key: string, onClick: () => void, cls?: string) => HTMLButtonElement;
