@@ -145,7 +145,7 @@ export const S = {
 
   toast_drift_cash: { en: 'Drift bonus +₺{n}', tr: 'Drift bonusu +₺{n}' },
   toast_ped: { en: 'Pedestrian! −{n}★', tr: 'Yaya! −{n}★' },
-  res_comfort: { en: 'Comfort', tr: 'Konfor' },
+  res_comfort: { en: 'Patience', tr: 'Sabır' },
   res_passenger: { en: 'Passenger', tr: 'Yolcu' },
 
   cont_kicker: { en: 'Second chance', tr: 'İkinci şans' },
@@ -175,7 +175,7 @@ export const S = {
   lbl_car: { en: 'Car', tr: 'Araç' },
   lbl_tip: { en: 'Tip', tr: 'Bahşiş' },
   lbl_safe: { en: "YOLDAŞ's safe", tr: 'YOLDAŞ’ın kasası' },
-  lbl_passenger: { en: 'Comfort', tr: 'Konfor' },
+  lbl_passenger: { en: 'Patience', tr: 'Sabır' },
   lbl_urgent: { en: 'Time', tr: 'Süre' },
   // Rubber stamps on the delivery receipt and the big centre slams
   stamp_delivered: { en: 'DELIVERED', tr: 'TESLİM' },

@@ -236,11 +236,16 @@ export async function collect() {
     ...block(source('packageFx.ts'), 'YOLDAS_HEAVY'),
     ...block(source('passengers.ts'), 'RETORTS'),
     ...block(source('passengers.ts'), 'SULKS'),
+    ...block(source('passengers.ts'), 'WHISPER_SLEEPS'),
+    ...block(source('passengers.ts'), 'WHISPER_WOKE'),
     ...block(source('shift.ts'), 'CONTINUE_LINE'),
     ...block(source('shift.ts'), 'PED_LINES'),
     ...block(source('mechanic.ts'), 'HINT_LINE'),
   ]) add(5, 'yoldas', t);
   for (const t of block(source('mechanic.ts'), 'LINES')) add(5, 'mechanic', t);
+  // Kerem's online meeting: the boss on the phone, and his answers.
+  for (const t of block(source('passengers.ts'), 'MEETING_BOSS')) add(4, 'customer_m', t);
+  for (const t of block(source('passengers.ts'), 'MEETING_KEREM')) add(3, 'plaza', t);
 
   // Dedupe by speaker + text, keeping the most urgent tier.
   const seen = new Map();

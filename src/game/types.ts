@@ -137,6 +137,7 @@ export interface CarSample {
   drifting: boolean;
   beta: number; // rad
   driftTime: number; // s
+  nearMiss?: boolean; // a car or a pedestrian was passed very closely this frame
 }
 
 // ---------- YOLDAŞ voice ----------
@@ -267,6 +268,7 @@ export interface Voice {
   drop(id: LineId): void; // forget a queued line that is out of date
   update(dt: number): void; // expires subtitles, picks the next line
   turnAhead(eta: number | null): void; // navigator: s until the next junction call; chatter waits while it is close
+  setWhisper(on: boolean): void; // YOLDAŞ keeps her voice down (a passenger sleeps)
   setMood(level: YoldasMood): void; // YOLDAŞ v2: picks the mood's cut-in phrases
 }
 
@@ -344,7 +346,7 @@ export interface Navigator {
 // ---------- Shift / orders ----------
 
 export type PackageKind = 'normal' | 'fragile' | 'urgent' | 'heavy' | 'passenger';
-export type PassengerId = 'teyze' | 'abi' | 'plaza' | 'tourist' | 'grandpa' | 'bride' | 'student';
+export type PassengerId = 'teyze' | 'abi' | 'plaza' | 'tourist' | 'grandpa' | 'bride' | 'student' | 'sleeper';
 // Hidden order surprises (rolled when an order starts): ex = the dropoff changes mid-route; chain = at the dropoff the
 // package goes back to the shop; sarma = teyze knows ONE real shortcut; phone_dead = YOLDAŞ dies, the passenger navigates.
 export type OrderTwist = 'ex' | 'chain' | 'sarma' | 'phone_dead' | MissionTwist; // S6 twists: missions/contract.ts
@@ -423,13 +425,29 @@ export interface ActiveOrder {
   phase: 'toPickup' | 'toDropoff';
   elapsed: number; // s since accepted
   tip: number; // ₺, whole: the one running tip (tip.ts), paid as it stands at the door
-  packageHealth: number; // 0..100 passenger comfort; 100 otherwise
+  packageHealth: number; // 0..100 passenger patience; 100 otherwise
   load?: LoadState; // what is aboard (loads.ts); absent for passengers and plain parcels
   loadLoss: number; // ₺ of the tip the damaged load has cost so far
   passengerTip: number; // ₺ the passenger's reactions added (or cut); moves the star
   twistDone?: boolean; // the order's twist has happened
+  ride?: RideFeel; // passenger rides, from boarding on (game/patience.ts)
+  leaving?: number; // s since the passenger decided to get out: they do as soon as the car slows down
   doorWait?: DoorWait; // set every frame the delivery is held at the door, gone as soon as the car leaves
   insured?: boolean; // YOLDAŞ Insurance capped what a fake street she sent the car into cost the passenger
+}
+
+// What wears a passenger's patience, and how the ride feels to them right now.
+export type PatienceCause = 'drift' | 'hit' | 'brake' | 'near';
+export interface RideFeel {
+  stage: 0 | 1 | 2; // fine, warned, angry
+  hold: number; // s before patience may fall to the next stage
+  cause: PatienceCause | null; // the last thing they minded
+  n: number; // how many times they minded something
+  calm: number; // s since then
+  slide: number; // s of the current drift
+  easy: number; // m/s: the speed if the car had braked gently
+  hitLeft: number; // s the current crash still lasts
+  hitPaid: number; // patience it has cost so far
 }
 
 export interface DeliveryResult {
@@ -440,7 +458,7 @@ export interface DeliveryResult {
   load?: LoadState;
   arrived?: LoadArrival; // with `load`
   late: boolean;
-  condition: number; // 0..100 passenger comfort at the door, else 100
+  condition: number; // 0..100 passenger patience at the door, else 100
   lateBy: number; // s past expectedTime, 0 when on time
   customerPortrait?: CustomerPortrait; // = offer.customerPortrait: UI shows <p>_happy (≥ 4★) / <p>_angry
 }
@@ -686,7 +704,8 @@ export type ShiftEvent =
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
   | { type: 'pickedUp'; ride: boolean }
   | { type: 'delivered'; result: DeliveryResult }
-  | { type: 'cancelled'; pay: number; fled?: boolean } // pay: ₺ for the road driven; fled: the passenger got out of a rough ride
+  | { type: 'cancelled'; pay: number; fled?: boolean } // pay: ₺ for the road driven; fled: the passenger ran out of patience
+  | { type: 'riderOut' } // the passenger is getting out before the door: their scene, then 'cancelled' with fled
   | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
   | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
@@ -844,8 +863,10 @@ export interface PassengerView {
   name: L10n;
   icon: string; // portrait path or emoji
   aboard: boolean; // false while waiting at the pickup
-  mood: number; // 0..1
-  wants: Turn | null; // the passenger's current direction call; null = none
+  mood: number; // 0..1: patience
+  asleep: boolean;
+  note: { text: L10n; tone: 'bad' | 'info' } | null; // takes the tagline's place: why patience fell, a character's own counter
+  wants: Turn | 'photo' | null; // the passenger's current direction call, or a photo stop; null = none
   tipDelta: number; // ₺ added/cut by this passenger so far
 }
 

@@ -215,6 +215,10 @@ export const ITEM_NOTES: Record<string, L10n[]> = {
     { en: "Exam in twenty minutes. I haven't slept.", tr: 'Yirmi dakikaya sınav var. Hiç uyumadım.' },
     { en: 'Wake me up when we get there.', tr: 'Varınca uyandır.' },
   ],
+  p_sleeper: [
+    { en: 'Twelve hours on my feet. Easy on the horn.', tr: 'On iki saat ayaktaydım. Kornaya basma, yeter.' },
+    { en: 'Home, please. If I snore, let me.', tr: 'Eve lütfen. Horlarsam elleme.' },
+  ],
 };
 
 type CustomerVoice = 'customer_f' | 'customer_m';

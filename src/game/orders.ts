@@ -10,6 +10,7 @@ import { LIE_SLACK_S } from './yoldas/lies';
 import { arrival, newLoad, stepLoad } from './loads';
 import { readText } from '../storage';
 import { districtTuning } from './missions/tuning';
+import { feelRide } from './patience';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
 // streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
@@ -52,9 +53,6 @@ const ARRIVAL_STARS: Record<LoadArrival, number> = { fine: 5, battered: 4, mess:
 const RIDE_SHARE_MIN = 0.2; // of the fare, paid even when a job is called off right after it was taken
 const PASSENGER_STAR_UP = 8; // ₺ from passenger reactions: +1 star
 const PASSENGER_STAR_DOWN = -5; // −1 star
-const PASSENGER_MIN_IMPACT = 4;
-const PASSENGER_HIT_FREE = 3;
-const PASSENGER_HIT_MUL = 5;
 // Board variety
 const FRAGILE_SLOT_CHANCE = 0.6; // slot B: fragile, else heavy
 const PASSENGER_SLOT_CHANCE = 0.5; // slot C: passenger, else urgent
@@ -126,6 +124,7 @@ export const ITEMS: ItemDef[] = [
   passenger('grandpa', '👴', 'Grandpa (ride)', 'Dede (yolcu)'),
   passenger('bride', '👰', 'Bride (ride)', 'Gelin (yolcu)'),
   passenger('student', '🎧', 'Student (ride)', 'Öğrenci (yolcu)'),
+  { ...passenger('sleeper', '😴', 'Night-shift worker (ride)', 'Gececi (yolcu)'), icon: '😴' }, // no portraits yet
 ];
 
 // Shown on the ticket as the customer; must match the names in passengers.ts PASSENGERS.
@@ -137,6 +136,7 @@ export const PASSENGER_NAMES: Record<PassengerId, L10n> = {
   grandpa: { en: 'Grandpa Nuri', tr: 'Nuri Dede' },
   bride: { en: 'Bride Selin', tr: 'Gelin Selin' },
   student: { en: 'Student Deniz', tr: 'Öğrenci Deniz' },
+  sleeper: { en: 'Night-Shift İsmail', tr: 'Gececi İsmail' },
 };
 
 export const itemEmoji = (i: ItemDef): string => (i.icon.includes('/') ? ART_EMOJI[i.id] ?? '📦' : i.icon);
@@ -478,16 +478,14 @@ export function shouldCancel(order: ActiveOrder): boolean {
   return order.elapsed >= CANCEL_AT * order.offer.expectedTime;
 }
 
-// One frame with the package aboard: what the road did to the load, or to the passenger's comfort (at 0 the shift ends the ride).
+// One frame with the package aboard: what the road did to the load, or to the passenger's patience (at 0 the shift ends the ride).
 export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mods: ShiftModifiers): LoadBeat | null {
   const { load, offer } = order;
   if (load) {
     const care = mods.packageDamageMul * (offer.package === 'heavy' ? 1 : activeVehicle().fragileCare);
     return stepLoad(order, load, car, dt, care, mods.packageDriftMul);
   }
-  if (offer.package === 'passenger' && car.impact >= PASSENGER_MIN_IMPACT) {
-    order.packageHealth = Math.max(0, order.packageHealth - (car.impact - PASSENGER_HIT_FREE) * PASSENGER_HIT_MUL);
-  }
+  if (offer.package === 'passenger') feelRide(order, car, dt);
   return null;
 }
 

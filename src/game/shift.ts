@@ -23,6 +23,8 @@ import { cityById, type CityId } from './cities';
 import { careerShifts, currentRankIndex, discover, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
+import { riderOutScene } from './missions/moments';
+import { mayLeave, SULK } from './patience';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 import { FINALE_CLOCK, finalePlace } from './missions/finale';
 import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
@@ -42,6 +44,10 @@ const RATING_START = 5;
 const RATING_WEIGHT = 0.15;
 const FIRE_RATING = 3.0;
 const CANCEL_STARS = 1;
+const RIDER_OUT_RATING = 0.15; // rating points a passenger who gets out early costs; never the job itself
+const RIDER_OUT_SAID = 2; // s for their last word in the car
+const RIDER_OUT_SPEED = 5; // m/s: they get out once the car is this slow...
+const RIDER_OUT_WAIT = 5; // s ...or after this long
 const REPAIR_PER_POINT = 1;
 const REPAIR_CAP_SHARE = 0.3; // end-of-shift bill never exceeds this share of the shift's gross, net of mechanic repairs // ₺ per health point
 const DISCOVERY_BONUS = 5; // ₺, first hit of a fake street YOLDAŞ sent you into: a joke reward, not income
@@ -608,21 +614,24 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     hold(FTUE_RESULT_HOLD, toTitle);
   }
 
-  function cancelOrder() {
+  // riderOut: the passenger ran out of patience. A bad word in the reviews, not a lost life.
+  function cancelOrder(riderOut = false) {
     const o = state.order;
     if (!o || !target) return;
     missions.onCancelled(o.offer);
-    const fled = rideCtx(o).ride && o.packageHealth <= 0;
     const left = routeLeg(graph, here(), target).length + (o.phase === 'toPickup' ? graph.placeDist(o.offer.pickup, o.offer.dropoff) : 0);
     const pay = calledOffFare(o.offer, left);
     fares += pay;
     state.money += pay;
     cancelled++;
     voice.flush(); // chatter and calls about this order are moot now
-    voice.say('re_cancel', { ctx: rideCtx(o) });
-    rate(CANCEL_STARS);
+    if (riderOut) state.rating = Math.max(Math.min(state.rating, FIRE_RATING), state.rating - RIDER_OUT_RATING);
+    else {
+      voice.say('re_cancel', { ctx: rideCtx(o) });
+      rate(CANCEL_STARS);
+    }
     clearOrder();
-    emit({ type: 'cancelled', pay, fled });
+    emit({ type: 'cancelled', pay, fled: riderOut });
     expireOneOrder();
     syncMods();
     // A bad order still earns the next update: the shift should not stall on a rough start.
@@ -638,6 +647,16 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const dx = car.x - mid.x;
     const dz = car.z - mid.z;
     return Math.abs(dx * mid.dirX + dz * mid.dirZ) < ZONE_RADIUS && Math.abs(dx * mid.dirZ - dz * mid.dirX) < graph.edges[p.edge].width / 2;
+  }
+
+  // Patience ran out: they say so, and get out as soon as the car lets them (or the door comes first). True once out.
+  function riderLeaves(order: ActiveOrder, car: CarSample, dt: number): boolean {
+    order.leaving = (order.leaving ?? 0) + dt;
+    if (order.leaving < RIDER_OUT_SAID || (car.speed > RIDER_OUT_SPEED && order.leaving < RIDER_OUT_WAIT)) return false;
+    emit({ type: 'riderOut' });
+    const out = () => cancelOrder(true);
+    if (!playCutscene(() => riderOutScene(order.offer.item.passenger!), order.offer, out)) out();
+    return true;
   }
 
   function updateOrder(dt: number, car: CarSample, ftue: boolean) {
@@ -662,8 +681,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         order.packageHealth = Math.max(1, before - loss);
       }
     }
-    // Passenger comfort ran out: they get out, which counts as a cancel.
-    if (!ftue && order.offer.package === 'passenger' && order.packageHealth <= 0) return cancelOrder();
+    if (!ftue && order.offer.package === 'passenger' && order.packageHealth <= 0) {
+      if (!mayLeave(order.offer)) order.packageHealth = SULK;
+      else if (riderLeaves(order, car, dt)) return;
+    }
 
     if (ftue && order.phase === 'toPickup' && !ftuePickupSaid) {
       if (Math.hypot(car.x - order.offer.pickup.x, car.z - order.offer.pickup.z) < FTUE_PICKUP_HINT_DIST) {

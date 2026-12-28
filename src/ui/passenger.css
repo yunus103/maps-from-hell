@@ -10,7 +10,7 @@
 .pcard.show, .pcard-wait.show { opacity: 1; visibility: visible; transform: none; transition: opacity 0.2s, transform 0.2s; }
 
 .pcard {
-  width: 12em; padding: 0.55em 0.6em 0.6em;
+  width: 12.6em; padding: 0.55em 0.6em 0.6em;
   background: var(--cream); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
   font-family: var(--font); color: var(--ink);
 }
@@ -35,14 +35,17 @@
 .pcard-info { min-width: 0; display: flex; flex-direction: column; gap: 0.2em; }
 .pcard-name {
   align-self: flex-start; max-width: 100%;
-  padding: 0.1em 0.45em; border-radius: 0.45em; background: var(--teal); color: var(--cream);
-  font-weight: 900; font-size: max(11px, 0.95em); line-height: 1.2; text-shadow: 0 0.08em 0 var(--teal-lo);
+  padding: 0.1em 0.4em; border-radius: 0.45em; background: var(--teal); color: var(--cream);
+  font-weight: 900; font-size: max(11px, 0.85em); line-height: 1.2; text-shadow: 0 0.08em 0 var(--teal-lo);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .pcard-tag {
   font-size: max(11px, 0.72em); line-height: 1.15; opacity: 0.75; font-style: italic;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
+
+.pcard-tag.bad { color: var(--red); opacity: 1; font-style: normal; font-weight: 800; }
+.pcard-tag.info { color: var(--teal-lo); opacity: 1; font-style: normal; font-weight: 800; }
 
 .pcard-row { display: flex; align-items: center; gap: 0.4em; margin-top: 0.45em; }
 .pcard-mood-ico { font-size: 1.25em; line-height: 1; }
