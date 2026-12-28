@@ -42,7 +42,7 @@
 
 /* what the intro stages, minus what it does not explain */
 #ui.intro-on :is(.hud-sub, .hud-speed, .hud-radio, .hud-hint, .end-btns, .scr-home) { display: none !important; }
-#ui.intro-on .trust-tip { visibility: hidden; } /* keeps its room: the caption sits there */
+#ui.intro-on .tip-help { visibility: hidden; } /* keeps its room: the caption sits there */
 #ui.intro-on .hud[data-phase] .hud-toasts { z-index: 3; }
 #ui.intro-on .garage :is(.gar-back, .gar-wallet, .gar-rail, .gar-strip, .gar-hint, .gar-arrow, .gar-inset) { visibility: hidden; }
 #ui.intro-on :is(.gar-pan-tag, .gar-pan-foot) { display: none; } /* the rank locks are the next beat's */

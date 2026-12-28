@@ -674,9 +674,9 @@ function buildSpecial(ctx: BoardCtx, id: SpecialId, used: Set<number>): OrderOff
   const places = specialPlaces(ctx, id, used);
   if (!places) return null;
   const offer = buildMissionOffer(ctx.graph, ctx.from, s.item, places[0], places[1], ctx.mods, 1, s.timeMul ?? SPECIAL_TIME);
-  // Fixed pay ₺180–250 in steps of 10; no tip (stars still count).
-  const pay = 180 + Math.floor(ctx.rand() * 8) * 10;
-  return { ...offer, baseFare: pay, tipMax: 0, customer: s.customer, customerPortrait: s.portrait, mission: { kind: 'special', special: id } };
+  // Fixed pay ₺240–310 in steps of 10; the tip starts at nothing and is what the road brings.
+  const pay = 240 + Math.floor(ctx.rand() * 8) * 10;
+  return { ...offer, baseFare: pay, tipStart: 0, customer: s.customer, customerPortrait: s.portrait, mission: { kind: 'special', special: id } };
 }
 
 export function specialOffer(ctx: BoardCtx): OrderOffer | null {

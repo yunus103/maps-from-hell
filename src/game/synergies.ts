@@ -25,7 +25,7 @@ export const SYNERGIES: SynergyDef[] = [
   },
   {
     id: 'hunt', name: t('Hunting Season', 'Avcı Sezonu'), cards: [HUNTER, ['ai']], mods: { lieBountyMul: 2 },
-    desc: t('Lie bounty ×2.', 'Yalan ödülü 2 kat.'),
+    desc: t("Lie Hunter's extra from the safe ×2.", 'Yalan Avcısı kasadan 2 kat fazla alır.'),
   },
   {
     id: 'ezber', name: t('By Heart', 'Ezber'), cards: [LOCAL, ['p_pirate']], mods: { revealFakes: 1, minimapFakes: true },
@@ -64,10 +64,6 @@ export const SYNERGIES: SynergyDef[] = [
     desc: t('No end-of-shift repair bill at all.', 'Vardiya sonu tamir kesintisi tamamen kalkar.'),
   },
   {
-    id: 'mult_beast', name: t('Multiplier Monster', 'Çarpan Canavarı'), cards: [['p_hype'], ['p_credit']], mods: { multMax: 5 }, hidden: true,
-    desc: t('Trust multiplier cap ×4 → ×5.', 'Güven çarpanı tavanı ×4 yerine ×5.'),
-  },
-  {
     id: 'heart', name: t('Courier of Hearts', 'Gönül Kuryesi'), cards: [['p_sweet'], ['passenger_rating']], mods: { passengerNegMul: 0 }, hidden: true,
     desc: t('Passengers only ever add to your tip.', 'Yolcu tepkilerinin eksi tarafı kalkar.'),
   },
@@ -90,7 +86,7 @@ export const BUILDS: BuildDef[] = [
   { name: t('Drift Courier', 'Drift Kuryesi'), cards: ['p_sahin', 'drift_analytics', 'p_box'], comment: t("The cake'll tip over, don't come crying to me.", 'Pasta yan yatar, sonra bana ağlama.') },
   { name: t('Local', 'Mahalleli'), cards: ['p_local', 'p_pirate', 'offline'], comment: t('Knows it by heart, apparently. Sure.', 'Ezbere biliyomuş. Gel de inanma.') },
   { name: t("Aunties' Favourite", 'Teyzelerin Gözdesi'), cards: ['teyze_voice', 'p_sweet', 'p_teyze_net'], comment: t("The whole street's chatting with you. Am I a wall?", 'Bütün mahalle seninle muhabbette, ben duvar mıyım?') },
-  { name: t('Ad Baron', 'Reklam Baronu'), cards: ['ad', 'sponsored', 'p_hype'], comment: t("Money money money. Roads? Who cares.", 'Para para para. Yol mol umurunda değil.') },
+  { name: t('Ad Baron', 'Reklam Baronu'), cards: ['ad', 'sponsored', 'p_haggle'], comment: t("Money money money. Roads? Who cares.", 'Para para para. Yol mol umurunda değil.') },
   { name: t('Powder Keg', 'Sinir Küpü'), cards: ['mood', 'p_deaf', 'p_credit'], comment: t("You're driving me mad on purpose, I know it.", 'Beni bile bile delirtiyon, biliyom.') },
   { name: t('In a Hurry', 'Aceleci'), cards: ['speedrun', 'p_esnaf', 'p_haggle'], comment: t('Where to, smuggling goods out of a fire?', 'Nereye böyle, yangından mal mı kaçırıyon?') },
   { name: t('Doorman', 'Kapıcı'), cards: ['door', 'p_hunter', 'p_haggle'], comment: t("Dikilitaş, Beşiktaş, what's the difference?", 'Ha Dikilitaş ha Beşiktaş, ne fark eder?') },

@@ -40,10 +40,10 @@ export const UPDATES: UpdateDef[] = [
     id: 'honesty',
     family: 'update', rarity: 'common', tags: ['lie'],
     name: { en: 'Honesty Patch v1.2', tr: 'Dürüstlük Yaması v1.2' },
-    desc: { en: 'Next delivery only: never lies. Brutally rude. Half trust multiplier gain', tr: 'Sadece sıradaki teslimat: asla yalan yok. Acımasızca kaba. Yarım güven çarpanı' },
+    desc: { en: 'Next delivery only: never lies. Brutally rude', tr: 'Sadece sıradaki teslimat: asla yalan yok. Acımasızca kaba' },
     card: card('honesty'),
     line: 'upd_honesty',
-    mods: { honest: true, rude: true, multiplierGainMul: 0.5 },
+    mods: { honest: true, rude: true },
     oneOrder: true,
   },
   {
@@ -206,10 +206,10 @@ export const UPDATES: UpdateDef[] = [
 export const cardById = (id: UpdateId): UpdateDef => UPDATES.find((u) => u.id === id)!;
 
 // How each modifier stacks. tipMul: bonuses add (1 + sum of bonuses) instead of multiplying, since stacked ×1.x
-// bonuses on top of the compliance multiplier would explode payouts. Unlisted numbers multiply, booleans OR.
+// bonuses would explode payouts. Unlisted numbers multiply, booleans OR.
 type NumKey = { [K in keyof ShiftModifiers]: ShiftModifiers[K] extends number ? K : never }[keyof ShiftModifiers];
 const ADD = new Set<NumKey>(['revealFakes', 'lieBounty', 'doorBounty', 'adPerDelivery', 'lieForgive', 'passengerHonesty']);
-const MAX = new Set<NumKey>(['multMax']);
+const MAX = new Set<NumKey>(['tipCap']);
 
 function merge(m: ShiftModifiers, d: Partial<ShiftModifiers>) {
   for (const k of Object.keys(d) as (keyof ShiftModifiers)[]) {

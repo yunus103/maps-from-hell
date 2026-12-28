@@ -1,0 +1,11 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <title>YOLDAŞ's safe</title>
+  <g stroke="#504d4b" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#504d4b" stroke-width="40" d="M180 880H300V960H180ZM724 880H844V960H724Z" />
+    <rect x="50" y="70" width="924" height="830" rx="130" fill="#d9702e" stroke-width="44" />
+    <path stroke="#e8dcc2" stroke-width="60" d="M180 270V400M180 570V700" />
+    <circle cx="570" cy="485" r="255" fill="#e8dcc2" stroke-width="44" />
+    <path fill="none" stroke-width="64" d="M570 330V640M415 485H725" />
+    <circle cx="570" cy="485" r="70" fill="#d9702e" stroke-width="40" />
+  </g>
+</svg>

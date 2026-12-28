@@ -6,7 +6,7 @@ import type { createChaseCamera } from '../chaseCamera';
 import type { createGarage } from './garage';
 import type { createHud } from './hud';
 import type { VoiceHold } from '../game/voice';
-import type { City, Damage, L10n, OrderOffer, RoadGraph, Screens, Turn, Voice, YoldasMood } from '../game/types';
+import type { City, Damage, L10n, OrderOffer, RoadGraph, Screens, TipReason, Turn, Voice, YoldasMood } from '../game/types';
 import type { VehicleId } from '../game/vehicles';
 import { INTRO, type IntroBeat, type IntroBeatId } from '../game/intro/script';
 import {
@@ -242,11 +242,12 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     nav.distance = Math.max(nodeAt[k] - driver.at(), 0);
     nav.distanceText = `${Math.round(nav.distance / 5) * 5} m`;
   }
-  function multiplier(value: number, reason: 'truth' | 'dodge' | 'lie' | 'ignored') {
-    const delta = value - shift.multiplier;
-    shift.multiplier = value;
-    hud.event({ type: 'multiplier', value, delta, reason });
-    playSfx(delta > 0 ? 'coin' : 'stamp', 0.6);
+  function tip(delta: number, reason: TipReason, safe = 0) {
+    shift.order!.tip += delta;
+    shift.safe += safe;
+    hud.event({ type: 'tip', value: shift.order!.tip, delta, reason });
+    if (safe !== 0) hud.event({ type: 'safe', value: shift.safe, delta: safe, reason: safe > 0 ? 'cut' : 'caught' });
+    if (delta < 0) playSfx('stamp', 0.6);
   }
   function mood(level: YoldasMood) {
     nav.mood = level;
@@ -385,12 +386,12 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
           ring(null);
           caption(beat.captions[1]);
         }],
-        [3.65, () => ring('.order-tip')],
+        [3.65, () => ring('.chip-tip')],
         [6.0, () => {
           ring(null);
           shift.order = null;
           shift.rating = 4.4;
-          hud.event({ type: 'cancelled' });
+          hud.event({ type: 'cancelled', pay: 30 });
           d.poof();
           stand = true;
         }],
@@ -400,7 +401,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         if (!shift.order) return;
         const k = Math.min(Math.max((s - 3.5) / 2.2, 0), 1);
         const { offer } = shift.order;
-        shift.order.tipNow = offer.tipMax * (1 - k);
+        shift.order.tip = Math.round(offer.tipStart * (1 - k));
         shift.order.elapsed = offer.expectedTime * (1 + k * 0.95);
         shift.clock01 = 0.03 + k * 0.12;
       },
@@ -456,11 +457,11 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       },
       cues: [
         [2.3, () => {
-          ring('.chip-trust');
-          multiplier(1.25, 'truth');
+          ring('.chip-tip');
+          tip(5, 'truth');
         }],
         [4.9, () => {
-          multiplier(1.5, 'truth');
+          tip(5, 'truth');
           shift.money = 385;
         }],
       ],
@@ -472,7 +473,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     lie: {
       start() {
         clearHud();
-        shift.multiplier = 2.25;
+        shift.order = { ...introOrder(offers[1]), tip: 54 };
+        shift.safe = 0;
         shift.clock01 = 0.55;
         drive('lie');
         onWall = () => trapped(80);
@@ -482,8 +484,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         [1.9, () => ring(null)],
         [3.3, hitWall],
         [3.6, () => {
-          multiplier(1, 'lie');
-          ring('.chip-trust');
+          tip(-27, 'lie', 27);
+          ring('.chip-safe');
           caption(beat.captions[0]);
         }],
         [4.7, () => { // the same street again, not taken this time
@@ -495,8 +497,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
           caption(null);
         }],
         [6.45, () => {
-          multiplier(1.25, 'dodge');
-          ring('.chip-trust');
+          tip(25, 'dodge', -20);
+          ring('.chip-tip');
           caption(beat.captions[1]);
         }],
       ],
@@ -510,7 +512,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       start() {
         clearHud();
         shift.clock01 = 0.68;
-        shift.multiplier = 1.25;
         nav.glitch = false;
         drive('tells');
         mode('intro-phone', true);
@@ -538,14 +539,14 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         mode('intro-phone', false);
         panel.textContent = '';
         shift.clock01 = 0.8;
-        shift.multiplier = 1.5;
+        shift.order ??= introOrder(offers[1]);
         drive('mood');
         ring('.hud-phone');
       },
       cues: [
         [2.0, () => {
-          multiplier(1, 'ignored');
-          ring('.chip-trust');
+          tip(-5, 'ignored');
+          ring('.chip-tip');
           caption(beat.captions[0]);
         }],
         [3.1, () => {

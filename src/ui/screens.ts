@@ -3,7 +3,7 @@ import type {
 } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
-import { el, money, multLabel, pic } from './hud';
+import { el, money, pic } from './hud';
 import { decimal } from './format';
 import { pauseMenuExtras } from './pauseMenu';
 import { createSetupScreen } from './setupScreen';
@@ -12,7 +12,7 @@ import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
 import { career, careerShifts, rookieTimeMul, isFound } from '../game/progression';
-import { payoutAt } from '../game/orders';
+import { startTip } from '../game/tip';
 import { replacedBy } from '../game/updates';
 import { synergiesWith } from '../game/synergies';
 import { isSeen, markSeen } from '../game/cardSeen';
@@ -56,7 +56,6 @@ const UPD_FB: Partial<Record<string, { icon: string; accent: string }>> = {
   p_pirate: { icon: 'uturn.svg', accent: 'var(--green)' },
   p_buddy: { icon: 'passenger.svg', accent: 'var(--green)' },
   p_ear: { icon: 'report.svg', accent: 'var(--green)' },
-  p_hype: { icon: 'multiplier.svg', accent: 'var(--green)' },
   p_sanayi: { icon: 'mechanic.svg', accent: 'var(--green)' },
   p_credit: { icon: 'coin.svg', accent: 'var(--green)' },
   p_haggle: { icon: 'cash.svg', accent: 'var(--green)' },
@@ -319,19 +318,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     st(S.route, `${decimal(o.routeLength / 1000, 1)} km`);
     st(S.eta, mmss(o.expectedTime));
 
-    // Paid at the current trust multiplier, so the board shows what trusting YOLDAŞ is worth.
-    const boosted = s.multiplier > 1;
-    const p = payoutAt(o, s.multiplier, s.mods);
-    const pay = el('div', boosted ? 'ticket-pay boosted' : 'ticket-pay', card);
+    const pay = el('div', 'ticket-pay', card);
     const f = el('div', 'pay-cell', pay);
     el('span', 'stat-label', f, tx(S.fare));
-    el('span', 'pay-val num', f, money(p.fare));
-    if (boosted) el('span', 'pay-mult num', pay, multLabel(s.multiplier));
+    el('span', 'pay-val num', f, money(o.baseFare));
     const t = el('div', 'pay-cell pay-tip', pay);
-    el('span', 'stat-label', t, tx(S.max_tip));
+    el('span', 'stat-label', t, tx(S.lbl_tip));
     const tv = el('span', 'pay-val num', t);
     pic(ICON + 'coin.svg', '', 'pay-ico', tv);
-    el('span', '', tv, `+${money(p.tip)}`);
+    el('span', '', tv, `+${money(startTip(o, s.mods))}`);
   }
 
   function buildBoard(s: ShiftState) {
@@ -347,16 +342,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('span', '', meta, s.clockText);
     el('span', '', meta, money(s.money));
     el('span', '', meta, `★ ${decimal(s.rating, 1)}`);
-    el('span', 'meta-trust', meta, tx(S.meta_trust, { m: multLabel(s.multiplier) }));
     const row = el('div', 'tickets', sc);
     s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i, s));
-    // The one plain explanation of the trust multiplier: first real shift, until the first delivery.
+    // The one plain explanation of the tip and the safe: first real shift, until the first delivery.
     if (careerShifts() === 0 && s.daily === null && s.deliveries === 0) {
-      const tip = el('div', 'trust-tip', sc);
-      pic(ICON + 'multiplier.svg', '🔥', 'trust-tip-ico', tip);
-      const body = el('div', 'trust-tip-body', tip);
-      el('strong', '', body, tx(S.lbl_mult));
-      el('span', '', body, tx(S.trust_tip_short));
+      const tip = el('div', 'tip-help', sc);
+      pic(ICON + 'safe.svg', '🔒', 'tip-help-ico', tip);
+      const body = el('div', 'tip-help-body', tip);
+      el('strong', '', body, tx(S.tip_help_title));
+      el('span', '', body, tx(S.tip_help_short));
     }
     const lk = s.locked;
     if (lk) {
@@ -531,6 +525,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.item.name), 'neg');
     row(tx(S.row_fares), money(sum.fares));
     row(tx(S.row_tips), money(sum.tips));
+    if (sum.safeCut) row(tx(S.row_safe), money(sum.safeCut), 'muted'); // already out of the tips above
     if (sum.adIncome > 0) row(tx(S.row_ads), money(sum.adIncome));
     if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
     if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
@@ -541,7 +536,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     // Repairs can outrun the takings: show the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(GS.row_forgiven), money(sum.forgiven), 'record');
+    const wk = sum.week;
+    if (wk?.safePaid) row(tx(S.row_safe_paid), `+${money(wk.safePaid)}`, 'record');
     if (sum.wallet !== undefined) row(tx(GS.row_wallet), money(sum.wallet), 'wallet');
+    if (wk) {
+      const label = wk.status === 'reached' ? S.row_week_reached : wk.status === 'missed' ? S.row_week_missed : S.row_week;
+      row(tx(label, { n: wk.view.week }), `${pts(wk.view.earned)} / ${pts(wk.view.target)} ₺`, wk.status === 'missed' ? 'neg' : 'record');
+    }
     row(tx(S.row_rating), `★ ${decimal(rating, 1)}`, rating < 3 ? 'neg' : '');
     // Unranked shifts never set records: the stored best is shown as is.
     const record = !sum.unranked && sum.total > 0 && sum.total >= sum.best;
@@ -553,7 +554,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (sum.bestDrift > 0 || driftRecord) {
       row(driftRecord ? tx(S.row_new_best_drift) : tx(S.row_best_drift), pts(driftRecord ? sum.driftScore : sum.bestDrift), driftRecord ? 'record' : 'muted');
     }
-    row(tx(S.row_mult), multLabel(sum.bestMultiplier), 'muted');
     row(tx(S.row_trusted), String(sum.trusted), 'muted');
     row(tx(S.row_dodged), String(sum.liesDodged), 'muted');
     row(tx(S.row_followed), String(sum.liesFollowed), 'muted');

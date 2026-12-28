@@ -32,13 +32,13 @@ const SHOUT_RATING = 0.1;
 const VIA_RADIUS = 30; // m: passing this close to a signature spot counts
 const DEADLINE_AT = 1; // × expected time: a deadline job is cancelled here
 const QUICK_AT = 0.7; // × expected time: timeAttack bonus when delivered before this
-const QUICK_BONUS = 0.5; // × tipMax
-const QUIET_COST = 0.15; // × tipMax per honk / hard hit while carrying
+const QUICK_BONUS = 0.5; // × tipStart
+const QUIET_COST = 0.15; // × tipStart per honk / hard hit while carrying
 const QUIET_MIN = 3; // ₺
 const QUIET_HIT = 5; // m/s impact
 const QUIET_HIT_GAP = 1.5; // s between two charged hits
 const SHOW_RADIUS = 60; // m from the dropoff: banked drift here pays
-const SHOW_PER_1000 = 6; // ₺ per 1000 banked drift points (show), capped at tipMax per order
+const SHOW_PER_1000 = 6; // ₺ per 1000 banked drift points (show), capped at tipStart per order
 const OLD_DAYS_PER_1000 = 3; // eski_gunler: the grandpa pays for drift anywhere on the ride
 const COMFORT_MUL = 2; // dogum: passenger comfort loss
 // Dev: localStorage.setItem('mfh.dev.twist', 'korna') puts that twist on every plain order where it is feasible.
@@ -323,7 +323,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     }
   }
 
-  const quietCost = (order: ActiveOrder) => host.adjustTip(-Math.max(QUIET_MIN, Math.round(QUIET_COST * order.offer.tipMax)));
+  const quietCost = (order: ActiveOrder) => host.adjustTip(-Math.max(QUIET_MIN, Math.round(QUIET_COST * order.offer.tipStart)));
 
   // A deadline job is cancelled at its expected time instead of the usual 2.5 ×.
   const deadlinePassed = (order: ActiveOrder): boolean =>
@@ -337,7 +337,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     const oldDays = order.offer.mission?.kind === 'vehicle' && order.offer.mission.job === 'eski_gunler';
     const show = jobRule(order.offer).kind === 'show' && Math.hypot(x - d.x, z - d.z) <= SHOW_RADIUS;
     if (!oldDays && !show) return;
-    const pay = Math.min(order.offer.tipMax - p.showPaid, Math.round((points / 1000) * (show ? SHOW_PER_1000 : OLD_DAYS_PER_1000)));
+    const pay = Math.min(order.offer.tipStart - p.showPaid, Math.round((points / 1000) * (show ? SHOW_PER_1000 : OLD_DAYS_PER_1000)));
     if (pay <= 0) return;
     p.showPaid += pay;
     host.adjustTip(pay);
@@ -368,7 +368,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       return p.comeDown > 0 ? 'coming' : undefined;
     }
     if (jobRule(order.offer).kind === 'timeAttack' && order.elapsed < QUICK_AT * order.offer.expectedTime) {
-      host.adjustTip(Math.round(QUICK_BONUS * order.offer.tipMax));
+      host.adjustTip(Math.round(QUICK_BONUS * order.offer.tipStart));
     }
     return undefined;
   }

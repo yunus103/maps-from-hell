@@ -1,15 +1,17 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EdgeSample, EndReason, GamePhase, L10n, LineCtx, LineId, MultReason, NavEvent, OrderOffer, Place, RoadGraph,
-  Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, Voice,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EdgeSample, EndReason, GamePhase, L10n, LineCtx, LineId, NavEvent, OrderOffer, Place, RoadGraph,
+  Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, TipReason, Voice,
 } from './types';
 import {
-  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, carPos, deliver, distanceFare, isLate, legSeconds, resetOrderMemory, routeLeg,
-  shouldCancel, startOrder, tipAt, updatePackage,
+  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, calledOffFare, carPos, deliver, distanceFare, isLate, legSeconds, resetOrderMemory, routeLeg,
+  shouldCancel, startOrder, updatePackage,
 } from './orders';
+import { createTip } from './tip';
+import { finishShift, payRaise, savedSafe, weekSeed, weekView } from './week';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
-import { LINES, resetLineMemory } from './lines';
+import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
@@ -29,10 +31,7 @@ const EVENING_AT = 0.85; // clock01
 const EVENING_LOW_RATING = 4; // below this the evening line is the "so is your rating" one (start 5, fired under 3)
 const ZONE_RADIUS = 6; // m
 const ZONE_MAX_SPEED = 4; // m/s
-const MULT_STEP = 0.25;
-// YOLDAŞ's money line when the multiplier reaches a new whole number; the lines session adds it, silent until then.
-const TRUST_UP_LINE = 're_trust_up';
-const COMBO_AT = 3;
+const COMBO_AT = 100; // ₺: the running tip at which YOLDAŞ says how well this is going
 const RATING_START = 5;
 // Rating moves this share toward each order's stars: from 5.0, five straight cancels (or ~7 very late
 // deliveries) get you fired, so a bad driver goes late in the shift, not after two minutes.
@@ -54,8 +53,8 @@ const SPONSOR_MAX_EXTRA = 220;
 const SPONSOR_TIME_SHARE = 0.5;
 const SPONSOR_AD_PAY = 15; // ₺ for driving past the sponsor, × mods.adMul
 // YOLDAŞ Insurance: following a lie into a fake street is the joke, not the end of the order. The crash's package
-// damage (over a short window, the impact can span frames) is capped and can't ruin it; a package ruined later on
-// that order costs half the rating.
+// damage (over a short window, the impact can span frames) is capped, costs no tip (her cut is the loss) and can't
+// ruin it; a package ruined later on that order costs half the rating.
 const INSURE_WINDOW = 0.6; // s after the hit
 const INSURE_MAX_LOSS = 35; // condition points that hit may take
 const INSURED_RATING_SHARE = 0.5;
@@ -135,7 +134,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     money: 0,
     rating: RATING_START,
     health: 100,
-    multiplier: 1,
     deliveries: 0,
     safe: 0,
     week: null,
@@ -161,10 +159,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let tips = 0;
   let adIncome = 0;
   let cardCash = 0; // bounties and leaks from cards
-  let forgiveLeft = 0; // followed lies still forgiven on the current order
   let discoveries = 0;
   let discoveryBonus = 0;
-  let bestMultiplier = 1;
   let trusted = 0;
   let liesDodged = 0;
   let liesFollowed = 0;
@@ -195,6 +191,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let carHeading = graph.spawn.heading;
   let cutsceneResume: (() => void) | null = null;
   let cutsceneT = 0;
+  let fareRaise = 1; // the rank's raise on every job of the run
   let legClock = 0; // s since the current leg started
   let insureT = 0; // s of the current insurance window left
   let insureLeft = 0; // condition points the window may still take
@@ -213,6 +210,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function setTarget(place: Place | null, kind: TargetKind | null) {
+    runningTip.leg(place, here());
+    target = place;
     emit({ type: 'target', place, kind, ride: !!place && !!state.order && rideCtx(state.order).ride });
   }
 
@@ -229,9 +228,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   const here = () => carPos(graph, carX, carZ, carHeading);
+  const runningTip = createTip(graph, state, emit);
+  let target: Place | null = null; // where the shift sends the car now
 
   const missions = createMissionDirector(graph, () => rnd(), {
-    voice, customerSpeaker, setTarget, inZone, emit, adjustTip,
+    voice, customerSpeaker, setTarget, inZone, emit, adjustTip: (delta) => adjustTip(delta, 'job'),
     current: () => state.order,
     lowerRating: (points) => {
       state.rating = Math.max(0, state.rating - points);
@@ -261,21 +262,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
 
-  function setMultiplier(value: number, reason: MultReason) {
-    const delta = value - state.multiplier;
-    if (delta === 0 && reason !== 'lie' && reason !== 'ignored') return; // a broken trust is still named at ×1
-    state.multiplier = value;
-    bestMultiplier = Math.max(bestMultiplier, value);
-    emit({ type: 'multiplier', value, delta, reason });
-    if (state.phase === 'ftue') return; // the FTUE hides the trust chip: no lines about a multiplier nobody sees
-    if (value >= COMBO_AT && !comboSaid) {
-      comboSaid = true;
-      voice.say('re_combo');
-    } else if (delta > 0 && Math.floor(value) > Math.floor(value - delta) && TRUST_UP_LINE in LINES) {
-      voice.say(TRUST_UP_LINE as string as LineId);
-    }
-  }
-
   function clearOrder() {
     const phoneWasDead = state.mods.phoneDead;
     state.order = null;
@@ -291,7 +277,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function activate(order: ActiveOrder) {
     state.order = order;
-    forgiveLeft = state.mods.lieForgive;
+    runningTip.start(order);
     lateSaid = false;
     comboSaid = false;
     legClock = 0;
@@ -300,8 +286,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function toBoard() {
     const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
-    state.offers = b.offers;
-    state.locked = b.locked;
+    state.offers = b.offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * fareRaise) }));
+    state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * fareRaise) };
     emit({ type: 'doorClear' });
     setPhase('board');
   }
@@ -335,7 +321,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       ...o,
       dropoff: place,
       expectedTime: Math.max(o.expectedTime, order.elapsed + legSeconds(leg) + TWIST_SLACK),
-      baseFare: o.baseFare + Math.round(distanceFare(leg.length)),
+      baseFare: o.baseFare + Math.round(distanceFare(leg.length) * fareRaise),
     };
     order.twistDone = true;
     legClock = 0;
@@ -427,7 +413,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     }
     const summary: ShiftSummary = {
       reason, deliveries: state.deliveries, cancelled, fares, tips, adIncome, discoveries, discoveryBonus, repairBill,
-      total, bestMultiplier, trusted, liesDodged, liesFollowed, best,
+      safeCut: runningTip.taken(), total, trusted, liesDodged, liesFollowed, best,
       driftScore: drift, bestChain, driftCash, repairs: Math.round(repairs), pedsHit, unranked: state.unranked, bestDrift,
       unfinished, rating: state.rating, stars: starsSum, city: state.city,
     };
@@ -439,7 +425,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       if (hint) summary.hint = hint;
     }
     summary.progress = recordShift(starsSum);
-    Object.assign(summary, bank(total + walletRepairs));
+    // The week counts what was earned: repairs are spending, and spending does not lower it.
+    if (state.daily === null) summary.week = finishShift(gross, state.safe);
+    Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0)));
     if (state.daily !== null) {
       summary.daily = state.daily;
       writeJSON(DAILY_KEY, { day: state.daily, summary });
@@ -524,11 +512,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function complete(order: ActiveOrder, ftue = false): DeliveryResult {
-    let result = deliver(order, state.multiplier, state.mods);
+    runningTip.settleLoad(order);
+    let result = deliver(order);
     // The FTUE is not timed and teaches by lying: "You're hired!" always comes with a clean result.
     if (ftue) {
       const o = order.offer;
-      result = { ...result, stars: 5, late: false, lateBy: 0, fare: o.baseFare, tip: o.tipMax, trustBonus: 0, condition: 100 };
+      result = { ...result, stars: 5, late: false, lateBy: 0, fare: o.baseFare, tip: o.tipStart, condition: 100 };
     }
     emit({ type: 'delivered', result });
     clearOrder();
@@ -575,15 +564,20 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function cancelOrder() {
-    if (state.order) missions.onCancelled(state.order.offer);
-    const fled = !!state.order && rideCtx(state.order).ride && state.order.packageHealth <= 0;
+    const o = state.order;
+    if (!o || !target) return;
+    missions.onCancelled(o.offer);
+    const fled = rideCtx(o).ride && o.packageHealth <= 0;
+    const left = routeLeg(graph, here(), target).length + (o.phase === 'toPickup' ? graph.placeDist(o.offer.pickup, o.offer.dropoff) : 0);
+    const pay = calledOffFare(o.offer, left);
+    fares += pay;
+    state.money += pay;
     cancelled++;
     voice.flush(); // chatter and calls about this order are moot now
-    voice.say('re_cancel', state.order ? { ctx: rideCtx(state.order) } : {});
+    voice.say('re_cancel', { ctx: rideCtx(o) });
     rate(CANCEL_STARS);
-    setMultiplier(1, 'cancel');
     clearOrder();
-    emit({ type: 'cancelled', fled });
+    emit({ type: 'cancelled', pay, fled });
     expireOneOrder();
     syncMods();
     // A bad order still earns the next update: the shift should not stall on a rough start.
@@ -607,7 +601,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     order.elapsed += dt;
     order.doorWait = undefined;
     legClock += dt;
-    order.tipNow = tipAt(order, state.mods);
+    if (!ftue) runningTip.update(order, dt);
     if (order.phase === 'toDropoff') {
       const before = order.packageHealth;
       let ruined = updatePackage(order, car, dt, state.mods);
@@ -619,7 +613,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         insureLeft -= loss;
         order.packageHealth = Math.max(1, before - loss);
         ruined = false;
-      }
+      } else if (!ftue && order.offer.package !== 'passenger') runningTip.loadHit(before - order.packageHealth); // a rider reacts in person
       if (ruined) emit({ type: 'packageRuined' });
     }
     // Passenger comfort ran out: they get out, which counts as a cancel.
@@ -667,8 +661,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.money = 0;
     state.rating = RATING_START;
     state.health = 100;
-    state.multiplier = 1;
     state.deliveries = 0;
+    state.safe = 0;
+    state.week = null;
     state.order = null;
     state.offers = [];
     state.updateChoices = [];
@@ -684,13 +679,15 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     resumeAfterContinue = null;
     driftScore = bestChain = driftCash = repairs = walletRepairs = walletDue = pedsHit = starsSum = 0;
     penaltyCooldown = repairPending = repairClock = 0;
-    cancelled = fares = tips = adIncome = cardCash = forgiveLeft = discoveries = discoveryBonus = 0;
-    bestMultiplier = 1;
+    cancelled = fares = tips = adIncome = cardCash = discoveries = discoveryBonus = 0;
     trusted = liesDodged = liesFollowed = 0;
     eveningSaid = lateSaid = comboSaid = false;
     state.locked = null;
     state.cutscene = null;
     cutsceneResume = null;
+    fareRaise = 1;
+    insureT = 0;
+    runningTip.resetShift();
     missions.resetShift();
     boardPending = false;
     resetLineMemory();
@@ -762,12 +759,17 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function startRun(daily: number | null) {
     resetShiftState();
     state.daily = daily;
+    if (daily === null) {
+      state.week = weekView();
+      state.safe = savedSafe();
+      fareRaise = payRaise();
+    }
     state.repairFree = careerShifts() === 0;
     setRookieTimeScale(daily === null ? rookieTimeMul() : 1);
     rnd = daily === null ? rand : seededRandom(daily);
     resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
     clearOrder();
-    const seed = layoutSeed(rnd);
+    const seed = daily === null ? weekSeed() : layoutSeed(rnd); // the closed roads stay the same for a week
     emit({ type: 'layout', seed, daily: daily !== null });
     layoutInFlight = true;
     placeCar(graph.spawn);
@@ -900,39 +902,37 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function onNavEvent(e: NavEvent) {
     const phase = state.phase;
     if (phase !== 'ftue' && phase !== 'driving') return;
+    const order = phase === 'driving' ? state.order : null; // the tutorial's tip stands still
     if (e.type === 'decision') {
-      switch (e.outcome) {
-        case 'followTruth':
-          trusted++;
-          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul), 'truth');
-          break;
-        case 'dodgeLie':
-          liesDodged++;
-          payBounty(Math.round(state.mods.lieBounty * state.mods.lieBountyMul));
-          setMultiplier(Math.min(state.mods.multMax, state.multiplier + MULT_STEP * state.mods.multiplierGainMul), 'dodge');
-          break;
-        case 'followLie':
-          liesFollowed++;
-          if (forgiveLeft > 0) {
-            forgiveLeft--;
-            setMultiplier(Math.max(1, state.multiplier - MULT_STEP), 'forgiven');
-          } else setMultiplier(1, 'lie');
-          break;
-        case 'ignoreTruth':
-          // Skipping a safe detour only costs one step: it's a time-for-trust trade, not a betrayal.
-          setMultiplier(e.detour ? Math.max(1, state.multiplier - MULT_STEP) : 1, e.detour ? 'detour' : 'ignored');
-          break;
-        case 'ignoreLie':
-          break;
+      if (e.bend) return;
+      if (e.outcome === 'followTruth') trusted++;
+      else if (e.outcome === 'dodgeLie') liesDodged++;
+      else if (e.outcome === 'followLie') liesFollowed++;
+      if (!order) return;
+      runningTip.decision(order, e, here());
+      if (order.tip >= COMBO_AT && !comboSaid) {
+        comboSaid = true;
+        voice.say('re_combo');
       }
-    } else if (e.type === 'adPassed') {
+    } else if (e.type === 'command') runningTip.called(e.command);
+    else if (e.type === 'adPassed') {
       if (phase !== 'driving') return;
       const ad = Math.round(SPONSOR_AD_PAY * state.mods.adMul);
       adIncome += ad;
       state.money += ad;
       emit({ type: 'money', amount: ad, reason: 'ad' });
     } else if (e.type === 'lieExposed') {
-      if (e.kind === 'door' && e.caught) payBounty(state.mods.doorBounty);
+      // The wrong door has no junction decision. Seen through, it is known only once the order is paid: straight to cash.
+      if (e.kind === 'door' && !e.caught && order) {
+        liesFollowed++;
+        runningTip.believed(order);
+      } else if (e.kind === 'door' && e.caught && phase === 'driving') {
+        liesDodged++;
+        const back = runningTip.fromSafe(Infinity);
+        tips += back;
+        state.money += back;
+        payBounty(state.mods.doorBounty);
+      }
       if (phase === 'driving') discover('malfunction', e.kind === 'door' ? 'lie_wrong_door' : `lie_${e.kind}`);
     } else if (e.type === 'fakeRoadHit') {
       if (phase === 'ftue') {
@@ -944,6 +944,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         if (e.followed && state.order?.phase === 'toDropoff') {
           insureT = INSURE_WINDOW;
           insureLeft = INSURE_MAX_LOSS;
+          runningTip.forgiveLoad(state.order);
         }
         if (!e.first || !e.followed) return;
         discover('malfunction', 'fake_street');
@@ -961,11 +962,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.health = Math.max(0, state.health - points);
   }
 
-  function adjustTip(delta: number) {
+  function adjustTip(delta: number, reason: TipReason = 'passenger') {
     const order = state.order;
-    if (state.phase !== 'driving' || !order || delta === 0) return;
-    order.tipBonus += delta;
-    emit({ type: 'tipAdjust', delta });
+    if (state.phase !== 'driving' || !order) return;
+    if (delta < 0 && insureT > 0) return; // her closed road just took her cut: one event, one loss
+    const moved = runningTip.move(order, delta, reason);
+    if (reason === 'passenger') order.passengerTip += moved;
   }
 
   function penalty(reason: 'pedestrian') {

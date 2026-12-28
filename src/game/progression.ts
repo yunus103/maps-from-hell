@@ -41,7 +41,7 @@ const BASE_UNLOCKS: Unlock[][] = [
 const CARD_UNLOCKS: UpdateId[][] = [
   ['p_hunter', 'p_local', 'p_box', 'p_sahin', 'p_esnaf'],
   ['speedrun', 'leak', 'p_deaf', 'p_sweet', 'p_kasko', 'p_exhaust'],
-  ['ad', 'traffic', 'p_pirate', 'p_buddy', 'p_ear', 'p_hype'],
+  ['ad', 'traffic', 'p_pirate', 'p_buddy', 'p_ear'],
   ['mood', 'door', 'p_sanayi', 'p_credit', 'p_haggle', 'p_bounty'],
   ['passenger_rating', 'p_teyze_net', 'p_dede'],
   ['p_ezber'],

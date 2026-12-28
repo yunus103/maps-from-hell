@@ -178,23 +178,23 @@ export function introOffers(graph: RoadGraph): OrderOffer[] {
       id, item: def, package: def.package, long: false,
       pickup: passenger ? homes[home + 3] : graph.places.find((p) => p.shop === def.shop)!,
       dropoff: homes[home],
-      routeLength: km * 1000, expectedTime: km * 95, baseFare: fare, tipMax: tip,
+      routeLength: km * 1000, expectedTime: km * 95, baseFare: fare, tipStart: tip,
       customer: passenger ? PASSENGERS[passenger].name : undefined,
     };
   };
-  return [make(-1, 'doner', 0, 0.8, 64, 32), make(-2, 'cake', 1, 1.1, 78, 48), make(-3, 'p_teyze', 2, 1.4, 96, 40)];
+  return [make(-1, 'doner', 0, 0.8, 110, 40), make(-2, 'cake', 1, 1.1, 130, 40), make(-3, 'p_teyze', 2, 1.4, 165, 40)];
 }
 
 export function introShift(): ShiftState {
   return {
     phase: 'driving', pausedFrom: null, city: 'istanbul', clock01: 0, clockText: clockText(0), money: 0, rating: 5, health: 100,
-    multiplier: 1, deliveries: 0, safe: 0, week: null, order: null, offers: [], updateChoices: [], activeUpdates: [], mods: { ...BASE_MODIFIERS },
+    deliveries: 0, safe: 0, week: null, order: null, offers: [], updateChoices: [], activeUpdates: [], mods: { ...BASE_MODIFIERS },
     summary: null, continueUsed: false, unranked: false, pendingEnd: null, daily: null, repairFree: false, locked: null, cutscene: null,
   };
 }
 
 export const introOrder = (offer: OrderOffer): ActiveOrder => ({
-  offer, phase: 'toDropoff', elapsed: 0, tipNow: offer.tipMax, packageHealth: 100, tipBonus: 0,
+  offer, phase: 'toDropoff', elapsed: 0, tip: offer.tipStart, packageHealth: 100, loadLoss: 0, passengerTip: 0,
 });
 
 export function introNav(): NavView {
@@ -202,14 +202,14 @@ export function introNav(): NavView {
 }
 
 const SLIPS = {
-  time: { fares: 640, tips: 210, discoveries: 2, discoveryBonus: 40, repairBill: 90, deliveries: 8, bestMultiplier: 2.5, trusted: 21, liesDodged: 5, liesFollowed: 2 },
-  towed: { fares: 130, tips: 50, discoveries: 0, discoveryBonus: 0, repairBill: 90, deliveries: 2, bestMultiplier: 1.5, trusted: 6, liesDodged: 1, liesFollowed: 1 },
+  time: { fares: 760, tips: 370, safeCut: 80, discoveries: 2, discoveryBonus: 10, repairBill: 90, deliveries: 5, trusted: 21, liesDodged: 5, liesFollowed: 2 },
+  towed: { fares: 240, tips: 90, discoveries: 0, discoveryBonus: 0, repairBill: 90, deliveries: 2, trusted: 6, liesDodged: 1, liesFollowed: 1 },
 };
 export function introSummary(reason: 'time' | 'towed'): ShiftSummary {
   const slip = SLIPS[reason];
   const total = slip.fares + slip.tips + slip.discoveryBonus - slip.repairBill;
   return {
-    ...slip, reason, cancelled: 1, adIncome: 0, total, wallet: total, best: 1060, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
+    ...slip, reason, cancelled: 1, adIncome: 0, total, wallet: total, best: 1180, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
     pedsHit: 0, unranked: false, bestDrift: 0, unfinished: null, rating: 4.4,
   };
 }
