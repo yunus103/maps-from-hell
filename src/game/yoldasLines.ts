@@ -239,7 +239,7 @@ export const YOLDAS_LINES = {
   re_neighbour: { text: t('The neighbours did not like you.', 'Komşular seni sevmedi.'), mood: 'passive_aggressive', emoji: '🏠😠' },
   re_regular: { text: t('Them again. I did not set this up, just so you know.', 'Yine o. Bunu ben ayarlamadım, haberin olsun.'), mood: 'sarcastic', emoji: '🔁' },
   re_special: { text: t('This order is a bit different. A bit.', 'Bu sipariş biraz farklı. Biraz.'), mood: 'neutral', emoji: '✨' },
-  // ---- lines v3 (Dec 20 2026): money on a rising trust multiplier; Sinirli (_m2) / Küplere binmiş (_m3) takes on
+  // ---- lines v3 (Dec 20 2026): Sinirli (_m2) / Küplere binmiş (_m3) takes on
   // frequent events, picked by voice.ts when they exist for the current mood ----
   crash_m2: {
     text: t('Man, again?!', 'Lan yine mi!'),
@@ -367,18 +367,6 @@ export const YOLDAS_LINES = {
     ],
     mood: 'angry',
     emoji: '💸🤬',
-  },
-  re_trust_up: {
-    text: t('Trust is up, money is up. Keep it going.', 'Güven arttı, para da arttı. Böyle devam.'),
-    variants: [
-      t('See, listening to me puts money in your pocket.', 'Bak, beni dinleyince cebe para giriyor.'),
-      t('The multiplier\'s up. Dinner\'s on me tonight.', 'Çarpan yükseldi. Bu akşam döner benden.'),
-      t('Your earnings are going up. Want to say thanks?', 'Kazancın artıyor. Teşekkür etmek ister misin?'),
-      t('I smell money. Trust me, keep going.', 'Para kokusu geliyor. Bana güven, devam.'),
-      t('The multiplier\'s up. We\'re getting rich, dear.', 'Çarpan yükseldi. Zengin olacağız, canım.'),
-    ],
-    mood: 'helpful',
-    emoji: '📈💸',
   },
   shift_end_m2: {
     text: t('Shift over. Let\'s not talk right now.', 'Mesai bitti. Konuşmayalım şimdi.'),
