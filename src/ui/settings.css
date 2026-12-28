@@ -143,6 +143,10 @@ html.is-touch .set-switch { height: 44px; }
   .hud-radio .radio-name { position: absolute; right: 0; top: calc(100% + 0.3em); border-radius: 99px; background: rgba(38, 34, 31, 0.94); }
   .hud-radio.named .radio-name, .hud-radio:hover .radio-name { margin: 0; padding: 0.2em 0.7em; }
 }
+/* a wider phone has room between the order strip and the button: there the name covers neither the phone nor the passenger */
+@container app (max-height: 500px) and (min-width: 780px) {
+  .hud-radio .radio-name { right: calc(100% + 0.3em); top: 50%; transform: translateY(-50%); }
+}
 .radio-ico { width: 1.5em; height: 1.5em; margin-right: 0.3em; }
 .radio-eq { display: flex; align-items: flex-end; gap: 0.14em; height: 1em; }
 .radio-eq i { width: 0.22em; height: 100%; background: currentColor; border-radius: 0.1em; transform-origin: bottom; animation: radio-eq 0.9s ease-in-out infinite; }

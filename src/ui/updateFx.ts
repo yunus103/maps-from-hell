@@ -27,7 +27,7 @@ export function createUpdateFx(hud: HTMLElement, phone: HTMLElement, screen: HTM
   const trial = el('span', 'phone-tag num', tags);
   const low = el('div', 'phone-low', screen);
   el('div', 'dead-batt', low);
-  el('div', 'dead-text num', low, '%5');
+  const lowText = el('div', 'dead-text num', low);
   const ad = el('button', 'phone-ad', phone);
   ad.type = 'button';
   const adIcon = el('span', 'ad-ico', ad);
@@ -80,7 +80,10 @@ export function createUpdateFx(hud: HTMLElement, phone: HTMLElement, screen: HTM
     const driving = phase === 'driving';
     updateAd(driving && mods.ad && !mods.phoneDead && v.shift.order !== null);
     const flicker = driving && mods.battery && !mods.phoneDead;
-    if (hud.classList.contains('fx-battery') !== flicker) hud.classList.toggle('fx-battery', flicker);
+    if (hud.classList.contains('fx-battery') !== flicker) {
+      hud.classList.toggle('fx-battery', flicker);
+      lowText.textContent = tx(S.battery_low);
+    }
     const shop2 = shop ? `📣 ${tx(shop.name)}` : '';
     if (sponsor.textContent !== shop2) sponsor.textContent = shop2;
     const left = v.nav.trial === undefined ? -1 : Math.ceil(v.nav.trial);
