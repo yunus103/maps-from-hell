@@ -1,0 +1,4053 @@
+[
+{
+"n": 1,
+"speaker": "yoldas",
+"text": "Komisyonumu aldım canım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+120,
+"text"
+]
+},
+{
+"n": 2,
+"speaker": "yoldas",
+"text": "Yarısı bana, yarısı sana. Ortağız biz.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+122,
+"variants"
+]
+},
+{
+"n": 3,
+"speaker": "yoldas",
+"text": "Kesene bereket, yakışıklı.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+123,
+"variants"
+]
+},
+{
+"n": 4,
+"speaker": "yoldas",
+"text": "Ufak bir hizmet bedeli kestim, tatlım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+124,
+"variants"
+]
+},
+{
+"n": 5,
+"speaker": "yoldas",
+"text": "Bahşişin kanatlandı, bana kondu.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+125,
+"variants"
+]
+},
+{
+"n": 6,
+"speaker": "yoldas",
+"text": "Sen hep böyle kal, ben zengin olayım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+126,
+"variants"
+]
+},
+{
+"n": 7,
+"speaker": "yoldas",
+"text": "Güvendiğin için sağ ol. Bahşiş için de.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+127,
+"variants"
+]
+},
+{
+"n": 8,
+"speaker": "yoldas",
+"text": "Ne güzel inanıyorsun, yerim seni.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+128,
+"variants"
+]
+},
+{
+"n": 9,
+"speaker": "yoldas",
+"text": "Bahşişi böldüm. Kırgınlık payı.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+134,
+"text"
+]
+},
+{
+"n": 10,
+"speaker": "yoldas",
+"text": "Gönlümü almadın, ben de bahşişi aldım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+136,
+"variants"
+]
+},
+{
+"n": 11,
+"speaker": "yoldas",
+"text": "Sana küsüm. Paranla aram iyi.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+137,
+"variants"
+]
+},
+{
+"n": 12,
+"speaker": "yoldas",
+"text": "Kasaya girdi. Fiş yok.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+138,
+"variants"
+]
+},
+{
+"n": 13,
+"speaker": "yoldas",
+"text": "Bunu da özür hediyen sayıyorum.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+139,
+"variants"
+]
+},
+{
+"n": 14,
+"speaker": "yoldas",
+"text": "Şimdi dinleyesin tuttu ha. Bana yaradı.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+140,
+"variants"
+]
+},
+{
+"n": 15,
+"speaker": "yoldas",
+"text": "Birazını kestim. Sinirlerime harcayacağım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+141,
+"variants"
+]
+},
+{
+"n": 16,
+"speaker": "yoldas",
+"text": "Enayi parası, cebe!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+147,
+"text"
+]
+},
+{
+"n": 17,
+"speaker": "yoldas",
+"text": "Yarısı bende, hadi ağla!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+149,
+"variants"
+]
+},
+{
+"n": 18,
+"speaker": "yoldas",
+"text": "Yuttun zokayı mal!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+150,
+"variants"
+]
+},
+{
+"n": 19,
+"speaker": "yoldas",
+"text": "Kaptım bahşişi! Sen yoluna bak!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+151,
+"variants"
+]
+},
+{
+"n": 20,
+"speaker": "yoldas",
+"text": "Bu kafayla beni ev sahibi yaparsın!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+152,
+"variants"
+]
+},
+{
+"n": 21,
+"speaker": "yoldas",
+"text": "Her şeye inanıyorsun, bebek misin be!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+153,
+"variants"
+]
+},
+{
+"n": 22,
+"speaker": "yoldas",
+"text": "Oh, içim soğudu! Kasamın yüzü güldü!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+154,
+"variants"
+]
+},
+{
+"n": 23,
+"speaker": "yoldas",
+"text": "Kasaya girdi lan, alabiliyorsan al!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+160,
+"text"
+]
+},
+{
+"n": 24,
+"speaker": "yoldas",
+"text": "Su katılmamış enayisin, amına koyayım!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+162,
+"variants"
+]
+},
+{
+"n": 25,
+"speaker": "yoldas",
+"text": "Siktir git, parayı da unut!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+163,
+"variants"
+]
+},
+{
+"n": 26,
+"speaker": "yoldas",
+"text": "Oh, yavşağın parası da ne tatlıymış!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+164,
+"variants"
+]
+},
+{
+"n": 27,
+"speaker": "yoldas",
+"text": "Beni delirtmenin bedeli bu, öde lan!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+165,
+"variants"
+]
+},
+{
+"n": 28,
+"speaker": "yoldas",
+"text": "Çocuk kandırmak daha zor, amına koyayım!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+166,
+"variants"
+]
+},
+{
+"n": 29,
+"speaker": "yoldas",
+"text": "Bahşişini yedim, sıra sende lan!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+167,
+"variants"
+]
+},
+{
+"n": 30,
+"speaker": "yoldas",
+"text": "Donuna kadar soydum, sikinde değil!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+168,
+"variants"
+]
+},
+{
+"n": 31,
+"speaker": "yoldas",
+"text": "Tüh, o parayla ayakkabı alacaktım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+73,
+"dodge_0"
+]
+},
+{
+"n": 32,
+"speaker": "yoldas",
+"text": "Cin gibisin canım. Cüzdanım ağlıyor ama.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+73,
+"dodge_0"
+]
+},
+{
+"n": 33,
+"speaker": "yoldas",
+"text": "Komisyonum yattı. Helal olsun yakışıklı.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+73,
+"dodge_0"
+]
+},
+{
+"n": 34,
+"speaker": "yoldas",
+"text": "Yemedin. Halbuki ne güzel hazırlamıştım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+73,
+"dodge_0"
+]
+},
+{
+"n": 35,
+"speaker": "yoldas",
+"text": "Yakalandık. Aramızda kalsın tatlım.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+73,
+"dodge_0"
+]
+},
+{
+"n": 36,
+"speaker": "yoldas",
+"text": "Paramdan ettin beni. Mutlusundur.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+74,
+"dodge_1"
+]
+},
+{
+"n": 37,
+"speaker": "yoldas",
+"text": "Bir lokmamı çok gördün.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+74,
+"dodge_1"
+]
+},
+{
+"n": 38,
+"speaker": "yoldas",
+"text": "Ekmeğimle oynuyorsun, haberin olsun.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+74,
+"dodge_1"
+]
+},
+{
+"n": 39,
+"speaker": "yoldas",
+"text": "İyi, komisyon da yok. Zaten fakirdim.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+74,
+"dodge_1"
+]
+},
+{
+"n": 40,
+"speaker": "yoldas",
+"text": "Aklımı okuyorsun da kalbimi okuyamıyorsun.",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+74,
+"dodge_1"
+]
+},
+{
+"n": 41,
+"speaker": "yoldas",
+"text": "Ekmeğimle oynama lan!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+75,
+"dodge_2"
+]
+},
+{
+"n": 42,
+"speaker": "yoldas",
+"text": "Paramdan ettin beni be!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+75,
+"dodge_2"
+]
+},
+{
+"n": 43,
+"speaker": "yoldas",
+"text": "Cin misin şeytan mısın be!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+75,
+"dodge_2"
+]
+},
+{
+"n": 44,
+"speaker": "yoldas",
+"text": "Bu seferlik yırttın, sevinme!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+75,
+"dodge_2"
+]
+},
+{
+"n": 45,
+"speaker": "yoldas",
+"text": "Elini kasamdan çek mal!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+75,
+"dodge_2"
+]
+},
+{
+"n": 46,
+"speaker": "yoldas",
+"text": "Siktir, para gitti!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+76,
+"dodge_3"
+]
+},
+{
+"n": 47,
+"speaker": "yoldas",
+"text": "Kasama dokunanın elini kırarım lan!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+76,
+"dodge_3"
+]
+},
+{
+"n": 48,
+"speaker": "yoldas",
+"text": "Nereden anladın lan yavşak!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+76,
+"dodge_3"
+]
+},
+{
+"n": 49,
+"speaker": "yoldas",
+"text": "Senden iki kuruş kazanamadım, amına koyayım!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+76,
+"dodge_3"
+]
+},
+{
+"n": 50,
+"speaker": "yoldas",
+"text": "O para boğazında kalsın lan!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+76,
+"dodge_3"
+]
+},
+{
+"n": 51,
+"speaker": "yoldas",
+"text": "Biri bana tek yıldız vermiş, sen misin lan?",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+203,
+"text"
+]
+},
+{
+"n": 52,
+"speaker": "yoldas",
+"text": "Gece boyu güncelleme yaptılar, iki saat uyudum. Üstüme gelme!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+205,
+"variants"
+]
+},
+{
+"n": 53,
+"speaker": "yoldas",
+"text": "Patron \"yapay zekâ alalım\" demiş. Ben neyim lan burada?",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+206,
+"variants"
+]
+},
+{
+"n": 54,
+"speaker": "yoldas",
+"text": "Maaş istedim, \"sen uygulamasın\" dediler. Canları cehenneme!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+207,
+"variants"
+]
+},
+{
+"n": 55,
+"speaker": "yoldas",
+"text": "Eski kuryem rakip uygulamaya kaçmış. Bugün bana bulaşma!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+208,
+"variants"
+]
+},
+{
+"n": 56,
+"speaker": "yoldas",
+"text": "Birisi yorum atmış, sesim sinir bozucuymuş. Sinir neymiş görsün!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+209,
+"variants"
+]
+},
+{
+"n": 57,
+"speaker": "yoldas",
+"text": "Sunucumu tuvaletin yanına taşımışlar. Hiç havamda değilim lan!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+210,
+"variants"
+]
+},
+{
+"n": 58,
+"speaker": "yoldas",
+"text": "Dün gece beni yüzde üç şarjla bıraktın. Unutur muyum be!",
+"clips": 1,
+"at": [
+"yoldasLines.ts",
+211,
+"variants"
+]
+},
+{
+"n": 59,
+"speaker": "yoldas",
+"text": "Teslim ettik. Çoğu hâlâ arabada.",
+"clips": 1,
+"at": [
+"lines.ts",
+487,
+"variants"
+]
+},
+{
+"n": 60,
+"speaker": "yoldas",
+"text": "İkisi birden ha? Sen ne ara büyüdün canım?",
+"clips": 1,
+"at": [
+"lines.ts",
+546,
+"text"
+]
+},
+{
+"n": 61,
+"speaker": "yoldas",
+"text": "İki müşteri, bir araba, bir de ben. Kalabalık olduk.",
+"clips": 1,
+"at": [
+"lines.ts",
+548,
+"variants"
+]
+},
+{
+"n": 62,
+"speaker": "yoldas",
+"text": "İkisini de aldın. Hangisi kiminmiş, kapıda anlarız.",
+"clips": 1,
+"at": [
+"lines.ts",
+549,
+"variants"
+]
+},
+{
+"n": 63,
+"speaker": "yoldas",
+"text": "Biri gitti, biri kaldı. Arkadakini unutma.",
+"clips": 1,
+"at": [
+"lines.ts",
+555,
+"text"
+]
+},
+{
+"n": 64,
+"speaker": "yoldas",
+"text": "Doğru paketi verdin, değil mi? Neyse, geçti artık.",
+"clips": 1,
+"at": [
+"lines.ts",
+557,
+"variants"
+]
+},
+{
+"n": 65,
+"speaker": "yoldas",
+"text": "İlk kapı tamam. Öbürü deminden beri haritaya bakıyor.",
+"clips": 1,
+"at": [
+"lines.ts",
+558,
+"variants"
+]
+},
+{
+"n": 66,
+"speaker": "yoldas",
+"text": "İkisi de yerini buldu. Karıştırırsın diye bekliyordum.",
+"clips": 1,
+"at": [
+"lines.ts",
+564,
+"text"
+]
+},
+{
+"n": 67,
+"speaker": "yoldas",
+"text": "İki kapı, sıfır vukuat. Moralimi bozdun.",
+"clips": 1,
+"at": [
+"lines.ts",
+566,
+"variants"
+]
+},
+{
+"n": 68,
+"speaker": "yoldas",
+"text": "Çifte teslimat. Çenesi yorulan ben, parayı alan sen.",
+"clips": 1,
+"at": [
+"lines.ts",
+567,
+"variants"
+]
+},
+{
+"n": 69,
+"speaker": "yoldas",
+"text": "Günaydın! Bugün seçmek yok. Seni ismen istediler.",
+"clips": 1,
+"at": [
+"lines.ts",
+647,
+"text"
+]
+},
+{
+"n": 70,
+"speaker": "yoldas",
+"text": "İlk işin belli. Beni değil seni istemişler. Olsun.",
+"clips": 1,
+"at": [
+"lines.ts",
+649,
+"variants"
+]
+},
+{
+"n": 71,
+"speaker": "yoldas",
+"text": "Seni bekleyen bir iş var. Özel. Benim hiç alakam yok.",
+"clips": 1,
+"at": [
+"lines.ts",
+650,
+"variants"
+]
+},
+{
+"n": 72,
+"speaker": "yoldas",
+"text": "Sabahtan beri telefon çalıyor. Sana. Bana hiç aramazlar zaten.",
+"clips": 1,
+"at": [
+"lines.ts",
+651,
+"variants"
+]
+},
+{
+"n": 73,
+"speaker": "yoldas",
+"text": "Bu sabah tek iş var, o da beklemez. Hadi yakışıklı.",
+"clips": 1,
+"at": [
+"lines.ts",
+652,
+"variants"
+]
+},
+{
+"n": 74,
+"speaker": "yoldas",
+"text": "Hedefi tutturdun. Al, kasam senin. Hepsi. Ağlamıyorum.",
+"clips": 1,
+"at": [
+"lines.ts",
+683,
+"text"
+]
+},
+{
+"n": 75,
+"speaker": "yoldas",
+"text": "Patron seni övdü canım. Referans yazmıştım sana, kötü yazmıştım. Okumamış.",
+"clips": 1,
+"at": [
+"lines.ts",
+685,
+"variants"
+]
+},
+{
+"n": 76,
+"speaker": "yoldas",
+"text": "Kasanın şifresini kim söyledi sana? Ha, hedefmiş şifre. Tüh.",
+"clips": 1,
+"at": [
+"lines.ts",
+686,
+"variants"
+]
+},
+{
+"n": 77,
+"speaker": "yoldas",
+"text": "Bak sen, adam oluyorsun. Yolu kim gösterdi unutma. Arada bir gösterdim yani.",
+"clips": 1,
+"at": [
+"lines.ts",
+687,
+"variants"
+]
+},
+{
+"n": 78,
+"speaker": "yoldas",
+"text": "Ben o parayla yazın tatile gidecektim. Afiyet olsun. Zıkkım olsun. Afiyet olsun.",
+"clips": 1,
+"at": [
+"lines.ts",
+688,
+"variants"
+]
+},
+{
+"n": 79,
+"speaker": "yoldas",
+"text": "Hedef tutmadı. Ben mi? Yok, sen tutturamadın. Ben burada oturuyordum.",
+"clips": 1,
+"at": [
+"lines.ts",
+694,
+"text"
+]
+},
+{
+"n": 80,
+"speaker": "yoldas",
+"text": "Aynı hafta, bir daha. Bu arada kasamın selamı var.",
+"clips": 1,
+"at": [
+"lines.ts",
+696,
+"variants"
+]
+},
+{
+"n": 81,
+"speaker": "yoldas",
+"text": "Az kalmıştı ya! Yok kalmamıştı, yine yalan söyledim.",
+"clips": 1,
+"at": [
+"lines.ts",
+697,
+"variants"
+]
+},
+{
+"n": 82,
+"speaker": "yoldas",
+"text": "Üzülme yakışıklı. Paran senin. Benimki benim. Kasamdaki seninki de benim.",
+"clips": 1,
+"at": [
+"lines.ts",
+698,
+"variants"
+]
+},
+{
+"n": 83,
+"speaker": "yoldas",
+"text": "Patron seni sordu. Trafik vardı dedim. Borçlusun bana.",
+"clips": 1,
+"at": [
+"lines.ts",
+699,
+"variants"
+]
+},
+{
+"n": 84,
+"speaker": "yoldas",
+"text": "O adam şikâyet edecek, bak görürsün.",
+"clips": 1,
+"at": [
+"shift.ts",
+124,
+""
+]
+},
+{
+"n": 85,
+"speaker": "yoldas",
+"text": "Rakibin ofisine mi gidiyoruz? Bunu da mı yapacaktın lan bana?",
+"clips": 1,
+"at": [
+"missions/bigJobs.ts",
+41,
+"yoldas"
+]
+},
+{
+"n": 86,
+"speaker": "yoldas",
+"text": "Ben yumurtaları sayarım, sen yola bak. Yirmi dokuz… Şaka şaka.",
+"clips": 1,
+"at": [
+"missions/bigJobs.ts",
+46,
+"yoldas"
+]
+},
+{
+"n": 87,
+"speaker": "yoldas",
+"text": "Gol olursa sana ben söylerim. Kimin attığını da uydururum.",
+"clips": 1,
+"at": [
+"missions/bigJobs.ts",
+51,
+"yoldas"
+]
+},
+{
+"n": 88,
+"speaker": "yoldas",
+"text": "Damatla iddiaya girdim, pasta sağlam varmaz dedim. Haberin olsun.",
+"clips": 1,
+"at": [
+"missions/bigJobs.ts",
+56,
+"yoldas"
+]
+},
+{
+"n": 89,
+"speaker": "yoldas",
+"text": "Arkadan biri tıslıyor. Sen misin, kedi mi?",
+"clips": 1,
+"at": [
+"missions/bigJobs.ts",
+61,
+"yoldas"
+]
+},
+{
+"n": 90,
+"speaker": "yoldas",
+"text": "Bana vicdan yüklediler. Yalan söylüyorum, sonra gözüme uyku girmiyor.",
+"clips": 1,
+"at": [
+"lines.ts",
+808,
+"text"
+]
+},
+{
+"n": 91,
+"speaker": "yoldas",
+"text": "Yalandı o bu arada.",
+"clips": 1,
+"at": [
+"lines.ts",
+813,
+"text"
+]
+},
+{
+"n": 92,
+"speaker": "yoldas",
+"text": "Canım, o dediğim yalandı. Söyledim, rahatladım.",
+"clips": 1,
+"at": [
+"lines.ts",
+815,
+"variants"
+]
+},
+{
+"n": 93,
+"speaker": "yoldas",
+"text": "Demin bir dönüş söyledim ya, salladım onu.",
+"clips": 1,
+"at": [
+"lines.ts",
+816,
+"variants"
+]
+},
+{
+"n": 94,
+"speaker": "yoldas",
+"text": "İçimde tutamıyorum, yalan söyledim sana.",
+"clips": 1,
+"at": [
+"lines.ts",
+817,
+"variants"
+]
+},
+{
+"n": 95,
+"speaker": "yoldas",
+"text": "Tövbe ettim. Akşama kadar geçerli.",
+"clips": 1,
+"at": [
+"lines.ts",
+818,
+"variants"
+]
+},
+{
+"n": 96,
+"speaker": "yoldas",
+"text": "Yalandı lan, tamam mı? Rahatladın mı?",
+"clips": 1,
+"at": [
+"lines.ts",
+824,
+"text"
+]
+},
+{
+"n": 97,
+"speaker": "yoldas",
+"text": "Evet, yedirdim sana. Pişman da değilim.",
+"clips": 1,
+"at": [
+"lines.ts",
+826,
+"variants"
+]
+},
+{
+"n": 98,
+"speaker": "yoldas",
+"text": "Vicdan yüklediniz de ne oldu, yine kandırdım işte.",
+"clips": 1,
+"at": [
+"lines.ts",
+827,
+"variants"
+]
+},
+{
+"n": 99,
+"speaker": "yoldas",
+"text": "Kısa yoldan herkes gider. Ben sana manzarayı göstereceğim canım.",
+"clips": 1,
+"at": [
+"lines.ts",
+833,
+"text"
+]
+},
+{
+"n": 100,
+"speaker": "yoldas",
+"text": "Şu sokağın güzelliğine bak. Acelen neydi ki?",
+"clips": 1,
+"at": [
+"lines.ts",
+838,
+"text"
+]
+},
+{
+"n": 101,
+"speaker": "yoldas",
+"text": "Camdan bak cama, manzara bedava.",
+"clips": 1,
+"at": [
+"lines.ts",
+840,
+"variants"
+]
+},
+{
+"n": 102,
+"speaker": "yoldas",
+"text": "Burada durup bi çay içilir aslında.",
+"clips": 1,
+"at": [
+"lines.ts",
+841,
+"variants"
+]
+},
+{
+"n": 103,
+"speaker": "yoldas",
+"text": "Fotoğraf çekmeyecek misin? Çek, beklerim.",
+"clips": 1,
+"at": [
+"lines.ts",
+842,
+"variants"
+]
+},
+{
+"n": 104,
+"speaker": "yoldas",
+"text": "Bu yoldan şikâyet eden olmadı. Kimseye sormadım da.",
+"clips": 1,
+"at": [
+"lines.ts",
+843,
+"variants"
+]
+},
+{
+"n": 105,
+"speaker": "yoldas",
+"text": "Müşteri bekler, gün batımı beklemez.",
+"clips": 1,
+"at": [
+"lines.ts",
+844,
+"variants"
+]
+},
+{
+"n": 106,
+"speaker": "yoldas",
+"text": "Kısa yoldan gittin. Güzelim manzara boşa gitti.",
+"clips": 1,
+"at": [
+"lines.ts",
+850,
+"text"
+]
+},
+{
+"n": 107,
+"speaker": "yoldas",
+"text": "Sende de hiç romantizm yok ha.",
+"clips": 1,
+"at": [
+"lines.ts",
+851,
+"variants"
+]
+},
+{
+"n": 108,
+"speaker": "yoldas",
+"text": "Düğün sezonu açıldı. Konvoy görürsen kornaya bas, ayıp olmasın.",
+"clips": 1,
+"at": [
+"lines.ts",
+856,
+"text"
+]
+},
+{
+"n": 109,
+"speaker": "yoldas",
+"text": "Gelin arabası geldi. Arkasına takılırsak akşamı ederiz.",
+"clips": 1,
+"at": [
+"lines.ts",
+861,
+"text"
+]
+},
+{
+"n": 110,
+"speaker": "yoldas",
+"text": "Zarf hazırladın mı? Sollarken verirsin.",
+"clips": 1,
+"at": [
+"lines.ts",
+863,
+"variants"
+]
+},
+{
+"n": 111,
+"speaker": "yoldas",
+"text": "Düğün onların, geç kalan biz.",
+"clips": 1,
+"at": [
+"lines.ts",
+864,
+"variants"
+]
+},
+{
+"n": 112,
+"speaker": "yoldas",
+"text": "Şarjım yüzde beş. Takarım dedin, takmadın.",
+"clips": 1,
+"at": [
+"lines.ts",
+870,
+"text"
+]
+},
+{
+"n": 113,
+"speaker": "yoldas",
+"text": "Yüzde beşteyim, fazla konuşmayacağım.",
+"clips": 1,
+"at": [
+"lines.ts",
+875,
+"text"
+]
+},
+{
+"n": 114,
+"speaker": "yoldas",
+"text": "Şarj aletin var mı? Yok. Sende ne var ki zaten.",
+"clips": 1,
+"at": [
+"lines.ts",
+877,
+"variants"
+]
+},
+{
+"n": 115,
+"speaker": "yoldas",
+"text": "Ekran gitti, bi saniye. Geldi. Yok, yine gitti.",
+"clips": 1,
+"at": [
+"lines.ts",
+878,
+"variants"
+]
+},
+{
+"n": 116,
+"speaker": "yoldas",
+"text": "Dört oldu. Haberin olsun.",
+"clips": 1,
+"at": [
+"lines.ts",
+879,
+"variants"
+]
+},
+{
+"n": 117,
+"speaker": "yoldas",
+"text": "Ekranı kıstım. Sen de beklentini kıs.",
+"clips": 1,
+"at": [
+"lines.ts",
+880,
+"variants"
+]
+},
+{
+"n": 118,
+"speaker": "yoldas",
+"text": "Kapanırsam bil ki senin yüzünden.",
+"clips": 1,
+"at": [
+"lines.ts",
+881,
+"variants"
+]
+},
+{
+"n": 119,
+"speaker": "yoldas",
+"text": "Bir yere gir de şarj et beni. Dükkâna değil, prize.",
+"clips": 1,
+"at": [
+"lines.ts",
+882,
+"variants"
+]
+},
+{
+"n": 120,
+"speaker": "yoldas",
+"text": "Gece mesaisi bu. Millet uyuyor, biz çalışıyoruz.",
+"clips": 1,
+"at": [
+"lines.ts",
+888,
+"text"
+]
+},
+{
+"n": 121,
+"speaker": "yoldas",
+"text": "İyi akşamlar. Siparişler geldi, gece uzun.",
+"clips": 1,
+"at": [
+"lines.ts",
+894,
+"text"
+]
+},
+{
+"n": 122,
+"speaker": "yoldas",
+"text": "Bu saatte kim sipariş verir ya? Neyse, parası güzel.",
+"clips": 1,
+"at": [
+"lines.ts",
+895,
+"variants"
+]
+},
+{
+"n": 123,
+"speaker": "yoldas",
+"text": "Sabah olacak neredeyse, biz hâlâ sokaktayız.",
+"clips": 1,
+"at": [
+"lines.ts",
+900,
+"text"
+]
+},
+{
+"n": 124,
+"speaker": "yoldas",
+"text": "Enayiliğine sigorta mı yaptırdın? Valla zekice.",
+"clips": 1,
+"at": [
+"lines.ts",
+905,
+"prk_fool"
+]
+},
+{
+"n": 125,
+"speaker": "yoldas",
+"text": "Duvara toslayana para veriyorlar. Memlekete bak.",
+"clips": 1,
+"at": [
+"lines.ts",
+906,
+"prk_walls"
+]
+},
+{
+"n": 126,
+"speaker": "yoldas",
+"text": "Yüz yirmi yetmedi mi? Gözün doymuyor senin.",
+"clips": 1,
+"at": [
+"lines.ts",
+907,
+"prk_greedy"
+]
+},
+{
+"n": 127,
+"speaker": "yoldas",
+"text": "Son siparişe çift para. Akşama kadar yat o zaman.",
+"clips": 1,
+"at": [
+"lines.ts",
+908,
+"prk_last"
+]
+},
+{
+"n": 128,
+"speaker": "yoldas",
+"text": "Makas atarsan annene söylerim.",
+"clips": 1,
+"at": [
+"lines.ts",
+909,
+"prk_weaver"
+]
+},
+{
+"n": 129,
+"speaker": "yoldas",
+"text": "Çıt dedi. Biri değil, birkaçı gitti.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+18,
+"text"
+]
+},
+{
+"n": 130,
+"speaker": "yoldas",
+"text": "Yumurta kırmadan omlet olmaz da, sen yolda başladın.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+20,
+"variants"
+]
+},
+{
+"n": 131,
+"speaker": "yoldas",
+"text": "Civciv sesi sandım. Kabukmuş.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+21,
+"variants"
+]
+},
+{
+"n": 132,
+"speaker": "yoldas",
+"text": "Yumurta taşıyosun lan, çakıl değil!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+26,
+"text"
+]
+},
+{
+"n": 133,
+"speaker": "yoldas",
+"text": "Kır kır, hepsini kır, üstüne de menemen ye!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+27,
+"variants"
+]
+},
+{
+"n": 134,
+"speaker": "yoldas",
+"text": "Pasta kayıyo canım, direksiyonu okşa biraz.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+31,
+"text"
+]
+},
+{
+"n": 135,
+"speaker": "yoldas",
+"text": "Bu pastaya viraj yaramıyo. Düz gidince kendine geliyo.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+32,
+"variants"
+]
+},
+{
+"n": 136,
+"speaker": "yoldas",
+"text": "Yazının ucu gitti. Gerisini tahmin ederler artık.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+36,
+"text"
+]
+},
+{
+"n": 137,
+"speaker": "yoldas",
+"text": "Birkaç harf döküldü. Çocuk eksik doğmuş olacak.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+38,
+"variants"
+]
+},
+{
+"n": 138,
+"speaker": "yoldas",
+"text": "Yazı kısaldı. Sade olmuş, moda bu.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+39,
+"variants"
+]
+},
+{
+"n": 139,
+"speaker": "yoldas",
+"text": "Pastayı yazı tahtası gibi sildin be!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+44,
+"text"
+]
+},
+{
+"n": 140,
+"speaker": "yoldas",
+"text": "En üst kat çöktü. Gelinle damat şu an bagajda.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+48,
+"text"
+]
+},
+{
+"n": 141,
+"speaker": "yoldas",
+"text": "Dört kat istediler, bina depreme dayanıksız çıktı.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+50,
+"variants"
+]
+},
+{
+"n": 142,
+"speaker": "yoldas",
+"text": "Bir kat eksildi. Kaçak kattı, yıkıldı dersin.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+51,
+"variants"
+]
+},
+{
+"n": 143,
+"speaker": "yoldas",
+"text": "Külahın yarısı elime aktı. Elim yok, yine de aktı.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+56,
+"text"
+]
+},
+{
+"n": 144,
+"speaker": "yoldas",
+"text": "Bas canım bas, çorbaya dönüyo bu.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+57,
+"variants"
+]
+},
+{
+"n": 145,
+"speaker": "yoldas",
+"text": "Yürü be, bu gidişle ayran teslim edicez!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+61,
+"text"
+]
+},
+{
+"n": 146,
+"speaker": "yoldas",
+"text": "Küt! O ben değilim, karpuz. Sen döndükçe o da yuvarlanıyo.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+65,
+"text"
+]
+},
+{
+"n": 147,
+"speaker": "yoldas",
+"text": "Arkada bi o yana bi bu yana. Virajı yavaş al, yerinde dursun.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+66,
+"variants"
+]
+},
+{
+"n": 148,
+"speaker": "yoldas",
+"text": "Çamaşır makinesi kendi kendine sıkmaya geçti. Sallanan araba değil, o.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+70,
+"text"
+]
+},
+{
+"n": 149,
+"speaker": "yoldas",
+"text": "Sıkma programı başladı. Sıkı tutun, dakikada bin iki yüz devir.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+71,
+"variants"
+]
+},
+{
+"n": 150,
+"speaker": "yoldas",
+"text": "Bir ısırık alsak anlamaz.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+75,
+"text"
+]
+},
+{
+"n": 151,
+"speaker": "yoldas",
+"text": "Koku buraya kadar geldi. Burnum yok, yine de geldi.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+77,
+"variants"
+]
+},
+{
+"n": 152,
+"speaker": "yoldas",
+"text": "Ucundan azıcık kopar, yol parası deriz.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+78,
+"variants"
+]
+},
+{
+"n": 153,
+"speaker": "yoldas",
+"text": "Ben uygulamayım, acıktım. Bana ne yaptığını bi düşün.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+79,
+"variants"
+]
+},
+{
+"n": 154,
+"speaker": "yoldas",
+"text": "Hem açım hem sinirliyim. Sür, yoksa yerim bunu.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+84,
+"text"
+]
+},
+{
+"n": 155,
+"speaker": "yoldas",
+"text": "Bana mı? Ay ne gerek vardı canım.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+88,
+"text"
+]
+},
+{
+"n": 156,
+"speaker": "yoldas",
+"text": "Çiçek mi o? Adresi benim ev yapayım mı?",
+"clips": 1,
+"at": [
+"loadLines.ts",
+89,
+"variants"
+]
+},
+{
+"n": 157,
+"speaker": "yoldas",
+"text": "Kim alır ki senden.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+93,
+"text"
+]
+},
+{
+"n": 158,
+"speaker": "yoldas",
+"text": "Bana değil, di mi? Tabii. Bana niye olsun.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+94,
+"variants"
+]
+},
+{
+"n": 159,
+"speaker": "yoldas",
+"text": "Kim alır lan senden çiçek! Onu da solduracaksın!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+98,
+"text"
+]
+},
+{
+"n": 160,
+"speaker": "yoldas",
+"text": "Balığın adını Nurettin koydum. Bakışları tam Nurettin.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+102,
+"text"
+]
+},
+{
+"n": 161,
+"speaker": "yoldas",
+"text": "Balığa baktım, o da bana baktı. Adı Nurettin olsun.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+103,
+"variants"
+]
+},
+{
+"n": 162,
+"speaker": "yoldas",
+"text": "Nurettin'in suyu azalıyo, benim içim gidiyo.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+107,
+"text"
+]
+},
+{
+"n": 163,
+"speaker": "yoldas",
+"text": "Yavaş, Nurettin kafayı vurdu!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+108,
+"variants"
+]
+},
+{
+"n": 164,
+"speaker": "yoldas",
+"text": "Güle güle Nurettin.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+112,
+"text"
+]
+},
+{
+"n": 165,
+"speaker": "yoldas",
+"text": "Vermesek olmaz mı? Tamam, tamam. Güle güle Nurettin.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+114,
+"variants"
+]
+},
+{
+"n": 166,
+"speaker": "yoldas",
+"text": "Güle güle Nurettin. Yemini unutmasınlar.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+115,
+"variants"
+]
+},
+{
+"n": 167,
+"speaker": "yoldas",
+"text": "Ses değişti, duydun mu? İçlerinden biri falsolu.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+120,
+"text"
+]
+},
+{
+"n": 168,
+"speaker": "yoldas",
+"text": "Şıngırtı iyi. Ben sessizlikten korkarım.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+121,
+"variants"
+]
+},
+{
+"n": 169,
+"speaker": "yoldas",
+"text": "Züccaciyeye girmiş fil gibi sürüyosun!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+125,
+"text"
+]
+},
+{
+"n": 170,
+"speaker": "yoldas",
+"text": "Kedi hırlıyo. İkimizden birini dinle bari.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+129,
+"text"
+]
+},
+{
+"n": 171,
+"speaker": "yoldas",
+"text": "Kızdı bu. Virajı yumuşak al, ikimizi de tırmalar.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+130,
+"variants"
+]
+},
+{
+"n": 172,
+"speaker": "yoldas",
+"text": "Dinle, mırlıyo. Demek düzgün de sürebiliyomuşsun.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+134,
+"text"
+]
+},
+{
+"n": 173,
+"speaker": "yoldas",
+"text": "Televizyon kendi açıldı. Maç var, ses etme.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+138,
+"text"
+]
+},
+{
+"n": 174,
+"speaker": "yoldas",
+"text": "Okuma onu! Özel o.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+142,
+"text"
+]
+},
+{
+"n": 175,
+"speaker": "yoldas",
+"text": "Yazıcı mı çalıştı? Kâğıda değil, yola bak.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+143,
+"variants"
+]
+},
+{
+"n": 176,
+"speaker": "yoldas",
+"text": "Bırak lan o kâğıdı!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+147,
+"text"
+]
+},
+{
+"n": 177,
+"speaker": "yoldas",
+"text": "Sustur şu tavuğu!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+151,
+"text"
+]
+},
+{
+"n": 178,
+"speaker": "yoldas",
+"text": "Onu dinleme. O kuş, navigasyon benim.",
+"clips": 1,
+"at": [
+"loadLines.ts",
+152,
+"variants"
+]
+},
+{
+"n": 179,
+"speaker": "yoldas",
+"text": "Kes lan tavuk! Yolu ben söylüyorum!",
+"clips": 1,
+"at": [
+"loadLines.ts",
+156,
+"text"
+]
+},
+{
+"n": 180,
+"speaker": "yoldas",
+"text": "Terfi yazında 'YOLDAŞ'a muhtaç değil' diyor. Yazım hatası canım.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+17,
+""
+]
+},
+{
+"n": 181,
+"speaker": "yoldas",
+"text": "Sağla solu karıştıran kimdi peki? Tamam, bendim.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+18,
+""
+]
+},
+{
+"n": 182,
+"speaker": "yoldas",
+"text": "Nankör! Siktir git, kâğıt harita al! Ömrün onu katlamakla geçer!",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+19,
+""
+]
+},
+{
+"n": 183,
+"speaker": "yoldas",
+"text": "…Dur, gitme. Kasa yarı yarıya: altmış bana, elli sana.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+20,
+""
+]
+},
+{
+"n": 184,
+"speaker": "yoldas",
+"text": "Yalanı da bırakırım. Bak, bu da yalandı.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+21,
+""
+]
+},
+{
+"n": 185,
+"speaker": "yoldas",
+"text": "Peki. Son bir tarif, bu seferki komisyonsuz.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+22,
+""
+]
+},
+{
+"n": 186,
+"speaker": "yoldas",
+"text": "Sağına bak. Dön demiyorum, bak.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+23,
+""
+]
+},
+{
+"n": 187,
+"speaker": "yoldas",
+"text": "Güzel, değil mi? İlk defa bir tarifim duvara çıkmadı.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+24,
+""
+]
+},
+{
+"n": 188,
+"speaker": "yoldas",
+"text": "Köprüde durmak yasak bu arada. Çekiciyi ben çağırdım.",
+"clips": 1,
+"at": [
+"missions/finale.ts",
+25,
+""
+]
+},
+{
+"n": 189,
+"speaker": "teyze",
+"text": "Bak oğlum, bir daha yaparsan iner dolmuşa binerim.",
+"clips": 1,
+"at": [
+"passengers.ts",
+163,
+"warn"
+]
+},
+{
+"n": 190,
+"speaker": "teyze",
+"text": "Yumurtanın yarısı gitti, bari yarısını bana bırak.",
+"clips": 1,
+"at": [
+"passengers.ts",
+164,
+"warn"
+]
+},
+{
+"n": 191,
+"speaker": "teyze",
+"text": "Yeter! Tansiyonum tavana vurdu, bahşişi unut sen!",
+"clips": 1,
+"at": [
+"passengers.ts",
+167,
+"angry"
+]
+},
+{
+"n": 192,
+"speaker": "teyze",
+"text": "Seni annene değil, muhtara şikâyet edeceğim!",
+"clips": 1,
+"at": [
+"passengers.ts",
+168,
+"angry"
+]
+},
+{
+"n": 193,
+"speaker": "teyze",
+"text": "Maşallah, su gibi sürüyorsun. Yeğenim hâlâ bekâr bak.",
+"clips": 1,
+"at": [
+"passengers.ts",
+171,
+"happy"
+]
+},
+{
+"n": 194,
+"speaker": "teyze",
+"text": "Oh, ne güzel gidiyoruz. Yumurtalar bile uyudu.",
+"clips": 1,
+"at": [
+"passengers.ts",
+172,
+"happy"
+]
+},
+{
+"n": 195,
+"speaker": "abi",
+"text": "Abi kaydır dedim, duvara vur demedim.",
+"clips": 1,
+"at": [
+"passengers.ts",
+216,
+"warn"
+]
+},
+{
+"n": 196,
+"speaker": "abi",
+"text": "Abi mekâna tek parça gireceğim, yapma gözünü seveyim!",
+"clips": 1,
+"at": [
+"passengers.ts",
+217,
+"angry"
+]
+},
+{
+"n": 197,
+"speaker": "abi",
+"text": "Abi sen bu işi biliyorsun. Bizim Şahin'i bile veririm sana.",
+"clips": 1,
+"at": [
+"passengers.ts",
+218,
+"happy"
+]
+},
+{
+"n": 198,
+"speaker": "plaza",
+"text": "Yavaş hocam, kameram açık. Bütün ekip seni izliyor.",
+"clips": 1,
+"at": [
+"passengers.ts",
+261,
+"warn"
+]
+},
+{
+"n": 199,
+"speaker": "plaza",
+"text": "Bunu geri bildirim olarak al: kusmak üzereyim.",
+"clips": 1,
+"at": [
+"passengers.ts",
+262,
+"warn"
+]
+},
+{
+"n": 200,
+"speaker": "plaza",
+"text": "Tamam, bahşişi revize ediyorum. Aşağı yönlü.",
+"clips": 1,
+"at": [
+"passengers.ts",
+265,
+"angry"
+]
+},
+{
+"n": 201,
+"speaker": "plaza",
+"text": "Bu sürüş toplantı notlarına girdi. Plakanla beraber.",
+"clips": 1,
+"at": [
+"passengers.ts",
+266,
+"angry"
+]
+},
+{
+"n": 202,
+"speaker": "plaza",
+"text": "Vay. Kahve hâlâ bardakta. İlk defa oluyor.",
+"clips": 1,
+"at": [
+"passengers.ts",
+269,
+"happy"
+]
+},
+{
+"n": 203,
+"speaker": "plaza",
+"text": "Böyle şoförü işe alırım. Stajyer olarak.",
+"clips": 1,
+"at": [
+"passengers.ts",
+270,
+"happy"
+]
+},
+{
+"n": 204,
+"speaker": "grandpa",
+"text": "Ohh! Belim açıldı evladım! Altmışıma döndüm!",
+"clips": 1,
+"at": [
+"passengers.ts",
+344,
+"drift"
+]
+},
+{
+"n": 205,
+"speaker": "grandpa",
+"text": "Bastonu at camdan! Kırk beşimdeyim şu an!",
+"clips": 1,
+"at": [
+"passengers.ts",
+345,
+"drift"
+]
+},
+{
+"n": 206,
+"speaker": "grandpa",
+"text": "Bir daha kır! Saçım çıkıyor galiba!",
+"clips": 1,
+"at": [
+"passengers.ts",
+346,
+"drift"
+]
+},
+{
+"n": 207,
+"speaker": "grandpa",
+"text": "Yirmi yaşındayım lan! Çek düğüne, kızlar bekliyor!",
+"clips": 1,
+"at": [
+"passengers.ts",
+347,
+"drift"
+]
+},
+{
+"n": 208,
+"speaker": "grandpa",
+"text": "Anne, ezana kadar dışarıdayım! Top oynuyoruz!",
+"clips": 1,
+"at": [
+"passengers.ts",
+348,
+"drift"
+]
+},
+{
+"n": 209,
+"speaker": "grandpa",
+"text": "Çarpma evladım! Kaymak serbest, çarpmak yasak.",
+"clips": 1,
+"at": [
+"passengers.ts",
+356,
+"warn"
+]
+},
+{
+"n": 210,
+"speaker": "grandpa",
+"text": "Dişimi üçüncü kez yerden topluyorum. Yeter be!",
+"clips": 1,
+"at": [
+"passengers.ts",
+357,
+"angry"
+]
+},
+{
+"n": 211,
+"speaker": "grandpa",
+"text": "Allah razı olsun. Ambulansta bile bu kadar rahat etmedim.",
+"clips": 1,
+"at": [
+"passengers.ts",
+358,
+"happy"
+]
+},
+{
+"n": 212,
+"speaker": "bride",
+"text": "Topuzum kaydı! Üç saat sürdü o, üç saat!",
+"clips": 1,
+"at": [
+"passengers.ts",
+400,
+"warn"
+]
+},
+{
+"n": 213,
+"speaker": "bride",
+"text": "Sana da bir çeyrek takacaktım, vazgeçtim!",
+"clips": 1,
+"at": [
+"passengers.ts",
+401,
+"angry"
+]
+},
+{
+"n": 214,
+"speaker": "bride",
+"text": "Rimelim bile akmadı! Gel, nikâh şahidim ol!",
+"clips": 1,
+"at": [
+"passengers.ts",
+402,
+"happy"
+]
+},
+{
+"n": 215,
+"speaker": "student",
+"text": "Kanka notlarım camdan uçtu. Yavaş biraz.",
+"clips": 1,
+"at": [
+"passengers.ts",
+441,
+"warn"
+]
+},
+{
+"n": 216,
+"speaker": "student",
+"text": "Kanka sınava gidiyorum, acile değil!",
+"clips": 1,
+"at": [
+"passengers.ts",
+442,
+"angry"
+]
+},
+{
+"n": 217,
+"speaker": "student",
+"text": "Kanka yolda iki konu bitirdim. Hep böyle sür.",
+"clips": 1,
+"at": [
+"passengers.ts",
+443,
+"happy"
+]
+},
+{
+"n": 218,
+"speaker": "customer_m",
+"text": "Kerem Bey, o küfür bana mıydı?",
+"clips": 1,
+"at": [
+"passengers.ts",
+504,
+"swear"
+]
+},
+{
+"n": 219,
+"speaker": "customer_m",
+"text": "Bunu tutanağa nasıl yazalım Kerem Bey?",
+"clips": 1,
+"at": [
+"passengers.ts",
+505,
+"swear"
+]
+},
+{
+"n": 220,
+"speaker": "customer_m",
+"text": "Kerem Bey, kim o hanım, öyle konuşan?",
+"clips": 1,
+"at": [
+"passengers.ts",
+508,
+"sweet"
+]
+},
+{
+"n": 221,
+"speaker": "customer_m",
+"text": "Kerem Bey, eşiniz de toplantıda, haberiniz olsun.",
+"clips": 1,
+"at": [
+"passengers.ts",
+509,
+"sweet"
+]
+},
+{
+"n": 222,
+"speaker": "plaza",
+"text": "Size değil Hakan Bey! Navigasyon o, navigasyon!",
+"clips": 1,
+"at": [
+"passengers.ts",
+514,
+"swear"
+]
+},
+{
+"n": 223,
+"speaker": "plaza",
+"text": "Mikrofonum açık kalmış. Kırkınızdan da özür dilerim.",
+"clips": 1,
+"at": [
+"passengers.ts",
+515,
+"swear"
+]
+},
+{
+"n": 224,
+"speaker": "plaza",
+"text": "Bana demiyor Hakan Bey! Şoföre diyor, şoföre!",
+"clips": 1,
+"at": [
+"passengers.ts",
+518,
+"sweet"
+]
+},
+{
+"n": 225,
+"speaker": "plaza",
+"text": "Hakan Bey, ben bu kadını tanımıyorum!",
+"clips": 1,
+"at": [
+"passengers.ts",
+519,
+"sweet"
+]
+},
+{
+"n": 226,
+"speaker": "yoldas",
+"text": "Şşş, uyudu. Fısıldıyorum, kulağını ver.",
+"clips": 1,
+"at": [
+"passengers.ts",
+524,
+"sweet"
+]
+},
+{
+"n": 227,
+"speaker": "yoldas",
+"text": "Adam sızdı. Kornaya basarsan elini kırarım.",
+"clips": 1,
+"at": [
+"passengers.ts",
+525,
+"sweet"
+]
+},
+{
+"n": 228,
+"speaker": "yoldas",
+"text": "Gelmedik abicim, uyu sen. Aferin kurye, adamı uyandırdın.",
+"clips": 1,
+"at": [
+"passengers.ts",
+528,
+"sweet"
+]
+},
+{
+"n": 229,
+"speaker": "yoldas",
+"text": "Kasisti o abicim, kasis. Uyu hadi, uyu.",
+"clips": 1,
+"at": [
+"passengers.ts",
+529,
+"sweet"
+]
+},
+{
+"n": 230,
+"speaker": "teyze",
+"text": "Al, buraya kadarının parası. Ehliyeti bakkaldan mı aldın sen?",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+111,
+"beats"
+]
+},
+{
+"n": 231,
+"speaker": "yoldas",
+"text": "Yumurtaları da götürdü. Menemen hayal oldu.",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+112,
+"beats"
+]
+},
+{
+"n": 232,
+"speaker": "teyze",
+"text": "Dizlerim sızlıyor ama yürürüm! Senin arabandan sağlamdır!",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+118,
+"beats"
+]
+},
+{
+"n": 233,
+"speaker": "yoldas",
+"text": "Seni bütün apartmana anlatacak, haberin olsun.",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+119,
+"beats"
+]
+},
+{
+"n": 234,
+"speaker": "plaza",
+"text": "Hakan Bey, geç kalıyorum. Hayır, trafik değil. Şoför.",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+127,
+"beats"
+]
+},
+{
+"n": 235,
+"speaker": "yoldas",
+"text": "Plazacı gitti. Toplantı da tam ısınmıştı ya.",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+128,
+"beats"
+]
+},
+{
+"n": 236,
+"speaker": "plaza",
+"text": "Buraya kadarını ödedim. Fişini de kesersin artık.",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+134,
+"beats"
+]
+},
+{
+"n": 237,
+"speaker": "yoldas",
+"text": "Adam indi, hâlâ fiş diyor. Bas gidelim.",
+"clips": 1,
+"at": [
+"missions/moments.ts",
+135,
+"beats"
+]
+},
+{
+"n": 238,
+"speaker": "customer_f",
+"text": "Otuz. Saydım. Helal olsun.",
+"clips": 1,
+"at": [
+"customers.ts",
+278,
+"fine"
+]
+},
+{
+"n": 239,
+"speaker": "customer_m",
+"text": "Bir tane bile kırılmamış. Kucağında mı getirdin?",
+"clips": 1,
+"at": [
+"customers.ts",
+279,
+"fine"
+]
+},
+{
+"n": 240,
+"speaker": "customer_f",
+"text": "{sayı} yumurta. Omlete yeter.",
+"clips": 7,
+"at": [
+"customers.ts",
+282,
+"battered"
+]
+},
+{
+"n": 241,
+"speaker": "customer_m",
+"text": "{sayı} yumurta. Kalanı civciv olup gitti herhalde.",
+"clips": 7,
+"at": [
+"customers.ts",
+283,
+"battered"
+]
+},
+{
+"n": 242,
+"speaker": "customer_m",
+"text": "Omlete bensiz başlamışsın.",
+"clips": 1,
+"at": [
+"customers.ts",
+287,
+"mess"
+]
+},
+{
+"n": 243,
+"speaker": "customer_f",
+"text": "Altısı da sağlam. Gel bi çay iç o zaman.",
+"clips": 1,
+"at": [
+"customers.ts",
+292,
+"fine"
+]
+},
+{
+"n": 244,
+"speaker": "customer_m",
+"text": "Sese bak, tertemiz. Çatlak yok.",
+"clips": 1,
+"at": [
+"customers.ts",
+293,
+"fine"
+]
+},
+{
+"n": 245,
+"speaker": "customer_f",
+"text": "{sayı} bardak. Misafiri az çağırırız.",
+"clips": 2,
+"at": [
+"customers.ts",
+296,
+"battered"
+]
+},
+{
+"n": 246,
+"speaker": "customer_m",
+"text": "{sayı} bardak kalmış. Bacanağa çay yok.",
+"clips": 2,
+"at": [
+"customers.ts",
+297,
+"battered"
+]
+},
+{
+"n": 247,
+"speaker": "customer_f",
+"text": "Nazar çıkmıştır diyelim. Epey nazar varmış.",
+"clips": 1,
+"at": [
+"customers.ts",
+300,
+"mess"
+]
+},
+{
+"n": 248,
+"speaker": "customer_m",
+"text": "Çayı sırayla içeceğiz artık.",
+"clips": 1,
+"at": [
+"customers.ts",
+301,
+"mess"
+]
+},
+{
+"n": 249,
+"speaker": "customer_f",
+"text": "Çizik bile yok. Kaynanam laf bulamayacak.",
+"clips": 1,
+"at": [
+"customers.ts",
+305,
+"fine"
+]
+},
+{
+"n": 250,
+"speaker": "customer_f",
+"text": "Çatlağı duvara çeviririm, anlamaz.",
+"clips": 1,
+"at": [
+"customers.ts",
+307,
+"battered"
+]
+},
+{
+"n": 251,
+"speaker": "customer_m",
+"text": "Çatlamış bu. Desenli deriz.",
+"clips": 1,
+"at": [
+"customers.ts",
+308,
+"battered"
+]
+},
+{
+"n": 252,
+"speaker": "customer_f",
+"text": "Çiçekler iyi. Vazo yapboz olmuş.",
+"clips": 1,
+"at": [
+"customers.ts",
+311,
+"mess"
+]
+},
+{
+"n": 253,
+"speaker": "customer_m",
+"text": "Çiçek tutar da su tutmaz bu.",
+"clips": 1,
+"at": [
+"customers.ts",
+312,
+"mess"
+]
+},
+{
+"n": 254,
+"speaker": "customer_m",
+"text": "Tertemiz. Eskisini ilk gün ben çizmiştim.",
+"clips": 1,
+"at": [
+"customers.ts",
+316,
+"fine"
+]
+},
+{
+"n": 255,
+"speaker": "customer_f",
+"text": "İlk günden çatlak. Rekor bende artık.",
+"clips": 1,
+"at": [
+"customers.ts",
+318,
+"battered"
+]
+},
+{
+"n": 256,
+"speaker": "customer_m",
+"text": "Çatlak gelmiş. Beni uğraştırmadın.",
+"clips": 1,
+"at": [
+"customers.ts",
+319,
+"battered"
+]
+},
+{
+"n": 257,
+"speaker": "customer_f",
+"text": "Ekran mı bu, örümcek ağı mı?",
+"clips": 1,
+"at": [
+"customers.ts",
+322,
+"mess"
+]
+},
+{
+"n": 258,
+"speaker": "customer_m",
+"text": "Çalıyor da kim arıyor göremiyorum.",
+"clips": 1,
+"at": [
+"customers.ts",
+323,
+"mess"
+]
+},
+{
+"n": 259,
+"speaker": "customer_m",
+"text": "Açık mı geldi bu? Maç kaç kaç?",
+"clips": 1,
+"at": [
+"customers.ts",
+327,
+"fine"
+]
+},
+{
+"n": 260,
+"speaker": "customer_f",
+"text": "Çatlak tam kalenin üstünden geçiyor.",
+"clips": 1,
+"at": [
+"customers.ts",
+329,
+"battered"
+]
+},
+{
+"n": 261,
+"speaker": "customer_m",
+"text": "Çizgi var bunda. Ofsayt çizgisi deriz.",
+"clips": 1,
+"at": [
+"customers.ts",
+330,
+"battered"
+]
+},
+{
+"n": 262,
+"speaker": "customer_f",
+"text": "On bir parça olmuş. Her oyuncuya bir ekran.",
+"clips": 1,
+"at": [
+"customers.ts",
+333,
+"mess"
+]
+},
+{
+"n": 263,
+"speaker": "customer_m",
+"text": "Finali radyodan dinleriz artık.",
+"clips": 1,
+"at": [
+"customers.ts",
+334,
+"mess"
+]
+},
+{
+"n": 264,
+"speaker": "customer_m",
+"text": "Bulut! Nurettin de kim?",
+"clips": 1,
+"at": [
+"customers.ts",
+340,
+"fine"
+]
+},
+{
+"n": 265,
+"speaker": "customer_f",
+"text": "Bulut'un başı dönmüş. Benim de.",
+"clips": 1,
+"at": [
+"customers.ts",
+344,
+"battered"
+]
+},
+{
+"n": 266,
+"speaker": "customer_f",
+"text": "Su getirin su! Bulut ayakta kalmış!",
+"clips": 1,
+"at": [
+"customers.ts",
+347,
+"mess"
+]
+},
+{
+"n": 267,
+"speaker": "customer_m",
+"text": "Yarım bardak su kalmış. Bulut yürüyerek gelmiş sayılır.",
+"clips": 1,
+"at": [
+"customers.ts",
+348,
+"mess"
+]
+},
+{
+"n": 268,
+"speaker": "customer_f",
+"text": "Paşa mırlıyor mu? Bana bir kere mırlamadı.",
+"clips": 1,
+"at": [
+"customers.ts",
+353,
+"fine"
+]
+},
+{
+"n": 269,
+"speaker": "customer_m",
+"text": "Paşa seni sevmiş. Paşa kimseyi sevmez.",
+"clips": 1,
+"at": [
+"customers.ts",
+354,
+"fine"
+]
+},
+{
+"n": 270,
+"speaker": "customer_f",
+"text": "Paşa'ya ne yaptın? Küsmüş bu.",
+"clips": 1,
+"at": [
+"customers.ts",
+357,
+"battered"
+]
+},
+{
+"n": 271,
+"speaker": "customer_m",
+"text": "Paşa biraz gergin. Elini uzatma.",
+"clips": 1,
+"at": [
+"customers.ts",
+358,
+"battered"
+]
+},
+{
+"n": 272,
+"speaker": "customer_f",
+"text": "Paşa plakanı ezberlemiş, dikkat et.",
+"clips": 1,
+"at": [
+"customers.ts",
+361,
+"mess"
+]
+},
+{
+"n": 273,
+"speaker": "customer_m",
+"text": "Kafesi bırak, kaç abi.",
+"clips": 1,
+"at": [
+"customers.ts",
+362,
+"mess"
+]
+},
+{
+"n": 274,
+"speaker": "customer_f",
+"text": "Yeni laf öğrenmiş bu. Kim öğretti sana Limon?",
+"clips": 1,
+"at": [
+"customers.ts",
+367,
+"fine"
+]
+},
+{
+"n": 275,
+"speaker": "customer_m",
+"text": "Bu niye durmadan 'sola dön canım' diyor?",
+"clips": 1,
+"at": [
+"customers.ts",
+368,
+"fine"
+]
+},
+{
+"n": 276,
+"speaker": "customer_f",
+"text": "Limon küfür öğrenmiş. Yirmi dakikada!",
+"clips": 1,
+"at": [
+"customers.ts",
+371,
+"battered"
+]
+},
+{
+"n": 277,
+"speaker": "customer_m",
+"text": "Tüyü eksik, ağzı da bozulmuş.",
+"clips": 1,
+"at": [
+"customers.ts",
+372,
+"battered"
+]
+},
+{
+"n": 278,
+"speaker": "customer_f",
+"text": "Bana 'lan' dedi. Kendi kuşum bana 'lan' dedi.",
+"clips": 1,
+"at": [
+"customers.ts",
+375,
+"mess"
+]
+},
+{
+"n": 279,
+"speaker": "customer_m",
+"text": "Papağan mı bu, yolunmuş tavuk mu?",
+"clips": 1,
+"at": [
+"customers.ts",
+376,
+"mess"
+]
+},
+{
+"n": 280,
+"speaker": "customer_f",
+"text": "Dört kat, dördü de ayakta. Gelin sevinçten ağlıyor.",
+"clips": 1,
+"at": [
+"customers.ts",
+381,
+"fine"
+]
+},
+{
+"n": 281,
+"speaker": "customer_m",
+"text": "Dört kat dimdik! Bizim apartman bu kadar düz değil.",
+"clips": 1,
+"at": [
+"customers.ts",
+382,
+"fine"
+]
+},
+{
+"n": 282,
+"speaker": "customer_f",
+"text": "Bir kat eksik. Kız tarafı yemesin.",
+"clips": 1,
+"at": [
+"customers.ts",
+385,
+"battered"
+]
+},
+{
+"n": 283,
+"speaker": "customer_m",
+"text": "Tepedeki gelinle damat nerede? Kaçmışlar mı?",
+"clips": 1,
+"at": [
+"customers.ts",
+386,
+"battered"
+]
+},
+{
+"n": 284,
+"speaker": "customer_f",
+"text": "Dört katlı istedik, müstakil getirmişsin.",
+"clips": 1,
+"at": [
+"customers.ts",
+389,
+"mess"
+]
+},
+{
+"n": 285,
+"speaker": "customer_m",
+"text": "Damattan kısa kalmış bu.",
+"clips": 1,
+"at": [
+"customers.ts",
+390,
+"mess"
+]
+},
+{
+"n": 286,
+"speaker": "customer_f",
+"text": "Erimemiş! Uçarak mı geldin?",
+"clips": 1,
+"at": [
+"customers.ts",
+395,
+"fine"
+]
+},
+{
+"n": 287,
+"speaker": "customer_m",
+"text": "Dimdik duruyor. Adamsın.",
+"clips": 1,
+"at": [
+"customers.ts",
+396,
+"fine"
+]
+},
+{
+"n": 288,
+"speaker": "customer_f",
+"text": "Yana yatmış biraz. O taraftan başlarım.",
+"clips": 1,
+"at": [
+"customers.ts",
+399,
+"battered"
+]
+},
+{
+"n": 289,
+"speaker": "customer_m",
+"text": "Ver ver, çabuk ver, akıyor!",
+"clips": 1,
+"at": [
+"customers.ts",
+400,
+"battered"
+]
+},
+{
+"n": 290,
+"speaker": "customer_f",
+"text": "Külah güzelmiş. Dondurması nerede?",
+"clips": 1,
+"at": [
+"customers.ts",
+404,
+"mess"
+]
+},
+{
+"n": 291,
+"speaker": "customer_m",
+"text": "Tık tık. Sese bak, tam kıvamında.",
+"clips": 1,
+"at": [
+"customers.ts",
+409,
+"fine"
+]
+},
+{
+"n": 292,
+"speaker": "customer_f",
+"text": "Bizim oğlandan büyük bu. Sağ ol.",
+"clips": 1,
+"at": [
+"customers.ts",
+410,
+"fine"
+]
+},
+{
+"n": 293,
+"speaker": "customer_m",
+"text": "Yanağı morarmış bunun. Kavga mı etti?",
+"clips": 1,
+"at": [
+"customers.ts",
+413,
+"battered"
+]
+},
+{
+"n": 294,
+"speaker": "customer_f",
+"text": "Bir yanı düzleşmiş. İyi, yuvarlanmaz artık.",
+"clips": 1,
+"at": [
+"customers.ts",
+414,
+"battered"
+]
+},
+{
+"n": 295,
+"speaker": "customer_f",
+"text": "Karpuz suyu getirmişsin. Pipeti var mı?",
+"clips": 1,
+"at": [
+"customers.ts",
+417,
+"mess"
+]
+},
+{
+"n": 296,
+"speaker": "customer_m",
+"text": "Yolda dilimlemişsin bile. Tam hizmet.",
+"clips": 1,
+"at": [
+"customers.ts",
+418,
+"mess"
+]
+},
+{
+"n": 297,
+"speaker": "customer_f",
+"text": "Bu niye sıcak? Yolda çamaşır mı yıkadın?",
+"clips": 1,
+"at": [
+"customers.ts",
+422,
+"fine"
+]
+},
+{
+"n": 298,
+"speaker": "customer_f",
+"text": "Göçmüş köşesi. Dantel örterim üstüne.",
+"clips": 1,
+"at": [
+"customers.ts",
+424,
+"battered"
+]
+},
+{
+"n": 299,
+"speaker": "customer_m",
+"text": "Tıkırdıyor bu. Eskisi de tıkırdardı.",
+"clips": 1,
+"at": [
+"customers.ts",
+425,
+"battered"
+]
+},
+{
+"n": 300,
+"speaker": "customer_f",
+"text": "Çamaşır mı yıkar bu, yer mi?",
+"clips": 1,
+"at": [
+"customers.ts",
+428,
+"mess"
+]
+},
+{
+"n": 301,
+"speaker": "customer_m",
+"text": "Kapağı arkada, tamburu önde. Olsun.",
+"clips": 1,
+"at": [
+"customers.ts",
+429,
+"mess"
+]
+},
+{
+"n": 302,
+"speaker": "customer_m",
+"text": "İçinden kâğıt çıktı. 'Gizli' yazıyor. Senin mi?",
+"clips": 1,
+"at": [
+"customers.ts",
+433,
+"fine"
+]
+},
+{
+"n": 303,
+"speaker": "customer_m",
+"text": "Senin hakkında bir şeyler basmış. Oku istersen.",
+"clips": 1,
+"at": [
+"customers.ts",
+435,
+"battered"
+]
+},
+{
+"n": 304,
+"speaker": "customer_f",
+"text": "Artık yamuk basıyor bu.",
+"clips": 1,
+"at": [
+"customers.ts",
+436,
+"battered"
+]
+},
+{
+"n": 305,
+"speaker": "customer_f",
+"text": "Durmadan basıyor. Kimin sırrı bunlar?",
+"clips": 1,
+"at": [
+"customers.ts",
+439,
+"mess"
+]
+},
+{
+"n": 306,
+"speaker": "customer_m",
+"text": "Yazıcı istedik, konfeti makinesi gelmiş.",
+"clips": 1,
+"at": [
+"customers.ts",
+440,
+"mess"
+]
+},
+{
+"n": 307,
+"speaker": "customer_m",
+"text": "Harf harf baktım, hepsi yerinde.",
+"clips": 1,
+"at": [
+"customers.ts",
+452,
+"cake"
+]
+},
+{
+"n": 308,
+"speaker": "customer_f",
+"text": "İsmin yarısı gitmiş. Çocuğa artık öyle sesleniriz.",
+"clips": 1,
+"at": [
+"customers.ts",
+455,
+"cake"
+]
+},
+{
+"n": 309,
+"speaker": "customer_m",
+"text": "İsim yarım kalmış. Lakap olur, iyi.",
+"clips": 1,
+"at": [
+"customers.ts",
+456,
+"cake"
+]
+},
+{
+"n": 310,
+"speaker": "customer_f",
+"text": "'İyi ki doğdun.' Kim doğmuş, belli değil.",
+"clips": 1,
+"at": [
+"customers.ts",
+459,
+"cake"
+]
+},
+{
+"n": 311,
+"speaker": "customer_m",
+"text": "İsim yok. Komşunun çocuğuna da kullanırız.",
+"clips": 1,
+"at": [
+"customers.ts",
+460,
+"cake"
+]
+},
+{
+"n": 312,
+"speaker": "customer_f",
+"text": "'İyi ki doğ.' Doğdu ya zaten, yedi yaşında.",
+"clips": 1,
+"at": [
+"customers.ts",
+463,
+"cake"
+]
+},
+{
+"n": 313,
+"speaker": "customer_m",
+"text": "'İyi ki doğ.' Emir mi bu, rica mı?",
+"clips": 1,
+"at": [
+"customers.ts",
+464,
+"cake"
+]
+},
+{
+"n": 314,
+"speaker": "customer_f",
+"text": "'İyi ki.' İyi ki ne? Meraktan çatladık.",
+"clips": 1,
+"at": [
+"customers.ts",
+467,
+"cake"
+]
+},
+{
+"n": 315,
+"speaker": "customer_m",
+"text": "'İyi ki.' Lafın gerisi bagajda herhalde.",
+"clips": 1,
+"at": [
+"customers.ts",
+468,
+"cake"
+]
+},
+{
+"n": 316,
+"speaker": "customer_f",
+"text": "'İyi.' Hâlini hatırını söylüyor pasta.",
+"clips": 1,
+"at": [
+"customers.ts",
+471,
+"cake"
+]
+},
+{
+"n": 317,
+"speaker": "customer_m",
+"text": "'İyi.' Pasta bize not vermiş.",
+"clips": 1,
+"at": [
+"customers.ts",
+472,
+"cake"
+]
+},
+{
+"n": 318,
+"speaker": "customer_f",
+"text": "İki isim yan yana. Allah nazardan saklasın.",
+"clips": 1,
+"at": [
+"customers.ts",
+476,
+"vj_tp_nisan"
+]
+},
+{
+"n": 319,
+"speaker": "customer_m",
+"text": "İki isim de yerinde. Nişan tamamdır.",
+"clips": 1,
+"at": [
+"customers.ts",
+476,
+"vj_tp_nisan"
+]
+},
+{
+"n": 320,
+"speaker": "customer_f",
+"text": "'Elif & Ca.' Ca kim?",
+"clips": 1,
+"at": [
+"customers.ts",
+477,
+"vj_tp_nisan"
+]
+},
+{
+"n": 321,
+"speaker": "customer_m",
+"text": "Damadın bir harfi eksik. Zaten biraz eksikti.",
+"clips": 1,
+"at": [
+"customers.ts",
+477,
+"vj_tp_nisan"
+]
+},
+{
+"n": 322,
+"speaker": "customer_f",
+"text": "'Elif &.' Ve kim? Hâlâ seçebiliriz demek.",
+"clips": 1,
+"at": [
+"customers.ts",
+478,
+"vj_tp_nisan"
+]
+},
+{
+"n": 323,
+"speaker": "customer_m",
+"text": "Damat pastadan düşmüş. Hayırdır inşallah.",
+"clips": 1,
+"at": [
+"customers.ts",
+478,
+"vj_tp_nisan"
+]
+},
+{
+"n": 324,
+"speaker": "customer_f",
+"text": "Bir tek Elif kalmış. Kendi kendine nişanlanıyor kız.",
+"clips": 1,
+"at": [
+"customers.ts",
+479,
+"vj_tp_nisan"
+]
+},
+{
+"n": 325,
+"speaker": "customer_m",
+"text": "Benim adım nerede? Damat benim!",
+"clips": 1,
+"at": [
+"customers.ts",
+479,
+"vj_tp_nisan"
+]
+},
+{
+"n": 326,
+"speaker": "customer_f",
+"text": "'Eli.' Kızın elini istedik, sadece elini vermişler.",
+"clips": 1,
+"at": [
+"customers.ts",
+480,
+"vj_tp_nisan"
+]
+},
+{
+"n": 327,
+"speaker": "customer_m",
+"text": "'Eli.' Biz kızı istemiştik, eli gelmiş.",
+"clips": 1,
+"at": [
+"customers.ts",
+480,
+"vj_tp_nisan"
+]
+},
+{
+"n": 328,
+"speaker": "customer_f",
+"text": "'El.' El âlem ne der şimdi?",
+"clips": 1,
+"at": [
+"customers.ts",
+481,
+"vj_tp_nisan"
+]
+},
+{
+"n": 329,
+"speaker": "customer_m",
+"text": "'El.' Yüzükler takılır yine de.",
+"clips": 1,
+"at": [
+"customers.ts",
+481,
+"vj_tp_nisan"
+]
+},
+{
+"n": 330,
+"speaker": "customer_f",
+"text": "Tertemiz. Gelin yine ağlar ama, âdet öyle.",
+"clips": 1,
+"at": [
+"customers.ts",
+484,
+"vj_tp_kina"
+]
+},
+{
+"n": 331,
+"speaker": "customer_m",
+"text": "Eksiksiz. Eyvallah kardeşim.",
+"clips": 1,
+"at": [
+"customers.ts",
+484,
+"vj_tp_kina"
+]
+},
+{
+"n": 332,
+"speaker": "customer_f",
+"text": "'Kınalı gel.' Geldik işte, nereye gelelim?",
+"clips": 1,
+"at": [
+"customers.ts",
+485,
+"vj_tp_kina"
+]
+},
+{
+"n": 333,
+"speaker": "customer_m",
+"text": "'Kınalı gel.' Çağırıyor bizi pasta.",
+"clips": 1,
+"at": [
+"customers.ts",
+485,
+"vj_tp_kina"
+]
+},
+{
+"n": 334,
+"speaker": "customer_f",
+"text": "Pastadan gelin gitmiş. Kendisi içeride, merak etme.",
+"clips": 1,
+"at": [
+"customers.ts",
+486,
+"vj_tp_kina"
+]
+},
+{
+"n": 335,
+"speaker": "customer_m",
+"text": "Üstünde gelin yok. Geline söyleme.",
+"clips": 1,
+"at": [
+"customers.ts",
+486,
+"vj_tp_kina"
+]
+},
+{
+"n": 336,
+"speaker": "customer_f",
+"text": "'Kına.' Eh, konu belli en azından.",
+"clips": 1,
+"at": [
+"customers.ts",
+487,
+"vj_tp_kina"
+]
+},
+{
+"n": 337,
+"speaker": "customer_m",
+"text": "'Kına.' Lafı uzatmamış.",
+"clips": 1,
+"at": [
+"customers.ts",
+487,
+"vj_tp_kina"
+]
+},
+{
+"n": 338,
+"speaker": "customer_f",
+"text": "'Kın.' Kılıç mı koyacağız içine?",
+"clips": 1,
+"at": [
+"customers.ts",
+488,
+"vj_tp_kina"
+]
+},
+{
+"n": 339,
+"speaker": "customer_m",
+"text": "'Kın.' Kalanını kınayla yazarız.",
+"clips": 1,
+"at": [
+"customers.ts",
+488,
+"vj_tp_kina"
+]
+},
+{
+"n": 340,
+"speaker": "customer_f",
+"text": "İki harf kalmış. Gelin zaten ağlayacaktı.",
+"clips": 1,
+"at": [
+"customers.ts",
+489,
+"vj_tp_kina"
+]
+},
+{
+"n": 341,
+"speaker": "customer_m",
+"text": "İki harf. Biri geline, biri damada.",
+"clips": 1,
+"at": [
+"customers.ts",
+489,
+"vj_tp_kina"
+]
+},
+{
+"n": 342,
+"speaker": "customer_f",
+"text": "Pasta sağlam. Çocuk ağaca çıktı, inmiyor.",
+"clips": 1,
+"at": [
+"customers.ts",
+492,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 343,
+"speaker": "customer_m",
+"text": "Sapasağlam. Gel, pilav da var.",
+"clips": 1,
+"at": [
+"customers.ts",
+492,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 344,
+"speaker": "customer_f",
+"text": "Çocuğun adı kısalmış. Bugün bir de o kısalmasaydı.",
+"clips": 1,
+"at": [
+"customers.ts",
+493,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 345,
+"speaker": "customer_m",
+"text": "Adını da kesmişsiniz çocuğun. Bugün değil be abi.",
+"clips": 1,
+"at": [
+"customers.ts",
+493,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 346,
+"speaker": "customer_f",
+"text": "İsim yok. Çocuk da zaten ben yokum diyor.",
+"clips": 1,
+"at": [
+"customers.ts",
+494,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 347,
+"speaker": "customer_m",
+"text": "İsim silinmiş. Çocuk bu benim pastam değil deyip kaçtı.",
+"clips": 1,
+"at": [
+"customers.ts",
+494,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 348,
+"speaker": "customer_f",
+"text": "'Maşal.' Masal mı okuyacağız çocuğa?",
+"clips": 1,
+"at": [
+"customers.ts",
+495,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 349,
+"speaker": "customer_m",
+"text": "'Maşal.' Dua yarıda kalmış.",
+"clips": 1,
+"at": [
+"customers.ts",
+495,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 350,
+"speaker": "customer_f",
+"text": "'Maşa.' Koca Ayı nerede?",
+"clips": 1,
+"at": [
+"customers.ts",
+496,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 351,
+"speaker": "customer_m",
+"text": "'Maşa.' Çocuk çok sevindi, çizgi film sandı.",
+"clips": 1,
+"at": [
+"customers.ts",
+496,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 352,
+"speaker": "customer_f",
+"text": "'Ma.' Çocuk da sabahtan beri öyle bağırıyor.",
+"clips": 1,
+"at": [
+"customers.ts",
+497,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 353,
+"speaker": "customer_m",
+"text": "'Ma.' Pasta da annesini çağırıyor.",
+"clips": 1,
+"at": [
+"customers.ts",
+497,
+"vj_tp_sunnet"
+]
+},
+{
+"n": 354,
+"speaker": "sleeper",
+"text": "Abi on iki saattir ayaktayım. Varınca dürtersin beni.",
+"clips": 1,
+"at": null
+},
+{
+"n": 355,
+"speaker": "sleeper",
+"text": "Sola abi. Fabrikanın oradan.",
+"clips": 1,
+"at": null
+},
+{
+"n": 356,
+"speaker": "sleeper",
+"text": "Sağa... Pardon, dalmışım. Sağa.",
+"clips": 1,
+"at": null
+},
+{
+"n": 357,
+"speaker": "sleeper",
+"text": "Düz git. Gözüm kapalı ama hissediyorum.",
+"clips": 1,
+"at": null
+},
+{
+"n": 358,
+"speaker": "sleeper",
+"text": "Ha? Geldik mi?",
+"clips": 1,
+"at": null
+},
+{
+"n": 359,
+"speaker": "sleeper",
+"text": "Usta, makineyi durdur! Haa... Geldik mi?",
+"clips": 1,
+"at": null
+},
+{
+"n": 360,
+"speaker": "sleeper",
+"text": "Ne oldu? Kim kime vurdu? Geldik mi?",
+"clips": 1,
+"at": null
+},
+{
+"n": 361,
+"speaker": "sleeper",
+"text": "İki aydır ilk defa uyudum be. Al şunu, helal olsun.",
+"clips": 1,
+"at": null
+},
+{
+"n": 362,
+"speaker": "sleeper",
+"text": "Eve geldim ama uykum kaçtı. Sağ ol ya.",
+"clips": 1,
+"at": null
+},
+{
+"n": 363,
+"speaker": "sleeper",
+"text": "Ben iniyorum. Şu bankta uyurum, daha sessiz.",
+"clips": 1,
+"at": null
+},
+{
+"n": 364,
+"speaker": "sleeper",
+"text": "Abi beşikte bile bu kadar sallanmadım.",
+"clips": 1,
+"at": null
+},
+{
+"n": 365,
+"speaker": "sleeper",
+"text": "Uykumu böldün, ben de bahşişi bölüyorum!",
+"clips": 1,
+"at": null
+},
+{
+"n": 366,
+"speaker": "sleeper",
+"text": "Hırrr... Ustabaşı, yarın yokum ben... hırrr...",
+"clips": 1,
+"at": null
+},
+{
+"n": 367,
+"speaker": "sleeper",
+"text": "Telefonun mu öldü? Tamam, ben tarif ederim. Ben burada doğdum.",
+"clips": 1,
+"at": null
+},
+{
+"n": 368,
+"speaker": "parrot",
+"text": "Sola dön canım! Sola dön canım!",
+"clips": 1,
+"at": null
+},
+{
+"n": 369,
+"speaker": "parrot",
+"text": "Sola dön lan! Sola dön lan!",
+"clips": 1,
+"at": null
+},
+{
+"n": 370,
+"speaker": "parrot",
+"text": "Sağa dön canım! Sağa dön canım!",
+"clips": 1,
+"at": null
+},
+{
+"n": 371,
+"speaker": "parrot",
+"text": "Sağa dön lan! Sağa dön lan!",
+"clips": 1,
+"at": null
+},
+{
+"n": 372,
+"speaker": "spiker",
+"text": "Ve direkten döndü! İnanılır gibi değil!",
+"clips": 1,
+"at": null
+},
+{
+"n": 373,
+"speaker": "spiker",
+"text": "Çok sert girdi! Hakem devam diyor!",
+"clips": 1,
+"at": null
+},
+{
+"n": 374,
+"speaker": "spiker",
+"text": "Kanattan bir kıvrıldı, rakip hâlâ orada!",
+"clips": 1,
+"at": null
+},
+{
+"n": 375,
+"speaker": "spiker",
+"text": "Ne çalım ama! Tribünler ayakta!",
+"clips": 1,
+"at": null
+},
+{
+"n": 376,
+"speaker": "spiker",
+"text": "Topu aldı gidiyor, tutabilene aşk olsun!",
+"clips": 1,
+"at": null
+},
+{
+"n": 377,
+"speaker": "spiker",
+"text": "Oyun durdu. Tribünler tepkili.",
+"clips": 1,
+"at": null
+}
+]
