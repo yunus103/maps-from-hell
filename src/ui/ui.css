@@ -1387,6 +1387,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .end-btns { width: min(28em, 100%); }
   /* a line during the shift end docks at the top (under the corner buttons): the bottom belongs to the buttons */
   .hud[data-phase="shiftEnd"] .hud-sub { top: calc(var(--inset-t) + 44px + 0.6em); bottom: auto; }
+  html.is-touch #ui .screen.scr-end { padding-top: calc(var(--inset-t) + 44px + 5.6em); } /* the slip starts below that line */
 }
 /* upright tablets: a wider title column, so the menu doesn't float as a phone strip in the middle */
 @container app (orientation: portrait) and (min-width: 700px) {
