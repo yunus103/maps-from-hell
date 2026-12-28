@@ -1,4 +1,4 @@
-import type { ActiveOrder, CustomerPortrait, DeliveryResult, ItemDef, L10n, OrderOffer, Place, RoadGraph, ShiftModifiers } from '../types';
+import type { ActiveOrder, CustomerPortrait, DeliveryResult, ItemDef, L10n, OrderOffer, Place, RoadGraph } from '../types';
 import type { CutsceneBeat, CutsceneDef, CutsceneTemplate, RegularId, SpecialId } from './contract';
 import type { BoardCtx } from './director';
 import { ITEMS, buildMissionOffer } from '../orders';
@@ -59,8 +59,8 @@ const PINAR = l('Pınar Abla', 'Pınar');
 const KEREM = l('Kerem', 'Kerem');
 
 // Items that only a story order carries (not in the board's ITEMS pool).
-const special = (id: string, pkg: ItemDef['package'], shop: ItemDef['shop'], icon: string, tr: string, en: string, fragility?: number): ItemDef =>
-  ({ id, name: { tr, en }, icon, package: pkg, shop, ...(fragility ? { fragility } : {}) });
+const special = (id: string, pkg: ItemDef['package'], shop: ItemDef['shop'], icon: string, tr: string, en: string): ItemDef =>
+  ({ id, name: { tr, en }, icon, package: pkg, shop });
 
 // ---------- Regulars ----------
 interface Visit {
@@ -214,7 +214,7 @@ const REGULARS: RegularDef[] = [
         ],
       },
       {
-        item: special('kv_can', 'fragile', 'electronics', '🔔', 'Gemi çanı', "Ship's bell", 1.2), template: 'shopfront',
+        item: special('kv_can', 'fragile', 'electronics', '🔔', 'Gemi çanı', "Ship's bell"), template: 'shopfront',
         line: l(
           'Şunu bir götürüver. Gemi çanı bu, yolda çalarsan bütün Karaköy vapur kalkıyor sanır.',
           "Take this one for me. It's a ship's bell, ring it on the way and all of Karaköy will think a ferry is leaving.",
@@ -244,7 +244,7 @@ const REGULARS: RegularDef[] = [
         ],
       },
       {
-        item: special('el_lakerda', 'fragile', 'grocer', '🐟', 'Lakerda', 'Lakerda (cured bonito)', 0.9), template: 'door',
+        item: special('el_lakerda', 'fragile', 'grocer', '🐟', 'Lakerda', 'Lakerda (cured bonito)'), template: 'door',
         line: l(
           "Lakerdayı Karaköy'den aldın değil mi? Başka yerinkini ağzıma sürmem, balığa yazık.",
           "You got the lakerda from Karaköy, didn't you? I won't touch anyone else's, it'd be a waste of fish.",
@@ -340,7 +340,7 @@ interface SpecialDef {
 const SPECIALS: Record<SpecialId, SpecialDef> = {
   torun: {
     id: 'torun',
-    item: special('sp_borek', 'fragile', 'bakery', '🥧', 'Börek tepsisi', 'Tray of börek', 1.1),
+    item: special('sp_borek', 'fragile', 'bakery', '🥧', 'Börek tepsisi', 'Tray of börek'),
     customer: NERMIN, portrait: 'aunt',
     accept: {
       template: 'incar',
@@ -386,7 +386,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   teklif: {
     id: 'teklif',
-    item: special('sp_ring', 'fragile', null, '💍', 'Yüzük kutusu', 'Ring box', 1.3),
+    item: special('sp_ring', 'fragile', null, '💍', 'Yüzük kutusu', 'Ring box'),
     customer: SINAN, portrait: 'office',
     accept: {
       template: 'incar', maxSeconds: 8,
@@ -415,7 +415,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   pazarlik: {
     id: 'pazarlik',
-    item: special('sp_fish', 'fragile', null, '🐟', 'Buzda taze balık', 'Fresh fish on ice', 1.1),
+    item: special('sp_fish', 'fragile', null, '🐟', 'Buzda taze balık', 'Fresh fish on ice'),
     customer: SEVGI, portrait: 'woman',
     pickup: {
       template: 'spot', anchor: 'A_cut_balikpazari', cast: { fishmonger: 'amca', customer: 'kadin' }, maxSeconds: 10,
@@ -437,7 +437,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   olta: {
     id: 'olta',
-    item: special('sp_olta', 'fragile', null, '🎣', 'Olta makarası', 'Fishing reel', 1.2),
+    item: special('sp_olta', 'fragile', null, '🎣', 'Olta makarası', 'Fishing reel'),
     customer: KEMAL, portrait: 'uncle',
     pickup: {
       template: 'shopfront', cast: { shopkeeper: 'amca' },
@@ -464,7 +464,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   vapur: {
     id: 'vapur',
-    item: special('sp_kurabiye', 'fragile', null, '🍪', 'Kurabiye kutusu', 'Box of cookies', 1.1),
+    item: special('sp_kurabiye', 'fragile', null, '🍪', 'Kurabiye kutusu', 'Box of cookies'),
     customer: ELENI, portrait: 'aunt',
     timeMul: 0.65,
     accept: {
@@ -491,7 +491,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   duvak: {
     id: 'duvak',
-    item: special('sp_duvak', 'fragile', 'florist', '👰', 'Duvak ve gelin buketi', 'Veil and bridal bouquet', 1.2),
+    item: special('sp_duvak', 'fragile', 'florist', '👰', 'Duvak ve gelin buketi', 'Veil and bridal bouquet'),
     customer: BRIDE, portrait: 'woman',
     accept: {
       template: 'incar',
@@ -727,10 +727,10 @@ export function specialOffer(ctx: BoardCtx): OrderOffer | null {
   return null;
 }
 
-// A regular / special order was delivered (any result: a ruined one comes back later).
+// A regular / special order was delivered.
 export function onStoryDelivered(offer: OrderOffer, result: DeliveryResult): void {
   const m = offer.mission;
-  if (!m || result.ruined) return;
+  if (!m) return;
   if (m.kind === 'regular') {
     if (save.visits[m.regular] !== m.visit) return;
     // The shift adds result.tip to the wallet right after this call.
@@ -810,11 +810,6 @@ export function sentByShop(offer: OrderOffer): boolean {
 export function nextHint(): L10n | null {
   const finale = dueFinale();
   return finale && SPECIALS[finale].hint;
-}
-
-// Modifiers for the length of a story order: numbers multiply, booleans OR.
-export function storyMods(offer: OrderOffer): Partial<ShiftModifiers> {
-  return offer.mission?.kind === 'special' && offer.mission.special === 'teklif' ? { lieChanceMul: 1.5 } : {};
 }
 
 // Dev console: set story progress, e.g. devStories({ nermin: 3, riza: 2 }), devStories({ done: ['torun'] }) or

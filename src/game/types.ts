@@ -1,6 +1,7 @@
 // Shared contracts between world, navigator, shift and UI. Change only in the integration step.
 
 import type { CutsceneRequest, DoorMoment, LockedCard, MissionTag, MissionTwist } from './missions/contract';
+import type { LoadLineId } from './loadLines';
 import type { YoldasLineId } from './yoldasLines';
 
 export type Lang = 'en' | 'tr';
@@ -152,6 +153,7 @@ export type LieKind = 'fake' | 'detour' | 'spite' | 'door';
 
 export type LineId =
   | YoldasLineId // YOLDAŞ v2 lines (game/yoldasLines.ts)
+  | LoadLineId // about the load on the way (game/loadLines.ts)
   | 'dir_left' | 'dir_right' | 'dir_straight' | 'dir_uturn' | 'dir_arrive_left' | 'dir_arrive_right'
   | 'then_left' | 'then_right' | 'then_arrive_left' | 'then_arrive_right' // second half of a merged call (navigator)
   | 'hes_left' | 'hes_right' | 'hes_straight' // tell: hesitation
@@ -161,7 +163,7 @@ export type LineId =
   | 'rhyme_left' | 'rhyme_right' | 'rhyme_straight' | 'rhyme_left_2' | 'rhyme_right_2' | 'rhyme_straight_2' // Rhyme Engine
   | 'rhyme_left_3' | 'rhyme_right_3' | 'rhyme_straight_3'
   | 're_recalc' | 're_recalc_sigh' | 're_crash_1' | 're_crash_2' | 're_crash_3' | 're_crash_mine'
-  | 're_ignore_1' | 're_ignore_2' | 're_dodged' | 're_combo' | 're_late' | 're_cancel' | 're_cake_ruined'
+  | 're_ignore_1' | 're_ignore_2' | 're_dodged' | 're_combo' | 're_late' | 're_cancel' | 're_mess'
   | 're_tip' | 're_five_star' | 're_two_star' | 're_one_star' | 're_suspended' | 're_towed' | 're_dead_end' | 're_drift_3'
   | 're_picked_up' // param {name}
   | 're_crash_sorry' | 're_crash_count' // crash ladder (lines.ts crashLine); count: param {n}
@@ -209,6 +211,7 @@ export interface SayOptions {
   valid?: () => boolean; // still worth saying? Re-checked while it waits and while it plays; false drops it
   topic?: string; // reactions on one topic: the latest waiting one wins, a burst folds into the one playing
   then?: LineId; // said right after this line ends on its own (not when cut), with no gap: a merged nav call
+  onPlay?: () => void; // the line started; never called if it was dropped
   ctx?: LineCtx; // the job the line is about: leaves out variants that don't fit it (see lines.ts fits())
 }
 
@@ -352,9 +355,43 @@ export interface ItemDef {
   package: PackageKind;
   shop: ShopTag | null; // null for passengers (picked up at a home)
   passenger?: PassengerId; // set iff package === 'passenger'
-  fragility?: number; // fragile damage multiplier, default 1 (wedding cake 1.6, eggs 1.3)
-  alarm?: L10n; // short panic toast when it gets hurt: "The cake!"
+  soul?: LoadSoul; // what kind of load it is; absent: a plain box when fragile, a crate when heavy, else nothing special
 }
+
+// ---------- Loads (game/loads.ts) ----------
+
+export type LoadSoul =
+  | 'eggs' | 'glasses' | 'vase' | 'phone' | 'tv' | 'box' | 'parrot' | 'fish' | 'cat' // fragile
+  | 'cake' | 'tiers' // slide in sharp turns
+  | 'cone' // melts
+  | 'crate' | 'machine' | 'printer' | 'melon'; // heavy
+
+export interface LoadState {
+  soul: LoadSoul;
+  total: number;
+  left: number; // pieces still fine: eggs, glasses, letters of the writing, tiers, scoops...
+  lean: number; // -1..1, + = to the car's right: how far it slid, swings or rolled
+  leanV: number;
+  level: number; // 0..1: the cat's temper, the melted share of the cone
+  on: boolean; // the washing machine is spinning, the TV is playing
+  writing?: { en: [string, string]; tr: [string, string] }[]; // cake: its two lines of icing after 0, 1, 2... losses
+  // loads.ts's own clocks
+  time: number; // s aboard
+  wait: number; // s until the next loss may happen
+  next: number; // s until the machine or the TV switches
+  turn: number; // smoothed sideways pull, m/s²
+  heading: number | null;
+  meltFrom: number | null; // order.elapsed at the pickup
+}
+
+// Something that happened to the load. hit: a crash; drop: it slid or swung too far, melted a step, or the cat struck;
+// thump: the watermelon reached a side.
+export interface LoadBeat {
+  what: 'hit' | 'drop' | 'thump' | 'growl' | 'purr' | 'on' | 'off';
+  lost: number; // pieces
+  power: number; // 0..1
+}
+export type LoadArrival = 'fine' | 'battered' | 'mess';
 
 export interface OrderOffer {
   id: number;
@@ -385,22 +422,24 @@ export interface ActiveOrder {
   phase: 'toPickup' | 'toDropoff';
   elapsed: number; // s since accepted
   tip: number; // ₺, whole: the one running tip (tip.ts), paid as it stands at the door
-  packageHealth: number; // 0..100 condition: fragile health, heavy box condition, passenger comfort; 100 otherwise
+  packageHealth: number; // 0..100 passenger comfort; 100 otherwise
+  load?: LoadState; // what is aboard (loads.ts); absent for passengers and plain parcels
   loadLoss: number; // ₺ of the tip the damaged load has cost so far
   passengerTip: number; // ₺ the passenger's reactions added (or cut); moves the star
   twistDone?: boolean; // the order's twist has happened
   doorWait?: DoorWait; // set every frame the delivery is held at the door, gone as soon as the car leaves
-  insured?: boolean; // YOLDAŞ Insurance capped a hit from a fake street it sent the car into
+  insured?: boolean; // YOLDAŞ Insurance capped what a fake street she sent the car into cost the passenger
 }
 
 export interface DeliveryResult {
   offer: OrderOffer;
-  stars: number; // 1..5: the worse of time and condition (passenger mood moves it ±1)
+  stars: number; // 1..5: the worse of time and how it arrived (passenger mood moves it ±1)
   fare: number; // baseFare, always paid
   tip: number;
-  ruined: boolean;
+  load?: LoadState;
+  arrived?: LoadArrival; // with `load`
   late: boolean;
-  condition: number; // 0..100 packageHealth at the door (100 for normal/urgent)
+  condition: number; // 0..100 passenger comfort at the door, else 100
   lateBy: number; // s past expectedTime, 0 when on time
   customerPortrait?: CustomerPortrait; // = offer.customerPortrait: UI shows <p>_happy (≥ 4★) / <p>_angry
 }
@@ -466,8 +505,8 @@ export interface ShiftModifiers {
   lieBounty: number; // ₺ more back from the safe per lie seen through
   lieBountyMul: number; // × lieBounty
   doorBounty: number; // ₺ extra when a wrong-door lie is seen through
-  packageDamageMul: number; // × fragile package loss (hits and drift)
-  packageDriftMul: number; // × fragile package loss from drifting only
+  packageDamageMul: number; // × what hits and turns do to the load
+  packageDriftMul: number; // × the pull on the load while drifting
   carDamageMul: number; // × car health lost
   boostTimeMul: number; // × car drift-boost duration (flames and pops only, no push)
   popLinkMul: number; // × the drift chain's link window after a drift long enough to pop the exhaust
@@ -647,8 +686,8 @@ export type ShiftEvent =
   | { type: 'pickedUp'; ride: boolean }
   | { type: 'delivered'; result: DeliveryResult }
   | { type: 'cancelled'; pay: number; fled?: boolean } // pay: ₺ for the road driven; fled: the passenger got out of a rough ride
-  | { type: 'packageRuined' }
-  | { type: 'tip'; value: number; delta: number; reason: TipReason } // ₺, the active order's tip after the change
+  | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
+  | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
   | { type: 'money'; amount: number; reason: 'discovery' | 'ad' | 'drift' | 'repair' | 'bounty' | 'leak' } // repair: negative amount
   | { type: 'synergy'; id: SynergyId } // a synergy was completed by the card just installed
@@ -731,9 +770,10 @@ export interface Screens {
 // ---------- HUD effects (produced by gameplay modules, rendered by hud.ts) ----------
 
 export type HudFx =
-  | { type: 'toast'; text: L10n; params?: Record<string, string | number>; sub?: L10n; icon?: string; tone: 'good' | 'bad' | 'info' } // icon: file under ui/icons/ (has a '.') or an emoji
+  | { type: 'toast'; text: L10n; params?: Record<string, string | number>; sub?: L10n; icon?: string; tone: 'good' | 'bad' | 'info'; ms?: number } // icon: file under ui/icons/ (has a '.') or an emoji
   | { type: 'shake'; strength: number } // 0..1: HUD jolt + red edge flash
-  | { type: 'pkgWobble'; strength: number } // 0..1: order-strip package cell wobbles
+  | { type: 'pkgWobble'; strength: number } // 0..1: the load's drawing wobbles
+  | { type: 'loadPop'; text: L10n } // a comic-book sound over the load's drawing: "Küt!"
   | { type: 'urgentTick'; level: 1 | 2 }; // tip/package cell pulse: 1 = half the time used, 2 = late
 
 // ---------- Ambient city (world/city.ts) ----------
@@ -834,7 +874,8 @@ export interface Mechanic {
 
 export interface PackageFx {
   update(dt: number, car: CarSample, state: ShiftState): HudFx[]; // condition/time feedback for the active order
-  onShiftEvent(e: ShiftEvent, state: ShiftState): HudFx[]; // pickedUp / delivered / packageRuined
+  onShiftEvent(e: ShiftEvent, state: ShiftState): HudFx[]; // pickedUp / load / delivered
+  onNavEvent(e: NavEvent): void; // the parrot repeats her calls, her mood picks its words
 }
 
 // ---------- Traffic driver shouts (world/trafficBrain.ts -> world/npcVoice.ts) ----------

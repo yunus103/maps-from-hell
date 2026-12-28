@@ -1,4 +1,4 @@
-// Heavy-package handling: extra forces along the car's forward axis after car.step() and before world.step().
+// Heavy-package handling: extra horizontal forces after car.step() and before world.step().
 // Car code, tuning and saved params stay untouched. Every force ramps to 0 while drifting so drifts feel the same,
 // and the per-step Δv stays far below IMPACT_MIN so the car never reads it as a collision.
 import * as THREE from 'three';
@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carParams, type CarStats } from '../car';
 import { setAttachment, type CarModel } from '../carModel';
 import type { DriveInput } from '../input';
-import type { PackageKind } from './types';
+import type { LoadState, PackageKind } from './types';
 import { activeVehicle } from './vehicles';
 
 const HEAVY_DRAG = 900; // N × throttle, against forward motion (slower acceleration)
@@ -15,6 +15,9 @@ const HEAVY_BRAKE_PUSH = 0.18; // × carParams.brakeForce × brake, pushing forw
 const BRAKE_PUSH_MIN_V = 1; // m/s; below this the brake input is reverse
 const HEAVY_MAX_SPEED = 30; // m/s soft top speed
 const HEAVY_TOP_DRAG = 1500; // N above it
+const SWING_FORCE = 1500; // N sideways at full swing (LoadState.lean): the load pulls the car out of the turn, and back after it
+const SPIN_FORCE = 1500; // N, the washing machine's shake
+const SPIN_HZ = 9;
 const RAMP_TIME = 0.4; // s for the forces to fade out (drift, unload) or back in
 // Roof crate
 const CRATE = { w: 1.25, h: 0.5, d: 1.0 };
@@ -22,13 +25,15 @@ const WOBBLE_MIN_IMPACT = 2.5;
 const WOBBLE_KICK = 0.12; // rad/s per m/s of impact
 const WOBBLE_K = 160; // spring
 const WOBBLE_D = 7; // damping
+const SWING_ROLL = 0.16; // rad the crate tilts at full swing
+const SPIN_ROLL = 0.03; // rad
 
 export interface Load {
   /** The detached roof load can participate in the boot draw without changing the car's load or livery. */
   readonly preview: THREE.Group;
   setLoad(kind: PackageKind | null): void;
   step(body: RAPIER.RigidBody, stats: CarStats, input: DriveInput, dt: number): void;
-  update(dt: number, impact: number): void;
+  update(dt: number, impact: number, state?: LoadState): void; // state: how the load swings now (loads.ts)
 }
 
 function crateMesh(): THREE.Mesh {
@@ -63,6 +68,7 @@ export function createLoad(model: CarModel): Load {
 
   const q = new THREE.Quaternion();
   const fwd = new THREE.Vector3();
+  const side = new THREE.Vector3();
   const impulse = { x: 0, y: 0, z: 0 };
   let heavy = false;
   let ramp = 0;
@@ -70,6 +76,8 @@ export function createLoad(model: CarModel): Load {
   let rollV = 0;
   let pitch = 0;
   let pitchV = 0;
+  let swing = 0; // -1..1, + = to the car's right
+  let spinT = -1; // s into the spin cycle, < 0 when it is off
 
   function setLoad(kind: PackageKind | null) {
     heavy = kind === 'heavy';
@@ -78,7 +86,8 @@ export function createLoad(model: CarModel): Load {
     pivot.position.z = taxi ? -0.18 : 0;
     crate.scale.z = taxi ? 0.8 : 1;
     setAttachment(model, 'load', 'roof', heavy ? pivot : null);
-    if (!heavy) roll = rollV = pitch = pitchV = 0;
+    if (!heavy) roll = rollV = pitch = pitchV = swing = 0;
+    spinT = -1;
   }
 
   function step(body: RAPIER.RigidBody, stats: CarStats, input: DriveInput, dt: number) {
@@ -91,22 +100,28 @@ export function createLoad(model: CarModel): Load {
     if (v > 0) f -= HEAVY_DRAG * input.throttle;
     if (v > BRAKE_PUSH_MIN_V) f += HEAVY_BRAKE_PUSH * carParams.brakeForce * input.brake;
     if (v > HEAVY_MAX_SPEED) f -= HEAVY_TOP_DRAG;
-    if (f === 0) return;
+    let out = 0; // N, + = to the right
+    if (v > BRAKE_PUSH_MIN_V) out += swing * SWING_FORCE;
+    if (spinT >= 0) out += Math.sin(spinT * SPIN_HZ * Math.PI * 2) * SPIN_FORCE;
+    if (f === 0 && out === 0) return;
 
-    // Horizontal forward only: no lateral component, no downforce/lift on slopes or ramps.
+    // Horizontal only: no downforce/lift on slopes or ramps.
     const r = body.rotation();
     fwd.set(0, 0, 1).applyQuaternion(q.set(r.x, r.y, r.z, r.w));
     fwd.y = 0;
     const len = fwd.length();
     if (len < 0.5) return; // nose straight up/down (tumbling): leave it alone
-    const j = (f * ramp * dt) / len;
-    impulse.x = fwd.x * j;
-    impulse.z = fwd.z * j;
+    const j = (ramp * dt) / len;
+    side.set(-fwd.z, 0, fwd.x); // the car's right
+    impulse.x = (fwd.x * f + side.x * out) * j;
+    impulse.z = (fwd.z * f + side.z * out) * j;
     body.applyImpulse(impulse, true);
   }
 
-  function update(dt: number, impact: number) {
+  function update(dt: number, impact: number, state?: LoadState) {
     if (!heavy) return;
+    swing = state?.lean ?? 0;
+    spinT = state?.on && state.soul === 'machine' ? Math.max(0, spinT) + dt : -1;
     if (impact >= WOBBLE_MIN_IMPACT) {
       const kick = impact * WOBBLE_KICK;
       rollV += (Math.random() < 0.5 ? -1 : 1) * kick;
@@ -117,7 +132,8 @@ export function createLoad(model: CarModel): Load {
     pitchV += (-WOBBLE_K * pitch - WOBBLE_D * pitchV) * h;
     roll += rollV * h;
     pitch += pitchV * h;
-    pivot.rotation.set(pitch, 0, roll);
+    const shake = spinT < 0 ? 0 : Math.sin(spinT * SPIN_HZ * Math.PI * 2) * SPIN_ROLL;
+    pivot.rotation.set(pitch, 0, roll + shake + swing * SWING_ROLL);
   }
 
   return { preview: pivot, setLoad, step, update };

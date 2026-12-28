@@ -7,7 +7,7 @@ import { setDistrictData } from '../src/world/districtMap';
 import { closeStreets, withMurals } from '../src/world/trapLayout';
 import { BASE_MODIFIERS } from '../src/game/types';
 import type { ActiveOrder, CarSample, DecisionOutcome, DeliveryResult, EdgeId, NavEvent, NodeId, OrderOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
-import { carPos, makeOffers, routeLeg, startOrder } from '../src/game/orders';
+import { ITEMS, carPos, makeOffers, routeLeg, startOrder } from '../src/game/orders';
 import { createShift, seededRandom } from '../src/game/shift';
 import { createTip } from '../src/game/tip';
 import { payRaise, weekView } from '../src/game/week';
@@ -54,7 +54,7 @@ function tipBench(graph: WorldGraph, tipStart = 40, baseFare = 150) {
   const state = { mods: { ...BASE_MODIFIERS }, safe: 0 } as ShiftState;
   const log: ShiftEvent[] = [];
   const tip = createTip(graph, state, (e) => log.push(e));
-  const order: ActiveOrder = startOrder({ tipStart, baseFare, expectedTime: 200 } as OrderOffer);
+  const order: ActiveOrder = startOrder({ tipStart, baseFare, expectedTime: 200, item: ITEMS[0] } as OrderOffer);
   tip.start(order);
   return { state, tip, order, log };
 }
@@ -79,10 +79,10 @@ function example(graph: WorldGraph) {
   const note = (what: string) => steps.push(`${what} ${order.tip} (safe ${state.safe})`);
   for (let i = 0; i < 4; i++) turn('followTruth');
   note('4 right turns');
-  tip.loadHit(30); // condition points: three of the 30 eggs
+  tip.loadHit(6); // three of the 30 eggs
   tip.settleLoad(order);
   note('own crash');
-  tip.loadHit(20);
+  tip.loadHit(4);
   tip.believed(order);
   tip.forgiveLoad(order);
   tip.settleLoad(order);

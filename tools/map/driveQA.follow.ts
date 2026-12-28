@@ -89,7 +89,7 @@ function onShift(e: ShiftEvent) {
   if (e.type === 'pickedUp') {
     cur().pickedAt = now();
   } else if (e.type === 'delivered') {
-    Object.assign(cur(), { deliveredAt: now(), late: e.result.late, ruined: e.result.ruined, stars: e.result.stars });
+    Object.assign(cur(), { deliveredAt: now(), late: e.result.late, stars: e.result.stars });
   } else if (e.type === 'cancelled') cur().cancelledAt = now();
   else if (e.type === 'shiftEnd') L.end = { t: now(), reason: e.reason };
 }

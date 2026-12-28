@@ -3,6 +3,7 @@ import { audioOut, audioUrl, fetchBuffer, playSampleBuffer, worldPanner } from '
 
 export type SfxId =
   | 'crack' | 'squish' | 'thud_box' | 'tick' | 'cheer' | 'boo'
+  | 'clink' | 'splash' | 'growl' | 'purr' | 'squawk' | 'spin' | 'print'
   | 'bank' | 'chain_up' | 'chain_lost' | 'near_miss' | 'bonus' | 'pop'
   | 'horn' | 'ped_hey' | 'bonk' | 'pigeons' | 'wrench' | 'cash'
   | 'horn_bell' | 'horn_truck' | 'horn_wedding' | 'horn_zurna' | 'horn_cucaracha' | 'horn_mehter';
@@ -124,13 +125,59 @@ function tune(t: number, notes: [number, number][], play: (t: number, f: number,
 }
 
 // Each cue returns its length in seconds.
-const CUES: Record<SfxId, (t: number, g: number) => number> = {
+const CUES: Record<SfxId, (t: number, g: number, pitch: number) => number> = {
   // Glass/egg shell: bright burst and a few tiny cracks after it.
   crack(t, g) {
     noise(t, 0.09, 0.5 * g, 'highpass', 2500);
     for (const dt of [0.035, 0.07, 0.12]) noise(t + dt, 0.025, 0.3 * g, 'bandpass', 4200 + Math.random() * 1500, undefined, 6);
     tone('square', 1800, 900, t, 0.05, 0.06 * g);
     return 0.16;
+  },
+  // Glasses in a tray: a few bright rings. Lower `pitch` = more of them are cracked: lower, shorter, more rattle.
+  clink(t, g, pitch) {
+    for (const [dt, f] of [[0, 2300], [0.05, 3100], [0.12, 2650], [0.2, 3500]]) {
+      const at = f * pitch * (0.96 + Math.random() * 0.08);
+      tone('sine', at, at, t + dt, 0.1 + 0.4 * pitch * pitch, 0.12 * g);
+      tone('sine', at * 2.4, at * 2.4, t + dt, 0.12 * pitch, 0.05 * g);
+    }
+    if (pitch < 0.95) noise(t + 0.03, 0.16, 0.35 * g * (1.2 - pitch), 'bandpass', 3600, undefined, 3);
+    return 0.6;
+  },
+  splash(t, g) {
+    noise(t, 0.3, 0.3 * g, 'bandpass', 700, 2200, 1.2, 0.03);
+    for (const dt of [0.16, 0.24, 0.34]) tone('sine', 500 + Math.random() * 500, 1300, t + dt, 0.07, 0.12 * g);
+    return 0.42;
+  },
+  // A cat's warning: a low throat rattle under a hiss.
+  growl(t, g) {
+    for (let i = 0; i < 16; i++) tone('sawtooth', 118 + i * 3, 95, t + i * 0.035, 0.04, 0.12 * g, 0.004);
+    noise(t + 0.45, 0.45, 0.22 * g, 'highpass', 3200, 2400, 1, 0.08);
+    return 0.95;
+  },
+  purr(t, g) {
+    for (let i = 0; i < 30; i++) tone('triangle', i % 15 < 8 ? 62 : 52, 46, t + i * 0.042, 0.045, 0.3 * g, 0.01);
+    return 1.3;
+  },
+  squawk(t, g) {
+    tone('sawtooth', 1500, 820, t, 0.14, 0.14 * g, 0.01);
+    tone('square', 1050, 1750, t + 0.16, 0.1, 0.08 * g, 0.01);
+    tone('sawtooth', 1750, 700, t + 0.26, 0.2, 0.14 * g, 0.01);
+    noise(t, 0.4, 0.1 * g, 'bandpass', 2600, 1700, 2);
+    return 0.48;
+  },
+  // A washing machine winding up to its spin.
+  spin(t, g) {
+    tone('sawtooth', 48, 210, t, 2.6, 0.12 * g, 0.4);
+    tone('triangle', 96, 420, t, 2.6, 0.1 * g, 0.4);
+    for (let i = 0, at = 0.2; at < 2.4; i++, at += Math.max(0.07, 0.24 - i * 0.014)) tone('sine', 90, 55, t + at, 0.07, 0.25 * g);
+    return 2.6;
+  },
+  print(t, g) {
+    for (let i = 0; i < 5; i++) {
+      noise(t + i * 0.13, 0.09, 0.2 * g, 'bandpass', i % 2 ? 1500 : 1900, undefined, 5);
+      tone('square', i % 2 ? 520 : 640, i % 2 ? 640 : 520, t + i * 0.13, 0.09, 0.035 * g);
+    }
+    return 0.7;
   },
   // Cream giving way: wet low-passed sweep plus a sagging tone.
   squish(t, g) {
@@ -391,7 +438,7 @@ export function preloadSfx() {
 
 const isSample = (id: SfxId | SampleId): id is SampleId => id in SAMPLE_FALLBACK;
 
-export function playSfx(id: SfxId | SampleId, gain = 1): void {
+export function playSfx(id: SfxId | SampleId, gain = 1, pitch = 1): void {
   const o = audioOut();
   if (!o) return;
   if (ctx !== o.ac) setup(o.ac, o.out);
@@ -407,7 +454,7 @@ export function playSfx(id: SfxId | SampleId, gain = 1): void {
     return;
   }
   const synth = isSample(id) ? SAMPLE_FALLBACK[id] : id;
-  ends.push(t + CUES[synth](t, gain));
+  ends.push(t + CUES[synth](t, gain, pitch));
 }
 
 // A cue placed in the world at (x, z) (pedestrian shouts): heard from the listener audio.ts setListener() moves.
@@ -433,7 +480,7 @@ export function playSfxAt(id: SfxId | SampleId, x: number, z: number, gain = 1):
     return;
   }
   target = pan; // synth cues connect to `target`
-  ends.push(t + CUES[isSample(id) ? SAMPLE_FALLBACK[id] : id](t, gain));
+  ends.push(t + CUES[isSample(id) ? SAMPLE_FALLBACK[id] : id](t, gain, 1));
   target = bus;
 }
 
@@ -506,7 +553,7 @@ export function hornDown(id: SfxId | SampleId) {
     return;
   }
   target = gain;
-  const len = CUES[isSample(id) ? SAMPLE_FALLBACK[id] : id](t, 1);
+  const len = CUES[isSample(id) ? SAMPLE_FALLBACK[id] : id](t, 1, 1);
   target = bus;
   hornVoice = { gain, release: null, minEnd: t };
   setTimeout(() => gain.disconnect(), (len + 0.5) * 1000);

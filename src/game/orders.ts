@@ -1,5 +1,5 @@
 import type {
-  ActiveOrder, CarSample, DeliveryResult, EdgeId, ItemDef, L10n, NodeId, OrderOffer, PackageKind, PassengerId, Place,
+  ActiveOrder, CarSample, DeliveryResult, EdgeId, ItemDef, L10n, LoadArrival, LoadBeat, LoadSoul, NodeId, OrderOffer, PackageKind, PassengerId, Place,
   RoadGraph, ShiftModifiers, ShopTag,
 } from './types';
 import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
@@ -7,6 +7,8 @@ import { exitDir } from '../world/roadGraph';
 import { districtAt, districts } from '../world/districtMap';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
 import { LIE_SLACK_S } from './yoldas/lies';
+import { arrival, newLoad, stepLoad } from './loads';
+import { readText } from '../storage';
 import { districtTuning } from './missions/tuning';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
@@ -45,19 +47,11 @@ const TIP_FLOOR = 0.3;
 const CANCEL_AT = 2.5; // × expected time
 const STARS_4_UNTIL = 1.3; // × expected time
 const STARS_3_UNTIL = 1.7;
-const COND_STARS: [number, number][] = [[85, 5], [60, 4], [35, 3], [10, 2]]; // condition ≥ → stars, else 1
+const COND_STARS: [number, number][] = [[85, 5], [60, 4], [35, 3], [10, 2]]; // passenger comfort ≥ → stars, else 1
+const ARRIVAL_STARS: Record<LoadArrival, number> = { fine: 5, battered: 4, mess: 3 };
 const RIDE_SHARE_MIN = 0.2; // of the fare, paid even when a job is called off right after it was taken
 const PASSENGER_STAR_UP = 8; // ₺ from passenger reactions: +1 star
 const PASSENGER_STAR_DOWN = -5; // −1 star
-const FRAGILE_MIN_IMPACT = 3; // m/s
-const FRAGILE_HIT_FREE = 2;
-const FRAGILE_HIT_MUL = 6;
-const FRAGILE_DRIFT_BETA = (20 * Math.PI) / 180;
-const FRAGILE_DRIFT_PER_S = 8;
-const HEAVY_MIN_IMPACT = 6;
-const HEAVY_HIT_FREE = 5;
-const HEAVY_HIT_MUL = 4;
-const HEAVY_FLOOR = 1; // a heavy box is never ruined
 const PASSENGER_MIN_IMPACT = 4;
 const PASSENGER_HIT_FREE = 3;
 const PASSENGER_HIT_MUL = 5;
@@ -72,18 +66,15 @@ const ITEM_NOTE_CHANCE = 0.65; // share of notes taken from the item's own list 
 
 // Every item has art under ui/orders/<id>.png; the emoji stays for toasts (they take an emoji or a ui/icons file).
 const ART_EMOJI: Record<string, string> = {};
-type Extra = Pick<ItemDef, 'fragility' | 'alarm'>;
-const item = (id: string, pkg: PackageKind, shop: ShopTag, emoji: string, en: string, tr: string, extra?: Extra): ItemDef => {
+const item = (id: string, pkg: PackageKind, shop: ShopTag, emoji: string, en: string, tr: string, soul?: LoadSoul): ItemDef => {
   ART_EMOJI[id] = emoji;
-  return { id, name: { en, tr }, icon: `ui/orders/${id}.png`, package: pkg, shop, ...extra };
+  return { id, name: { en, tr }, icon: `ui/orders/${id}.png`, package: pkg, shop, ...(soul ? { soul } : {}) };
 };
-const alarm = (en: string, tr: string): Extra['alarm'] => ({ en, tr });
 const passenger = (id: PassengerId, emoji: string, en: string, tr: string): ItemDef => {
   ART_EMOJI[`p_${id}`] = emoji;
   return { id: `p_${id}`, name: { en, tr }, icon: `ui/passengers/${id}_neutral.png`, package: 'passenger', shop: null, passenger: id };
 };
 
-// Heavy items reuse `alarm` as their "it shifted" toast.
 export const ITEMS: ItemDef[] = [
   // normal
   item('doner', 'normal', 'kebab', '🥙', 'Döner', 'Döner'),
@@ -100,42 +91,33 @@ export const ITEMS: ItemDef[] = [
   item('phone_case', 'normal', 'electronics', '📱', 'Glitter phone case', 'Simli telefon kılıfı'),
   item('school_supplies', 'normal', 'stationery', '✏️', 'School supplies', 'Okul malzemesi'),
   // fragile
-  item('cake', 'fragile', 'bakery', '🎂', 'Birthday cake', 'Doğum günü pastası', { alarm: alarm('The cake!', 'Pasta!') }),
-  item('wedding_cake', 'fragile', 'bakery', '💒', 'Wedding cake (4 tiers)', 'Düğün pastası (4 kat)', {
-    fragility: 1.6, alarm: alarm('The wedding cake!', 'Düğün pastası!'),
-  }),
-  item('baklava', 'fragile', 'bakery', '🍯', 'Baklava tray', 'Tepsi baklava', { fragility: 0.8, alarm: alarm('The baklava!', 'Baklava!') }),
-  item('eggs', 'fragile', 'grocer', '🥚', 'Eggs (30 pack)', "Yumurta (30'lu)", { fragility: 1.3, alarm: alarm('The eggs!', 'Yumurtalar!') }),
-  item('tea_glasses', 'fragile', 'grocer', '🍵', 'Tea glass set', 'Çay bardağı takımı', {
-    fragility: 1.2, alarm: alarm('The tea glasses!', 'Çay bardakları!'),
-  }),
-  item('fish', 'fragile', 'petshop', '🐠', 'Goldfish in a bag', 'Poşette japon balığı', { fragility: 1.4, alarm: alarm('The fish!', 'Balık!') }),
-  item('cat', 'fragile', 'petshop', '🐈', 'Angry cat (carrier)', 'Sinirli kedi (kafeste)', { fragility: 1.0, alarm: alarm('The cat!', 'Kedi!') }),
-  item('phone', 'fragile', 'electronics', '📲', 'New phone', 'Yeni telefon', { fragility: 1.1, alarm: alarm('The phone!', 'Telefon!') }),
-  item('tv', 'fragile', 'electronics', '📺', 'Flat-screen TV', 'Düz ekran TV', { fragility: 1.2, alarm: alarm('The TV!', 'Televizyon!') }),
-  item('vase_flowers', 'fragile', 'florist', '🏺', 'Flowers in a crystal vase', 'Kristal vazoda çiçek', {
-    fragility: 1.2, alarm: alarm('The vase!', 'Vazo!'),
-  }),
+  item('cake', 'fragile', 'bakery', '🎂', 'Birthday cake', 'Doğum günü pastası', 'cake'),
+  item('wedding_cake', 'fragile', 'bakery', '💒', 'Wedding cake (4 tiers)', 'Düğün pastası (4 kat)', 'tiers'),
+  item('baklava', 'fragile', 'bakery', '🍯', 'Baklava tray', 'Tepsi baklava'),
+  item('eggs', 'fragile', 'grocer', '🥚', 'Eggs (30 pack)', "Yumurta (30'lu)", 'eggs'),
+  item('tea_glasses', 'fragile', 'grocer', '🍵', 'Tea glass set', 'Çay bardağı takımı', 'glasses'),
+  item('fish', 'fragile', 'petshop', '🐠', 'Goldfish in a bag', 'Poşette japon balığı', 'fish'),
+  item('cat', 'fragile', 'petshop', '🐈', 'Angry cat (carrier)', 'Sinirli kedi (kafeste)', 'cat'),
+  item('parrot', 'fragile', 'petshop', '🦜', 'Talking parrot', 'Konuşan papağan', 'parrot'),
+  item('phone', 'fragile', 'electronics', '📲', 'New phone', 'Yeni telefon', 'phone'),
+  item('tv', 'fragile', 'electronics', '📺', 'Flat-screen TV', 'Düz ekran TV', 'tv'),
+  item('vase_flowers', 'fragile', 'florist', '🏺', 'Flowers in a crystal vase', 'Kristal vazoda çiçek', 'vase'),
   // urgent
-  item('icecream', 'urgent', 'icecream', '🍦', 'Ice cream', 'Dondurma'),
-  item('maras', 'urgent', 'icecream', '🍨', 'Maraş ice cream cone', 'Maraş dondurması'),
+  item('icecream', 'urgent', 'icecream', '🍦', 'Ice cream', 'Dondurma', 'cone'),
+  item('maras', 'urgent', 'icecream', '🍨', 'Maraş ice cream cone', 'Maraş dondurması', 'cone'),
   item('medicine', 'urgent', 'pharmacy', '💊', 'Medicine', 'İlaç'),
   item('formula', 'urgent', 'pharmacy', '🍼', 'Baby formula', 'Bebek maması'),
   item('documents', 'urgent', 'stationery', '📜', 'Signed documents', 'İmzalı evrak'),
   item('iskender', 'urgent', 'kebab', '🍖', 'Hot İskender', 'Sıcak İskender'),
   item('kunefe', 'urgent', 'kebab', '🧀', 'Hot künefe', 'Sıcak künefe'),
   // heavy
-  item('watermelon', 'heavy', 'grocer', '🍉', 'Giant watermelon', 'Dev karpuz', { alarm: alarm('The watermelon is rolling around!', 'Karpuz yuvarlanıyor!') }),
-  item('water_jug', 'heavy', 'grocer', '💧', '19 L water jug', '19 litre damacana', { alarm: alarm('The water jug is sloshing!', 'Damacana çalkalanıyor!') }),
-  item('rice', 'heavy', 'grocer', '🌾', '25 kg rice sack', '25 kg pirinç çuvalı', { alarm: alarm('The rice sack slid!', 'Pirinç çuvalı kaydı!') }),
-  item('washing_machine', 'heavy', 'electronics', '🧺', 'Washing machine', 'Çamaşır makinesi', {
-    alarm: alarm('The washing machine shifted!', 'Çamaşır makinesi kaydı!'),
-  }),
-  item('cat_litter', 'heavy', 'petshop', '🪣', '20 kg cat litter', '20 kg kedi kumu', { alarm: alarm('Cat litter everywhere!', 'Her yer kedi kumu!') }),
-  item('printer', 'heavy', 'stationery', '🖨️', 'Office printer', 'Ofis yazıcısı', {
-    alarm: alarm('The printer is printing by itself!', 'Yazıcı kendi kendine çıktı alıyor!'),
-  }),
-  item('ficus', 'heavy', 'florist', '🪴', 'Potted ficus', 'Saksıda ficus', { alarm: alarm('The ficus lost some leaves!', 'Ficus yaprak döktü!') }),
+  item('watermelon', 'heavy', 'grocer', '🍉', 'Giant watermelon', 'Dev karpuz', 'melon'),
+  item('water_jug', 'heavy', 'grocer', '💧', '19 L water jug', '19 litre damacana'),
+  item('rice', 'heavy', 'grocer', '🌾', '25 kg rice sack', '25 kg pirinç çuvalı'),
+  item('washing_machine', 'heavy', 'electronics', '🧺', 'Washing machine', 'Çamaşır makinesi', 'machine'),
+  item('cat_litter', 'heavy', 'petshop', '🪣', '20 kg cat litter', '20 kg kedi kumu'),
+  item('printer', 'heavy', 'stationery', '🖨️', 'Office printer', 'Ofis yazıcısı', 'printer'),
+  item('ficus', 'heavy', 'florist', '🪴', 'Potted ficus', 'Saksıda ficus'),
   // passengers (picked up at a home)
   passenger('teyze', '👵', 'Auntie (ride)', 'Teyze (yolcu)'),
   passenger('abi', '😎', 'Party abi (ride)', 'Abi (yolcu)'),
@@ -331,6 +313,9 @@ export function buildMissionOffer(
   return buildOffer(graph, from, item, pickup, dropoff, false, mods, { pay: payMul, time: timeMul });
 }
 
+// Dev: localStorage.setItem('mfh.dev.item', 'eggs') puts that item first on every board.
+const devItem = () => (import.meta.env.DEV ? ITEMS.find((i) => i.id === readText('mfh.dev.item')) : undefined);
+
 // Three slots: A normal food (far dropoff), B fragile or heavy, C urgent or passenger. A slot first tries items not
 // offered on the last two boards, its other kind next, then normal; a slot with nothing on the map stays empty.
 // No shop or home appears twice on a board, recent pickup shops are avoided, and pickups come from the shops nearest
@@ -425,6 +410,12 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
 // car is in, dropoff in the other, a longer route and a bit more pay. The card's note says where it goes. Call after
 // the story / job slots are placed; only slots without a mission are touched.
 export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, offers: OrderOffer[]): OrderOffer[] {
+  const forced = devItem();
+  if (forced && offers.length > 0) {
+    const shop = graph.openPlaces.find((p) => p.kind === 'shop' && p.shop === forced.shop) ?? offers[0].pickup;
+    const home = offers.find((o) => o.dropoff.kind === 'home')?.dropoff ?? offers[0].dropoff;
+    return [{ ...buildOffer(graph, from, forced, shop, home, false, mods), ...flavour(forced, rand) }, ...offers.slice(1)];
+  }
   const areas = districts();
   if (areas.length < 2) return offers;
   const at = graph.sample(from.edge, from.t);
@@ -464,7 +455,7 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
 }
 
 export function startOrder(offer: OrderOffer): ActiveOrder {
-  return { offer, phase: 'toPickup', elapsed: 0, tip: offer.tipStart, packageHealth: 100, loadLoss: 0, passengerTip: 0 };
+  return { offer, phase: 'toPickup', elapsed: 0, tip: offer.tipStart, packageHealth: 100, load: newLoad(offer.item, offer.id), loadLoss: 0, passengerTip: 0 };
 }
 
 // What lateness leaves of the tip.
@@ -487,45 +478,29 @@ export function shouldCancel(order: ActiveOrder): boolean {
   return order.elapsed >= CANCEL_AT * order.offer.expectedTime;
 }
 
-// Condition while the package is aboard: fragile health, heavy box condition, passenger comfort.
-// Returns true only on the frame a fragile package becomes ruined (comfort 0 is handled by the shift).
-export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mods: ShiftModifiers): boolean {
-  if (order.packageHealth <= 0) return false;
-  const impact = car.impact;
-  switch (order.offer.package) {
-    case 'fragile': {
-      const f = order.offer.item.fragility ?? 1;
-      let loss = 0;
-      if (impact >= FRAGILE_MIN_IMPACT) loss += (impact - FRAGILE_HIT_FREE) * FRAGILE_HIT_MUL * f * mods.packageDamageMul;
-      if (car.drifting && Math.abs(car.beta) > FRAGILE_DRIFT_BETA) loss += FRAGILE_DRIFT_PER_S * f * dt * mods.packageDamageMul * mods.packageDriftMul;
-      order.packageHealth = Math.max(0, order.packageHealth - loss * activeVehicle().fragileCare);
-      return order.packageHealth <= 0;
-    }
-    case 'heavy':
-      if (impact >= HEAVY_MIN_IMPACT) {
-        order.packageHealth = Math.max(HEAVY_FLOOR, order.packageHealth - (impact - HEAVY_HIT_FREE) * HEAVY_HIT_MUL);
-      }
-      return false;
-    case 'passenger':
-      if (impact >= PASSENGER_MIN_IMPACT) {
-        order.packageHealth = Math.max(0, order.packageHealth - (impact - PASSENGER_HIT_FREE) * PASSENGER_HIT_MUL);
-      }
-      return false;
-    default:
-      return false;
+// One frame with the package aboard: what the road did to the load, or to the passenger's comfort (at 0 the shift ends the ride).
+export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mods: ShiftModifiers): LoadBeat | null {
+  const { load, offer } = order;
+  if (load) {
+    const care = mods.packageDamageMul * (offer.package === 'heavy' ? 1 : activeVehicle().fragileCare);
+    return stepLoad(order, load, car, dt, care, mods.packageDriftMul);
   }
+  if (offer.package === 'passenger' && car.impact >= PASSENGER_MIN_IMPACT) {
+    order.packageHealth = Math.max(0, order.packageHealth - (car.impact - PASSENGER_HIT_FREE) * PASSENGER_HIT_MUL);
+  }
+  return null;
 }
 
-// Stars are the worse of time and condition. The fare is always paid; the tip is what the road left of it.
+// Stars are the worse of time and how it arrived. The fare is always paid; the tip is what the road left of it.
 export function deliver(order: ActiveOrder): DeliveryResult {
   const T = order.offer.expectedTime;
   const e = order.elapsed;
   const kind = order.offer.package;
-  const condition = kind === 'fragile' || kind === 'heavy' || kind === 'passenger' ? order.packageHealth : 100;
-  const ruined = kind === 'fragile' && condition <= 0;
+  const condition = order.packageHealth;
+  const arrived = order.load && arrival(order.load);
   const timeStars = e <= T ? 5 : e <= STARS_4_UNTIL * T ? 4 : e <= STARS_3_UNTIL * T ? 3 : 2;
-  const condStars = COND_STARS.find(([min]) => condition >= min)?.[1] ?? (kind === 'heavy' ? 2 : 1);
-  let stars = ruined ? 1 : Math.min(timeStars, condStars);
+  const condStars = arrived ? ARRIVAL_STARS[arrived] : COND_STARS.find(([min]) => condition >= min)?.[1] ?? 1;
+  let stars = Math.min(timeStars, condStars);
   if (kind === 'passenger') {
     if (order.passengerTip >= PASSENGER_STAR_UP) stars++;
     else if (order.passengerTip <= PASSENGER_STAR_DOWN) stars--;
@@ -536,7 +511,7 @@ export function deliver(order: ActiveOrder): DeliveryResult {
     stars,
     fare: order.offer.baseFare,
     tip: order.tip,
-    ruined,
+    ...(order.load ? { load: order.load, arrived } : {}),
     late: e > T,
     condition: Math.round(condition),
     lateBy: Math.max(0, e - T),

@@ -1,4 +1,5 @@
 import type { L10n, Lang, LineCtx, LineId, Mood, Variant, YoldasMood } from './types';
+import { LOAD_LINES } from './loadLines';
 import { YOLDAS_LINES } from './yoldasLines';
 import { pickIndex } from './lineBag';
 import { EXTRA_VARIANTS, parcel } from './linesExtra';
@@ -16,6 +17,7 @@ const t = (en: string, tr: string): L10n => ({ en, tr });
 // Text wrapped in *asterisks* is emphasis: shown in subtitles, stripped before speech.
 export const LINES: Record<LineId, Line> = {
   ...YOLDAS_LINES,
+  ...LOAD_LINES,
   dir_left: { text: t('Turn left.', 'Sola dön.'), mood: 'neutral', emoji: '⬅️' },
   dir_right: { text: t('Turn right.', 'Sağa dön.'), mood: 'neutral', emoji: '➡️' },
   dir_straight: { text: t('Continue straight.', 'Düz devam et.'), mood: 'neutral', emoji: '⬆️' },
@@ -507,11 +509,11 @@ export const LINES: Record<LineId, Line> = {
     mood: 'sad',
     emoji: '❌😞',
   },
-  re_cake_ruined: {
-    text: t('Your cake… has been delivered.', 'Pastanız… teslim edildi.'),
-    variants: [t('Delivered. In a more abstract form.', 'Teslim edildi. Biraz daha soyut bir hâlde.')],
+  re_mess: {
+    text: t('Delivered. In a more abstract form.', 'Teslim edildi. Biraz daha soyut bir hâlde.'),
+    variants: [t('We delivered it. Most of it is still in the car.', 'Teslim ettik. Çoğu hâlâ arabada.')],
     mood: 'sarcastic',
-    emoji: '🎂💥',
+    emoji: '📦💥',
   },
   re_tip: {
     text: t("You received a tip. Don't spend it all on tires.", 'Bahşiş aldın. Hepsini lastiğe harcama.'),
@@ -921,8 +923,8 @@ const LADDER_SET = new Set<LineId>(LADDER);
 export function moodTake(id: LineId, mood: YoldasMood): LineId {
   if (mood < 2) return id;
   if (LADDER_SET.has(id)) return `crash_m${mood}` as LineId;
-  const take = `${id}_m${mood}`;
-  return take in LINES ? (take as LineId) : id;
+  // A line without a take for the worst mood is still said angrily.
+  return [`${id}_m${mood}`, `${id}_m2`].find((take): take is LineId => take in LINES) ?? id;
 }
 const COUNT_AT = [4, 8, 12];
 let crashes = 0;

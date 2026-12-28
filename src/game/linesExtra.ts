@@ -559,9 +559,6 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, Variant[]>> = {
     t('One star. Don\'t read it, you\'ll get upset.', 'Bir yıldız. Okuma, üzülürsün.'),
     t('One star. They\'d give zero if they could.', 'Bir yıldız. Sıfır verebilseler onu verirlerdi.'),
   ],
-  re_cake_ruined: [
-    t('Cake delivered. Some of it.', 'Pasta teslim edildi. Bir kısmı.'),
-  ],
   detour_why: [
     t('No traffic on this street, trust me.', 'Bu sokakta trafik yok, bana güven.'),
     t('The main road is closed, I just heard.', 'Ana cadde kapalıymış, haber geldi.'),

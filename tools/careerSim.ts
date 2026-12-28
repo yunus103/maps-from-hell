@@ -35,7 +35,7 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
   const problems: string[] = [];
   let boards = 0;
   let picks: string[] = []; // of this shift, '' for an ordinary order
-  const intact = new Set<number>(); // indexes in `picks`
+  const delivered = new Set<number>(); // indexes in `picks`
   const p: Player = {
     ...base,
     pick(offers) {
@@ -59,13 +59,13 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
     log = [];
     boards = 0;
     picks = [];
-    intact.clear();
-    playShift(graph, shift, p, rand, (r) => { if (!r.ruined) intact.add(picks.length - 1); });
+    delivered.clear();
+    playShift(graph, shift, p, rand, () => delivered.add(picks.length - 1));
     const s = shift.state.summary!;
-    // Ruined, called off or caught by the clock: the story was not told and has to come back.
+    // Called off or caught by the clock: the story was not told and has to come back.
     for (const [k, t] of picks.entries()) {
       if (!/_[1-3]$|^[A-Z]/.test(t)) continue;
-      if (!intact.has(k)) log.push(`[${t} not delivered intact]`);
+      if (!delivered.has(k)) log.push(`[${t} not delivered]`);
       else if (told.has(t)) problems.push(`${t} was told twice`);
       else told.add(t);
     }

@@ -49,11 +49,6 @@ function blockCode(src, name) {
 }
 const block = (src, name) => trStrings(blockCode(src, name));
 
-// Turkish strings of `f({ en, tr })` / `m({ en, tr })` voiced lines, with the voice they are tagged for.
-function voicedStrings(code) {
-  return [...code.matchAll(new RegExp(String.raw`\b([fm])\(\{[^}]*?\btr:\s*${LIT}`, 'g'))].map((m) => ({ voice: m[1] === 'f' ? 'customer_f' : 'customer_m', text: unquote(m[2]) }));
-}
-
 // S6 story lines read from stories.ts: regular visit lines (speaker of the regular) and special cutscene beats.
 function storyLines() {
   const src = source('missions/stories.ts');
@@ -194,7 +189,6 @@ export async function collect() {
     for (const sp of ['customer_f', 'customer_m']) for (const t of custTexts) add(4, sp, t);
 
     // S6 group 1: door lines (each only in its tagged voice) and the twist lines.
-    const csrc = source('customers.ts');
     for (const [id, tag] of Object.entries({ shout_f: 'customer_f', shout_m: 'customer_m', kapiciDoor: 'customer_m', neighbourDoor: 'customer_f' }))
       for (const l of cust.TWIST_LINES[id]) add(4, tag, l[LANG], { group: 1, sub: 0 });
     for (const [id, list] of Object.entries(cust.TWIST_LINES)) {
@@ -202,7 +196,18 @@ export async function collect() {
       for (const sp of ['customer_f', 'customer_m']) for (const l of list) add(4, sp, l[LANG], { group: 1, sub: id === 'sepetDoor' ? 0 : 1 });
     }
     for (const l of Object.values(cust.CUSTOMER_LINES).flat()) add(4, l.voice, l[LANG], { group: 1, sub: 2 });
-    for (const l of voicedStrings(blockCode(csrc, 'ITEM_LINES'))) add(4, l.voice, l.text, { group: 1, sub: 2 });
+    // {n} = pieces left: every number that arrives in that state (loads.ts).
+    const { arrival, newLoad } = await server.ssrLoadModule('/src/game/loads.ts');
+    for (const [key, byState] of Object.entries(cust.ITEM_LINES)) for (const [state, list] of Object.entries(byState)) for (const l of list) {
+      if (!l[LANG].includes('{n}')) add(4, l.voice, l[LANG], { group: 1, sub: 2 });
+      else for (let load = newLoad({ package: 'fragile', soul: key }, 1); load.left > 0; load.left--) if (arrival(load) === state) add(4, l.voice, l[LANG].replace('{n}', load.left), { group: 1, sub: 2 });
+    }
+    for (const l of Object.values(cust.CAKE_LINES).flat(2)) add(4, l.voice, l[LANG], { group: 1, sub: 2 });
+    const { PARROT_LINES, TV_LINES } = await server.ssrLoadModule('/src/game/loadLines.ts');
+    for (const [speaker, list] of [['parrot', Object.values(PARROT_LINES).flatMap((s) => Object.values(s))], ['spiker', Object.values(TV_LINES).flat()]]) {
+      if (CONFIG.speakers[speaker]) for (const l of list) add(4, speaker, l[LANG]);
+      else console.warn(`${speaker}: no voice in voices.json yet, ${list.length} lines left out`);
+    }
 
     // Pedestrian barks: every archetype in its own voice; gather/argue lines exist once per voice.
     const { ARCHETYPES } = await server.ssrLoadModule('/src/world/pedCast.ts');
