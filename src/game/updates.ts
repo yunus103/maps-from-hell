@@ -1,298 +1,179 @@
 import { BASE_MODIFIERS } from './types';
-import { cardRankIndex, currentRankIndex, isCardUnlocked } from './progression';
 import { PERKS } from './perks';
-import { activeSynergies, synergiesWith } from './synergies';
-import type { ShiftModifiers, SynergyDef, UpdateDef, UpdateId } from './types';
+import { weekRule, type WeekView } from './week';
+import type { ShiftModifiers, UpdateDef, UpdateGroup, UpdateId } from './types';
 
-const CHOICES = 3;
+const art = (id: UpdateId) => `ui/cards/${id}.png`;
+const t = (en: string, tr: string) => ({ en, tr });
 
-const card = (id: UpdateId) => `ui/cards/${id}.png`;
-
-export const UPDATES: UpdateDef[] = [
+// YOLDAŞ's updates (GDD §2.0.5): every shift opens with one, nobody chooses it and none of them pays.
+const YOLDAS_UPDATES: UpdateDef[] = [
   {
-    id: 'reverse_lr',
-    family: 'update', rarity: 'common', tags: ['nav'],
-    name: { en: 'Reverse Left-Right v2', tr: 'Ters Sol-Sağ v2' },
-    desc: { en: 'Left and right are swapped. ×1.5 tips', tr: 'Sol ve sağ yer değiştirdi. ×1,5 bahşiş' },
-    card: card('reverse_lr'),
-    line: 'upd_reverse',
-    mods: { swapLeftRight: true, tipMul: 1.5 },
+    id: 'reverse_lr', family: 'update', group: 'directions', card: art('reverse_lr'), line: 'upd_reverse',
+    name: t('Reverse Left-Right v2', 'Ters Sol-Sağ v2'),
+    desc: t('She says left when she means right. The arrow too.', 'Sağ derken solu kastediyor. Ok da öyle.'),
+    mods: { swapLeftRight: true },
   },
   {
-    id: 'sponsored',
-    family: 'update', rarity: 'common', tags: ['money', 'nav'],
-    name: { en: 'Sponsored Route', tr: 'Sponsorlu Rota' },
-    desc: { en: 'Deliveries detour past a sponsor. With ads. ×1.3 tips', tr: 'Teslimatlar bir sponsorun önünden dolaşır. Reklamlı. ×1,3 bahşiş' },
-    card: card('sponsored'),
-    line: 'upd_sponsored',
-    mods: { sponsored: true, tipMul: 1.3 },
+    id: 'sponsored', family: 'update', group: 'road', card: art('sponsored'), line: 'upd_sponsored',
+    name: t('Sponsored Route', 'Sponsorlu Rota'),
+    desc: t("Today's roads all lead past one shop.", 'Bugün bütün yollar aynı dükkânın önünden geçiyor.'),
+    mods: { sponsored: true },
   },
   {
-    id: 'silent',
-    family: 'update', rarity: 'common', tags: ['nav'], slot: 'voice',
-    name: { en: 'Silent Mode', tr: 'Sessiz Mod' },
-    desc: { en: 'Emoji only. The arrow shows up late. ×1.4 tips', tr: 'Sadece emoji. Ok geç belirir. ×1,4 bahşiş' },
-    card: card('silent'),
-    line: 'upd_silent',
-    mods: { silent: true, tipMul: 1.4 },
+    id: 'silent', family: 'update', group: 'speech', card: art('silent'), line: 'upd_silent',
+    name: t('Silent Mode', 'Sessiz Mod'),
+    desc: t('Not a word, only emoji. The arrow shows up late.', 'Tek kelime yok, sadece emoji. Ok da geç çıkıyor.'),
+    mods: { silent: true },
   },
   {
-    id: 'honesty',
-    family: 'update', rarity: 'common', tags: ['lie'],
-    name: { en: 'Honesty Patch v1.2', tr: 'Dürüstlük Yaması v1.2' },
-    desc: { en: 'Next delivery only: never lies. Brutally rude', tr: 'Sadece sıradaki teslimat: asla yalan yok. Acımasızca kaba' },
-    card: card('honesty'),
-    line: 'upd_honesty',
-    mods: { honest: true, rude: true },
-    oneOrder: true,
+    id: 'rhyme', family: 'update', group: 'speech', card: art('rhyme'), line: 'upd_rhyme',
+    name: t('Rhyme Engine v1', 'Kafiye Motoru v1'),
+    desc: t('She rhymes, so every direction comes late.', 'Kafiye arıyor, o yüzden tarif geç geliyor.'),
+    mods: { rhyme: true, callDistance: 18 },
   },
   {
-    id: 'rhyme',
-    family: 'update', rarity: 'common', tags: ['nav'], slot: 'voice',
-    name: { en: 'Rhyme Engine v1', tr: 'Kafiye Motoru v1' },
-    desc: { en: 'Directions rhyme. And come late. ×1.25 tips', tr: 'Tarifler kafiyeli. Ve geç gelir. ×1,25 bahşiş' },
-    card: card('rhyme'),
-    line: 'upd_rhyme',
-    mods: { rhyme: true, callDistance: 18, tipMul: 1.25 },
+    id: 'beta_voice', family: 'update', group: 'speech', card: art('beta_voice'), line: 'upd_beta',
+    name: t('Beta Voice', 'Beta Ses'),
+    desc: t('Half of what she says comes in the wrong language.', 'Dediklerinin yarısı yanlış dilde.'),
+    mods: { betaVoice: true },
   },
   {
-    id: 'beta_voice',
-    family: 'update', rarity: 'common', tags: ['nav'], slot: 'voice',
-    name: { en: 'Beta Voice', tr: 'Beta Ses' },
-    desc: { en: 'New voice. Sometimes wrong language. ×1.2 tips', tr: 'Yeni ses. Bazen yanlış dil. ×1,2 bahşiş' },
-    card: card('beta_voice'),
-    line: 'upd_beta',
-    mods: { betaVoice: true, tipMul: 1.2 },
+    id: 'ai', family: 'update', group: 'lies', card: art('ai'), line: 'upd_ai',
+    name: t('AI Integration v2.0', 'Yapay Zekâ Entegrasyonu v2.0'),
+    desc: t('Twice the lies, and harder to spot.', 'İki kat yalan, anlaması da daha zor.'),
+    mods: { lieChanceMul: 2, tellChanceMul: 0.6 },
   },
   {
-    id: 'ai',
-    family: 'update', rarity: 'common', tags: ['lie'],
-    name: { en: 'AI Integration v2.0', tr: 'Yapay Zekâ Entegrasyonu v2.0' },
-    desc: { en: 'Twice the lies, subtler tells. ×1.5 tips', tr: 'İki kat yalan, daha sinsi ipuçları. ×1,5 bahşiş' },
-    card: card('ai'),
-    line: 'upd_ai',
-    mods: { lieChanceMul: 2, tellChanceMul: 0.6, tipMul: 1.5 },
+    id: 'offline', family: 'update', group: 'directions', card: art('offline'), line: 'upd_offline',
+    name: t('1987 Map', '1987 Haritası'),
+    desc: t('Old street names, no distances.', 'Sokakların eski adı var, mesafe yok.'),
+    mods: { oldMap: true, hideDistance: true, lieChanceMul: 1.3 },
   },
   {
-    id: 'offline',
-    family: 'update', rarity: 'common', tags: ['lie', 'local'],
-    name: { en: '1987 Map', tr: '1987 Haritası' },
-    desc: { en: 'Old street names, no distances, demolished lots count as roads. ×1.3 tips', tr: 'Eski sokak adları, mesafe yok, yıkılan arsalar yol sayılır. ×1,3 bahşiş' },
-    card: card('offline'),
-    line: 'upd_offline',
-    mods: { oldMap: true, hideDistance: true, lieChanceMul: 1.3, tipMul: 1.3 },
+    id: 'confidence', family: 'update', group: 'directions', card: art('confidence'), line: 'upd_confidence',
+    name: t('Confidence Meter v1', 'Güven Ölçer v1'),
+    desc: t('She tells you how sure she is. In percent. Made up.', 'Ne kadar emin olduğunu yüzdeyle söylüyor. Kafadan.'),
+    mods: { confidence: true },
   },
   {
-    id: 'drift_analytics',
-    family: 'update', rarity: 'common', tags: ['drift', 'money'],
-    name: { en: 'Drift Analytics v1', tr: 'Drift Analitiği v1' },
-    desc: { en: 'Drifts pay ×3. Tips −20%', tr: 'Driftler ×3 kazandırır. Bahşiş −%20' },
-    card: card('drift_analytics'),
-    line: 'upd_drift',
-    mods: { driftCashMul: 3, tipMul: 0.8 },
+    id: 'crowdsourced', family: 'update', group: 'speech', card: art('crowdsourced'), line: 'upd_crowd',
+    name: t('Crowdsourced Routes', 'Kitle Kaynaklı Rotalar'),
+    desc: t('Half the directions are user comments.', 'Tariflerin yarısı kullanıcı yorumu.'),
+    mods: { crowd: true },
   },
   {
-    id: 'confidence',
-    family: 'update', rarity: 'common', tags: ['lie'], slot: 'voice',
-    name: { en: 'Confidence Meter v1', tr: 'Güven Ölçer v1' },
-    desc: { en: 'Every direction comes with a % certainty. The number lies too. ×1.2 tips', tr: 'Her tarif bir eminlik yüzdesiyle gelir. Sayı da yalan söyler. ×1,2 bahşiş' },
-    card: card('confidence'),
-    line: 'upd_confidence',
-    mods: { confidence: true, tipMul: 1.2 },
+    id: 'premium', family: 'update', group: 'directions', card: art('premium'), line: 'upd_premium',
+    name: t('Premium Trial', 'Premium Deneme'),
+    desc: t('One perfect minute. After that some turns are locked.', 'Bir dakika kusursuz. Sonra bazı dönüşler kilitli.'),
+    mods: { premium: true },
   },
   {
-    id: 'crowdsourced',
-    family: 'update', rarity: 'common', tags: ['lie'], slot: 'voice',
-    name: { en: 'Crowdsourced Routes', tr: 'Kitle Kaynaklı Rotalar' },
-    desc: { en: 'Some directions are user comments. No tells on those. ×1.3 tips', tr: 'Bazı tarifler kullanıcı yorumu. Onlarda ipucu yok. ×1,3 bahşiş' },
-    card: card('crowdsourced'),
-    line: 'upd_crowd',
-    mods: { crowd: true, tipMul: 1.3 },
+    id: 'teyze_voice', family: 'update', group: 'speech', card: art('teyze_voice'), line: 'upd_teyze',
+    name: t('Teyze Voice Pack', 'Teyze Ses Paketi'),
+    desc: t('Directions by landmark. Some of them still stand.', 'Tarif yer işaretiyle. Bazıları hâlâ duruyor.'),
+    mods: { teyzeVoice: true },
   },
   {
-    id: 'premium',
-    family: 'update', rarity: 'common', tags: ['nav'],
-    name: { en: 'Premium Trial', tr: 'Premium Deneme' },
-    desc: { en: 'One minute of perfect directions. Then some turns are locked. ×1.2 tips', tr: 'Bir dakika kusursuz tarif. Sonra bazı dönüşler kilitli. ×1,2 bahşiş' },
-    card: card('premium'),
-    line: 'upd_premium',
-    mods: { premium: true, tipMul: 1.2 },
+    id: 'merge', family: 'update', group: 'lies', card: art('merge'), line: 'upd_merge',
+    name: t('Merge Update', 'Birleşme Güncellemesi'),
+    desc: t('Two voices take turns. One never lies, the other loves to.', 'İki ses sırayla konuşuyor. Biri dürüst, öbürü hiç değil.'),
+    mods: { merge: true },
   },
   {
-    id: 'teyze_voice',
-    family: 'update', rarity: 'common', tags: ['passenger', 'local'], slot: 'voice',
-    name: { en: 'Teyze Voice Pack', tr: 'Teyze Ses Paketi' },
-    desc: { en: 'Directions by landmarks. Some of them still exist. ×1.25 tips', tr: 'Tarifler yer işaretiyle. Bazıları hâlâ duruyor. ×1,25 bahşiş' },
-    card: card('teyze_voice'),
-    line: 'upd_teyze',
-    mods: { teyzeVoice: true, tipMul: 1.25 },
+    id: 'ad', family: 'update', group: 'road', card: '', line: 'upd_ad',
+    name: t('Fullscreen Ad', 'Tam Ekran Reklam'),
+    desc: t('Ads cover her arrow every now and then. Skip them.', 'Arada okun üstüne reklam çıkıyor. Geçebilirsin.'),
+    mods: { ad: true },
   },
   {
-    id: 'merge',
-    family: 'update', rarity: 'common', tags: ['lie'], slot: 'voice',
-    name: { en: 'Merge Update', tr: 'Birleşme Güncellemesi' },
-    desc: { en: 'Two navigators take turns. One never lies, one often does. ×1.4 tips', tr: 'İki navigasyon sırayla konuşur. Biri hiç yalan söylemez, biri sık söyler. ×1,4 bahşiş' },
-    card: card('merge'),
-    line: 'upd_merge',
-    mods: { merge: true, tipMul: 1.4 },
-  },
-  // Wave-2 YOLDAŞ updates (Dec 15 2026)
-  {
-    id: 'speedrun',
-    family: 'update', rarity: 'common', tags: ['package', 'money'],
-    name: { en: 'Speedrun Patch', tr: 'Speedrun Yaması' },
-    desc: { en: '−20% time. ×1.4 tips', tr: 'Süre −%20. ×1,4 bahşiş' },
-    card: card('speedrun'),
-    line: 'upd_speedrun',
-    mods: { timeBudgetMul: 0.8, tipMul: 1.4 },
+    id: 'traffic', family: 'update', group: 'road', card: '', line: 'upd_traffic',
+    name: t('Live Traffic Beta', 'Canlı Trafik Beta'),
+    desc: t('The streets are jammed, and nobody is moving.', 'Yollar kilit, kimse kıpırdamıyor.'),
+    mods: { trafficMul: 1.6, jam: true },
   },
   {
-    id: 'leak',
-    family: 'update', rarity: 'rare', tags: ['money'], leak: true,
-    name: { en: 'Leaked Build', tr: 'Sızıntı Sürüm' },
-    desc: { en: 'A random update. Sometimes one you have not unlocked yet. +₺20', tr: 'Rastgele bir güncelleme. Bazen henüz açılmamış bir kart. +₺20' },
-    card: '',
-    line: 'upd_leak',
-    mods: {},
+    id: 'confessor', family: 'update', group: 'lies', card: '', line: 'upd_confessor',
+    name: t('Conscience Beta', 'Vicdan Beta'),
+    desc: t('She still lies, then feels bad and tells you.', 'Yine yalan söylüyor, sonra dayanamayıp itiraf ediyor.'),
+    mods: { confessor: true },
   },
   {
-    id: 'ad',
-    family: 'update', rarity: 'common', tags: ['nav', 'money'],
-    name: { en: 'Fullscreen Ad', tr: 'Tam Ekran Reklam' },
-    desc: { en: 'The destination arrow is hidden. +₺12 ad money per delivery. ×1.2 tips', tr: 'Hedef oku gizlenir. Teslimat başı +₺12 reklam. ×1,2 bahşiş' },
-    card: '',
-    line: 'upd_ad',
-    mods: { hidePointer: true, adPerDelivery: 12, tipMul: 1.2 },
+    id: 'scenic', family: 'update', group: 'lies', card: '', line: 'upd_scenic',
+    name: t('Scenic Route', 'Manzaralı Rota'),
+    desc: t('Every lie is the long way round. Lovely view, though.', 'Her yalanı uzun yol. Ama manzara güzel.'),
+    mods: { scenic: true },
   },
   {
-    id: 'traffic',
-    family: 'update', rarity: 'common', tags: ['drift'],
-    name: { en: 'Live Traffic Beta', tr: 'Canlı Trafik Beta' },
-    desc: { en: 'Traffic ×1.6. ×1.3 tips', tr: 'Trafik ×1,6. ×1,3 bahşiş' },
-    card: '',
-    line: 'upd_traffic',
-    mods: { trafficMul: 1.6, tipMul: 1.3 },
+    id: 'convoy', family: 'update', group: 'road', card: '', line: 'upd_convoy',
+    name: t('Wedding Season', 'Düğün Sezonu'),
+    desc: t('Slow, honking wedding convoys are out on the streets.', 'Sokaklarda ağır ağır giden, korna çalan düğün konvoyları var.'),
+    mods: { convoy: true },
   },
   {
-    id: 'mood',
-    family: 'update', rarity: 'rare', tags: ['lie'],
-    name: { en: 'Emotion Engine v3', tr: 'Duygu Motoru v3' },
-    desc: { en: 'YOLDAŞ gets angry twice as fast, spite lies ×2. ×1.5 tips', tr: 'YOLDAŞ 2 kat hızlı sinirlenir, inadına yalanlar 2 kat. ×1,5 bahşiş' },
-    card: '',
-    line: 'upd_mood',
-    mods: { moodGainMul: 2, spiteMul: 2, tipMul: 1.5 },
+    id: 'battery', family: 'update', group: 'road', card: '', line: 'upd_battery',
+    name: t('Battery 5%', 'Şarj %5'),
+    desc: t('Her phone keeps blacking out, and the target arrow with it.', 'Telefonu gidip geliyor, hedef oku da onunla.'),
+    mods: { battery: true },
   },
   {
-    id: 'door',
-    family: 'update', rarity: 'common', tags: ['lie'],
-    name: { en: 'Door Number Beta', tr: 'Kapı Numarası Beta' },
-    desc: { en: 'Wrong-door lies ×2. ×1.3 tips', tr: 'Yanlış kapı yalanları 2 kat. ×1,3 bahşiş' },
-    card: '',
-    line: 'upd_door',
-    mods: { doorLieMul: 2, tipMul: 1.3 },
+    id: 'night', family: 'update', group: 'road', card: '', line: 'upd_night',
+    name: t('Night Shift', 'Gece Mesaisi'),
+    desc: t('You start at nine. In the evening.', 'Mesai dokuzda başlıyor. Akşam dokuzda.'),
+    mods: { night: true, trafficMul: 0.6 },
   },
-  {
-    id: 'passenger_rating',
-    family: 'update', rarity: 'common', tags: ['passenger', 'money'],
-    name: { en: 'Passenger Rating 2.0', tr: 'Yolcu Puanı 2.0' },
-    desc: { en: 'Passenger reactions ×1.5 (both ways), more passengers. ×1.2 tips', tr: 'Yolcu tepkileri ×1,5 (iki yöne de), yolcu siparişi sık. ×1,2 bahşiş' },
-    card: '',
-    line: 'upd_passenger',
-    mods: { passengerMul: 1.5, tipMul: 1.2 },
-  },
-  ...PERKS,
 ];
 
+export const UPDATES: UpdateDef[] = [...YOLDAS_UPDATES, ...PERKS];
+
+// Ids from a save: anything this version does not know is skipped.
+export const cardsById = (ids: readonly UpdateId[]): UpdateDef[] => ids.flatMap((id) => UPDATES.find((u) => u.id === id) ?? []);
 export const cardById = (id: UpdateId): UpdateDef => UPDATES.find((u) => u.id === id)!;
 
-// How each modifier stacks. tipMul: bonuses add (1 + sum of bonuses) instead of multiplying, since stacked ×1.x
-// bonuses would explode payouts. Unlisted numbers multiply, booleans OR.
+// How modifiers combine: numbers multiply unless listed here, booleans OR, callDistance takes the min.
 type NumKey = { [K in keyof ShiftModifiers]: ShiftModifiers[K] extends number ? K : never }[keyof ShiftModifiers];
-const ADD = new Set<NumKey>(['revealFakes', 'lieBounty', 'doorBounty', 'adPerDelivery', 'lieForgive', 'passengerHonesty']);
+const ADD = new Set<NumKey>(['revealFakes', 'wallPay', 'nearMissPay', 'lieForgive', 'passengerHonesty']);
 const MAX = new Set<NumKey>(['tipCap']);
-
-function merge(m: ShiftModifiers, d: Partial<ShiftModifiers>) {
-  for (const k of Object.keys(d) as (keyof ShiftModifiers)[]) {
-    const v = d[k];
-    if (v === undefined) continue;
-    if (typeof v === 'boolean') {
-      (m as unknown as Record<string, boolean>)[k] ||= v;
-      continue;
-    }
-    const n = k as NumKey;
-    if (n === 'tipMul') m.tipMul += v - 1;
-    else if (n === 'callDistance') m.callDistance = Math.min(m.callDistance, v);
-    else if (ADD.has(n)) m[n] += v;
-    else if (MAX.has(n)) m[n] = Math.max(m[n], v);
-    else m[n] *= v;
-  }
-}
 
 export function combineUpdates(list: UpdateDef[]): ShiftModifiers {
   const m: ShiftModifiers = { ...BASE_MODIFIERS };
-  for (const u of list) merge(m, u.mods);
-  for (const s of activeSynergies(list.map((u) => u.id))) merge(m, s.mods);
+  for (const { mods } of list) {
+    for (const k of Object.keys(mods) as (keyof ShiftModifiers)[]) {
+      const v = mods[k];
+      if (typeof v === 'boolean') (m as unknown as Record<string, boolean>)[k] ||= v;
+      else if (typeof v === 'number') {
+        const n = k as NumKey;
+        if (n === 'callDistance') m[n] = Math.min(m[n], v);
+        else if (ADD.has(n)) m[n] += v;
+        else if (MAX.has(n)) m[n] = Math.max(m[n], v);
+        else m[n] *= v;
+      }
+    }
+  }
   return m;
 }
 
-// Dürüstlük Yaması makes no sense next to cards that add lies or pay for them.
-const HONESTY_BLOCKERS: UpdateId[] = ['ai', 'offline', 'merge', 'mood', 'door', 'p_hunter', 'p_bounty'];
-// Pairs that never sit together (Sesinden Tanırım needs a voice to listen to).
-const EXCLUDE: [UpdateId, UpdateId][] = [['p_ear', 'silent']];
-const RARITY_WEIGHT = { common: 3, rare: 1, legendary: 2 };
-const SYNERGY_WEIGHT = 2;
-const LEAK_CASH = 20;
-const LEAK_PREVIEW_CHANCE = 0.4; // a leaked build comes from the next rank's locked cards this often
-export { LEAK_CASH };
+// ---------- which update comes next ----------
+const UPDATE_CAP = 3; // in force at once; the oldest makes room
+// Pairs of different groups that never sit together: with her voice off nothing of the other one is left to notice.
+const SILENCED: UpdateId[] = [
+  'confidence', // the percentage is only spoken
+  'merge', // two voices, both mute
+  'confessor', // so is the confession
+  'scenic', // and the praise
+  'offline', // no voice, a late arrow and no distance: nothing to drive by
+];
+// The very first update of a career: funny, and the directions stay readable.
+const FIRST: UpdateId[] = ['confessor', 'beta_voice', 'convoy'];
+const PLAN_STEPS = 3000; // search steps before the plan gives up on the updates left
+const OLDEST = 1 / 3; // once all had their turn: one of this share that waited longest
 
-// Can `u` be offered (or leaked) next to the held cards? Ignores rank: callers filter unlock state.
-function fits(held: UpdateDef[], u: UpdateDef): boolean {
-  const ids = held.map((h) => h.id);
-  if (ids.includes(u.id)) return false;
-  if (u.upgradeOf && !ids.includes(u.upgradeOf)) return false;
-  if (held.some((h) => h.upgradeOf === u.id)) return false; // the upgrade is held
-  if (u.id === 'honesty' && ids.some((id) => HONESTY_BLOCKERS.includes(id))) return false;
-  if (HONESTY_BLOCKERS.includes(u.id) && ids.includes('honesty')) return false;
-  return !EXCLUDE.some(([a, b]) => (u.id === a && ids.includes(b)) || (u.id === b && ids.includes(a)));
-}
+const groupOf = (id: UpdateId): UpdateGroup | undefined => cardById(id).group;
+export const canStack = (a: UpdateId, b: UpdateId): boolean =>
+  a !== b && groupOf(a) !== groupOf(b) && !(a === 'silent' && SILENCED.includes(b)) && !(b === 'silent' && SILENCED.includes(a));
 
-// The held card the new one pushes out: its base (upgrade) or the voice module it replaces.
-export function replacedBy(held: UpdateDef[], u: UpdateDef): UpdateDef | null {
-  if (u.upgradeOf) return held.find((h) => h.id === u.upgradeOf) ?? null;
-  if (u.slot) return held.find((h) => h.slot === u.slot) ?? null;
-  return null;
-}
-
-function weightOf(held: UpdateDef[], u: UpdateDef): number {
-  const w = RARITY_WEIGHT[u.rarity];
-  return synergiesWith(held.map((h) => h.id), u.id).length > 0 ? w * SYNERGY_WEIGHT : w;
-}
-
-function draw(pool: UpdateDef[], held: UpdateDef[], rand: () => number): UpdateDef | null {
-  if (pool.length === 0) return null;
-  const ws = pool.map((u) => weightOf(held, u));
-  let r = rand() * ws.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < pool.length; i++) if ((r -= ws[i]) < 0) return pool.splice(i, 1)[0];
-  return pool.pop()!;
-}
-
-// Three cards: one courier perk, one YOLDAŞ update, one of either (when the pool allows).
-export function updateChoices(active: UpdateDef[], rand: () => number): UpdateDef[] {
-  const pool = UPDATES.filter((u) => isCardUnlocked(u.id) && fits(active, u));
-  const perks = pool.filter((u) => u.family === 'perk');
-  const updates = pool.filter((u) => u.family === 'update');
-  const out: UpdateDef[] = [];
-  for (const list of [perks, updates]) {
-    const u = draw(list, active, rand);
-    if (u) out.push(u);
-  }
-  const rest = [...perks, ...updates];
-  while (out.length < CHOICES) {
-    const u = draw(rest, active, rand);
-    if (!u) break;
-    out.push(u);
-  }
-  // Shuffle so the perk is not always the first card.
+function shuffled<T>(list: readonly T[], rand: () => number): T[] {
+  const out = [...list];
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
     [out[i], out[j]] = [out[j], out[i]];
@@ -300,24 +181,63 @@ export function updateChoices(active: UpdateDef[], rand: () => number): UpdateDe
   return out;
 }
 
-export interface Install { list: UpdateDef[]; installed: UpdateDef; replaced: UpdateDef | null; leaked: boolean; completed: SynergyDef[] }
+// Can every update in `left` still get a shift of its own, starting with shift `shift` of week `week`, after `held`?
+// Without looking ahead the last weeks run into two updates of one group.
+function fitsAll(left: UpdateId[], held: UpdateId[], week: number, shift: number, steps: { n: number }): boolean {
+  if (left.length === 0) return true;
+  if (steps.n-- <= 0) return false;
+  const beside = shift === 1 ? [] : held.slice(1 - UPDATE_CAP);
+  const last = shift === weekRule(week).shifts;
+  const size = (id: UpdateId) => left.filter((x) => groupOf(x) === groupOf(id)).length;
+  return left
+    .filter((id) => beside.every((h) => canStack(h, id)))
+    .sort((a, b) => size(b) - size(a))
+    .some((id) => fitsAll(left.filter((x) => x !== id), [...beside, id], last ? week + 1 : week, last ? 1 : shift + 1, steps));
+}
 
-// Adds a picked card to the held list: resolves a leak into a real update, drops what it replaces and reports the
-// synergies it completed.
-export function installCard(held: UpdateDef[], picked: UpdateDef, rand: () => number): Install {
-  let card = picked;
-  const leaked = !!picked.leak;
-  if (leaked) {
-    const ok = UPDATES.filter((u) => u.family === 'update' && !u.leak && fits(held, u));
-    const next = currentRankIndex() + 1;
-    const preview = ok.filter((u) => cardRankIndex(u.id) === next);
-    const unlocked = ok.filter((u) => isCardUnlocked(u.id));
-    const from = preview.length > 0 && (rand() < LEAK_PREVIEW_CHANCE || unlocked.length === 0) ? preview : unlocked;
-    card = from.length > 0 ? from[Math.floor(rand() * from.length)] : picked;
-  }
-  const replaced = card.leak ? null : replacedBy(held, card);
-  const before = new Set(activeSynergies(held.map((h) => h.id)).map((s) => s.id));
-  const list = card.leak ? held : [...held.filter((h) => h !== replaced), card];
-  const completed = activeSynergies(list.map((h) => h.id)).filter((s) => !before.has(s.id));
-  return { list, installed: card, replaced, leaked, completed };
+export interface NextUpdate { id: UpdateId; held: UpdateId[]; seen: UpdateId[] }
+
+// The update of a career shift. held: this week's, oldest first. seen: every one had so far, the latest last. None comes
+// back before the others had their turn, unless only updates that cannot stack with the held ones are left.
+export function nextUpdate(week: Pick<WeekView, 'week' | 'shift'>, held: readonly UpdateId[], seen: readonly UpdateId[], rand: () => number): NextUpdate {
+  const beside = week.shift === 1 ? [] : held.slice(1 - UPDATE_CAP);
+  const free = (ids: readonly UpdateId[]) => ids.filter((id) => beside.every((h) => canStack(h, id)));
+  const fresh = YOLDAS_UPDATES.map((u) => u.id).filter((id) => !seen.includes(id));
+  const last = week.shift === weekRule(week.week).shifts;
+  const after = last ? ([week.week + 1, 1] as const) : ([week.week, week.shift + 1] as const);
+  const open = shuffled(free(seen.length === 0 ? FIRST : fresh), rand);
+  const waited = free(seen);
+  const id = open.find((x) => fitsAll(fresh.filter((y) => y !== x), [...beside, x], ...after, { n: PLAN_STEPS }))
+    ?? open[0]
+    ?? shuffled(waited.slice(0, Math.ceil(waited.length * OLDEST)), rand)[0];
+  return { id, held: [...beside, id], seen: [...seen.filter((x) => x !== id), id] };
+}
+
+export const randomUpdate = (rand: () => number): UpdateDef => YOLDAS_UPDATES[Math.floor(rand() * YOLDAS_UPDATES.length)];
+
+// ---------- the courier's cards ----------
+const CHOICES = 3;
+const STRONGER_WEIGHT = 3; // the stronger form of a held card turns up more often
+
+// The held card a new one pushes out: the base of its stronger form.
+export const replacedBy = (held: UpdateDef[], card: UpdateDef): UpdateDef | null => held.find((h) => h.id === card.upgradeOf) ?? null;
+
+export const installCard = (held: UpdateDef[], card: UpdateDef): UpdateDef[] => [...held.filter((h) => h.id !== card.upgradeOf), card];
+
+// Three cards to pick from. usable: may this one come at all (rank). surely: at least one of these must be among them.
+export function cardChoices(held: UpdateDef[], usable: (id: UpdateId) => boolean, rand: () => number, surely: (id: UpdateId) => boolean = () => false): UpdateDef[] {
+  const has = (id?: UpdateId) => held.some((h) => h.id === id);
+  const pool = PERKS.filter((c) => usable(c.id) && !has(c.id) && (!c.upgradeOf || has(c.upgradeOf)) && !held.some((h) => h.upgradeOf === c.id));
+  const take = (from: UpdateDef[]): UpdateDef => {
+    const weight = (c: UpdateDef) => (c.upgradeOf ? STRONGER_WEIGHT : 1);
+    let r = rand() * from.reduce((a, c) => a + weight(c), 0);
+    const card = from.find((c) => (r -= weight(c)) < 0) ?? from[from.length - 1];
+    pool.splice(pool.indexOf(card), 1);
+    return card;
+  };
+  const out: UpdateDef[] = [];
+  const promised = pool.filter((c) => surely(c.id));
+  if (promised.length) out.push(take(promised));
+  while (out.length < CHOICES && pool.length) out.push(take(pool));
+  return shuffled(out, rand);
 }

@@ -81,7 +81,7 @@ export function createMinimap(parent: HTMLElement) {
     tex = null; // baked on the first visible frame
   }
 
-  function draw(nav: NavView, fakes: boolean) {
+  function draw(nav: NavView) {
     if (!g || !graph || !getInfo || size === 0) return;
     if (!tex) bake(graph);
     if (!tex) return;
@@ -122,7 +122,7 @@ export function createMinimap(parent: HTMLElement) {
     };
     const info = getInfo();
     for (const id of info.discovered) mark(id, '✕');
-    if (fakes) for (const id of info.revealed) mark(id, '?');
+    for (const id of info.revealed) mark(id, '?');
 
     if (nav.dest) {
       toScreen(nav.dest.x, nav.dest.z, p);
@@ -154,7 +154,7 @@ export function createMinimap(parent: HTMLElement) {
     g.fill();
   }
 
-  function update(nav: NavView, show: boolean, fakes: boolean) {
+  function update(nav: NavView, show: boolean) {
     if (show !== visible) {
       visible = show;
       root.classList.toggle('show', show);
@@ -164,7 +164,7 @@ export function createMinimap(parent: HTMLElement) {
     const now = performance.now();
     if (now - lastDraw < FRAME_MS) return;
     lastDraw = now;
-    draw(nav, fakes);
+    draw(nav);
   }
 
   return { setSource, update };

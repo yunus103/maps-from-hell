@@ -340,7 +340,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .hud-sub.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 /* menus: a wide, smaller strip docked at the very bottom, below the cards */
-.hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
+.hud[data-phase="board"] .hud-sub, .hud[data-phase="cards"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
   bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em); font-size: 1.1em; padding: 0.4em 1em 0.5em;
 }
 /* wide screens: beside the payout slip, not over its last lines and buttons */
@@ -764,11 +764,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .upd-info { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
 .upd-name { font-size: 1.3em; font-weight: 900; }
 .upd-desc { font-size: max(12px, 1em); opacity: 0.85; line-height: 1.3; }
-.screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 4.8em); } /* keep cards and chips clear of the docked subtitles */
+.screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 4.8em); } /* keep cards and chips clear of the docked subtitles */
 .upd-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4em; color: var(--cream); }
 .upd-active-label { opacity: 0.7; margin-right: 0.2em; }
 .upd-chip { padding: 0.15em 0.6em; border-radius: 99px; background: var(--asphalt); border: 0.13em solid var(--cream); font-size: max(11px, 0.9em); }
-.upd-chip-none { background: none; border-style: dashed; opacity: 0.7; }
 
 /* ---- pause ---- */
 .panel {
@@ -1003,7 +1002,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="free"]) .hud-sub {
     font-size: max(12px, 1em); bottom: calc(var(--inset-b) + 3em); max-width: min(34em, 100cqw - 2 * var(--thumb-band));
   }
-  .hud[data-phase="board"] .hud-sub, .hud[data-phase="update"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
+  .hud[data-phase="board"] .hud-sub, .hud[data-phase="cards"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
     font-size: max(12px, 0.95em); bottom: calc(0.4 * var(--inset-b)); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em);
   }
   /* the slip and its buttons fill the screen, but for the corner under the buttons */
@@ -1013,17 +1012,13 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   }
   /* one slim line at a time under the order strip and the tip row, above the road and the drift meter; centred between
      the left edge and the phone, and never wider than the passenger card on the phone's left leaves */
-  .hud-toasts, .hud-door, .hud[data-phase="driving"] ~ .syn-toast {
+  .hud-toasts, .hud-door {
     left: calc((var(--inset-l) + 100cqw - var(--inset-r) - 16em) / 2);
     max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 35.5em);
   }
   .hud-toasts { font-size: 11px; top: calc(var(--inset-t) + 5.3em); bottom: auto; }
   .hud:has(.tip-row.noted .tip-note-sub:not(:empty)) .hud-toasts { top: calc(var(--inset-t) + 7em); } /* below the two-line tip note */
-  .hud-door.show ~ .hud-toasts, #ui:has(.syn-toast.show) .hud[data-phase="driving"] .hud-toasts { top: calc(var(--inset-t) + 8.4em); }
-  /* a synergy banner still up from the board when the drive starts */
-  .hud[data-phase="driving"] ~ .syn-toast { top: calc(var(--inset-t) + 5.3em); flex-direction: row; gap: 0.7em; padding: 0.15em 0.9em 0.2em; font-size: 11px; }
-  .hud[data-phase="driving"] ~ .syn-toast .syn-toast-name { font-size: 1.2em; }
-  .hud[data-phase="driving"] ~ .syn-toast .syn-toast-desc { display: none; }
+  .hud-door.show ~ .hud-toasts { top: calc(var(--inset-t) + 8.4em); }
   .toast { padding: 0.2em 0.8em 0.25em 0.5em; gap: 0.45em; border-radius: 0.8em; }
   .toast-ico { width: 1.6em; height: 1.6em; }
   .toast-ico.fb { font-size: 1.3em; }
@@ -1040,7 +1035,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
   .screen { padding: calc(var(--inset-t) + 0.4em) calc(var(--inset-r) + 0.6em) calc(var(--inset-b) + 0.4em) calc(var(--inset-l) + 0.6em); gap: 0.7em; }
   /* board / update: room for a two-line docked subtitle */
-  .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
+  .screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
   .scr-board .scr-sub { display: none; }
   .screen.scr-board:has(.tip-help) { gap: 0.3em; } /* the tip ends above the subtitle */
@@ -1142,8 +1137,6 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 @container app (max-height: 380px) {
   .scr-board .ticket-art { display: none; }
   /* long card texts push the loaded chips down to the subtitle: no room for the folded receipt between them */
-  .upd-active { transition: opacity 0.2s; }
-  .hud:has(.hud-result.docked) ~ .screens .upd-active { opacity: 0; }
 }
 
 /* an SE in landscape: the order strip drops its item art to clear the radio button */
@@ -1315,7 +1308,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
 @container app (orientation: portrait) {
   #ui .screen { padding-top: calc(var(--inset-t) + 3.4em); }
   html.is-touch #ui .screen { padding-top: calc(var(--inset-t) + 44px + 0.8em); }
-  .screen.scr-update, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 6em); }
+  .screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 6em); }
 
   .screen.scr-home {
     flex-direction: column; justify-content: flex-start; gap: 1.2em;
@@ -1390,7 +1383,6 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .upd { flex-direction: row; align-items: center; gap: 1em; text-align: left; }
   .upd-flip { flex: none; width: 7.5em; }
   .upd-info { flex: 1; min-width: 0; align-items: flex-start; }
-  .upd-info .tag-row { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

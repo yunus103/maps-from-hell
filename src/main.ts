@@ -63,7 +63,6 @@ import { shareCard, type ShareMark } from './share/card';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
-import { createSynergyToast } from './ui/synergyToast';
 import { activeVehicle } from './game/vehicles';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
@@ -99,9 +98,11 @@ const params = new URLSearchParams(location.search);
 const DEV = params.has('dev');
 const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
-const CLOCK_PHASES: GamePhase[] = ['ftue', 'city', 'board', 'driving', 'update', 'continue'];
+const CLOCK_PHASES: GamePhase[] = ['ftue', 'city', 'board', 'driving', 'update', 'cards', 'continue'];
 const NO_CITY_EVENTS: CityEvent[] = [];
 const FREE_CLOCK = 0.5; // free drive's traffic density: midday, outside both rush hours
+const NIGHT_CITY_CLOCK = 0.5; // no rush hour on the Night Shift either
+const CONVOY_LINE_TTL = 4; // s
 const CRASH_LINE_COOLDOWN = 8; // s; also starts on a fake-road hit, which has its own line
 const CRASH_LINE_TTL = 4; // s a crash line may wait out nav lines
 const CONTINUE_GRACE = 3; // s without damage after a continue puts the car back on the road
@@ -602,7 +603,7 @@ function createGame(graph: WorldGraph) {
   const shift = createShift(graph, voice);
   const damage = createDamage(scene, car.model);
   const markers = createMarkers(scene, camera);
-  const city = createCity(scene, world, graph, camera, () => (shift.state.phase === 'free' ? FREE_CLOCK : shift.state.clock01));
+  const city = createCity(scene, world, graph, camera, () => (shift.state.phase === 'free' ? FREE_CLOCK : shift.state.mods.night ? NIGHT_CITY_CLOCK : shift.state.clock01));
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
@@ -618,7 +619,8 @@ function createGame(graph: WorldGraph) {
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
     freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),
     pickOffer: (i) => shift.pickOffer(i),
-    pickUpdate: (i) => shift.pickUpdate(i),
+    closeUpdate: () => shift.closeUpdate(),
+    pickCard: (i) => shift.pickCard(i),
     continueShift: () => void showRewardedAd().then((ok) => ok && shift.acceptContinue()),
     declineContinue: () => shift.declineContinue(),
     resume: () => shift.setPaused(false),
@@ -652,7 +654,6 @@ function createGame(graph: WorldGraph) {
         shift.startDaily();
       }),
   });
-  const synergyToast = createSynergyToast(uiRoot); // after the screens: shows over the order board
   const garage = createGarage(uiRoot);
   const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot, stageProbe(city));
   const doorFigure = createDoorFigure(scene, voice);
@@ -660,7 +661,7 @@ function createGame(graph: WorldGraph) {
   return {
     voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
     npcVoice: createNpcVoice({ fallbackSfx: true }), // pedestrian lines; the "hey" sfx while they are unvoiced
-    hud, driftMeter, passengerCard, mechPrompt, screens, garage, synergyToast, cutscene, doorFigure, discovery,
+    hud, driftMeter, passengerCard, mechPrompt, screens, garage, cutscene, doorFigure, discovery,
   };
 }
 // The title can receive a gesture well before playIntro starts. Keep its audio unlock from also
@@ -1077,10 +1078,11 @@ function onPhase(phase: GamePhase) {
   }
 }
 
-// FTUE teaches the route without traffic; everything else follows the shift's Live Traffic modifier.
+// FTUE teaches the route without traffic; everything else follows the shift's updates.
 function syncDensity() {
   const { shift, city } = game!;
-  city.setDensity(shift.state.phase === 'ftue' ? 0 : shift.state.mods.trafficMul);
+  const { trafficMul, jam, convoy } = shift.state.mods;
+  city.setDensity(shift.state.phase === 'ftue' ? 0 : trafficMul, jam, convoy);
 }
 
 // Everything after physics: city, damage, navigator, drift, passengers, package feedback, mechanic, shift, and
@@ -1089,7 +1091,7 @@ let lastDropoff: Place | null = null; // the door figure's spot on maps without 
 function updateGame(dt: number, impact: number) {
   if (!game) return;
   const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, npcVoice } = game;
-  const { hud, driftMeter, passengerCard, mechPrompt, screens, synergyToast, cutscene, doorFigure } = game;
+  const { hud, driftMeter, passengerCard, mechPrompt, screens, cutscene, doorFigure } = game;
   const sample = sampleCar(impact);
   const phase = shift.state.phase;
   const live = DRIVE_PHASES.includes(phase);
@@ -1136,6 +1138,8 @@ function updateGame(dt: number, impact: number) {
   for (const e of cityEvents) {
     drift.onCityEvent(e);
     if (e.type === 'pedHit') shift.penalty('pedestrian'); // shift ignores it outside 'driving'
+    if (e.type === 'nearMiss' && e.target === 'car') shift.nearMiss();
+    if (e.type === 'convoy' && phase === 'driving') voice.say('convoy_near', { ttl: CONVOY_LINE_TTL });
   }
   for (const e of drift.update(dt, sample, shift.state)) {
     driftMeter.event(e);
@@ -1230,15 +1234,12 @@ function updateGame(dt: number, impact: number) {
         nav.endShift(e.reason);
         if (shift.state.daily !== null) writeJSON(DAILY_LOG_KEY, { day: shift.state.daily, ...runLog });
         break;
-      case 'synergy':
-        synergyToast.show(e.id);
-        break;
       case 'layout':
-        // Traffic and pedestrians only pick up the new fake roads on a reset.
+        // Traffic and pedestrians only pick up the new fake roads on a reset; the car is about to be put at the spawn.
         level.traps?.reroll(e.seed);
         nav.setSeed(e.daily ? e.seed : null);
         Object.assign(runLog, { marks: [], walls: 0, smashed: 0 });
-        city.reset(car.model.group.position.x, car.model.group.position.z);
+        city.reset(graph!.spawn.x, graph!.spawn.z, graph!.spawn.heading);
         break;
       case 'phase':
         onPhase(e.phase);
@@ -1254,7 +1255,7 @@ function updateGame(dt: number, impact: number) {
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {
     clockLit = true;
-    lighting.setTimeOfDay(shift.state.clock01);
+    lighting.setTimeOfDay(shift.state.mods.night ? 1 : shift.state.clock01);
   }
   hud.update({ nav: nav.view(), subtitle: voice.current(), shift: shift.state, speedKmh: car.stats.speed * 3.6 });
   driftMeter.update(drift.view(), after);

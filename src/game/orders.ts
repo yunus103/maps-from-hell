@@ -295,7 +295,7 @@ export const distanceFare = (m: number): number => districtTuning().farePerM * m
 interface OfferScale { pay: number; time: number }
 
 export function buildOffer(
-  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, mods: ShiftModifiers,
+  graph: RoadGraph, from: RoutePos, item: ItemDef, pickup: Place, dropoff: Place, long: boolean, _mods: ShiftModifiers,
   scale?: OfferScale,
 ): OrderOffer {
   const kind = item.package;
@@ -303,7 +303,7 @@ export function buildOffer(
   const toDropoff = routeLeg(graph, toPickup.end, dropoff);
   const routeLength = toPickup.length + toDropoff.length;
   const timeMul = kind === 'urgent' ? URGENT_TIME : kind === 'heavy' ? HEAVY_TIME : 1;
-  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * mods.timeBudgetMul * rookieTimeScale;
+  const raw = (legSeconds(toPickup) + legSeconds(toDropoff) + EXPECTED_SLACK + LIE_SLACK_S) * timeMul * rookieTimeScale;
   const expectedTime = Math.max(MIN_TIME, raw * (scale?.time ?? 1));
   const fare = Math.round(FARE_BASE + distanceFare(routeLength));
   const v = activeVehicle();
@@ -497,7 +497,7 @@ export function updatePackage(order: ActiveOrder, car: CarSample, dt: number, mo
       const f = order.offer.item.fragility ?? 1;
       let loss = 0;
       if (impact >= FRAGILE_MIN_IMPACT) loss += (impact - FRAGILE_HIT_FREE) * FRAGILE_HIT_MUL * f * mods.packageDamageMul;
-      if (car.drifting && Math.abs(car.beta) > FRAGILE_DRIFT_BETA) loss += FRAGILE_DRIFT_PER_S * f * dt * mods.packageDamageMul * mods.packageDriftMul;
+      if (car.drifting && Math.abs(car.beta) > FRAGILE_DRIFT_BETA) loss += FRAGILE_DRIFT_PER_S * f * dt * mods.packageDamageMul;
       order.packageHealth = Math.max(0, order.packageHealth - loss * activeVehicle().fragileCare);
       return order.packageHealth <= 0;
     }

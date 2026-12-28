@@ -15,7 +15,7 @@ const HES_PITCH = 1.0;
 const SUB_MIN = 2.5;
 const SUB_MAX = 7;
 const SUB_TAIL = 1.2;
-const BETA_CHANCE = 0.3;
+const BETA_CHANCE = 0.5;
 const READ_CHARS_PER_S = 14; // how long a line "plays" when it is only a subtitle
 const PENDING_MAX_MS = 10000; // a nav line older than this is not replayed on the first gesture
 // One speaking slot. Waiting lines are re-judged every frame (their valid() and how long they waited); when the
@@ -102,17 +102,15 @@ interface Clip {
 // Lines the player must hear in full: never dropped for waiting (only when their valid() says so), cut only by a
 // nav line that waited NAV_HOLD_CRITICAL (and then replayed if they had barely started).
 const CRITICAL = new Set<LineId>([
-  'shift_start', 'shift_board', 'shift_update', 'shift_evening', 'shift_evening_low', 'shift_end',
+  'shift_start', 'shift_board', 'shift_evening', 'shift_evening_low', 'shift_end',
   're_tip', 're_five_star', 're_two_star', 're_one_star', 're_cake_ruined', 're_picked_up', 're_cancel', 're_suspended', 're_towed',
   're_crash_mine', 're_dead_end', 're_combo',
   'ftue_1', 'ftue_3', 'ftue_hint_tells', 'ftue_pickup', 'ftue_hired',
-  'upd_reverse', 'upd_sponsored', 'upd_silent', 'upd_honesty', 'upd_rhyme', 'upd_beta', 'upd_ai', 'upd_speedrun', 'upd_offline',
-  'upd_drift', 'upd_passenger', 'upd_traffic',
 ]);
 
-// YOLDAŞ v2 reactions the player must hear (mood changes, lie punchlines); the navigator gives them a valid() so a
+// The day's update, and reactions the player must hear (mood changes, lie punchlines); the navigator gives them a valid() so a
 // late one drops instead of playing out of context.
-const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|fell_|morning_|door_wrong)/;
+const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|fell_|confess_|morning_|door_wrong|upd_|night_)/;
 
 // Crash-like reactions share one topic, so a pile-up gets one line.
 function topicOf(id: LineId): string {

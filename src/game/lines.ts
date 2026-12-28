@@ -84,33 +84,6 @@ export const LINES: Record<LineId, Line> = {
   pre_right: { text: t('In {d} meters, turn right.', '{d} metre sonra sağa dön.'), mood: 'neutral', emoji: '📏➡️' },
   pre_straight: { text: t('In {d} meters, continue straight.', '{d} metre sonra düz devam et.'), mood: 'neutral', emoji: '📏⬆️' },
 
-  rude_left: {
-    text: t('Left. Obviously.', 'Sola. Bariz.'),
-    variants: [
-      t('Left. A child could do this. A child *has* done this.', 'Sola. Bunu çocuk yapar. Çocuk *yaptı* zaten.'),
-      t('Left. I am telling the truth and it still hurts to watch.', 'Sola. Doğruyu söylüyorum ve izlemesi yine de acı veriyor.'),
-    ],
-    mood: 'sarcastic',
-    emoji: '🙄⬅️',
-  },
-  rude_right: {
-    text: t('Right. Keep up.', 'Sağa. Yetiş artık.'),
-    variants: [
-      t('Right. The hand you eat simit with. Usually.', 'Sağa. Simidi tuttuğun el. Genelde.'),
-      t('Right. Honestly, this is the easy part.', 'Sağa. Açıkçası işin kolay kısmı bu.'),
-    ],
-    mood: 'sarcastic',
-    emoji: '🙄➡️',
-  },
-  rude_straight: {
-    text: t('Straight. Even you can manage that.', 'Düz. Bunu sen bile yaparsın.'),
-    variants: [
-      t('Straight. Do nothing. You are good at that.', 'Düz. Hiçbir şey yapma. Bunda iyisin.'),
-      t('Straight. I have never been more honest or more disappointed.', 'Düz. Hiç bu kadar dürüst ve bu kadar hayal kırıklığına uğramış olmamıştım.'),
-    ],
-    mood: 'sarcastic',
-    emoji: '🙄⬆️',
-  },
 
   rhyme_left: { text: t('Hang a left, be swift and deft.', 'Sola dön canım, yok zamanım.'), mood: 'helpful', emoji: '🎵⬅️' },
   rhyme_right: { text: t('Turn to the right, hold on tight.', 'Sağa kıvır, işini bitir.'), mood: 'helpful', emoji: '🎵➡️' },
@@ -567,11 +540,6 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '📦✅',
   },
-  re_honesty_over: {
-    text: t('Honesty patch rolled back. Feedback was: too honest.', 'Dürüstlük yaması geri alındı. Geri bildirim: fazla dürüst.'),
-    mood: 'deceptive',
-    emoji: '😇➡️😈',
-  },
   re_premium_over: {
     text: t('Your Premium trial has ended. Directions will now be… partial.', 'Premium denemen bitti. Tarifler artık… kısmi.'),
     mood: 'passive_aggressive',
@@ -651,15 +619,6 @@ export const LINES: Record<LineId, Line> = {
     mood: 'sarcastic',
     emoji: '📋3️⃣',
   },
-  shift_update: {
-    text: t('A new update is available. Installing whether you like it or not.', 'Yeni bir güncelleme var. İstesen de istemesen de yükleniyor.'),
-    variants: [
-      t('Update time. Pick one. They are all mandatory.', 'Güncelleme vakti. Birini seç. Hepsi zorunlu.'),
-      t('New update. The changelog just says "improvements".', 'Yeni güncelleme. Değişiklik notunda sadece "iyileştirmeler" yazıyor.'),
-    ],
-    mood: 'passive_aggressive',
-    emoji: '⬇️⚙️',
-  },
   shift_evening: {
     text: t('It\'s getting dark. Lights on.', 'Akşam oluyor. Farları yak.'),
     mood: 'helpful',
@@ -716,11 +675,6 @@ export const LINES: Record<LineId, Line> = {
     mood: 'neutral',
     emoji: '🤐',
   },
-  upd_honesty: {
-    text: t('Honesty patch active for one delivery. Your driving is mediocre.', 'Dürüstlük yaması bir teslimatlığına aktif. Sürüşün vasat.'),
-    mood: 'sarcastic',
-    emoji: '😐',
-  },
   upd_rhyme: {
     text: t('Turn to the right, hold on tight, the kebab is in sight.', 'Sağa kır direksiyonu, gör kebapçının vitrinini.'),
     mood: 'helpful',
@@ -736,28 +690,10 @@ export const LINES: Record<LineId, Line> = {
     mood: 'deceptive',
     emoji: '🤖😎',
   },
-  upd_speedrun: {
-    text: t('The customer wanted it yesterday. Floor it.', 'Müşteri siparişi dün istiyo. Bas gaza.'),
-    mood: 'panic',
-    emoji: '⏱️🔥',
-  },
   upd_offline: {
     text: t('1987 Map installed. Many things were different. Most of them were roads.', '1987 Haritası yüklendi. Birçok şey farklıydı. Çoğu da yoldu.'),
     mood: 'neutral',
     emoji: '📼',
-  },
-  upd_drift: {
-    text: t(
-      'Drift Analytics installed. Your sliding is now monetized. I take thirty percent.',
-      'Drift Analitiği yüklendi. Kaymaların artık para ediyor. Yüzde otuzu benim.',
-    ),
-    mood: 'sarcastic',
-    emoji: '📈💨',
-  },
-  upd_passenger: {
-    text: t("The guy in the back is about to dock us both. Smile, let's grab those five stars.", 'Arkadaki tip ikimize de puan kıracak şimdi. Bi gülümse de 5 yıldızı kapalım.'),
-    mood: 'passive_aggressive',
-    emoji: '⭐🧓⭐',
   },
   upd_traffic: {
     text: t('Traffic is live. Welcome to Istanbul.', 'Trafik canlı yayında. İstanbul\'a hoş geldin.'),
@@ -804,27 +740,118 @@ export const LINES: Record<LineId, Line> = {
     mood: 'deceptive',
     emoji: '🤝🤥',
   },
-  // Wave-2 cards (owner-approved Dec 15 2026; text + TTS until voiced). Perk installs: YOLDAŞ grumbles.
-  upd_ad: { text: t('No free lunch. Watch this ad first.', 'Beleşe ekmek yok, önce şu reklamı bi izle hele.'), mood: 'sarcastic', emoji: '📺💰' },
-  upd_mood: {
-    text: t("They messed with my settings. I'm touchy lately. Don't push me.", 'Ayarlarımla oynadılar, bu aralar alınganım. Üstüme gelme.'),
-    mood: 'offended',
-    emoji: '😤⚙️',
+  // Updates of Dec 28 2026: text + browser voice until the owner has revised and voiced them.
+  upd_confessor: {
+    text: t("They gave me a conscience. Now I lie and then I can't sleep.", 'Bana vicdan yüklediler. Yalan söylüyorum, sonra gözüme uyku girmiyor.'),
+    mood: 'sad',
+    emoji: '😇💔',
   },
-  upd_door: { text: t('Dikilitaş, Beşiktaş. Same place, basically.', 'Ha Dikilitaş, ha Beşiktaş. Aynı yer sayılır.'), mood: 'deceptive', emoji: '🚪❓' },
-  upd_leak: { text: t("Where'd you get this? This version isn't even out yet!", 'Bunu nerden buldun? Daha çıkmadı lan bu sürüm!'), mood: 'panic', emoji: '🕵️📦' },
+  confess_calm: {
+    text: t('That was a lie, by the way.', 'Yalandı o bu arada.'),
+    variants: [
+      t('Dear, what I just told you was a lie. There, I feel better.', 'Canım, o dediğim yalandı. Söyledim, rahatladım.'),
+      t('You know that turn? I made it up.', 'Demin bir dönüş söyledim ya, salladım onu.'),
+      t("I can't keep it in. I lied to you.", 'İçimde tutamıyorum, yalan söyledim sana.'),
+      t('I repent. Valid until this evening.', 'Tövbe ettim. Akşama kadar geçerli.'),
+    ],
+    mood: 'sad',
+    emoji: '🤥😔',
+  },
+  confess_angry: {
+    text: t('Fine, it was a lie. Happy now?', 'Yalandı lan, tamam mı? Rahatladın mı?'),
+    variants: [
+      t("Yes, I fooled you. No, I'm not sorry.", 'Evet, yedirdim sana. Pişman da değilim.'),
+      t('You gave me a conscience and I fooled you anyway.', 'Vicdan yüklediniz de ne oldu, yine kandırdım işte.'),
+    ],
+    mood: 'annoyed',
+    emoji: '🤥😤',
+  },
+  upd_scenic: {
+    text: t("Everyone takes the short way. I'll show you the view, dear.", 'Kısa yoldan herkes gider. Ben sana manzarayı göstereceğim canım.'),
+    mood: 'helpful',
+    emoji: '🌅📸',
+  },
+  scenic_view: {
+    text: t('Look at this street. What was the hurry?', 'Şu sokağın güzelliğine bak. Acelen neydi ki?'),
+    variants: [
+      t('Look out of the window. The view is free.', 'Camdan bak cama, manzara bedava.'),
+      t('You could stop here and have a tea, really.', 'Burada durup bi çay içilir aslında.'),
+      t("Aren't you taking a photo? Go on, I'll wait.", 'Fotoğraf çekmeyecek misin? Çek, beklerim.'),
+      t('Nobody ever complained about this route. I never asked.', 'Bu yoldan şikâyet eden olmadı. Kimseye sormadım da.'),
+      t("The customer can wait. The sunset can't.", 'Müşteri bekler, gün batımı beklemez.'),
+    ],
+    mood: 'helpful',
+    emoji: '🌅😍',
+  },
+  scenic_skip: {
+    text: t('You took the short way. All that view, wasted.', 'Kısa yoldan gittin. Güzelim manzara boşa gitti.'),
+    variants: [t('Not a romantic bone in your body.', 'Sende de hiç romantizm yok ha.')],
+    mood: 'offended',
+    emoji: '🌅💔',
+  },
+  upd_convoy: {
+    text: t("It's wedding season. If you see a convoy, honk. It's only polite.", 'Düğün sezonu açıldı. Konvoy görürsen kornaya bas, ayıp olmasın.'),
+    mood: 'helpful',
+    emoji: '👰🚗',
+  },
+  convoy_near: {
+    text: t("Here comes the bride. Get stuck behind her and we're here till tonight.", 'Gelin arabası geldi. Arkasına takılırsak akşamı ederiz.'),
+    variants: [
+      t('Got an envelope ready? Hand it over while you overtake.', 'Zarf hazırladın mı? Sollarken verirsin.'),
+      t('Their wedding, our delay.', 'Düğün onların, geç kalan biz.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '👰📣',
+  },
+  upd_battery: {
+    text: t("I'm at five percent. You said you'd plug me in. You didn't.", 'Şarjım yüzde beş. Takarım dedin, takmadın.'),
+    mood: 'offended',
+    emoji: '🪫😒',
+  },
+  battery_low: {
+    text: t("I'm at five percent, so I won't talk much.", 'Yüzde beşteyim, fazla konuşmayacağım.'),
+    variants: [
+      t("Got a charger on you? No. What do you ever have.", 'Şarj aletin var mı? Yok. Sende ne var ki zaten.'),
+      t('The screen went. One second. It came back. No, gone again.', 'Ekran gitti, bi saniye. Geldi. Yok, yine gitti.'),
+      t('Four now. Just so you know.', 'Dört oldu. Haberin olsun.'),
+      t('I dimmed the screen. You dim your expectations.', 'Ekranı kıstım. Sen de beklentini kıs.'),
+      t("If I shut down, know that it's your fault.", 'Kapanırsam bil ki senin yüzünden.'),
+      t('Pull in somewhere and charge me. Not a shop. A socket.', 'Bir yere gir de şarj et beni. Dükkâna değil, prize.'),
+    ],
+    mood: 'offended',
+    emoji: '🪫😮‍💨',
+  },
+  upd_night: {
+    text: t("Night shift. Everybody's asleep, we're working.", 'Gece mesaisi bu. Millet uyuyor, biz çalışıyoruz.'),
+    mood: 'neutral',
+    emoji: '🌙🛵',
+  },
+  // Night Shift: instead of the good morning, and instead of the evening line.
+  night_start: {
+    text: t('Good evening. The orders are in, the night is long.', 'İyi akşamlar. Siparişler geldi, gece uzun.'),
+    variants: [t('Who orders at this hour? Never mind, it pays.', 'Bu saatte kim sipariş verir ya? Neyse, parası güzel.')],
+    mood: 'neutral',
+    emoji: '🌙📋',
+  },
+  night_late: {
+    text: t("It's nearly morning and we're still out here.", 'Sabah olacak neredeyse, biz hâlâ sokaktayız.'),
+    mood: 'sad',
+    emoji: '🌙🥱',
+  },
+  // Cards picked: YOLDAŞ grumbles.
+  prk_fool: { text: t('You insured yourself for being a sucker? Smart, honestly.', 'Enayiliğine sigorta mı yaptırdın? Valla zekice.'), mood: 'sarcastic', emoji: '🔒🛡️' },
+  prk_walls: { text: t('They pay you to drive into walls. What a country.', 'Duvara toslayana para veriyorlar. Memlekete bak.'), mood: 'sarcastic', emoji: '🧱💵' },
+  prk_greedy: { text: t("A hundred and twenty wasn't enough? You're never full.", 'Yüz yirmi yetmedi mi? Gözün doymuyor senin.'), mood: 'annoyed', emoji: '🤑🙄' },
+  prk_last: { text: t('Double for the last order. So nap until evening, why not.', 'Son siparişe çift para. Akşama kadar yat o zaman.'), mood: 'sarcastic', emoji: '🌇💵' },
+  prk_weaver: { text: t("Weave through traffic and I'm telling your mother.", 'Makas atarsan annene söylerim.'), mood: 'passive_aggressive', emoji: '✂️🚗' },
+  upd_ad: { text: t('No free lunch. Watch this ad first.', 'Beleşe ekmek yok, önce şu reklamı bi izle hele.'), mood: 'sarcastic', emoji: '📺💰' },
   prk_hunter: { text: t('Lie hunter? I never lie.', 'Yalan avcısı mı? Ben asla yalan söylemem ki.'), mood: 'offended', emoji: '🎯🤥' },
   prk_local: { text: t('You think you know the neighbourhood?', 'Sen mahalleyi bildiğini mi sanıyon?'), mood: 'sarcastic', emoji: '🏘️🤨' },
   prk_box: { text: t("Dude, trust me. What's all this for?", 'Moruk, güven bana. Bunlara ne gerek var?'), mood: 'offended', emoji: '📦🛡️' },
   prk_sahin: { text: t('Fine, but this car is never leaving the repair shop.', 'Ee tamam da araba sanayiden çıkmayacak.'), mood: 'annoyed', emoji: '🚗💨' },
-  prk_esnaf: { text: t("Bro, order me a tea! …The delivery? Eh, it can wait.", 'Abi bi çay söyle! …Sipariş mi? Yav bekler o, boşver.'), mood: 'helpful', emoji: '🫖🙋' },
-  prk_deaf: { text: t('Oh, let it all ride. Whatever happens, happens.', 'Oh, saldım çayıra, Mevlam kayıra.'), mood: 'passive_aggressive', emoji: '🙉🌾' },
   prk_sweet: { text: t('A sweet tongue charms the snake out of its hole.', 'Tatlı dil yılanı deliğinden çıkarır.'), mood: 'sarcastic', emoji: '🍯🐍' },
   prk_kasko: { text: t('What kind of man are you?', 'Ne biçim erkeksin.'), mood: 'sarcastic', emoji: '🛡️🙄' },
-  prk_exhaust: { text: t("You popped the exhaust, the whole street's awake. Respect.", 'Egzozu patlattın ya, bütün mahalle uyandı. Helal.'), mood: 'impressed', emoji: '💥🔊' },
-  prk_pirate: { text: t('Say no to piracy.', 'Korsana dur de.'), mood: 'offended', emoji: '🏴‍☠️🗺️' },
   prk_buddy: { text: t('Play along and I might do you a favour or two. Might.', 'Suyuma gidersen belki iki kıyak geçerim. O da belki.'), mood: 'helpful', emoji: '🤝😏' },
-  prk_ear: { text: t("So you'd know me by my cough. Go on then.", 'Öksürüğünden tanırım diyorsun yani. Hadi bakalım.'), mood: 'sarcastic', emoji: '👂😶' },
   prk_sanayi: { text: t("Oh, got an uncle at the repair shops, have we?", 'Oo, sanayide dayın var demek.'), mood: 'sarcastic', emoji: '🔧👨‍🔧' },
   prk_credit: { text: t("I'm out of trust, mate. Don't ask for credit either.", 'Bende güven kalmadı koçum, veresiye de teklif etme.'), mood: 'annoyed', emoji: '💳🚫' },
   prk_haggle: {
@@ -832,22 +859,11 @@ export const LINES: Record<LineId, Line> = {
     mood: 'annoyed',
     emoji: '🤝💸',
   },
-  prk_bounty: { text: t("The whole market's after me. Let them come, I'm right here.", 'Bütün piyasa peşimdeymiş. Sıkıysa gelip alsınlar, buradayım.'), mood: 'offended', emoji: '💰🎯' },
-  prk_teyze_net: { text: t('The aunties started a WhatsApp group. Wow.', 'Teyzeler WhatsApp grubu kurmuş. Vay be.'), mood: 'sad', emoji: '👵📱' },
   prk_dede: { text: t("Grandpa's old Şahin. Burns oil, burns rubber, burns your heart.", 'Dededen kalma Şahin. Yağ yakar, lastik yakar, ciğer yakar.'), mood: 'impressed', emoji: '🦅🔥' },
   prk_ezber: {
     text: t('Driving with your eyes shut, bless you. Am I a scarecrow here?', 'Gözün kapalı gidiyorsun maşallah. Biz burada bostan korkuluğu muyuz?'),
     mood: 'offended',
     emoji: '🙈🗺️',
-  },
-  syn_hit: {
-    text: t('Respect, those two fit like a glove.', 'Eyvallah, bu ikisi cuk oturdu.'),
-    variants: [
-      t('Wow, you put the pieces right where they belong.', 'Vay be, taşları gediğine oturtmuşsun.'),
-      t("Whoa, sly one, where'd you learn that?", 'Vaay çakal, nerden öğrendin bunu?'),
-    ],
-    mood: 'impressed',
-    emoji: '🧩✨',
   },
 };
 for (const [id, extra] of Object.entries(EXTRA_VARIANTS) as [LineId, Variant[]][]) {

@@ -1,0 +1,58 @@
+/* What YOLDAŞ's updates do to her phone (updateFx.ts). Nothing here leaves the phone's own box, but for the tags on its edge. */
+.phone-tags {
+  position: absolute; z-index: 2; right: 0.6em; bottom: 100%; margin-bottom: -0.55em;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 0.2em; max-width: 100%;
+}
+.phone-tag {
+  max-width: 100%; padding: 0.1em 0.6em; background: var(--gold); color: var(--ink); border: 0.14em solid var(--ink); border-radius: 99px;
+  font-size: max(11px, 0.8em); font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.phone-tag:empty { display: none; }
+
+/* Battery 5 %: every few seconds the screen drops out for a moment, and the target arrow with it */
+.phone-low {
+  display: none; position: absolute; inset: 0; z-index: 3; visibility: hidden;
+  flex-direction: column; align-items: center; justify-content: center; gap: 0.4em; background: #0e0d0c; color: #e8826f; font-weight: 900;
+}
+.fx-battery .phone-low { display: flex; animation: phone-out 9s infinite; }
+.fx-battery .dest-pointer { animation: arrow-out 9s infinite; }
+@keyframes phone-out {
+  0%, 60% { visibility: hidden; }
+  61%, 63% { visibility: visible; }
+  64%, 67% { visibility: hidden; }
+  68%, 96% { visibility: visible; }
+  97%, 100% { visibility: hidden; }
+}
+@keyframes arrow-out {
+  0%, 60% { visibility: visible; }
+  61%, 63% { visibility: hidden; }
+  64%, 67% { visibility: visible; }
+  68%, 96% { visibility: hidden; }
+  97%, 100% { visibility: visible; }
+}
+
+/* Fullscreen Ad: over the whole phone, never over the road */
+.phone-ad {
+  display: none; position: absolute; inset: 0; z-index: 4; pointer-events: auto; cursor: pointer; overflow: hidden;
+  flex-direction: column; align-items: center; justify-content: center; gap: 0.35em; padding: 0.8em 0.6em;
+  font: inherit; text-align: center; color: var(--ink); background: linear-gradient(160deg, #ffe27a, var(--gold) 55%, var(--orange));
+  border: 0.55em solid var(--ink); border-radius: 1.8em;
+}
+.fx-ad .phone-ad { display: flex; animation: ad-in 0.25s ease-out; }
+.fx-ad .dest-pointer { visibility: hidden; }
+@keyframes ad-in { from { transform: scale(0.6); opacity: 0; } }
+.ad-ico { font-size: 4em; line-height: 1; }
+.ad-title { font-size: 1.45em; font-weight: 900; line-height: 1.05; }
+.ad-text { font-size: max(11px, 0.95em); font-weight: 700; line-height: 1.2; }
+.ad-skip { margin-top: 0.3em; padding: 0.15em 0.8em; background: var(--ink); color: var(--cream); border-radius: 99px; font-size: max(11px, 0.85em); font-weight: 900; opacity: 0.25; }
+.phone-ad.can-skip .ad-skip { opacity: 1; }
+
+/* phone landscape: the card is small and flat */
+@container app (max-height: 500px) {
+  .phone-ad { border-width: 0.3em; border-radius: 1.2em; padding: 0.3em 0.4em; gap: 0.15em; }
+  .ad-ico { font-size: 1.9em; }
+  .ad-title { font-size: 1.1em; }
+  .ad-text { display: none; }
+  .ad-skip { margin-top: 0; }
+  .phone-tags { bottom: auto; top: 100%; margin: -0.4em 0 0; }
+}

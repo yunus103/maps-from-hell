@@ -1,31 +1,16 @@
 import './cards.css';
 import { tx } from '../game/lang';
-import { collectionCount, cardRankDef, isCardUnlocked, isFound } from '../game/progression';
-import { activeSynergies, BUILDS, SYNERGIES } from '../game/synergies';
+import { cardRankDef, isCardUnlocked, isFound } from '../game/progression';
 import { UPDATES, cardById } from '../game/updates';
-import type { CardTag, L10n, UpdateDef, UpdateId } from '../game/types';
-import { el } from './hud';
+import type { L10n, UpdateDef } from '../game/types';
+import { el, pic } from './hud';
+import { cardArt } from './cardArt';
 import { S } from './strings';
 
-const TAG_LABEL: Record<CardTag, L10n> = {
-  lie: S.tag_lie, drift: S.tag_drift, passenger: S.tag_passenger, package: S.tag_package,
-  local: S.tag_local, car: S.tag_car, money: S.tag_money, nav: S.tag_nav,
-};
-const RARITY_LABEL: Record<'rare' | 'legendary', L10n> = { rare: S.card_rare, legendary: S.card_legendary };
-
-export function tagChips(parent: HTMLElement, tags: CardTag[]): void {
-  if (tags.length === 0) return;
-  const row = el('div', 'tag-row', parent);
-  for (const t of tags) el('span', `tag tag-${t}`, row, tx(TAG_LABEL[t]));
-}
-
-export const rarityLabel = (r: UpdateDef['rarity']): string => (r === 'common' ? '' : tx(RARITY_LABEL[r]));
-
-type Tab = 'cards' | 'syn' | 'builds';
+type Tab = 'cards' | 'updates';
 const TABS: { id: Tab; label: L10n }[] = [
   { id: 'cards', label: S.guide_tab_cards },
-  { id: 'syn', label: S.guide_tab_syn },
-  { id: 'builds', label: S.guide_tab_builds },
+  { id: 'updates', label: S.guide_tab_updates },
 ];
 
 let closeCurrent: (() => void) | null = null;
@@ -63,7 +48,7 @@ export function openCardGuide(root: HTMLElement): void {
     e.stopImmediatePropagation();
     if (e.repeat) return;
     if (e.key === 'Escape') shut();
-    else if (e.key >= '1' && e.key <= '3') setTab(TABS[Number(e.key) - 1].id);
+    else if (e.key === '1' || e.key === '2') setTab(TABS[Number(e.key) - 1].id);
     else if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') return; // native focus handling
     e.preventDefault();
   }
@@ -85,93 +70,43 @@ export function openCardGuide(root: HTMLElement): void {
     body.textContent = '';
     body.scrollTop = 0;
     if (tab === 'cards') buildCards(body);
-    else if (tab === 'syn') buildSynergies(body);
-    else buildBuilds(body);
+    else buildUpdates(body);
   }
   setTab('cards');
   close.focus();
 }
 
-const cardName = (id: UpdateId): string => tx(cardById(id).name);
+const isUpdate = (u: UpdateDef) => u.family === 'update';
+
+export function cardIcon(u: UpdateDef, cls: string, parent?: HTMLElement): HTMLElement {
+  const { icon } = cardArt(u.id);
+  return icon.includes('.') ? pic(`ui/icons/${icon}`, '', cls, parent) : el('span', `${cls} fb`, parent, icon);
+}
+
+function tile(grid: HTMLElement, u: UpdateDef, masked: string | null): HTMLElement {
+  const c = el('div', `cg-card fam-${u.family}${masked ? ' locked' : ''}`, grid);
+  if (masked) el('span', 'cg-card-ico fb', c, '🔒');
+  else cardIcon(u, 'cg-card-ico', c);
+  const text = el('div', 'cg-card-text', c);
+  el('div', 'cg-card-name', text, masked ? '???' : tx(u.name));
+  el('div', 'cg-card-desc', text, masked ?? tx(u.desc));
+  return text;
+}
 
 function buildCards(body: HTMLElement): void {
   el('p', 'cg-about', body, tx(S.guide_about_cards));
-  const section = (title: L10n, list: UpdateDef[]) => {
-    el('h3', 'cg-sec', body, tx(title));
-    const grid = el('div', 'cg-grid', body);
-    for (const u of list) {
-      const unlocked = isCardUnlocked(u.id);
-      const c = el('div', `cg-card fam-${u.family} rar-${u.rarity}${unlocked ? '' : ' locked'}`, grid);
-      if (!unlocked) {
-        el('div', 'cg-card-name', c, '???');
-        el('div', 'cg-card-desc', c, tx(S.guide_locked, { rank: tx(cardRankDef(u.id).name) }));
-        continue;
-      }
-      const top = el('div', 'cg-card-top', c);
-      el('div', 'cg-card-name', top, tx(u.name));
-      if (u.rarity !== 'common') el('span', `rar-chip rar-${u.rarity}`, top, rarityLabel(u.rarity));
-      el('div', 'cg-card-desc', c, tx(u.desc));
-      if (u.upgradeOf) el('div', 'cg-card-note', c, tx(S.guide_upgrade_of, { name: cardName(u.upgradeOf) }));
-      tagChips(c, u.tags);
-    }
-  };
-  section(S.guide_perks, UPDATES.filter((u) => u.family === 'perk'));
-  section(S.guide_updates, UPDATES.filter((u) => u.family === 'update'));
-}
-
-function buildSynergies(body: HTMLElement): void {
-  el('p', 'cg-about', body, tx(S.guide_about_syn));
-  const { found, total } = collectionCount('synergy');
-  el('div', 'cg-collection', body, tx(S.guide_collection, { found, total }));
-  const list = el('div', 'cg-list', body);
-  for (const s of SYNERGIES) {
-    const known = !s.hidden || isFound('synergy', s.id);
-    const r = el('div', `cg-syn${known ? '' : ' locked'}`, list);
-    el('div', 'cg-card-name', r, known ? tx(s.name) : '???');
-    const pair = el('div', 'cg-pair', r);
-    s.cards.forEach((slot, i) => {
-      if (i > 0) el('span', 'cg-plus', pair, '+');
-      el('span', 'cg-slot', pair, known ? slot.map(cardName).join(` ${tx(S.guide_or)} `) : '???');
-    });
-    el('div', 'cg-card-desc', r, known ? tx(s.desc) : '???');
+  const grid = el('div', 'cg-grid', body);
+  const cards = UPDATES.filter((u) => !isUpdate(u)).sort((a, b) => cardRankDef(a.id).index - cardRankDef(b.id).index);
+  for (const u of cards) {
+    const text = tile(grid, u, isCardUnlocked(u.id) ? null : tx(S.guide_locked, { rank: tx(cardRankDef(u.id).name) }));
+    if (u.upgradeOf && isCardUnlocked(u.id)) el('div', 'cg-card-note', text, tx(S.guide_upgrade_of, { name: tx(cardById(u.upgradeOf).name) }));
   }
 }
 
-// A build has no effect of its own: what it does is its cards' effects plus the synergies the three complete, all
-// read from the card and synergy data. Locked cards and undiscovered hidden synergies stay masked as elsewhere.
-function buildBuilds(body: HTMLElement): void {
-  el('p', 'cg-about', body, tx(S.guide_about_builds));
-  const list = el('div', 'cg-list', body);
-  for (const b of BUILDS) {
-    const r = el('div', 'cg-syn cg-build', list);
-    el('div', 'cg-card-name', r, tx(b.name));
-    const pair = el('div', 'cg-pair', r);
-    b.cards.forEach((id, i) => {
-      if (i > 0) el('span', 'cg-plus', pair, '+');
-      el('span', 'cg-slot', pair, cardName(id));
-    });
-    const effects = el('ul', 'cg-effects', r);
-    for (const id of b.cards) {
-      const li = el('li', '', effects);
-      el('b', '', li, cardName(id));
-      const u = cardById(id);
-      el('span', '', li, isCardUnlocked(id) ? tx(u.desc) : tx(S.guide_build_locked, { rank: tx(cardRankDef(id).name) }));
-    }
-    const syns = activeSynergies(b.cards);
-    if (syns.length > 0) {
-      el('div', 'cg-build-sec', r, tx(S.guide_build_syn));
-      const sl = el('ul', 'cg-effects', r);
-      for (const syn of syns) {
-        const li = el('li', '', sl);
-        if (syn.hidden && !isFound('synergy', syn.id)) {
-          el('b', '', li, '???');
-          el('span', '', li, tx(S.guide_hidden_syn));
-        } else {
-          el('b', '', li, tx(syn.name));
-          el('span', '', li, tx(syn.desc));
-        }
-      }
-    }
-    el('div', 'cg-quote', r, `YOLDAŞ: “${tx(b.comment)}”`);
-  }
+function buildUpdates(body: HTMLElement): void {
+  const all = UPDATES.filter(isUpdate);
+  const seen = (u: UpdateDef) => isFound('malfunction', `card_${u.id}`);
+  el('p', 'cg-about', body, `${tx(S.guide_about_updates)} ${all.filter(seen).length}/${all.length}`);
+  const grid = el('div', 'cg-grid', body);
+  for (const u of [...all].sort((a, b) => Number(seen(b)) - Number(seen(a)))) tile(grid, u, seen(u) ? null : tx(S.guide_unseen));
 }
