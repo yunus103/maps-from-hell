@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { MeshBuilder } from '../meshBuilder';
 import { worldMaterial, type Swatch } from '../palette';
 import type { BlockerKind, RoadEdge } from '../game/types';
+import { SEDAN, type CarVariant } from './agentMesh';
 import type { WorldGraph } from './roadGraph';
 
 // Fake-road blockers: whatever ends the "street" YOLDAŞ swears is there. Each spans building line to building
@@ -20,7 +21,24 @@ const STAIRS_TOP = (STEP.count + 1) * STEP.rise;
 
 // Builders work in a local frame: x across the street (±half), y up, z along it. They return the collider's
 // half depth along z and its height. `curb` is the sidewalk height.
-type Builder = (mb: MeshBuilder, f: THREE.Matrix4, half: number, road: number, rand: () => number, curb: number) => { depth: number; height: number };
+type Builder = (mb: MeshBuilder, f: THREE.Matrix4, half: number, road: number, rand: () => number, curb: number) => { depth: number; height: number; cars?: PieceCar[] };
+
+// A vehicle of the traffic's own models standing in a set piece: traps.ts puts it in the shared vehicle batch.
+export type PieceCar = { variant: CarVariant; at: THREE.Matrix4; color: number };
+const CAR_COLORS = [0xf2f2f2, 0xb8bcc2, 0x4a4e55, 0xb3302b, 0x2f5d9a, 0x2f5a44, 0xd8c7a0];
+const CAR_PITCH = 2.3; // m across the street per car: the gaps are too narrow for the player's
+
+// Cars side by side across the carriageway; `place` gives each one's shift along the street and its heading.
+function carRow(f: THREE.Matrix4, road: number, rand: () => number, first: CarVariant, place: (k: number) => { z: number; yaw: number }): PieceCar[] {
+  const n = Math.max(2, Math.floor((road - 0.2) / CAR_PITCH));
+  const others: CarVariant[] = rand() < 0.5 ? ['taxi', 'hatch', 'sedan'] : ['sedan', 'taxi', 'hatch'];
+  return Array.from({ length: n }, (_, k) => {
+    const { z, yaw } = place(k);
+    const variant = k ? others[(k - 1) % others.length] : first;
+    const at = new THREE.Matrix4().makeTranslation(-road / 2 + ((k + 0.5) * road) / n, 0, z).premultiply(f).multiply(rot.makeRotationY(yaw));
+    return { variant, at, color: variant === 'van' ? 0xf2f2f2 : CAR_COLORS[Math.floor(rand() * CAR_COLORS.length)] };
+  });
+}
 
 const tmp = new THREE.Matrix4();
 const rot = new THREE.Matrix4();
@@ -371,39 +389,45 @@ const pSign: [number, number, number, number][] = [
   [0.1, 0.2, 0.0, 0.3],
 ];
 
-// Car-park entrance: a striped barrier arm across the road, the attendant's booth on one sidewalk and a rail on
-// the other. A thin line from the junction; the "street" behind it is somebody's otopark.
-const parking: Builder = (mb, f, half, road, _rand, curb) => {
+// Somebody's otopark: a row of parked cars, a striped barrier arm on either side of them, the attendant's booth on one
+// sidewalk and rails on the other. From the junction it is a thin line and some parked cars.
+const LOT_HALF = SEDAN.halfL + 0.9;
+const parking: Builder = (mb, f, half, road, rand, curb) => {
   const ax = -road / 2 + 0.3;
-  mb.boxIn(f, ax - 0.25, ax + 0.25, 0, 1.1, -0.25, 0.25, 'yellow'); // motor housing
   const segs = Math.round((road - 0.5) / 0.6);
   const len = (road - 0.5) / segs;
-  for (let k = 0; k < segs; k++) {
-    const x0 = ax + 0.25 + k * len;
-    mb.boxIn(f, x0, x0 + len, 0.9, 1.02, -0.05, 0.05, k % 2 ? 'white' : 'red');
+  const sx = road / 2 + 0.5;
+  for (const s of [-1, 1]) {
+    const z = s * LOT_HALF;
+    mb.boxIn(f, ax - 0.25, ax + 0.25, 0, 1.1, z - 0.25, z + 0.25, 'yellow'); // motor housing
+    for (let k = 0; k < segs; k++) {
+      const x0 = ax + 0.25 + k * len;
+      mb.boxIn(f, x0, x0 + len, 0.9, 1.02, z - 0.05, z + 0.05, k % 2 ? 'white' : 'red');
+    }
+    mb.boxIn(f, road / 2 - 0.15, road / 2, 0, 0.9, z - 0.05, z + 0.05, 'metal'); // arm rest
+    // Rails across both sidewalks.
+    for (const side of [-1, 1]) {
+      for (let x = road / 2 + 0.3; x < half - 0.1; x += 0.7) mb.boxIn(f, side * x - 0.03, side * x + 0.03, 0, curb + 1, z - 0.03, z + 0.03, 'metal');
+      const [r0, r1] = side > 0 ? [road / 2 + 0.25, half - 0.05] : [-half + 0.05, -road / 2 - 0.25];
+      mb.boxIn(f, r0, r1, curb + 0.95, curb + 1.02, z - 0.04, z + 0.04, 'metal');
+    }
+    // Blue P sign on a post by the rail.
+    mb.boxIn(f, sx - 0.04, sx + 0.04, 0, curb + 2.6, z - 0.04, z + 0.04, 'metal');
+    mb.boxIn(f, sx - 0.35, sx + 0.35, curb + 2.3, curb + 3.0, z - 0.03, z + 0.03, 'blue');
+    for (const [x0, x1, y0, y1] of pSign) {
+      const [a, b] = [sx + s * x0, sx + s * x1].sort((p, q) => p - q);
+      const [z0, z1] = s > 0 ? [z + 0.03, z + 0.045] : [z - 0.045, z - 0.03];
+      mb.boxIn(f, a, b, curb + 2.65 + y0, curb + 2.65 + y1, z0, z1, 'white');
+    }
   }
-  mb.boxIn(f, road / 2 - 0.15, road / 2, 0, 0.9, -0.05, 0.05, 'metal'); // arm rest
   // Booth.
   const bx = -(road / 2 + half) / 2; // mid-sidewalk
-  mb.boxIn(f, bx - 0.8, bx + 0.8, curb, curb + 1, -0.8, 0.8, 'white');
+  mb.boxIn(f, bx - 0.8, bx + 0.8, 0, curb + 1, -0.8, 0.8, 'white');
   mb.boxIn(f, bx - 0.8, bx + 0.8, curb + 1, curb + 2.1, -0.8, 0.8, 'glass');
   for (const [x, z] of [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]]) mb.boxIn(f, bx + x - 0.06, bx + x + 0.06, curb + 1, curb + 2.1, z - 0.06, z + 0.06, 'white');
   mb.boxIn(f, bx - 1, bx + 1, curb + 2.1, curb + 2.3, -1, 1, 'blue');
-  // Rail across the other sidewalk.
-  for (let x = road / 2 + 0.3; x < half - 0.1; x += 0.7) mb.boxIn(f, x - 0.03, x + 0.03, curb, curb + 1, -0.03, 0.03, 'metal');
-  mb.boxIn(f, road / 2 + 0.25, half - 0.05, curb + 0.95, curb + 1.02, -0.04, 0.04, 'metal');
-  // Blue P sign on a post by the rail.
-  const sx = road / 2 + 0.5;
-  mb.boxIn(f, sx - 0.04, sx + 0.04, curb, curb + 2.6, -0.04, 0.04, 'metal');
-  mb.boxIn(f, sx - 0.35, sx + 0.35, curb + 2.3, curb + 3.0, -0.03, 0.03, 'blue');
-  // Letter on both faces, mirrored on the back so it reads from either approach.
-  for (const s of [-1, 1]) {
-    for (const [x0, x1, y0, y1] of pSign) {
-      const [a, b] = [sx + s * x0, sx + s * x1].sort((p, q) => p - q);
-      mb.boxIn(f, a, b, curb + 2.65 + y0, curb + 2.65 + y1, s > 0 ? 0.03 : -0.045, s > 0 ? 0.045 : -0.03, 'white');
-    }
-  }
-  return { depth: 0.35, height: 1.3 };
+  const cars = carRow(f, road, rand, 'hatch', () => ({ z: (rand() - 0.5) * 0.5, yaw: rand() < 0.5 ? Math.PI : 0 }));
+  return { depth: LOT_HALF + 0.1, height: 1.3, cars };
 };
 
 const davulGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.32, 12);
@@ -474,81 +498,42 @@ const wedding: Builder = (mb, f, half, road, rand, curb) => {
   return { depth: TENT.half + 0.06, height: 1.2 };
 };
 
-const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
-
-// One vehicle in the local frame, nose toward +z (or -z with dir -1), centred at x with length L, width W, height H.
-function vehicle(mb: MeshBuilder, f: THREE.Matrix4, x: number, dir: number, L: number, W: number, H: number, body: Swatch, cab: number) {
-  const z = (v: number) => dir * v; // along the vehicle, + = nose
-  const span = (a: number, b: number): [number, number] => (dir > 0 ? [a, b] : [-b, -a]);
-  const [b0, b1] = span(-L / 2, L / 2);
-  mb.boxIn(f, x - W / 2, x + W / 2, 0.3, 0.55, b0, b1, 'metal'); // bumpers and sills
-  mb.boxIn(f, x - W / 2, x + W / 2, 0.55, cab, b0, b1, body);
-  // Upper body: a van is one box, a car has a shorter glass house.
-  const roofFront = H > 2 ? L / 2 - 0.5 : L / 2 - 1.3;
-  const roofBack = H > 2 ? -L / 2 : -L / 2 + 0.8;
-  const [u0, u1] = span(roofBack, roofFront);
-  mb.boxIn(f, x - W / 2 + 0.04, x + W / 2 - 0.04, cab, H, u0, u1, body);
-  const [g0, g1] = span(roofFront - 0.02, roofFront + 0.02);
-  mb.boxIn(f, x - W / 2 + 0.12, x + W / 2 - 0.12, cab + 0.05, H - 0.1, g0, g1, 'glass'); // windscreen
-  const [r0, r1] = span(roofBack - 0.02, roofBack + 0.02);
-  mb.boxIn(f, x - W / 2 + 0.15, x + W / 2 - 0.15, cab + 0.1, H - 0.15, r0, r1, H > 2 ? body : 'glass');
-  for (const s of [-1, 1]) {
-    const [w0, w1] = span(H > 2 ? L / 2 - 1.5 : roofBack + 0.15, roofFront - 0.15);
-    mb.boxIn(f, x + s * (W / 2 - 0.01), x + s * (W / 2 + 0.01), cab + 0.1, H - 0.12, w0, w1, 'glass');
-  }
-  // Lights: hazards blinking orange at all four corners, headlamps and red tail lamps.
-  for (const end of [1, -1]) {
-    const [l0, l1] = span(end * L / 2 - 0.02, end * L / 2 + 0.02);
-    for (const s of [-1, 1]) {
-      mb.boxIn(f, x + s * (W / 2 - 0.2) - 0.12, x + s * (W / 2 - 0.2) + 0.12, cab - 0.25, cab - 0.08, l0, l1, 'orange');
-      mb.boxIn(f, x + s * (W / 2 - 0.45) - 0.15, x + s * (W / 2 - 0.45) + 0.15, cab - 0.3, cab - 0.08, l0, l1, end > 0 ? 'lamp' : 'red');
-    }
-  }
-  for (const s of [-1, 1]) {
-    for (const end of [1, -1]) mb.shape(wheelGeo, at(f, x + s * (W / 2 - 0.12), 0.34, z(end * (L / 2 - 0.8))).multiply(rotZ), 'metal');
-    const [m0, m1] = span(roofFront - 0.6, roofFront - 0.4);
-    mb.boxIn(f, x + s * (W / 2) - 0.08, x + s * (W / 2) + 0.08, cab - 0.05, cab + 0.1, m0, m1, 'metal'); // mirrors
-  }
-}
-
-// Double-parked: a panel van and a small car side by side with their hazards on, unloaded crates in the gap to
-// the curb, the usual bollards along both sidewalks. Nothing staged about it; it is just how the street is.
-const VAN = { L: 5.2, W: 2.0, H: 2.4 };
-const CAR = { L: 4.1, W: 1.75, H: 1.45 };
+// Locked traffic: a van stopped to unload, cars from both directions tried to squeeze past, and now nobody moves. The
+// boxes are out on the sidewalk, the usual bollards along both. Nothing staged about it; it is just how the street is.
+const JAM_HALF = 2.9;
 const van: Builder = (mb, f, half, road, rand, curb) => {
-  let x = -road / 2 + 0.25 + VAN.W / 2;
-  vehicle(mb, f, x, 1, VAN.L, VAN.W, VAN.H, 'white', 1.15);
-  x += VAN.W / 2 + 0.25;
-  if (road / 2 - x > CAR.W + 0.2) {
-    vehicle(mb, f, x + CAR.W / 2, -1, CAR.L, CAR.W, CAR.H, rand() < 0.5 ? 'red' : 'griMavi', 0.85);
-    x += CAR.W + 0.25;
-  }
-  // Crates and boxes unloaded from the van fill whatever is left of the carriageway.
-  const crates: Swatch[] = ['ahsap', 'kahve', 'green', 'kahve'];
-  for (let cx = x; cx < road / 2 - 0.2; cx += 0.65) {
-    for (const z of [-0.9, -0.2, 0.5]) {
-      const h = 1 + Math.floor(rand() * 3);
-      for (let k = 0; k < h; k++) mb.boxIn(f, cx, cx + 0.55, k * 0.36, k * 0.36 + 0.34, z, z + 0.55, crates[Math.floor(rand() * crates.length)]);
+  const cars = carRow(f, road, rand, 'van', (k) => ({ z: k ? (k % 2 ? 0.55 : -0.5) + (rand() - 0.5) * 0.3 : 0.2, yaw: (k % 2 ? Math.PI : 0) + (rand() - 0.5) * 0.24 }));
+  const boxes: Swatch[] = ['ahsap', 'kahve', 'krem', 'kahve'];
+  for (const [x, z, h] of [[0.5, -2.2, 3], [0.5, -1.55, 2], [1.15, -2.2, 2], [1.15, -1.5, 1]]) {
+    const cx = -road / 2 - x;
+    if (cx - 0.3 < -half) continue;
+    for (let k = 0; k < h; k++) {
+      const y = curb + k * 0.4;
+      mb.boxIn(f, cx - 0.28, cx + 0.28, y, y + 0.39, z - 0.28, z + 0.28, boxes[Math.floor(rand() * boxes.length)]);
+      mb.boxIn(f, cx - 0.29, cx + 0.29, y + 0.16, y + 0.23, z - 0.04, z + 0.04, 'white'); // tape
     }
   }
   for (const side of [-1, 1]) {
     for (let bx = road / 2 + 0.45; bx < half - 0.2; bx += 0.85) {
-      for (const z of [-1, 1]) {
-        tmp.makeTranslation(side * bx, curb + 0.5, z).premultiply(f);
-        mb.shape(bollardGeo, tmp, 'metal');
-        tmp.makeTranslation(side * bx, curb + 0.82, z).premultiply(f);
-        mb.shape(bandGeo, tmp, 'white');
+      for (const z of [-2.6, 2.6]) {
+        mb.shape(bollardGeo, at(f, side * bx, curb + 0.5, z), 'metal');
+        mb.shape(bandGeo, at(f, side * bx, curb + 0.82, z), 'white');
       }
     }
   }
-  return { depth: VAN.L / 2, height: 1.4 };
+  return { depth: JAM_HALF, height: 1.4, cars };
 };
 
 const BUILDERS: Record<BlockerKind, Builder> = { wall, stairs, bollards, mural, quay, mosque, teagarden, market, pit, parking, wedding, van };
 
+// These stand level on a sloping street, on a foundation; everything else lies along it.
+const LEVEL: BlockerKind[] = ['wall', 'stairs', 'mural', 'quay', 'mosque'];
+const GRADE_REACH = 3; // m either way the slope is measured over
+
 export interface SetPiece {
   mesh: THREE.Mesh;
   collider: RAPIER.Collider;
+  cars?: PieceCar[];
 }
 
 // Builds one blocker of `kind` across edge `e` at arc fraction `t`, facing along the street, as its own mesh,
@@ -558,15 +543,17 @@ export function buildPiece(scene: THREE.Scene, world: RAPIER.World, graph: World
   const half = e.width / 2 + graph.map.sidewalk;
   const at = graph.sample(e.id, t);
   const yaw = Math.atan2(at.dirX, at.dirZ); // local z along the street
-  const frame = new THREE.Matrix4().makeTranslation(at.x, at.y, at.z).multiply(rot.makeRotationY(yaw));
+  const level = LEVEL.includes(kind);
+  const rise = graph.sample(e.id, t + GRADE_REACH / e.length).y - graph.sample(e.id, t - GRADE_REACH / e.length).y;
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(level ? 0 : -Math.atan2(rise, 2 * GRADE_REACH), yaw, 0, 'YXZ'));
+  const frame = new THREE.Matrix4().compose(new THREE.Vector3(at.x, at.y, at.z), turn, new THREE.Vector3(1, 1, 1));
   let seed = e.id * 7919 + kind.length * 104729 + 1;
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const { depth, height } = BUILDERS[kind](mb, frame, half, e.width, rand, graph.map.curbH);
+  const { depth, height, cars } = BUILDERS[kind](mb, frame, half, e.width, rand, graph.map.curbH);
+  if (level) mb.boxIn(frame, -half, half, -0.6, 0, -depth, depth, 'concrete');
+  const mid = new THREE.Vector3(0, height / 2, 0).applyMatrix4(frame);
   const collider = world.createCollider(
-    RAPIER.ColliderDesc.cuboid(half, height / 2, depth)
-      .setTranslation(at.x, at.y + height / 2, at.z)
-      .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) })
-      .setFriction(0.2),
+    RAPIER.ColliderDesc.cuboid(half, height / 2, depth).setTranslation(mid.x, mid.y, mid.z).setRotation(turn).setFriction(0.2),
   );
   collider.setEnabled(false);
   const mesh = new THREE.Mesh(mb.build(), worldMaterial);
@@ -575,5 +562,5 @@ export function buildPiece(scene: THREE.Scene, world: RAPIER.World, graph: World
   mesh.visible = false;
   mesh.name = `trap-${kind}`;
   scene.add(mesh);
-  return { mesh, collider };
+  return { mesh, collider, cars };
 }

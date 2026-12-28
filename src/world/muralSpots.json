@@ -1,8 +1,14 @@
 {
   "besiktas": [
-    { "id": "suleyman_seba", "x": -120.0, "z": -58.5, "street": "Süleyman Seba Caddesi" },
+    { "id": "suleyman_seba", "x": -197.3, "z": -80.0, "street": "Süleyman Seba Caddesi" },
     { "id": "mecit_ali", "x": -3.5, "z": -224.0, "street": "Mecit Ali Sokağı" },
     { "id": "serencebey", "x": 231.9, "z": -185.9, "street": "Serencebey Yokuşu" },
-    { "id": "macka_meydani", "x": -225.6, "z": -127.3, "street": "Maçka Meydanı Sokağı" }
+    { "id": "alaaddin_yavasca", "x": -190.9, "z": -33.0, "street": "Prof. Alaaddin Yavaşça Sokağı" },
+    { "id": "muhtar_i_evvel", "x": 172.5, "z": -121.2, "street": "Muhtar-ı Evvel Sokağı" },
+    { "id": "necatibey", "x": -787.0, "z": 644.8, "street": "Necatibey Caddesi" },
+    { "id": "persembe_pazari", "x": -1069.3, "z": 799.0, "street": "Perşembe Pazarı Caddesi" },
+    { "id": "mumhane", "x": -876.0, "z": 764.3, "street": "Mumhane Caddesi" },
+    { "id": "bankalar", "x": -1027.0, "z": 787.4, "street": "Bankalar Caddesi" },
+    { "id": "luleci_hendek", "x": -847.9, "z": 585.1, "street": "Lüleci Hendek Caddesi" }
   ]
 }
