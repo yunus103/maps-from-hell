@@ -621,6 +621,7 @@ function createGame(graph: WorldGraph) {
     pickUpdate: (i) => shift.pickUpdate(i),
     continueShift: () => void showRewardedAd().then((ok) => ok && shift.acceptContinue()),
     declineContinue: () => shift.declineContinue(),
+    closeWeek: () => shift.closeWeek(),
     resume: () => shift.setPaused(false),
     quitToTitle: () => {
       voice.stop();
@@ -1062,6 +1063,8 @@ function musicFor(phase: GamePhase) {
     stopMusic();
     playSting('sting_shift_end');
     setTimeout(() => game?.shift.state.phase === 'shiftEnd' && playSting('jingle_payout'), PAYOUT_JINGLE_DELAY);
+  } else if (phase === 'week' && game?.shift.state.summary?.week?.status === 'reached') {
+    playSting('jingle_payout');
   }
 }
 

@@ -16,7 +16,7 @@ const WEEKS: { shifts: number; target: number }[] = [
 export const LAST_WEEK = WEEKS.length; // reaching this one is the finale; weeks go on after it
 const LATER_GROWTH = 1.12; // × target per week after the finale
 export const MAX_RANK = WEEKS.length;
-const RAISE_PER_RANK = 0.15;
+export const RAISE_PER_RANK = 0.15;
 
 export function weekRule(week: number): { shifts: number; target: number } {
   const last = WEEKS[LAST_WEEK - 1];
@@ -36,6 +36,7 @@ export interface WeekResult {
   view: WeekView; // the week as this shift left it (shift = the one just worked)
   status: 'running' | 'reached' | 'missed'; // reached and missed only after the week's last shift
   safePaid: number; // ₺ the player got out of YOLDAŞ's safe (reached)
+  safeLeft: number; // ₺ in it afterwards
   rankBefore: number;
   rankAfter: number;
   finale: boolean; // the last week of the story was just reached for the first time
@@ -112,7 +113,7 @@ export function finishShift(income: number, safe: number): WeekResult {
   const view: WeekView = { week: save.week, shift: save.done, shifts, target, earned: save.earned };
   if (save.done < shifts) {
     commit();
-    return { view, status: 'running', safePaid: 0, rankBefore, rankAfter: rankBefore, finale: false };
+    return { view, status: 'running', safePaid: 0, safeLeft: save.safe, rankBefore, rankAfter: rankBefore, finale: false };
   }
   const reached = save.earned >= target;
   const safePaid = reached ? save.safe : 0;
@@ -122,5 +123,5 @@ export function finishShift(income: number, safe: number): WeekResult {
   }
   Object.assign(save, { done: 0, earned: 0, seed: newSeed(), roads: [], updates: [], cards: [] });
   commit();
-  return { view, status: reached ? 'reached' : 'missed', safePaid, rankBefore, rankAfter: weekRank(), finale: reached && view.week === LAST_WEEK };
+  return { view, status: reached ? 'reached' : 'missed', safePaid, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale: reached && view.week === LAST_WEEK };
 }

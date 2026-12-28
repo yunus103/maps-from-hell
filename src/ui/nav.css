@@ -30,7 +30,7 @@
 
 .phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
 
-/* Korsan Harita: top-right under the corner buttons (2.6em, or 44 px on touch); ends at inset-t + 12em, above the
+/* minimap: top-right under the corner buttons (2.6em, or 44 px on touch); ends at inset-t + 12em, above the
    YOLDAŞ phone (mid-right) */
 .minimap {
   position: absolute; top: calc(var(--inset-t) + 3.4em); right: var(--inset-r);
