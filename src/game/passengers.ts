@@ -520,7 +520,7 @@ export function createPassengers(
     call = none;
     const exits = graph.nodes[n].edges.filter((x) => x !== entry);
     const phoneDead = ride.twist === 'phone_dead';
-    const sarmaNow = ride.twist === 'sarma' && ride.shortcutLeft && (c.isLie || c.detour === true);
+    const sarmaNow = ride.twist === 'sarma' && ride.shortcutLeft && c.isLie;
     if (exits.length < 2 || (!phoneDead && !sarmaNow && rand() >= Math.min(1, ride.def.callChance * talkMul))) return;
 
     const costs = new Map<EdgeId, number>();

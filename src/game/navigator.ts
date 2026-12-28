@@ -31,7 +31,6 @@ import { TIE, awayFromTarget, exitCost, pickDecoy, rollDoor, rollLie, routeJunct
 import { pickTell, stammerChance, tellChance, tellLine, type Tell } from './yoldas/tells';
 import { crossShiftLine, loadMemory, saveMemory } from './yoldas/memory';
 import { hyp } from '../hyp';
-import { activeVehicle } from './vehicles';
 import { knownRoads, learnRoad } from './week';
 
 // Lies are rolled per junction (yoldas/lies.ts); crowd and merge keep their own rules below.
@@ -327,7 +326,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   const flavoured = () => mods.crowd || mods.merge || mods.rude || mods.teyzeVoice || mods.oldMap || mods.confidence || mods.rhyme;
   // Routing aim: the wrong-door decoy until reached, else the real place (Sponsored Route adds `via` in issue()).
   const dest = () => door?.decoy ?? target;
-  const chanceMul = () => mods.lieChanceMul * activeVehicle().lieMul;
+  const chanceMul = () => mods.lieChanceMul;
   const lieCtx = (place: Place): LieCtx => ({ graph, place, discovered, mood: mood.level(), chanceMul: chanceMul(), spiteMul: mods.spiteMul });
 
   // Mood changes are frozen during the scripted FTUE.

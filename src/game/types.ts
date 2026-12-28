@@ -278,7 +278,6 @@ export interface NavCommand {
   isLie: boolean; // meantEdge is not the true best exit
   tell: TellKind | null;
   arriveSide: 'left' | 'right' | null;
-  detour?: boolean; // honest but slower "safe" route: not a lie, but not the shortest either
 }
 
 export interface NavView {
@@ -310,8 +309,8 @@ export interface NavScript {
 
 export type NavEvent =
   | { type: 'command'; command: NavCommand }
-  // detour: the command was a safe detour. bend: only one way led on, so it says nothing about trust (no tip, no mood).
-  | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; detour?: boolean; bend?: boolean }
+  // bend: only one way led on, so it says nothing about trust (no tip, no mood).
+  | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; bend?: boolean }
   | { type: 'recalc' }
   | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean; followed: boolean } // first = not yet discovered this shift; followed = YOLDAŞ sent the car in
   | { type: 'told'; command: NavCommand } // the command's line was handed to the voice
@@ -640,7 +639,6 @@ export type ShiftEvent =
   | { type: 'target'; place: Place | null; kind: TargetKind | null; ride: boolean }
   | { type: 'navScript'; script: NavScript | null }
   | { type: 'mods'; mods: ShiftModifiers }
-  | { type: 'difficulty'; level: number }
   | { type: 'placeCar'; spawn: Spawn }
   | { type: 'layout'; seed: number; daily?: boolean } // before a shift/FTUE/free drive starts: main calls traps.reroll(seed) and nav.setSeed(daily ? seed : null)
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays

@@ -549,7 +549,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     starsSum += result.stars;
     state.deliveries++;
     firstTime('first_delivery');
-    emit({ type: 'difficulty', level: state.deliveries });
     expireOneOrder();
     syncMods();
     if (!checkEnd(toUpdateOrBoard)) hold(RESULT_HOLD, toUpdateOrBoard);
@@ -697,7 +696,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     resetLineMemory();
     clearHold();
     emit({ type: 'mods', mods: state.mods });
-    emit({ type: 'difficulty', level: 0 });
   }
 
   function startFtue() {

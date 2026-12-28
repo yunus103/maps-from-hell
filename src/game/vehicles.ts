@@ -39,7 +39,6 @@ export interface VehicleDef {
   fareMul: Partial<Record<PackageKind | 'bulky', number>>;
   tipMul: number;
   fragileCare: number; // × condition lost by fragile packages (orders.updatePackage)
-  lieMul: number; // × YOLDAŞ's lie chance (navigator)
   sound: EngineSound;
   bars: { speed: number; grip: number; toughness: number; cargo: number }; // 1..5, garage display only
   // What fits, for vehicle-specific orders: 0 small parcels only, 1 car boot, 2 big jobs (minivan, SUV), 3 biggest (panel van).
@@ -71,7 +70,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: {},
     tipMul: 1,
     fragileCare: 1,
-    lieMul: 1,
     sound: { idle: 850, span: 5200, sub: 1, rough: 0.25, lpBase: 260, lpRev: 900, lpThr: 500, vol: 1, electric: false },
     bars: { speed: 3, grip: 4, toughness: 3, cargo: 3 },
     cargoTier: 1,
@@ -105,7 +103,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: { urgent: 1.25, normal: 1.15 },
     tipMul: 1,
     fragileCare: 1,
-    lieMul: 1,
     sound: { idle: 1300, span: 6200, sub: 0.35, rough: 0.45, lpBase: 500, lpRev: 1500, lpThr: 700, vol: 0.8, electric: false },
     bars: { speed: 5, grip: 5, toughness: 1, cargo: 1 },
     cargoTier: 0,
@@ -139,7 +136,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: { heavy: 1.5, bulky: 1.5 },
     tipMul: 1,
     fragileCare: 1,
-    lieMul: 1,
     sound: { idle: 680, span: 3600, sub: 1.1, rough: 0.7, lpBase: 230, lpRev: 700, lpThr: 450, vol: 1.05, electric: false },
     bars: { speed: 2, grip: 2, toughness: 4, cargo: 5 },
     cargoTier: 3,
@@ -173,7 +169,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: { bulky: 1.2 },
     tipMul: 1,
     fragileCare: 0.6,
-    lieMul: 1,
     sound: { idle: 700, span: 3800, sub: 1.1, rough: 0.3, lpBase: 200, lpRev: 600, lpThr: 350, vol: 1, electric: false },
     bars: { speed: 3, grip: 3, toughness: 3, cargo: 4 },
     cargoTier: 2,
@@ -204,7 +199,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: { passenger: 1.4 },
     tipMul: 1.1,
     fragileCare: 1,
-    lieMul: 1,
     sound: { idle: 900, span: 5400, sub: 0.8, rough: 0.3, lpBase: 340, lpRev: 1100, lpThr: 600, vol: 1, electric: false },
     bars: { speed: 4, grip: 4, toughness: 3, cargo: 2 },
     cargoTier: 1,
@@ -237,7 +231,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: { urgent: 1.2 },
     tipMul: 1,
     fragileCare: 1,
-    lieMul: 1,
     sound: { idle: 1000, span: 6600, sub: 0.6, rough: 0.35, lpBase: 420, lpRev: 1500, lpThr: 700, vol: 1, electric: false },
     bars: { speed: 4, grip: 5, toughness: 2, cargo: 2 },
     cargoTier: 1,
@@ -269,7 +262,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: {},
     tipMul: 1,
     fragileCare: 1,
-    lieMul: 1,
     // A soft motor whine: low at rest, rising with speed (audio.ts electric path), well under the combustion engines.
     sound: { idle: 1800, span: 16000, sub: 0.15, rough: 0.3, lpBase: 700, lpRev: 2200, lpThr: 300, vol: 0.9, electric: true },
     bars: { speed: 4, grip: 4, toughness: 4, cargo: 3 },
@@ -301,7 +293,6 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     fareMul: {},
     tipMul: 1.25,
     fragileCare: 1,
-    lieMul: 1,
     sound: { idle: 520, span: 4200, sub: 1.7, rough: 0.8, lpBase: 220, lpRev: 800, lpThr: 600, vol: 1.2, electric: false },
     bars: { speed: 5, grip: 3, toughness: 3, cargo: 2 },
     cargoTier: 1,
