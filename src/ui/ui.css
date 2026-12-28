@@ -683,6 +683,15 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .badge-face { border-radius: 50%; }
 .badge-special { background: var(--gold); box-shadow: 0 0 0 0.12em var(--orange-hi) inset; }
 .badge-job { background: #cfe3f7; text-transform: none; }
+/* the shift's big job: the one card that is not like the others */
+.ticket-big { background: #ffe9a8; border-color: var(--orange-lo); box-shadow: 0 0.35em 0 var(--orange-lo), 0 0 0 0.3em var(--gold); }
+.ticket-big:hover { box-shadow: 0 0.75em 0 var(--orange-lo), 0 0 0 0.3em var(--gold); }
+.big-tab {
+  position: absolute; left: 50%; top: -0.75em; transform: translateX(-50%) rotate(-2deg); padding: 0.05em 0.7em 0.1em;
+  font-size: 1.35em; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap;
+  color: var(--cream); background: var(--orange-lo); border: 0.13em solid var(--ink); border-radius: 0.4em;
+}
+.ticket-big .ticket-note { font-style: normal; opacity: 1; background: rgba(38, 34, 31, 0.1); -webkit-line-clamp: 3; line-clamp: 3; }
 /* locked vehicle-job teaser: a greyed strip under the tickets, not a card you can pick */
 .ticket-locked {
   display: flex; align-items: center; gap: 0.6em; max-width: 100%; padding: 0.45em 1em;
@@ -1140,7 +1149,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .end-btns .btn { min-width: 11em; }
 
   .ticket-cust { font-size: 11px; margin-top: -0.1em; }
-  .ticket-note { display: none; } /* no room on a phone; customer name stays */
+  .ticket:not(.ticket-big) .ticket-note, .ticket-big .ticket-cust { display: none; } /* no room on a phone; customer name stays, or why it is hard */
+  .big-tab { left: 0.5em; transform: rotate(-2deg); } /* the badges are at the right */
   .ticket-locked { padding: 0.2em 0.8em; font-size: 11px; gap: 0.5em; }
   .locked-ico { font-size: 1.3em; }
 

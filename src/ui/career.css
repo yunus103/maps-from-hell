@@ -121,10 +121,26 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .week-btns .btn-primary { min-width: 14em; }
 .screen.scr-week { padding-bottom: calc(var(--inset-b) + 4em); } /* room for her line */
 
+/* ---- after the final scene: the card leaves the sunset around it ---- */
+.screen.scr-finale { background: rgba(38, 34, 31, 0.28); }
+.fin {
+  display: flex; flex-direction: column; align-items: center; gap: 0.5em; width: min(50em, 100%); padding: 1.5em 1.8em 1.6em; flex: none; text-align: center;
+  color: var(--ink); background: var(--paper); border: var(--line); border-radius: 1.4em; box-shadow: 0 0.4em 0 var(--ink);
+  animation: logo-in 0.45s cubic-bezier(.2, .9, .3, 1.25) both;
+}
+.fin-title { margin: 0; font-size: 2.6em; font-weight: 900; line-height: 1; color: var(--green); }
+.fin-body { margin: 0; max-width: 36em; font-size: max(13px, 1.1em); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.fin-stats { display: flex; justify-content: center; gap: 0.7em; width: 100%; margin-top: 0.6em; }
+.fin-stat { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15em; padding: 0.6em 0.3em; background: rgba(38, 34, 31, 0.07); border-radius: 0.8em; }
+.fin-stat:last-child { background: #f1c4b4; }
+.fin-val { font-size: 1.9em; font-weight: 900; line-height: 1.05; white-space: nowrap; }
+.fin-name { font-size: max(11px, 0.85em); font-weight: 800; line-height: 1.15; opacity: 0.8; }
+
 /* ---- ranks ---- */
 .dlg-ranks .dlg-shell { width: min(50em, 100%); }
 .rk-about, .rk-coll { margin: 0; line-height: 1.35; }
 .rk-coll { margin-top: 0.7em; font-size: max(11px, 0.85em); opacity: 0.75; }
+.rk-replay { margin: 0.7em auto 0; }
 .rk-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0.6em; margin-top: 0.7em; }
 .rk { display: flex; align-items: center; gap: 0.7em; padding: 0.55em 0.8em; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; }
 .rk.now { background: var(--gold); }
@@ -156,6 +172,11 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .won-ico.fb { font-size: 1.5em; }
   .week-btns .btn { padding-block: 0.45em 0.5em; }
   .screen.scr-week { padding: calc(var(--inset-t) + max(44px, 2.6em) + 0.5em) var(--inset-r) calc(var(--inset-b) + 2.6em) var(--inset-l); } /* clear of the corner buttons */
+  .fin { width: min(56em, 100%); gap: 0.3em; padding: 0.8em 1.2em 0.9em; }
+  .fin-title { font-size: 1.9em; }
+  .fin-stats { margin-top: 0.3em; }
+  .fin-stat { padding: 0.35em 0.3em; }
+  .fin-val { font-size: 1.5em; }
   .dlg-ranks .dlg-shell { width: min(64em, 100%); }
   .rk-list { gap: 0.4em 0.6em; margin-top: 0.4em; }
   .rk { padding: 0.3em 0.7em; }
@@ -168,5 +189,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .week-btns { width: min(30em, 100%); }
   .week-btns .btn { flex: 1 1 40%; }
   .week-btns .btn-primary { flex-basis: 100%; }
+  .fin-stats { flex-wrap: wrap; }
+  .fin-stat { flex: 1 1 28%; }
   .rk-list { grid-template: none / minmax(0, 1fr); grid-auto-flow: row; }
 }

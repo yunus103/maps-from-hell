@@ -3,7 +3,7 @@ import type { CutsceneBeat, CutsceneDef, CutsceneTemplate, RegularId, SpecialId 
 import type { BoardCtx } from './director';
 import { ITEMS, buildMissionOffer } from '../orders';
 import { careerShifts, discover } from '../progression';
-import { weekView } from '../week';
+import { LAST_WEEK, weekView } from '../week';
 import { readJSON, writeJSON } from '../../storage';
 import { anchorById, anchorsByType } from '../../world/tiles/anchors';
 import { districtAt } from '../../world/districtMap';
@@ -12,8 +12,9 @@ import { districtTuning } from './tuning';
 // Regulars (three visits each) and the specials that end their stories. Offers are built with orders.ts
 // buildMissionOffer and carry a `mission` tag; the director puts them on the board in place of slot A.
 // Each week of the career belongs to one regular (GDD §2.0.3): their visits are spread over its shifts, and once the
-// week is reached their finale is the fixed first job of the next one. A missed week repeats nothing; a visit the
-// player did not take is caught up on later boards, before the finale. The other regulars fill in now and then.
+// week is reached their finale is the fixed first job of the next one. The last week has no next one before the final
+// scene, so its finale is told inside it, in its last shift. A missed week repeats nothing; a visit the player did not
+// take is caught up on later boards, before the finale. The other regulars fill in now and then.
 
 const KEY = 'mfh.stories.v2'; // v1: before the weeks; the career starts over with them, and so do the stories
 const VISITS = 3;
@@ -557,9 +558,13 @@ function dueVisit(): RegularDef | null {
   return null;
 }
 
-// The finale of a regular whose week is over.
+// The finale of a regular whose week is over; of the last one, also in the last shift of that week.
+const lastShift = (): boolean => {
+  const { week, shift, shifts } = weekView();
+  return week === LAST_WEEK && shift === shifts;
+};
 function dueFinale(): SpecialId | null {
-  for (const id of WEEK_REGULARS.slice(0, weekView().week - 1)) {
+  for (const id of WEEK_REGULARS.slice(0, weekView().week - (lastShift() ? 0 : 1))) {
     const { finale } = regularDef(id);
     if (finale && save.visits[id] >= VISITS && !save.done.includes(finale)) return finale;
   }
@@ -646,10 +651,14 @@ function buildRegular(ctx: BoardCtx, r: RegularDef, used: Set<number>, far: bool
 }
 
 // The only job on the board: a finale that is due on a shift's first board, and Nermin's first visit if the career's
-// first shift is well under way without it.
+// first shift is well under way without it. The last week's finale also comes later in its shift, once the last visit
+// was made there: the final scene follows that evening.
 export function fixedOffer(ctx: BoardCtx): OrderOffer | null {
   const finale = dueFinale();
-  if (finale) return ctx.orders === 0 ? buildSpecial(ctx, finale, new Set()) : null;
+  if (finale) {
+    const now = ctx.orders === 0 || (lastShift() && !ctx.specialsDone.includes(finale));
+    return now ? buildSpecial(ctx, finale, new Set()) : null;
+  }
   const { week, shift } = weekView();
   const first = regularDef(WEEK_REGULARS[0]);
   return week === 1 && shift === 1 && save.visits[first.id] === 0 && ctx.orders >= FIRST_VISIT_BY && ctx.lastRegular !== first.id
@@ -717,7 +726,7 @@ function buildSpecial(ctx: BoardCtx, id: SpecialId, used: Set<number>): OrderOff
 }
 
 export function specialOffer(ctx: BoardCtx): OrderOffer | null {
-  if (ctx.specialDone) return null;
+  if (ctx.specialsDone.length) return null;
   const used = usedPlaces(ctx);
   for (const s of STANDALONE) {
     if (ctx.rank < s.rank || save.done.includes(s.id) || !anchorById(s.anchor)) continue;

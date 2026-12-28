@@ -94,6 +94,7 @@ const VISIBLE: Record<GamePhase, Part[]> = {
   update: [],
   shiftEnd: [],
   week: [],
+  finale: [],
   paused: [], // replaced by the phase it was paused from
   continue: [],
   ftue: ['phone', 'speed', 'hint', 'order'], // the order strip shows only its target pointer here (CSS)

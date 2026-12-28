@@ -4,7 +4,7 @@ import { createPedCrowd, pickLook, type PedPose } from '../world/pedRig';
 import { CLIPS, type Archetype, type Clip } from '../world/pedCast';
 import { anchorById, anchorsNear } from '../world/tiles/anchors';
 import type { Vec3 } from '../world/tiles/anchorTypes';
-import type { CutsceneBeat, CutsceneRequest } from '../game/missions/contract';
+import type { CutsceneBeat, CutsceneRequest, CutsceneShot } from '../game/missions/contract';
 import { devScenes } from '../game/missions/stories';
 import { devMoments, devMomentsReset } from '../game/missions/moments';
 import type { L10n, ShotView, Voice } from '../game/types';
@@ -26,7 +26,8 @@ const LEAD_IN = 0.15; // s of the settled shot before the first beat
 const BEAT_GAP = 0.35; // s between one beat's last word and the next beat
 const END_HOLD = 0.7; // s on the shot after the last beat, its subtitle still up
 const MIN_SECONDS = 6; // safety cap floor (scene.maxSeconds raises it)
-// Safety cap ceiling, below shift.ts CUTSCENE_TIMEOUT (30 s), which resumes the shift on its own.
+// Safety cap ceiling, below shift.ts CUTSCENE_TIMEOUT (30 s), which resumes the shift on its own. A scene that asks for
+// more itself (the finale) gets it from both.
 const MAX_SECONDS = 26;
 const READ_RATE = 14; // chars/s: estimate of a beat without a voice clip (subtitle or speech synthesis)
 const BEAT_PAD = 1.2; // s per beat: clip load and the voice's own gaps
@@ -37,6 +38,7 @@ const SKIP_GRACE = 0.6; // s: the key or tap that triggered the scene (or a thum
 const PUSH = 0.7; // m toward the look point
 const PUSH_FOV = 0.06; // share of the fov narrowed
 const PUSH_TIME = 10; // s
+const SWING_TIME = 2.6; // s of the camera's way to a beat's own shot
 const STOP_DECEL = 6; // m/s²: braking estimate for where the car comes to rest (shot beside the car); low = short of it
 const STOP_MAX = 25; // m
 const MAX_CAST = 4;
@@ -94,7 +96,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 type Shot = { p: THREE.Vector3; look: THREE.Vector3; fov: number };
 type Actor = { role: string; pose: PedPose; mix: number };
-type Phase = 'idle' | 'in' | 'hold' | 'out';
+type Phase = 'idle' | 'in' | 'hold' | 'out' | 'stay'; // stay: over, its last shot still up (scene.stay)
 
 // What the scene needs to know about the world to stage its figures (main.ts implements it with the physics world).
 export interface StageProbe {
@@ -110,7 +112,8 @@ export interface StageProbe {
 }
 
 export interface CutscenePlayer {
-  play(req: CutsceneRequest, onDone: () => void): void;
+  play(req: CutsceneRequest, onDone: (skipped: boolean) => void): void;
+  letGo(): void; // the end of a shot that stayed up (scene.stay)
   ownsCamera(): boolean; // blend-in and the shot: the chase camera stays off
   active(): boolean; // driving input is suspended (until the blend back starts)
   update(dt: number, car: THREE.Object3D): void; // after the chase camera
@@ -140,7 +143,10 @@ export function createCutscenePlayer(
   bars.className = 'cs-bars';
   const hint = document.createElement('div');
   hint.className = 'cs-skip';
-  bars.append(hint);
+  const faceEl = document.createElement('img'); // YOLDAŞ on the phone, for beats with a face
+  faceEl.className = 'cs-face';
+  faceEl.alt = '';
+  bars.append(faceEl, hint);
   const fadeEl = document.createElement('div');
   fadeEl.className = 'cs-fade';
   root.append(bars, fadeEl);
@@ -154,7 +160,7 @@ export function createCutscenePlayer(
 
   let phase: Phase = 'idle';
   let req: CutsceneRequest | null = null;
-  let done: (() => void) | null = null;
+  let done: ((skipped: boolean) => void) | null = null;
   let t = 0; // s since play (in, hold) or since the way back started (out)
   let maxT = MIN_SECONDS;
   let dip = false; // reach the shot through black (far from the chase camera)
@@ -163,6 +169,12 @@ export function createCutscenePlayer(
   let incar = false; // the shot follows the car instead of a fixed mark
   const shot: Shot = { p: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50 };
   const shotQ = new THREE.Quaternion();
+  let shotAt = 0; // t the shot on screen began: its push-in runs from here
+  let swing = false; // on the way from (swingP, swingQ, swingFov) to it
+  const swingP = new THREE.Vector3();
+  const swingQ = new THREE.Quaternion();
+  let swingFov = 50;
+  let turnFrom: number[] = []; // each figure's heading as the swing began
   const camP = new THREE.Vector3();
   const fromP = new THREE.Vector3();
   const fromQ = new THREE.Quaternion();
@@ -213,6 +225,24 @@ export function createCutscenePlayer(
     shot.fov = 40;
   }
 
+  function setShot(s: CutsceneShot) {
+    shot.p.set(...s.p);
+    shot.look.set(...s.look);
+    shot.fov = s.fov;
+  }
+
+  // The camera leaves for a beat's own shot, and the figures turn to see what it sees.
+  function swingTo(s: CutsceneShot) {
+    swingP.copy(camera.position);
+    swingQ.copy(camera.quaternion);
+    swingFov = camera.fov;
+    turnFrom = actors.map((a) => a.pose.yaw);
+    setShot(s);
+    shotAt = t;
+    swing = true;
+    keepPedsOut();
+  }
+
   let fixed = 0; // leading actors staged on purpose off the ground (the balcony figure): never moved
 
   function stage(car: THREE.Object3D) {
@@ -224,7 +254,8 @@ export function createCutscenePlayer(
     carFx = c.fx;
     carFz = c.fz;
     placeCast(car);
-    if (!incar) {
+    if (req!.scene.shot) keepPedsOut(); // placed by hand: nothing to correct
+    else if (!incar) {
       settleCast();
       frame();
       spreadCast();
@@ -239,6 +270,11 @@ export function createCutscenePlayer(
     fixed = 0;
     incar = false;
     basket.visible = false;
+    if (s.shot) {
+      setShot(s.shot);
+      for (const mk of s.marks ?? []) addActor(mk.role, ...mk.p, Math.atan2(shot.p.x - mk.p[0], shot.p.z - mk.p[2]), mk.archetype);
+      return;
+    }
     const id = req!.doorAnchor ?? s.anchor;
     const a = s.template === 'incar' || !id ? undefined : anchorById(id);
     if (s.template === 'incar') {
@@ -598,11 +634,19 @@ export function createCutscenePlayer(
     probe.keepCarsOut({ p: shot.p.toArray(), look: shot.look.toArray(), fov: shot.fov, aspect: camera.aspect, far: far + CARS_PAST });
   }
 
+  const faceSrc = (face: string) => `ui/yoldas/${face}.png`;
+  function showFace(face: string) {
+    faceEl.src = faceSrc(face);
+    faceEl.classList.add('on');
+  }
+
   function startBeat(i: number) {
     beat = i;
     beatT = 0;
     beatSeen = false;
     const b = req!.scene.beats[i];
+    if (b.face) showFace(b.face);
+    if (b.shot) swingTo(b.shot);
     const named = b.role ? actors.slice(0, cast).findIndex((a) => a.role === b.role) : -1;
     // A named role that is not on stage (the balcony figure without a balcony) speaks off screen.
     talker = b.speaker === 'yoldas' ? -1 : named >= 0 ? named : b.role ? -1 : actors.slice(0, cast).findIndex((a) => a.role !== 'courier');
@@ -622,33 +666,58 @@ export function createCutscenePlayer(
     return beatT > tx(req!.scene.beats[beat].line).length / READ_RATE + BEAT_PAD + UNSTARTED;
   }
 
-  function finish() {
-    phase = 'out';
-    t = 0;
-    outDip = null;
-    fromP.copy(camera.position);
-    fromQ.copy(camera.quaternion);
-    fromFov = camera.fov;
+  function clearStage() {
     cast = 0;
     crowd.draw(poses, 0);
     probe?.keepOut([]);
     probe?.keepCarsOut(null);
     basket.visible = false;
+  }
+
+  function finish(skipped = false) {
+    if (req!.scene.stay && voice.held()) {
+      // Skipped early: straight to the last picture. Skipped or not, no fade or swing is left hanging.
+      const last = [...req!.scene.beats].reverse().find((b) => b.shot)?.shot;
+      if (last && skipped) {
+        swingTo(last);
+        for (let i = 0; i < cast; i++) actors[i].pose.yaw = turnTo(i, 1);
+      }
+      swing = false;
+      talker = -1;
+      phase = 'stay';
+      fade(0);
+    } else {
+      phase = 'out';
+      t = 0;
+      outDip = null;
+      fromP.copy(camera.position);
+      fromQ.copy(camera.quaternion);
+      fromFov = camera.fov;
+      clearStage();
+    }
     bars.classList.remove('on');
+    faceEl.classList.remove('on');
     root.classList.remove('cs-on');
     // Before onDone: the shift's resume lines (re_picked_up…) must get through.
     voice.hold(false);
     const cb = done;
     done = null;
     req = null;
-    cb?.();
+    cb?.(skipped);
+  }
+
+  // Where figure i looks, k of the way through the swing.
+  function turnTo(i: number, k: number): number {
+    const p = actors[i].pose;
+    const d = Math.atan2(shot.look.x - p.x, shot.look.z - p.z) - turnFrom[i];
+    return turnFrom[i] + Math.atan2(Math.sin(d), Math.cos(d)) * k;
   }
 
   function skip() {
-    if ((phase === 'in' || phase === 'hold') && t > SKIP_GRACE && !voice.paused()) finish();
+    if ((phase === 'in' || phase === 'hold') && t > SKIP_GRACE && !voice.paused()) finish(true);
   }
   addEventListener('keydown', (e) => {
-    if (!e.repeat && (e.code === 'Space' || e.code === 'Enter')) skip();
+    if (!e.repeat && (e.code === 'Space' || e.code === 'Enter' || (e.code === 'Escape' && req?.scene.stay))) skip();
   });
   bars.addEventListener('pointerdown', skip);
 
@@ -658,9 +727,10 @@ export function createCutscenePlayer(
   function capFor(r: CutsceneRequest): number {
     const beats = r.scene.beats;
     const beatLen = (b: CutsceneBeat) => voice.beatSeconds(b.line, { speaker: speakerFor(b.speaker, b.label) }) ?? tx(b.line).length / READ_RATE;
-    const read = beats.reduce((s, b) => s + beatLen(b) + BEAT_PAD, 0);
+    const read = beats.reduce((s, b) => s + beatLen(b) + BEAT_PAD + (b.hold ?? 0), 0);
     const est = DIP_OUT + DIP_IN + LEAD_IN + read + Math.max(beats.length - 1, 0) * BEAT_GAP + END_HOLD;
-    return Math.min(MAX_SECONDS, Math.max(r.scene.maxSeconds ?? MIN_SECONDS, est));
+    const max = r.scene.maxSeconds ?? MIN_SECONDS;
+    return Math.min(Math.max(MAX_SECONDS, max), Math.max(max, est));
   }
 
   function pose(p: THREE.Vector3, q: THREE.Quaternion, fov: number) {
@@ -669,9 +739,31 @@ export function createCutscenePlayer(
     camera.fov = fov;
   }
 
+  // The beats one after another; true once the scene is through.
+  function beatsOver(dt: number): boolean {
+    const beats = req!.scene.beats;
+    if (beat < 0) {
+      if (t >= inLen + LEAD_IN) startBeat(0);
+    } else if (gap > 0) {
+      gap -= dt;
+      if (gap <= 0) {
+        if (beat + 1 >= beats.length) return true;
+        startBeat(beat + 1);
+      }
+    } else {
+      beatT += dt;
+      if (beatOver()) {
+        talker = -1;
+        gap = (beat + 1 < beats.length ? BEAT_GAP : END_HOLD) + (beats[beat].hold ?? 0);
+      }
+    }
+    return t >= maxT;
+  }
+
   const player: CutscenePlayer = {
     play(r, onDone) {
       if (phase === 'in' || phase === 'hold') finish();
+      player.letGo();
       req = r;
       done = onDone;
       maxT = capFor(r);
@@ -683,6 +775,9 @@ export function createCutscenePlayer(
       gap = 0;
       beat = -1;
       talker = -1;
+      shotAt = 0;
+      swing = false;
+      for (const b of r.scene.beats) if (b.face) new Image().src = faceSrc(b.face);
       // Stops YOLDAŞ mid-word and drops her queue; nothing but the beats plays until finish().
       voice.hold(true);
       for (const b of r.scene.beats) voice.prefetchBeat(b.line, { speaker: speakerFor(b.speaker, b.label) });
@@ -692,7 +787,12 @@ export function createCutscenePlayer(
       root.classList.add('cs-on');
       pendingStage = true;
     },
-    ownsCamera: () => phase === 'in' || phase === 'hold',
+    letGo() {
+      if (phase !== 'stay') return;
+      phase = 'idle';
+      clearStage();
+    },
+    ownsCamera: () => phase === 'in' || phase === 'hold' || phase === 'stay',
     active: () => phase === 'in' || phase === 'hold',
     update(dt, car) {
       if (dt > 0) carSpeed = Math.hypot(car.position.x - prevX, car.position.z - prevZ) / dt;
@@ -702,7 +802,7 @@ export function createCutscenePlayer(
       // Pause menu (or a garage stop): the scene waits with the voice; the camera keeps its pose.
       if (voice.paused()) return;
       // The shift was left (voice.stop() ends the hold): drop the scene; the way back starts next frame.
-      if (phase !== 'out' && !voice.held()) return finish();
+      if ((phase === 'in' || phase === 'hold') && !voice.held()) return finish();
       t += dt;
       if (phase === 'out') {
         // the chase camera has written this frame's pose: go from the held shot back to it
@@ -729,14 +829,24 @@ export function createCutscenePlayer(
         stage(car);
         dip = fromP.distanceTo(shot.p) > CUT_DIST;
         inLen = dip ? DIP_OUT + DIP_IN : BLEND;
+        shotAt = inLen;
       }
       if (incar) setCarShot(car);
-      const k = ease(Math.min(Math.max(t - inLen, 0) / PUSH_TIME, 1));
+      const k = ease(Math.min(Math.max(t - shotAt, 0) / PUSH_TIME, 1));
       camP.subVectors(shot.look, shot.p).normalize().multiplyScalar(PUSH * k).add(shot.p);
-      const fov = shot.fov * (1 - PUSH_FOV * k);
+      let fov = shot.fov * (1 - PUSH_FOV * k);
       m4.lookAt(camP, shot.look, UP);
       shotQ.setFromRotationMatrix(m4);
-      if (dip) {
+      if (swing) {
+        const w = ease(Math.min((t - shotAt) / SWING_TIME, 1));
+        camP.lerpVectors(swingP, camP, w);
+        shotQ.slerpQuaternions(swingQ, shotQ, w);
+        fov = swingFov + (fov - swingFov) * w;
+        for (let i = 0; i < cast; i++) actors[i].pose.yaw = turnTo(i, w);
+        swing = w < 1;
+      }
+      if (phase === 'stay') pose(camP, shotQ, fov);
+      else if (dip) {
         // hold the last chase frame while it goes black, cut, then come up on the shot
         if (t < DIP_OUT) pose(fromP, fromQ, fromFov);
         else pose(camP, shotQ, fov);
@@ -754,23 +864,7 @@ export function createCutscenePlayer(
         fade(0);
       }
 
-      const beats = req!.scene.beats;
-      if (beat < 0) {
-        if (t >= inLen + LEAD_IN) startBeat(0);
-      } else if (gap > 0) {
-        gap -= dt;
-        if (gap <= 0) {
-          if (beat + 1 < beats.length) startBeat(beat + 1);
-          else return finish();
-        }
-      } else {
-        beatT += dt;
-        if (beatOver()) {
-          talker = -1;
-          gap = beat + 1 < beats.length ? BEAT_GAP : END_HOLD;
-        }
-      }
-      if (t >= maxT) return finish();
+      if (phase !== 'stay' && beatsOver(dt)) return finish();
 
       if (basket.visible) {
         // the basket starts down once the shot is up

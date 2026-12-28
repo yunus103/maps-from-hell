@@ -10,7 +10,8 @@ import {
 import { lossLira, lossWhy } from './loads';
 import { createTip } from './tip';
 import { partsPay } from './vehicles';
-import { finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
+import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
+import { addTotals } from './totals';
 import { combineUpdates, installCard, LEAK_CASH, updateChoices } from './updates';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
@@ -23,7 +24,8 @@ import { careerShifts, currentRankIndex, discover, rankPowers, recordShift, rook
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { createMissionDirector } from './missions/director';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
-import { firstTime, shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
+import { FINALE_CLOCK, finalePlace } from './missions/finale';
+import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
@@ -190,7 +192,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let carX = graph.spawn.x;
   let carZ = graph.spawn.z;
   let carHeading = graph.spawn.heading;
-  let cutsceneResume: (() => void) | null = null;
+  let cutsceneResume: ((skipped: boolean) => void) | null = null;
   let cutsceneT = 0;
   let fareRaise = 1; // the rank's raise on every job of the run
   let legClock = 0; // s since the current leg started
@@ -311,12 +313,17 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   // `req`: the scene that ended. A stale one (replaced by a newer scene) must not end the newer one.
-  function cutsceneDone(req?: CutsceneRequest) {
+  function cutsceneDone(req?: CutsceneRequest, skipped = false) {
     if (!state.cutscene || (req && req !== state.cutscene)) return;
     const then = cutsceneResume;
     state.cutscene = null;
     cutsceneResume = null;
-    then?.();
+    then?.(skipped);
+  }
+
+  function cutsceneClock(dt: number) {
+    cutsceneT += dt;
+    if (cutsceneT >= Math.max(CUTSCENE_TIMEOUT, (state.cutscene!.scene.maxSeconds ?? 0) + 5)) cutsceneDone();
   }
 
   // Re-route the active order to `place` for its dropoff (twists): the budget and fare grow with the new leg.
@@ -432,6 +439,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       summary.week = finishShift(gross, state.safe);
       const hint = missions.hint();
       if (hint) summary.hint = hint;
+      addTotals({
+        weeks: summary.week.status === 'running' ? 0 : 1, deliveries: state.deliveries, caught: liesDodged, believed: liesFollowed, stolen: runningTip.taken(),
+      });
     }
     summary.progress = recordShift(rankBefore);
     Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0)));
@@ -458,6 +468,26 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setPhase('week');
     voice.flush();
     voice.say(status === 'reached' ? 'week_reached' : 'week_missed');
+  }
+
+  // After the week that made the courier independent, and from the title for whoever wants to see it again. Nothing hangs
+  // on it: the week is banked, and the next one starts the same with or without it.
+  function startFinale() {
+    if (weekRank() < MAX_RANK || (state.phase !== 'week' && state.phase !== 'title')) return;
+    const replay = state.phase === 'title';
+    const { spawn, scene } = finalePlace({ x: carX, z: carZ, heading: carHeading });
+    clearOrder();
+    state.health = 100; // no smoking wreck in the last picture
+    state.clock01 = FINALE_CLOCK;
+    placeCar(spawn);
+    setPhase('finale');
+    state.cutscene = { scene };
+    cutsceneT = 0;
+    cutsceneResume = (skipped) => {
+      voice.flush();
+      finaleSeen(skipped, cutsceneT, replay);
+    };
+    emit({ type: 'cutscene', req: state.cutscene });
   }
 
   // Back on the road where the shift stopped: the order (if any) and a pending result hold are untouched.
@@ -877,16 +907,16 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       toBoard();
     }
     const phase = state.phase;
+    if (phase === 'finale') {
+      if (state.cutscene) cutsceneClock(dt);
+      return;
+    }
     if (phase !== 'ftue' && phase !== 'driving' && phase !== 'free') return;
     carX = car.x;
     carZ = car.z;
     carHeading = car.heading;
     if (phase === 'free') return;
-    if (state.cutscene) {
-      cutsceneT += dt;
-      if (cutsceneT >= CUTSCENE_TIMEOUT) cutsceneDone();
-      return;
-    }
+    if (state.cutscene) return cutsceneClock(dt);
 
     if (phase === 'ftue') {
       if (ftueHintTimer >= 0) {
@@ -1047,6 +1077,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   return {
     state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickUpdate, setPaused, update, onNavEvent, applyDamage,
-    acceptContinue, declineContinue, closeWeek, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
+    acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

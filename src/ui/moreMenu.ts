@@ -17,6 +17,7 @@ export function openMoreMenu(o: {
   root: HTMLElement; // #ui, where the card guide lives
   opener: HTMLElement;
   replayIntro(): void;
+  replayFinale(): void;
   toggleLang(): void;
   langToggle(parent: HTMLElement): void;
   records(parent: HTMLElement): void;
@@ -40,7 +41,7 @@ export function openMoreMenu(o: {
       open();
     };
   };
-  item(RANKS_LABEL, () => openRanks(o.host, o.opener));
+  item(RANKS_LABEL, () => openRanks(o.host, o.opener, o.replayFinale));
   item(S.guide_btn, () => openCardGuide(o.root));
   item(S.replay_intro, o.replayIntro);
   item(SS.settings, () => openSettings(o.host, o.opener));

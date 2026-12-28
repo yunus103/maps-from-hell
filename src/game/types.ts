@@ -332,6 +332,7 @@ export interface Navigator {
   setScript(s: NavScript | null): void;
   reset(): void; // new shift: forget discovered fake roads and state
   relocate(): void; // car was teleported (R reset): re-route from wherever it lands
+  upset(): void; // something about the job just made her angry (it changes the kind of her lies, not their number)
   setSeed(seed: number | null): void; // Daily Route: seeded lies/tells; null = Math.random
   update(dt: number, car: CarSample): NavEvent[];
   view(): NavView;
@@ -594,7 +595,7 @@ export interface UpdateDef {
   oneOrder?: boolean; // expires when the next order is resolved (delivered or cancelled)
 }
 
-export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'week' | 'free' | 'city'; // week: the end of a week, after its last shiftEnd
+export type GamePhase = 'title' | 'ftue' | 'board' | 'driving' | 'update' | 'paused' | 'continue' | 'shiftEnd' | 'week' | 'free' | 'city' | 'finale'; // week: the end of a week, after its last shiftEnd; finale: the last scene, then its end card
 export type EndReason = 'time' | 'fired' | 'towed';
 
 export interface ShiftSummary {
@@ -694,6 +695,7 @@ export type ShiftEvent =
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }
+  | { type: 'upset' } // an order YOLDAŞ takes personally: she is angry from here on
   | { type: 'cutscene'; req: CutsceneRequest } // view plays it, then calls shift.cutsceneDone()
   | { type: 'door'; moment: DoorMoment } // the customer appears at the door with one line
   | { type: 'doorClear' }; // hide the door figure
@@ -716,13 +718,14 @@ export interface Shift {
   acceptContinue(): void; // 'continue' → car to ≥ 50 % or rating to ≥ 3.5, unranked, resume where the shift stopped (never in a daily)
   declineContinue(): void; // 'continue' → shiftEnd with the pending reason
   closeWeek(): void; // 'shiftEnd' of a week's last shift → 'week'
+  startFinale(): void; // 'week', or 'title' to watch it again (last rank only) → 'finale'
   adjustTip(delta: number): void; // ₺ a passenger's reaction moves the active order's tip by (driving + order only)
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire
   addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   honk(): void; // horn pressed (driving): korna twist / neighbours
   skipResult(): void; // the player tapped the result away: no more waiting on the road (not in the FTUE)
-  cutsceneDone(req?: CutsceneRequest): void; // view finished or skipped the playing cutscene (req: which one)
+  cutsceneDone(req?: CutsceneRequest, skipped?: boolean): void; // view finished or skipped the playing cutscene (req: which one)
   drain(): ShiftEvent[]; // events queued since the last drain (by any method)
 }
 
@@ -758,6 +761,7 @@ export interface ScreenActions {
   continueShift(): void; // main.ts runs the rewarded-ad hook, then shift.acceptContinue()
   declineContinue(): void;
   closeWeek(): void; // from the last shift of a week to the week's own screen
+  playFinale(): void; // the final scene, and after it the end card
   resume(): void;
   quitToTitle(): void;
   setLang(l: Lang): void;

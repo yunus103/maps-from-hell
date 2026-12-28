@@ -360,15 +360,19 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     door = null;
   }
 
+  function getAngry() {
+    mood.trouble();
+    const l = mood.level();
+    events.push({ type: 'mood', level: l, prev: moodShown });
+    voice.setMood(l);
+    moodShown = l;
+  }
+
   // The first line of a shift: her own trouble, or what she remembers of the last one.
   function greet() {
     xsPending = false;
     if (career && mem.shifts > 0 && rnd() < TROUBLE_CHANCE) {
-      mood.trouble();
-      const l = mood.level();
-      events.push({ type: 'mood', level: l, prev: moodShown });
-      voice.setMood(l);
-      moodShown = l;
+      getAngry();
       return react('morning_trouble', { ttl: TROUBLE_LINE_TTL });
     }
     const xs = crossShiftLine(mem);
@@ -1066,6 +1070,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       if (!target) return;
       needResolve = true;
       recalc();
+    },
+    upset() {
+      if (mood.level() < 2) getAngry();
     },
     reset() {
       discovered.clear();

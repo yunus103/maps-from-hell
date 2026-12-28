@@ -23,7 +23,8 @@ export type MissionTwist = 'kapici' | 'ekmek' | 'sepet' | 'korna';
 export type MissionTag =
   | { kind: 'regular'; regular: RegularId; visit: number } // visit index 0..2, 3 = a comeback visit after the story
   | { kind: 'special'; special: SpecialId }
-  | { kind: 'vehicle'; job: string; variant: string }; // vehicleJobs.ts ids
+  | { kind: 'vehicle'; job: string; variant: string } // vehicleJobs.ts ids
+  | { kind: 'big'; job: string }; // bigJobs.ts ids
 
 export type RegularId = 'nermin' | 'riza' | 'sinan' | 'kemal' | 'eleni' | 'pinar' | 'kerem';
 export type SpecialId = 'torun' | 'mac_gunu' | 'teklif' | 'pazarlik' | 'olta' | 'vapur' | 'duvak';
@@ -41,12 +42,18 @@ export interface LockedCard {
 // Five shared templates (S8 FTUE reuses them). Each scene is data: template + where + who says what.
 export type CutsceneTemplate = 'door' | 'balcony' | 'shopfront' | 'incar' | 'spot';
 
+// A hand-placed camera, for a scene that brings its own instead of an anchor's.
+export interface CutsceneShot { p: [number, number, number]; look: [number, number, number]; fov: number }
+
 export interface CutsceneBeat {
   speaker: string; // voice speaker key (tools/audio/voices.json) or 'yoldas'
   label: L10n; // subtitle name
   line: L10n;
   role?: string; // which character mark acts (turns/waves) while this beat plays; 'off' speaks off screen
   act?: string; // pedRig clip that character plays during the beat (phone, angry, clap, film…)
+  face?: string; // YOLDAŞ's face on the phone in the picture (ui/yoldas/<face>.png), until the next beat with one
+  shot?: CutsceneShot; // the camera swings over to this as the beat starts, and the figures turn to look there
+  hold?: number; // s of silence on the picture after the beat
 }
 
 export interface CutsceneDef {
@@ -59,6 +66,9 @@ export interface CutsceneDef {
   cast?: Record<string, string>; // role → ped archetype (world/pedCast ARCHETYPES)
   beats: CutsceneBeat[];
   maxSeconds?: number; // default 6
+  shot?: CutsceneShot; // opening camera with `marks` as the figures, both used exactly as given; needs no anchor
+  marks?: { role: string; p: [number, number, number]; archetype: string }[];
+  stay?: boolean; // the last shot stays up behind the screen that follows, until the player is told to let go
 }
 
 // What the shift asks the view to play. The shift freezes its clocks until the view calls shift.cutsceneDone().
