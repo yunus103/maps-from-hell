@@ -1170,6 +1170,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .ticket-locked { padding: 0.2em 0.8em; font-size: 11px; gap: 0.5em; }
   .pair { padding: 0.15em 1em; gap: 1em; font-size: 11px; }
   .pair-key { display: none; }
+  #ui:has(.pair) .hud-result.docked { display: none; } /* the folded receipt would lie on the strip */
   .locked-ico { font-size: 1.3em; }
 
   /* continue: info on the left, the two big buttons on the right, between the thumbs */

@@ -7,7 +7,8 @@ import { districtTuning } from './missions/tuning';
 
 const WAY_MAX = 0.75; // the way for both ÷ driving one after the other: above this they do not share enough of it
 const LENGTH_MAX = 2200; // m, the whole round
-const BONUS = 0.1; // × both fares, when both arrive
+const DAY_SPEED = 12; // m/s: what is left of the day must be enough for the round at this pace
+const BONUS = 0.15; // × both fares, when both arrive
 const NEAR_TRIED = 8; // shops and homes nearest to the other card's stops tried when one is moved next to it
 // Whose stop comes when: 0 = the first card of the pair, 1 = the second. Both pickups, then both doors.
 const ROUNDS = [[0, 1, 0, 1], [0, 1, 1, 0], [1, 0, 0, 1], [1, 0, 1, 0]];
@@ -39,14 +40,14 @@ function round(graph: RoadGraph, from: RoutePos, two: [OrderOffer, OrderOffer]):
   return best.length <= LENGTH_MAX && best.length <= WAY_MAX * apart ? best : null;
 }
 
-// The two cards that go together best, if any do.
-export function findPair(graph: RoadGraph, from: RoutePos, offers: OrderOffer[]): PairOffer | null {
+// The two cards that go together best, if any do. dayLeft: s until the shift ends.
+export function findPair(graph: RoadGraph, from: RoutePos, offers: OrderOffer[], dayLeft = Infinity): PairOffer | null {
   const cards = offers.filter(plain);
   let best: { two: [OrderOffer, OrderOffer]; r: NonNullable<ReturnType<typeof round>> } | null = null;
   for (let i = 0; i < cards.length; i++) {
     for (let j = i + 1; j < cards.length; j++) {
       const r = round(graph, from, [cards[i], cards[j]]);
-      if (r && (!best || r.length < best.r.length)) best = { two: [cards[i], cards[j]], r };
+      if (r && r.length <= DAY_SPEED * dayLeft && (!best || r.length < best.r.length)) best = { two: [cards[i], cards[j]], r };
     }
   }
   if (!best) return null;

@@ -374,7 +374,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const two = state.week !== null && rankPowers(weekRank()).twoOrders;
     const offers = two ? withPair(graph, here(), rnd, state.mods, b.offers) : b.offers;
     state.offers = offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * raise) }));
-    state.pair = two ? findPair(graph, here(), state.offers) : null;
+    state.pair = two ? findPair(graph, here(), state.offers, (1 - state.clock01) * SHIFT_SECONDS) : null;
     state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * raise) };
     emit({ type: 'doorClear' });
     setPhase('board');
