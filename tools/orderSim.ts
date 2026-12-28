@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
 import { BASE_MODIFIERS } from '../src/game/types';
-import type { ActiveOrder, CarSample, DecisionOutcome, EdgeId, NavEvent, NodeId, OrderOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
+import type { ActiveOrder, CarSample, DecisionOutcome, DeliveryResult, EdgeId, NavEvent, NodeId, OrderOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
 import { carPos, makeOffers, routeLeg, startOrder } from '../src/game/orders';
 import { createShift, seededRandom } from '../src/game/shift';
 import { createTip } from '../src/game/tip';
@@ -14,7 +14,7 @@ const BOARDS = 60;
 
 // Same rules as world/traps.ts reroll (without the set pieces): shuffled candidates, every node keeps two true
 // streets and the map stays connected.
-function applyLayout(graph: WorldGraph, seed: number) {
+export function applyLayout(graph: WorldGraph, seed: number) {
   const rand = seededRandom(seed);
   const edges = graph.map.traps.map((c) => graph.edges[c.edge]);
   for (const e of edges) e.fake = false;
@@ -70,7 +70,7 @@ export async function run() {
   for (const p of PLAYERS) career(graph, p);
 }
 
-const VOICE: Voice = {
+export const VOICE: Voice = {
   say() {}, sayText() {}, current: () => null, setModifiers() {}, setPaused() {}, stop() {}, flush() {}, drop() {}, update() {},
   turnAhead() {}, setMood() {},
 };
@@ -160,16 +160,17 @@ function circling(graph: WorldGraph) {
 
 // ---------- whole shifts ----------
 
-interface Player {
+export interface Player {
   name: string;
   speed: number; // m/s, average over the streets, junctions included
   believes: number; // share of lies followed
   ignores: number; // share of honest calls not followed
   crashes: number; // own crashes per km
   picky: boolean; // takes the offer that pays best for its time
+  pick?: (offers: OrderOffer[]) => number; // instead: its own choice on the board (careerSim)
 }
 // Speeds are set so the average player makes the ~5 deliveries of a 10-minute shift (GDD D52).
-const PLAYERS: Player[] = [
+export const PLAYERS: Player[] = [
   { name: 'weak', speed: 13.5, believes: 0.7, ignores: 0.12, crashes: 1, picky: false },
   { name: 'average', speed: 16.5, believes: 0.5, ignores: 0.05, crashes: 0.5, picky: false },
   { name: 'good', speed: 16.5, believes: 0.3, ignores: 0.02, crashes: 0.2, picky: false },
@@ -196,7 +197,7 @@ function career(graph: WorldGraph, p: Player) {
   const weeks: string[] = [];
   for (let n = 0; n < SHIFTS; n++) {
     const raise = payRaise();
-    playShift(graph, shift, p, rand, () => sum.atCap++);
+    playShift(graph, shift, p, rand, (r, cap) => { if (r.tip >= cap) sum.atCap++; });
     const s = shift.state.summary!;
     const base = s.fares / raise + s.tips + s.adIncome + s.discoveryBonus + s.driftCash + (s.cardCash ?? 0);
     incomes.push(base);
@@ -219,7 +220,7 @@ function career(graph: WorldGraph, p: Player) {
   console.log(`         weeks from ${week0} (earned/target+safe): ${weeks.join('  ')}`);
 }
 
-function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: Player, rand: () => number, capped: () => void) {
+export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: Player, rand: () => number, delivered: (r: DeliveryResult, tipCap: number) => void) {
   let target: Place | null = null;
   let edge: EdgeId = 0, s = 0, to: NodeId = 0;
   let stuck = 0; // s standing in a closed road
@@ -235,7 +236,7 @@ function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: 
       if (e.type === 'layout') applyLayout(graph, e.seed);
       else if (e.type === 'placeCar') place(e.spawn.x, e.spawn.z, e.spawn.heading);
       else if (e.type === 'target') target = e.place;
-      else if (e.type === 'delivered' && e.result.tip >= shift.state.mods.tipCap) capped();
+      else if (e.type === 'delivered') delivered(e.result, shift.state.mods.tipCap);
     }
   };
   const sample = (): CarSample => {
@@ -252,7 +253,7 @@ function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: 
     if (st.phase === 'shiftEnd') return;
     if (st.phase === 'board' && st.offers.length) {
       const worth = (o: OrderOffer) => (o.baseFare + o.tipStart) / (o.routeLength / p.speed + 12);
-      const i = p.picky ? st.offers.reduce((b, o, k) => (worth(o) > worth(st.offers[b]) ? k : b), 0) : Math.floor(rand() * st.offers.length);
+      const i = p.pick ? p.pick(st.offers) : p.picky ? st.offers.reduce((b, o, k) => (worth(o) > worth(st.offers[b]) ? k : b), 0) : Math.floor(rand() * st.offers.length);
       shift.pickOffer(i);
     } else if (st.phase === 'update') {
       const i = st.updateChoices.findIndex((u) => u.family === 'perk');

@@ -65,9 +65,9 @@ export interface BoardCtx extends ShiftInfo {
   mods: ShiftModifiers;
   shiftIndex: number; // finished career shifts before this one
   rank: number; // progression rank index
-  regularOffered: boolean; // this shift
-  specialOffered: boolean;
+  orders: number; // started this shift, before this board
   regularsDone: readonly RegularId[]; // delivered or cancelled this shift
+  lastRegular: RegularId | null; // the order that just ended was theirs
   specialDone: boolean;
   offers: readonly OrderOffer[]; // the procedural board so far
 }
@@ -119,9 +119,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   let twists = 0;
   let ordersStarted = 0;
   let lastTwist: OrderTwist | undefined;
-  let regularOffered = false;
-  let specialOffered = false;
   let regularsDone: RegularId[] = [];
+  let lastRegular: RegularId | null = null;
   let specialDone = false;
   let plan = newPlan(-1);
 
@@ -132,8 +131,9 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function resetShift() {
     twists = ordersStarted = 0;
     lastTwist = undefined;
-    regularOffered = specialOffered = specialDone = false;
+    specialDone = false;
     regularsDone = [];
+    lastRegular = null;
     resetMomentsShift();
     plan = newPlan(-1);
   }
@@ -141,22 +141,21 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function board(g: RoadGraph, from: RoutePos, rnd: () => number, mods: ShiftModifiers, info: ShiftInfo): { offers: OrderOffer[]; locked: LockedCard | null } {
     const offers = makeOffers(g, from, rnd, mods);
     if (info.daily) return { offers, locked: null };
+    // The week's story first (GDD §2.0.3); then, by chance, someone else's.
     const ctx: BoardCtx = {
       ...info, graph: g, from, rand: rnd, mods, shiftIndex: careerShifts(), rank: career().rank.index,
-      regularOffered, specialOffered, regularsDone, specialDone, offers,
+      orders: ordersStarted, regularsDone, lastRegular, specialDone, offers,
     };
+    const fixed = stories.fixedOffer(ctx);
+    if (fixed) return { offers: [fixed], locked: null };
     const put = (i: number, o: OrderOffer) => (i < offers.length ? (offers[i] = o) : offers.push(o));
     // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last.
-    const special = stories.specialOffer(ctx);
-    if (special) {
-      specialOffered = true;
-      put(0, special);
-    }
-    const regular = stories.regularOffer(ctx);
-    if (regular) {
-      regularOffered = true;
-      put(special ? 1 : 0, regular);
-    }
+    const visit = stories.weekOffer(ctx);
+    const special = visit ? null : stories.specialOffer(ctx);
+    const story = visit ?? special;
+    if (story) put(0, story);
+    const other = visit ? null : stories.otherRegularOffer(ctx);
+    if (other) put(special ? 1 : 0, other);
     const job = vehicleJobOffer(ctx);
     if (job) put(Math.max(1, offers.length - 1), job);
     return { offers: withCrossDistrict(g, from, rnd, mods, offers), locked: lockedCard(ctx) };
@@ -254,10 +253,10 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (phone) host.voice.sayText(phone, { speaker: host.customerSpeaker(offer), critical: true, valid: () => host.current()?.offer.id === offer.id });
   }
 
-  // A cancelled story order counts as done for this shift: it does not come back on the next board.
-  function onCancelled(offer: OrderOffer) {
-    if (offer.mission?.kind === 'regular') regularsDone.push(offer.mission.regular);
-    else if (offer.mission?.kind === 'special') specialDone = true;
+  function orderEnded(offer: OrderOffer) {
+    lastRegular = offer.mission?.kind === 'regular' ? offer.mission.regular : null;
+    if (lastRegular) regularsDone.push(lastRegular);
+    if (offer.mission?.kind === 'special') specialDone = true;
   }
 
   const waypointKind = (w: Waypoint): TargetKind => (w.kind === 'door' ? 'dropoff' : 'pickup');
@@ -427,10 +426,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       const female = customerSpeakerOf(offer.customer) === 'customer_f';
       host.voice.sayText(rideDoor, { speaker: { kind: 'customer', label: offer.customer, pitch: 1, rate: 1.1, voiceRank: female ? 2 : 1 }, critical: true });
     }
-    if (kind !== 'regular' && kind !== 'special') return;
-    if (offer.mission?.kind === 'regular') regularsDone.push(offer.mission.regular);
-    else specialDone = true;
-    stories.onStoryDelivered(offer, result);
+    orderEnded(offer);
+    if (kind === 'regular' || kind === 'special') stories.onStoryDelivered(offer, result);
   }
 
   // Story modifiers on top of the shift's for the length of a story order: numbers multiply, booleans OR.
@@ -468,7 +465,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   }
 
   return {
-    resetShift, board, rollTwist, onAccept, onCancelled, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
+    resetShift, board, rollTwist, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
     withOrderMods,
     acceptScene, pickupScene, arrivalScene, ftueScene, cutsceneRequest, hint: stories.nextHint,
   };

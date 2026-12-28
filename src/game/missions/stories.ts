@@ -2,24 +2,30 @@ import type { ActiveOrder, CustomerPortrait, DeliveryResult, ItemDef, L10n, Orde
 import type { CutsceneBeat, CutsceneDef, CutsceneTemplate, RegularId, SpecialId } from './contract';
 import type { BoardCtx } from './director';
 import { ITEMS, buildMissionOffer } from '../orders';
-import { career, careerShifts, discover } from '../progression';
+import { careerShifts, discover } from '../progression';
+import { weekView } from '../week';
 import { readJSON, writeJSON } from '../../storage';
 import { anchorById, anchorsByType } from '../../world/tiles/anchors';
 import { districtAt } from '../../world/districtMap';
 import { districtTuning } from './tuning';
 
-// Regulars (three visits each) and the specials their last visit unlocks. Offers are built with orders.ts
+// Regulars (three visits each) and the specials that end their stories. Offers are built with orders.ts
 // buildMissionOffer and carry a `mission` tag; the director puts them on the board in place of slot A.
+// Each week of the career belongs to one regular (GDD §2.0.3): their visits are spread over its shifts, and once the
+// week is reached their finale is the fixed first job of the next one. A missed week repeats nothing; a visit the
+// player did not take is caught up on later boards, before the finale. The other regulars fill in now and then.
 
-const KEY = 'mfh.stories.v1';
+const KEY = 'mfh.stories.v2'; // v1: before the weeks; the career starts over with them, and so do the stories
 const VISITS = 3;
-const REGULAR_CHANCE = 0.6; // per board, from the first one
-const REGULAR_MAX = 2; // regular visits per shift (different regulars)
+const WEEK_REGULARS: RegularId[] = ['nermin', 'riza', 'sinan', 'kemal', 'eleni']; // week 1, 2, …
+const OTHER_CHANCE = 0.25; // per board without the week's regular; one such visit a shift
+const LONG_WAY = 2400; // m, car → pickup → door: a visit further than this waits for a better moment
+const FAR_FROM = 0.5; // clock01 from which the week's own visit no longer waits
+const FIRST_VISIT_BY = 2; // orders into the career's first shift after which Nermin's first visit is the only job
 const AGAIN_GAP = 3; // career shifts before the same regular's comeback visit can return
 const REGULAR_PAY = 1.2;
 const HATIR_TIP = 30; // ₺ on top of a delivered regular visit
 const SPECIAL_TIME = 0.85;
-const SPECIAL_SAME_SHIFT = 0.6; // clock01 before which a special unlocked this shift may still show up
 const NEAR_SHOPS = 3; // a regular's pickup shop is one of the nearest few that fit
 
 const l = (tr: string, en: string): L10n => ({ tr, en });
@@ -517,9 +523,8 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
 const SPECIAL_ORDER: SpecialId[] = ['torun', 'mac_gunu', 'teklif', 'pazarlik', 'olta', 'vapur', 'duvak'];
 
 // ---------- Persistence ----------
-interface Unlocked { id: SpecialId; shift: number } // shift: careerShifts() when unlocked
 // lastAgain: careerShifts() of each regular's last comeback visit
-interface Save { visits: Record<RegularId, number>; unlocked: Unlocked[]; done: SpecialId[]; lastAgain: Partial<Record<RegularId, number>> }
+interface Save { visits: Record<RegularId, number>; done: SpecialId[]; lastAgain: Partial<Record<RegularId, number>> }
 
 const noVisits = (): Record<RegularId, number> => Object.fromEntries(REGULARS.map((r) => [r.id, 0])) as Record<RegularId, number>;
 
@@ -531,35 +536,41 @@ function read(): Save {
   const visits = noVisits();
   for (const r of REGULARS) visits[r.id] = visitCount(v?.visits?.[r.id]);
   const done = Array.isArray(v?.done) ? v.done.filter(isSpecial) : [];
-  const unlocked = Array.isArray(v?.unlocked)
-    ? v.unlocked.filter((u): u is Unlocked => !!u && isSpecial(u.id) && typeof u.shift === 'number' && !done.includes(u.id))
-    : [];
   const lastAgain: Partial<Record<RegularId, number>> = {};
   for (const r of REGULARS) {
     const n = v?.lastAgain?.[r.id];
     if (typeof n === 'number') lastAgain[r.id] = n;
   }
-  return { visits, unlocked, done, lastAgain };
+  return { visits, done, lastAgain };
 }
 
 let save = read();
 const persist = () => writeJSON(KEY, save);
 
-// Specials with no regular: they open with a rank, and only where the map has their anchor (the teaser must not
-// promise a spot the map lacks).
+// The week's regular whose visit is due by the end of this shift, or an earlier one's that was never taken.
+function dueVisit(): RegularDef | null {
+  const { week, shift, shifts } = weekView();
+  for (let i = 0; i < Math.min(week, WEEK_REGULARS.length); i++) {
+    const due = i === week - 1 ? Math.min(VISITS, Math.ceil((VISITS * shift) / shifts)) : VISITS;
+    if (save.visits[WEEK_REGULARS[i]] < due) return regularDef(WEEK_REGULARS[i]);
+  }
+  return null;
+}
+
+// The finale of a regular whose week is over.
+function dueFinale(): SpecialId | null {
+  for (const id of WEEK_REGULARS.slice(0, weekView().week - 1)) {
+    const { finale } = regularDef(id);
+    if (finale && save.visits[id] >= VISITS && !save.done.includes(finale)) return finale;
+  }
+  return null;
+}
+
+// Specials with no regular: they open with a rank, and only where the map has their anchor.
 const STANDALONE: { id: SpecialId; rank: number; anchor: string }[] = [
   { id: 'pazarlik', rank: 1, anchor: 'A_cut_balikpazari' },
   { id: 'duvak', rank: 2, anchor: 'A_cut_kule' },
 ];
-
-// Specials waiting to be played, in unlock order.
-function pending(rank: number): Unlocked[] {
-  const list = save.unlocked.filter((u) => !save.done.includes(u.id));
-  for (const s of STANDALONE) {
-    if (rank >= s.rank && !save.done.includes(s.id) && !list.some((u) => u.id === s.id) && anchorById(s.anchor)) list.push({ id: s.id, shift: -1 });
-  }
-  return list;
-}
 
 // ---------- Places ----------
 const placeById = (g: RoadGraph, id: number): Place | undefined => g.openPlaces.find((p) => p.id === id);
@@ -606,7 +617,7 @@ const usedPlaces = (ctx: BoardCtx): Set<number> => new Set(ctx.offers.flatMap((o
 const itemById = (id: string): ItemDef => ITEMS.find((i) => i.id === id)!;
 const itemOf = (v: Visit): ItemDef => (typeof v.item === 'string' ? itemById(v.item) : v.item);
 
-// A story place in another district than the car waits until the car is there (cross-district orders bring it over).
+// A special without a week waits until the car is in its district (cross-district orders bring it over).
 // Unknown district (no areas on the map, or between them) never blocks.
 function nearCar(ctx: BoardCtx, p: Place): boolean {
   const at = ctx.graph.sample(ctx.from.edge, ctx.from.t);
@@ -616,33 +627,58 @@ function nearCar(ctx: BoardCtx, p: Place): boolean {
 }
 
 // ---------- Offers ----------
-function buildRegular(ctx: BoardCtx, r: RegularDef, used: Set<number>): OrderOffer | null {
+// `far`: however long the way is (a long drive rather than a lost story).
+function buildRegular(ctx: BoardCtx, r: RegularDef, used: Set<number>, far: boolean): OrderOffer | null {
   const visit = save.visits[r.id];
   const v = visitOf(r, visit);
   const item = itemOf(v);
   const own = regularPlace(ctx.graph, r);
-  if (!own || used.has(own.id) || !nearCar(ctx, own)) return null;
+  if (!own || used.has(own.id)) return null;
   const other = r.atShop ? legFrom(ctx.graph, own, 'home', null, used, ctx.rand) : legFrom(ctx.graph, own, 'shop', item.shop, used, ctx.rand);
   if (!other) return null;
   const [pickup, dropoff] = r.atShop ? [own, other] : [other, own];
   const offer = buildMissionOffer(ctx.graph, ctx.from, item, pickup, dropoff, ctx.mods, REGULAR_PAY);
+  if (!far && offer.routeLength > LONG_WAY) return null;
   return {
     ...offer, customer: r.label, customerPortrait: r.portrait, mission: { kind: 'regular', regular: r.id, visit },
     ...(v.note ? { note: v.note } : {}),
   };
 }
 
-export function regularOffer(ctx: BoardCtx): OrderOffer | null {
-  if (ctx.regularsDone.length >= REGULAR_MAX || ctx.rand() >= REGULAR_CHANCE) return null;
+// The only job on the board: a finale that is due on a shift's first board, and Nermin's first visit if the career's
+// first shift is well under way without it.
+export function fixedOffer(ctx: BoardCtx): OrderOffer | null {
+  const finale = dueFinale();
+  if (finale) return ctx.orders === 0 ? buildSpecial(ctx, finale, new Set()) : null;
+  const { week, shift } = weekView();
+  const first = regularDef(WEEK_REGULARS[0]);
+  return week === 1 && shift === 1 && save.visits[first.id] === 0 && ctx.orders >= FIRST_VISIT_BY && ctx.lastRegular !== first.id
+    ? buildRegular(ctx, first, new Set(), ctx.clock01 >= FAR_FROM) : null;
+}
+
+// The week's own visit comes on every board until it is taken, only not right after an order of the same person.
+export function weekOffer(ctx: BoardCtx): OrderOffer | null {
+  const r = dueVisit();
+  // On the first board too: Karaköy is a long drive from where every shift starts.
+  const far = ctx.orders === 0 || ctx.clock01 >= FAR_FROM;
+  return r && ctx.lastRegular !== r.id ? buildRegular(ctx, r, usedPlaces(ctx), far) : null;
+}
+
+// Someone else's visit: regulars without a week, and comebacks of stories that are over. Not in the first shift,
+// which is Nermin's.
+export function otherRegularOffer(ctx: BoardCtx): OrderOffer | null {
+  if (ctx.shiftIndex === 0) return null;
+  const others = REGULARS.filter((r) => !WEEK_REGULARS.includes(r.id) || (r.finale && save.done.includes(r.finale)));
+  if (others.some((r) => ctx.regularsDone.includes(r.id)) || ctx.rand() >= OTHER_CHANCE) return null;
   const used = usedPlaces(ctx);
   const shift = careerShifts();
   // Least progress first, ties in random order; a finished story's comeback visit after those, not every shift.
-  const order = REGULARS.filter((r) => !ctx.regularsDone.includes(r.id))
+  const order = others
     .filter((r) => save.visits[r.id] < VISITS || shift - (save.lastAgain[r.id] ?? -AGAIN_GAP) >= AGAIN_GAP)
     .map((r) => ({ r, k: save.visits[r.id] + ctx.rand() * 0.5 }))
     .sort((a, b) => a.k - b.k);
   for (const { r } of order) {
-    const o = buildRegular(ctx, r, used);
+    const o = buildRegular(ctx, r, used, false);
     if (o) return o;
   }
   return null;
@@ -666,7 +702,8 @@ function specialPlaces(ctx: BoardCtx, id: SpecialId, used: Set<number>): [Place,
     pickup = free(regularPlace(g, r));
     dropoff = free(spotPlace(g, SPECIALS[id].arrival.anchor!));
   }
-  return pickup && dropoff && pickup !== dropoff && nearCar(ctx, pickup) ? [pickup, dropoff] : null;
+  const standalone = STANDALONE.some((s) => s.id === id); // a finale waits for nobody: it is worth the long drive
+  return pickup && dropoff && pickup !== dropoff && (!standalone || nearCar(ctx, pickup)) ? [pickup, dropoff] : null;
 }
 
 function buildSpecial(ctx: BoardCtx, id: SpecialId, used: Set<number>): OrderOffer | null {
@@ -682,9 +719,9 @@ function buildSpecial(ctx: BoardCtx, id: SpecialId, used: Set<number>): OrderOff
 export function specialOffer(ctx: BoardCtx): OrderOffer | null {
   if (ctx.specialDone) return null;
   const used = usedPlaces(ctx);
-  for (const u of pending(ctx.rank)) {
-    if (ctx.shiftIndex <= u.shift && ctx.clock01 >= SPECIAL_SAME_SHIFT) continue;
-    const o = buildSpecial(ctx, u.id, used);
+  for (const s of STANDALONE) {
+    if (ctx.rank < s.rank || save.done.includes(s.id) || !anchorById(s.anchor)) continue;
+    const o = buildSpecial(ctx, s.id, used);
     if (o) return o;
   }
   return null;
@@ -705,12 +742,9 @@ export function onStoryDelivered(offer: OrderOffer, result: DeliveryResult): voi
     }
     save.visits[m.regular] = m.visit + 1;
     discover('story', `${m.regular}_${m.visit + 1}`);
-    const finale = regularDef(m.regular).finale;
-    if (finale && m.visit + 1 === VISITS && !save.unlocked.some((u) => u.id === finale)) save.unlocked.push({ id: finale, shift: careerShifts() });
     persist();
   } else if (m.kind === 'special' && !save.done.includes(m.special)) {
     save.done.push(m.special);
-    save.unlocked = save.unlocked.filter((u) => u.id !== m.special);
     discover('story', m.special);
     persist();
   }
@@ -772,21 +806,10 @@ export function sentByShop(offer: OrderOffer): boolean {
   return m?.kind === 'regular' && regularDef(m.regular).atShop;
 }
 
-// End-of-shift teaser: a waiting special first, else the next visit of the most advanced regular.
-const REGULAR_HINT: Partial<Record<RegularId, L10n>> = {
-  nermin: SPECIALS.torun.hint,
-  riza: SPECIALS.mac_gunu.hint,
-  sinan: SPECIALS.teklif.hint,
-  kemal: SPECIALS.olta.hint,
-  eleni: SPECIALS.vapur.hint,
-};
-
+// The finale the next shift opens with, for the teaser; null when that shift starts with an ordinary board.
 export function nextHint(): L10n | null {
-  const waiting = pending(career().rank.index)[0];
-  if (waiting) return SPECIALS[waiting.id].hint;
-  const next = REGULARS.filter((r) => REGULAR_HINT[r.id] && save.visits[r.id] > 0 && save.visits[r.id] < VISITS)
-    .sort((a, b) => save.visits[b.id] - save.visits[a.id])[0];
-  return next ? REGULAR_HINT[next.id]! : null;
+  const finale = dueFinale();
+  return finale && SPECIALS[finale].hint;
 }
 
 // Modifiers for the length of a story order: numbers multiply, booleans OR.
@@ -794,14 +817,12 @@ export function storyMods(offer: OrderOffer): Partial<ShiftModifiers> {
   return offer.mission?.kind === 'special' && offer.mission.special === 'teklif' ? { lieChanceMul: 1.5 } : {};
 }
 
-// Dev console: set story progress, e.g. devStories({ nermin: 3, riza: 2 }) or devStories({ unlocked: ['teklif'] }) or
-// devStories({ reset: true }). Unlocked specials show from the next board. Returns the saved state.
-export function devStories(state: Partial<Record<RegularId, number>> & { unlocked?: SpecialId[]; done?: SpecialId[]; reset?: boolean }): Save {
-  if (state.reset) save = { visits: noVisits(), unlocked: [], done: [], lastAgain: {} };
+// Dev console: set story progress, e.g. devStories({ nermin: 3, riza: 2 }), devStories({ done: ['torun'] }) or
+// devStories({ reset: true }). What the board offers follows from it and the week. Returns the saved state.
+export function devStories(state: Partial<Record<RegularId, number>> & { done?: SpecialId[]; reset?: boolean }): Save {
+  if (state.reset) save = { visits: noVisits(), done: [], lastAgain: {} };
   for (const r of REGULARS) if (state[r.id] !== undefined) save.visits[r.id] = visitCount(state[r.id]);
   if (state.done) save.done = state.done.filter(isSpecial);
-  if (state.unlocked) save.unlocked = state.unlocked.filter(isSpecial).map((id) => ({ id, shift: -1 }));
-  save.unlocked = save.unlocked.filter((u) => !save.done.includes(u.id));
   persist();
   return save;
 }

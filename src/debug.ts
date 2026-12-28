@@ -953,7 +953,7 @@ function installPassTimer(renderer: THREE.WebGLRenderer, post: Post) {
 //   __s6.autodrive(true)                    QA autopilot: drives the honest route to the shift's live target (pickup,
 //                                           bread stop, job waypoint, door), stops in the zone, honks for korna,
 //                                           backs up when stuck. __s6.autodrive(false) hands the wheel back.
-//   __s6.stories({ nermin: 2, unlocked: ['teklif'] })   = missions/stories.ts devStories
+//   __s6.stories({ nermin: 2, done: ['torun'] })   = missions/stories.ts devStories
 export function installS6Debug(
   g: { cutscene: CutscenePlayer; doorFigure: DoorFigure; markers: Markers; shift: Shift },
   carRef: Car, graph: WorldGraph, world: RAPIER.World, teleport: (x: number, z: number) => void,
