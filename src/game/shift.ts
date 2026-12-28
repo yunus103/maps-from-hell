@@ -59,6 +59,7 @@ const TWIST_SLACK = 8; // s added on top of a twist leg's time
 const SPONSOR_MIN_EXTRA = 20;
 const SPONSOR_MAX_EXTRA = 220;
 const SPONSOR_FAR = 320;
+const SPONSOR_NEAREST = 6; // picked among these, so the first ad comes soon
 const SPONSOR_TIME_SHARE = 0.5;
 // YOLDAŞ Insurance: following a lie into a fake street is the joke, not the end of the order. The crash's package
 // damage (over a short window, the impact can span frames) is capped, costs no tip (her cut is the loss) and can't
@@ -195,6 +196,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let lastCalled = false; // the last order has been announced
   let feltNow = new Set<UpdateId>(); // cards that already said they helped on this order
   let nearMisses = 0; // paid on this order
+  let lastSponsor: Place | null = null; // the previous shift's shop: never twice in a row
   let ftuePickupSaid = false;
   let ftueHintTimer = -1; // < 0 = not scheduled
   let ftueHintDone = false;
@@ -377,15 +379,20 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // Sponsored Route: the way from here to `to` leads past the shift's shop.
   function viaSponsor(order: ActiveOrder, to: Place) {
     const direct = routeLeg(graph, here(), to).length;
-    const extra = (p: Place) => routeLeg(graph, here(), p).length + graph.placeDist(p, to) - direct;
+    const away = (p: Place) => routeLeg(graph, here(), p).length;
+    const extra = (p: Place) => away(p) + graph.placeDist(p, to) - direct;
     const ends = [order.offer.pickup, order.offer.dropoff];
     if (!state.sponsor) {
       const options = graph.openPlaces
-        .filter((p) => p.kind === 'shop' && !ends.includes(p))
+        .filter((p) => p.kind === 'shop' && p !== lastSponsor && !ends.includes(p))
         .map((place) => ({ place, extra: extra(place) }))
-        .filter((c) => c.extra >= SPONSOR_MIN_EXTRA && c.extra <= SPONSOR_MAX_EXTRA);
-      if (!options.length) return;
-      state.sponsor = pickOne(options).place;
+        .sort((a, b) => a.extra - b.extra);
+      const fair = options
+        .filter((c) => c.extra >= SPONSOR_MIN_EXTRA && c.extra <= SPONSOR_MAX_EXTRA)
+        .sort((a, b) => away(a.place) - away(b.place))
+        .slice(0, SPONSOR_NEAREST);
+      // A very short or cornered first leg may have none: the shop nearest the way still sponsors the shift.
+      state.sponsor = lastSponsor = (fair.length ? pickOne(fair) : options[0]).place;
     }
     const more = extra(state.sponsor);
     if (ends.includes(state.sponsor) || more > SPONSOR_FAR) return;

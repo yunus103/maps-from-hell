@@ -49,6 +49,9 @@
 
 /* phone landscape: the card is small and flat */
 @container app (max-height: 500px) {
+  /* little but the arrow is left in the order box here: no empty box without it */
+  .fx-ad .hud-order { visibility: hidden; }
+  .fx-battery .hud-order { animation: arrow-out 9s infinite; }
   .phone-ad { border-width: 0.3em; border-radius: 1.2em; padding: 0.3em 0.4em; gap: 0.15em; }
   .ad-ico { font-size: 1.9em; }
   .ad-title { font-size: 1.1em; }
