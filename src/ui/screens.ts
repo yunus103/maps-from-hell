@@ -78,6 +78,7 @@ const MS = {
   special: { en: 'Special job', tr: 'Özel görev' },
   only_title: { en: 'Your first job is settled', tr: 'İlk işin belli' },
   only_sub: { en: '{name} asked for you by name. No choosing.', tr: '{name} seni ismen istedi. Seçmek yok.' },
+  big: { en: 'Big job', tr: 'Büyük iş' },
   locked: { en: '🔒 Needs {vehicle} · {pay}', tr: '🔒 {vehicle} gerekir · {pay}' },
 } satisfies Record<string, L10n>;
 
@@ -242,12 +243,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   // ---------- order board ----------
   function offerCard(parent: HTMLElement, o: OrderOffer, i: number, s: ShiftState) {
-    const card = el('button', 'ticket', parent);
+    const big = o.mission?.kind === 'big';
+    const card = el('button', `ticket${big ? ' ticket-big' : ''}`, parent);
     card.type = 'button';
     card.style.setProperty('--i', String(i));
     card.onclick = () => act(() => actions.pickOffer(i));
     el('kbd', 'kbd ticket-key', card, String(i + 1));
 
+    if (big) el('span', 'big-tab', card, tx(MS.big));
     const badges = el('div', 'badges', card);
     if (o.long) el('span', 'badge badge-long', badges, tx(S.badge_long));
     if (o.package === 'fragile') {
@@ -292,7 +295,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       el('span', 'ticket-cust-label', c, tx(o.package === 'passenger' ? S.ticket_passenger : S.ticket_customer));
       el('span', 'ticket-cust-name', c, tx(o.customer));
     }
-    if (o.note) el('div', 'ticket-note', card, `“${tx(o.note)}”`);
+    if (o.note) el('div', 'ticket-note', card, big ? tx(o.note) : `“${tx(o.note)}”`); // the big job's is no customer's
 
     const route = el('div', 'ticket-route', card);
     const a = el('div', 'stop stop-pick', route);

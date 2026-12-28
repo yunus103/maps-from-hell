@@ -3,7 +3,7 @@ import type {
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
 import { ftueScene, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, sceneShown } from './moments';
-import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId } from './contract';
+import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId, SpecialId } from './contract';
 import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
@@ -11,6 +11,7 @@ import { anchorOfPlace } from '../../world/tiles/anchors';
 import * as stories from './stories';
 import { readText } from '../../storage';
 import { jobLines, jobMods, jobRule, jobWaypoints, lockedCard, vehicleJobOffer, type Waypoint } from './vehicleJobs';
+import { bigJob, bigJobOffer } from './bigJobs';
 
 // Twists: about one per (10-minute) shift.
 const TWIST_CHANCE = 0.3;
@@ -68,7 +69,7 @@ export interface BoardCtx extends ShiftInfo {
   orders: number; // started this shift, before this board
   regularsDone: readonly RegularId[]; // delivered or cancelled this shift
   lastRegular: RegularId | null; // the order that just ended was theirs
-  specialDone: boolean;
+  specialsDone: readonly SpecialId[]; // delivered or cancelled this shift
   offers: readonly OrderOffer[]; // the procedural board so far
 }
 
@@ -121,7 +122,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   let lastTwist: OrderTwist | undefined;
   let regularsDone: RegularId[] = [];
   let lastRegular: RegularId | null = null;
-  let specialDone = false;
+  let specialsDone: SpecialId[] = [];
+  let bigShown = false; // this shift's big job was on a board
   let plan = newPlan(-1);
 
   const pickOne = <T>(list: T[]): T => list[Math.floor(rand() * list.length)];
@@ -131,7 +133,8 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function resetShift() {
     twists = ordersStarted = 0;
     lastTwist = undefined;
-    specialDone = false;
+    specialsDone = [];
+    bigShown = false;
     regularsDone = [];
     lastRegular = null;
     resetMomentsShift();
@@ -144,12 +147,13 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     // The week's story first (GDD §2.0.3); then, by chance, someone else's.
     const ctx: BoardCtx = {
       ...info, graph: g, from, rand: rnd, mods, shiftIndex: careerShifts(), rank: career().rank.index,
-      orders: ordersStarted, regularsDone, lastRegular, specialDone, offers,
+      orders: ordersStarted, regularsDone, lastRegular, specialsDone, offers,
     };
     const fixed = stories.fixedOffer(ctx);
     if (fixed) return { offers: [fixed], locked: null };
     const put = (i: number, o: OrderOffer) => (i < offers.length ? (offers[i] = o) : offers.push(o));
-    // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last.
+    // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last,
+    // the shift's big job one that is left.
     const visit = stories.weekOffer(ctx);
     const special = visit ? null : stories.specialOffer(ctx);
     const story = visit ?? special;
@@ -158,6 +162,12 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (other) put(special ? 1 : 0, other);
     const job = vehicleJobOffer(ctx);
     if (job) put(Math.max(1, offers.length - 1), job);
+    const big = bigJobOffer(ctx, bigShown, !!visit);
+    if (big) {
+      bigShown = true;
+      const free = [1, 2, 0].find((i) => offers[i] && !offers[i].mission);
+      put(free ?? offers.length - 1, big);
+    }
     return { offers: withCrossDistrict(g, from, rnd, mods, offers), locked: lockedCard(ctx) };
   }
 
@@ -249,6 +259,11 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function onAccept(offer: OrderOffer) {
     if (offer.mission?.kind === 'regular') host.voice.say('re_regular');
     else if (offer.mission?.kind === 'special') host.voice.say('re_special');
+    const big = bigJob(offer);
+    if (big) {
+      if (big.upset) host.emit({ type: 'upset' });
+      host.voice.sayText(big.yoldas, { mood: big.upset ? 'offended' : 'sarcastic', critical: true, valid: () => host.current()?.offer.id === offer.id });
+    }
     const phone = jobLines(offer).phone;
     if (phone) host.voice.sayText(phone, { speaker: host.customerSpeaker(offer), critical: true, valid: () => host.current()?.offer.id === offer.id });
   }
@@ -256,7 +271,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   function orderEnded(offer: OrderOffer) {
     lastRegular = offer.mission?.kind === 'regular' ? offer.mission.regular : null;
     if (lastRegular) regularsDone.push(lastRegular);
-    if (offer.mission?.kind === 'special') specialDone = true;
+    if (offer.mission?.kind === 'special') specialsDone.push(offer.mission.special);
   }
 
   const waypointKind = (w: Waypoint): TargetKind => (w.kind === 'door' ? 'dropoff' : 'pickup');
@@ -430,11 +445,11 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (kind === 'regular' || kind === 'special') stories.onStoryDelivered(offer, result);
   }
 
-  // Story modifiers on top of the shift's for the length of a story order: numbers multiply, booleans OR.
+  // A job's modifiers on top of the shift's for the length of its order: numbers multiply, booleans OR.
   function withOrderMods(mods: ShiftModifiers, offer: OrderOffer | undefined): ShiftModifiers {
     if (!offer?.mission) return mods;
     const out: Record<string, number | boolean> = { ...mods };
-    for (const [k, v] of Object.entries({ ...stories.storyMods(offer), ...jobMods(offer) })) {
+    for (const [k, v] of Object.entries(jobMods(offer))) {
       out[k] = typeof v === 'number' ? (out[k] as number) * v : Boolean(out[k]) || Boolean(v);
     }
     return out as unknown as ShiftModifiers;

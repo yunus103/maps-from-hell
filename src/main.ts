@@ -1171,6 +1171,9 @@ function updateGame(dt: number, impact: number) {
       case 'cutscene':
         cutscene.play(e.req, () => shift.cutsceneDone(e.req));
         break;
+      case 'upset':
+        nav.upset();
+        break;
       case 'door':
         if (!cutscene.active()) doorFigure.show(e.moment, lastDropoff, sample);
         break;

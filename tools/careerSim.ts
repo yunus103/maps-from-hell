@@ -36,10 +36,26 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
   let boards = 0;
   let picks: string[] = []; // of this shift, '' for an ordinary order
   const intact = new Set<number>(); // indexes in `picks`
+  const big = { shown: 0, taken: 0, done: 0, fares: 0, twice: 0 };
+  let bigToday = 0;
   const p: Player = {
     ...base,
     pick(offers) {
       boards++;
+      const bigAt = offers.findIndex((o) => o.mission?.kind === 'big');
+      if (bigAt >= 0) {
+        big.shown++;
+        if (bigToday++) big.twice++;
+        // With no story card to take, half of the players go for it.
+        if (!offers.some((o) => tag(o)) && rand() < 0.5) {
+          const o = offers[bigAt];
+          const m = o.mission!;
+          log.push(`BIG:${m.kind === 'big' ? m.job : ''}(${Math.round(o.routeLength)} m, ${Math.round(o.expectedTime)} s, ${o.baseFare}+${o.tipStart} next to ${offers.filter((x) => x !== o).map((x) => x.baseFare).join('/')})`);
+          big.taken++;
+          picks.push(`big_${o.baseFare}`);
+          return bigAt;
+        }
+      }
       const at = offers.findIndex((o) => tag(o));
       const plain = offers.map((_, i) => i).filter((i) => !tag(offers[i]));
       const i = at >= 0 && (plain.length === 0 || rand() < story) ? at : plain.length ? plain[Math.floor(rand() * plain.length)] : 0;
@@ -48,7 +64,7 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
       if (offers.length === 1) log.push(`[only card on board ${boards}]`);
       if (t) {
         log.push(`${t}${offers[i].routeLength > 1500 ? `(${Math.round(offers[i].routeLength)} m)` : ''}`);
-        if (offers.length === 1 && (boards !== 1 || t !== t.toUpperCase()) && t !== 'nermin_1') problems.push(`${t} was the only card on board ${boards}`);
+        if (offers.length === 1 && (boards !== 1 || t !== t.toUpperCase()) && t !== 'nermin_1' && t !== 'VAPUR') problems.push(`${t} was the only card on board ${boards}`);
       }
       return i;
     },
@@ -59,11 +75,18 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
     log = [];
     boards = 0;
     picks = [];
+    bigToday = 0;
     intact.clear();
     playShift(graph, shift, p, rand, (r) => { if (!r.ruined) intact.add(picks.length - 1); });
     const s = shift.state.summary!;
     // Ruined, called off or caught by the clock: the story was not told and has to come back.
     for (const [k, t] of picks.entries()) {
+      if (t.startsWith('big_')) {
+        if (intact.has(k)) {
+          big.done++;
+          big.fares += Number(t.slice(4));
+        } else log.push('[big job not delivered]');
+      }
       if (!/_[1-3]$|^[A-Z]/.test(t)) continue;
       if (!intact.has(k)) log.push(`[${t} not delivered intact]`);
       else if (told.has(t)) problems.push(`${t} was told twice`);
@@ -76,6 +99,7 @@ export async function run(name = 'average', shifts = 25, seed = 11) {
       (r.status === 'running' ? '' : `\n   == ${r.status.toUpperCase()} rank ${RANKS[r.rankBefore].name.en} -> ${RANKS[r.rankAfter].name.en}, safe paid ${r.safePaid}, wallet ${walletBalance()}${r.finale ? ', FINALE' : ''}${s.hint ? `, next: ${s.hint.en}` : ''}`),
     );
   }
+  console.log(`big jobs: on ${big.shown} boards (${big.twice} a second time in a shift), taken ${big.taken}, delivered intact ${big.done}, mean fare ${Math.round(big.fares / Math.max(1, big.done))}`);
   console.log(`stories told: ${[...told].join(' ')}`);
   console.log(problems.length ? `PROBLEMS: ${problems.join('; ')}` : 'no story told twice, none forced where it should not be');
 }

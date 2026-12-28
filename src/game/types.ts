@@ -329,6 +329,7 @@ export interface Navigator {
   setScript(s: NavScript | null): void;
   reset(): void; // new shift: forget discovered fake roads and state
   relocate(): void; // car was teleported (R reset): re-route from wherever it lands
+  upset(): void; // something about the job just made her angry (it changes the kind of her lies, not their number)
   setSeed(seed: number | null): void; // Daily Route: seeded lies/tells; null = Math.random
   update(dt: number, car: CarSample): NavEvent[];
   view(): NavView;
@@ -655,6 +656,7 @@ export type ShiftEvent =
   | { type: 'cardInstalled'; card: UpdateDef; replaced: UpdateDef | null; leaked: boolean } // after pickUpdate
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }
+  | { type: 'upset' } // an order YOLDAŞ takes personally: she is angry from here on
   | { type: 'cutscene'; req: CutsceneRequest } // view plays it, then calls shift.cutsceneDone()
   | { type: 'door'; moment: DoorMoment } // the customer appears at the door with one line
   | { type: 'doorClear' }; // hide the door figure

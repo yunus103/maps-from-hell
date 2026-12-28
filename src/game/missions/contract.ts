@@ -23,7 +23,8 @@ export type MissionTwist = 'kapici' | 'ekmek' | 'sepet' | 'korna';
 export type MissionTag =
   | { kind: 'regular'; regular: RegularId; visit: number } // visit index 0..2, 3 = a comeback visit after the story
   | { kind: 'special'; special: SpecialId }
-  | { kind: 'vehicle'; job: string; variant: string }; // vehicleJobs.ts ids
+  | { kind: 'vehicle'; job: string; variant: string } // vehicleJobs.ts ids
+  | { kind: 'big'; job: string }; // bigJobs.ts ids
 
 export type RegularId = 'nermin' | 'riza' | 'sinan' | 'kemal' | 'eleni' | 'pinar' | 'kerem';
 export type SpecialId = 'torun' | 'mac_gunu' | 'teklif' | 'pazarlik' | 'olta' | 'vapur' | 'duvak';

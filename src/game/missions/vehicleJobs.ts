@@ -8,6 +8,7 @@ import { ownsVehicle } from '../economy';
 import { anchorsByType } from '../../world/tiles/anchors';
 import { readJSON, readText, writeJSON } from '../../storage';
 import { districtTuning } from './tuning';
+import { bigJob } from './bigJobs';
 
 // Vehicle and cargo jobs: one of the active vehicle's jobs in a board slot on about half the boards, plus a greyed
 // teaser for a job it cannot take. Lines are text only for now (voiced later in a batch).
@@ -504,6 +505,7 @@ const itemEmojiOf = (p: PassengerId) => RIDER_EMOJI[p];
 
 export function jobRule(offer: OrderOffer): JobRule {
   const m = offer.mission;
+  if (m?.kind === 'big') return bigJob(offer)?.rule ?? { kind: 'plain' };
   if (m?.kind !== 'vehicle') return { kind: 'plain' };
   return variantOf(offer)?.rule ?? BY_ID.get(m.job)?.rule ?? { kind: 'plain' };
 }
