@@ -934,29 +934,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 #ui button, #ui .btn { touch-action: manipulation; }
 .screen { touch-action: pan-y; } /* fallback scroll for menus taller than the screen */
 /* menus still scroll when they must, without a page scrollbar down the edge */
-.screen, .setup-screen { scrollbar-width: none; }
-.screen::-webkit-scrollbar, .setup-screen::-webkit-scrollbar { display: none; }
+.screen { scrollbar-width: none; }
+.screen::-webkit-scrollbar { display: none; }
 /* touch controls, the corner buttons and the rotate card: touch.css */
 
-/* touch start gate: one tap → fullscreen + audio, then the game starts (under the rotate overlay) */
-.gate {
-  position: absolute; z-index: 15; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4em;
-  padding: calc(var(--inset-t) + 1em) calc(var(--inset-r) + 1em) calc(var(--inset-b) + 1em) calc(var(--inset-l) + 1em);
-  pointer-events: auto; cursor: pointer;
-  background: radial-gradient(ellipse at 50% 40%, #3a3430, var(--ink) 75%); /* opaque: the title renders underneath until the tap */
-  transition: opacity 0.25s;
-}
-.gate.out { opacity: 0; pointer-events: none; }
-.gate-logo { width: auto; max-width: 100%; height: min(45cqh, 16em, 50cqw); object-fit: contain; animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both; }
-.gate-logo.logo-tr { border: var(--line); border-radius: 1.4em; box-shadow: 0 0.35em 0 var(--ink); }
-.gate-pill {
-  display: flex; align-items: center; gap: 0.6em;
-  padding: 0.45em 1.3em 0.5em 0.5em; font-size: 1.5em; font-weight: 900;
-  background: var(--orange); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
-  animation: gate-pulse 1.4s ease-in-out infinite;
-}
-.gate-ico { width: 1.8em; height: 1.8em; border-radius: 0.45em; border: 0.12em solid var(--ink); }
 @keyframes gate-pulse { 50% { transform: scale(1.06); } }
 
 /* title fullscreen/install: touch only for fullscreen (desktop keeps the corner button), install wherever offered */

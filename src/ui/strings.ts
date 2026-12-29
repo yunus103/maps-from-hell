@@ -248,7 +248,6 @@ export const S = {
   rotate_tap: { en: 'or tap for fullscreen', tr: 'ya da dokun: tam ekran' },
   slow_line: { en: 'The connection is very slow or lost. It goes on by itself once it’s back.', tr: 'Bağlantı çok yavaş ya da koptu. Gelince kendiliğinden devam eder.' },
   slow_start: { en: 'Slow connection: parts of the city are still on their way.', tr: 'Bağlantı yavaş: şehrin bir kısmı hâlâ yolda.' },
-  gate_tap: { en: 'Tap to start', tr: 'Dokun ve başla' },
   install_title: { en: 'To play fullscreen', tr: 'Tam ekran için' },
   install_step1: { en: '1. Tap Share (in Safari it may be under the ··· menu).', tr: "1. Paylaş simgesine dokun (Safari'de ··· menüsünün içinde olabilir)." },
   install_step2: {
@@ -275,7 +274,9 @@ export const S = {
   carry_sub: { en: 'New week. The other cards stay behind.', tr: 'Yeni hafta. Diğer kartlar geride kalıyor.' },
   last_order: { en: 'LAST ORDER ×2', tr: 'SON SİPARİŞ ×2' },
   ad_skip: { en: 'Skip (X)', tr: 'Geç (X)' },
+  cities_soon: { en: 'New cities on the way:', tr: 'Sırada yeni şehirler var:' },
   guide_again: { en: 'Screen guide', tr: 'Ekran rehberi' },
+  guide_replay: { en: 'Show it again while I play', tr: 'Oynarken tekrar göster' },
   guide_next: { en: 'Got it', tr: 'Tamam' },
   guide_skip: { en: 'Skip the guide', tr: 'Rehberi geç' },
   replay_intro: { en: 'How it works', tr: 'Oyun nasıl işliyor?' },

@@ -7,6 +7,7 @@
 .more-btns .btn { min-width: 0; width: 100%; }
 .more-btns .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .more-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em 1.2em; }
+.more-soon { margin: 0; font-size: max(12px, 0.95em); font-weight: 700; opacity: 0.8; }
 .dlg-more .best-chips { flex-wrap: wrap; justify-content: flex-start; }
 /* narrow enough to stay centred without meeting a tablet's corner buttons */
 @container app (min-height: 501px) {

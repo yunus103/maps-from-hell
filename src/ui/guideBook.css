@@ -1,0 +1,10 @@
+/* The screen guide to read from the title (ui/guideBook.ts); the shell is dialog.css / cards.css .cg-*. */
+.dlg-guide .dlg-shell { width: min(46em, 100%); }
+.dlg-guide .dlg-body { display: flex; flex-direction: column; gap: 1em; padding-bottom: 0.4em; }
+.gb-head { margin: 0 0 0.3em; font-size: 1.15em; font-weight: 900; color: var(--gold); }
+.gb-list { margin: 0; display: flex; flex-direction: column; gap: 0.45em; }
+.gb-row { display: grid; grid-template-columns: 11em 1fr; gap: 0.1em 1em; line-height: 1.3; }
+.gb-row dt { font-weight: 900; }
+.gb-row dd { margin: 0; font-weight: 700; opacity: 0.88; }
+.gb-again { align-self: center; flex: none; }
+@container app (max-width: 560px) { .gb-row { grid-template-columns: 1fr; } }
