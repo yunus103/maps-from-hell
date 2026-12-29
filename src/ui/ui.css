@@ -393,6 +393,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .hud[data-phase="board"] .hud-sub, .hud[data-phase="cards"] .hud-sub, .hud[data-phase="shiftEnd"] .hud-sub, .hud[data-phase="week"] .hud-sub, .hud[data-phase="continue"] .hud-sub {
   bottom: var(--inset-b); max-width: calc(100cqw - var(--inset-l) - var(--inset-r) - 1em); font-size: 1.1em; padding: 0.4em 1em 0.5em;
 }
+/* the title's buttons and figures fill its left side */
+@container app (orientation: landscape) and (min-height: 501px) {
+  .hud[data-phase="title"] .hud-sub { left: auto; right: calc(var(--inset-r) + 2em); transform: none; max-width: 44cqw; }
+}
 /* wide screens: beside the payout slip, not over its last lines and buttons */
 @container app (orientation: landscape) and (min-height: 501px) {
   .hud[data-phase="shiftEnd"] .hud-sub { left: 17cqw; bottom: calc(var(--inset-b) + 2em); max-width: min(30cqw, 66cqw - 456px); }
@@ -436,10 +440,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .hint-horn svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .hud-door .kbd { font-size: max(12px, 0.9em); }
 
-/* ---- toasts (centre): the stack ends just above the centre stamp (.hud-slam, 42%) and grows upward. Capped so a
-   long line wraps before it reaches the passenger card / phone on the right (≈ 31em with the gap) ---- */
+/* ---- toasts: under the order strip, growing downward, above the road and the centre stamp (.hud-slam, 42%). Capped
+   so a long line wraps before it reaches the passenger card / phone on the right (≈ 31em with the gap) ---- */
 .hud-toasts {
-  position: absolute; z-index: 3; left: 50%; bottom: calc(58% + 3.6em); transform: translateX(-50%);
+  position: absolute; z-index: 3; left: 50%; top: calc(var(--inset-t) + 5em); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 0.5em;
   width: max-content; max-width: max(16em, 100cqw - 2 * (max(var(--inset-l), var(--inset-r)) + 31em));
 }
@@ -454,7 +458,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .toast-ico { width: 2.2em; height: 2.2em; }
 .toast-ico.fb { width: auto; height: auto; font-size: 1.9em; }
 .toast-body { min-width: 0; }
-.toast-main { font-size: 1.7em; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
+.toast-main { font-size: 1.5em; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
 .toast-sub { font-size: max(11px, 1.1em); color: var(--orange-lo); letter-spacing: 0.08em; }
 @keyframes toast {
   0% { opacity: 0; transform: translateY(0.8em) scale(0.85); }
@@ -464,8 +468,9 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   100% { opacity: 0; transform: translateY(-0.8em); }
 }
 
-/* the receipt takes the top: the stack moves below the stamp and grows downward */
-.hud.has-result .hud-toasts { top: calc(42% + 3.6em); bottom: auto; }
+.hud-hint.show ~ .hud-toasts { top: calc(var(--inset-t) + 13em); } /* what to do now keeps its place */
+/* the receipt takes the top: the stack moves below the stamp */
+.hud.has-result .hud-toasts { top: calc(42% + 3.6em); }
 
 /* ---- delivery / cancel result (top-centre, while the shift holds on the road) ---- */
 .hud-result { /* under the order strip: it holds a few seconds and a tap clears it */
@@ -568,8 +573,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   border: 0.15em solid var(--cream); border-radius: 0.6em;
 }
 .lang-btn[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
-/* the L shortcut: a faint hint, not a third language button */
-.lang .kbd-ghost { min-width: 0; padding: 0 0.2em; border: none; opacity: 0.6; }
+/* the L shortcut: told only where there is room to draw it as a key (moreMenu.css) */
+.lang .kbd-ghost { display: none; }
 
 .scr-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 1em; width: min(70em, 100%);
@@ -612,6 +617,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 /* long Turkish labels (the daily button carries day, payout and stars) wrap inside the button, never out of it */
 .btn-label { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .title-status { display: flex; align-items: center; gap: 0.6em 0.7em; flex-wrap: wrap; }
+@container app (orientation: landscape) { .title-status { flex-wrap: nowrap; width: max-content; max-width: 60cqw; } }
 .title-status .rank-line { font-size: max(11px, 0.93em); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
 .best-chip {
   display: flex; align-items: center; gap: 0.45em;
@@ -764,6 +770,9 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .pay-tip { padding-left: 0.7em; border-left: 0.14em dashed rgba(38, 34, 31, 0.35); text-align: right; }
 .stat-label { font-size: max(11px, 0.72em); text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; font-weight: 900; }
 .stat-val { font-size: 1.15em; font-weight: 900; }
+/* the day ends before this one can be handed over */
+.wont-fit > :not(.ticket-stats, .ticket-key) { opacity: 0.5; }
+.wont-fit .stat:last-child > * { color: var(--red); opacity: 1; }
 .pay-tip { align-items: flex-end; }
 .pay-val { display: inline-flex; align-items: center; gap: 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; }
 .pay-tip .pay-val { color: var(--green); }
@@ -1019,6 +1028,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .turn-side { font-size: 11px; }
   .target-label, .stat-label, .sub-who, .slip-kicker, .slip-row, .slip-row.muted { font-size: 11px; }
   .speed-val { font-size: 2.4em; }
+  /* the title: the corner right of the wallet and the finds, under the buttons */
+  .hud[data-phase="title"] .hud-sub { left: auto; right: calc(var(--inset-r) + 0.6em); transform: none; max-width: min(20em, 27cqw); flex-direction: column; align-items: flex-start; gap: 0.2em; line-height: 1.2; }
   .hud-sub { font-size: max(12px, 1em); max-width: min(60cqw, 34em); padding: 0.35em 0.8em 0.4em; bottom: calc(var(--inset-b) + 0.6em); }
   .sub-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
   /* touch: above the centred speed readout (24 px), inside the band between the clusters */
@@ -1041,6 +1052,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   }
   .hud-toasts { font-size: 11px; top: calc(var(--inset-t) + 5.3em); bottom: auto; }
   .hud:has(.tip-row.noted) .hud-toasts { top: calc(var(--inset-t) + 7em); } /* below the tip note */
+  .hud:has(.tip-row.lied) .hud-toasts { top: calc(var(--inset-t) + 9.4em); }
   .hud-door.show ~ .hud-toasts { top: calc(var(--inset-t) + 8.4em); }
   .toast { padding: 0.2em 0.8em 0.25em 0.5em; gap: 0.45em; border-radius: 0.8em; }
   .toast-ico { width: 1.6em; height: 1.6em; }
@@ -1050,7 +1062,9 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .toast-sub { font-size: 1em; letter-spacing: 0.02em; }
   .chip-name { display: none; }
   .tip-note, .lied .tip-note { align-self: flex-end; margin-bottom: -0.3em; padding: 0.15em 0.5em; } /* clear of the order strip */
-  .lied .tip-note-main { font-size: max(12px, 1.1em); }
+  /* how a lie ended: a line of its own right of the minimap, over the house fronts */
+  .lied .tip-note { position: absolute; left: 104px; top: calc(100% + 0.5em); margin: 0; padding: 0.15em 0.7em 0.2em; }
+  .lied .tip-note-main { font-size: 1.9em; }
   .load-box { height: 2.9em; width: 4.7em; padding: 0.1em; }
   .load-box.wide { width: 7.2em; }
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */

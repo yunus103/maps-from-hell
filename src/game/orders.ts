@@ -281,6 +281,7 @@ export function buildOffer(
     package: kind,
     long,
     routeLength,
+    pickupLength: toPickup.length,
     expectedTime,
     baseFare: Math.round(fare * fareMul),
     tipStart: Math.round(Math.min(TIP_START_MAX, TIP_START * (long ? TIP_LONG : 1) * TIP_BY_KIND[kind] * v.tipMul * (1 + (pay - 1) * TIP_PAY_SHARE))),

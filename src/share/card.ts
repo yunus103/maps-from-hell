@@ -42,7 +42,7 @@ const T = {
   caught_big: { tr: '{n} yalanını', en: '{n} lies' },
   caught_once: { tr: '1 yalanını', en: 'one lie' },
   caught_end: { tr: 'yakaladım', en: 'YOLDAŞ told me' },
-  none_eaten: { tr: 'Hiçbirini yemedim', en: 'Fell for none' },
+  none_eaten: { tr: 'Hiçbirini yutmadım', en: 'Fell for none' },
   some_eaten: { tr: '{n} tanesini yuttum', en: 'Fell for {n}' },
   day_top: { tr: 'YOLDAŞ’la bir mesai', en: 'One shift with YOLDAŞ' },
   day_end: { tr: '{n} teslimat', en: '{n} deliveries' },

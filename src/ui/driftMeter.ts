@@ -15,7 +15,7 @@ const BIG_POP = 20000; // bank popup reaches full size at this total
 
 const T: Record<string, L10n> = {
   drift: { en: 'DRIFT', tr: 'DRİFT' },
-  banked: { en: 'BANKED', tr: 'KASADA' },
+  banked: { en: 'BANKED', tr: 'CEPTE' },
   lost: { en: 'LOST', tr: 'GİTTİ' },
   chainLost: { en: 'CHAIN LOST', tr: 'ZİNCİR GİTTİ' },
   nearMiss: { en: 'NEAR MISS', tr: 'KIL PAYI' },
@@ -78,8 +78,12 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
   let tick = 0; // update() count: a standalone bonus and its bank arrive in the same tick
   let bonusTick = -1;
   let bonusPts = -1;
+  let nearTick = -1;
+  let nearPop: HTMLElement | null = null;
+  let nearLira = 0;
+  let soloUntil = 0; // a near miss outside a drift: its popup without the meter
 
-  function popup(text: string, tone: 'bank' | 'lost' | 'bonus' | 'chain', scale = 1) {
+  function popup(text: string, tone: 'bank' | 'lost' | 'bonus' | 'chain', scale = 1): HTMLElement {
     const p = pool[nextPop];
     nextPop = (nextPop + 1) % POPUPS;
     p.getAnimations().forEach((a) => a.cancel());
@@ -107,6 +111,7 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
           ];
     const a = p.animate(frames, { duration: tone === 'bank' ? POP_MS + 300 : POP_MS, easing: 'cubic-bezier(.2,.9,.3,1)', fill: 'forwards' });
     a.onfinish = () => (p.style.display = 'none');
+    return p;
   }
 
   function bump(e: HTMLElement, frames: Keyframe[], ms: number) {
@@ -121,6 +126,7 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
         if (e.chain >= 3) popup(`${tx(T.chainUp)} ×${e.chain}`, 'chain', 0.9);
         break;
       case 'driftBank':
+        if (e.near) break; // a near miss outside a drift: its popup says it all
         mode = 'bank';
         holdUntil = now + HOLD_MS;
         target = e.total;
@@ -147,7 +153,12 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
       case 'driftBonus':
         bonusTick = tick;
         bonusPts = e.points;
-        popup(`${tx(T[e.kind])} +${fmt(e.points)}`, 'bonus', 1);
+        nearPop = popup(`${tx(T[e.kind])} +${fmt(e.points)}`, 'bonus', 1);
+        nearTick = e.kind === 'nearMiss' ? tick : -1;
+        if (e.kind === 'nearMiss') {
+          soloUntil = now + POP_MS;
+          nearLira = 0;
+        }
         break;
     }
   }
@@ -165,7 +176,9 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
       target = v.points;
     }
     const show = live && (v.active || nowMs < holdUntil);
-    setClass(wrap, 'show', show);
+    const solo = live && !show && nowMs < soloUntil;
+    setClass(wrap, 'show', show || solo);
+    setClass(wrap, 'solo', solo);
     if (!show) {
       if (!v.active) shown = 0;
       return;
@@ -194,8 +207,12 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
     if (v.bonusMul > 1) setText(riskMul, `×${decimal(v.bonusMul)}`);
   }
 
-  // What a near miss brought, under its own popup (a drift's money has the HUD's toast).
-  const paid = (lira: number) => popup(`+₺${lira}`, 'bank', 0.9);
+  // What a near miss brought, in its own popup in place of the points: one pass, one number (a drift's money has the HUD's toast).
+  function paid(lira: number) {
+    if (!nearPop || nearTick !== tick) return;
+    nearLira += lira;
+    nearPop.textContent = `${tx(T.nearMiss)} +₺${nearLira}`;
+  }
 
   return { update, event, paid };
 }

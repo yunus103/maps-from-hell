@@ -431,6 +431,7 @@ export interface OrderOffer {
   package: PackageKind;
   long: boolean; // "far + big tip" offer
   routeLength: number; // m, car → pickup → dropoff over true roads
+  pickupLength?: number; // m, its first part
   expectedTime: number; // s, already scaled by modifiers
   baseFare: number;
   tipStart: number; // ₺ the running tip starts with (tip.ts)
@@ -651,6 +652,7 @@ export interface ShiftSummary {
   progress?: ShiftProgress;
   hint?: L10n; // one-line teaser: the finale the next shift opens with
   repairFree?: boolean;
+  record?: true; // beat an earlier best
   repairCapped?: boolean;
   city?: CityId;
   stars?: number;
@@ -768,7 +770,7 @@ export interface Shift {
   startFinale(): void; // 'week', or 'title' to watch it again (last rank only) → 'finale'
   adjustTip(delta: number): void; // ₺ a passenger's reaction moves the active order's tip by (driving + order only)
   penalty(reason: 'pedestrian'): void; // driving only; shift owns the amount and a short cooldown; may fire
-  addDrift(points: number, chain: number): void; // a banked chain (driving only): summary tally + drift cash
+  addDrift(points: number, chain: number, near?: boolean): void; // a banked chain (driving only): summary tally + drift cash
   repair(points: number, cost: number): void; // mechanic (driving only): +health (cap 100), −money, then −wallet
   honk(): void; // horn pressed (driving): korna twist / neighbours
   skipResult(): void; // the player tapped the result away: no more waiting on the road (not in the FTUE)
@@ -875,7 +877,7 @@ export interface DriftView {
 
 export type DriftEvent =
   | { type: 'driftChain'; chain: number } // chain level went up
-  | { type: 'driftBank'; points: number; chain: number; total: number } // total = points × chain × bonusMul
+  | { type: 'driftBank'; points: number; chain: number; total: number; near?: true } // total = points × chain × bonusMul
   | { type: 'driftLost'; points: number } // a crash ate the chain
   | { type: 'driftBonus'; kind: 'nearMiss' | 'park' | 'routeStyle'; points: number };
 

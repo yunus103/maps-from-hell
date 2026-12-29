@@ -91,7 +91,7 @@ const PART_TEXT: Record<PartId, PartText> = {
     ],
   },
   body: {
-    name: t('Body', 'Kasa'), pic: 'bumper',
+    name: t('Body', 'Kaporta'), pic: 'bumper',
     levels: [
       lv('Skid plate', 'Karter koruma', 'Speed bumps lose their say.', 'Kasisler artık düşünsün.'),
       lv('Push bar', 'Ön koruma demiri', 'YOLDAŞ says there is a road there? Now there is.', "YOLDAŞ orada yol var mı dedi? Artık var."),

@@ -12,9 +12,9 @@ const T = {
   detour: { tr: '{at} {me} boşuna dolaştırdı', en: '{at} she sent {me} the long way round' },
   spite: { tr: '{at} {me} inadına ters yola soktu', en: '{at} she sent {me} the wrong way out of spite' },
   door: { tr: '{Me} yanlış kapıya yolladı', en: 'She sent {me} to the wrong door' },
-  no_closed: { tr: '{at} kapalı yola yollayacaktı, yemedi{end}', en: '{at} there was a closed road waiting. {Subj} passed' },
-  no_detour: { tr: '{at} dolaştıracaktı, yemedi{end}', en: '{at} she wanted the long way round. {Subj} didn’t' },
-  no_spite: { tr: '{at} ters yola sokacaktı, yemedi{end}', en: '{at} she wanted a wrong turn. {Subj} didn’t take it' },
+  no_closed: { tr: '{at} kapalı yola yollayacaktı, yutmadı{end}', en: '{at} there was a closed road waiting. {Subj} passed' },
+  no_detour: { tr: '{at} dolaştıracaktı, yutmadı{end}', en: '{at} she wanted the long way round. {Subj} didn’t' },
+  no_spite: { tr: '{at} ters yola sokacaktı, yutmadı{end}', en: '{at} she wanted a wrong turn. {Subj} didn’t take it' },
   no_door: { tr: 'Yanlış kapıyı söyledi, doğrusunu buldu{end}', en: 'She named the wrong door. {Subj} found the right one' },
 } satisfies Record<string, L10n>;
 const YOU = { tr: { me: 'seni', Me: 'Seni', end: 'n', Subj: '' }, en: { me: 'you', Me: 'You', end: '', Subj: 'You' } };

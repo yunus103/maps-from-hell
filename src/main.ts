@@ -699,7 +699,7 @@ function createGame(graph: WorldGraph) {
     share: shareShift,
     prepareShare: () => void prepareShareCard(shareData()),
     dailyStatus: () => shift.dailyStatus(),
-    savedRun: () => shift.savedRun('career'),
+    savedRun: (slot) => shift.savedRun(slot),
     resumeRun: () => goOn('career'),
     endKeptRun: () => shift.endKeptRun(),
     receiptUntil: () => hud.receiptUntil(),
@@ -1219,7 +1219,7 @@ function updateGame(dt: number, impact: number) {
   }
   for (const e of drift.update(dt, sample, shift.state)) {
     driftMeter.event(e);
-    if (e.type === 'driftBank') shift.addDrift(e.total, e.chain);
+    if (e.type === 'driftBank') shift.addDrift(e.total, e.chain, e.near);
   }
   passengers.update(dt, sample, shift.state);
   doorFigure.update(dt, sample);

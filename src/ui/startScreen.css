@@ -14,8 +14,8 @@
 .gate.out { opacity: 0; pointer-events: none; }
 .gate-logo { width: var(--w); height: auto; box-sizing: border-box; animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both; }
 .gate-logo.logo-tr { border: var(--line); border-radius: 1.4em; box-shadow: 0 0.35em 0 var(--ink); }
-.gate .gate-go { box-sizing: border-box; width: var(--w); min-height: 60px; justify-content: center; }
-.gate-go .btn-label { font-size: max(26px, 1.5em); }
+.gate .gate-go { box-sizing: border-box; width: var(--w); min-height: 60px; justify-content: center; font-size: inherit; } /* --w is in em */
+.gate-go .btn-label { font-size: max(26px, 2.2em); }
 .gate.ready .gate-go { animation: gate-pulse 1.4s ease-in-out infinite; }
 .gate.waiting .gate-go { filter: saturate(0.6); }
 .gate-bar { width: var(--w); height: 6px; overflow: hidden; border-radius: 99px; background: rgba(38, 34, 31, 0.6); }

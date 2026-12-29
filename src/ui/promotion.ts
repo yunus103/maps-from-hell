@@ -45,6 +45,12 @@ export interface Promotion {
   cards: UpdateDef[];
 }
 
+// ui/icons/safe.svg in two parts, so that the door can swing.
+const SAFE = '<svg viewBox="0 0 1024 1024"><g stroke="#504d4b" stroke-width="44" stroke-linejoin="round"><path fill="#504d4b" d="M180 880H300V960H180ZM724 880H844V960H724Z"/>'
+  + '<rect x="50" y="70" width="924" height="830" rx="130" fill="#d9702e"/><rect x="150" y="170" width="724" height="630" rx="70" fill="#26221f"/></g></svg>'
+  + '<svg class="promo-door" viewBox="0 0 1024 1024"><g stroke="#504d4b" stroke-width="44" stroke-linejoin="round" stroke-linecap="round"><rect x="50" y="70" width="924" height="830" rx="130" fill="#d9702e"/>'
+  + '<path stroke="#e8dcc2" stroke-width="60" d="M180 270V400M180 570V700"/><circle cx="570" cy="485" r="255" fill="#e8dcc2"/><path fill="none" stroke-width="64" d="M570 330V640M415 485H725"/><circle cx="570" cy="485" r="70" fill="#d9702e"/></g></svg>';
+
 function minimapDemo(box: HTMLElement) {
   const m = el('div', 'demo-map', box);
   m.innerHTML = '<svg viewBox="0 0 120 120"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
@@ -120,7 +126,7 @@ export function playPromotion(host: HTMLElement, p: Promotion, done: () => void)
     const b = beat('promo-safe');
     const row = el('div', 'promo-row', b);
     const box = el('div', 'promo-box', row);
-    pic('ui/icons/safe.svg', '🔒', 'promo-ico', box);
+    el('div', 'promo-ico', box).innerHTML = SAFE;
     pic('ui/yoldas/panic.png', '😱', 'promo-face', row);
     const text = el('div', 'promo-title', b, tx(T.safe));
     const purse = el('div', 'promo-purse', b);

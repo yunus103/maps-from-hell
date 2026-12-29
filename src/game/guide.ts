@@ -76,7 +76,7 @@ export const CHAPTERS: GuideChapter[] = [
     steps: [
       { id: 'week', title: { tr: 'Haftanın hedefi', en: "The week's target" }, text: { tr: 'Bu hafta {n} mesaide {pay} kazan. Tutturursan terfi ve zam alırsın.', en: 'Earn {pay} in {n} shifts this week. Make it and you get a promotion and a raise.' } },
       { id: 'wallet', title: { tr: 'Cüzdan', en: 'Wallet' }, text: { tr: 'Kazancın burada. Tamir parası da buradan gider.', en: 'Your earnings are here. Repairs are paid from it too.' } },
-      { id: 'garage', title: { tr: 'Garaj', en: 'Garage' }, text: { tr: 'Motor, lastik ve kasa yükselt ya da yeni araç al.', en: 'Upgrade the engine, tyres and body, or buy a new vehicle.' } },
+      { id: 'garage', title: { tr: 'Garaj', en: 'Garage' }, text: { tr: 'Motoru, lastiği, kaportayı yükselt ya da yeni araç al.', en: 'Upgrade the engine, tyres and body, or buy a new vehicle.' } },
     ],
   },
 ];
@@ -110,9 +110,11 @@ export const GUIDE_BOOK: { title: L10n; steps: GuideStep[] }[] = [
 const CALM_ETA = 4; // s to the next one
 const CALM_YAW = 0.12; // rad/s
 const STANDING = 1; // m/s
+const DOOR_CLEAR = 60; // m to the shop or the door: closer than that there is something to do
+const atDoor = ({ dest, car }: NavView): boolean => !!dest && Math.hypot(dest.x - car.x, dest.z - car.z) < DOOR_CLEAR;
 export const calmRoad = (nav: NavView, speed: number, yawRate: number): boolean =>
-  speed < STANDING ||
-  (Math.abs(yawRate) < CALM_YAW && !nav.icon.startsWith('arrive') && nav.distance !== null && nav.distance / speed > CALM_ETA);
+  !atDoor(nav) && (speed < STANDING ||
+  (Math.abs(yawRate) < CALM_YAW && !nav.icon.startsWith('arrive') && nav.distance !== null && nav.distance / speed > CALM_ETA));
 
 const SEEN_KEY = 'mfh.guide.v2';
 const V1_KEY = 'mfh.guide.v1'; // chapters by screen; its 'phone' and 'drive' covered what the moments tell now

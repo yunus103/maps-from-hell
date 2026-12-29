@@ -41,13 +41,12 @@ const T = {
   streak: { tr: '{n} gün', en: '{n} days' },
   streak_row: { tr: 'üst üste', en: 'in a row' },
   streak_1: { tr: '1. gün', en: 'Day 1' },
-  streak_next: { tr: 'yarın 2', en: '2 is next' },
 } satisfies Record<string, L10n>;
 
 const PART: Record<PartId, { name: L10n; pic: string }> = {
   engine: { name: { tr: 'Motor', en: 'Engine' }, pic: 'engine' },
   tyres: { name: { tr: 'Lastik', en: 'Tyres' }, pic: 'tyre' },
-  body: { name: { tr: 'Kasa', en: 'Body' }, pic: 'bumper' },
+  body: { name: { tr: 'Kaporta', en: 'Body' }, pic: 'bumper' },
 };
 const FOUND: Record<CollectionKey, { icon: string; name: L10n }> = {
   spots: { icon: 'ui/items/spot.webp', name: { tr: 'Yerler', en: 'Spots' } },
@@ -172,7 +171,7 @@ export function streakStamp(parent: HTMLElement, days: number) {
   if (days < 1) return;
   const s = el('div', 'streak', parent);
   el('strong', 'num', s, tx(days === 1 ? T.streak_1 : T.streak, { n: days }));
-  el('span', '', s, tx(days === 1 ? T.streak_next : T.streak_row));
+  if (days > 1) el('span', '', s, tx(T.streak_row));
 }
 
 export const updateNames = (list: UpdateDef[]): string => list.map((u) => tx(u.name)).join(', ');

@@ -13,6 +13,8 @@
   background: var(--cream); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop);
   transition: background 0.2s;
 }
+.drift.solo .drift-box { display: none; }
+.drift.solo .drift-pops { position: static; }
 .drift-box.is-bank { background: #cfe3c9; }
 .drift-box.is-lost { background: #f1c4b4; }
 
