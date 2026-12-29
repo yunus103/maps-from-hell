@@ -72,7 +72,7 @@ export function createIntroGate(root: HTMLElement): IntroGate {
       fill.style.transform = `translateX(${100 * Math.max(done, 0.06) - 100}%)`;
     },
     async gesture() {
-      // Choosing graphics on the first-launch screen may reload the page: it then has no click of its own yet.
+      // ?intro on a computer that has launched before: no start screen, so no click yet.
       if (navigator.userActivation?.hasBeenActive ?? true) return;
       const label = el('span', '', box, tx(PROMPT));
       await new Promise<void>((done) => {

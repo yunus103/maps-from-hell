@@ -19,7 +19,7 @@ function gpuName(): string {
   return name;
 }
 
-// The player's graphics tier: the saved choice, else a device guess (also what the first-launch screen preselects).
+// The player's graphics tier: the saved choice, else a device guess (what the first launch saves).
 let recommendation: GraphicsTier | undefined;
 export function guessTier(): GraphicsTier {
   if (recommendation) return recommendation;
