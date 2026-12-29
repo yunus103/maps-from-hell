@@ -3,6 +3,7 @@ import { tailGlow } from './coat';
 import { ADDS_LIGHT, directScene } from './direct';
 import { worldMaterial } from './palette';
 import { MOBILE, QUALITY, SUN_SHADOW, ULTRA, ULTRA_FOG } from './quality';
+import { SUNSET_HOUR } from './game/dayHours';
 import { setLampPools } from './world/lampPools';
 import { createShadowCache } from './shadowCache';
 
@@ -135,7 +136,28 @@ const MORNING: typeof DAY = {
   fogFar: 249,
 };
 
+// First light: a low rose sun, the lamps still on, haze over the water.
+const DAWN: typeof DAY = {
+  ...DAY,
+  sunElevation: 11,
+  sunAzimuth: 225,
+  sunColor: 0xffb089,
+  sunIntensity: 2.3,
+  skyTop: 0x5577b4,
+  skyHorizon: 0xf6c3ae,
+  hemiSky: 0xb4c1e6,
+  hemiGround: 0xc98f86,
+  hemiIntensity: 1.4,
+  fogNear: 10,
+  fogFar: 225,
+  glow: 1.1,
+  lampIntensity: 36,
+  headlights: 14,
+  carFill: 2,
+};
+
 export const PRESETS: Record<string, typeof DAY> = {
+  dawn: DAWN,
   morning: MORNING,
   day: DAY,
   // Low orange sun raking the streets against cool blue shade, so the warm light reads instead of
@@ -183,13 +205,18 @@ export const lightParams = { ...DAY };
 // on every apply() with the current params and the direction towards the sun.
 export const lightHooks: ((p: typeof DAY, sunDir: THREE.Vector3) => void)[] = [];
 
-// Shift clock (0 = 09:00, 1 = 19:00) to lighting: day through the afternoon, evening in the last ~45 %.
+// Hour of the day to lighting; hours past 24 are the next morning's.
 const TIME_KEYS: { t: number; p: typeof DAY }[] = [
-  { t: 0, p: MORNING },
-  { t: 0.3, p: DAY },
-  { t: 0.55, p: DAY },
-  { t: 0.8, p: PRESETS.sunset },
-  { t: 1, p: PRESETS.night },
+  { t: 4.75, p: PRESETS.night },
+  { t: 6.25, p: DAWN },
+  { t: 8.5, p: MORNING },
+  { t: 11.5, p: DAY },
+  { t: 15.5, p: DAY },
+  { t: SUNSET_HOUR, p: PRESETS.sunset },
+  { t: 20.5, p: PRESETS.night },
+  { t: 28.75, p: PRESETS.night },
+  { t: 30.25, p: DAWN },
+  { t: 32.5, p: MORNING },
 ];
 const COLOR_KEYS = ['sunColor', 'skyTop', 'skyHorizon', 'hemiSky', 'hemiGround'] as const;
 const colorA = new THREE.Color();
@@ -487,10 +514,10 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
     for (const hook of lightHooks) hook(p, sunDir);
   }
 
-  // Shift clock of the last setTimeOfDay apply. A step of TIME_STEP (~0.05 s of an 8-minute shift) turns the sun by
+  // Hour of the last setTimeOfDay apply. A step of TIME_STEP (~0.05 s of a shift) turns the sun by
   // at most ~0.05° (shadow edges move less than one shadow-map texel) and colours by under 1/255, so the clock only
   // re-runs apply() and its hooks every few frames instead of every frame.
-  const TIME_STEP = 1e-4;
+  const TIME_STEP = 1e-3;
   let appliedT = NaN;
   function setPreset(name: string) {
     Object.assign(lightParams, PRESETS[name]);
@@ -499,8 +526,8 @@ export function createLighting(scene: THREE.Scene, lamps: THREE.Vector3[], car: 
   }
 
   // Blends between the time-of-day keyframes.
-  function setTimeOfDay(t01: number) {
-    const t = Math.min(Math.max(t01, 0), 1);
+  function setTimeOfDay(hour: number) {
+    const t = Math.min(Math.max(hour, TIME_KEYS[0].t), TIME_KEYS[TIME_KEYS.length - 1].t);
     if (Math.abs(t - appliedT) < TIME_STEP) return;
     appliedT = t;
     let k = 0;

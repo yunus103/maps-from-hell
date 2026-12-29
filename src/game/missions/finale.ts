@@ -6,8 +6,6 @@ import { MAP_ID } from '../../world/mapSelect';
 // courier no longer needs her. Denial, insults, bargaining, then one direction with nothing in it for her: the bridge
 // runs so that "look right" is exactly where the sun goes down over the Golden Horn.
 
-export const FINALE_CLOCK = 0.8; // clock01: lighting.ts has the sunset there
-
 const l = (tr: string, en: string): L10n => ({ tr, en });
 const YOLDAS = l('YOLDAŞ', 'YOLDAŞ');
 const says = (face: string, tr: string, en: string, more: Partial<CutsceneBeat> = {}): CutsceneBeat =>

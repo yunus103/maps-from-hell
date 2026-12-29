@@ -11,7 +11,7 @@ import {
   BEAT_SECONDS, ROUTES, buildPath, createDriver, introNav, introOffers, introOrder, introShift,
   type Driver,
 } from '../game/intro/stage';
-import { clockText } from '../game/shift';
+import { hourAt, hourText } from '../game/dayHours';
 import { RANKS, UNLOCKS } from '../game/progression';
 import { QUALITY } from '../quality';
 import { getLang, tx } from '../game/lang';
@@ -55,7 +55,7 @@ export interface IntroDeps {
   damage: Damage;
   place(x: number, z: number, heading: number): void; // the car stands there, the world around it solid
   prepareCut?(point: { x: number; z: number } | null): void;
-  timeOfDay(clock01: number): void;
+  timeOfDay(hour: number): void;
   setPackage(on: boolean): void;
   setPassenger(on: boolean): void;
   fakeHit(): void; // hit-stop, punch, debris: the game's own reaction to a fake street
@@ -476,8 +476,9 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         x: p.x, z: p.z, vx: v.x, vz: v.z, heading: nav.car.heading, speed: car.stats.speed, impact: 0, drifting: false, beta: 0, driftTime: 0,
       }, false);
       d.damage.update(step, 0, shift.health);
-      shift.clockText = clockText(shift.clock01);
-      d.timeOfDay(shift.clock01);
+      const hour = hourAt(shift.hours, shift.clock01);
+      shift.clockText = hourText(hour);
+      d.timeOfDay(hour);
       const sub = voice.current();
       hud.update({ nav, subtitle: sub, shift, speedKmh: car.stats.speed * 3.6 });
       screens.render(shift);

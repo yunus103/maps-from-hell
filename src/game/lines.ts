@@ -632,24 +632,24 @@ export const LINES: Record<LineId, Line> = {
   },
 
   shift_start: {
-    text: t(
+    text: { ...t(
       "Good morning! Your shift has started. Three new orders. Choose wisely. Or don't.",
       'Günaydın! Mesain başladı. Üç yeni sipariş. Akıllıca seç. Ya da seçme.',
-    ),
+    ), only: 'morning' },
     variants: [
-      t('Good morning! New day, new streets. Some of them are real.', 'Günaydın! Yeni gün, yeni sokaklar. Bazıları gerçek.'),
+      { ...t('Good morning! New day, new streets. Some of them are real.', 'Günaydın! Yeni gün, yeni sokaklar. Bazıları gerçek.'), only: 'morning' },
       t('Shift started. I updated the map overnight. You will love it.', 'Mesai başladı. Haritayı gece güncelledim. Bayılacaksın.'),
     ],
     mood: 'helpful',
     emoji: '☀️🛵',
   },
   shift_fixed: {
-    text: t("Morning! No choosing today. Somebody asked for you by name.", 'Günaydın! Bugün seçmece yok, seni istemişler.'),
+    text: { ...t("Morning! No choosing today. Somebody asked for you by name.", 'Günaydın! Bugün seçmece yok, seni istemişler.'), only: 'morning' },
     variants: [
       t("Your first job is settled. They wanted you, not me. Fine.", 'İlk işin hazır. Seni sormuşlar, geliştirdin kendini.'),
       t("There's a job waiting for you. Special. I had nothing to do with it.", 'Sana özel bi iş var. Vallahi bu sefer ben ayarlamadım.'),
       t("The phone's been ringing since morning. It's for you. Never for me.", 'Sabahtan beri telefon susmuyo, hep seni soruyolar.'),
-      t("One job this morning, and it can't wait. Hurry up, handsome.", 'Bugün tek iş var, o da acele. Hadi yakışıklı.'),
+      t("One job today, and it can't wait. Hurry up, handsome.", 'Bugün tek iş var, o da acele. Hadi yakışıklı.'),
     ],
     mood: 'helpful',
     emoji: '☎️⭐',
@@ -891,7 +891,7 @@ export const LINES: Record<LineId, Line> = {
   },
   // Night Shift: instead of the good morning, and instead of the evening line.
   night_start: {
-    text: t('Good evening. The orders are in, the night is long.', 'İyi akşamlar yakışıklı. Siparişler yağıyo, yandık.'),
+    text: { ...t('Good evening. The orders are in, the night is long.', 'İyi akşamlar yakışıklı. Siparişler yağıyo, yandık.'), only: 'evening' },
     variants: [t('Who orders at this hour? Never mind, it pays.', 'Bu saatte kim ne yiyo ya? Neyse, parası iyi.')],
     mood: 'neutral',
     emoji: '🌙📋',
@@ -941,10 +941,13 @@ export const PRECISE_DIST = [12.7, 18.3, 23.6, 31.4, 37.2, 46.8, 58.1, 73.9, 137
 export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
 export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
+const NOON = 12; // hours, for "good morning"
+const LATE_HOUR = 22.5; // "who orders at this hour?"
 const FAR_SHARE = 0.25; // of the week's target missing: "there was plenty missing" is true from here on
 const fits = (v: Variant, ctx: LineCtx | undefined) =>
   v.only === 'wall' ? !ctx?.traffic : v.only === 'crashed' ? !ctx?.ride && crashes > 0 : v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride
-    : v.only === 'earned' ? !ctx?.loan : v.only === 'far' ? (ctx?.missing ?? 0) > FAR_SHARE : true;
+    : v.only === 'earned' ? !ctx?.loan : v.only === 'far' ? (ctx?.missing ?? 0) > FAR_SHARE
+    : v.only === 'morning' ? (ctx?.hour ?? 9) < NOON : v.only === 'evening' ? (ctx?.hour ?? 21) <= LATE_HOUR : true;
 
 // Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
 // fit the job are left out; such a narrower pool keeps a bag of its own.

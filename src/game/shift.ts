@@ -33,7 +33,8 @@ import { jobWaypoints, keepWaypoints } from './missions/vehicleJobs';
 import { riderOutScene } from './missions/moments';
 import { mayLeave, SULK } from './patience';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
-import { FINALE_CLOCK, finalePlace } from './missions/finale';
+import { finalePlace } from './missions/finale';
+import { CLASSIC_HOURS, DUSK_HOUR, NIGHT_HOURS, SUNSET_HOUR, careerHours, dailyHours, hourAt, hourText } from './dayHours';
 import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftResumed, shiftStarted, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
@@ -52,10 +53,8 @@ export function dayRoom(o: OrderOffer, clock01: number): { time: number; fits: b
 const SAVE_EVERY = 5; // s of driving between two snapshots of the shift, besides those at every stop and pause
 const SPOT_PAY = 25; // ₺ for the first pass by a landmark
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
-const START_HOUR = 9;
-const NIGHT_START_HOUR = 21;
-const SHIFT_HOURS = 10;
-const EVENING_AT = 0.85; // clock01
+const SUNRISE_HOUR = 29.5; // the end of a night shift
+const SMALL_HOUR = 23.25; // YOLDAŞ wonders who is still ordering
 const EVENING_LOW_RATING = 4; // below this the evening line is the "so is your rating" one (start 5, fired under 3)
 const ZONE_RADIUS = 6; // m
 const ZONE_MAX_SPEED = 4; // m/s
@@ -155,11 +154,6 @@ const readNum = (key: string): number => Number(readText(key)) || 0;
 // A passenger ride hears no package or food wording (lines.ts fits()).
 const rideCtx = (o: ActiveOrder): LineCtx => ({ ride: o.offer.package === 'passenger' });
 
-export function clockText(t01: number, night = false): string {
-  const min = Math.floor((night ? NIGHT_START_HOUR : START_HOUR) * 60 + t01 * SHIFT_HOURS * 60) % (24 * 60);
-  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
-}
-
 export function createShift(graph: RoadGraph, voice: Voice, rand: () => number = Math.random): Shift {
   let rnd = rand; // the daily run swaps in its seeded stream
   const state: ShiftState = {
@@ -167,7 +161,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     pausedFrom: null,
     city: 'istanbul',
     clock01: 0,
-    clockText: clockText(0),
+    hours: CLASSIC_HOURS,
+    clockText: hourText(CLASSIC_HOURS.start),
     money: 0,
     spent: 0,
     rating: RATING_START,
@@ -225,6 +220,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let repairPending = 0; // ₺ spent at the mechanic not yet reported as a money event
   let repairClock = 0;
   let eveningSaid = false;
+  let smallSaid = false;
   let lateSaid = false;
   let comboSaid = false;
   let lastCalled = false; // the last order has been announced
@@ -506,6 +502,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     emit({ type: 'navScript', script: { via: state.sponsor, viaLine: 'ad_sponsor' } });
   }
 
+  const hour = () => hourAt(state.hours, state.clock01);
+  const hoursOf = (daily: number | null, night: boolean) => (night ? NIGHT_HOURS : daily === null ? careerHours(careerShifts()) : dailyHours(daily));
+  function setHours() {
+    state.hours = hoursOf(state.daily, state.mods.night);
+    state.clockText = hourText(hour());
+  }
+
   // ---------- the start of a shift: YOLDAŞ's update, then the courier's cards, then the board ----------
   // A career shift gets the next update of the plan (updates.ts); one quit and started again keeps its update.
   function openDay() {
@@ -519,7 +522,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       state.cards = cardsById(weekCards());
     } else state.activeUpdates = [randomUpdate(rnd)];
     syncMods();
-    state.clockText = clockText(0, state.mods.night);
+    setHours();
     const today = state.activeUpdates[state.activeUpdates.length - 1];
     discover('malfunction', `card_${today.id}`);
     voice.say(today.line); // already in the new state: Silent Mode shows it as emoji
@@ -544,7 +547,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (state.cardChoices.length) return setPhase('cards');
     // The board is built in update() once main has applied the shift's layout.
     boardPending = true;
-    voice.say(state.mods.night ? 'night_start' : state.week && missions.hint() ? 'shift_fixed' : 'shift_start'); // also announces the board, so it plays while the board is open
+    voice.say(state.mods.night ? 'night_start' : state.week && missions.hint() ? 'shift_fixed' : 'shift_start', { ctx: { ride: false, hour: hour() } }); // also announces the board, so it plays while the board is open
     setPhase('board');
   }
 
@@ -674,7 +677,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     dropUpdates();
     clearOrder();
     state.health = 100; // no smoking wreck in the last picture
-    state.clock01 = FINALE_CLOCK;
+    state.clock01 = 0;
+    state.hours = { ...CLASSIC_HOURS, start: SUNSET_HOUR };
     placeCar(spawn);
     setPhase('finale');
     state.cutscene = { scene };
@@ -952,7 +956,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function resetShiftState() {
     state.pausedFrom = null;
     state.clock01 = 0;
-    state.clockText = clockText(0);
+    state.hours = CLASSIC_HOURS;
+    state.clockText = hourText(CLASSIC_HOURS.start);
     state.money = 0;
     state.spent = 0;
     state.rating = RATING_START;
@@ -987,7 +992,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     penaltyCooldown = repairPending = repairClock = 0;
     cancelled = fares = tips = cardCash = discoveries = discoveryBonus = spotCash = 0;
     trusted = liesDodged = liesFollowed = 0;
-    eveningSaid = lateSaid = comboSaid = lastCalled = false;
+    eveningSaid = smallSaid = lateSaid = comboSaid = lastCalled = false;
     state.locked = null;
     state.cutscene = null;
     cutsceneResume = null;
@@ -1138,7 +1143,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     at: { x: carX, z: carZ, heading: carHeading },
     numbers: stateNumbers(), counts: counts(), tip: runningTip.save(),
     flags: { overtime: state.overtime, lastOrder: state.lastOrder, continueUsed: state.continueUsed, unranked: state.unranked, repairFree: state.repairFree, carrying: state.carrying },
-    said: { eveningSaid, lateSaid, comboSaid, lastCalled },
+    said: { eveningSaid, smallSaid, lateSaid, comboSaid, lastCalled },
     updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
     job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, her: keptMood(), log: log.save(),
   });
@@ -1188,7 +1193,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       cancelled, fares, tips, cardCash, discoveries, discoveryBonus, spotCash, trusted, liesDodged, liesFollowed, driftScore, bestChain, driftCash, repairs,
       walletRepairs, walletDue, repairPending, pedsHit, starsSum, nearMisses, stylePaid, legClock, pairBonus,
     } = s.counts);
-    ({ eveningSaid, lateSaid, comboSaid, lastCalled } = s.said);
+    ({ eveningSaid, smallSaid, lateSaid, comboSaid, lastCalled } = s.said);
     state.activeUpdates = cardsById(s.updates);
     state.cards = cardsById(s.cards);
     state.sponsor = lastSponsor = revived(graph, s.sponsor);
@@ -1197,7 +1202,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     runningTip.load(s.tip);
     log.load(s.log);
     syncMods();
-    state.clockText = clockText(state.clock01, state.mods.night);
+    setHours();
     const job = revived(graph, s.job);
     if (!job?.order) return null;
     const orders = [job.order, job.second].flatMap((o) => o ?? []);
@@ -1278,7 +1283,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const s = keptRun(slot);
     if (!s) return null;
     const night = Array.isArray(s.updates) && s.updates.includes('night');
-    return { money: s.numbers.money, clockText: clockText(s.numbers.clock01, night), deliveries: s.numbers.deliveries, at: s.at };
+    return { money: s.numbers.money, clockText: hourText(hourAt(hoursOf(s.daily, night), s.numbers.clock01)), deliveries: s.numbers.deliveries, at: s.at };
   }
 
   function leaveBoard() {
@@ -1365,8 +1370,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     repairClock -= dt;
     if (repairPending > 0 && repairClock <= 0) flushRepair();
     state.clock01 = Math.min(1, state.clock01 + dt / SHIFT_SECONDS);
-    state.clockText = clockText(state.clock01, state.mods.night);
-    if (!eveningSaid && state.clock01 >= EVENING_AT) {
+    const now = hour();
+    state.clockText = hourText(now);
+    if (!smallSaid && !state.mods.night && now >= SMALL_HOUR) {
+      smallSaid = true;
+      voice.say('night_start', { ctx: { ride: false, hour: now } });
+    }
+    if (!eveningSaid && now >= (state.mods.night ? SUNRISE_HOUR : DUSK_HOUR)) {
       eveningSaid = true;
       voice.say(state.mods.night ? 'night_late' : state.rating < EVENING_LOW_RATING ? 'shift_evening_low' : 'shift_evening');
     }

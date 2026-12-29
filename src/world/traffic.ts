@@ -99,7 +99,7 @@ function plateTexture(): THREE.CanvasTexture {
 
 export function createTraffic(
   scene: THREE.Scene, world: RAPIER.World, graph: RoadGraph, material: THREE.Material, parked: Parked,
-  camera: THREE.Camera, clock01: () => number,
+  camera: THREE.Camera, hour: () => number,
 ): Traffic {
   const pool = Math.ceil(QUALITY.traffic * POOL_MUL);
   const motoCount = Math.max(1, Math.round(pool * MOTO_SHARE));
@@ -368,7 +368,7 @@ export function createTraffic(
       camPos.setFromMatrixPosition(camera.matrixWorld);
       horns.length = 0;
       yells.length = 0;
-      brain.update(dt, car, view, clock01(), live, out, horns, yells);
+      brain.update(dt, car, view, hour(), live, out, horns, yells);
       if (live) {
         for (const h of horns) {
           const gain = 1 - hyp(h.x - car.x, h.z - car.z) / HORN_RANGE;

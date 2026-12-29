@@ -4,7 +4,7 @@ import type { DriveInput } from '../../input';
 import { ITEMS } from '../orders';
 import { PASSENGERS } from '../passengers';
 import { BASE_MODIFIERS, type ActiveOrder, type NavView, type NodeId, type OrderOffer, type RoadGraph, type ShiftState } from '../types';
-import { clockText } from '../shift';
+import { CLASSIC_HOURS, hourText } from '../dayHours';
 import type { IntroBeatId } from './script';
 
 // Length of each Turkish clip (s). The staging's cues are written on these; a voice of another length stretches them.
@@ -179,7 +179,7 @@ export function introOffers(graph: RoadGraph): OrderOffer[] {
 
 export function introShift(): ShiftState {
   return {
-    phase: 'driving', pausedFrom: null, city: 'istanbul', clock01: 0, clockText: clockText(0), money: 0, spent: 0, rating: 5, health: 100,
+    phase: 'driving', pausedFrom: null, city: 'istanbul', clock01: 0, hours: CLASSIC_HOURS, clockText: hourText(CLASSIC_HOURS.start), money: 0, spent: 0, rating: 5, health: 100,
     deliveries: 0, safe: 0, week: null, order: null, second: null, offers: [], pair: null, activeUpdates: [], cards: [], cardChoices: [], carrying: false, sponsor: null, lastOrder: false, overtime: null, mods: { ...BASE_MODIFIERS },
     summary: null, continueUsed: false, unranked: false, pendingEnd: null, daily: null, repairFree: false, locked: null, cutscene: null,
   };

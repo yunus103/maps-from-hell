@@ -86,7 +86,7 @@ export const CHAPTERS: GuideChapter[] = [
 const BOOK_ONLY: GuideStep[] = [
   { id: 'ticket', title: { tr: 'Sipariş kartı', en: 'Order card' }, text: { tr: 'Nereden alıp nereye götüreceğin, süren ve kazancın. Birini seçersin.', en: 'Where to pick up, where to deliver, your time and your pay. You pick one.' } },
   { id: 'cards', title: { tr: 'Kurye kartı', en: 'Courier card' }, text: { tr: 'Sana özellik kazandırır. Hafta bitene kadar senin.', en: 'Gives you an edge. It is yours until the week ends.' } },
-  { id: 'clock', title: { tr: 'Saat', en: 'Clock' }, text: { tr: "Mesai 10 dakika sürer, 19:00'da biter.", en: 'A shift lasts 10 minutes and ends at 19:00.' } },
+  { id: 'clock', title: { tr: 'Saat', en: 'Clock' }, text: { tr: "Mesai 10 dakika sürer. Kimi gün sabah başlarsın, kimi gün gece yarısını görürsün.", en: 'A shift lasts 10 minutes. Some start at dawn, some go on past midnight.' } },
   {
     id: 'save_clip', title: { tr: 'Klip düğmesi', en: 'Clip button' },
     text: { tr: 'Az önceki sürüşünü video olarak kaydeder. Kısayolu K.', en: 'Saves the drive you just had as a video. Shortcut: K.' },

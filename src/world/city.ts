@@ -15,13 +15,13 @@ const BYSTANDER_M = 20; // a crowd shout (SpeakerRef 'near') is pinned on someon
 
 // The ambient city: parked cars, traffic, pedestrians, pigeons and street props. Agent counts come from the
 // QUALITY tier; every agent kind is instanced (a few draw calls each; pedestrians report theirs in drawCalls).
-// `camera` keeps traffic and pedestrians from popping in or out in view; `clock01` (the shift clock) drives rush
+// `camera` keeps traffic and pedestrians from popping in or out in view; `hour` (the shift's clock) drives rush
 // hours. Pedestrians see the traffic cars; traffic yields to their crossings (a frame late, which is fine).
-export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, camera: THREE.Camera, clock01: () => number): City {
+export function createCity(scene: THREE.Scene, world: RAPIER.World, graph: WorldGraph, camera: THREE.Camera, hour: () => number): City {
   const material = agentMaterial();
   const parked = createParked(scene, world, graph, material);
-  const traffic = createTraffic(scene, world, graph, material, parked, camera, clock01);
-  const peds = createPedestrians(scene, graph, material, camera, clock01);
+  const traffic = createTraffic(scene, world, graph, material, parked, camera, hour);
+  const peds = createPedestrians(scene, graph, material, camera, hour);
   peds.setTraffic(traffic.samples);
   const yieldPool: YieldObstacle[] = [];
   const yields: YieldObstacle[] = [];

@@ -1,6 +1,7 @@
 import type { CarSample, CityEvent, DistrictId, DriverYell, RoadGraph } from '../game/types';
 import { CLASS_RANK, CLASS_SPEED, UTURN_RUN, createLanes, laneId, type Path } from './trafficPaths';
 import { hyp } from '../hyp';
+import { streetLife } from '../game/dayHours';
 
 // Ambient traffic logic without rendering or physics (traffic.ts draws it and owns the Rapier bodies;
 // tools/trafficSim.ts runs it headless).
@@ -344,7 +345,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   let convoyT = 0; // s to the next spawn attempt
   let convoyHornT = 0;
   let convoySeenT = 0;
-  let clock = 0;
+  let hour = 9;
   let px = graph.spawn.x;
   let pz = graph.spawn.z;
   let pfx = 0;
@@ -374,10 +375,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   const despawnable = (c: TCar, far: number) => c.unseenT > UNSEEN_T && dist2P(c.x, c.z) > far * far && behind(c.x, c.z);
 
   // ---------- density ----------
-  // 09:00 starts in the morning rush, easing off by ~10:15; the evening rush builds from ~16:30.
-  const rush = (c01: number) => 1 + 0.3 * Math.max(0, 1 - c01 / 0.12) + 0.35 * smooth((c01 - 0.75) / 0.15);
-  const smooth = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-  const target = () => Math.min(convoy ? pool - convoySize : pool, Math.max(0, Math.round(opt.base * density * rush(clock) * DISTRICT_W[district])));
+  const target = () => Math.min(convoy ? pool - convoySize : pool, Math.max(0, Math.round(opt.base * density * streetLife(hour, 0.3, 0.35) * DISTRICT_W[district])));
 
   function districtAt(x: number, z: number): DistrictId {
     const p = graph.locate(x, z);
@@ -1905,11 +1903,11 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     stats,
     // shouts: where drivers' shouts at the player go (optional: the headless sims leave it out).
     update(
-      dt: number, car: CarSample, view: TrafficView, clock01: number, isLive: boolean, out: CityEvent[], horns: { x: number; z: number }[],
+      dt: number, car: CarSample, view: TrafficView, hourNow: number, isLive: boolean, out: CityEvent[], horns: { x: number; z: number }[],
       shouts?: DriverYell[],
     ) {
       time += dt;
-      clock = clock01;
+      hour = hourNow;
       live = isLive;
       events = out;
       preChecks = 0;

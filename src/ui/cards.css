@@ -20,6 +20,7 @@
 .news-gif { width: 3.4em; height: 3.4em; }
 .news-title { font-size: 1.15em; font-weight: 900; color: var(--orange-lo); }
 .news-sub { font-size: max(11px, 0.9em); opacity: 0.75; }
+.news-hours { align-self: flex-start; display: flex; gap: 0.7em; padding: 0.2em 0.7em; background: var(--ink); color: var(--cream); border-radius: 0.6em; font-size: max(12px, 0.95em); }
 .news-name { margin: 0; font-size: 2.2em; font-weight: 900; line-height: 1.05; text-wrap: balance; }
 .news-desc { margin: 0; font-size: 1.2em; font-weight: 700; line-height: 1.25; }
 .news-line { margin: 0; padding: 0.5em 0.8em; background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.9em; font-size: max(12px, 1.05em); font-style: italic; line-height: 1.25; }

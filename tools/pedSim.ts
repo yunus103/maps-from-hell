@@ -240,7 +240,7 @@ export async function run() {
       yields.length = 0;
       for (const c of claimList) yields.push({ edge: c.edgeId, s: c.s, halfWidth: c.halfWidth });
       yells.length = 0;
-      traffic.update(DT, sample, tview, t / SHIFT_SECONDS, true, out, horns, yells);
+      traffic.update(DT, sample, tview, 9 + (10 * t) / SHIFT_SECONDS, true, out, horns, yells);
       cars.length = 0;
       for (const c of traffic.cars) {
         if (!c.active) continue;
@@ -269,7 +269,7 @@ export async function run() {
       }
       out.length = 0;
           const t0 = performance.now();
-      brain.update(DT, sample, cars, pview, t / SHIFT_SECONDS, true, out);
+      brain.update(DT, sample, cars, pview, 9 + (10 * t) / SHIFT_SECONDS, true, out);
       const cpu = performance.now() - t0;
       m.cpu += cpu;
       if (cpu > 2) m.slow++;

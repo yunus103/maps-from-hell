@@ -1,5 +1,5 @@
 import './slipStory.css';
-import type { L10n, ShiftSummary, UpdateDef, YoldasMood } from '../game/types';
+import type { DayHours, L10n, ShiftSummary, UpdateDef, YoldasMood } from '../game/types';
 import type { CardGain } from '../game/shiftLog';
 import type { Ahead } from '../game/ahead';
 import type { PartId } from '../game/economy';
@@ -8,6 +8,7 @@ import { COLLECTION_KEYS, collections, type CollectionKey } from '../game/collec
 import { cardById } from '../game/updates';
 import { lieText } from '../game/lieText';
 import { tx } from '../game/lang';
+import { hoursText } from '../game/dayHours';
 import { crashPhoto } from '../share/crashPhoto';
 import { cardPic, vehiclePic } from './pics';
 import { el, money, pic } from './hud';
@@ -123,10 +124,13 @@ export function cardsLine(parent: HTMLElement, cards: CardGain[]) {
   }
 }
 
-export function aheadList(parent: HTMLElement, items: Ahead[], openGarage: (tab: GarageTab) => void) {
-  if (!items.length) return;
+// next: the hours of the next shift, on the career's slip.
+export function aheadList(parent: HTMLElement, items: Ahead[], next: DayHours | null, openGarage: (tab: GarageTab) => void) {
+  if (!items.length && !next) return;
   const box = el('div', 'day-ahead', parent);
-  el('div', 'slip-kicker', box, tx(T.tomorrow));
+  const head = el('div', 'ahead-head', box);
+  el('span', 'slip-kicker', head, tx(T.tomorrow));
+  if (next) el('span', 'ahead-hours num', head, hoursText(next));
   for (const a of items) {
     const row = el(a.kind === 'visit' ? 'div' : 'button', `ahead ahead-${a.kind}`, box);
     if (a.kind === 'visit') {

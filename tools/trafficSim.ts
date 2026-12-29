@@ -281,7 +281,7 @@ export async function run() {
       out.length = 0;
       horns.length = 0;
       const t0 = performance.now();
-      brain.update(DT, sample, view, t / SHIFT_SECONDS, true, out, horns);
+      brain.update(DT, sample, view, 9 + (10 * t) / SHIFT_SECONDS, true, out, horns);
       brainMs += performance.now() - t0;
       for (const c of cars) {
         if (c.mode === 'knocked' && wasDrive[c.id] && c.id !== scripted) physics[c.id].upright = true;

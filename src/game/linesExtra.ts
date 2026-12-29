@@ -606,11 +606,11 @@ export const EXTRA_VARIANTS: Partial<Record<LineId, Variant[]>> = {
     t('Does this junction look familiar? I think it does.', 'Bu kavşak tanıdık mı? Bence tanıdık.'),
   ],
   shift_start: [
-    t('Good morning! Got your coffee? Let\'s start.', 'Günaydın! Kahveni aldın mı? Hadi başlıyoruz.'),
+    { ...t('Good morning! Got your coffee? Let\'s start.', 'Günaydın! Kahveni aldın mı? Hadi başlıyoruz.'), only: 'morning' },
     t('Shift started. Today\'s going to be good, I can feel it.', 'Mesai başladı. Bugün güzel geçecek, hissediyorum.'),
-    t('Good morning, handsome. The orders are ready.', 'Günaydın yakışıklı. Siparişler hazır.'),
+    { ...t('Good morning, handsome. The orders are ready.', 'Günaydın yakışıklı. Siparişler hazır.'), only: 'morning' },
     t('Us again, Istanbul again. Let\'s go.', 'Yine biz, yine İstanbul. Hadi bakalım.'),
-    t('Good morning, my one and only. I missed you.', 'Günaydın bitanem. Seni özlemişim.'),
+    { ...t('Good morning, my one and only. I missed you.', 'Günaydın bitanem. Seni özlemişim.'), only: 'morning' },
   ],
   shift_board: [
     t('The orders are in. Pick one.', 'Siparişler geldi. Bir tane seç bakalım.'),

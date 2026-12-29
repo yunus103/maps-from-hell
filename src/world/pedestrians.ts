@@ -48,11 +48,11 @@ export interface Pedestrians {
 }
 
 // `camera` keeps people from popping in or out in view (without it everything not hidden behind buildings counts
-// as seen); `clock01` (the shift clock) drives the rush hours. The agent material is unused (own shader).
+// as seen); `hour` (the shift's clock) drives the rush hours. The agent material is unused (own shader).
 export type KeepOut = { x: number; z: number; r: number };
 
 export function createPedestrians(
-  scene: THREE.Scene, graph: WorldGraph, _material?: THREE.Material, camera?: THREE.Camera, clock01: () => number = () => 0.3,
+  scene: THREE.Scene, graph: WorldGraph, _material?: THREE.Material, camera?: THREE.Camera, hour: () => number = () => 12,
 ): Pedestrians {
   const base = Math.round(QUALITY.peds * BUBBLE_MUL);
   const pool = Math.ceil(base * POOL_MUL);
@@ -79,7 +79,7 @@ export function createPedestrians(
   };
   const populate = () => {
     const [x, z] = pendingReset ?? [graph.spawn.x, graph.spawn.z];
-    brain!.reset(x, z, clock01());
+    brain!.reset(x, z, hour());
   };
   if (LEGACY) {
     make(createPedNav(graph));
@@ -186,7 +186,7 @@ export function createPedestrians(
       } else camPos.set(car.x, 3, car.z);
       view.camX = camPos.x;
       view.camZ = camPos.z;
-      brain.update(dt, car, traffic(), view, clock01(), live, out);
+      brain.update(dt, car, traffic(), view, hour(), live, out);
       for (const b of brain.barks) {
         // Nothing drains these yet (drainBarks has no caller): keep only the latest instead of growing forever.
         if (barks.length >= MAX_BARKS) barks.shift();
@@ -201,7 +201,7 @@ export function createPedestrians(
     },
     reset(x, z) {
       pendingReset = [x, z];
-      brain?.reset(x, z, clock01());
+      brain?.reset(x, z, hour());
     },
     setDensity(mul) {
       density = mul;

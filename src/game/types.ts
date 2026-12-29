@@ -231,13 +231,14 @@ export interface LineCtx {
   traffic?: boolean; // a crash into another vehicle
   loan?: boolean; // the week was reached with money from her safe
   missing?: number; // share of the week's target not earned
+  hour?: number; // on the shift's clock
 }
 
 // A line variant; `only` keeps it to the jobs it fits: parcel = not on a passenger ride, handover = only when
 // arriving at a package dropoff ("hand it over"), ride = only on a passenger ride, wall = not after hitting a vehicle,
 // crashed = a parcel, in a shift that already saw a crash, earned = not after a loan out of her safe, far = a target
-// missed by a lot.
-export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' | 'earned' | 'far' };
+// missed by a lot, morning = in the morning, evening = as a night's work starts.
+export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' | 'earned' | 'far' | 'morning' | 'evening' };
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
 
@@ -674,6 +675,9 @@ export interface DailyStatus {
   running: boolean; // it was left halfway and can go on
 }
 
+// The part of the day a shift covers (dayHours.ts), in hours; start + length may run past 24.
+export interface DayHours { kind: 'long' | 'late' | 'early' | 'night'; start: number; length: number }
+
 // A shift left halfway, as the title shows it.
 export interface SavedRun { money: number; clockText: string; deliveries: number; at: Spawn }
 
@@ -681,7 +685,8 @@ export interface ShiftState {
   phase: GamePhase;
   pausedFrom: GamePhase | null;
   city: CityId;
-  clock01: number; // 0 = 09:00, 1 = 19:00
+  clock01: number; // share of the shift worked, 0..1
+  hours: DayHours; // the part of the day it covers
   clockText: string; // "14:35"
   money: number;
   spent: number; // ₺ of the shift's takings that went into repairs: gone from `money`, still earned for the week

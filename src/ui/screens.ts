@@ -13,6 +13,7 @@ import type { CityId } from '../game/cities';
 import { career } from '../game/progression';
 import { weekView } from '../game/week';
 import { startTip } from '../game/tip';
+import { SHIFT_NAME, hoursText } from '../game/dayHours';
 import { replacedBy } from '../game/updates';
 import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
@@ -404,6 +405,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const kt = el('div', '', kick);
     el('div', 'news-title', kt, tx(S.update_title));
     el('div', 'news-sub', kt, tx(S.update_sub));
+    const today = el('div', 'news-hours', body);
+    el('span', '', today, tx(SHIFT_NAME[s.hours.kind]));
+    el('strong', 'num', today, hoursText(s.hours));
     el('h2', 'news-name', body, tx(u.name));
     el('p', 'news-desc', body, tx(u.desc));
     const line = LINES[u.line];

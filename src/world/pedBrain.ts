@@ -3,6 +3,7 @@ import type { MapData } from './mapData';
 import { BAND, WALK_OFF, createPedNav, inPoly, type Leg, type PedNav, type Side, type Spot } from './pedNav';
 import { CLIP_SPEED, KID_SCALE, type Archetype, type BarkKind, type BarkTopic, type Clip, type PedBark, type PedDressing } from './pedCast';
 import { hyp } from '../hyp';
+import { isRushHour, streetLife } from '../game/dayHours';
 
 // Pedestrian logic without rendering (pedestrians.ts draws it, tools/pedSim.ts runs it headless). Design notes:
 // scratchpad ped_design.md. Every ped has a goal (shop, door, bus stop, stall, simit cart queue, chat group, home)
@@ -531,7 +532,7 @@ export function createPedBrain(
   let events: CityEvent[] = [];
   let live = false;
   let time = 0;
-  let clock = 0;
+  let hour = 9;
   let density = 1;
   let px = 0;
   let pz = 0;
@@ -581,9 +582,8 @@ export function createPedBrain(
     if (pos.kind === 'node') return edges[graph.nodes[pos.node].edges[0]].district;
     return district;
   };
-  // 08:00 morning rush, 17:00–19:00 evening rush (same curve as the traffic).
-  const rush = (c: number) => 1 + 0.35 * Math.max(0, 1 - c / 0.14) + 0.4 * Math.max(0, Math.min(1, (c - 0.72) / 0.15));
-  const target = () => Math.min(opt.pool, Math.round(opt.base * density * DISTRICT_W[district] * rush(clock)));
+  const rush = () => streetLife(hour, 0.35, 0.4);
+  const target = () => Math.min(opt.pool, Math.round(opt.base * density * DISTRICT_W[district] * rush()));
 
   // ---------- spots and goals ----------
   function spotPoint(sp: Spot, off: number) {
@@ -904,7 +904,7 @@ export function createPedBrain(
   // ---------- spawning ----------
   function cast(d: DistrictId): Archetype {
     const w = { ...CAST[d] };
-    if (clock < 0.15 || clock > 0.75) {
+    if (isRushHour(hour)) {
       w.business = (w.business ?? 0) * 2;
       w.genc_m = (w.genc_m ?? 0) * 1.5;
       w.genc_f = (w.genc_f ?? 0) * 1.5;
@@ -1258,7 +1258,7 @@ export function createPedBrain(
       z.near = hyp(dx, dz) < ZONE_NEAR;
       if (z.near) sumD += z.density;
     }
-    const total = ZONE_SHARE * opt.base * Math.min(1, sumD / 2.5) * Math.min(1, density) * rush(clock);
+    const total = ZONE_SHARE * opt.base * Math.min(1, sumD / 2.5) * Math.min(1, density) * rush();
     zoneWantSum = 0;
     for (const z of zones) {
       const cap = Math.max(ZONE_MIN, Math.round(opt.base * ZONE_CAP));
@@ -2707,10 +2707,10 @@ export function createPedBrain(
     return out;
   }
 
-  function update(dt: number, car: CarSample, cars: readonly PedCar[], v: PedView, clock01: number, isLive: boolean, out: CityEvent[]) {
+  function update(dt: number, car: CarSample, cars: readonly PedCar[], v: PedView, hourNow: number, isLive: boolean, out: CityEvent[]) {
     time += dt;
     frameDt = dt;
-    clock = clock01;
+    hour = hourNow;
     live = isLive;
     events = out;
     player = car;
@@ -2816,10 +2816,10 @@ export function createPedBrain(
     },
     // The player's horn at (x, z), car facing `heading` (0 = +Z). S7: people ahead react (glare, step back, bark).
     honk,
-    reset(x: number, z: number, clock01 = 0) {
+    reset(x: number, z: number, hourNow = 9) {
       px = x;
       pz = z;
-      clock = clock01;
+      hour = hourNow;
       nav.refresh();
       shops = null;
       nearX = Infinity;

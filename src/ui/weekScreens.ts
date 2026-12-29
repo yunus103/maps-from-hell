@@ -6,10 +6,11 @@ import { totals } from '../game/totals';
 import { activeVehicle, partPrice } from '../game/vehicles';
 import { ahead } from '../game/ahead';
 import { nextVisit } from '../game/missions/stories';
-import { RANKS } from '../game/progression';
+import { RANKS, careerShifts } from '../game/progression';
 import { UPDATES, cardById } from '../game/updates';
 import type { GarageTab } from '../game/garageStop';
 import { playSfx } from '../sfx';
+import { careerHours } from '../game/dayHours';
 import { S } from './strings';
 import { decimal } from './format';
 import { el, money, pic } from './hud';
@@ -214,7 +215,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), deps.openGarage);
+    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? careerHours(careerShifts()) : null, deps.openGarage);
     if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
     detailRows(el('div', 'slip-rows', slip), sum, s);
     const more = el('button', 'end-more', slip, tx(T.details));

@@ -89,6 +89,7 @@ import { initAnalytics } from './net/analytics';
 import { watchCrashes } from './net/crashMark';
 import { droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
+import { hourAt } from './game/dayHours';
 import { totals } from './game/totals';
 import { finalePlace } from './game/missions/finale';
 
@@ -115,8 +116,7 @@ const PARKED: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: true, r
 const SETTLE_STEPS = 90;
 const CLOCK_PHASES: GamePhase[] = ['ftue', 'city', 'board', 'driving', 'update', 'cards', 'continue', 'finale'];
 const NO_CITY_EVENTS: CityEvent[] = [];
-const FREE_CLOCK = 0.5; // free drive's traffic density: midday, outside both rush hours
-const NIGHT_CITY_CLOCK = 0.5; // no rush hour on the Night Shift either
+const MIDDAY = 14; // h: free drive's traffic, and the Night Shift's (its update thins it out already)
 const CONVOY_LINE_TTL = 4; // s
 const CRASH_LINE_COOLDOWN = 8; // s; also starts on a fake-road hit, which has its own line
 const CRASH_LINE_TTL = 4; // s a crash line may wait out nav lines
@@ -630,7 +630,7 @@ function createGame(graph: WorldGraph) {
   const shift = createShift(graph, voice);
   const damage = createDamage(scene, car.model);
   const markers = createMarkers(scene, camera);
-  const city = createCity(scene, world, graph, camera, () => (shift.state.phase === 'free' ? FREE_CLOCK : shift.state.mods.night ? NIGHT_CITY_CLOCK : shift.state.clock01));
+  const city = createCity(scene, world, graph, camera, () => (shift.state.phase === 'free' || shift.state.mods.night ? MIDDAY : hourAt(shift.state.hours, shift.state.clock01)));
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
@@ -867,9 +867,9 @@ async function playIntro(trial: boolean) {
     intro = createIntro({
       ...game!, root: document.getElementById('ui')!, camera, car, graph: graph!, chase, place: placeCar,
       prepareCut: MOBILE && cityStream.stats() ? cityStream.prepareCut : undefined,
-      timeOfDay(clock01) {
+      timeOfDay(hour) {
         clockLit = true;
-        lighting.setTimeOfDay(clock01);
+        lighting.setTimeOfDay(hour);
       },
       setPackage: (on) => load.setLoad(on ? 'heavy' : null),
       setPassenger: (on) => setPassengerSeated(car.model, on ? PASSENGERS.teyze.color : null),
@@ -1342,7 +1342,7 @@ function updateGame(dt: number, impact: number) {
   const after = shift.state.phase;
   if (CLOCK_PHASES.includes(after)) {
     clockLit = true;
-    lighting.setTimeOfDay(shift.state.mods.night ? 1 : shift.state.clock01);
+    lighting.setTimeOfDay(hourAt(shift.state.hours, shift.state.clock01));
   }
   hud.update({ nav: nav.view(), subtitle: voice.current(), shift: shift.state, speedKmh: car.stats.speed * 3.6 });
   driftMeter.update(drift.view(), after);
