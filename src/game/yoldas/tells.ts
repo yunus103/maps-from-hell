@@ -3,7 +3,7 @@ import type { LineId, TellKind, Turn, YoldasMood } from '../types';
 // Tells (GDD §2.0.1): never certain. Some lies carry one and some honest calls too, in every mood alike.
 const LIE_TELL = 1 / 3;
 const HONEST_TELL = 0.1;
-const HONEST_TELL_STRAIGHT = 0.05; // straight calls are rarely lies, and without a tell they are not even spoken
+const HONEST_TELL_STRAIGHT = 0.05; // straight calls are rarely lies, and without a tell most are not even spoken
 const STAMMER: Record<YoldasMood, number> = { 0: 0, 1: 0, 2: 0.2, 3: 0.3 };
 
 // excuse: a plain call with a made-up reason right after it.

@@ -25,7 +25,7 @@ export type Turn = 'left' | 'right' | 'straight' | 'uturn';
 // fake/blocker/blockerX/blockerZ in place, shows/hides the set pieces and enables/disables their colliders.
 // Same seed → same layout (Daily Route). Edge ids and the open-road topology never change.
 export interface Traps {
-  reroll(seed: number): void;
+  reroll(seed: number, opening?: boolean): void; // opening: the first week's layout, with the painted wall of the first lie
   building(): boolean; // a set piece in sight of a drive's start is still on its way
 }
 
@@ -221,6 +221,7 @@ export interface SayOptions {
   then?: LineId; // said right after this line ends on its own (not when cut), with no gap: a merged nav call
   onPlay?: () => void; // the line started; never called if it was dropped
   ctx?: LineCtx; // the job the line is about: leaves out variants that don't fit it (see lines.ts fits())
+  take?: number; // this variant of the line (0 = its text) instead of the next one in the bag
 }
 
 // ride: a passenger ride, so no package or food wording. handover: arriving at a package dropoff.
@@ -276,7 +277,9 @@ export interface Voice {
   flush(): void; // context switch (cancel, continue): cut the current line and drop queued minor lines
   drop(id: LineId): void; // forget a queued line that is out of date
   update(dt: number): void; // expires subtitles, picks the next line
-  turnAhead(eta: number | null): void; // navigator: s until the next junction call; chatter waits while it is close
+  // navigator: s until the next junction; chatter waits while it is close. room: s until her next call has to start, so
+  // a longer line does not (Infinity = no call ahead).
+  turnAhead(eta: number | null, room?: number): void;
   setWhisper(on: boolean): void; // YOLDAŞ keeps her voice down (a passenger sleeps)
   setMood(level: YoldasMood): void; // YOLDAŞ v2: picks the mood's cut-in phrases
 }
@@ -347,6 +350,9 @@ export type NavEvent =
   | { type: 'adPassed'; name: L10n } // Sponsored Route: the car drove past the sponsor
   | { type: 'lieExposed'; kind: LieKind; caught: boolean }; // a detour/spite/door lie was followed (caught=false) or seen through (malfunction collection)
 
+// What an unfinished shift keeps of her (shift.ts capture): the rest of the navigator starts afresh from where the car is.
+export interface NavKept { heat: number; dry: number; driven: number; lieDue: boolean; greeted: boolean; followed: number; dodged: number }
+
 export interface Navigator {
   setTarget(place: Place | null, kind: TargetKind | null, ride: boolean): void; // issues a fresh command
   setModifiers(m: ShiftModifiers): void;
@@ -355,6 +361,8 @@ export interface Navigator {
   relocate(): void; // car was teleported (R reset): re-route from wherever it lands
   upset(): void; // something about the job just made her angry (it changes the kind of her lies, not their number)
   setSeed(seed: number | null): void; // Daily Route: seeded lies/tells; null = Math.random
+  save(): NavKept;
+  load(k: NavKept): void; // after reset()
   update(dt: number, car: CarSample): NavEvent[];
   view(): NavView;
   mapInfo(): NavMapInfo;
@@ -708,7 +716,8 @@ export type ShiftEvent =
   | { type: 'navScript'; script: NavScript | null }
   | { type: 'mods'; mods: ShiftModifiers }
   | { type: 'placeCar'; spawn: Spawn }
-  | { type: 'layout'; seed: number; daily?: boolean } // before a shift/FTUE/free drive starts: main calls traps.reroll(seed) and nav.setSeed(daily ? seed : null)
+  | { type: 'layout'; seed: number; daily?: boolean; opening?: boolean } // before a shift/FTUE/free drive starts: main calls traps.reroll(seed, opening) and nav.setSeed(daily ? seed : null)
+  | { type: 'resumed'; her: NavKept } // after its 'layout': main calls nav.load
   | { type: 'respawn' } // continue accepted: car back on the nearest road, short damage grace; the order stays
   // more: the other one of two orders goes on, so the drive does not stop here
   | { type: 'pickedUp'; ride: boolean }
@@ -738,6 +747,7 @@ export interface Shift {
   dailyStatus(): DailyStatus;
   tellsOfCrash(edge: EdgeId): boolean; // this closed road ended the dearest lie of the shift so far: worth a photo
   toTitle(): void; // phase 'title'; a running shift is kept on disk
+  keepWith(f: () => NavKept): void; // what the navigator adds to the kept shift
   save(): void; // the page is going away: the running shift goes to disk (it also saves itself, see SAVE_EVERY)
   savedRun(slot: 'career' | 'daily'): SavedRun | null; // a shift left halfway that can go on
   resumeRun(slot: 'career' | 'daily'): boolean; // 'title' → where it was left; false: it turned out broken and is gone

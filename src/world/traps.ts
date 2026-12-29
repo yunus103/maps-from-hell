@@ -220,10 +220,10 @@ export function createTraps(scene: THREE.Scene, world: RAPIER.World, graph: Worl
   const building = () => missing.length > 0 && missing[0].d < IN_SIGHT;
   const out: Traps = {
     building,
-    reroll(seed) {
+    reroll(seed, opening) {
       const mine = ++turn;
       missing = [];
-      closeStreets(graph, list, seed).forEach((closed, i) => {
+      closeStreets(graph, list, seed, opening).forEach((closed, i) => {
         const { edge, built } = traps[i];
         const put = (active: SetPiece | null) => {
           for (const { piece: p } of built.values()) {

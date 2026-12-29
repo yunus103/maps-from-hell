@@ -4,11 +4,11 @@ import type { YoldasMood } from '../types';
 // a shift leave her calm, doubting every other call takes minutes to make her furious, and calming her down is slow too.
 export type MoodCause = 'ignoreTruth' | 'dodgeLie' | 'cancelled' | 'followTruth' | 'followLie' | 'onTime';
 
-const IGNORED = 8; // an honest call not listened to
-const IGNORE_GAP = 8; // s after it, about one junction, in which another doesn't count
+const IGNORED = 12; // an honest call not listened to
+const IGNORE_GAP = 6; // s after it, less than one junction, in which another doesn't count
 const EXCUSE = 12; // s after her own lie in which one doubt is forgiven
-const FOLLOWED = 2; // cooler for each call listened to…
-const FOLLOWED_FURIOUS = 1; // …half of it while Küplere binmiş: one good turn must not end that
+const FOLLOWED = 1.5; // cooler for each call listened to…
+const FOLLOWED_FURIOUS = 1; // …less while Küplere binmiş: one good turn must not end that
 const CANCELLED = 10;
 const ON_TIME = 8;
 const CARRY: Record<YoldasMood, number> = { 0: 5, 1: 10, 2: 20, 3: 30 }; // start heat by last shift's final level
@@ -16,7 +16,7 @@ const HAPPY_STREAK = 3;
 
 const FLOOR: Record<YoldasMood, number> = { 0: 0, 1: 25, 2: 50, 3: 75 }; // lowest heat of each level
 const HYSTERESIS = 5; // a level only drops this far below its floor, so the lines don't flip-flop
-const TROUBLE_HEAT = 65; // a morning of her own trouble: Sinirli, about one obedient delivery from calming down
+const TROUBLE_HEAT = 60; // a morning of her own trouble: Sinirli, two ignored calls from Küplere binmiş, about one obedient delivery from calm
 
 const levelOf = (heat: number): YoldasMood => (heat >= 75 ? 3 : heat >= 50 ? 2 : heat >= 25 ? 1 : 0);
 
@@ -58,6 +58,8 @@ export function createMood(locked: () => boolean) {
       excused = 0;
     },
     trouble: () => set(TROUBLE_HEAT),
+    heat: () => heat,
+    restore: set,
     apply(cause: MoodCause) {
       if (cause === 'ignoreTruth') ignored();
       else if (cause === 'cancelled') heat += CANCELLED;
