@@ -96,6 +96,7 @@ const INSURE_MAX_LOSS = 35; // comfort points that hit may take
 const FTUE_PICKUP_HINT_DIST = 25; // m
 const FTUE_TELL_HINT_DELAY = 3; // s after the scripted crash
 const RESULT_HOLD = 2; // s on the road with the delivery/cancel result before the next screen: its count-up and stamp take 1.1
+const LAST_RESULT_HOLD = 3; // the day's last receipt: the shift ends on it, not on the slip that follows
 const FTUE_RESULT_HOLD = 4;
 const CONTINUE_HEALTH = 50; // continue restores the car to at least this
 const CONTINUE_RATING = 3.5; // ...or the rating to at least this
@@ -564,6 +565,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     afterHold = then;
   }
 
+  // The order is over: its result on the road for a moment, then the next board or, with the day done, the slip.
+  function showResult() {
+    hold(secondsLeft(state.clock01) < LAST_BOARD ? LAST_RESULT_HOLD : RESULT_HOLD, toBoard);
+    if (checkEnd(toBoard)) clearHold();
+  }
+
   function clearHold() {
     resultHold = -1;
     afterHold = null;
@@ -716,6 +723,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // Ends the shift (or offers a continue) if a life ran out or the day is over; true if play stopped.
   function checkEnd(resume: () => void = backToDriving): boolean {
     const lost = lostLife();
+    if (!lost && !state.order && resultHold >= 0) return false; // the hold ends in toBoard, which closes the day
     if (state.clock01 >= 1 && (lost || !handingOver())) endShift(lost ?? 'time'); // nothing left to continue
     else if (lost) failOrContinue(lost, resume);
     else return false;
@@ -809,7 +817,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     firstTime('first_delivery');
     if (other) return goOn(other);
     syncMods();
-    if (!checkEnd(toBoard)) hold(RESULT_HOLD, toBoard);
+    showResult();
   }
 
   // `scene`: the arrival cutscene already showed the customer, so no door moment.
@@ -848,7 +856,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       return goOn(other);
     }
     syncMods();
-    if (!checkEnd(toBoard)) hold(RESULT_HOLD, toBoard);
+    showResult();
   }
 
   // At the curb, or anywhere across the street from it: on a wide street the opposite lane is over ZONE_RADIUS away
@@ -1378,6 +1386,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const order = phase === 'driving' ? state.order : null; // the tutorial's tip stands still
     if (e.type === 'decision') {
       if (e.bend) return;
+      if (log.sawWall()) emit({ type: 'wallSpotted' });
       if (e.outcome === 'followTruth') trusted++;
       else if (e.outcome === 'dodgeLie') liesDodged++;
       else if (e.outcome === 'followLie') liesFollowed++;

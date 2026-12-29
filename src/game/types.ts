@@ -731,6 +731,7 @@ export type ShiftEvent =
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
   | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair'; full?: boolean } // repair: negative amount; full: this order pays no more for style
   | { type: 'overtime'; seconds: number; left?: L10n } // the day is over with something aboard; left: the second parcel, not picked up in time
+  | { type: 'wallSpotted' } // the career's opening lie was seen through; its 'tip' event follows
   | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }

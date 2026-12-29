@@ -12,6 +12,7 @@ const T = {
   detour: { tr: '{at} {me} boşuna dolaştırdı', en: '{at} she sent {me} the long way round' },
   spite: { tr: '{at} {me} inadına ters yola soktu', en: '{at} she sent {me} the wrong way out of spite' },
   door: { tr: '{Me} yanlış kapıya yolladı', en: 'She sent {me} to the wrong door' },
+  no_wall: { tr: '{at} yol duvar resmiydi, yutmadı{end}', en: '{at} the road was painted on a wall. {Subj} passed' },
   no_closed: { tr: '{at} kapalı yola yollayacaktı, yutmadı{end}', en: '{at} there was a closed road waiting. {Subj} passed' },
   no_detour: { tr: '{at} dolaştıracaktı, yutmadı{end}', en: '{at} she wanted the long way round. {Subj} didn’t' },
   no_spite: { tr: '{at} ters yola sokacaktı, yutmadı{end}', en: '{at} she wanted a wrong turn. {Subj} didn’t take it' },
@@ -41,6 +42,7 @@ const locative = (name: string): string => (/[aıou][^aıoueiöü]*$/i.test(name
 export function lieText(lie: LieTold, mine = false): string {
   const at = lie.street ? tx(T.on, { street: lie.street, suffix: locative(lie.street) }) : tx(T.somewhere);
   const p = { at, ...(mine ? I : YOU)[getLang()], into: lie.blocker ? tx(INTO[lie.blocker]) : '' };
+  if (lie.caught && lie.opening) return tx(T.no_wall, p);
   if (lie.caught) return tx(lie.kind === 'fake' ? T.no_closed : T[`no_${lie.kind}`], p);
   if (lie.kind !== 'fake') return tx(T[lie.kind], p);
   return tx(lie.blocker ? T.sent : T.closed, p);

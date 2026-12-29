@@ -24,7 +24,7 @@ const small = (b: HTMLElement, text: string) => b.querySelector('.btn-label')!.a
 export const runNote = (run: SavedRun): string => tx(T.resume_sub, { t: run.clockText, pay: money(run.money) });
 
 export function resumeButtons(parent: HTMLElement, button: Button, run: SavedRun, go: { resume(): void; end(): void; restart(): void }) {
-  small(button(parent, T.resume, 'Enter', go.resume, 'btn-primary btn-big'), runNote(run));
+  small(button(parent, T.resume, 'Enter', go.resume, 'btn-primary btn-big btn-resume'), runNote(run));
   // Nothing earned yet: nothing to close, the shift simply starts over.
   if (run.money < 1 && run.deliveries === 0) return void button(parent, T.restart, '', go.restart, 'btn-secondary btn-end-run');
   const end = button(parent, T.end, '', go.end, 'btn-secondary btn-end-run');
