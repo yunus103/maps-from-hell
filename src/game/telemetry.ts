@@ -1,6 +1,6 @@
 // Gameplay telemetry: the moments worth counting, each sent with cross-session counters (days since the first play,
-// session number, shifts finished) so return and funnel rates can be computed from plain event counts, without a
-// cookie or any stored id. Logic only: events go to the sink src/net/analytics.ts installs; with no sink they are
+// session number, shifts finished) so return and funnel rates can be computed from plain event counts.
+// Logic only: events go to the sink src/net/analytics.ts installs; with no sink they are
 // held (a few) and dropped.
 
 import { readJSON, writeJSON } from '../storage';
@@ -218,13 +218,14 @@ export function vehicleBought(vehicle: string, price: number) {
   track('vehicle_bought', { vehicle, price });
 }
 
-// The settings that matter for the numbers: the swear filter and the graphics tier (null until the first-launch
+// The settings that matter for the numbers: the swear filter, YOLDAŞ's temper and the graphics tier (null until the first-launch
 // screen picks one, so that pick is reported too).
-let seen = { swearFilter: settings.swearFilter, graphics: settings.graphics };
+let seen = { swearFilter: settings.swearFilter, alwaysFurious: settings.alwaysFurious, graphics: settings.graphics };
 onSettingsChange(() => {
   if (settings.swearFilter !== seen.swearFilter) track('setting_changed', { setting: 'swear_filter', value: settings.swearFilter });
+  if (settings.alwaysFurious !== seen.alwaysFurious) track('setting_changed', { setting: 'always_furious', value: settings.alwaysFurious });
   if (settings.graphics !== seen.graphics) {
     track('setting_changed', { setting: 'graphics', value: settings.graphics, from: seen.graphics ?? 'unset' });
   }
-  seen = { swearFilter: settings.swearFilter, graphics: settings.graphics };
+  seen = { swearFilter: settings.swearFilter, alwaysFurious: settings.alwaysFurious, graphics: settings.graphics };
 });

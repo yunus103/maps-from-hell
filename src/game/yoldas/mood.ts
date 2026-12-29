@@ -20,7 +20,8 @@ const TROUBLE_HEAT = 65; // a morning of her own trouble: Sinirli, about one obe
 
 const levelOf = (heat: number): YoldasMood => (heat >= 75 ? 3 : heat >= 50 ? 2 : heat >= 25 ? 1 : 0);
 
-export function createMood() {
+// locked: the player's "always furious" setting. The real heat goes on underneath and is back when it is switched off.
+export function createMood(locked: () => boolean) {
   let heat = CARRY[0];
   let streak = 0; // calls followed in a row
   let gap = 0;
@@ -47,8 +48,9 @@ export function createMood() {
   }
 
   return {
-    level: () => level,
-    happy: () => level === 0 && streak >= HAPPY_STREAK,
+    level: (): YoldasMood => (locked() ? 3 : level),
+    real: () => level,
+    happy: () => !locked() && level === 0 && streak >= HAPPY_STREAK,
     startShift(lastEndLevel: YoldasMood) {
       set(CARRY[lastEndLevel]);
       streak = 0;

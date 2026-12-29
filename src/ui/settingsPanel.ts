@@ -23,6 +23,9 @@ export const SS = {
   swear: { en: 'Swear filter', tr: 'Küfür filtresi' },
   swear_on: { en: 'Swearing is bleeped and masked in subtitles.', tr: 'Küfürler bip\'leniyor, altyazıda gizleniyor.' },
   swear_off: { en: 'Everyone swears freely. Uncensored.', tr: 'Herkes ağzına geleni söylüyor. Sansürsüz.' },
+  furious: { en: 'YOLDAŞ is always livid', tr: 'YOLDAŞ hep küplere binmiş' },
+  furious_on: { en: 'She starts the shift like that, and nothing calms her down.', tr: 'Vardiyaya öyle başlar, ne yapsan sakinleşmez.' },
+  furious_off: { en: 'Her mood depends on how you treat her.', tr: 'Ruh hali senin ona nasıl davrandığına bağlı.' },
   on: { en: 'ON', tr: 'AÇIK' },
   off: { en: 'OFF', tr: 'KAPALI' },
   prev: { en: 'Previous station', tr: 'Önceki istasyon' },
@@ -125,7 +128,7 @@ function controlSizeGroup(parent: HTMLElement) {
 }
 
 // An on/off setting with a line under it saying what the current state does; returns its sync.
-function switchRow(card: HTMLElement, key: 'esp' | 'swearFilter', label: L10n, onSub: L10n, offSub: L10n) {
+function switchRow(card: HTMLElement, key: 'esp' | 'swearFilter' | 'alwaysFurious', label: L10n, onSub: L10n, offSub: L10n) {
   const row = el('div', 'set-row set-esp', card);
   const text = el('div', 'set-esp-text', row);
   el('span', 'set-label', text, tx(label));
@@ -201,9 +204,10 @@ function graphicsTab(box: HTMLElement) {
   return () => {};
 }
 
-// ESP and the swear filter, then how the game works: the goal, the tip and the safe, and what gives a lie away.
+// ESP, YOLDAŞ's temper and the swear filter, then how the game works: the goal, the tip and the safe, and what gives a lie away.
 function gameplayTab(box: HTMLElement) {
   const syncEsp = switchRow(box, 'esp', SS.esp, SS.esp_on, SS.esp_off);
+  const syncFurious = switchRow(box, 'alwaysFurious', SS.furious, SS.furious_on, SS.furious_off);
   const syncSwear = switchRow(box, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
   const how = el('section', 'set-how', box);
   el('h3', 'set-sec', how, tx(SS.how_title));
@@ -214,6 +218,7 @@ function gameplayTab(box: HTMLElement) {
   el('p', 'set-how-p', how, tx(S.lie_help_body));
   return () => {
     syncEsp();
+    syncFurious();
     syncSwear();
   };
 }

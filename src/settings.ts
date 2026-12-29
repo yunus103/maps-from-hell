@@ -1,6 +1,6 @@
 import { readJSON, writeJSON } from './storage';
 
-// Player settings (audio mix, radio station, grip assist, swear filter), persisted via storage.ts.
+// Player settings (audio mix, radio station, grip assist, swear filter, YOLDAŞ's temper), persisted via storage.ts.
 const KEY = 'mfh.settings';
 
 export type Channel = 'music' | 'sfx' | 'voice';
@@ -14,6 +14,7 @@ export const settings = {
   station: 0, // index into the radio list
   esp: true, // grip assist: new players get a planted car; drifting is opt-in
   swearFilter: false, // Küfür filtresi: bleeped clips + masked subtitles (owner: off by default)
+  alwaysFurious: false, // YOLDAŞ stays Küplere binmiş, for players who came for her temper
   // null until the first-launch screen saves a choice; quality.ts reads it once at load, so a change needs a reload.
   graphics: null as GraphicsTier | null,
   clip: null as boolean | null, // null: platform default (desktop on, mobile off)

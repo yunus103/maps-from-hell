@@ -21,6 +21,7 @@ import type {
   LieKind,
 } from './types';
 import { BASE_MODIFIERS } from './types';
+import { settings } from '../settings';
 import { getLang, tx } from './lang';
 import { CONF_PERCENT, PRECISE_DIST, distText } from './lines';
 import { seededRandom } from './shift';
@@ -175,7 +176,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let fakeSig = ''; // fake edge ids of the layout `discovered` belongs to
   let via: Place | null = null; // Sponsored Route waypoint still ahead
   let adAt: Place | null = null; // sponsor whose ad plays when the car is close
-  const mood = createMood();
+  // FTUE scripts keep the session deterministic; a sponsor waypoint alone does not.
+  const scripted = () => script !== null && !script.via;
+  const mood = createMood(() => settings.alwaysFurious && !scripted());
   let moodShown: YoldasMood = mood.level();
   const mem = loadMemory();
   let xsPending = false; // cross-shift line still to say at this shift's first pickup
@@ -327,8 +330,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     quiet = QUIET_AFTER_LINE;
   }
 
-  // FTUE scripts keep the session deterministic; a sponsor waypoint alone does not.
-  const scripted = () => script !== null && !script.via;
   const premiumPerfect = () => mods.premium && premiumT < PREMIUM_FREE;
   const angry = () => mood.level() >= 2;
   // Where the rolled lies (and the wrong door) may happen at all.
@@ -363,6 +364,14 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     moodShown = l;
   }
 
+  // Takes the level over without a word about it (a new shift, the first lesson).
+  function adoptMood() {
+    const l = mood.level();
+    carry.push({ type: 'mood', level: l, prev: moodShown });
+    voice.setMood(l);
+    moodShown = l;
+  }
+
   const moodDir = (said: Dir, m: YoldasMood): LineId => (m ? (`md_${said}_${m}` as LineId) : `dir_${said}`);
   const uturnLine = (): LineId => (mood.level() ? (`md_uturn_${mood.level()}` as LineId) : 'dir_uturn');
   const arriveLine = (side: 'left' | 'right'): LineId =>
@@ -388,7 +397,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       getAngry();
       return react('morning_trouble', { ttl: TROUBLE_LINE_TTL });
     }
-    const xs = crossShiftLine(mem);
+    const xs = crossShiftLine(settings.alwaysFurious ? { ...mem, lastEndLevel: 3 } : mem);
     if (xs) react(xs, { ttl: XS_LINE_TTL });
   }
 
@@ -1077,6 +1086,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     },
     setScript(s) {
       script = s;
+      if (scripted()) adoptMood();
       via = s?.via ?? null;
       adAt = null;
       firstLinePending = !!s?.firstLine;
@@ -1105,8 +1115,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       memory.clear();
       fakeSig = fakeSignature();
       mood.startShift(mem.lastEndLevel);
-      moodShown = mood.level();
-      voice.setMood(moodShown);
       xsPending = true;
       shiftLies.followed = 0;
       shiftLies.dodged = 0;
@@ -1124,6 +1132,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       batteryIn = BATTERY_FIRST;
       persona = 'a';
       script = null;
+      adoptMood();
       firstLinePending = false;
       target = null;
       targetKind = null;
@@ -1248,7 +1257,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     endShift(reason) {
       mem.shifts++;
       mem.lastEnd = reason;
-      mem.lastEndLevel = mood.level();
+      mem.lastEndLevel = mood.real();
       mem.lastShiftFollowed = shiftLies.followed;
       mem.lastShiftDodged = shiftLies.dodged;
       saveMemory(mem);
