@@ -32,12 +32,12 @@ import { createDamage } from './game/damage';
 import { createMarkers } from './fx/markers';
 import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
-import { setupOpen } from './ui/setupScreen';
+import { createStartScreen, startScreenOpen } from './ui/startScreen';
 import { createPauseMap } from './ui/pauseMap';
 import { PM } from './ui/pauseMapText';
 import { createDiscovery } from './game/discovery';
-import { createTouchControls, holdForRotate, isTouch } from './ui/touch';
-import { createFullscreenButton, createStartGate } from './ui/fullscreen';
+import { createTouchControls, holdForRotate } from './ui/touch';
+import { createFullscreenButton } from './ui/fullscreen';
 import { createCity } from './world/city';
 import { createNpcVoice } from './world/npcVoice';
 import type { MapData } from './world/mapData';
@@ -52,6 +52,7 @@ import { createPassengers } from './game/passengers';
 import { createPassengerFigure } from './game/passengerFigure';
 import { createLoad } from './game/load';
 import { createSmallTalk } from './game/smallTalk';
+import { soleCity } from './game/cities';
 import { showRewardedAd } from './game/ads';
 import { createDriftMeter } from './ui/driftMeter';
 import { createPassengerCard } from './ui/passengerCard';
@@ -92,7 +93,6 @@ import { finalePlace } from './game/missions/finale';
 
 initAnalytics(); // before the first await, so a boot that fails is counted too
 const atStage = watchCrashes(TIER);
-onBootProgress((pct) => atStage(`boot ${pct}%`));
 
 const PHYSICS_DT = 1 / 60;
 // Caps catch-up steps after a stall (tab switch, breakpoint) so physics doesn't spiral.
@@ -101,6 +101,11 @@ const DISCOVERY_EVERY = 0.5; // s between landmark proximity checks
 let discoveryClock = 0;
 const RAD_TO_DEG = 180 / Math.PI;
 const params = new URLSearchParams(location.search);
+const startScreen = params.has('track') ? null : createStartScreen(document.getElementById('ui')!);
+onBootProgress((pct) => {
+  atStage(`boot ${pct}%`);
+  startScreen?.progress(pct);
+});
 const DEV = params.has('dev');
 const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
@@ -642,9 +647,17 @@ function createGame(graph: WorldGraph) {
   const actions: ScreenActions = {
     startShift: () => {
       if (shift.state.phase === 'title' && finaleDue()) return playFinale(); // the page was closed before it played
-      voice.stop();
-      nav.reset();
-      shift.startShift();
+      const begin = () => {
+        voice.stop();
+        nav.reset();
+        shift.startShift();
+      };
+      const only = soleCity();
+      if (!only) return begin();
+      onceBuilt(graph.spawn, () => {
+        begin();
+        shift.pickCity(only);
+      });
     },
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
     freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),
@@ -949,21 +962,8 @@ if (game) {
     else if (needsFtue()) onceBuilt(graph!.map.ftue.spawn, game.shift.startFtue);
     else game.shift.toTitle();
   };
-  // First launch: the graphics setup overlay comes first, so the FTUE doesn't run (and talk) behind it.
-  let gated = !isTouch();
-  let started = false;
-  const begin = () => {
-    if (started || !gated || settings.graphics === null) return;
-    started = true;
-    void start();
-  };
-  onSettingsChange(begin);
-  if (isTouch())
-    createStartGate(document.getElementById('ui')!, () => {
-      gated = true;
-      begin();
-    });
-  else begin();
+  if (startScreen) void startScreen.done.then(start);
+  else void start();
 }
 
 // Samples load once the first gesture has created the audio context (audio.ts registers its listener first).
@@ -1490,7 +1490,7 @@ renderer.setAnimationLoop((time) => {
   // The first-time guide holds the drive while it points at the HUD.
   // Before the first delivery the title is only the backdrop the intro and the tutorial start from.
   const guided = !!game && guide!.update(game.shift.state, booted && !intro && !covered && !building && !game.cutscene.active() &&
-    !game.garage.isOpen() && !setupOpen() && !(game.shift.state.phase === 'title' && needsFtue()));
+    !game.garage.isOpen() && !startScreenOpen() && !(game.shift.state.phase === 'title' && needsFtue()));
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !guided && (!game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase)));
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
@@ -1612,9 +1612,9 @@ renderer.setAnimationLoop((time) => {
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   if (simulate && !intro && car.stats.speed > 1) droveFrame(dt);
-  // The garage is an opaque full-screen 3D stage with its own renderer, and the first-launch settings cover
+  // The garage is an opaque full-screen 3D stage with its own renderer, and the start screen covers
   // everything too: the world behind them needn't draw.
-  if (game?.garage.isOpen() || (booted && setupOpen())) {
+  if (game?.garage.isOpen() || (booted && startScreenOpen())) {
     redraw(); // for the moment it closes
     return;
   }
@@ -1644,6 +1644,7 @@ renderer.setAnimationLoop((time) => {
       void cityStream.fill(firstSpot(mapData).x, firstSpot(mapData).z, () => redraw(MENU_FRAME_MS)).finally(() => (filling = false));
     }
     sessionStarted(performance.now(), careerShifts());
+    startScreen?.ready();
   }
   clip.setEnabled(clipWanted && !intro && (simulate || guided || phase === 'paused'));
   const sub = game?.voice.current() ?? null;

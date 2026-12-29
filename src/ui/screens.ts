@@ -6,7 +6,6 @@ import { S } from './strings';
 import { el, money, pic } from './hud';
 import { decimal } from './format';
 import { pauseMenuExtras } from './pauseMenu';
-import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
@@ -21,6 +20,7 @@ import { openCardGuide, cardIcon } from './cardGuide';
 import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
+import { KEY_ART } from './startScreen';
 import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
 import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
@@ -75,7 +75,6 @@ export type ScreenExtras = {
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
   const layer = el('div', 'screens', root);
-  createSetupScreen(root);
 
   let state: ShiftState | null = null;
   let builtKey = '';
@@ -128,8 +127,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // ---------- title ----------
   function buildTitle() {
     const sc = screen('scr-home');
-    // Set from here so the path resolves against the page like every other ui/ asset.
-    sc.style.setProperty('--key-art', `url("${new URL(import.meta.env.BASE_URL + 'ui/brand/key_art.jpg', document.baseURI).href}")`);
+    sc.style.setProperty('--key-art', KEY_ART);
     const col = el('div', 'title-col', sc);
     const lang = getLang();
     const logoWrap = el('div', `title-logo logo-${lang}`, col);

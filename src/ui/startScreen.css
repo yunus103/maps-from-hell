@@ -1,0 +1,39 @@
+/* The first screen (ui/startScreen.ts): the art, the logo, one button. Under the rotate card. */
+.gate {
+  --w: min(36em, 42cqw, 82cqh); /* logo, button and bar */
+  position: absolute; z-index: 15; inset: 0;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1.3em;
+  padding: calc(var(--inset-t) + 1em) calc(var(--inset-r) + 1em) calc(var(--inset-b) + 1em) calc(var(--inset-l) + 5cqw);
+  pointer-events: auto; cursor: pointer; transition: opacity 0.25s;
+  background: /* the same crop and wash as the title (ui.css .scr-home) */
+    linear-gradient(90deg, rgba(38, 34, 31, 0.72) 0%, rgba(38, 34, 31, 0.4) 38%, rgba(38, 34, 31, 0) 62%),
+    var(--key-art, none) 85% 0% / cover no-repeat,
+    var(--ink);
+}
+#boot.under-setup { z-index: 9; } /* #ui is 10 */
+.gate.out { opacity: 0; pointer-events: none; }
+.gate-logo { width: var(--w); height: auto; box-sizing: border-box; animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both; }
+.gate-logo.logo-tr { border: var(--line); border-radius: 1.4em; box-shadow: 0 0.35em 0 var(--ink); }
+.gate .gate-go { box-sizing: border-box; width: var(--w); min-height: 60px; justify-content: center; }
+.gate-go .btn-label { font-size: max(26px, 1.5em); }
+.gate.ready .gate-go { animation: gate-pulse 1.4s ease-in-out infinite; }
+.gate.waiting .gate-go { filter: saturate(0.6); }
+.gate-bar { width: var(--w); height: 6px; overflow: hidden; border-radius: 99px; background: rgba(38, 34, 31, 0.6); }
+.gate-bar i { display: block; height: 100%; background: var(--orange); transform-origin: left; transition: transform 0.4s ease-out; }
+.gate.ready .gate-bar { visibility: hidden; }
+.gate-lang { position: absolute; bottom: var(--inset-b); right: var(--inset-r); cursor: default; }
+.gate-lang .lang-btn { background: rgba(38, 34, 31, 0.7); }
+.gate-lang .lang-btn[aria-pressed="true"] { background: var(--cream); }
+@media (prefers-reduced-motion: reduce) { .gate.ready .gate-go { animation: none; } }
+@container app (max-aspect-ratio: 4/3) { .gate { background-position: 0 0, 35% center, 0 0; } }
+@container app (orientation: portrait) {
+  .gate {
+    --w: min(32em, 88cqw);
+    align-items: center; justify-content: flex-end; padding: calc(var(--inset-t) + 4em) calc(var(--inset-r) + 1em) calc(var(--inset-b) + 3em) calc(var(--inset-l) + 1em);
+    background:
+      linear-gradient(0deg, rgba(38, 34, 31, 0.9) 0%, rgba(38, 34, 31, 0.45) 45%, rgba(38, 34, 31, 0) 75%),
+      var(--key-art, none) 94% center / cover no-repeat, /* YOLDAŞ, the sun, over the logo */
+      var(--ink);
+  }
+  .gate-lang { top: var(--inset-t); bottom: auto; }
+}

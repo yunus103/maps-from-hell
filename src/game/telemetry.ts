@@ -99,10 +99,10 @@ export function tutorialDone() {
   track('tutorial_done');
 }
 
-// The first-run funnel (first_launch → intro_end → tutorial_start → tutorial_done → shift_start → first_delivery →
+// The first-run funnel (first_launch → first_tap → intro_end → tutorial_start → tutorial_done → shift_start → first_delivery →
 // first_shift_completed → second_shift_started): a step that can repeat is sent only the first time. A save with a
 // finished shift had them before this counter existed.
-export function firstTime(step: 'tutorial_start' | 'first_delivery') {
+export function firstTime(step: 'first_tap' | 'tutorial_start' | 'first_delivery') {
   if (!stats || stats.shiftsCompleted || stats.steps?.includes(step)) return;
   count((s) => (s.steps ??= []).push(step));
   track(step);
@@ -218,14 +218,14 @@ export function vehicleBought(vehicle: string, price: number) {
   track('vehicle_bought', { vehicle, price });
 }
 
-// The settings that matter for the numbers: the swear filter, YOLDAŞ's temper and the graphics tier (null until the first-launch
-// screen picks one, so that pick is reported too).
+// The settings that matter for the numbers: the swear filter, YOLDAŞ's temper and the graphics tier. The tier is null until the
+// first launch saves the device's recommended one, which is nobody's choice and not reported.
 let seen = { swearFilter: settings.swearFilter, alwaysFurious: settings.alwaysFurious, graphics: settings.graphics };
 onSettingsChange(() => {
   if (settings.swearFilter !== seen.swearFilter) track('setting_changed', { setting: 'swear_filter', value: settings.swearFilter });
   if (settings.alwaysFurious !== seen.alwaysFurious) track('setting_changed', { setting: 'always_furious', value: settings.alwaysFurious });
-  if (settings.graphics !== seen.graphics) {
-    track('setting_changed', { setting: 'graphics', value: settings.graphics, from: seen.graphics ?? 'unset' });
+  if (seen.graphics !== null && settings.graphics !== seen.graphics) {
+    track('setting_changed', { setting: 'graphics', value: settings.graphics, from: seen.graphics });
   }
   seen = { swearFilter: settings.swearFilter, alwaysFurious: settings.alwaysFurious, graphics: settings.graphics };
 });

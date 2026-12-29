@@ -15,7 +15,7 @@ export const settings = {
   esp: true, // grip assist: new players get a planted car; drifting is opt-in
   swearFilter: false, // Küfür filtresi: bleeped clips + masked subtitles (owner: off by default)
   alwaysFurious: false, // YOLDAŞ stays Küplere binmiş, for players who came for her temper
-  // null until the first-launch screen saves a choice; quality.ts reads it once at load, so a change needs a reload.
+  // null until the first launch saves the recommended tier; quality.ts reads it once at load, so a change needs a reload.
   graphics: null as GraphicsTier | null,
   clip: null as boolean | null, // null: platform default (desktop on, mobile off)
   fpsCap: 60 as FpsCap, // 0 = uncapped
