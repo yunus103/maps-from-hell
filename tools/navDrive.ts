@@ -25,7 +25,7 @@ const APART = 20; // °: arms this close together look the same on the phone
 const TURN = 60;
 const TURN_NARROW = 120; // only to a door just passed
 const TURN_WIDTH = 13;
-const DIVIDED = 18;
+const ISLAND = 17; // the hairpin on Kadırgalar: only partly free, left out here
 
 export async function liveGraph(): Promise<WorldGraph> {
   Object.assign(globalThis, {
@@ -100,8 +100,8 @@ interface State { edge: EdgeId; toward: NodeId; s: number } // s: metres from th
 
 const turnCost = (graph: WorldGraph, e: EdgeId, place: Place): number => {
   const ed = graph.edges[e];
-  if (ed.width >= DIVIDED || ed.fake) return Infinity;
-  if (!ed.oneWay && ed.width >= TURN_WIDTH && ed.length > 40) return TURN;
+  if (ed.fake) return Infinity;
+  if (!ed.oneWay && e !== ISLAND && ed.width >= TURN_WIDTH && ed.length > 40) return TURN;
   return place.edge === e ? TURN_NARROW : Infinity;
 };
 
@@ -156,7 +156,7 @@ export function drive(graph: WorldGraph, orders: number, ear: boolean, speed: nu
     sayText() {}, current: () => null, setModifiers() {}, setPaused() {}, stop() {}, flush() {}, drop() {}, update() {}, turnAhead() {}, setMood() {},
   };
   const nav = createNavigator(graph, voice, seededRandom(78));
-  const n0 = { legs: 0, metres: 0, best: 0, circles: 0, circledLegs: 0, lost: 0, uturns: 0, avenue: 0, passed: 0, unguided: 0, mixed: 0, calls: 0, side: 0, sideWrong: 0, jumps: 0, ratios: [] as number[], arrows: 0 };
+  const n0 = { legs: 0, metres: 0, best: 0, circles: 0, circledLegs: 0, lost: 0, uturns: 0, avenue: 0, passed: 0, unguided: 0, mixed: 0, calls: 0, side: 0, sideWrong: 0, jumps: 0, late: 0, ratios: [] as number[], arrows: 0 };
   let bendsSaid = 0;
   let at: State = { edge: 0, toward: 0, s: 0 };
 
@@ -225,6 +225,7 @@ export function drive(graph: WorldGraph, orders: number, ear: boolean, speed: nu
         n0.uturns++;
         if (ed.width >= TURN_WIDTH) n0.avenue++;
         if (at.edge === goal.edge) n0.passed++;
+        else if ((at.toward === ed.b ? ed.length - at.s : at.s) < graph.nodes[at.toward].radius) n0.late++;
         path.push(`U@${at.edge}`);
         at.toward = graph.other(at.edge, at.toward);
         metres += TURN;
@@ -305,7 +306,7 @@ export function drive(graph: WorldGraph, orders: number, ear: boolean, speed: nu
   console.log(`  way: ${(n0.metres / n0.legs).toFixed(0)} m a leg, ${(n0.metres / n0.best).toFixed(3)} × the shortest; worst leg ${n0.ratios[n0.ratios.length - 1].toFixed(1)} ×, ${n0.ratios.filter((r) => r > 1.5).length} legs over 1.5 ×`);
   console.log(`  circles: ${n0.circledLegs} legs (${n0.circles} streets driven again), never arrived: ${n0.lost}; mixed-up turns ${n0.mixed}`);
   console.log(`  calls: ${heard}, by ear ${pct(words.ambiguous, heard)} ambiguous, ${pct(words.wrong, heard)} wrong; junctions without a call ${n0.unguided}; said at plain bends ${bendsSaid}; merged ${merged}, second half wrong ${thenWrong}`);
-  console.log(`  U-turns: ${n0.uturns} (${n0.avenue} on wide streets, ${n0.passed} to a door on the same street), one per ${(n0.legs / Math.max(1, n0.uturns)).toFixed(1)} legs`);
+  console.log(`  U-turns: ${n0.uturns} (${n0.avenue} on wide streets, ${n0.passed} to a door on the same street, ${n0.late} begun in the next junction), one per ${(n0.legs / Math.max(1, n0.uturns)).toFixed(1)} legs`);
   console.log(`  spoken ${leads.length}, s before the junction: p5 ${leads[Math.floor(leads.length * 0.05)]?.toFixed(1)} median ${leads[leads.length >> 1]?.toFixed(1)} p95 ${leads[Math.floor(leads.length * 0.95)]?.toFixed(1)}; distance jumps ${n0.jumps}; arrival side wrong ${n0.sideWrong} of ${n0.side}`);
 }
 

@@ -9,6 +9,7 @@ import type { CarSample, EdgeId, NodeId, Place, Voice } from '../src/game/types'
 import { BASE_MODIFIERS } from '../src/game/types';
 import { createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
 import { liveGraph, run as driveLive } from './navDrive';
+import { run as goBackwards } from './navReverse';
 
 const DT = 1 / 30;
 const SPEED = 10;
@@ -189,6 +190,7 @@ export async function run() {
   const g = globalThis as Record<string, unknown>;
   g.localStorage = { getItem: () => 'en', setItem() {} };
   await driveLive();
+  goBackwards(await liveGraph());
   console.log('');
   const graph = createRoadGraph(JSON.parse(readFileSync('public/map/city.json', 'utf8')));
   const nodeAt = (x: number, z: number) => graph.nearestNode(x, z);
