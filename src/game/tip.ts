@@ -8,7 +8,7 @@ import { safeCutMul } from './vehicles';
 const TURN = 5; // ₺ for a right turn (a "go straight" pays nothing: there is one every 50 m)
 const SAFE_BACK = 20; // ₺ back from the safe for a lie seen through
 const IGNORED = 5; // ₺ off for not listening when she was right
-const LIE_CUT = 0.5; // share of the tip a believed lie puts into the safe
+export const LIE_CUT = 0.5; // share of the tip a believed lie puts into the safe
 const LOAD_MAX = 20; // ₺ a job's load can cost in all
 const LOAD_KEEP = 5; // ₺ of the tip no load can take
 const LOAD_SETTLE = 0.4; // s: a crash spans frames, and YOLDAŞ's closed road is only known right after the hit

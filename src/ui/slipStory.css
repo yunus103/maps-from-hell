@@ -1,0 +1,93 @@
+/* the shift end's stories: the lie of the day, the cards' work, tomorrow, the finds; and the streak stamp */
+.day-lie { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6em 1.1em; align-items: center; }
+.day-pic { position: relative; width: 6.4em; }
+.day-pic.has-photo { width: 11em; margin: 0.2em 0 0.3em; }
+.day-photo {
+  display: block; width: 100%; height: auto; border: 0.4em solid #fffaf0; border-bottom-width: 1.1em; outline: 0.13em solid var(--ink);
+  transform: rotate(-3deg); animation: day-photo 0.35s 0.45s cubic-bezier(.3, 1.6, .5, 1) backwards;
+}
+@keyframes day-photo { from { opacity: 0; transform: rotate(9deg) scale(1.7); } }
+.day-face { width: 100%; height: auto; object-fit: contain; }
+.has-photo .day-face { position: absolute; right: -1em; bottom: -0.7em; width: 4.6em; }
+.day-face.fb { font-size: 3em; }
+.day-text { display: flex; flex-direction: column; gap: 0.25em; }
+.day-main { font-size: 1.35em; font-weight: 900; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+.day-sub { font-weight: 800; font-size: max(12px, 1em); line-height: 1.25; }
+.day-lie.bad .day-sub { color: var(--red); }
+.day-lie.good .day-sub { color: var(--green); }
+.day-score { grid-column: 1 / -1; display: flex; font-size: max(11px, 0.85em); font-weight: 900; line-height: 1; border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
+.day-score span { flex-basis: max-content; padding: 0.35em 0.8em 0.4em; white-space: nowrap; }
+.day-score .won { background: #a9d3ad; }
+.day-score .lost { background: #f1c4b4; }
+.day-score .won + .lost { border-left: 0.15em solid var(--ink); }
+.day-score .lost:last-child:not(:only-child) { text-align: right; }
+
+.day-cards { display: flex; flex-wrap: wrap; gap: 0.5em 0.9em; }
+.day-card { display: flex; align-items: center; gap: 0.5em; line-height: 1.15; }
+.day-card-ico { width: 2.3em; height: 2.3em; object-fit: contain; }
+.day-card > span { display: flex; flex-direction: column; }
+.day-card-name { font-size: max(11px, 0.82em); opacity: 0.8; }
+.day-card strong { font-weight: 900; }
+.day-card.paid strong { color: var(--green); }
+
+.day-ahead { display: flex; flex-direction: column; gap: 0.3em; padding-top: 0.6em; border-top: 0.14em dashed rgba(38, 34, 31, 0.45); }
+.ahead { display: flex; align-items: center; gap: 0.6em; padding: 0; font: inherit; font-weight: 800; text-align: left; color: var(--ink); background: none; border: none; }
+button.ahead { pointer-events: auto; cursor: pointer; }
+.ahead-ico { width: 2.2em; height: 2.2em; flex: none; object-fit: contain; }
+.ahead-name { flex: 1; min-width: 0; line-height: 1.15; }
+.ahead-val { font-weight: 900; white-space: nowrap; }
+.ahead-val.good { color: var(--green); }
+button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness: 0.1em; text-underline-offset: 0.2em; }
+
+.found {
+  pointer-events: auto; cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.9em; padding: 0.2em 0;
+  font: 700 max(11px, 0.85em)/1.3 var(--font); color: inherit; background: none; border: none; text-align: left;
+}
+.found-one { display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap; }
+.found-ico { width: 1.5em; height: 1.5em; object-fit: contain; }
+.found-name { opacity: 0.8; }
+.found-new { padding: 0 0.4em; font-weight: 900; color: var(--ink); background: var(--gold); border-radius: 99px; }
+:is(.found, button.ahead):focus-visible { outline: 0.2em solid var(--orange); outline-offset: 0.2em; border-radius: 0.3em; }
+
+/* a rubber stamp, as on the slip's TOWED */
+.streak {
+  flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; width: 5.8em; height: 5.8em;
+  color: var(--orange-lo); border: 0.2em solid currentColor; border-radius: 50%; box-shadow: inset 0 0 0 0.16em var(--streak-bg, var(--paper)), inset 0 0 0 0.24em currentColor;
+  font: 900 max(10px, 0.8em)/1 var(--font); text-align: center; transform: rotate(-9deg);
+}
+.streak strong { font-size: 1.12em; font-weight: 900; white-space: nowrap; }
+.streak span { font-size: 0.85em; white-space: nowrap; }
+.slip-head .streak { margin-left: auto; animation: stamp-streak 0.35s 0.55s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes stamp-streak { from { opacity: 0; transform: rotate(-9deg) scale(2.2); } }
+
+@container app (max-height: 500px) {
+  /* two columns: what happened | what it comes to */
+  .slip:not(.open) .end-main.two { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0.5em 1.4em; align-items: start; }
+  .end-side { display: flex; flex-direction: column; gap: 0.55em; min-width: 0; }
+  .end-main.two .slip-kicker { white-space: nowrap; letter-spacing: 0.04em; }
+  .end-main.two .end-today-label { font-size: 1em; line-height: 1.1; }
+  .end-main.two .end-today { gap: 0.4em; }
+  .slip .found { gap: 0.2em 0.55em; }
+  .slip .found-name { display: none; } /* four pictures with counts in one line; a tap names them */
+  .day-pic { width: 4.4em; }
+  .day-pic.has-photo { width: 7.4em; }
+  .has-photo .day-face { width: 3.6em; }
+  .day-main { font-size: 1.08em; }
+  .day-lie { gap: 0.4em 0.9em; }
+  .ahead-ico { width: 1.8em; height: 1.8em; }
+  .streak { width: 5.2em; height: 5.2em; margin-block: -0.6em; }
+}
+@container app (orientation: portrait) {
+  .title-col > .found { justify-content: center; }
+}
+@container app (min-height: 501px) {
+  .slip { width: min(32em, 100%); }
+  .end-side { display: contents; }
+  .end-side > .found { order: 1; } /* the last thing on the slip */
+  .day-cards { flex-wrap: nowrap; }
+  .day-card { flex: 0 1 auto; min-width: 0; }
+}
+/* on the title: over the picture */
+.title-col > .found { margin-top: -0.4em; color: var(--cream); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
+.title-status .streak { --streak-bg: transparent; color: var(--gold); background: rgba(38, 34, 31, 0.55); }
+.rk-coll { display: flex; flex-wrap: wrap; gap: 0.3em 1em; }

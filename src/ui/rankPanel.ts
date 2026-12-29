@@ -1,11 +1,12 @@
 import type { L10n } from '../game/types';
-import { RANKS, UNLOCKS, collectionCount, currentRankIndex, type RankDef, type Unlock } from '../game/progression';
+import { RANKS, UNLOCKS, currentRankIndex, type RankDef, type Unlock } from '../game/progression';
 import { RAISE_PER_RANK } from '../game/week';
 import { UPDATES } from '../game/updates';
 import { cosmetic } from '../game/cosmetics';
 import { tx } from '../game/lang';
 import { openDialog } from './dialog';
 import { el, pic } from './hud';
+import { foundItems } from './slipStory';
 import './career.css';
 
 const powerPic = (rank: number) => `ui/items/${['moped', 'map', 'cards', 'parcels', 'money', 'clapper'][rank]}.webp`;
@@ -23,8 +24,6 @@ const T = {
   gift: { tr: 'Hediye: {name}', en: 'Gift: {name}' },
   cosmetic: { tr: 'Garajda açıldı: {name}', en: 'Now in the garage: {name}' },
   replay: { tr: 'Finali bir daha izle', en: 'Watch the finale again' },
-  malf: { tr: 'Arızalar {found}/{total}', en: 'Malfunctions {found}/{total}' },
-  stories: { tr: 'Hikâyeler {found}/{total}', en: 'Stories {found}/{total}' },
 } satisfies Record<string, L10n>;
 export const RANKS_LABEL: L10n = T.title;
 
@@ -83,7 +82,5 @@ export function openRanks(host: HTMLElement, opener?: HTMLElement | null, replay
       replayFinale();
     };
   }
-  const m = collectionCount('malfunction');
-  const s = collectionCount('story');
-  el('p', 'rk-coll', d.body, `${tx(T.malf, { found: m.found, total: m.total })} · ${tx(T.stories, { found: s.found, total: s.total })}`);
+  foundItems(el('p', 'rk-coll', d.body));
 }

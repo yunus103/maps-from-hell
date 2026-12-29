@@ -116,6 +116,8 @@ export const S = {
   daily_btn: { en: 'Daily Route #{n}', tr: 'Günün Rotası #{n}' },
   daily_header: { en: 'Daily Route #{n}', tr: 'Günün Rotası #{n}' },
   daily_tomorrow: { en: 'tomorrow again', tr: 'yarın yine' },
+  daily_open: { en: 'Not played today. One try.', tr: 'Bugün oynanmadı. Tek deneme.' },
+  daily_yesterday: { en: 'You made {pay} yesterday. New route today.', tr: 'Dün {pay} yaptın. Bugün yeni rota.' },
   daily_running: { en: 'go on', tr: 'kaldığın yerden' },
   daily_hint: { en: 'Same route for everyone today. One try.', tr: 'Bugün herkese aynı rota. Tek deneme.' },
   badge_twist: { en: 'Surprise', tr: 'Sürpriz' },

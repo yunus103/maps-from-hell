@@ -8,6 +8,7 @@ export type Lang = 'en' | 'tr';
 export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
+import type { ShiftStory } from './shiftLog';
 import type { WeekResult, WeekView } from './week';
 import type { TurnCalls } from '../world/turnCalls';
 
@@ -50,6 +51,7 @@ export interface RoadEdge {
   length: number; // along pts
   width: number; // carriageway width
   lanes: 1 | 2;
+  name?: string; // on its blue plate; unnamed lanes have none
   oneWay: boolean; // true: legal direction is a→b only (traffic obeys it; the player and YOLDAŞ may not)
   speed: SpeedClass;
   district: DistrictId;
@@ -653,12 +655,15 @@ export interface ShiftSummary {
   city?: CityId;
   stars?: number;
   week?: WeekResult; // what this shift did to the week; absent on the Daily Route
+  story?: ShiftStory; // absent in summaries stored by older builds, like `streak`
+  streak?: number; // days in a row, this one included
 }
 
 export interface DailyStatus {
   day: number; // today's Daily Route number (UTC days since the epoch, starting at 1)
   played: boolean; // today's one attempt has been started
   summary?: ShiftSummary; // its result, once finished (absent if the attempt was abandoned)
+  yesterday?: number; // ₺ yesterday's one made; absent once today's has been started
   running: boolean; // it was left halfway and can go on
 }
 
@@ -740,6 +745,7 @@ export interface Shift {
   startFree(spawn?: Spawn): void; // phase 'free'
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;
+  tellsOfCrash(edge: EdgeId): boolean; // this closed road ended the dearest lie of the shift so far: worth a photo
   toTitle(): void; // phase 'title'; a running shift is kept on disk
   keepWith(f: () => NavKept): void; // what the navigator adds to the kept shift
   save(): void; // the page is going away: the running shift goes to disk (it also saves itself, see SAVE_EVERY)

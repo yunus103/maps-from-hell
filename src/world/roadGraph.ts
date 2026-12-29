@@ -58,7 +58,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
     nodes[d.a].edges.push(id);
     nodes[d.b].edges.push(id);
     return {
-      id, a: d.a, b: d.b, pts: d.pts, cum, length: cum[cum.length - 1], width: d.width, lanes: d.lanes, oneWay: d.oneWay,
+      id, a: d.a, b: d.b, pts: d.pts, cum, length: cum[cum.length - 1], width: d.width, lanes: d.lanes, name: d.name, oneWay: d.oneWay,
       speed: d.speed, district: d.district, ramp: d.ramp === true, fake: false, blocker: null, blockerT: 0.5, blockerX: 0, blockerZ: 0,
     };
   });
