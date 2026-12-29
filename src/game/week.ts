@@ -14,6 +14,7 @@ const WEEKS: { shifts: number; target: number }[] = [
   { shifts: 5, target: 6000 },
 ];
 export const LAST_WEEK = WEEKS.length; // reaching this one is the finale; weeks go on after it
+export const RETRY_CUT = 0.15; // off the target while a missed week is played again; the same cut however often
 const LATER_GROWTH = 1.12; // × target per week after the finale
 export const MAX_RANK = WEEKS.length;
 export const RAISE_PER_RANK = 0.15;
@@ -47,6 +48,7 @@ interface Save {
   done: number; // finished shifts this week
   earned: number;
   safe: number; // ₺ in YOLDAŞ's safe; carries over a missed week
+  retry: number; // 1 while a missed week is played again
   seed: number; // closed-road layout of the week
   roads: EdgeId[]; // closed roads found this week
   updates: UpdateId[]; // YOLDAŞ updates in force, oldest first
@@ -59,7 +61,7 @@ interface Save {
 }
 
 const newSeed = () => 1 + Math.floor(Math.random() * 0x7ffffffe); // never the FTUE layout (0)
-const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [], finaleDue: 0 });
+const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, retry: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [], finaleDue: 0 });
 
 function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
@@ -81,8 +83,13 @@ function commit() {
   for (const f of listeners) f();
 }
 
-export function weekView(): WeekView {
+function currentRule(): { shifts: number; target: number } {
   const { shifts, target } = weekRule(save.week);
+  return { shifts, target: save.retry ? Math.round((target * (1 - RETRY_CUT)) / 10) * 10 : target };
+}
+
+export function weekView(): WeekView {
+  const { shifts, target } = currentRule();
   return { week: save.week, shift: save.done + 1, shifts, target, earned: save.earned };
 }
 
@@ -134,7 +141,7 @@ export function carryCard(card: UpdateId) {
 // A week that ends clears its updates, cards and closed roads; its cards wait in lastCards for the one carried over.
 export function finishShift(income: number, safe: number): WeekResult {
   const rankBefore = weekRank();
-  const { shifts, target } = weekRule(save.week);
+  const { shifts, target } = currentRule();
   save.done++;
   save.earned = Math.max(0, save.earned + Math.round(income));
   save.safe = Math.round(safe);
@@ -151,6 +158,7 @@ export function finishShift(income: number, safe: number): WeekResult {
     save.week++;
     save.safe = 0;
   }
+  save.retry = reached ? 0 : 1;
   Object.assign(save, { done: 0, earned: 0, seed: newSeed(), roads: [], updates: [], cards: [], updatedFor: 0, picked: 0, lastCards: save.cards });
   commit();
   return { view, status: reached ? 'reached' : 'missed', safePaid, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale };

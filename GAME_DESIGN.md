@@ -194,7 +194,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 | 5 | 5 | 6,000 |
 
 - [ok] Target reached: promotion, a raise on every job (about +15 % per rank), and everything in the safe is yours.
-- [ok] Target missed: you keep your money and play the week again.
+- [ok] Target missed: you keep your money and play the week again, with the target 15 % lower until it is reached (the cut does not add up).
 - [for now] The safe carries over when the target is missed.
 - [ok] The car is towed: the shift ends early, which can cost the week's target. One continue per shift stays, free today, for an ad in the final version.
 - [ok] Each week belongs to one regular: three visits, then the finale. Order: Nermin, Rıza, Sinan, Kemal, Eleni (all exist and are voiced).
@@ -896,7 +896,6 @@ Built on Turkish car culture:
 
 The Dec 8 agenda that stood here is settled: economy, progression and lies in §2.0, missions in §5.3, NPCs in §5.4, how the lie is taught in §8. What is left:
 
-- **Repeated week:** should the target drop when a week is played again? Proposed: 15 % lower. Not decided.
 - **After the demo:** small absurd random events, İstanbul ambience sounds (anything religious needs a separate decision), story.
 - **Store version (Unity, D60):** which platforms come first, what the store build leaves out, whether swearing is sold as a pack.
 - **English voices:** tourist Steve still speaks with the browser's voice.

@@ -1,5 +1,5 @@
 import type { L10n, ShiftState, ShiftSummary } from '../game/types';
-import type { WeekView } from '../game/week';
+import { weekView, type WeekView } from '../game/week';
 import { getLang, tx } from '../game/lang';
 import { PARTS, partLevels, walletBalance } from '../game/economy';
 import { totals } from '../game/totals';
@@ -65,7 +65,7 @@ const T = {
   safe_waits: { tr: 'YOLDAŞ’ın kasasında {pay} duruyor', en: "{pay} still sits in YOLDAŞ's safe" },
   safe_waits_sub: { tr: 'Bir yere kaçmıyor. Hedefi tuttur, al.', en: "It's not going anywhere. Hit the target and take it." },
   same_week: { tr: 'Aynı hafta baştan', en: 'Same week, from the top' },
-  same_week_sub: { tr: '{n} mesai, hedef {pay}', en: '{n} shifts, target {pay}' },
+  same_week_sub: { tr: 'Hedef bu sefer {pay}, {n} mesai', en: 'The target is {pay} this time, {n} shifts' },
   to_finale: { tr: 'YOLDAŞ bir şey diyecek', en: 'YOLDAŞ wants a word' },
   // after the final scene
   fin_kicker: { tr: 'Demo burada bitti', en: 'The demo ends here' },
@@ -275,7 +275,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     } else {
       gain('cash.svg', '💵', tx(T.kept, { pay: money(view.earned) }), tx(T.kept_sub, { pay: money(view.target - view.earned) }));
       if (wk.safeLeft >= 1) gain('safe.svg', '🔒', tx(T.safe_waits, { pay: money(wk.safeLeft) }), tx(T.safe_waits_sub));
-      gain('continue.svg', '🔁', tx(T.same_week), tx(T.same_week_sub, { n: view.shifts, pay: money(view.target) }));
+      gain('continue.svg', '🔁', tx(T.same_week), tx(T.same_week_sub, { n: view.shifts, pay: money(weekView().target) }));
     }
 
     const btns = el('div', 'week-btns', sc);
