@@ -84,7 +84,7 @@ function spots({ world, map }: MapWorld, list: number[][], ids: Id[], kmh: numbe
           hit = Math.max(hit, r.car.stats.impact);
           if (far > from - 4) slow = Math.min(slow, r.car.stats.speed * 3.6);
         }
-        row[k * 45] = far >= from + 8 ? `over ${slow.toFixed(0)} km/h${hit ? ` hit ${hit.toFixed(0)}` : ''}` : `STOP at ${(far - from).toFixed(1)}`;
+        row[k * 45] = far >= from + 8 ? `over ${slow.toFixed(0)} km/h${hit ? ` hit ${hit.toFixed(0)}` : ''}` : `STOP at ${[r.car.body.translation()].map((p) => `${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`)}`;
       }
       rows.push(row);
     }

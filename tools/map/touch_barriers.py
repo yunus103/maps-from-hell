@@ -5,6 +5,7 @@ they draw back behind the fronts, except where the ground or a garden wall needs
 as high as they are drawn, a bump instead of a metre-high wall. A few single pieces are listed in PIECES and STRAY.
 Check: node tools/runSim.mjs walls. On its own: python tools/map/touch_barriers.py (in place, safe to run again).
 """
+import math
 import sys
 from collections import Counter
 from pathlib import Path
@@ -37,6 +38,10 @@ PIECES = [
 ]
 # Drawn walls without collision: tile, foot, top, corners (x, z).
 ADDED = [('COL_landmarks_galata_teras', 20.85, 23.75, [(-1034.64, 695.45), (-1034.34, 695.45), (-1034.12, 699.75), (-1034.42, 699.75)])]
+# Railings that close a gap a car fell through: height, from (x, z), to (x, z). Both on the turning loop of Galata Bridge,
+# between the bridge's own railing and the loop's concrete edge, where the pavement ends short of either.
+RAILS = [(3.15, (-1133.4, 1023.4), (-1136.1, 1031.9)), (3.15, (-1105.0, 1037.6), (-1111.0, 1045.6))]
+RAIL, RAIL_LONG = 'K_quay_rail_4', 4.
 # Collision with nothing drawn: node, a point inside each box.
 GONE = [
     ('COL_landmarks_stadium_corner', [(-361.42, 29.70), (-360.57, 31.08)]),
@@ -226,6 +231,16 @@ def fit_pieces(files, stats):
                     stats['pieces gone'] += len(gone)
 
 
+def close_gaps(city, stats):
+    at = [(y, *(np.array(a) + (np.array(b) - a) * k / 2), math.atan2(a[1] - b[1], b[0] - a[0]), math.dist(a, b) / 2 / RAIL_LONG)
+          for y, a, b in RAILS for k in (0, 1)]
+    spots = {(round(float(x), 3), round(float(z), 3)) for _, x, z, *_ in at}
+    there = city.edit(lambda rec, name: False if name == RAIL and (rec['p'][0], rec['p'][2]) in spots else None)
+    for y, x, z, yaw, scale in at:
+        city.place(RAIL, (x, y, z), yaw, scale=(scale, 1, 1))
+    stats['railings added'] = len(at) - there
+
+
 def run(city, stats):
     whole = city.glb('../city_col')  # City.save() writes these too
     tiles = {k: city.glb(f'{k}_col') for k, t in city.info.items() if t['hasCol']}
@@ -233,6 +248,7 @@ def run(city, stats):
     lower_strips(city, files, stats)
     pull_cores(city, whole, tiles, stats)
     fit_pieces(files, stats)
+    close_gaps(city, stats)
     for name, foot, top, line in ADDED:
         for g in (whole, tiles[city.key(*np.mean(line, 0))]):
             g.drop(lambda n: n == name)
