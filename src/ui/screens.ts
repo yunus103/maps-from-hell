@@ -331,13 +331,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   function buildBoard(s: ShiftState) {
     const only = s.offers.length === 1 && s.offers[0].mission && s.offers[0].customer;
-    const sc = screen(`scr-board${only ? ' scr-only' : ''}`);
     const left = secondsLeft(s.clock01);
+    const late = !only && left < LATE_BOARD;
+    const sc = screen(`scr-board${only ? ' scr-only' : late ? ' scr-late' : ''}`);
     const head = el('div', 'scr-head', sc);
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
-    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : left < LATE_BOARD ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
+    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);
     if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);

@@ -19,7 +19,7 @@ export const S = {
   hired_stamp: { en: 'APPROVED', tr: 'ONAYLANDI' },
 
   board_title: { en: 'New orders', tr: 'Yeni siparişler' },
-  board_late: { en: 'Day ends in {t}. Pick it up by then and you get {s} s more to deliver.', tr: 'Mesai {t} sonra bitiyor. O zamana kadar alırsan teslim için {s} saniye daha var.' },
+  board_late: { en: 'Day ends in {t}. Pick up by then, get {s} s to deliver.', tr: 'Mesaiden {t} kaldı. Yetişip alırsan teslime {s} saniye ek.' },
   board_sub: { en: 'Pick one. The other two go to someone hungrier.', tr: 'Birini seç. Diğer ikisini daha aç biri kapar.' },
   pair_take: { en: 'Take both', tr: 'İkisini birden al' },
   pair_bonus: { en: 'Double delivery +{pay}', tr: 'Çifte teslimat +{pay}' },

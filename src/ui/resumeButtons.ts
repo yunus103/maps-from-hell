@@ -13,7 +13,10 @@ const T = {
   kept: { tr: 'Mesain seni bekler', en: 'Your shift will wait' },
 } satisfies Record<string, L10n>;
 
-const SURE_MS = 400; // the second half of a double click doesn't count
+// The second press on "end the shift" counts after this much quiet and not much later: whoever still taps from the
+// loading screen, or brushed the button once, must not end a shift.
+const SURE_MS = 600;
+const ASKS_MS = 4000;
 
 type Button = (parent: HTMLElement, label: L10n, key: string, onClick: () => void, cls?: string) => HTMLButtonElement;
 const small = (b: HTMLElement, text: string) => b.querySelector('.btn-label')!.append(el('small', 'btn-note', undefined, text));
@@ -24,16 +27,24 @@ export function resumeButtons(parent: HTMLElement, button: Button, run: SavedRun
   // Nothing earned yet: nothing to close, the shift simply starts over.
   if (run.money < 1 && run.deliveries === 0) return void button(parent, T.restart, '', go.restart, 'btn-secondary btn-end-run');
   const end = button(parent, T.end, '', go.end, 'btn-secondary btn-end-run');
-  small(end, tx(T.end_sub, { pay }));
+  const label = end.querySelector('.btn-label')!;
+  const show = (asking: boolean) => {
+    end.classList.toggle('btn-danger', asking);
+    label.textContent = tx(asking ? T.sure : T.end);
+    if (!asking) small(end, tx(T.end_sub, { pay }));
+  };
+  show(false);
   // It uses up one of the week's shifts, so the first press only asks.
   const act = end.onclick;
-  end.onclick = () => {
-    const at = performance.now();
-    end.classList.add('btn-danger');
-    end.querySelector('.btn-label')!.textContent = tx(T.sure);
-    end.onclick = (e) => {
-      if (performance.now() - at > SURE_MS) act?.call(end, e);
-    };
+  let pressed = -Infinity;
+  let calm = 0;
+  end.onclick = (e) => {
+    const quiet = e.timeStamp - pressed;
+    pressed = e.timeStamp;
+    if (quiet > SURE_MS && quiet < ASKS_MS) return act?.call(end, e);
+    show(true);
+    clearTimeout(calm);
+    calm = window.setTimeout(show, ASKS_MS, false);
   };
 }
 

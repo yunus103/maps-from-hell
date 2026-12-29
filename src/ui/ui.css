@@ -1072,7 +1072,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   /* board / update: room for a two-line docked subtitle */
   .screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
-  .scr-board:not(.scr-only) .scr-sub { display: none; } /* one fixed job: why there is nothing to choose */
+  .scr-board:not(.scr-only, .scr-late) .scr-sub { display: none; } /* one fixed job: why there is nothing to choose; late: how long is left */
   /* the explanation as one paragraph across the width: two lines instead of four */
   .scr-head { gap: 0.4em 0.6em; padding-right: 7em; } /* clear of the corner buttons */
   /* touch: the corner is 2 × 44 px + gap; board / update head chips end left of it */
