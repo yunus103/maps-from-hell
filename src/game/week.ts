@@ -1,5 +1,5 @@
-// The working week (GDD §2.0.3): 3-5 shifts with one income target. Reaching it promotes the player and opens YOLDAŞ's
-// safe. Saved between shifts: how far the week is, which roads are closed in it, what is known and held. Plain TS.
+// The working week (GDD §2.0.3): 3-5 shifts with one income target. Reaching it ends the week, promotes the player and
+// opens YOLDAŞ's safe. Saved between shifts: how far the week is, which roads are closed in it, what is known and held. Plain TS.
 import { readJSON, writeJSON } from '../storage';
 import type { EdgeId, UpdateId } from './types';
 
@@ -35,7 +35,7 @@ export interface WeekView {
 
 export interface WeekResult {
   view: WeekView; // the week as this shift left it (shift = the one just worked)
-  status: 'running' | 'reached' | 'missed'; // reached and missed only after the week's last shift
+  status: 'running' | 'reached' | 'missed'; // missed only after the week's last shift
   safePaid: number; // ₺ the player got out of YOLDAŞ's safe (reached)
   safeLeft: number; // ₺ in it afterwards
   rankBefore: number;
@@ -146,11 +146,12 @@ export function finishShift(income: number, safe: number): WeekResult {
   save.earned = Math.max(0, save.earned + Math.round(income));
   save.safe = Math.round(safe);
   const view: WeekView = { week: save.week, shift: save.done, shifts, target, earned: save.earned };
-  if (save.done < shifts) {
+  const reached = save.earned >= target;
+  // The story's last week runs its full length: its visits and finale come before the final scene.
+  if (save.done < shifts && !(reached && save.week !== LAST_WEEK)) {
     commit();
     return { view, status: 'running', safePaid: 0, safeLeft: save.safe, rankBefore, rankAfter: rankBefore, finale: false };
   }
-  const reached = save.earned >= target;
   const safePaid = reached ? save.safe : 0;
   const finale = reached && save.week === LAST_WEEK;
   if (finale) save.finaleDue = 1;

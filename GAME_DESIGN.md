@@ -132,7 +132,7 @@ Why the change: the old game had no goal. Every shift restarted from zero, cards
 
 #### Scope: what the demo is
 
-- [ok] **The demo is today's game with everything in §2.0**: five weeks, 19 shifts, from intern to the final cutscene. It is not a cut-down trial.
+- [ok] **The demo is today's game with everything in §2.0**: five weeks, at most 19 shifts if no week is missed, from intern to the final cutscene. It is not a cut-down trial.
 - [ok] **The full game** adds: several more İstanbul districts, some districts of İzmir and Ankara, more cards, updates, jobs and voice lines, and purchases.
 - [ok] **Moved from the demo to the full game (Dec 28):** the 11 updates that need a lot of voicing (influencer, horoscope, documentary, overly polite, arabesk, bleep, gossip, dolmuş, early bird, clock directions, compass), ramps, the sea scene, the drummer and rooster jobs. The demo ships 19 updates: the 14 that exist plus confessor, scenic, wedding convoys, battery 5 % and night shift. Every system in §2.0 is in the demo.
 - [ok] Playing must never feel repetitive: updates, jobs, cards and lines are chosen so that shift 10 does not feel like shift 3.
@@ -183,7 +183,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 #### 2.0.3 The week
 
-- [ok] A week is 3-5 shifts with one target: money earned that week. Spending does not lower it, money in YOLDAŞ's safe does not count.
+- [ok] A week is at most 3-5 shifts with one target: money earned that week. Spending does not lower it, money in YOLDAŞ's safe does not count.
 
 | Week | Shifts | Target (lira) |
 |---|---|---|
@@ -193,7 +193,8 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 | 4 | 4 | 4,400 |
 | 5 | 5 | 6,000 |
 
-- [ok] Target reached: promotion, a raise on every job (about +15 % per rank), and everything in the safe is yours.
+- [ok] Target reached: the week ends with that shift, however early. Promotion, a raise on every job (about +15 % per rank), and everything in the safe is yours. Story visits left over come first in the next week.
+- [for now] Week 5 always runs its five shifts: Eleni's visits and finale have to come before the final scene.
 - [ok] Target missed: you keep your money and play the week again, with the target 15 % lower until it is reached (the cut does not add up).
 - [for now] The safe carries over when the target is missed.
 - [ok] The car is towed: the shift ends early, which can cost the week's target. One continue per shift stays, free today, for an ad in the final version.
