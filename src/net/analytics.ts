@@ -1,17 +1,20 @@
 import { pageClosing, played, reportPlay, setTelemetrySink, track, type EventProps } from '../game/telemetry';
 import { getLang } from '../game/lang';
 import { TIER } from '../quality';
+import { readText, writeText } from '../storage';
 import { BUILD } from './build';
 import { currentStage } from './crashMark';
 import { deviceClass, hostApp } from './device';
 
 // Sends src/game/telemetry.ts events to PostHog EU with its plain capture API (no posthog-js): batched every few
-// seconds and flushed when the page hides. No cookie and nothing stored: distinct_id is random per page load and no
-// person profiles are made (public/privacy.html says so). Off without VITE_POSTHOG_KEY (set in Workers Builds), in
-// dev builds, and when the browser asks not to be tracked (Do Not Track / Global Privacy Control).
+// seconds and flushed when the page hides. No cookie, no name, no IP: a player is a random number kept in the
+// browser, so PostHog can show one player's visits together (public/privacy.html says so). Off everywhere but on the live
+// address, and when the browser asks not to be tracked (Do Not Track / Global Privacy Control).
 
-const KEY = import.meta.env.VITE_POSTHOG_KEY as string | undefined;
+const KEY = 'phc_yBBqXaWmnPdQaH4Nok5qhCUXcesJBgK47kkjfMbRbs3J'; // public by design: it can only write events
+const LIVE_HOST = 'mapsfromhell.com';
 const ENDPOINT = 'https://eu.i.posthog.com/batch/';
+const PLAYER_KEY = 'mfh.player';
 const FLUSH_MS = 4000;
 const QUEUE_MAX = 100; // keeps a keepalive body far under the browser's 64 KB cap
 const STALL_MS = 90_000; // index.html shows its retry button at the same point
@@ -19,7 +22,7 @@ const TICK_S = 5; // how often play time is counted
 const IDLE_MS = 60_000; // without input
 const ERRORS_MAX = 3; // js_error events per page load
 
-type Captured = { event: string; timestamp: string; properties: EventProps };
+type Captured = { event: string; timestamp: string; properties: Record<string, EventProps[string] | EventProps> };
 
 const optedOut = (): boolean => {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
@@ -28,6 +31,15 @@ const optedOut = (): boolean => {
 
 const randomId = (): string =>
   typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+
+// Made on the first visit, gone when the player clears the site's data.
+function playerId(): string {
+  const known = readText(PLAYER_KEY);
+  if (known) return known;
+  const id = randomId();
+  writeText(PLAYER_KEY, id);
+  return id;
+}
 
 // Where the player came from, as a word: ?utm_source, else the app or site the link was opened in. Never the address.
 const SITES: [RegExp, string][] = [
@@ -50,9 +62,8 @@ function source(): string {
 }
 
 function createSender(key: string) {
-  const distinctId = randomId();
   const common: EventProps = {
-    distinct_id: distinctId, $process_person_profile: false, $geoip_disable: true,
+    distinct_id: playerId(), $geoip_disable: true,
     build: BUILD, device: deviceClass(), source: source(), in_app: !!hostApp(),
   };
   let queue: Captured[] = [];
@@ -73,7 +84,12 @@ function createSender(key: string) {
     queue.push({
       event,
       timestamp: new Date().toISOString(),
-      properties: { ...common, lang: getLang(), graphics: TIER, ...props },
+      properties: {
+        ...common, lang: getLang(), graphics: TIER, ...props,
+        // The totals of the player's row in PostHog's list of people.
+        $set: { visits: props.session_number, played_minutes: props.played_minutes ?? 0, shifts_completed: props.shifts_completed, device: common.device },
+        $set_once: { first_source: common.source },
+      },
     });
     if (!timer) timer = window.setTimeout(flush, FLUSH_MS);
   }
@@ -85,7 +101,7 @@ function createSender(key: string) {
 export function initAnalytics() {
   const devLog: [string, EventProps][] | null = import.meta.env.DEV ? [] : null;
   if (devLog) Object.assign(window, { __mfhEvents: devLog }); // dev: inspect what would be sent
-  const sender = import.meta.env.PROD && KEY && !optedOut() ? createSender(KEY) : null;
+  const sender = location.hostname === LIVE_HOST && !optedOut() ? createSender(KEY) : null;
   setTelemetrySink((event, props) => {
     devLog?.push([event, props]);
     sender?.send(event, props);
