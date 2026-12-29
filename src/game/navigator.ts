@@ -48,7 +48,7 @@ const MERGE_LIE_MUL = 2;
 const FIRST_LIE_MUL = 10;
 // Driving time without a lie after which the next junction that allows one gets it.
 const DRY_SPELL = 60; // s
-// The first shift of a career opens with a lie into a painted wall (firstLie.ts); until then, for this long, no other.
+// The first shift of a career opens with a lie into a painted wall (firstShift.ts); until then, for this long, no other.
 const OPENING_FOR = 75; // s
 // Premium Trial: perfect for this long (driving time with a target), then every n-th junction call is locked.
 const PREMIUM_FREE = 60;

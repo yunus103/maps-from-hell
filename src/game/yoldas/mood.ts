@@ -16,7 +16,7 @@ const HAPPY_STREAK = 3;
 
 const FLOOR: Record<YoldasMood, number> = { 0: 0, 1: 25, 2: 50, 3: 75 }; // lowest heat of each level
 const HYSTERESIS = 5; // a level only drops this far below its floor, so the lines don't flip-flop
-const TROUBLE_HEAT = 65; // a morning of her own trouble: Sinirli, about one obedient delivery from calming down
+const TROUBLE_HEAT = 60; // a morning of her own trouble: Sinirli, two ignored calls from Küplere binmiş, about one obedient delivery from calm
 
 const levelOf = (heat: number): YoldasMood => (heat >= 75 ? 3 : heat >= 50 ? 2 : heat >= 25 ? 1 : 0);
 

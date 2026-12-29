@@ -12,3 +12,10 @@ export const CITIES: CityDef[] = [
 ];
 
 export const cityById = (id: CityId): CityDef => CITIES.find((c) => c.id === id) ?? CITIES[0];
+
+/** With one city open there is nothing to pick: a shift starts there. Null once there is a choice. */
+export const soleCity = (): CityId | null => {
+  const open = CITIES.filter((c) => c.open);
+  return open.length === 1 ? open[0].id : null;
+};
+export const comingCities = (): CityDef[] => CITIES.filter((c) => !c.open);

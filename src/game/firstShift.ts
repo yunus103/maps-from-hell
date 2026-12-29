@@ -1,24 +1,39 @@
 import type { OrderOffer, Place, RoadGraph, Spawn } from './types';
-import { carPos, type RoutePos } from './orders';
+import type { RoutePos } from './orders';
+import { plan } from './route';
 import { awayFromTarget, routeJunctions, wallsAt } from './yoldas/lies';
+import { openingStart } from '../world/trapLayout';
+
+// The very first shift is a player's first look at the real game, so it may bend the rules a little. Every such
+// exception belongs here, in one place.
+
+const NEAR_ORDERS = 2; // the third is Nermin's visit (missions/stories.ts), which brings its own pickup
+const NEAR_PICKUP = 600; // m of driving
+
+/**
+ * The first orders of the first career shift are picked up close by: nobody should drive for minutes before they have
+ * something in the car. Returns the longest way to a pickup the board may offer, null for a board with no limit.
+ */
+export const firstPickupLimit = (shiftIndex: number, ordersStarted: number, daily: boolean): number | null =>
+  !daily && shiftIndex === 0 && ordersStarted < NEAR_ORDERS ? NEAR_PICKUP : null;
 
 // The career's opening lie (GDD §2.0.1): the first shift's first drive leads past a painted wall YOLDAŞ sends the car
 // into. The first week's layout always closes that street (trapLayout.ts) and the navigator tells the lie. Here the car
-// starts the other way round, toward it, and the first board only offers jobs whose way to the pickup comes by it.
+// starts near it, and the first board only offers jobs whose way to the pickup comes by it.
 const TRIES = 12; // boards drawn for a full one
 const NEAR = 400; // m of driving before the wall's junction at most
 
-// The usual spot, facing the other way in the other lane.
 export function openingSpawn(graph: RoadGraph): Spawn {
-  const { x, z, heading } = graph.spawn;
-  const { edge, t, toward } = carPos(graph, x, z, heading);
-  const e = graph.edges[edge];
-  const back = toward === e.b ? -1 : 1;
-  const at = graph.sample(edge, t, (-back * e.width) / 4);
-  return { x: at.x, z: at.z, heading: Math.atan2(at.dirX * back, at.dirZ * back) };
+  const start = openingStart();
+  if (!start) return graph.spawn;
+  const e = graph.edges[start.edge];
+  const dir = start.toward === e.b ? 1 : -1;
+  const at = graph.sample(e.id, start.t, (-dir * e.width) / 4);
+  return { x: at.x, z: at.z, heading: Math.atan2(at.dirX * dir, at.dirZ * dir) };
 }
 
 function leadsPastWall(graph: RoadGraph, from: RoutePos, pickup: Place): boolean {
+  if (plan(graph, from, pickup).kind !== 'on') return false; // the way there starts with a U-turn
   const none = new Set<number>();
   const route = routeJunctions(graph, from.toward, from.edge, pickup);
   let way = graph.edges[from.edge].length;

@@ -23,9 +23,14 @@ const EXTRA: Record<string, { edge: number; kinds: [BlockerKind, BlockerKind] }[
   ],
 };
 
-// The first week always has this painted wall up, and the streets a drive from the spawn takes past it open: the
-// career's opening lie leads into it (game/firstLie.ts).
-const OPENING: Record<string, { wall: string; open: number[] }> = { besiktas: { wall: 'suleyman_seba', open: [32, 36, 39] } };
+// The career opens with a lie into a painted wall (game/firstShift.ts). The first week always has this one up, and the
+// streets toward it open. The first shift starts at `start`, one block from the usual spot, in a street too narrow for a
+// U-turn: whatever the first job is, the honest way leads past the wall.
+interface Opening { wall: string; open: number[]; start: { edge: number; toward: number; t: number } }
+const OPENING: Record<string, Opening> = {
+  besiktas: { wall: 'suleyman_seba', open: [31, 32, 36, 39], start: { edge: 31, toward: 27, t: 0.4 } },
+};
+export const openingStart = (): Opening['start'] | null => OPENING[MAP_ID]?.start ?? null;
 
 type Spot = { id: string; x: number; z: number };
 const SPOTS: Spot[] = (JSON.parse(spotsJson) as Record<string, Spot[]>)[MAP_ID] ?? [];

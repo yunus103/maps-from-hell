@@ -50,23 +50,14 @@ async function boot() {
   assert.equal(navigations, 1);
   await p.unroute(url);
   await retry.click();
-  await p.locator('.setup-go').waitFor({ timeout: 60000 });
+  await p.locator('.gate-go').waitFor({ timeout: 60000 });
   assert.equal(navigations, 2);
-  await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
-  await p.locator('.gate').click({ force: true });
-  await p.keyboard.press('F3');
-  await p.locator('.setup-panel .go-opt[value="medium"]').click();
-  await p.context().setOffline(true);
-  await p.locator('.setup-go').click();
-  assert.match(await p.locator('.setup-panel .scr-sub').innerText(), /ulaşılamadı/);
-  assert.equal(navigations, 2);
-  await p.context().setOffline(false);
-  await p.locator('.setup-panel .go-opt[value="low"]').click();
-  await p.locator('.setup-go').click();
-  await p.locator('.setup-go').waitFor({ state: 'detached' });
+  await p.locator('.gate-go').click(); // while it still loads: the game starts by itself
+  await p.waitForFunction(() => !document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
+  assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('mfh.settings')).graphics)); // the device's tier, unasked
   assert.equal(navigations, 2);
   await p.close();
-  console.log('Missing bundle, offline retry, captive portal, online retry and graphics setup passed');
+  console.log('Missing bundle, offline retry, captive portal, online retry and first start passed');
 }
 
 async function phoneMeter(mode, pr, hideTimer) {

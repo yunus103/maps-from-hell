@@ -300,7 +300,8 @@ const devItem = () => (import.meta.env.DEV ? ITEMS.find((i) => i.id === readText
 // offered on the last two boards, its other kind next, then normal; a slot with nothing on the map stays empty.
 // No shop or home appears twice on a board, recent pickup shops are avoided, and pickups come from the shops nearest
 // along the given route. "Long haul" goes to whichever offer has the longest full route afterwards.
-export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers): OrderOffer[] {
+// maxPickup: m of driving to a pickup, kept to wherever some shop of the item is that close (firstShift.ts).
+export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, maxPickup: number | null = null): OrderOffer[] {
   const homes = graph.openPlaces.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
   const tuning = districtTuning();
@@ -317,7 +318,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   // Items whose shop (or, for rides, some home) is close along the given route come first: short orders, more of them.
   const legTo = new Map<number, number>();
   const legLen = (p: Place) => legTo.get(p.id) ?? legTo.set(p.id, routeLeg(graph, from, p).length).get(p.id)!;
-  const near = (i: ItemDef) => (i.package === 'passenger' ? homes.filter(free) : shopsFor(i)).some((p) => legLen(p) <= NEAR_PICKUP);
+  const near = (i: ItemDef) => (i.package === 'passenger' ? homes.filter(free) : shopsFor(i)).some((p) => legLen(p) <= (maxPickup ?? NEAR_PICKUP));
   const choose = (kinds: PackageKind[]): ItemDef | null => {
     for (const [fresh, close] of [[true, true], [false, true], [true, false], [false, false]]) {
       for (const k of kinds) {
@@ -331,8 +332,10 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   };
 
   const pickPickup = (list: Place[]): Place => {
-    const fresh = list.filter((p) => !recentShops.includes(p.id));
-    const byDist = (fresh.length ? fresh : list)
+    const close = maxPickup === null ? [] : list.filter((p) => legLen(p) <= maxPickup);
+    const shops = close.length ? close : list;
+    const fresh = shops.filter((p) => !recentShops.includes(p.id));
+    const byDist = (fresh.length ? fresh : shops)
       .map((p) => ({ p, d: legLen(p) }))
       .sort((a, b) => a.d - b.d);
     return pick(byDist.slice(0, Math.max(1, Math.ceil(byDist.length * NEAR_SHOPS))), rand).p;

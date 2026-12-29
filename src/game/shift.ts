@@ -15,7 +15,7 @@ import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekVie
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
-import { openingBoard, openingSpawn } from './firstLie';
+import { openingBoard, openingSpawn } from './firstShift';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';

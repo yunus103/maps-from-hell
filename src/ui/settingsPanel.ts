@@ -183,7 +183,7 @@ function soundTab(box: HTMLElement) {
 function graphicsTab(box: HTMLElement) {
   const draft = currentDraft();
   const opts = el('div', 'set-perf', box);
-  buildGraphicsOptions(opts, draft, true, () => {
+  buildGraphicsOptions(opts, draft, () => {
     const { graphics } = settings;
     applyDraft(draft);
     settings.graphics = graphics; // the tier is only committed by "Apply and reload"

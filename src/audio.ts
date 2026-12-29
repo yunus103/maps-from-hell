@@ -163,7 +163,7 @@ function resumeAudio() {
   if (ac && ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {});
 }
 
-// A touch pointerdown carries no user activation, so a context built there starts suspended; the start gate's tap resumes it.
+// A touch pointerdown carries no user activation, so a context built there starts suspended; the start screen's tap resumes it.
 export function unlockAudio() {
   init();
   resumeAudio();
