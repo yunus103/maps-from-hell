@@ -30,6 +30,26 @@
 
 .phone-face.angry .face-img { filter: sepia(1) saturate(4) hue-rotate(-25deg); }
 
+/* the junction ahead with its real angles, in place of the plain arrow (forkArrow.ts) */
+.fork-arrow { display: none; }
+.phone-turn.forked .fork-arrow { display: block; width: 6.8em; height: 6.8em; }
+.phone-turn.forked .turn-img, .phone-turn.forked .turn-fb { display: none; }
+.fork-arrow path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.fork-roads { stroke: rgba(38, 34, 31, 0.6); stroke-width: 7; }
+.fork-edge { stroke: var(--ink); stroke-width: 25; }
+.fork-way { stroke: var(--cream); stroke-width: 15; }
+.fork-arrow .fork-edge.fork-head { fill: var(--ink); stroke-width: 12; }
+.fork-arrow .fork-way.fork-head { fill: var(--cream); stroke-width: 2; }
+.hud-phone.glitch .fork-arrow { filter: drop-shadow(0.22em 0 0 rgba(255, 0, 60, 0.85)) drop-shadow(-0.22em 0 0 rgba(0, 220, 255, 0.85)); }
+
+/* her word fits two streets: the right one's name, as on the blue plate at the corner, over the target's row */
+.phone-street { display: none; }
+.hud-phone.named .phone-street {
+  display: block; padding: 0.35em 0.4em; margin-bottom: 0.4em; border: 0.14em solid var(--ink); border-radius: 0.4em;
+  background: #1f4e9c; color: #fff; font-weight: 900; font-size: max(11px, 0.95em); line-height: 1.15; text-align: center;
+}
+.hud-phone.named .phone-target.show { display: none; }
+
 /* minimap: top-right under the corner buttons (2.6em, or 44 px on touch); ends at inset-t + 12em, above the
    YOLDAŞ phone (mid-right) */
 .minimap {
@@ -43,10 +63,16 @@ html.is-touch .minimap { top: calc(var(--inset-t) + max(44px, 2.6em) + 0.8em); }
 /* phone landscape (root 10 px): the corner buttons and the phone own the right edge, so the map goes top-left under
    the status strip and the tip row (with a load's drawing they end ≈ 64 px below inset-t), above the steering pad */
 @container app (max-height: 500px) {
+  .phone-turn.forked .fork-arrow { width: 4.2em; height: 4.2em; }
+  .hud-phone.named .phone-street { margin-bottom: 0; }
   .minimap, html.is-touch .minimap { right: auto; left: var(--inset-l); top: calc(var(--inset-t) + 72px); width: 96px; height: 96px; }
 }
 /* Safari with its bars (≈ 340 px): smaller map; the phone is a flat card and its mood meter spans it */
 @container app (max-height: 360px) {
   .minimap, html.is-touch .minimap { width: 84px; height: 84px; }
 }
-@container app (max-height: 440px) { .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; } }
+@container app (max-height: 440px) {
+  .mood-meter { grid-column: 1 / -1; margin-top: 0.25em; }
+  .phone-turn.forked .fork-arrow { width: 3.9em; height: 3.9em; }
+  .hud-phone.named .phone-street { grid-area: target; padding: 0.2em 0.3em; }
+}

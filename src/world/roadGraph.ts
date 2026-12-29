@@ -2,6 +2,7 @@ import type { EdgeId, EdgeSample, NodeId, Place, RoadEdge, RoadGraph, RoadNode, 
 import type { MapData } from './mapData';
 import { assembleGraph, loadTileSet } from './tiles/tileData';
 import { setDistrictData } from './districtMap';
+import { createTurnCalls } from './turnCalls';
 import { hyp } from '../hyp';
 import { MAP_DIR } from './mapSelect';
 
@@ -192,6 +193,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
     for (const t of trees.values()) spare.push(t);
     trees.clear();
     mru = -1;
+    graph.layout++;
     graph.openPlaces = places.filter((p) => !edges[p.edge].fake);
   }
 
@@ -256,6 +258,8 @@ export function createRoadGraph(map: MapData): WorldGraph {
     return Math.min(dist(node, e.a) + place.t * e.length, dist(node, e.b) + (1 - place.t) * e.length);
   }
 
+  const calls = createTurnCalls({ nodes, edges, sample }, (e) => map.edges[e].name);
+
   const graph: WorldGraph = {
     map,
     refresh,
@@ -263,9 +267,12 @@ export function createRoadGraph(map: MapData): WorldGraph {
     edges,
     places,
     openPlaces: places,
+    layout: 0,
+    avoid: null,
     spawn: map.spawn,
     ftue: { ...map.ftue },
     sample,
+    calls,
 
     locate(x, z): RoadPos {
       const c = cellX(x), r = cellZ(z);
@@ -336,14 +343,7 @@ export function createRoadGraph(map: MapData): WorldGraph {
       const ein = nodes[via].edges.find((id) => other(id, via) === from);
       const eout = nodes[via].edges.find((id) => other(id, via) === to);
       if (ein === undefined || eout === undefined) return 'straight';
-      const i = exitDir(graph, ein, via);
-      const o = exitDir(graph, eout, via);
-      // Arriving along ein is the reverse of leaving along it.
-      const dot = -i.x * o.x - i.z * o.z;
-      if (dot > 0.7) return 'straight';
-      if (dot < -0.7) return 'uturn';
-      // Left is +X when facing +Z.
-      return -i.z * o.x + i.x * o.z > 0 ? 'left' : 'right';
+      return ein === eout ? 'uturn' : calls.arm(via, ein, eout).turn;
     },
   };
   return graph;

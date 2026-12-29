@@ -1072,6 +1072,7 @@ function createAutodrive(
     };
     let n = from.toward;
     const e0 = graph.edges[from.edge];
+    if (path[0] === from.edge) n = graph.other(path.shift()!, n); // turn round here
     if (path.length === 0 && from.edge === p.edge) walk(from.edge, from.t, p.t);
     else {
       walk(from.edge, from.t, n === e0.b ? 1 : 0);

@@ -8,6 +8,7 @@ import { closeStreets, withMurals } from '../src/world/trapLayout';
 import { BASE_MODIFIERS } from '../src/game/types';
 import type { ActiveOrder, CarSample, DecisionOutcome, DeliveryResult, EdgeId, NavEvent, NodeId, OrderOffer, PairOffer, Place, ShiftEvent, ShiftState, Voice } from '../src/game/types';
 import { ITEMS, carPos, makeOffers, routeLeg, startOrder } from '../src/game/orders';
+import { plan, turnsInside } from '../src/game/route';
 import { createShift, seededRandom } from '../src/game/shift';
 import { createTip } from '../src/game/tip';
 import { payRaise, weekView } from '../src/game/week';
@@ -156,6 +157,7 @@ const LIE_CHANCE = 0.45; // per junction with a wrong road (yoldas/lies.ts)
 const FINAL_JUNCTIONS = 2; // none this close to the door
 const WRONG_MAX = 150; // m a wrong open road may add (SPITE_MAX in yoldas/lies.ts)
 const WALL_SECONDS = 6; // s to back out of a closed road
+const UTURN_SECONDS = 6; // s a U-turn in a wide street takes, speeding up again included
 const SHIFTS = 60;
 const catches = [0, 0, 0]; // lies seen through that paid, at the cap, and off the way (no nearer than before)
 const junctions = [0, 0, 0, 0]; // passed, those where a lie was possible, right calls followed: turns, straight on
@@ -199,6 +201,7 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
   let target: Place | null = null;
   let edge: EdgeId = 0, s = 0, to: NodeId = 0;
   let stuck = 0; // s standing in a closed road
+  let waits = 0; // s turning round in the street
   let speed = 0;
   let impact = 0;
   const place = (x: number, z: number, heading: number) => {
@@ -239,7 +242,10 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
     impact = 0;
     const goal = target as Place | null;
     const pending: NavEvent[] = [];
-    if (stuck > 0) {
+    if (waits > 0) {
+      waits -= DT;
+      speed = 0;
+    } else if (stuck > 0) {
       stuck -= DT;
       speed = 0;
       if (stuck <= 0) to = graph.other(edge, to);
@@ -254,7 +260,13 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
         drain();
         continue;
       }
-      if (goal.edge === edge && ahead < 0) to = graph.other(edge, to);
+      const turning = plan(graph, { edge, t: s / ed.length, toward: to }, goal).kind === 'turn';
+      if (turning || (goal.edge === edge && ahead < 0)) to = graph.other(edge, to);
+      if (turning) {
+        waits = UTURN_SECONDS;
+        speed = 0;
+        continue;
+      }
       speed = p.speed;
       s += speed * DT * (to === ed.b ? 1 : -1);
       if (rand() < (p.crashes * speed * DT) / 1000) impact = 4 + rand() * 4;
@@ -272,8 +284,8 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
         const best = path[0];
         const left = (x: EdgeId) => routeLeg(graph, { edge: x, t: graph.edges[x].a === n ? 0 : 1, toward: graph.other(x, n) }, goal).length;
         const others = graph.nodes[n].edges.filter((x) => x !== edge && x !== best);
-        // A wrong road worth sending someone down: closed, or longer but not a trip around the city.
-        const wrong = others.filter((x) => graph.edges[x].fake || (left(x) > left(best) + 5 && left(x) < left(best) + WRONG_MAX));
+        // A wrong road worth sending someone down: closed, or longer but not a trip around the city, nor put right by turning back.
+        const wrong = others.filter((x) => graph.edges[x].fake || (!turnsInside(graph, n, x, goal) && left(x) > left(best) + 5 && left(x) < left(best) + WRONG_MAX));
         const wrongOpen = wrong.filter((x) => !graph.edges[x].fake);
         junctions[0]++;
         if (wrong.length && path.length > FINAL_JUNCTIONS) junctions[1]++;

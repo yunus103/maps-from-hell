@@ -7,6 +7,7 @@ import { S } from './strings';
 import { playSfx } from '../sfx';
 import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
 import { SS } from './settingsPanel';
+import { createForkArrow, plateName } from './forkArrow';
 import { createDestPointer } from './destPointer';
 import { createLoadArt } from './loadArt';
 import { createUpdateFx } from './updateFx';
@@ -199,6 +200,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   turnImg.onerror = () => turnImg.classList.add('missing');
   const turnFb = el('span', 'turn-fb', turn);
   const turnSide = el('span', 'turn-side', turn);
+  const drawFork = createForkArrow(turn);
   const dist = el('div', 'phone-dist num', screen);
   const targetRow = el('div', 'phone-target', screen);
   const targetIco = el('img', 'target-ico', targetRow);
@@ -207,6 +209,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const targetText = el('div', 'target-text', targetRow);
   const targetLabel = el('span', 'target-label', targetText);
   const targetName = el('span', 'target-name', targetText);
+  const street = el('div', 'phone-street', screen);
   const lock = el('div', 'phone-lock', turn);
   const deadScreen = el('div', 'phone-dead', screen);
   el('div', 'dead-batt', deadScreen);
@@ -446,7 +449,9 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const icon = nav.icon;
     const hasTurn = icon in TURN_SRC;
     setClass(turn, 'empty', !hasTurn);
-    if (hasTurn) {
+    setText(street, nav.street ? plateName(nav.street) : '');
+    setClass(phone, 'named', !!nav.street);
+    if (!drawFork(nav.icon === 'uturn' ? 'uturn' : nav.fork ?? null) && hasTurn) {
       setSrc(turnImg, ICON + TURN_SRC[icon]);
       setText(turnFb, TURN_FB[icon]);
     }
