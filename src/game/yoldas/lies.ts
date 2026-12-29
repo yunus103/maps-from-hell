@@ -1,5 +1,5 @@
 import type { EdgeId, LieKind, NodeId, Place, RoadGraph, YoldasMood } from '../types';
-import { bestExit, costFrom, exitCost, turnsInside } from '../route';
+import { UTURN_COST, bestExit, costFrom, exitCost, plan, turnAhead, turnsInside, type RoutePos } from '../route';
 
 export { exitCost }; // the honest metres every lie is measured against
 
@@ -24,8 +24,13 @@ const FAKE_MIN_BLOCKER = 25; // m from the junction to the blocker, so the gag i
 const WRONG_MIN = 25;
 const WRONG_MAX = 210;
 const SCENIC_MAX = 320; // the long way may be this much longer, and so may the one lie after a long honest stretch
+const FAR_MAX = 420; // …which may be this much longer where a junction has nothing nearer to offer
 const SCENIC_CHANCE = 0.45; // instead of the two chances above: these are all the lies there are
 const ASIDE_MAX = 220; // m of extra way, back again included, to a closed road beside the route
+// Turning round for nothing: m of street left to begin it in, and m of way left at least.
+const TURN_ROOM = 45;
+const TURN_DIST = 160;
+const DOOR_LATE = 260; // m from the door, the last stretch in which a dry spell can still end with the wrong one
 const DOOR_MIN = 60;
 const DOOR_MAX = 110;
 const DOOR_END_PAD = 4; // m kept clear of the junction disc for a decoy on the same street
@@ -66,6 +71,7 @@ export interface LieCtx {
   chanceMul: number; // 0 = always honest
   scenic: boolean; // every lie is a long way round: no closed roads, no spite
   sure: boolean; // a long time without a lie: any chance is taken
+  far: boolean; // ...and where there is none, a longer detour: only for a car nearer to the place than ever, or it never arrives
   wall: boolean; // the career's opening lie is still to come: the first painted wall at hand is it
   hush: boolean; // ...and nothing else before it
 }
@@ -95,7 +101,7 @@ function closedExits(ctx: Pick<LieCtx, 'graph' | 'place' | 'discovered'>, n: Nod
 }
 
 // Open exits of n that are clearly longer than the best one.
-function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
+function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null, max: number): EdgeId[] {
   const { graph, place } = ctx;
   const best = bestExit(graph, n, ein, place);
   if (best === null) return [];
@@ -103,16 +109,16 @@ function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
   return graph.nodes[n].edges.filter((x) => {
     if (x === ein || x === best || graph.edges[x].fake || turnsInside(graph, n, x, place) || !tellsApart(graph, n, ein, x, best)) return false;
     const extra = exitCost(graph, n, x, place) - driven;
-    return extra >= WRONG_MIN && extra <= (ctx.scenic || ctx.sure ? SCENIC_MAX : WRONG_MAX);
+    return extra >= WRONG_MIN && extra <= max;
   });
 }
 
-// Ways into a closed road from junction route[0]. Angry and none ahead: one street aside there may be one.
-function closedLies(ctx: LieCtx, route: RouteJunction[]): Lie[] {
+// Ways into a closed road from junction route[0]. aside: with none ahead there may be one a street aside.
+function closedLies(ctx: LieCtx, route: RouteJunction[], aside: boolean): Lie[] {
   const { graph, place } = ctx;
   const { node, ein } = route[0];
   const here = closedExits(ctx, node, ein).map((exit): Lie => ({ kind: 'fake', exit, trap: null }));
-  if (here.length || ctx.mood < 2 || route.some((j, i) => approachOk(route, i) && closedExits(ctx, j.node, j.ein).length)) return here;
+  if (here.length || !aside || route.some((j, i) => approachOk(route, i) && closedExits(ctx, j.node, j.ein).length)) return here;
   const best = bestExit(graph, node, ein, place);
   return graph.nodes[node].edges.flatMap((exit) => {
     const n = graph.other(exit, node);
@@ -146,15 +152,34 @@ export function rollLie(ctx: LieCtx, route: RouteJunction[], rnd: () => number):
   const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
   const hit = (chance: number) => ctx.sure || rnd() < Math.min(CHANCE_MAX, chance * ctx.chanceMul);
   if (ctx.scenic) {
-    const views = wrongExits(ctx, route[0].node, route[0].ein);
+    const views = wrongExits(ctx, route[0].node, route[0].ein, ctx.far ? FAR_MAX : SCENIC_MAX);
     return views.length && hit(SCENIC_CHANCE) ? { kind: 'detour', exit: pick(views), trap: null } : null;
   }
-  const closed = closedLies(ctx, route);
+  const closed = closedLies(ctx, route, mood >= 2);
   if (closed.length && hit(CLOSED_CHANCE[mood])) return pick(closed);
-  const wrong = wrongExits(ctx, route[0].node, route[0].ein);
+  const wrong = wrongExits(ctx, route[0].node, route[0].ein, ctx.sure ? SCENIC_MAX : WRONG_MAX);
+  if (!wrong.length && ctx.far) {
+    const aside = closedLies(ctx, route, true);
+    if (aside.length) return pick(aside);
+    wrong.push(...wrongExits(ctx, route[0].node, route[0].ein, FAR_MAX));
+  }
   if (!wrong.length || !hit(OPEN_CHANCE[mood])) return null;
   return { kind: rnd() < SPITE_SHARE[mood] ? 'spite' : 'detour', exit: pick(wrong), trap: null };
 }
+
+// Where a long honest stretch can end with "turn back" for nothing, in the street the car is in; null: nowhere.
+export function turnLie(ctx: LieCtx, pos: RoutePos): number | null {
+  const { graph, place } = ctx;
+  const spot = turnAhead(graph, pos);
+  const honest = plan(graph, pos, place);
+  if (!spot || spot.room < TURN_ROOM || honest.kind !== 'on' || honest.cost < TURN_DIST) return null;
+  const { length } = graph.edges[pos.edge];
+  const back = plan(graph, { edge: pos.edge, t: spot.s / length, toward: graph.other(pos.edge, pos.toward) }, place).cost;
+  const extra = Math.abs(spot.s - pos.t * length) + UTURN_COST + back - honest.cost;
+  return extra >= WRONG_MIN && extra <= SCENIC_MAX ? spot.s : null;
+}
+
+export const lateDoor = (route: RouteJunction[]) => route.length > 0 && route[0].dist >= FINAL_DIST && route[0].dist <= DOOR_LATE;
 
 export const rollDoor = (chanceMul: number, rnd: () => number) => rnd() < DOOR_CHANCE * chanceMul;
 

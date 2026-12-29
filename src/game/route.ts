@@ -181,6 +181,15 @@ export interface Plan {
   room: number; // m of street left to begin the U-turn in
 }
 
+// Where in this street the car could next turn round in one sweep; null when it cannot, or no longer.
+export function turnAhead(graph: RoadGraph, pos: RoutePos): { s: number; room: number } | null {
+  const spot = cityOf(graph).wide[pos.edge];
+  const ed = graph.edges[pos.edge];
+  const s = pos.t * ed.length;
+  if (!spot || spot.cost > UTURN_COST || (pos.toward === ed.b ? s > spot.hi : s < spot.lo)) return null;
+  return pos.toward === ed.b ? { s: Math.max(s, spot.lo), room: spot.hi - s } : { s: Math.min(s, spot.hi), room: s - spot.lo };
+}
+
 // What a car in the middle of a street should do now.
 export function plan(graph: RoadGraph, pos: RoutePos, place: Place): Plan {
   const ed = graph.edges[pos.edge];
