@@ -1,7 +1,8 @@
+import { tx } from '../game/lang';
 import { decimal } from './format';
 
 // The boot screen from index.html: a bar that fills by load stage and by what has been downloaded, gone once the first
-// frame is on screen. index.html's guard watches it (bar and text) to tell a slow load from a dead one.
+// frame is on screen. index.html's guard watches it (bar, text and bytes read) to tell a slow load from a dead one.
 type BootFailure = 'webgl' | 'load' | 'slow'; // slow: only until something moves again
 declare global {
   interface Window {
@@ -20,13 +21,29 @@ const LOAD_TO = 0.3; // building the city goes on from here (cityMap.ts)
 const LOAD_SCALE = 12e6;
 const YIELD_MS = 24; // ms of work between two breaks
 let done = 0;
-let bytes = 0;
+let bytes = 0; // read, from the network or the browser's cache
+
+const T = {
+  open: { tr: 'Açılıyor · %{p}', en: 'Opening · {p}%' },
+  download: { tr: 'İndiriliyor · %{p} · {mb} MB', en: 'Downloading · {p}% · {mb} MB' },
+};
+// Only what really came over the network is shown as a download: a later visit reads it all from the cache. A file tells
+// which it was once it is complete; asking the server whether it is still current costs a few hundred bytes.
+const SHOWN_FROM = 1e5;
+let downloaded = 0;
+if (boot && typeof PerformanceObserver !== 'undefined')
+  new PerformanceObserver((list, self) => {
+    for (const e of list.getEntries() as PerformanceResourceTiming[]) downloaded += e.transferSize || 0;
+    if (boot.isConnected) show();
+    else self.disconnect();
+  }).observe({ type: 'resource', buffered: true });
 
 function show() {
   if (!boot?.isConnected) return;
   const pct = Math.round(100 * done);
   if (fill) fill.style.width = `${6 + Math.round(0.94 * pct)}%`;
-  if (text) text.textContent = `${pct}% · ${decimal(bytes / 1e6, 1)} MB`;
+  boot.dataset.read = String(bytes); // index.html's guard: a slow file is not a dead one
+  if (text) text.textContent = tx(downloaded < SHOWN_FROM ? T.open : T.download, { p: pct, mb: decimal(downloaded / 1e6, 1) });
 }
 
 let onProgress = (_pct: number) => {};

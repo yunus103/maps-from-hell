@@ -152,7 +152,7 @@
           if (!b) return;
           if (!booting()) return void clearInterval(timer);
           if (document.hidden) return;
-          var now = b.querySelector('.fill').style.width + b.querySelector('.pct').textContent;
+          var now = b.querySelector('.fill').style.width + b.querySelector('.pct').textContent + b.getAttribute('data-read');
           if (now !== last) {
             last = now;
             still = 0;
