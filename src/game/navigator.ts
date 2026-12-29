@@ -125,6 +125,7 @@ const QUIET_AFTER_LINE = 2;
 // The excuse often queues behind the pickup line (critical); valid() already drops it once the junction is passed.
 const DETOUR_WHY_TTL = 8; // s
 const QUIET_AFTER_FAKE_HIT = 2.5;
+const QUIET_BEFORE_FAKE_HIT = 1.5; // s: "turn back" is not said ahead of the crash it is about
 // Must-hear punchlines (crash, spite, wrong door) wait for the slot at most this long, then they are out of context.
 const PUNCHLINE_FRESH = 8; // s
 // A stalled frame (tab switch) must not age waiting punchlines past PUNCHLINE_FRESH in one step.
@@ -133,7 +134,8 @@ const MAX_CLOCK_STEP = 0.25; // s
 const CALL_LEAD = 2.5; // s
 // …and one that takes a little longer after all is still let finish until this long before it.
 const CALL_LATEST = 1.6; // s
-const UTURN_HOLD = 2.5; // s a U-turn call waits for that at most
+const UTURN_HOLD = 2.5; // s a U-turn call waits for that at most…
+const DEAD_END_HOLD = 4; // …and s before a closed road, where nothing else is coming up
 const AFTER_UTURN = 3.5; // s before the next call, about
 // For judging whether a line fits before the next call: a car just pulling out will soon drive this fast.
 const TALK_SPEED = 11; // m/s
@@ -1046,7 +1048,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     if (!cmd || upcoming === null) return Infinity;
     const { said, node, meantEdge: x } = cmd.pub;
     const over = cmd.spoken || filler(cmd);
-    if (said === 'uturn') return over ? AFTER_UTURN : 0;
+    if (said === 'uturn') return over ? AFTER_UTURN : cmd.uturn ? 0 : DEAD_END_HOLD;
     if (said === 'arrive' && over) return Infinity;
     const nd = graph.nodes[upcoming];
     let way = cmdDistance() ?? hyp(carX - nd.x, carZ - nd.z);
@@ -1070,7 +1072,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     if (fakeQuiet > 0 || (quiet > 0 && eta > CALL_LEAD)) return;
     if (clock - navAt < NAV_GAP && !due) return;
     const left = filler(cmd) || scripted() ? 0 : (voice.left?.() ?? 0);
-    if (left > 0 && (d === null ? left < UTURN_HOLD : eta - left > CALL_LATEST)) return;
+    if (left > 0 && (d === null ? left < (cmd.uturn ? UTURN_HOLD : DEAD_END_HOLD) : eta - left > CALL_LATEST)) return;
     cmd.spoken = true;
     // A plain "go straight" is not worth cutting her off, unless it is a lie.
     const drop = left > 0 && cmd.aloud && !cmd.unsure && !cmd.pub.isLie && !cmd.joke && cmd.pub.said === 'straight' && cmd.pub.tell === null;
@@ -1129,7 +1131,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     const m = mood.level();
     const fx = `fx_${graph.edges[hit].blocker ?? 'wall'}`;
     const excuse: LineId = m <= 1 && fx in YOLDAS_LINES ? (fx as LineId) : `crash_mine_${m}`;
-    const mine: LineId = rnd() < FELL_AT_BLOCKER ? `fell_${m}` : excuse;
+    // In a career's first shift always the excuse: it says what that wall was.
+    const mine: LineId = !(career && mem.shifts === 0) && rnd() < FELL_AT_BLOCKER ? `fell_${m}` : excuse;
     const own: LineId = angry() ? 'confess_angry' : 'confess_calm';
     let line: LineId = followed ? (!first ? 're_dead_end' : mods.confessor && rnd() < CONFESS_CHANCE ? own : mine) : first ? `crash_own_${m}` : 're_fake_again';
     if (script?.fakeHitLine) {
@@ -1190,6 +1193,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     } else if (x !== edge) {
       resolveOnEdge(x, car); // teleport (car placed by the shift)
     } else if (hidden === x && (discovered.has(x) || blockerDist(x) <= REVEAL_DIST)) {
+      if (!discovered.has(x)) fakeQuiet = QUIET_BEFORE_FAKE_HIT;
       issue(upcoming as NodeId, x); // now the U-turn
       releaseOutcome();
     } else {
