@@ -101,9 +101,10 @@ const POSTS = ['K_lamp_street', 'K_tree', 'K_bollard', 'K_container', 'K_kamyone
   'K_quay_rail', 'K_festoon_pole', 'touch_core', 'touch_bed_red', 'touch_bed_mix', 'touch_hedge', 'touch_chess', 'touch_piece', 'touch_sedir', 'touch_gunes',
   'touch_tabela', 'touch_boyaci', 'touch_stall', 'touch_bufe', 'touch_gazete', 'touch_cay', 'touch_balik', 'touch_cicek', 'touch_piyango'];
 const POST_HEIGHT = 3;
+const POST_FLAT = 0.25; // m: what lies lower at a post's foot (a tree's grate) stops nobody
 
 // Classify a kit once, not every placement on every visit to a streamed tile.
-function postKinds(names: string[]) {
+export function postKinds(names: string[]) {
   return names.map((name) => {
     const kind = kitKind(name);
     return POSTS.some((prefix) => kind.startsWith(prefix)) ? kind : null;
@@ -385,7 +386,7 @@ function rawMeshes(root: THREE.Object3D): RawMesh[] {
 }
 
 // Those of a kit module, sorted by material class.
-function partsOf(root: THREE.Object3D, cutout: Cutout): Part[] {
+export function partsOf(root: THREE.Object3D, cutout: Cutout): Part[] {
   const parts: { cls: Cls; geo: Geo }[] = [];
   for (const mesh of rawMeshes(root)) drain(meshParts(mesh, cutout, parts));
   return parts.map(({ cls, geo }) => ({ cls, geo: geometryOf(geo) }));
@@ -972,7 +973,7 @@ function* buildColliders(world: RAPIER.World, meshes: ColMesh[], out: RAPIER.Col
 }
 
 // Post colliders of the placements' street clutter (POSTS).
-function* posts(world: RAPIER.World, kit: KitInfo, kinds: (string | null)[], list: Placement[], out: RAPIER.Collider[]): Generator<number, void> {
+export function* posts(world: RAPIER.World, kit: KitInfo, kinds: (string | null)[], list: Placement[], out: RAPIER.Collider[]): Generator<number, void> {
   let n = 0, scanned = 0;
   for (const inst of list) {
     // Give the streamer a deadline check even in dense blocks with very few actual obstacles.
@@ -1582,23 +1583,39 @@ function lens(parts: Part[]): THREE.Vector3 {
   return n ? sum.divideScalar(n) : new THREE.Vector3(0, top, 0);
 }
 
-// A cuboid around the module's bottom metre (pole, trunk, bollard), POST_HEIGHT tall; the camera ignores it.
+// A cuboid around the module's bottom metre (pole, trunk, bollard) but for what lies flat, POST_HEIGHT tall; the camera ignores it.
 const postBoxes = new Map<Part[], THREE.Box3>();
 function post(world: RAPIER.World, parts: Part[], matrix: THREE.Matrix4, rot: THREE.Quaternion, scale: THREE.Vector3, table: boolean): RAPIER.Collider | null {
   let box = postBoxes.get(parts);
   if (!box) {
     box = new THREE.Box3();
+    const flat = new THREE.Box3();
     let minY = Infinity;
     for (const { geo } of parts) {
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) minY = Math.min(minY, pos.getY(i));
     }
-    const v = new THREE.Vector3();
+    const v = new THREE.Vector3(), w = new THREE.Vector3();
     for (const { geo, cls } of parts) {
       if (cls === 'shadow') continue;
       const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) if (pos.getY(i) < minY + 1) box.expandByPoint(v.fromBufferAttribute(pos, i));
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        if (v.y >= minY + 1) continue;
+        flat.expandByPoint(v);
+        if (v.y > minY + POST_FLAT) box.expandByPoint(v);
+      }
+      // A pole has no corners between its foot and its top: where its edges pass POST_FLAT counts too.
+      const index = geo.index!;
+      for (let i = 0; i < index.count; i++) {
+        v.fromBufferAttribute(pos, index.getX(i));
+        w.fromBufferAttribute(pos, index.getX(i % 3 === 2 ? i - 2 : i + 1));
+        const up = minY + POST_FLAT - v.y;
+        if (up * (minY + POST_FLAT - w.y) < 0) box.expandByPoint(v.lerp(w, up / (w.y - v.y)));
+      }
     }
+    if (box.isEmpty()) box.copy(flat);
+    else box.min.y = minY;
     // The freestanding tea table no longer duplicates the two stools in
     // its mesh. Retain the original clearance with one collider per set.
     if (table) {
