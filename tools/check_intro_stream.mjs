@@ -77,7 +77,7 @@ try {
   await p.locator('.gate').click({ force: true });
   await p.waitForFunction(() => document.querySelector('.intro') && !document.querySelector('.intro-cover.on'), null, { timeout: 60000 });
   const visible = await p.evaluate(() => performance.now());
-  await p.waitForFunction(() => window.cuts.length >= 10, null, { timeout: 85000 });
+  await p.waitForFunction(() => window.cuts.length && !document.querySelector('.intro'), null, { timeout: 60000 });
   const out = await p.evaluate(visible => {
     const s = window.__stream;
     const peak = i => Math.max(...window.samples.map(a => a[i]));
@@ -87,12 +87,10 @@ try {
   }, visible);
   console.log(out);
   assert.equal(out.gl, 0);
-  assert.deepEqual(out.cuts.slice(0, 10).map(c => [c.x, c.z]), [
-    [90, -169], [10, -181], [2, -227], [-54, -80], [39, -125],
-    [25, -155], [28, -166], [-119, -232], [-20, -183], [32, -125],
+  assert.deepEqual(out.cuts.slice(0, 4).map(c => [c.x, c.z]), [
+    [90, -169], [25, -155], [27, -162], [12, -12],
   ], 'Turkish intro routes changed');
   assert.equal(out.forced - out.cuts[0].forced, 0, 'emergency work after the initial placement');
-  await p.keyboard.press('Escape');
   await p.waitForFunction(() => window.__mfh.game.shift.state.phase === 'ftue' && !document.querySelector('.intro-cover.on'));
   assert.deepEqual(errors, []);
 } finally {

@@ -1,8 +1,8 @@
 /* The shift's opening screens (YOLDAŞ's update, the card pick) and the card guide. Same sticker look as ui.css (vars come from #ui). */
 
 /* ---- pick screen ---- */
-.upd-fb.upd-perk-card { --acc: var(--green); }
-.upd-mark { position: absolute; z-index: 2; top: -0.5em; padding: 0.1em 0.6em; border: var(--line); border-radius: 99px; font-size: max(11px, 0.7em); font-weight: 900; color: var(--ink); box-shadow: var(--drop); }
+.upd-perk-card .upd-fb-title { background: #cfe8cf; }
+.upd-mark { position: absolute; z-index: 2; top: -0.5em; padding: 0.1em 0.6em; border: var(--line); border-radius: 99px; font-size: max(11px, 0.7em); font-weight: 900; white-space: nowrap; color: var(--ink); box-shadow: var(--drop); }
 .upd-new { right: -0.4em; background: var(--orange); transform: rotate(6deg); }
 .upd-up { left: -0.4em; background: var(--cream); transform: rotate(-6deg); }
 .upd-repl { font-size: max(11px, 0.8em); opacity: 0.8; }
@@ -16,7 +16,6 @@
 }
 .news-card { flex: none; width: 15em; }
 .news-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.7em; }
-.news .upd-label { font-size: 7.6cqw; } /* three lines for the longest name */
 .news-kick { display: flex; align-items: center; gap: 0.6em; }
 .news-gif { width: 3.4em; height: 3.4em; }
 .news-title { font-size: 1.15em; font-weight: 900; color: var(--orange-lo); }
@@ -42,8 +41,7 @@
 }
 .carry:hover { transform: translateY(-0.15em); }
 .carry:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; }
-.carry-ico { flex: none; width: 2.6em; height: 2.6em; }
-.carry-ico.fb { width: 1.4em; height: auto; font-size: 1.9em; line-height: 1; text-align: center; }
+.carry-ico { flex: none; width: 3.6em; height: 3.6em; object-fit: cover; border: 0.12em solid var(--ink); border-radius: 0.6em; }
 .carry-text { flex: 1; min-width: 0; }
 .carry-name { font-weight: 900; font-size: 1.1em; }
 .carry-desc { font-size: max(12px, 0.9em); line-height: 1.2; }
@@ -93,8 +91,7 @@
 }
 .cg-card.fam-perk { border-color: var(--green); }
 .cg-card.locked { opacity: 0.5; filter: grayscale(0.6); }
-.cg-card-ico { flex: none; width: 2.2em; height: 2.2em; }
-.cg-card-ico.fb { width: 1.5em; height: auto; font-size: 1.5em; line-height: 1; text-align: center; }
+.cg-card-ico { flex: none; width: 3.6em; height: 3.6em; object-fit: cover; border: 0.12em solid var(--ink); border-radius: 0.6em; }
 .cg-card-text { min-width: 0; }
 .cg-card-name { min-width: 0; font-weight: 900; overflow-wrap: anywhere; }
 .cg-card-desc { font-size: max(12px, 0.9em); line-height: 1.25; }
@@ -129,8 +126,7 @@
   .scr-cards .upd-flip { width: min(100%, 26cqh); }
   .carry-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5em; }
   .carry { padding: 0.35em 0.6em; gap: 0.5em; }
-  .carry-ico { width: 2em; height: 2em; }
-  .carry-ico.fb { font-size: 1.5em; }
+  .carry-ico { width: 2.8em; height: 2.8em; }
   .order-last { padding: 0.1em 0.5em; }
 }
 @container app (max-width: 700px) {

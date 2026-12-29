@@ -1,5 +1,6 @@
 import './moreMenu.css';
 import type { L10n } from '../game/types';
+import { restartGuide } from '../game/guide';
 import { tx } from '../game/lang';
 import { openCardGuide } from './cardGuide';
 import { openDialog } from './dialog';
@@ -44,6 +45,7 @@ export function openMoreMenu(o: {
   item(RANKS_LABEL, () => openRanks(o.host, o.opener, o.replayFinale));
   item(S.guide_btn, () => openCardGuide(o.root));
   item(S.replay_intro, o.replayIntro);
+  item(S.guide_again, restartGuide);
   item(SS.settings, () => openSettings(o.host, o.opener));
   item(FB.title, () => openFeedback(o.host, o.opener));
   const row = el('div', 'more-row', d.body);

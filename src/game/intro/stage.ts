@@ -1,33 +1,25 @@
 // What the intro stages, without any view code: the streets it drives, a driver that keeps the car on them on time,
-// and the made-up shift numbers the real HUD, order board and end slip are fed with. ui/intro.ts plays it.
+// and the made-up shift numbers the real HUD is fed with. ui/intro.ts plays it.
 import type { DriveInput } from '../../input';
 import { ITEMS } from '../orders';
 import { PASSENGERS } from '../passengers';
-import { BASE_MODIFIERS, type ActiveOrder, type NavView, type NodeId, type OrderOffer, type RoadGraph, type ShiftState, type ShiftSummary } from '../types';
+import { BASE_MODIFIERS, type ActiveOrder, type NavView, type NodeId, type OrderOffer, type RoadGraph, type ShiftState } from '../types';
 import { clockText } from '../shift';
-import { weekRule } from '../week';
 import type { IntroBeatId } from './script';
 
 // Length of each Turkish clip (s). The staging's cues are written on these; a voice of another length stretches them.
 export const BEAT_SECONDS: Record<IntroBeatId, number> = {
-  hello: 5.44, board: 8, fired: 5.2, trust: 5.68, lie: 7.36, tells: 10.64, mood: 9.2, wallet: 6.56, ranks: 5.68, top: 5.84, go: 4.16,
+hello: 5.44, lie: 5.2, catch: 3.2, top: 5.84, go: 4.16,
 };
 
 // ---------- streets ----------
 
 // Ordinary back streets of the start district as node lists (city.json), none of them on a landmark or a square.
-// The fake streets are the FTUE layout's (seed 0): 42–55 ends in road bollards, 22–36 and 46–48 are the other two it hits.
+// The fake street, 42–55, is one of the FTUE layout's (seed 0) and ends in road bollards.
 export const ROUTES = {
   hello: [61, 59, 60],
-  board: [43, 56, 57],
-  fired: [57, 44, 43],
-  trust: [50, 49, 48, 47, 42, 43],
-  wreck: [37, 36, 22],
   lie: [57, 56, 55, 42],
   dodge: [57, 56, 55, 48],
-  tells: [39, 44, 43, 42],
-  mood: [56, 43, 41, 38],
-  spite: [50, 49, 48, 46],
 } satisfies Record<string, NodeId[]>;
 
 const STEP = 1; // m between path points
@@ -168,7 +160,7 @@ export function createDriver(path: Path, speed: number, event: { s: number; t: n
 
 // ---------- the shift on show ----------
 
-// Three tickets a first board could deal: a plain one, a fragile one, a passenger. Negative ids: never a real order's.
+// What the car carries on show: a plain load, a fragile one, a passenger. Negative ids: never a real order's.
 export function introOffers(graph: RoadGraph): OrderOffer[] {
   const homes = graph.places.filter((p) => p.kind === 'home' && p.name.en.endsWith(' Apt.'));
   const make = (id: number, item: string, home: number, km: number, fare: number, tip: number): OrderOffer => {
@@ -199,21 +191,4 @@ export const introOrder = (offer: OrderOffer): ActiveOrder => ({
 
 export function introNav(): NavView {
   return { icon: 'none', distance: null, distanceText: null, glitch: false, target: 'dropoff', mood: 0, dest: null, car: { x: 0, z: 0, heading: 0 } };
-}
-
-const SLIPS = {
-  time: { fares: 480, tips: 270, safeCut: 80, discoveries: 2, discoveryBonus: 10, repairBill: 40, deliveries: 3, trusted: 21, liesDodged: 5, liesFollowed: 2 },
-  towed: { fares: 240, tips: 90, discoveries: 0, discoveryBonus: 0, repairBill: 90, deliveries: 2, trusted: 6, liesDodged: 1, liesFollowed: 1 },
-};
-export function introSummary(reason: 'time' | 'towed'): ShiftSummary {
-  const slip = SLIPS[reason];
-  const total = slip.fares + slip.tips + slip.discoveryBonus - slip.repairBill;
-  return {
-    ...slip, reason, cancelled: 1, total, best: 1180, driftScore: 0, bestChain: 1, driftCash: 0, repairs: 0,
-    pedsHit: 0, unranked: false, bestDrift: 0, unfinished: null, rating: 4.4,
-    week: {
-      view: { week: 1, shift: 1, ...weekRule(1), earned: total + slip.repairBill },
-      status: 'running', safePaid: 0, safeLeft: 0, rankBefore: 0, rankAfter: 0, finale: false,
-    },
-  };
 }

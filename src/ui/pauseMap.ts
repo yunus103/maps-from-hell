@@ -3,9 +3,9 @@ import type { NavMapInfo, NavView } from '../game/types';
 import type { WorldGraph } from '../world/roadGraph';
 import { tx } from '../game/lang';
 import { S } from './strings';
-import { el } from './hud';
+import { el, pic } from './hud';
 import { LANDMARK_LINES, PM } from './pauseMapText';
-import { buildMapModel, drawMap, landmarkIconSrc, onImageLoad, placeGlyph, UNKNOWN_ICON, type Hit, type MapModel } from './mapRender';
+import { buildMapModel, drawMap, landmarkIconSrc, onImageLoad, placePic, UNKNOWN_ICON, type Hit, type MapModel } from './mapRender';
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 6;
@@ -110,15 +110,16 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
     legBtn.onclick = () => setLegend(!bottom.classList.contains('leg-open'));
     const item = (cls: string, mark: string, text: string) => {
       const row = el('span', 'pm-leg', legend);
-      el('i', cls, row, mark);
+      const i = el('i', cls, row, mark);
       row.append(text);
+      return i;
     };
     item('leg-you', '▲', tx(S.map_you));
     item('leg-pick', '●', tx(S.map_pickup));
     item('leg-drop', '●', tx(S.map_dropoff));
     item('leg-fake', '✕', tx(S.map_fake));
     if (m.landmarks.length > 0) item('leg-unknown', '?', tx(PM.leg_unknown));
-    for (const k of m.placeKinds) item(`leg-place leg-${k}`, placeGlyph(k), tx(PM[`leg_${k}`]));
+    for (const k of m.placeKinds) item(`leg-place leg-${k}`, '', tx(PM[`leg_${k}`])).append(pic(placePic(k), '', 'leg-pic'));
     const find = el('button', 'btn btn-primary pm-find', bottom);
     find.type = 'button';
     find.insertAdjacentHTML('beforeend', CROSSHAIR);

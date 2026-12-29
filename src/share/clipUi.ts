@@ -51,7 +51,7 @@ export function createClipUi(corner: HTMLElement, clip: ReturnType<typeof create
   return {
     // A highlight just happened (fake-road reveal, package smash).
     offer() {
-      if (clip.enabled && canSave()) note(`🎬 ${tx(S.clip_offer)}${isTouch() ? '' : ' (K)'}`, OFFER_MS, true);
+      if (clip.enabled && canSave()) note(`${tx(S.clip_offer)}${isTouch() ? '' : ' (K)'}`, OFFER_MS, true);
     },
   };
 }

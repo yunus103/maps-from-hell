@@ -102,10 +102,6 @@ export const S = {
   tip_job_up: { en: 'Job bonus', tr: 'İş primi' },
   tip_job_down: { en: 'Too loud', tr: 'Gürültü yaptın' },
   tip_help_title: { en: 'The tip and the safe', tr: 'Bahşiş ve kasa' },
-  tip_help_short: {
-    en: "Right turns grow the tip. Fall for YOLDAŞ's lie and half goes into her safe; catch it and some comes back.",
-    tr: 'Doğru dönüş bahşişi artırır. YOLDAŞ’ın yalanını yersen yarısı kasasına gider, yakalarsan bir kısmı geri gelir.',
-  },
   tip_help_body: {
     en: "The fare is always yours. The tip moves on the road: every right turn that brings you closer adds about ₺5, ignoring YOLDAŞ when she's right or damaging the load takes a little. Fall for a lie and half the tip goes into her safe; catch one and about ₺20 comes back. Reach the week's target and the whole safe is yours.",
     tr: 'Ücretin her türlü senin. Bahşiş yolda değişir: seni yaklaştıran her doğru dönüş 5 lira kadar ekler, doğruyu dinlememek ya da yüke zarar vermek biraz götürür. Yalanı yersen bahşişin yarısı YOLDAŞ’ın kasasına gider, yakalarsan 20 lira kadarı geri gelir. Haftanın hedefini tutturursan kasanın tamamı senin.',
@@ -273,6 +269,9 @@ export const S = {
   carry_sub: { en: 'New week. The other cards stay behind.', tr: 'Yeni hafta. Diğer kartlar geride kalıyor.' },
   last_order: { en: 'LAST ORDER ×2', tr: 'SON SİPARİŞ ×2' },
   ad_skip: { en: 'Skip (X)', tr: 'Geç (X)' },
+  guide_again: { en: 'Screen guide', tr: 'Ekran rehberi' },
+  guide_next: { en: 'Got it', tr: 'Tamam' },
+  guide_skip: { en: 'Skip the guide', tr: 'Rehberi geç' },
   replay_intro: { en: 'How it works', tr: 'Oyun nasıl işliyor?' },
   guide_btn: { en: 'Card Guide', tr: 'Kart Rehberi' },
   guide_title: { en: 'Card Guide', tr: 'Kart Rehberi' },

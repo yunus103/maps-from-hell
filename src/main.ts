@@ -27,6 +27,7 @@ import { crashLine } from './game/lines';
 import { finaleDue } from './game/week';
 import { createNavigator } from './game/navigator';
 import { createShift, needsFtue } from './game/shift';
+import { createGuide } from './ui/guide';
 import { createDamage } from './game/damage';
 import { createMarkers } from './fx/markers';
 import { createFlipPrompt, createHud } from './ui/hud';
@@ -664,7 +665,7 @@ function createGame(graph: WorldGraph) {
   const hud = createHud(uiRoot, () => shift.skipResult());
   // Landmarks reveal themselves on the pause map once driven past.
   const discovery = createDiscovery(graph.map.landmarks ?? []);
-  discovery.onDiscover((l) => hud.event({ type: 'toast', text: PM.new_spot, params: { name: tx(l.name) }, icon: '📍', tone: 'good' }));
+  discovery.onDiscover((l) => hud.event({ type: 'toast', text: PM.new_spot, params: { name: tx(l.name) }, icon: 'ui/items/spot.webp', tone: 'good' }));
   hud.setMinimapSource(graph, () => nav.mapInfo());
   const driftMeter = createDriftMeter(uiRoot);
   const passengerCard = createPassengerCard(uiRoot);
@@ -762,7 +763,7 @@ function onceBuilt({ x, z, heading }: WorldGraph['spawn'], go: () => void) {
     await calmFrames(START_CALM_MS);
     building = false;
     introGate!.cover(false);
-    if (!whole) game!.hud.event({ type: 'toast', text: S.slow_start, icon: '📶', tone: 'bad' });
+    if (!whole) game!.hud.event({ type: 'toast', text: S.slow_start, icon: 'ui/items/no_signal.webp', tone: 'bad' });
   });
 }
 // The first frames of the opening shot build what it shows (up to 1.5 s on a weak phone): they pass under the cover,
@@ -828,9 +829,8 @@ async function playIntro(trial: boolean) {
     cover.progress(1);
     const ready = await within(Promise.all([introModule, carModelReady]), INTRO_LOAD_MS);
     if (!ready) throw new Error('took too long to load');
-    const [{ createIntro, warmIntro }] = ready;
+    const [{ createIntro }] = ready;
     back = sampleCar(0);
-    const showroom = warmIntro();
     await cover.gesture();
     setAudioPaused(false);
     void playMusic('title');
@@ -845,8 +845,7 @@ async function playIntro(trial: boolean) {
       setPassenger: (on) => setPassengerSeated(car.model, on ? PASSENGERS.teyze.color : null),
       fakeHit: fakeHitFx,
       clearFx: () => juice.clear(),
-      poof: () => juice.failed(),
-    }, { trial, from, done, showroom });
+    }, { trial, from, done });
     cover.keys((code) => {
       if (code === 'Escape' || code === 'Enter' || code === 'Space') intro?.skip();
     });
@@ -922,6 +921,11 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => honk(false));
 const touchUi = createTouchControls(document.getElementById('ui')!, () => game?.shift.setPaused(true), honk);
+const guide = game && createGuide(document.getElementById('ui')!, (on) => {
+  const { phase } = game!.shift.state;
+  game!.voice.setPaused(on || phase === 'paused');
+  setAudioPaused(on || !DRIVE_PHASES.includes(phase));
+});
 const flipPrompt = createFlipPrompt(document.getElementById('ui')!);
 createFullscreenButton(touchUi.corner);
 if (game) touchUi.corner.prepend(game.hud.radio); // the HUD radio joins the corner's small buttons
@@ -1479,8 +1483,12 @@ renderer.setAnimationLoop((time) => {
     if (upright) holdForRotate();
     intro.setPaused(preparingIntro || upright);
   }
+  // The first-time guide holds the drive while it points at the HUD.
+  // Before the first delivery the title is only the backdrop the intro and the tutorial start from.
+  const guided = !!game && guide!.update(game.shift.state, booted && !intro && !covered && !building && !game.cutscene.active() &&
+    !game.garage.isOpen() && !setupOpen() && !(game.shift.state.phase === 'title' && needsFtue()));
   // Menus and pause freeze the car: no physics steps, no reset.
-  const simulate = !game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase));
+  const simulate = !guided && (!game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase)));
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
   // display still lands on ~30 (or ~60) fps, not every 6th frame. The 1 ms slack keeps a 60 Hz display at 60.
   const frameMs = !booted ? 0 : !simulate && !game?.cutscene.active() ? MENU_FRAME_MS : settings.fpsCap ? 1000 / settings.fpsCap : 0;
@@ -1514,7 +1522,7 @@ renderer.setAnimationLoop((time) => {
   // A cutscene holds the wheel: pedals off, brakes until the car stands, the handbrake so it does not roll down a hill.
   if (cutscene?.active()) Object.assign(input, { steer: 0, throttle: 0, brake: car.stats.vLong > 1 ? 1 : 0, handbrake: car.stats.vLong <= 1 });
   if (intro) Object.assign(input, intro.input());
-  touchUi.setVisible(simulate && !intro);
+  touchUi.setVisible((simulate || guided) && !intro);
   // R, or the car is beached on its body with the wheels in the air and the pedal down (car.ts needsReset).
   if (simulate && !intro && (input.reset || car.needsReset())) resetToRoad();
   const flipped = simulate && !intro && car.isFlipped();
@@ -1584,7 +1592,7 @@ renderer.setAnimationLoop((time) => {
     ambience.update(dt, p.x, p.z, car.stats.speed, simulate);
   }
   if (intro) intro.update(dt, impact);
-  else updateGame(dt, impact);
+  else if (!guided) updateGame(dt, impact);
 
   // The rank pages have a fixed backdrop. Keep the voice, captions, skip input and resize handling live.
   if (intro?.still() && !freeCam && !devVisible && performance.now() > redrawUntil) return;
@@ -1633,13 +1641,13 @@ renderer.setAnimationLoop((time) => {
     }
     sessionStarted(performance.now(), careerShifts());
   }
-  clip.setEnabled(clipWanted && !intro && (simulate || phase === 'paused'));
+  clip.setEnabled(clipWanted && !intro && (simulate || guided || phase === 'paused'));
   const sub = game?.voice.current() ?? null;
   if (sub !== clipSubFor) {
     clipSubFor = sub;
     clipSub = sub ? { who: sub.speaker?.label ?? 'YOLDAŞ', text: sub.text.replace(/\*/g, '') } : null;
   }
-  clip.frame(time, clipSub, phase === 'paused');
+  clip.frame(time, clipSub, guided || phase === 'paused');
 
   if (!devVisible) return;
   const s = car.stats;

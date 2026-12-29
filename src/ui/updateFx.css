@@ -4,10 +4,12 @@
   display: flex; flex-direction: column; align-items: flex-end; gap: 0.2em; max-width: 100%;
 }
 .phone-tag {
-  max-width: 100%; padding: 0.1em 0.6em; background: var(--gold); color: var(--ink); border: 0.14em solid var(--ink); border-radius: 99px;
-  font-size: max(11px, 0.8em); font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: flex; align-items: center; gap: 0.3em; max-width: 100%; padding: 0.1em 0.6em; background: var(--gold); color: var(--ink); border: 0.14em solid var(--ink); border-radius: 99px;
+  font-size: max(11px, 0.8em); font-weight: 900; white-space: nowrap;
 }
-.phone-tag:empty { display: none; }
+.tag-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.phone-tag:has(.tag-text:empty) { display: none; }
+.tag-ico { flex: none; width: 1.3em; height: 1.3em; }
 
 /* Battery 5 %: every few seconds the screen drops out for a moment, and the target arrow with it */
 .phone-low {
@@ -41,7 +43,7 @@
 .fx-ad .phone-ad { display: flex; animation: ad-in 0.25s ease-out; }
 .fx-ad .dest-pointer { visibility: hidden; }
 @keyframes ad-in { from { transform: scale(0.6); opacity: 0; } }
-.ad-ico { font-size: 4em; line-height: 1; }
+.ad-ico { width: 6em; height: 6em; }
 .ad-title { font-size: 1.45em; font-weight: 900; line-height: 1.05; }
 .ad-text { font-size: max(11px, 0.95em); font-weight: 700; line-height: 1.2; }
 .ad-skip { margin-top: 0.3em; padding: 0.15em 0.8em; background: var(--ink); color: var(--cream); border-radius: 99px; font-size: max(11px, 0.85em); font-weight: 900; opacity: 0.25; }
@@ -53,7 +55,7 @@
   .fx-ad .hud-order { visibility: hidden; }
   .fx-battery .hud-order { animation: arrow-out 9s infinite; }
   .phone-ad { border-width: 0.3em; border-radius: 1.2em; padding: 0.3em 0.4em; gap: 0.15em; }
-  .ad-ico { font-size: 1.9em; }
+  .ad-ico { width: 4.2em; height: 4.2em; }
   .ad-title { font-size: 1.1em; }
   .ad-text { display: none; }
   .ad-skip { margin-top: 0; }

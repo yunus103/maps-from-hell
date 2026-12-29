@@ -138,6 +138,7 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
 .chip-name { font-size: max(11px, 0.8em); font-weight: 700; white-space: nowrap; opacity: 0.8; }
 /* the job's running tip, YOLDAŞ's safe, and for two seconds beside them why the tip moved (hud.ts tipMoved) */
 .tip-row { position: relative; display: flex; align-items: center; gap: 0.45em; }
+.chip-tip.off { visibility: hidden; }
 .chip-tip .chip-val { min-width: 2.2em; } /* ₺9 → ₺120 without the safe moving over */
 .chip-tip.full { background: #ffd9a8; }
 .chip-tip.danger .chip-val { color: var(--red); }
@@ -692,6 +693,7 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   font-size: max(11px, 0.8em); font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em;
 }
 .badge-ico { width: 1.4em; height: 1.4em; }
+.badge-car { width: 2em; object-fit: contain; }
 .badge-long { background: var(--gold); }
 .badge-fragile { background: #f6d3c5; }
 .badge-urgent { background: #ffd9a0; }
@@ -716,7 +718,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
   background: var(--paper); border: 0.14em dashed var(--ink); border-radius: 0.8em;
   color: var(--ink); opacity: 0.8; filter: grayscale(1); pointer-events: none; font-weight: 900;
 }
-.locked-ico { font-size: 1.5em; }
+.locked-ico { flex: none; width: 2em; height: 2em; object-fit: contain; }
+.locked-lock { width: 1.6em; height: 1.6em; margin-right: -0.3em; }
 .locked-name, .locked-need { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pair {
   position: relative; display: flex; align-items: center; gap: 1.2em; max-width: 100%; min-height: 44px; padding: 0.45em 1.2em;
@@ -763,14 +766,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .pay-val { display: inline-flex; align-items: center; gap: 0.2em; font-size: 1.7em; font-weight: 900; line-height: 1.1; }
 .pay-tip .pay-val { color: var(--green); }
 .ticket-pay .pay-val { white-space: nowrap; }
-.tip-help {
-  display: flex; align-items: center; gap: 0.8em; max-width: min(44em, 100%); padding: 0.6em 1em;
-  background: var(--cream); border: var(--line); border-radius: 0.9em; box-shadow: var(--drop); color: var(--ink);
-}
-.tip-help-ico { width: 2.2em; height: 2.2em; flex: none; }
-.tip-help-ico.fb { width: auto; height: auto; font-size: 1.8em; }
-.tip-help-body { display: flex; flex-direction: column; gap: 0.15em; font-size: max(12px, 0.95em); line-height: 1.3; }
-.tip-help-body strong { color: var(--orange-lo); text-transform: uppercase; letter-spacing: 0.06em; font-size: max(11px, 0.85em); }
 .pay-ico { width: 1em; height: 1em; }
 
 /* ---- YOLDAŞ update: card flip ---- */
@@ -790,50 +785,31 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 @keyframes flip { from { opacity: 0; transform: rotateY(90deg) scale(0.9); } }
 .upd-face { position: absolute; inset: 0; filter: drop-shadow(0 0.35em 0 var(--ink)); }
 .upd-img { width: 100%; height: 100%; object-fit: contain; border-radius: 7% / 5.2%; } /* card art has opaque corners */
-/* Drawn stand-in for missing card art, in the cards' look: asphalt frame, title banner, icon on a sunburst */
+/* A card: asphalt frame, title banner, the picture, the maker's name */
 .upd-fb {
-  --acc: var(--orange);
   padding: 4.5%; background: var(--asphalt); border: var(--line);
   box-shadow: inset 0 0 0 0.25em #3c3a38;
 }
 .upd-fb-panel {
-  position: relative; height: 100%; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center;
-  border: var(--line); border-radius: 6% / 4.5%;
-  background:
-    radial-gradient(circle at 50% 56%, var(--paper) 0 24%, transparent 24.5%),
-    repeating-conic-gradient(from 0deg at 50% 56%, var(--acc) 0 9deg, color-mix(in srgb, var(--acc) 72%, var(--paper)) 9deg 18deg);
+  height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center;
+  background: var(--orange); border: var(--line); border-radius: 6% / 4.5%;
 }
 .upd-fb-title {
-  position: relative; z-index: 1; margin: 7% -2% 0; width: 104%; padding: 0.35em 0.4em;
-  background: var(--paper); border-block: var(--line); color: var(--ink);
-  font-weight: 900; font-size: max(11px, 8.5cqw); line-height: 1.2; text-transform: uppercase; text-align: center; /* room for İ, Ğ marks */
-  box-shadow: 0 0.18em 0 var(--ink);
+  position: relative; z-index: 1; flex: 1; display: grid; place-items: center; width: 100%; padding: 0.1em 0.4em;
+  background: var(--paper); border-bottom: var(--line); color: var(--ink);
+  font-weight: 900; font-size: max(11px, 8cqw); line-height: 1.15; text-transform: uppercase; text-align: center; /* room for İ, Ğ marks */
 }
-.upd-fb-art { flex: 1; display: grid; place-items: center; width: 100%; }
-.upd-fb-ico { width: 52%; height: auto; filter: drop-shadow(0 0.25em 0 rgba(38, 34, 31, 0.55)); transform: rotate(-6deg); }
-.upd-fb-ico.fb { width: auto; font-size: 22cqw; }
+.upd-fb-art { flex: none; width: 100%; aspect-ratio: 1; object-fit: cover; }
 .upd-fb-brand {
-  margin-bottom: 6%; padding: 0.2em 0.8em; border-radius: 99px;
-  background: var(--ink); color: var(--cream); font-weight: 900; font-size: max(11px, 5cqw); letter-spacing: 0.12em;
-}
-.upd-label {
-  position: absolute; left: 6%; right: 6%; top: 3.5%; height: 24%;
-  display: grid; place-items: center; padding: 0 0.4em;
-  background: var(--paper); color: var(--ink); border: var(--line); border-radius: 0.6em;
-  font-weight: 900; font-size: 9cqw; line-height: 1.2; text-align: center; text-transform: uppercase;
+  flex: none; width: 100%; padding: 0.3em 0; border-top: var(--line);
+  background: var(--ink); color: var(--cream); font-weight: 900; font-size: max(11px, 5cqw); line-height: 1.1; letter-spacing: 0.12em; text-align: center;
 }
 .upd-front { container-type: inline-size; } /* label text scales with the card */
 /* a card drawn this small (upright phones list them beside their names) can't print a readable banner: the name
    and family are right next to it */
 @container (max-width: 120px) {
   .upd-fb-title, .upd-fb-brand { display: none; }
-  /* without the banner the icon centres in the panel: the sunburst and its disc follow it */
-  .upd-fb-panel {
-    background:
-      radial-gradient(circle at 50% 50%, var(--paper) 0 24%, transparent 24.5%),
-      repeating-conic-gradient(from 0deg at 50% 50%, var(--acc) 0 9deg, color-mix(in srgb, var(--acc) 72%, var(--paper)) 9deg 18deg);
-  }
+  .upd-fb-art { height: 100%; aspect-ratio: auto; }
 }
 .upd-info { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
 .upd-name { font-size: 1.3em; font-weight: 900; }
@@ -924,7 +900,6 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .perk-good { background: #cfe3c9; }
 .perk-warn { background: transparent; border-style: dashed; opacity: 0.8; }
 .perk-ico { width: 1.7em; height: 1.7em; flex: none; }
-.perk-ico.fb { width: 1.7em; font-size: 1.2em; }
 .cont-btns { display: flex; flex-direction: column; gap: 0.6em; margin-top: 0.2em; }
 .cont-btns .btn { width: 100%; min-width: 0; }
 .btn-cont { gap: 0.6em; padding-left: 0.9em; }
@@ -1115,12 +1090,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
   .scr-board:not(.scr-only) .scr-sub { display: none; } /* one fixed job: why there is nothing to choose */
-  .screen.scr-board:has(.tip-help) { gap: 0.3em; } /* the tip ends above the subtitle */
   /* the explanation as one paragraph across the width: two lines instead of four */
-  .tip-help { max-width: 100%; padding: 0.35em 0.8em; gap: 0.6em; }
-  .tip-help-ico { width: 1.6em; height: 1.6em; }
-  .tip-help-body { display: block; }
-  .tip-help-body strong { margin-right: 0.5em; }
   .scr-head { gap: 0.4em 0.6em; padding-right: 7em; } /* clear of the corner buttons */
   /* touch: the corner is 2 × 44 px + gap; board / update head chips end left of it */
   html.is-touch .scr-head { padding-right: calc(88px + 1.6em); }
@@ -1149,13 +1119,12 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .ticket::before { top: 0.3em; }
   .ticket-key { display: none; }
   .badges { min-height: 1.3em; }
-  .ticket-art { height: 3em; }
-  .ticket-img { width: 3em; height: 3em; }
+  .ticket-art { height: 4em; }
+  .ticket-img { width: 4em; height: 4em; }
   .ticket-img.fb { font-size: 2.4em; }
   .ticket-item { font-size: 1.15em; }
   .ticket-route { padding: 0.3em 0; gap: 0.1em; }
   .pay-val { font-size: 1.3em; }
-  .tip-help-body { font-size: max(12px, 1.05em); }
 
   /* the text column is wider than the art, so a description takes two or three lines, not five */
   .upd-cards { grid-template-columns: repeat(3, minmax(0, 13em)); gap: 1.4em; }
@@ -1196,7 +1165,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .pair-key { display: none; }
   #ui:has(.pair) .hud-result.docked { display: none; } /* the folded receipt would lie on the strip */
   #ui:has(.hud-result.show.docked) .ticket-locked { visibility: hidden; } /* the teaser gives its place to the receipt while that is up */
-  .locked-ico { font-size: 1.3em; }
+  .locked-ico { width: 1.7em; height: 1.7em; }
 
   /* continue: info on the left, the two big buttons on the right, between the thumbs */
   .screen.scr-continue { padding-bottom: calc(var(--inset-b) + 2.2em); } /* clear of the docked subtitle */
@@ -1346,7 +1315,12 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 /* nav phone states from shift modifiers */
 .phone-lock { display: none; position: absolute; inset: 0; place-items: center; font-weight: 900; font-size: 1.15em; color: var(--cream); text-shadow: 0 0.1em 0 var(--ink); }
 .phone-turn.locked { background: var(--asphalt); box-shadow: inset 0 -0.35em 0 var(--ink); }
-.phone-turn.locked .phone-lock { display: grid; }
+.phone-turn.locked .phone-lock { display: flex; align-items: center; justify-content: center; gap: 0.3em; }
+.lock-ico { width: 1.5em; height: 1.5em; }
+@container app (max-height: 500px) {
+  .phone-turn.locked .phone-lock { flex-direction: column; gap: 0.1em; font-size: 11px; }
+  .lock-ico { width: 2em; height: 2em; }
+}
 .phone-dead { display: none; }
 .hud-phone.dead .phone-screen > :not(.phone-dead) { visibility: hidden; }
 .hud-phone.dead .phone-screen { background: #0e0d0c; }

@@ -3,121 +3,120 @@ import { PERKS } from './perks';
 import { weekRule, type WeekView } from './week';
 import type { ShiftModifiers, UpdateDef, UpdateGroup, UpdateId } from './types';
 
-const art = (id: UpdateId) => `ui/cards/${id}.png`;
 const t = (en: string, tr: string) => ({ en, tr });
 
 // YOLDAŞ's updates (GDD §2.0.5): every shift opens with one, nobody chooses it and none of them pays.
 const YOLDAS_UPDATES: UpdateDef[] = [
   {
-    id: 'reverse_lr', family: 'update', group: 'directions', card: art('reverse_lr'), line: 'upd_reverse',
+    id: 'reverse_lr', family: 'update', group: 'directions', line: 'upd_reverse',
     name: t('Reverse Left-Right v2', 'Ters Sol-Sağ v2'),
     desc: t('She says left when she means right. The arrow too.', 'Sağ derken solu kastediyor. Ok da öyle.'),
     mods: { swapLeftRight: true },
   },
   {
-    id: 'sponsored', family: 'update', group: 'road', card: art('sponsored'), line: 'upd_sponsored',
+    id: 'sponsored', family: 'update', group: 'road', line: 'upd_sponsored',
     name: t('Sponsored Route', 'Sponsorlu Rota'),
     desc: t("Today's roads all lead past one shop.", 'Bugün bütün yollar aynı dükkânın önünden geçiyor.'),
     mods: { sponsored: true },
   },
   {
-    id: 'silent', family: 'update', group: 'speech', card: art('silent'), line: 'upd_silent',
+    id: 'silent', family: 'update', group: 'speech', line: 'upd_silent',
     name: t('Silent Mode', 'Sessiz Mod'),
     desc: t('Not a word, only emoji. The arrow shows up late.', 'Tek kelime yok, sadece emoji. Ok da geç çıkıyor.'),
     mods: { silent: true },
   },
   {
-    id: 'rhyme', family: 'update', group: 'speech', card: art('rhyme'), line: 'upd_rhyme',
+    id: 'rhyme', family: 'update', group: 'speech', line: 'upd_rhyme',
     name: t('Rhyme Engine v1', 'Kafiye Motoru v1'),
     desc: t('She rhymes, so every direction comes late.', 'Kafiye arıyor, o yüzden tarif geç geliyor.'),
     mods: { rhyme: true, callDistance: 18 },
   },
   {
-    id: 'beta_voice', family: 'update', group: 'speech', card: art('beta_voice'), line: 'upd_beta',
+    id: 'beta_voice', family: 'update', group: 'speech', line: 'upd_beta',
     name: t('Beta Voice', 'Beta Ses'),
     desc: t('Half of what she says comes in the wrong language.', 'Dediklerinin yarısı yanlış dilde.'),
     mods: { betaVoice: true },
   },
   {
-    id: 'ai', family: 'update', group: 'lies', card: art('ai'), line: 'upd_ai',
+    id: 'ai', family: 'update', group: 'lies', line: 'upd_ai',
     name: t('AI Integration v2.0', 'Yapay Zekâ Entegrasyonu v2.0'),
     desc: t('Twice the lies, and harder to spot.', 'İki kat yalan, anlaması da daha zor.'),
     mods: { lieChanceMul: 2, tellChanceMul: 0.6 },
   },
   {
-    id: 'offline', family: 'update', group: 'directions', card: art('offline'), line: 'upd_offline',
+    id: 'offline', family: 'update', group: 'directions', line: 'upd_offline',
     name: t('1987 Map', '1987 Haritası'),
     desc: t('Old street names, no distances.', 'Sokakların eski adı var, mesafe yok.'),
     mods: { oldMap: true, hideDistance: true, lieChanceMul: 1.3 },
   },
   {
-    id: 'confidence', family: 'update', group: 'directions', card: art('confidence'), line: 'upd_confidence',
+    id: 'confidence', family: 'update', group: 'directions', line: 'upd_confidence',
     name: t('Confidence Meter v1', 'Güven Ölçer v1'),
     desc: t('She tells you how sure she is. In percent. Made up.', 'Ne kadar emin olduğunu yüzdeyle söylüyor. Kafadan.'),
     mods: { confidence: true },
   },
   {
-    id: 'crowdsourced', family: 'update', group: 'speech', card: art('crowdsourced'), line: 'upd_crowd',
+    id: 'crowdsourced', family: 'update', group: 'speech', line: 'upd_crowd',
     name: t('Crowdsourced Routes', 'Kitle Kaynaklı Rotalar'),
     desc: t('Half the directions are user comments.', 'Tariflerin yarısı kullanıcı yorumu.'),
     mods: { crowd: true },
   },
   {
-    id: 'premium', family: 'update', group: 'directions', card: art('premium'), line: 'upd_premium',
+    id: 'premium', family: 'update', group: 'directions', line: 'upd_premium',
     name: t('Premium Trial', 'Premium Deneme'),
     desc: t('One perfect minute. After that some turns are locked.', 'Bir dakika kusursuz. Sonra bazı dönüşler kilitli.'),
     mods: { premium: true },
   },
   {
-    id: 'teyze_voice', family: 'update', group: 'speech', card: art('teyze_voice'), line: 'upd_teyze',
+    id: 'teyze_voice', family: 'update', group: 'speech', line: 'upd_teyze',
     name: t('Teyze Voice Pack', 'Teyze Ses Paketi'),
     desc: t('Directions by landmark. Some of them still stand.', 'Tarif yer işaretiyle. Bazıları hâlâ duruyor.'),
     mods: { teyzeVoice: true },
   },
   {
-    id: 'merge', family: 'update', group: 'lies', card: art('merge'), line: 'upd_merge',
+    id: 'merge', family: 'update', group: 'lies', line: 'upd_merge',
     name: t('Merge Update', 'Birleşme Güncellemesi'),
     desc: t('Two voices take turns. One never lies, the other loves to.', 'İki ses sırayla konuşuyor. Biri dürüst, öbürü hiç değil.'),
     mods: { merge: true },
   },
   {
-    id: 'ad', family: 'update', group: 'road', card: '', line: 'upd_ad',
+    id: 'ad', family: 'update', group: 'road', line: 'upd_ad',
     name: t('Fullscreen Ad', 'Tam Ekran Reklam'),
     desc: t('Ads cover her arrow every now and then. Skip them.', 'Arada okun üstüne reklam çıkıyor. Geçebilirsin.'),
     mods: { ad: true },
   },
   {
-    id: 'traffic', family: 'update', group: 'road', card: '', line: 'upd_traffic',
+    id: 'traffic', family: 'update', group: 'road', line: 'upd_traffic',
     name: t('Live Traffic Beta', 'Canlı Trafik Beta'),
     desc: t('The streets are jammed, and nobody is moving.', 'Yollar kilit, kimse kıpırdamıyor.'),
     mods: { trafficMul: 1.6, jam: true },
   },
   {
-    id: 'confessor', family: 'update', group: 'lies', card: '', line: 'upd_confessor',
+    id: 'confessor', family: 'update', group: 'lies', line: 'upd_confessor',
     name: t('Conscience Beta', 'Vicdan Beta'),
     desc: t('She still lies, then feels bad and tells you.', 'Yine yalan söylüyor, sonra dayanamayıp itiraf ediyor.'),
     mods: { confessor: true },
   },
   {
-    id: 'scenic', family: 'update', group: 'lies', card: '', line: 'upd_scenic',
+    id: 'scenic', family: 'update', group: 'lies', line: 'upd_scenic',
     name: t('Scenic Route', 'Manzaralı Rota'),
     desc: t('Every lie is the long way round. Lovely view, though.', 'Her yalanı uzun yol. Ama manzara güzel.'),
     mods: { scenic: true },
   },
   {
-    id: 'convoy', family: 'update', group: 'road', card: '', line: 'upd_convoy',
+    id: 'convoy', family: 'update', group: 'road', line: 'upd_convoy',
     name: t('Wedding Season', 'Düğün Sezonu'),
     desc: t('Slow, honking wedding convoys are out on the streets.', 'Sokaklarda ağır ağır giden, korna çalan düğün konvoyları var.'),
     mods: { convoy: true },
   },
   {
-    id: 'battery', family: 'update', group: 'road', card: '', line: 'upd_battery',
+    id: 'battery', family: 'update', group: 'road', line: 'upd_battery',
     name: t('Battery 5%', 'Şarj %5'),
     desc: t('Her phone keeps blacking out, and the target arrow with it.', 'Telefonu gidip geliyor, hedef oku da onunla.'),
     mods: { battery: true },
   },
   {
-    id: 'night', family: 'update', group: 'road', card: '', line: 'upd_night',
+    id: 'night', family: 'update', group: 'road', line: 'upd_night',
     name: t('Night Shift', 'Gece Mesaisi'),
     desc: t('You start at nine. In the evening.', 'Mesai dokuzda başlıyor. Akşam dokuzda.'),
     mods: { night: true, trafficMul: 0.6 },

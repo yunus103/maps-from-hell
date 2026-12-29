@@ -71,13 +71,13 @@ function portrait(d: ShareData): string {
   return d.summary.rating < 3.5 ? 'sarcastic.png' : 'passive_aggressive.png';
 }
 
-// The ride and its bling: "🛵 Courier Moto · 🧿 Evil eye bead · “ÇARPMA ÇAYIM DÖKÜLÜR”".
+// The ride and its bling: "Courier Moto · Evil eye bead · “ÇARPMA ÇAYIM DÖKÜLÜR”".
 function rideLine(): string {
   const v = activeVehicle();
-  const bits = [`${v.emoji} ${tx(v.name)}`];
+  const bits = [tx(v.name)];
   for (const slot of ['mirror', 'roof'] as const) {
     const c = equippedCosmetic(slot);
-    if (c) bits.push(`${c.icon} ${tx(c.name)}`);
+    if (c) bits.push(tx(c.name));
   }
   const sticker = equippedCosmetic('sticker');
   if (sticker?.text) bits.push(`“${sticker.text}”`);

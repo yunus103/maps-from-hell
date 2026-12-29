@@ -5,10 +5,10 @@ import { UPDATES } from '../game/updates';
 import { cosmetic } from '../game/cosmetics';
 import { tx } from '../game/lang';
 import { openDialog } from './dialog';
-import { el } from './hud';
+import { el, pic } from './hud';
 import './career.css';
 
-const POWER_ICON = ['', '🗺️', '🃏', '📦', '💰', '🎬']; // by rank index
+const powerPic = (rank: number) => `ui/items/${['moped', 'map', 'cards', 'parcels', 'money', 'clapper'][rank]}.webp`;
 export const RAISE_PCT = Math.round(RAISE_PER_RANK * 100);
 
 const T = {
@@ -48,7 +48,7 @@ export function unlockLines(unlocked: Unlock[]): string[] {
 export function powerRow(parent: HTMLElement, rank: RankDef, cls: string) {
   if (!rank.power) return;
   const row = el('div', cls, parent);
-  el('span', 'won-ico fb', row, POWER_ICON[rank.index]);
+  pic(powerPic(rank.index), '', 'won-ico', row);
   const text = el('div', 'won-text', row);
   el('strong', '', text, tx(rank.power.name));
   el('span', '', text, tx(rank.power.desc));
@@ -64,8 +64,8 @@ export function openRanks(host: HTMLElement, opener?: HTMLElement | null, replay
   for (const r of RANKS) {
     const known = r.index <= now + 1;
     const row = el('div', `rk${r.index === now ? ' now' : ''}${r.index < now ? ' done' : ''}${known ? '' : ' secret'}`, list);
-    const ico = r.index < now ? '✓' : !known ? '?' : r.power ? POWER_ICON[r.index] : '🛵';
-    el('span', 'rk-ico', row, ico);
+    if (r.index >= now && known) pic(powerPic(r.index), '', 'rk-ico', row);
+    else el('span', 'rk-ico', row, known ? '✓' : '?');
     const text = el('div', 'rk-text', row);
     const head = el('div', 'rk-head', text);
     el('strong', '', head, tx(r.name));

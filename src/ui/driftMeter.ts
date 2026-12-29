@@ -41,7 +41,9 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
   const gauge = el('div', 'drift-gauge', row);
   el('div', 'drift-needle', gauge);
   const angle = el('span', 'drift-angle num', row);
-  const risk = el('span', 'drift-risk num', row);
+  const risk = el('span', 'drift-risk num', row); // a load that breaks pays more
+  pic('ui/icons/fragile.svg', '', 'drift-risk-ico', risk);
+  const riskMul = el('span', '', risk);
   const pops = el('div', 'drift-pops', wrap);
   const pool: HTMLElement[] = [];
   for (let i = 0; i < POPUPS; i++) {
@@ -189,7 +191,7 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
     setText(angle, `${deg}°`);
 
     setClass(risk, 'show', v.bonusMul > 1);
-    if (v.bonusMul > 1) setText(risk, `${v.bonusMul >= 1.5 ? '🎂' : '📦'} ×${decimal(v.bonusMul)}`);
+    if (v.bonusMul > 1) setText(riskMul, `×${decimal(v.bonusMul)}`);
   }
 
   return { update, event };

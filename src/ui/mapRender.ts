@@ -31,12 +31,12 @@ export const MINOR_ZOOM = 3.5; // sokak labels from here
 const DISTRICT_NAME_FADE = [2, 2.6]; // district names fade out over this zoom range
 const PLACE_KINDS = ['mechanic', 'garage', 'dealer'] as const;
 type PlaceKind = (typeof PLACE_KINDS)[number];
-const PLACE_STYLE: Record<PlaceKind, { fill: string; glyph: string }> = {
-  mechanic: { fill: '#d9702e', glyph: '🔧' },
-  garage: { fill: '#6fa8dc', glyph: '🏠' },
-  dealer: { fill: '#f0b43c', glyph: '🚗' },
+const PLACE_STYLE: Record<PlaceKind, { fill: string; pic: string }> = {
+  mechanic: { fill: '#ffdcae', pic: 'ui/icons/mechanic.svg' },
+  garage: { fill: '#cfe3f7', pic: 'ui/garage/tyre.webp' },
+  dealer: { fill: '#fbe6ae', pic: 'ui/garage/vehicles/hatch.webp' },
 };
-export const placeGlyph = (k: PlaceKind) => PLACE_STYLE[k].glyph;
+export const placePic = (k: PlaceKind) => PLACE_STYLE[k].pic;
 
 export type Landmark = { id: string; name: L10n; x: number; z: number; r: number };
 
@@ -341,17 +341,15 @@ export function drawMap(g: CanvasRenderingContext2D, w: number, h: number, dpr: 
   for (const id of info.revealed) fakeMark(id, '?', PICKUP);
 
   // Garage / dealer / mechanic.
-  const pr = mk * 0.8;
-  const mech = image('ui/icons/mechanic.svg');
+  const pr = mk;
   for (const p of m.places) {
     const x = sx(p.x), y = sy(p.z);
     if (x < -pr || y < -pr || x > w + pr || y > h + pr) continue;
     sticker(g, x, y, pr, PLACE_STYLE[p.kind].fill);
-    if (p.kind === 'mechanic' && mech) g.drawImage(mech, x - pr * 0.72, y - pr * 0.72, pr * 1.44, pr * 1.44);
-    else {
-      g.font = `${Math.round(pr * 1.1)}px ${o.family}`;
-      g.fillStyle = INK;
-      g.fillText(PLACE_STYLE[p.kind].glyph, x, y + pr * 0.05);
+    const pic = image(PLACE_STYLE[p.kind].pic);
+    if (pic) {
+      const k = (pr * 1.6) / Math.max(pic.naturalWidth, pic.naturalHeight);
+      g.drawImage(pic, x - (pic.naturalWidth * k) / 2, y - (pic.naturalHeight * k) / 2, pic.naturalWidth * k, pic.naturalHeight * k);
     }
     occ.push(x, y, pr + 2);
   }

@@ -29,8 +29,9 @@ type Variant = VehicleJobVariant & { rider?: PassengerId; rule?: JobRule; to?: S
 type Job = Omit<VehicleJob, 'variants'> & { variants: Variant[] };
 
 const t = (en: string, tr: string): L10n => ({ en, tr });
-const it = (en: string, tr: string, emoji: string, pkg: Variant['item']['package'], shop: ShopTag | null, soul?: LoadSoul): Variant['item'] =>
-  ({ name: t(en, tr), emoji, package: pkg, shop, ...(soul ? { soul } : {}) });
+// `art`: the picture's file under ui/orders/
+const it = (en: string, tr: string, art: string, pkg: Variant['item']['package'], shop: ShopTag | null, soul?: LoadSoul): Variant['item'] =>
+  ({ name: t(en, tr), icon: `ui/orders/${art}`, package: pkg, shop, ...(soul ? { soul } : {}) });
 const ride = (id: string, rider: PassengerId, en: string, tr: string, phone: L10n, door: L10n): Variant =>
   ({ id, rider, item: it(en, tr, '', 'passenger', null), phone, door });
 
@@ -52,13 +53,13 @@ const JOBS: Job[] = [
   {
     id: 'pazar_donusu', name: t('Back from the Market', 'Pazar Dönüşü'), cargoTier: 1, payMul: 1.4, rule: { kind: 'plain' },
     variants: [
-      { id: 'pz_file', item: it('Full market bag', 'Dolu pazar filesi', '🧺', 'normal', 'grocer'),
+      { id: 'pz_file', item: it('Full market bag', 'Dolu pazar filesi', 'market_net.webp', 'normal', 'grocer'),
         phone: t("Bought it at the market, couldn't carry it. Tomatoes are at the bottom, don't squash them.", 'Pazardan aldım, taşıyamadım. Domatesler altta, ezme sakın.'),
         door: t('Is it all there? I counted the parsley, mind you.', 'Hepsi tamam mı? Maydanozu saydım bak, eksik olmasın.') },
-      { id: 'pz_domates', item: it('Crate of tomatoes', 'Kasa domates', '🍅', 'heavy', 'grocer'),
+      { id: 'pz_domates', item: it('Crate of tomatoes', 'Kasa domates', 'tomatoes.webp', 'heavy', 'grocer'),
         phone: t('Got a crate of tomatoes for paste. Bring it to my door, would you.', 'Salçalık bir kasa domates aldım, kapıya kadar getiriver.'),
         door: t("Paste is on us this winter. I'll save you a jar.", 'Bu kış salça bizden, sana da bir kavanoz ayırırım.') },
-      { id: 'pz_poset', item: it('Three market bags', 'Üç poşet pazar', '🛍️', 'normal', 'grocer'),
+      { id: 'pz_poset', item: it('Three market bags', 'Üç poşet pazar', 'market_bags.webp', 'normal', 'grocer'),
         phone: t("I left three bags at the greengrocer's. Just say my name, he'll hand them over.", 'Manava üç poşet bıraktım, adımı söyle verir.'),
         door: t('Thought my arm was going to fall off. Thanks, really.', 'Kolum kopacak sandım, sağ ol be.') },
     ],
@@ -66,22 +67,22 @@ const JOBS: Job[] = [
   {
     id: 'kapida_kaldim', name: t('Locked Out', 'Kapıda Kaldım'), vehicles: ['moto'], payMul: 1.6, timeMul: 0.7, rule: { kind: 'plain' },
     variants: [
-      { id: 'kk_anahtar', item: it('Spare key', 'Yedek anahtar', '🔑', 'normal', null),
+      { id: 'kk_anahtar', item: it('Spare key', 'Yedek anahtar', 'house_key.webp', 'normal', null),
         phone: t("I'm locked out, the spare key's at my mum's. Can you run it over?", 'Kapıda kaldım abi, yedek anahtar annemde. Bir koşu getirir misin?'),
         door: t("I've been sitting on the stairs for half an hour. Bless you.", 'Yarım saattir merdivende oturuyorum, Allah razı olsun.') },
-      { id: 'kk_sarj', item: it('Phone charger', 'Şarj aleti', '🔌', 'normal', null),
+      { id: 'kk_sarj', item: it('Phone charger', 'Şarj aleti', 'charger.png', 'normal', null),
         phone: t("Phone's on three percent and I left the charger at a friend's. If it dies, I'm done.", 'Telefon yüzde üçte, şarjı arkadaşta unuttum. Kapanırsa yandım.'),
         door: t('Made it at one percent. Like a movie.', 'Yüzde birde yetiştin, film gibi.') },
-      { id: 'kk_kimlik', item: it('Exam ID card', 'Sınav kimliği', '🪪', 'normal', null),
+      { id: 'kk_kimlik', item: it('Exam ID card', 'Sınav kimliği', 'id_card.webp', 'normal', null),
         phone: t("Exam starts in twenty minutes and my ID's at home! Mum's waiting at the door, grab it.", 'Sınava yirmi dakika var, kimlik evde kaldı! Annem kapıda, al gel.'),
         door: t("Made it! If I fail now, at least it's not on you.", 'Yetişti! Sınavdan kalırsam artık senin suçun değil.') },
-      { id: 'kk_evrak', item: it('Signed papers', 'İmzalı evrak', '📜', 'normal', 'stationery'),
+      { id: 'kk_evrak', item: it('Signed papers', 'İmzalı evrak', 'documents.png', 'normal', 'stationery'),
         phone: t("Papers are signed, they're at the stationer's. The notary closes in ten minutes, you need to fly.", 'Evrak imzalandı, kırtasiyede. Noter on dakikaya kapanıyor, uçman lazım.'),
         door: t('Just in time. If you were a minute later, I was done for.', 'Tam zamanında. Bir dakika geç kalsan bitmiştim.') },
-      { id: 'kk_ilac', item: it("Dad's medicine", 'Babamın ilacı', '💊', 'normal', 'pharmacy'),
+      { id: 'kk_ilac', item: it("Dad's medicine", 'Babamın ilacı', 'medicine.png', 'normal', 'pharmacy'),
         phone: t("Dad's run out of his meds. The pharmacy has them ready. Quick, please.", 'Babamın ilacı bitmiş, eczane hazırladı. Çabuk ama.'),
         door: t('Right on time. Dad says I owe you a tea.', 'Tam vaktinde geldin. Babam "çocuğa bir çay ısmarla" diyor.') },
-      { id: 'kk_gozluk', item: it('Glasses', 'Gözlük', '👓', 'normal', null),
+      { id: 'kk_gozluk', item: it('Glasses', 'Gözlük', 'glasses_case.webp', 'normal', null),
         phone: t("Left my glasses at home, I can't see a thing. My wife's at the door, get them from her.", 'Gözlüğü evde unuttum, hiçbir şey göremiyorum. Eşim kapıda, ondan alıver.'),
         door: t("Oh, it's you? Honestly couldn't tell. Now I can.", 'Ha, sen miydin? Valla tanıyamadım, şimdi oldu.') },
     ],
@@ -89,13 +90,13 @@ const JOBS: Job[] = [
   {
     id: 'carsi_turu', name: t('Neighbourhood Round', 'Çarşı Turu'), vehicles: ['moto'], payMul: 2.0, rule: { kind: 'multiDrop', stops: 3 },
     variants: [
-      { id: 'ct_simit', item: it('Simit round (3 homes)', 'Simit turu (3 ev)', '🥯', 'normal', 'bakery'),
+      { id: 'ct_simit', item: it('Simit round (3 homes)', 'Simit turu (3 ev)', 'simit.png', 'normal', 'bakery'),
         phone: t('Simit for three houses in the neighbourhood. Get them there warm.', 'Mahallede üç eve simit gidecek, hepsi sıcak gitsin.'),
         door: t("We're the last stop? Still warm. Nice one.", 'Son durak biz miyiz? Simit hâlâ sıcak, helal.') },
-      { id: 'ct_ilac', item: it('Pharmacy round (3 homes)', 'Eczane turu (3 ev)', '💊', 'normal', 'pharmacy'),
+      { id: 'ct_ilac', item: it('Pharmacy round (3 homes)', 'Eczane turu (3 ev)', 'medicine.png', 'normal', 'pharmacy'),
         phone: t("Three of our elderly customers need their meds. Addresses are on the boxes, don't mix them up.", 'Üç yaşlıya ilaç gidecek, adresler kutunun üstünde. Karıştırma.'),
         door: t('Mine came too? Thank God. Now if you could just take my blood pressure...', 'Benimki de geldi mi? Şükür. Bir de tansiyonumu ölçsen tam olacak.') },
-      { id: 'ct_davetiye', item: it('Wedding invitations (3 homes)', 'Düğün davetiyesi (3 ev)', '✉️', 'normal', 'stationery'),
+      { id: 'ct_davetiye', item: it('Wedding invitations (3 homes)', 'Düğün davetiyesi (3 ev)', 'invitations.webp', 'normal', 'stationery'),
         phone: t("My daughter's invitations are printed. Three relatives get them by hand, post would be rude.", 'Kızın davetiyeleri basıldı, üç akrabaya elden gidecek. Postayla olmaz, ayıp olur.'),
         door: t("An invitation? Well, now we can't say no.", 'Davetiye mi? Artık gelmeyiz diyemeyiz, eline sağlık.') },
     ],
@@ -103,22 +104,22 @@ const JOBS: Job[] = [
   {
     id: 'orta_esya', name: t('Mid-size Haul', 'Orta Boy Eşya'), cargoTier: 2, payMul: 2.0, rule: { kind: 'plain' },
     variants: [
-      { id: 'oe_koltuk', item: it('Armchair', 'Tekli koltuk', '🛋️', 'heavy', null),
+      { id: 'oe_koltuk', item: it('Armchair', 'Tekli koltuk', 'armchair.webp', 'heavy', null),
         phone: t("My mum's armchair is coming to us. It's old but precious, don't scratch it.", 'Annemin berjeri bize gelecek. Eski ama kıymetli, çizme.'),
         door: t('My late grandpa napped in this. My turn now.', 'Rahmetli dedem bunun üstünde uyurdu, şimdi sıra bende.') },
-      { id: 'oe_masa', item: it('Folding table', 'Katlanır masa', '🪑', 'heavy', null),
+      { id: 'oe_masa', item: it('Folding table', 'Katlanır masa', 'folding_table.webp', 'heavy', null),
         phone: t("Guests tonight, we're borrowing a folding table. You bring it, I'll sort the chairs.", 'Akşam misafir var, komşudan katlanır masa alıyoruz. Sen getir, sandalyeler bende.'),
         door: t("Table's here. Now if only dinner were ready.", 'Masa geldi, şimdi bir de yemek yetişse.') },
-      { id: 'oe_koli', item: it('Three boxes of books', 'Üç koli kitap', '📦', 'heavy', null),
+      { id: 'oe_koli', item: it('Three boxes of books', 'Üç koli kitap', 'book_boxes.webp', 'heavy', null),
         phone: t('Three boxes, all books. Heavy, but I need every one. One trip.', 'Üç koli var, hepsi kitap. Ağır ama hepsi lazım, tek seferde getir.'),
         door: t("The books are here. I bought them to read them... we'll see.", 'Kitaplar geldi. Okuyacağım diye almıştım, bakalım.') },
-      { id: 'oe_bisiklet', item: it('Bicycle', 'Bisiklet', '🚲', 'heavy', null),
+      { id: 'oe_bisiklet', item: it('Bicycle', 'Bisiklet', 'bicycle.webp', 'heavy', null),
         phone: t("The boy's bike is out of the repair shop. Will it fit in the back? Sure it will.", 'Oğlanın bisikleti tamirden çıktı. Arkaya sığar mı? Sığar sığar.'),
         door: t("My son was watching from the window. He's bouncing off the walls now.", 'Oğlan camdan bakıyordu, sevincinden zıplıyor şimdi.') },
-      { id: 'oe_buzdolabi', item: it('Mini fridge', 'Mini buzdolabı', '🧊', 'heavy', 'electronics'),
+      { id: 'oe_buzdolabi', item: it('Mini fridge', 'Mini buzdolabı', 'mini_fridge.webp', 'heavy', 'electronics'),
         phone: t('Need a mini fridge for the dorm. Keep it upright, they say it breaks lying down.', 'Yurda mini buzdolabı lazım. Dik taşı ama, yatırırsan bozulurmuş.'),
         door: t('Came upright? Great. Cold ayran all semester.', 'Dik geldi mi? Tamam, bu dönem ayran soğuk.') },
-      { id: 'oe_lahmacun', item: it('40 lahmacun (engagement)', '40 lahmacun (nişan)', '🫓', 'normal', 'lahmacun'),
+      { id: 'oe_lahmacun', item: it('40 lahmacun (engagement)', '40 lahmacun (nişan)', 'lahmacun_stack.webp', 'normal', 'lahmacun'),
         phone: t("Forty lahmacun for the engagement. The bride's family is waiting, don't embarrass us.", 'Nişana kırk lahmacun söyledik. Kız tarafı bekliyor, rezil etme bizi.'),
         door: t("Forty? Let me count... fine, thirty-nine's enough. One's yours.", 'Kırk tane mi? Say bakalım... Tamam, otuz dokuzu yeter, biri senin.') },
     ],
@@ -126,13 +127,13 @@ const JOBS: Job[] = [
   {
     id: 'toplu_pasta', name: t('Party Cakes', 'Toplu Pasta'), cargoTier: 2, payMul: 2.2, rule: { kind: 'plain' },
     variants: [
-      { id: 'tp_nisan', item: it('Engagement cake', 'Nişan pastası', '💍', 'fragile', 'bakery', 'cake'),
+      { id: 'tp_nisan', item: it('Engagement cake', 'Nişan pastası', 'engagement_cake.webp', 'fragile', 'bakery', 'cake'),
         phone: t("Engagement cake's ready. The names are on top, I don't want a single letter smudged.", 'Nişan pastası hazır. Üstünde isimler var, bir harfi bile kaysın istemem.'),
         door: t("Names still there? Phew. My mother-in-law would've made a scene.", 'İsimler duruyor mu? Oh, şükür. Kayınvalide görse olay çıkarırdı.') },
-      { id: 'tp_kina', item: it('Henna night cake', 'Kına pastası', '🎂', 'fragile', 'bakery', 'cake'),
+      { id: 'tp_kina', item: it('Henna night cake', 'Kına pastası', 'henna_cake.webp', 'fragile', 'bakery', 'cake'),
         phone: t('Two-tier cake for the henna night. Anything happens on the way, the bride cries. Just so you know.', 'Kına gecesine iki katlı pasta. Yolda bir şey olursa gelin ağlar, haberin olsun.'),
         door: t("Quick, in before the bride sees. It's a surprise.", 'Gelin görmeden içeri alalım, sürpriz bu.') },
-      { id: 'tp_sunnet', item: it('Circumcision party cake', 'Sünnet pastası', '🧁', 'fragile', 'bakery', 'cake'),
+      { id: 'tp_sunnet', item: it('Circumcision party cake', 'Sünnet pastası', 'party_cake.webp', 'fragile', 'bakery', 'cake'),
         phone: t("There's a horse on top. If its leg breaks, the kid will sulk all night.", 'Üstünde at var. Bacağı kırılırsa çocuk bütün gece küser.'),
         door: t("Horse is fine! The kid's crying anyway, at least the cake survived.", 'At sağlam! Çocuk zaten ağlıyor, bari pasta sağlam olsun.') },
     ],
@@ -140,13 +141,13 @@ const JOBS: Job[] = [
   {
     id: 'buyuk_esya', name: t('Big Haul', 'Büyük Eşya'), cargoTier: 3, payMul: 2.6, rule: { kind: 'plain' },
     variants: [
-      { id: 'be_koltuk', item: it('Three-seat sofa', 'Üçlü koltuk', '🛋️', 'heavy', null),
+      { id: 'be_koltuk', item: it('Three-seat sofa', 'Üçlü koltuk', 'sofa.webp', 'heavy', null),
         phone: t("Sold the three-seater, you're taking it to the buyer. It fits through the door, we measured.", 'Üçlü koltuğu sattım, alan adamın evine götüreceksin. Kapıdan geçer, ölçtük.'),
         door: t("They said it'd fit, let's see... never mind, we'll take it in over the balcony.", 'Geçer dediler, bakalım... Neyse, balkondan alırız.') },
-      { id: 'be_buzdolabi', item: it('Fridge', 'Buzdolabı', '🧊', 'heavy', 'electronics'),
+      { id: 'be_buzdolabi', item: it('Fridge', 'Buzdolabı', 'fridge.webp', 'heavy', 'electronics'),
         phone: t("Fridge broke, we bought a new one. The meat's thawing, be quick.", 'Buzdolabı bozuldu, yenisini aldık. Etler çözülüyor, hızlı ol.'),
         door: t('Welcome home, beautiful. Not you, the fridge.', 'Hoş geldin güzelim. Sen değil, buzdolabı.') },
-      { id: 'be_camasir', item: it('Washing machine', 'Çamaşır makinesi', '🧺', 'heavy', 'electronics', 'machine'),
+      { id: 'be_camasir', item: it('Washing machine', 'Çamaşır makinesi', 'washing_machine.png', 'heavy', 'electronics', 'machine'),
         phone: t("The laundry basket is overflowing. We're praying for this machine.", 'Kirli sepeti taştı, bu makineyi dua ederek bekliyoruz.'),
         door: t('Shall we hook it up now? Okay, okay, you get on with your day.', 'Hemen bağlayalım mı? Tamam tamam, sen işine bak.') },
     ],
@@ -154,10 +155,10 @@ const JOBS: Job[] = [
   {
     id: 'toptan', name: t('Wholesale Run', 'Toptan Teslimat'), cargoTier: 3, payMul: 2.5, rule: { kind: 'plain' },
     variants: [
-      { id: 'tt_damacana', to: 'grocer', item: it('Stacks of water jugs', 'Kasa kasa damacana', '💧', 'heavy', 'grocer'),
+      { id: 'tt_damacana', to: 'grocer', item: it('Stacks of water jugs', 'Kasa kasa damacana', 'water_crates.webp', 'heavy', 'grocer'),
         phone: t("I'm out of water and the whole street's thirsty. Twenty jugs, fast.", 'Su bitti kardeşim, mahalle susuz kaldı. Yirmi damacana, çabuk.'),
         door: t("You loaded all these yourself? Respect. I'm putting the kettle on.", 'Bunları tek başına mı yükledin? Helal, bir çay koyuyorum.') },
-      { id: 'tt_un', to: 'bakery', item: it('10 sacks of flour', '10 çuval un', '🌾', 'heavy', 'grocer'),
+      { id: 'tt_un', to: 'bakery', item: it('10 sacks of flour', '10 çuval un', 'flour_sacks.webp', 'heavy', 'grocer'),
         phone: t('Baker here. Not enough flour for the evening bread. Ten sacks, hurry.', 'Fırından arıyorum, akşam ekmeğine un yetmiyor. On çuval, acele.'),
         door: t("Flour's here, bread's on. First hot loaf is yours.", 'Un geldi, ekmek çıkıyor. İlk sıcak ekmek senin.') },
     ],
@@ -165,10 +166,10 @@ const JOBS: Job[] = [
   {
     id: 'salon_tasima', name: t('Big Move', 'Salon Taşıma'), cargoTier: 3, payMul: 3.0, rule: { kind: 'plain' },
     variants: [
-      { id: 'st_sandalye', item: it('200 chairs (wedding)', '200 sandalye (düğün)', '🪑', 'heavy', null),
+      { id: 'st_sandalye', item: it('200 chairs (wedding)', '200 sandalye (düğün)', 'chairs.webp', 'heavy', null),
         phone: t("The wedding hall is two hundred chairs short. The wedding's tonight, we have to make it.", 'Düğün salonunda iki yüz sandalye eksik çıktı. Akşam düğün var, yetiştirmemiz lazım.'),
         door: t("Chairs are here, nobody's standing. You come to the wedding too.", 'Sandalyeler geldi, kimse ayakta kalmaz. Düğüne sen de gel.') },
-      { id: 'st_ev', rule: { kind: 'multiDrop', stops: 2 }, item: it('House move (2 stops)', 'Ev taşıma (2 durak)', '🏠', 'heavy', null),
+      { id: 'st_ev', rule: { kind: 'multiDrop', stops: 2 }, item: it('House move (2 stops)', 'Ev taşıma (2 durak)', 'house_move.webp', 'heavy', null),
         phone: t("We're moving. Half goes to my mum's, half to the new flat. The boxes are labelled, don't mix them up.", 'Ev taşıyoruz. Yarısı anneme, yarısı yeni eve. Kolilerin üstünde yazıyor, karıştırma.'),
         door: t('Done? Done. If I ever move again, stop me.', 'Bitti mi? Bitti. Bir daha taşınırsam beni durdur.') },
     ],
@@ -226,19 +227,19 @@ const JOBS: Job[] = [
   {
     id: 'son_bes_dakika', name: t('Last Five Minutes', 'Son Beş Dakika'), vehicles: ['hatch'], payMul: 2.0, rule: { kind: 'timeAttack' },
     variants: [
-      { id: 'sb_kunefe', item: it('Hot künefe', 'Sıcak künefe', '🧀', 'urgent', 'kebab'),
+      { id: 'sb_kunefe', item: it('Hot künefe', 'Sıcak künefe', 'kunefe.png', 'urgent', 'kebab'),
         phone: t("Künefe's no good cold, you know that. You've got five minutes, I'm counting.", 'Künefe soğursa yenmez, biliyorsun. Beş dakikan var, sayıyorum.'),
         door: t("Cheese is still stretching! Alright, you're a master.", 'Peynir hâlâ uzuyor! Tamam, sen bu işin ustasısın.') },
-      { id: 'sb_dondurma', item: it('Ice cream (melting)', 'Dondurma (eriyor)', '🍦', 'urgent', 'icecream'),
+      { id: 'sb_dondurma', item: it('Ice cream (melting)', 'Dondurma (eriyor)', 'icecream.png', 'urgent', 'icecream'),
         phone: t('I want ice cream, not soup. Five minutes in this heat, no more.', 'Dondurma istedim, çorba değil. Bu sıcakta beş dakika, fazlası yok.'),
         door: t("Not melted! I wouldn't believe it if I hadn't seen it.", 'Erimemiş! Görmesem inanmazdım.') },
-      { id: 'sb_cicek', item: it('Apology bouquet', 'Özür buketi', '💐', 'normal', 'florist'),
+      { id: 'sb_cicek', item: it('Apology bouquet', 'Özür buketi', 'bouquet.png', 'normal', 'florist'),
         phone: t("Forgot our anniversary. My wife's home in five minutes, the flowers have to be on the table first.", 'Yıldönümünü unuttum abi. Karım beş dakikaya evde, çiçek ondan önce masada olmalı.'),
         door: t("Her car's outside, I'm off. You were never here, okay?", 'Arabası geldi, ben kaçtım. Sen hiç gelmedin, tamam mı?') },
-      { id: 'sb_pasta', item: it('Surprise cake', 'Sürpriz pasta', '🎂', 'fragile', 'bakery', 'cake'),
+      { id: 'sb_pasta', item: it('Surprise cake', 'Sürpriz pasta', 'cake.png', 'fragile', 'bakery', 'cake'),
         phone: t("Birthday surprise, she's coming up the stairs. Get the cake here before she does!", 'Doğum günü sürprizi, kız merdivenden çıkıyor. Pastayı ondan önce getir!'),
         door: t("Lights off, she's coming! You too, shh!", 'Işıkları kapatın, geliyor! Sen de sus, sen de!') },
-      { id: 'sb_iskender', item: it('İskender (butter on top)', 'İskender (tereyağlı)', '🍖', 'urgent', 'kebab'),
+      { id: 'sb_iskender', item: it('İskender (butter on top)', 'İskender (tereyağlı)', 'iskender.png', 'urgent', 'kebab'),
         phone: t("Butter goes on hot, otherwise what's the point. Fly over.", 'Tereyağı sıcakken dökülür, yoksa ne anlamı var. Uçarak gel.'),
         door: t("Butter's still sizzling. You're the man.", 'Tereyağı hâlâ cızırdıyor. Sen adamsın.') },
     ],
@@ -246,16 +247,16 @@ const JOBS: Job[] = [
   {
     id: 'sessiz_teslimat', name: t('Silent Delivery', 'Sessiz Teslimat'), vehicles: ['esuv'], payMul: 2.0, rule: { kind: 'quiet' },
     variants: [
-      { id: 'ss_mama', item: it('Baby formula', 'Bebek maması', '🍼', 'normal', 'pharmacy'),
+      { id: 'ss_mama', item: it('Baby formula', 'Bebek maması', 'formula.png', 'normal', 'pharmacy'),
         phone: t('The baby just fell asleep. No horn, no bell, just tap on the door. Please.', 'Bebek yeni uyudu. Korna yok, zil yok, kapıyı tıklat yeter. Ne olur.'),
         door: t("Shh... thanks, he didn't wake. Go quietly, please.", 'Şşş... Sağ ol, uyanmadı. Sessizce git, olur mu?') },
-      { id: 'ss_gece', item: it('Midnight chocolate', 'Gece yarısı çikolatası', '🍫', 'normal', 'grocer'),
+      { id: 'ss_gece', item: it('Midnight chocolate', 'Gece yarısı çikolatası', 'chocolate.webp', 'normal', 'grocer'),
         phone: t("Midnight chocolate craving. The whole house is asleep, come quietly.", 'Gece yarısı canım çikolata çekti. Evdekiler uyuyor, sessiz gel.'),
         door: t('Nobody saw, right? This delivery never happened.', 'Kimse görmedi, değil mi? Bu teslimat hiç yaşanmadı.') },
-      { id: 'ss_nobet', item: it('Night pharmacy medicine', 'Nöbetçi eczaneden ilaç', '💊', 'normal', 'pharmacy'),
+      { id: 'ss_nobet', item: it('Night pharmacy medicine', 'Nöbetçi eczaneden ilaç', 'medicine.png', 'normal', 'pharmacy'),
         phone: t("Mum's ill, she barely got to sleep. Get it from the night pharmacy and leave it without a sound.", 'Annem hasta, zor uyudu. Nöbetçi eczaneden al, ses çıkarmadan bırak.'),
         door: t("Didn't even hear you. Just how I wanted.", 'Sesini bile duymadım, tam istediğim gibi.') },
-      { id: 'ss_bez', item: it('Nappies', 'Bebek bezi', '🧷', 'normal', 'grocer'),
+      { id: 'ss_bez', item: it('Nappies', 'Bebek bezi', 'nappies.webp', 'normal', 'grocer'),
         phone: t("Out of nappies and the baby's asleep. If he wakes up, all hell breaks loose. Easy does it.", 'Bez bitti, bebek uyuyor. Uyanırsa kıyamet kopar, yavaş gel kardeşim.'),
         door: t("Still asleep. You're this house's hero.", 'Hâlâ uyuyor. Sen bu evin kahramanısın.') },
     ],
@@ -263,13 +264,13 @@ const JOBS: Job[] = [
   {
     id: 'klip_cekimi', name: t('Music Video Shoot', 'Klip Çekimi'), vehicles: ['muscle'], payMul: 2.5, rule: { kind: 'show' },
     variants: [
-      { id: 'kc_ekipman', item: it('Video gear', 'Çekim ekipmanı', '🎥', 'normal', 'electronics'),
+      { id: 'kc_ekipman', item: it('Video gear', 'Çekim ekipmanı', 'video_camera.webp', 'normal', 'electronics'),
         phone: t("We're shooting a video, bro. Bring the gear and slide in, the camera's rolling.", 'Klip çekiyoruz kanka. Malzemeyi getir, gelirken bir de kaydır, kamera açık.'),
         door: t("Got it in one take. The editor's going to cry.", 'Tek seferde oldu. Kurgucu sevinçten ağlayacak.') },
-      { id: 'kc_zincir', item: it("Rapper's chain", 'Rapçinin zinciri', '⛓️', 'normal', null),
+      { id: 'kc_zincir', item: it("Rapper's chain", 'Rapçinin zinciri', 'gold_chain.webp', 'normal', null),
         phone: t("The rapper left his chain at home! Bring it, and drift onto the set. Director's orders.", 'Rapçi zinciri evde unutmuş! Getir ama sete drift atarak gir, yönetmen öyle istiyor.'),
         door: t('Director wants one more, but I think that was it.', 'Yönetmen "bir daha" diyor ama bence bu oldu.') },
-      { id: 'kc_kostum', item: it('Dancer costumes', 'Dansçı kostümleri', '💃', 'normal', null),
+      { id: 'kc_kostum', item: it('Dancer costumes', 'Dansçı kostümleri', 'costume.webp', 'normal', null),
         phone: t("The dancers' costumes are with you! Come to the set, and make it an entrance.", 'Dansçıların kostümleri sende kalmış! Sete gel, ama öyle sıradan gelme.'),
         door: t('Costumes are here, and what an entrance. Might put you in the video.', 'Kostümler geldi, giriş de efsaneydi. Belki klibe koyarız seni.') },
     ],
@@ -280,10 +281,10 @@ const JOBS: Job[] = [
       ride('da_gelin', 'bride', 'Bride Selin (to the hall)', 'Gelin Selin (salona)',
         t("The groom's car broke down! You're taking me to the hall. And not just any old way. In style.", 'Damadın arabası bozuldu! Beni salona sen götüreceksin. Ama öyle sıradan değil, şatafatlı.'),
         t("Everyone's clapping! The groom's jealous, you can tell.", 'Millet alkışlıyor! Damat kıskandı, belli.')),
-      { id: 'da_buket', item: it('Bridal bouquet', 'Gelin buketi', '💐', 'fragile', 'florist'),
+      { id: 'da_buket', item: it('Bridal bouquet', 'Gelin buketi', 'bridal_bouquet.webp', 'fragile', 'florist'),
         phone: t("The bridal bouquet's still at the florist. There's a crowd outside the house, give them a show.", 'Gelin buketi çiçekçide kalmış. Evin önünde kalabalık var, biraz şov yap.'),
         door: t("Bouquet's here, the bride's smiling. The rest is easy.", 'Buket geldi, gelin güldü. Gerisi kolay.') },
-      { id: 'da_kurdele', item: it('Convoy ribbons', 'Konvoy kurdeleleri', '🎀', 'normal', 'stationery'),
+      { id: 'da_kurdele', item: it('Convoy ribbons', 'Konvoy kurdeleleri', 'convoy_bow.webp', 'normal', 'stationery'),
         phone: t("The convoy ribbons are at the stationer's. Do a lap outside the wedding house, let everyone see.", 'Konvoy kurdeleleri kırtasiyede. Düğün evinin önünde bir tur at, herkes görsün.'),
         door: t("That entrance is going in the wedding video, just so you know.", 'Bu giriş düğün videosuna giriyor, haberin olsun.') },
     ],
@@ -409,7 +410,7 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   const item: ItemDef = {
     id: `vj_${v.id}`,
     name: v.item.name,
-    icon: rider ? `ui/passengers/${rider}_neutral.png` : v.item.emoji,
+    icon: iconOf(v),
     package: v.item.package,
     shop: v.item.shop,
     ...(rider ? { passenger: rider } : {}),
@@ -464,10 +465,10 @@ export function vehicleJobOffer(ctx: BoardCtx): OrderOffer | null {
 }
 
 // The better-paid jobs a vehicle opens, best first: what the starter cannot take (the starter: what it can).
-export function jobsOpenedBy(v: VehicleDef): { name: L10n; emoji: string; pay: number }[] {
+export function jobsOpenedBy(v: VehicleDef): { name: L10n; icon: string; pay: number }[] {
   return JOBS.filter((j) => takes(v, j) && (v.id === 'sedan' || !takes(VEHICLES.sedan, j)))
     .sort((a, b) => b.payMul - a.payMul)
-    .map((j) => ({ name: j.name, emoji: j.variants[0].rider ? itemEmojiOf(j.variants[0].rider) : j.variants[0].item.emoji, pay: j.payMul }));
+    .map((j) => ({ name: j.name, icon: iconOf(j.variants[0]), pay: j.payMul }));
 }
 
 // The cheapest vehicle the player does not own that takes the job.
@@ -496,12 +497,11 @@ export function lockedCard(ctx: BoardCtx): LockedCard | null {
   const tip = (built.offer.tipStart * best.tipMul) / active.tipMul;
   return {
     job: j.id, name: j.name, needs: best.id, pay: Math.round(built.offer.baseFare + tip),
-    icon: variant.rider ? itemEmojiOf(variant.rider) : variant.item.emoji,
+    icon: iconOf(variant),
   };
 }
 
-const RIDER_EMOJI: Record<PassengerId, string> = { teyze: '👵', abi: '😎', plaza: '💼', tourist: '📸', grandpa: '👴', bride: '👰', student: '🎧', sleeper: '😴' };
-const itemEmojiOf = (p: PassengerId) => RIDER_EMOJI[p];
+const iconOf = (v: Variant) => (v.rider ? `ui/passengers/${v.rider}_neutral.png` : v.item.icon);
 
 export function jobRule(offer: OrderOffer): JobRule {
   const m = offer.mission;

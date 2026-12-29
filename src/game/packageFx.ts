@@ -7,7 +7,6 @@ import { getLang, tx } from './lang';
 import { pickFrom } from './lineBag';
 import { PARROT_LINES, PRINTER_NOTES, TV_LINES, type LoadLineId } from './loadLines';
 import { arrival } from './loads';
-import { itemEmoji } from './orders';
 import type {
   ActiveOrder, CarSample, HudFx, ItemDef, L10n, LoadBeat, LoadSoul, LoadState, Mood, NavEvent, PackageFx, ShiftEvent, ShiftState,
   Speaker, Voice, YoldasMood,
@@ -187,7 +186,7 @@ export function createPackageFx(voice: Voice): PackageFx {
   }
 
   function toast(fx: HudFx[], text: L10n, item: ItemDef, tone: 'good' | 'bad' | 'info', sub?: L10n, ms?: number) {
-    fx.push({ type: 'toast', text, params: { item: itemName(item) }, sub, icon: itemEmoji(item), tone, ms });
+    fx.push({ type: 'toast', text, params: { item: itemName(item) }, sub, icon: item.icon, tone, ms });
   }
 
   function pickedUp(order: ActiveOrder, fx: HudFx[]) {
@@ -293,7 +292,7 @@ export function createPackageFx(voice: Voice): PackageFx {
           notes++;
           playSfx('print', 0.7);
           pop(POPS.print);
-          fx.push({ type: 'toast', text: T.printed, sub: pickFrom('printer_note', PRINTER_NOTES), icon: '🖨️', tone: 'info', ms: NOTE_MS });
+          fx.push({ type: 'toast', text: T.printed, sub: pickFrom('printer_note', PRINTER_NOTES), icon: 'ui/orders/printer.png', tone: 'info', ms: NOTE_MS });
           yoldas('load_printer', NOTE_MS / 1000);
           break;
         }

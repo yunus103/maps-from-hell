@@ -110,6 +110,7 @@ export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, compact:
 
   const syncs = groups.map((g) => {
     const box = el('div', `go-group${compact ? ' go-compact' : ''}`, parent);
+    if (g.label === GO.clip) box.dataset.set = 'clip';
     el('div', 'go-label', box, tx(g.label));
     const row = el('div', 'go-opts', box);
     const note = compact ? el('div', 'set-sub go-note', box) : null;

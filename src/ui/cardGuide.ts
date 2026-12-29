@@ -3,8 +3,8 @@ import { tx } from '../game/lang';
 import { cardRankDef, isCardUnlocked, isFound } from '../game/progression';
 import { UPDATES, cardById } from '../game/updates';
 import type { L10n, UpdateDef } from '../game/types';
+import { cardPic } from './pics';
 import { el, pic } from './hud';
-import { cardArt } from './cardArt';
 import { S } from './strings';
 
 type Tab = 'cards' | 'updates';
@@ -79,13 +79,12 @@ export function openCardGuide(root: HTMLElement): void {
 const isUpdate = (u: UpdateDef) => u.family === 'update';
 
 export function cardIcon(u: UpdateDef, cls: string, parent?: HTMLElement): HTMLElement {
-  const { icon } = cardArt(u.id);
-  return icon.includes('.') ? pic(`ui/icons/${icon}`, '', cls, parent) : el('span', `${cls} fb`, parent, icon);
+  return pic(cardPic(u.id), '', cls, parent);
 }
 
 function tile(grid: HTMLElement, u: UpdateDef, masked: string | null): HTMLElement {
   const c = el('div', `cg-card fam-${u.family}${masked ? ' locked' : ''}`, grid);
-  if (masked) el('span', 'cg-card-ico fb', c, '🔒');
+  if (masked) pic('ui/items/lock.webp', '🔒', 'cg-card-ico', c);
   else cardIcon(u, 'cg-card-ico', c);
   const text = el('div', 'cg-card-text', c);
   el('div', 'cg-card-name', text, masked ? '???' : tx(u.name));

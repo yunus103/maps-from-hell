@@ -35,7 +35,7 @@ export interface LockedCard {
   name: L10n;
   needs: string; // VehicleId of the cheapest vehicle that can take it
   pay: number; // ₺ fare + max tip, as it would be on that vehicle
-  icon: string; // emoji
+  icon: string; // picture under public/
 }
 
 // ---------- Cutscenes ----------
@@ -90,7 +90,7 @@ export interface DoorMoment {
 // ---------- Cargo / vehicle jobs ----------
 export interface VehicleJobVariant {
   id: string;
-  item: { name: L10n; emoji: string; package: PackageKind; shop: ShopTag | null; soul?: LoadSoul };
+  item: { name: L10n; icon: string; package: PackageKind; shop: ShopTag | null; soul?: LoadSoul };
   phone?: L10n; // the customer's line when the order is taken
   door?: L10n; // their line at the door
 }

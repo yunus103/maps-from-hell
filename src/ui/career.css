@@ -71,7 +71,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .end-part small { font-size: max(11px, 0.85em); font-weight: 700; }
 .end-part-go { font-size: 1.8em; line-height: 1; font-weight: 900; }
 .end-more {
-  pointer-events: auto; cursor: pointer; display: block; margin: 0.7em auto 0; padding: 0.3em 1em;
+  pointer-events: auto; cursor: pointer; display: block; min-height: 44px; margin: 0 auto -0.5em; padding: 0.3em 1em;
   font: 800 max(12px, 0.95em) var(--font); color: var(--ink); background: none; border: none; text-decoration: underline; text-underline-offset: 0.2em; opacity: 0.75;
 }
 :is(.end-part, .end-more):focus-visible { outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
@@ -99,7 +99,6 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .wkend-gains { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6em; }
 .won { position: relative; display: flex; align-items: center; gap: 0.8em; padding: 0.5em 0.9em; background: rgba(38, 34, 31, 0.07); border-radius: 0.8em; }
 .won-ico { width: 2.4em; height: 2.4em; flex: none; }
-.won-ico.fb { display: grid; place-items: center; width: 1.3em; height: 1.3em; font-size: 1.85em; line-height: 1; }
 .won-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .won-text strong { font-size: 1.15em; font-weight: 900; }
 .won-text span { font-size: max(12px, 0.98em); opacity: 0.85; }
@@ -146,7 +145,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .rk.now { background: var(--gold); }
 .rk.done { opacity: 0.75; }
 .rk.secret { background: #b9b0a0; border-style: dashed; }
-.rk-ico { flex: none; width: 1.4em; font-size: 1.6em; font-weight: 900; text-align: center; }
+.rk-ico { flex: none; width: 1.4em; height: 1.4em; font-size: 1.6em; font-weight: 900; text-align: center; }
 .rk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
 .rk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; }
 .rk-head strong { font-size: 1.1em; font-weight: 900; }
@@ -169,7 +168,6 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .wkend-gains { gap: 0.35em; }
   .won { padding: 0.25em 0.7em; }
   .won-ico { width: 1.9em; height: 1.9em; }
-  .won-ico.fb { font-size: 1.5em; }
   .week-btns .btn { padding-block: 0.45em 0.5em; }
   .screen.scr-week { padding: calc(var(--inset-t) + max(44px, 2.6em) + 0.5em) var(--inset-r) calc(var(--inset-b) + 2.6em) var(--inset-l); } /* clear of the corner buttons */
   .fin { width: min(56em, 100%); gap: 0.3em; padding: 0.8em 1.2em 0.9em; }

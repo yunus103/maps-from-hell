@@ -19,7 +19,7 @@ const MOOD_DROP_SHAKE = 0.08; // a mood fall this big in one frame (a crash) sha
 const WARNED = WARN_AT / 100;
 const ANGRY = ANGRY_AT / 100;
 function moodFace(m: number): string {
-  return m >= HAPPY ? '😄' : m > WARNED ? '🙂' : m > ANGRY ? '😐' : m > 0.12 ? '😠' : '🤬';
+  return m >= HAPPY ? 'delighted' : m > WARNED ? 'happy' : m > ANGRY ? 'flat' : m > 0.12 ? 'angry' : 'furious';
 }
 
 type Portrait = 'happy' | 'neutral' | 'annoyed';
@@ -35,7 +35,8 @@ function kick(e: HTMLElement, cls: string) {
 export function createPassengerCard(root: HTMLElement): { update(v: PassengerView | null, phase: GamePhase): void } {
   const card = el('div', 'pcard', root);
   const wait = el('div', 'pcard-wait', root);
-  const waitIco = el('span', 'pcard-wait-ico', wait);
+  const waitIco = el('img', 'pcard-wait-ico', wait);
+  waitIco.alt = '';
   const waitText = el('span', 'pcard-wait-text', wait);
 
   const top = el('div', 'pcard-top', card);
@@ -44,7 +45,8 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
   const name = el('div', 'pcard-name', info);
   const tag = el('div', 'pcard-tag', info);
   const row = el('div', 'pcard-row', card);
-  const moodIco = el('span', 'pcard-mood-ico', row);
+  const moodIco = el('img', 'pcard-mood-ico', row);
+  moodIco.alt = '';
   const moodBar = el('div', 'pcard-mood', row);
   const moodFill = el('div', 'pcard-mood-fill', moodBar);
   const tipText = el('span', 'pcard-tip num', row);
@@ -66,8 +68,7 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
   function setPortrait(pid: PassengerId, p: Portrait) {
     portrait = p;
     faceBox.replaceChildren();
-    if (pid === 'sleeper') el('span', 'pcard-face fb', faceBox, p === 'annoyed' ? '😠' : PASSENGERS[pid].emoji); // no portraits yet
-    else pic(`ui/passengers/${pid}_${p}.png`, PASSENGERS[pid].emoji, 'pcard-face', faceBox);
+    pic(`ui/passengers/${pid}_${p}.png`, PASSENGERS[pid].emoji, 'pcard-face', faceBox);
   }
   addEventListener('resize', () => (id = null)); // built again: the full name may fit now, or not any more
   let tip = NaN;
@@ -90,7 +91,7 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
     name.textContent = tx(def.name);
     if (name.scrollWidth > name.clientWidth) name.textContent = def.short;
     tag.textContent = tx(def.tagline);
-    waitIco.textContent = def.emoji;
+    waitIco.src = `ui/passengers/${v.id}_neutral.png`;
     waitText.textContent = tx(S.waiting);
     mood = -1;
     tip = NaN;
@@ -115,8 +116,8 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
         const p = portraitFor(mood);
         if (p !== portrait) setPortrait(v.id, p);
       }
-      const f = v.asleep ? '💤' : moodFace(mood);
-      if (f !== face01) moodIco.textContent = face01 = f;
+      const f = v.asleep ? 'asleep' : moodFace(mood);
+      if (f !== face01) moodIco.src = `ui/faces/${(face01 = f)}.webp`;
       // Why their patience fell takes the tagline's place for a moment: the player always knows, and nothing new opens.
       if (v.note !== note) {
         note = v.note;
@@ -134,10 +135,9 @@ export function createPassengerCard(root: HTMLElement): { update(v: PassengerVie
         want = v.wants;
         bubble.classList.toggle('show', want !== null);
         if (want) {
-          const photo = want === 'photo';
-          wantImg.classList.toggle('missing', photo);
-          if (!photo) wantImg.src = ICON + (WANT_SRC[want as Turn] ?? 'straight.svg');
-          wantFb.textContent = photo ? '📸' : WANT_FB[want as Turn] ?? '↑';
+          wantImg.classList.remove('missing');
+          wantImg.src = want === 'photo' ? 'ui/items/camera.webp' : ICON + (WANT_SRC[want as Turn] ?? 'straight.svg');
+          wantFb.textContent = WANT_FB[want as Turn] ?? '↑';
           kick(bubble, 'pop');
         }
       }

@@ -583,7 +583,6 @@ export interface UpdateDef {
   id: UpdateId;
   name: L10n;
   desc: L10n; // what it does, one or two short lines
-  card: string; // 'ui/cards/reverse_lr.png'; '' = no art, the UI draws the card
   line: LineId; // spoken when installed
   family: CardFamily;
   group?: UpdateGroup; // updates only

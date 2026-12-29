@@ -48,7 +48,7 @@
 .pcard-tag.info { color: var(--teal-lo); opacity: 1; font-style: normal; font-weight: 800; }
 
 .pcard-row { display: flex; align-items: center; gap: 0.4em; margin-top: 0.45em; }
-.pcard-mood-ico { font-size: 1.25em; line-height: 1; }
+.pcard-mood-ico { width: 1.6em; height: 1.6em; }
 .pcard-mood {
   flex: 1; height: 0.6em; background: var(--paper); border: 0.12em solid var(--ink); border-radius: 0.4em; overflow: hidden;
 }
@@ -83,7 +83,7 @@
   background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.8em; box-shadow: var(--drop);
   font-size: max(11px, 0.85em); font-weight: 800;
 }
-.pcard-wait-ico { font-size: 1.3em; line-height: 1; }
+.pcard-wait-ico { width: 1.9em; height: 1.9em; }
 
 .pcard-face-box.bounce { animation: pcard-bounce 0.45s ease-out; }
 .pcard-face-box.shake { animation: pcard-shake 0.4s linear; }

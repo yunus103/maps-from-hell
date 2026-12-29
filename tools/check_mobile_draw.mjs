@@ -1,5 +1,5 @@
 // Touch-profile regression test. Run after npm run build with Playwright on NODE_PATH.
-// Optionally measure intro=trust through tells, then hold the tutorial start camera.
+// Optionally measure intro=lie into the catch, then hold the tutorial start camera.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { preview } from 'vite';
@@ -16,12 +16,14 @@ try {
   await p.route('**/*', r => r.request().url().startsWith(root) ? r.continue() : r.abort());
   await p.addInitScript(() => {
     localStorage.setItem('mfh.lang', 'tr');
+    // The screen guide would hold the drive.
+    localStorage.setItem('mfh.guide.v1', '["phone","title","update","cards","board","drive","week"]');
     localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true }));
   });
   p.setDefaultTimeout(60000);
   const options = new URLSearchParams(process.argv[2] ?? '');
   const tier = options.get('tier') ?? 'low';
-  const moving = options.get('intro') === 'trust';
+  const moving = options.get('intro') === 'lie';
   if (!options.has('pr')) options.set('pr', '1.25');
   await p.goto(root + '?mobile&dev&perf&ftue&tier=' + tier + '&' + options, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'));
@@ -30,8 +32,7 @@ try {
   if (moving) {
     await p.waitForFunction(() => document.querySelector('.intro') && !document.querySelector('.intro-cover.on'));
     await p.evaluate(() => window.__perf.start());
-    await p.locator('.intro-tells').waitFor();
-    await p.waitForTimeout(2700);
+    await p.waitForTimeout(6000);
     const result = await p.evaluate(() => {
       const { gpuMs, renderSubmitMs, tris, calls, canvas } = window.__perf.stop();
       const gl = window.__mfh.renderer.getContext();

@@ -1,7 +1,7 @@
 import './updateFx.css';
 import { tx } from '../game/lang';
 import type { HudView, L10n } from '../game/types';
-import { el } from './hud';
+import { el, pic } from './hud';
 import { S } from './strings';
 
 // What some of YOLDAŞ's updates do to her phone: fullscreen ads over it, the battery dropping out, and small tags on its
@@ -13,24 +13,29 @@ const AD_LOCKED = 1; // s before it can be skipped
 
 type Ad = { icon: string; title: L10n; text: L10n };
 const ADS: Ad[] = [
-  { icon: '🥙', title: { en: 'HALF A DÖNER', tr: 'YARIM DÖNER' }, text: { en: 'Buy one, get the other half too.', tr: 'Bir yarım al, öbür yarımı da senin olsun.' } },
-  { icon: '🧿', title: { en: 'EVIL EYE PRO', tr: 'NAZAR PRO' }, text: { en: 'Blocks 99% of your mother-in-law.', tr: 'Kaynananın %99’unu engeller.' } },
-  { icon: '🏠', title: { en: 'FLAT, SEA VIEW', tr: 'DENİZ GÖREN DAİRE' }, text: { en: 'If you lean out. Hold on tight.', tr: 'Sarkarsan görüyor. Sıkı tutun.' } },
-  { icon: '💇', title: { en: 'HAIR IN 3 DAYS', tr: '3 GÜNDE SAÇ' }, text: { en: 'Whose hair, we do not say.', tr: 'Kimin saçı, orasını karıştırma.' } },
-  { icon: '🚗', title: { en: 'OWNED BY A LADY', tr: 'BAYANDAN TEMİZ' }, text: { en: 'She only drove it into walls.', tr: 'Hatasız, sadece duvara girdi.' } },
-  { icon: '🔮', title: { en: 'COFFEE FORTUNES', tr: 'KAHVE FALI' }, text: { en: 'I see a road. It is closed.', tr: 'Sana bir yol görünüyor. O da kapalı.' } },
+  { icon: 'ads/doner', title: { en: 'HALF A DÖNER', tr: 'YARIM DÖNER' }, text: { en: 'Buy one, get the other half too.', tr: 'Bir yarım al, öbür yarımı da senin olsun.' } },
+  { icon: 'garage/nazar', title: { en: 'EVIL EYE PRO', tr: 'NAZAR PRO' }, text: { en: 'Blocks 99% of your mother-in-law.', tr: 'Kaynananın %99’unu engeller.' } },
+  { icon: 'ads/flat', title: { en: 'FLAT, SEA VIEW', tr: 'DENİZ GÖREN DAİRE' }, text: { en: 'If you lean out. Hold on tight.', tr: 'Sarkarsan görüyor. Sıkı tutun.' } },
+  { icon: 'ads/hair', title: { en: 'HAIR IN 3 DAYS', tr: '3 GÜNDE SAÇ' }, text: { en: 'Whose hair, we do not say.', tr: 'Kimin saçı, orasını karıştırma.' } },
+  { icon: 'ads/wreck', title: { en: 'OWNED BY A LADY', tr: 'BAYANDAN TEMİZ' }, text: { en: 'She only drove it into walls.', tr: 'Hatasız, sadece duvara girdi.' } },
+  { icon: 'ads/fortune', title: { en: 'COFFEE FORTUNES', tr: 'KAHVE FALI' }, text: { en: 'I see a road. It is closed.', tr: 'Sana bir yol görünüyor. O da kapalı.' } },
 ];
 
 export function createUpdateFx(hud: HTMLElement, phone: HTMLElement, screen: HTMLElement) {
   const tags = el('div', 'phone-tags', phone);
-  const sponsor = el('span', 'phone-tag', tags);
-  const trial = el('span', 'phone-tag num', tags);
+  const sponsorTag = el('span', 'phone-tag', tags);
+  pic('ui/items/megaphone.webp', '📣', 'tag-ico', sponsorTag);
+  const sponsor = el('span', 'tag-text', sponsorTag);
+  const trialTag = el('span', 'phone-tag num', tags);
+  pic('ui/items/diamond.webp', '💎', 'tag-ico', trialTag);
+  const trial = el('span', 'tag-text', trialTag);
   const low = el('div', 'phone-low', screen);
   el('div', 'dead-batt', low);
   const lowText = el('div', 'dead-text num', low);
   const ad = el('button', 'phone-ad', phone);
   ad.type = 'button';
-  const adIcon = el('span', 'ad-ico', ad);
+  const adIcon = el('img', 'ad-ico', ad);
+  adIcon.alt = '';
   const adTitle = el('span', 'ad-title', ad);
   const adText = el('span', 'ad-text', ad);
   const adSkip = el('span', 'ad-skip', ad);
@@ -67,7 +72,7 @@ export function createUpdateFx(hud: HTMLElement, phone: HTMLElement, screen: HTM
       return;
     }
     const a = ADS[order++ % ADS.length];
-    adIcon.textContent = a.icon;
+    adIcon.src = `ui/${a.icon}.webp`;
     adTitle.textContent = tx(a.title);
     adText.textContent = tx(a.text);
     adSkip.textContent = tx(S.ad_skip);
@@ -84,12 +89,12 @@ export function createUpdateFx(hud: HTMLElement, phone: HTMLElement, screen: HTM
       hud.classList.toggle('fx-battery', flicker);
       lowText.textContent = tx(S.battery_low);
     }
-    const shop2 = shop ? `📣 ${tx(shop.name)}` : '';
+    const shop2 = shop ? tx(shop.name) : '';
     if (sponsor.textContent !== shop2) sponsor.textContent = shop2;
     const left = v.nav.trial === undefined ? -1 : Math.ceil(v.nav.trial);
     if (left !== shown) {
       shown = left;
-      trial.textContent = left < 0 ? '' : `💎 Premium 0:${String(left).padStart(2, '0')}`;
+      trial.textContent = left < 0 ? '' : `Premium 0:${String(left).padStart(2, '0')}`;
     }
   };
 }

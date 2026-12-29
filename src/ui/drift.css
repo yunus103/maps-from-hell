@@ -70,7 +70,8 @@
   display: none; flex: none; padding: 0.05em 0.45em; font-size: max(11px, 0.85em); font-weight: 900;
   background: var(--paper); border: 0.12em solid var(--ink); border-radius: 99px;
 }
-.drift-risk.show { display: block; }
+.drift-risk.show { display: inline-flex; align-items: center; gap: 0.2em; }
+.drift-risk-ico { width: 1.1em; height: 1.1em; }
 
 /* popups: column to the right of the meter, newest at the bottom */
 .drift-pops {

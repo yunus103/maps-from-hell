@@ -3,26 +3,23 @@ import './intro.css';
 import type { Car } from '../car';
 import type { DriveInput } from '../input';
 import type { createChaseCamera } from '../chaseCamera';
-import type { createGarage } from './garage';
 import type { createHud } from './hud';
 import type { VoiceHold } from '../game/voice';
-import type { City, Damage, L10n, OrderOffer, RoadGraph, Screens, TipReason, Turn, Voice, YoldasMood } from '../game/types';
-import type { VehicleId } from '../game/vehicles';
+import type { City, Damage, L10n, OrderOffer, RoadGraph, Screens, TipReason, Turn, Voice } from '../game/types';
 import { INTRO, type IntroBeat, type IntroBeatId } from '../game/intro/script';
 import {
-  BEAT_SECONDS, ROUTES, buildPath, createDriver, introNav, introOffers, introOrder, introShift, introSummary,
+  BEAT_SECONDS, ROUTES, buildPath, createDriver, introNav, introOffers, introOrder, introShift,
   type Driver,
 } from '../game/intro/stage';
 import { clockText } from '../game/shift';
 import { RANKS, UNLOCKS } from '../game/progression';
-import { VEHICLES, activeVehicle } from '../game/vehicles';
 import { QUALITY } from '../quality';
 import { getLang, tx } from '../game/lang';
 import { playSfx } from '../sfx';
-import { el, money, pic } from './hud';
+import { el, pic } from './hud';
 
-// The first-launch intro: the real HUD, order board, end slip and garage, fed with made-up numbers (game/intro/stage.ts)
-// while the real car drives real streets. The voice leads: every cue below is a time in its beat's Turkish clip, and
+// The first-launch intro: the real HUD, fed with made-up numbers (game/intro/stage.ts) while the real car
+// drives real streets. The voice leads: every cue below is a time in its beat's Turkish clip, and
 // stretches with the line when the voice in use is longer or shorter.
 
 const LEAD_IN = 0.06; // s of a new shot before its line
@@ -35,17 +32,11 @@ const SETTLE = 0.4; // s after a cut: a car dropped in at speed smokes its tires
 const SKIP_GRACE = 0.6; // s: the press that started the intro must not skip it
 const PAD_SKIP = [0, 1, 9]; // A, B, Start
 const RING_PAD = 6; // px around the highlighted element
-const ROW_PAD = 0; // px above and below one row of the slip: its neighbours stay readable
 const FAKE_HIT = 4; // m/s of impact that counts as reaching the fake street's end
-const SHOWROOM: VehicleId[] = ['minivan', 'taxi', 'moto'];
 const UP = new THREE.Vector3(0, 1, 0);
 
 const T = {
   skip: { tr: 'Atla', en: 'Skip' },
-  hesitate: { tr: '“Şey…”', en: '“Uhh…”' },
-  polite: { tr: '“…önerebilirim”', en: '“I would suggest…”' },
-  precise: { tr: '237,4 m', en: '237.4 m' },
-  glitch: { tr: 'Titreyen ok', en: 'Glitching arrow' },
   card: { tr: '+1 kart', en: '+1 card' },
   cards: { tr: '+{n} kart', en: '+{n} cards' },
   week: { tr: '{n}. hafta', en: 'Week {n}' },
@@ -60,7 +51,6 @@ export interface IntroDeps {
   voice: Voice & VoiceHold;
   hud: ReturnType<typeof createHud>;
   screens: Screens;
-  garage: ReturnType<typeof createGarage>;
   city: City;
   damage: Damage;
   place(x: number, z: number, heading: number): void; // the car stands there, the world around it solid
@@ -70,7 +60,6 @@ export interface IntroDeps {
   setPassenger(on: boolean): void;
   fakeHit(): void; // hit-stop, punch, debris: the game's own reaction to a fake street
   clearFx(): void;
-  poof(): void; // an order gone wrong
 }
 
 export interface Intro {
@@ -84,24 +73,6 @@ export interface Intro {
   skip(): void;
 }
 
-type Showroom = Map<VehicleId, HTMLImageElement>;
-
-// The dealer's vehicles as pictures, not in the garage's 3D view: that is a second GL context, and a phone's browser
-// closes the page over the memory both take. Nothing waits for them.
-export function warmIntro(): Showroom {
-  const views: Showroom = new Map();
-  for (const id of ['sedan' as const, ...SHOWROOM]) {
-    const img = new Image();
-    img.alt = '';
-    img.className = 'intro-vehicle';
-    img.fetchPriority = 'low';
-    img.src = `${import.meta.env.BASE_URL}ui/garage/intro/${id}.webp`;
-    img.decode().catch(() => {}); // ready before its shot
-    views.set(id, img);
-  }
-  return views;
-}
-
 interface Beat {
   start(): void;
   cues?: [number, () => void][]; // s in the Turkish clip
@@ -113,8 +84,8 @@ const COAST: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false, r
 const STAND: DriveInput = { ...COAST, handbrake: true };
 const BRAKE: DriveInput = { ...COAST, brake: 1 };
 
-export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; done(played: boolean): void; showroom: Showroom }): Intro {
-  const { root, camera, car, graph, chase, voice, hud, screens, garage } = d;
+export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; done(played: boolean): void }): Intro {
+  const { root, camera, car, graph, chase, voice, hud, screens } = d;
   const list = INTRO.filter((b) => opts.trial || b.id !== 'go');
   const offers = introOffers(graph);
   const shift = introShift();
@@ -147,8 +118,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     ringBox.classList.toggle('on', !!r && r.width > 0);
     if (!r || r.width === 0) return;
     const o = root.getBoundingClientRect();
-    const pad = ringSel!.includes('end-note') ? ROW_PAD : RING_PAD;
-    const at = `left:${r.left - o.left - RING_PAD}px;top:${r.top - o.top - pad}px;width:${r.width + 2 * RING_PAD}px;height:${r.height + 2 * pad}px`;
+    const at = `left:${r.left - o.left - RING_PAD}px;top:${r.top - o.top - RING_PAD}px;width:${r.width + 2 * RING_PAD}px;height:${r.height + 2 * RING_PAD}px`;
     if (at !== ringAt) ringBox.style.cssText = ringAt = at;
   }
   function caption(text: L10n | null) {
@@ -158,7 +128,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     void capBox.offsetWidth; // restarts the pop
     capBox.classList.add('on');
   }
-  const mode = (cls: string, on: boolean) => void root.classList.toggle(cls, on);
 
   // ---------- stage ----------
   let beat: IntroBeat = list[0];
@@ -193,18 +162,11 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
   // the cut if the actual voice timing differs from the Turkish reference.
   type Route = keyof typeof ROUTES;
   const shots: Record<Route, [speed: number, at: (nodes: number[]) => number, sec: number, next: Route | null]> = {
-    hello: [10, n => n[1], 6.5, 'board'],
-    board: [11, n => n[1], 2.4, 'fired'],
-    fired: [11, n => n[1], 3.4, 'wreck'],
-    wreck: [14, n => n[1] + graph.edges[49].length / 2 - BUMPER, 1.1, 'trust'],
-    trust: [11, n => n[3], 4.3, 'lie'],
+    hello: [10, n => n[1], 6.5, 'lie'],
     lie: [12, n => n[2] + graph.edges[80].length / 2 - BUMPER, 2.9, 'dodge'],
-    dodge: [12, n => n[2], 1.6, 'tells'],
-    tells: [9.5, n => n[1], 9, 'mood'],
-    mood: [11, n => n[1], 1.5, 'spite'],
-    spite: [10, n => n[2] + graph.edges[72].length / 2 - BUMPER, 2.3, null],
+    dodge: [12, n => n[2], 1.2, null],
   };
-  let upcoming: Route | null = opts.from === 'board' ? 'board' : null;
+  let upcoming: Route | null = null;
   let prepared: { route: Route; driver: Driver } | null = null;
   function prepare() {
     if (!upcoming || !d.prepareCut) return;
@@ -250,9 +212,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     if (safe !== 0) hud.event({ type: 'safe', value: shift.safe, delta: safe, reason: safe > 0 ? 'cut' : 'caught' });
     if (delta < 0) playSfx('stamp', 0.6);
   }
-  function mood(level: YoldasMood) {
-    nav.mood = level;
-  }
   const clearHud = () => hud.event({ type: 'phase', phase: 'title' });
 
   // The car from ahead, a little to its side, drifting past it.
@@ -296,16 +255,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     pic(offer.item.icon, '📦', 'intro-cargo-img', card);
     playSfx('stamp', 0.5);
   }
-  function tells() {
-    panel.textContent = '';
-    const box = el('div', 'intro-tells', panel);
-    return ([T.hesitate, T.polite, T.precise, T.glitch] as L10n[]).map((text, i) => {
-      const card = el('div', 'intro-tell', box);
-      el('span', 'intro-tell-n', card, String(i + 1));
-      el('span', '', card, tx(text));
-      return card;
-    });
-  }
   function ladder() {
     panel.textContent = '';
     const box = el('div', 'intro-ladder', panel);
@@ -319,18 +268,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       if (cards) el('span', 'intro-gain', gains, tx(cards === 1 ? T.card : T.cards, { n: cards }));
       return row;
     });
-  }
-
-  function price(value: number) {
-    panel.textContent = '';
-    el('div', 'intro-price num', panel, money(value));
-    playSfx('stamp', 0.4);
-  }
-
-  function slip(reason: 'time' | 'towed') {
-    shift.summary = introSummary(reason);
-    shift.phase = 'shiftEnd';
-    stand = true;
   }
 
   const beats: Record<IntroBeatId, Beat> = {
@@ -361,276 +298,61 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
         guide('straight');
       },
     },
-    board: {
+    lie: {
       start() {
         panel.textContent = '';
         d.setPassenger(false);
-        shift.clock01 = 0;
-        shift.offers = offers;
-        shift.phase = 'board';
-        stand = true;
-        ring('.scr-board .head-meta > :first-child');
-        caption(beat.captions[0]);
-      },
-      cues: [
-        [1.6, () => ring('.scr-board .ticket:nth-child(1)')],
-        [2.5, () => {
-          mode('intro-pick', true);
-          playSfx('stamp', 0.7);
-        }],
-        [3.3, () => {
-          mode('intro-pick', false);
-          shift.offers = [];
-          shift.phase = 'driving';
-          shift.order = introOrder(offers[0]);
-          drive('board');
-          ring(null);
-          caption(beat.captions[1]);
-        }],
-        [3.65, () => ring('.chip-tip')],
-        [6.0, () => {
-          ring(null);
-          shift.order = null;
-          shift.rating = 4.4;
-          hud.event({ type: 'cancelled', pay: 30 });
-          d.poof();
-          stand = true;
-        }],
-      ],
-      frame(s) {
-        guide('left', 'straight');
-        if (!shift.order) return;
-        const k = Math.min(Math.max((s - 3.5) / 2.2, 0), 1);
-        const { offer } = shift.order;
-        shift.order.tip = Math.round(offer.tipStart * (1 - k));
-        shift.order.elapsed = offer.expectedTime * (1 + k * 0.95);
-        shift.clock01 = 0.03 + k * 0.12;
-      },
-    },
-    fired: {
-      start() {
-        clearHud();
-        shift.clock01 = 0.3;
-        shift.money = 180;
-        drive('fired');
-        ring('.st-rating');
-        caption(beat.captions[0]);
-      },
-      cues: [
-        [0.45, () => rate(3.9)],
-        [0.95, () => rate(3.4)],
-        [1.45, () => rate(2.9)],
-        [2.2, () => {
-          clearHud();
-          shift.rating = 4.4;
-          shift.health = 34;
-          drive('wreck');
-          onWall = () => {
-            crash(0);
-            d.fakeHit();
-          };
-          ring('.st-health');
-          caption(beat.captions[1]);
-        }],
-        [3.55, hitWall],
-        [4.35, () => {
-          ring(null);
-          slip('towed');
-        }],
-      ],
-      frame() {
-        guide('straight');
-      },
-      tail: 0.3,
-    },
-    trust: {
-      start() {
-        d.damage.reset();
         shift.phase = 'driving';
-        shift.rating = 4.8;
-        shift.health = 100;
-        shift.money = 240;
-        shift.clock01 = 0.42;
-        shift.order = introOrder(offers[1]);
-        drive('trust');
-        ring('.hud-phone');
-        caption(beat.captions[0]);
-      },
-      cues: [
-        [2.3, () => {
-          ring('.chip-tip');
-          tip(5, 'truth');
-        }],
-        [4.9, () => {
-          tip(5, 'truth');
-          shift.money = 385;
-        }],
-      ],
-      frame() {
-        guide('straight', 'straight', 'right', 'straight');
-      },
-      tail: 0.1,
-    },
-    lie: {
-      start() {
-        clearHud();
+        shift.clock01 = 0.3;
         shift.order = { ...introOrder(offers[1]), tip: 54 };
-        shift.safe = 0;
-        shift.clock01 = 0.55;
         drive('lie');
-        onWall = () => trapped(80);
+        onWall = () => {
+          hud.event({ type: 'fakeRoadHit', edge: 80, first: true, followed: true });
+          d.fakeHit();
+        };
         ring('.hud-phone');
       },
       cues: [
-        [1.9, () => ring(null)],
+        [2.3, () => ring(null)],
         [3.3, hitWall],
-        [3.6, () => {
+        [3.7, () => {
           tip(-27, 'lie', 27);
           ring('.chip-safe');
           caption(beat.captions[0]);
         }],
-        [4.7, () => { // the same street again, not taken this time
-          clearHud();
-          shift.clock01 = 0.6;
-          drive('dodge');
-          passShot();
-          ring('.hud-phone');
-          caption(null);
-        }],
-        [6.45, () => {
-          tip(25, 'dodge', -20);
-          ring('.chip-tip');
-          caption(beat.captions[1]);
-        }],
       ],
       frame(s) {
-        nav.glitch = s < 0.8 || (s > 4.7 && s < 5.2);
-        guide('straight', 'right', s < 4.7 ? 'right' : 'straight');
+        nav.glitch = s < 0.8;
+        guide('straight', 'right');
       },
-      tail: 0.45,
+      tail: 0.4,
     },
-    tells: {
+    catch: { // the same street again, not taken this time
       start() {
         clearHud();
-        shift.clock01 = 0.68;
-        nav.glitch = false;
-        drive('tells');
-        mode('intro-phone', true);
-        cards = tells();
-        caption(beat.captions[0]);
-      },
-      cues: [
-        [2.0, () => tell(0)],
-        [3.3, () => tell(1)],
-        [4.4, () => tell(2)],
-        [6.7, () => tell(3)],
-        [8.0, () => {
-          nav.glitch = false;
-          for (const c of cards) c.classList.remove('now');
-        }],
-      ],
-      frame(s) {
-        guide('left');
-        if (s >= 4.4 && s < 6.7) nav.distanceText = tx(T.precise);
-        nav.glitch = s >= 6.7 && s < 8;
-      },
-    },
-    mood: {
-      start() {
-        mode('intro-phone', false);
-        panel.textContent = '';
-        shift.clock01 = 0.8;
-        shift.order ??= introOrder(offers[1]);
-        drive('mood');
+        shift.phase = 'driving';
+        shift.clock01 = 0.35;
+        shift.order ??= { ...introOrder(offers[1]), tip: 27 }; // started here (dev)
+        drive('dodge');
+        passShot();
         ring('.hud-phone');
       },
       cues: [
-        [2.0, () => {
-          tip(-5, 'ignored');
+        [1.5, () => {
+          tip(25, 'dodge', -20);
           ring('.chip-tip');
           caption(beat.captions[0]);
         }],
-        [3.1, () => {
-          clearHud();
-          mode('intro-phone', true);
-          ring('.phone-screen');
-          mood(1);
-        }],
-        [3.6, () => mood(2)],
-        [4.1, () => mood(3)],
-        [5.0, () => { // a wrong arrow with no tell, followed
-          mode('intro-phone', false);
-          drive('spite');
-          onWall = () => trapped(72);
-          ring('.hud-phone');
-          caption(beat.captions[1]);
-        }],
-        [7.7, hitWall],
-        [8.8, () => {
-          clearHud();
-          mode('intro-phone', true);
-          ring('.phone-screen');
-          caption(beat.captions[2]);
-        }],
-        [9.2, () => mood(2)],
-        [9.6, () => mood(1)],
-        [10, () => mood(0)],
       ],
       frame(s) {
-        if (s < 5) guide('right', 'uturn', 'left');
-        else guide('straight', 'left');
+        nav.glitch = s < 0.5;
+        guide('straight', 'right', 'straight');
       },
-      tail: 1.15,
-    },
-    wallet: {
-      start() {
-        clearHud();
-        mode('intro-phone', false);
-        shift.clock01 = 1;
-        slip('time');
-        caption(beat.captions[0]);
-        mode('intro-hide-garage', true);
-      },
-      cues: [
-        [0.8, () => ring('.end-today')], // the slip has unrolled
-        [1.3, () => {
-          garage.open('vehicles', { views: opts.showroom });
-          if (!opts.showroom.has(activeVehicle().id)) garage.show(SHOWROOM[0]); // a replay in a vehicle without a picture
-        }],
-        [2.6, () => ring('.end-note')],
-        [4.5, () => {
-          ring(null);
-          mode('intro-hide-garage', false);
-          caption(beat.captions[1]);
-          playSfx('whoosh', 0.6);
-        }],
-        ...SHOWROOM.map((id, i): [number, () => void] => [4.8 + i * 0.75, () => {
-          garage.show(id);
-          price(VEHICLES[id].price);
-        }]),
-      ],
       tail: 0.6,
-    },
-    ranks: {
-      start() {
-        garage.close();
-        opts.showroom.clear();
-        panel.textContent = '';
-        mode('intro-still', true); // the same slip again, not a new one printing
-        ring('.slip .wk');
-        caption(beat.captions[0]);
-      },
-      cues: [
-        [2.1, () => {
-          ring(null);
-          shift.phase = 'title'; // off the slip
-          ladder();
-          playSfx('whoosh', 0.6);
-        }],
-      ],
     },
     top: {
       start() {
+        clearHud();
         shift.phase = 'title';
         for (const row of ladder()) row.classList.add('still');
         panel.querySelector('.intro-rung:last-child')!.classList.add('now');
@@ -667,29 +389,6 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     stand = true;
     hit();
   }
-  function trapped(edge: number) {
-    hud.event({ type: 'fakeRoadHit', edge, first: true, followed: true });
-    d.fakeHit();
-  }
-  function rate(v: number) {
-    shift.rating = v;
-    playSfx('stamp', 0.4);
-  }
-  function crash(health: number) {
-    hud.hit(shift.health - health);
-    shift.health = health;
-    chase.kick(0.3);
-    playSfx('crunch_heavy', 0.7);
-  }
-  let cards: HTMLElement[] = [];
-  function tell(i: number) {
-    cards.forEach((c, k) => {
-      if (k === i) c.classList.add('on');
-      c.classList.toggle('now', k === i);
-    });
-    playSfx('stamp', 0.4);
-  }
-
   // ---------- running ----------
   const lineOpts = (b: IntroBeat) => ({ mood: b.mood });
   function next() {
@@ -713,14 +412,13 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
     if (ended) return;
     ended = true;
     voice.stop();
-    garage.close();
     clearHud();
     d.damage.reset();
     d.setPackage(false);
     d.setPassenger(false);
     chase.snap();
     layer.remove();
-    root.classList.remove('intro-on', 'intro-phone', 'intro-pick', 'intro-hide-garage', 'intro-still');
+    root.classList.remove('intro-on');
     opts.done(played);
   }
   function skip() {
@@ -735,7 +433,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
 
   d.city.setDensity(0);
   voice.hold(true);
-  const ranks = () => QUALITY.direct && (beat.id === 'ranks' || beat.id === 'top');
+  const ranks = () => QUALITY.direct && beat.id === 'top';
   next();
 
   return {
@@ -774,7 +472,7 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       const p = car.model.group.position;
       nav.car = { x: p.x, z: p.z, heading: heading() };
       const v = car.body.linvel();
-      if (!ranks() && !garage.isOpen()) d.city.update(step, {
+      if (!ranks()) d.city.update(step, {
         x: p.x, z: p.z, vx: v.x, vz: v.z, heading: nav.car.heading, speed: car.stats.speed, impact: 0, drifting: false, beta: 0, driftTime: 0,
       }, false);
       d.damage.update(step, 0, shift.health);
@@ -797,8 +495,8 @@ export function createIntro(d: IntroDeps, opts: { trial: boolean; from: string; 
       return driver.drive(driveT, { x: p.x, z: p.z, heading: heading(), speed: car.stats.speed });
     },
     sceneId: () => beat.id,
-    driving: () => !paused && !ended && !garage.isOpen() && !ranks(),
-    still: () => ranks() && (beat.id === 'top' || t > 0.8),
+    driving: () => !paused && !ended && !ranks(),
+    still: ranks,
     setPaused(on) {
       if (on === paused || ended) return;
       paused = on;

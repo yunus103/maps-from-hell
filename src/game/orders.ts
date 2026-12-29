@@ -62,7 +62,7 @@ const RECENT_FLAVOUR = 10; // customer names / generic notes not reused this soo
 const NOTE_CHANCE = 0.7;
 const ITEM_NOTE_CHANCE = 0.65; // share of notes taken from the item's own list when it has one
 
-// Every item has art under ui/orders/<id>.png; the emoji stays for toasts (they take an emoji or a ui/icons file).
+// Every item has art under ui/orders/<id>.png; the emoji stands in while a picture can't be loaded.
 const ART_EMOJI: Record<string, string> = {};
 const item = (id: string, pkg: PackageKind, shop: ShopTag, emoji: string, en: string, tr: string, soul?: LoadSoul): ItemDef => {
   ART_EMOJI[id] = emoji;
@@ -124,7 +124,7 @@ export const ITEMS: ItemDef[] = [
   passenger('grandpa', '👴', 'Grandpa (ride)', 'Dede (yolcu)'),
   passenger('bride', '👰', 'Bride (ride)', 'Gelin (yolcu)'),
   passenger('student', '🎧', 'Student (ride)', 'Öğrenci (yolcu)'),
-  { ...passenger('sleeper', '😴', 'Night-shift worker (ride)', 'Gececi (yolcu)'), icon: '😴' }, // no portraits yet
+  passenger('sleeper', '😴', 'Night-shift worker (ride)', 'Gececi (yolcu)'),
 ];
 
 // Shown on the ticket as the customer; must match the names in passengers.ts PASSENGERS.
@@ -139,7 +139,7 @@ export const PASSENGER_NAMES: Record<PassengerId, L10n> = {
   sleeper: { en: 'Night-Shift İsmail', tr: 'Gececi İsmail' },
 };
 
-export const itemEmoji = (i: ItemDef): string => (i.icon.includes('/') ? ART_EMOJI[i.id] ?? '📦' : i.icon);
+export const itemEmoji = (i: ItemDef): string => ART_EMOJI[i.id] ?? '📦';
 
 let nextOfferId = 1;
 // Module-level so variety carries across boards and shifts.

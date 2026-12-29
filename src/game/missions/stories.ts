@@ -60,8 +60,8 @@ const PINAR = l('Pınar Abla', 'Pınar');
 const KEREM = l('Kerem', 'Kerem');
 
 // Items that only a story order carries (not in the board's ITEMS pool).
-const special = (id: string, pkg: ItemDef['package'], shop: ItemDef['shop'], icon: string, tr: string, en: string): ItemDef =>
-  ({ id, name: { tr, en }, icon, package: pkg, shop });
+const special = (id: string, pkg: ItemDef['package'], shop: ItemDef['shop'], art: string, tr: string, en: string): ItemDef =>
+  ({ id, name: { tr, en }, icon: `ui/orders/${art}.webp`, package: pkg, shop });
 
 // ---------- Regulars ----------
 interface Visit {
@@ -195,7 +195,7 @@ const REGULARS: RegularDef[] = [
     id: 'kemal', slot: 'regular_k1', atShop: true, speaker: 'grandpa', label: KEMAL, portrait: 'uncle', archetype: 'amca', finale: 'olta',
     visits: [
       {
-        item: special('kv_vida', 'normal', 'electronics', '🔩', 'Vida kutusu', 'Box of screws'), template: 'shopfront',
+        item: special('kv_vida', 'normal', 'electronics', 'screws', 'Vida kutusu', 'Box of screws'), template: 'shopfront',
         line: l(
           'Al bakalım evlat, vida bunlar. Sakın dökeyim deme, valla tek tek toplatırım.',
           "Here you go, son, screws. Don't you dare spill them, I swear I'll have you pick them up one by one.",
@@ -203,7 +203,7 @@ const REGULARS: RegularDef[] = [
         more: [beat('grandpa', KEMAL, l('Pazar balığa gidiyorum. Gelmezsin sen, sizin nesil balığı paketten bilir.', "I'm going fishing on Sunday. You won't come, your lot think fish come in packets."), 'shopkeeper')],
       },
       {
-        item: special('kv_pervane', 'heavy', 'electronics', '🚤', 'Tekne pervanesi', 'Boat propeller'), template: 'shopfront',
+        item: special('kv_pervane', 'heavy', 'electronics', 'propeller', 'Tekne pervanesi', 'Boat propeller'), template: 'shopfront',
         line: l(
           'Pervane bu, oyuncak sanma. Yolda gazlayıp arabayı uçurmaya kalkma, uçmuyor; zamanında ben denedim.',
           "It's a propeller, not a toy. Don't floor it and try to make the car fly, it doesn't; I tried back in the day.",
@@ -215,7 +215,7 @@ const REGULARS: RegularDef[] = [
         ],
       },
       {
-        item: special('kv_can', 'fragile', 'electronics', '🔔', 'Gemi çanı', "Ship's bell"), template: 'shopfront',
+        item: special('kv_can', 'fragile', 'electronics', 'ship_bell', 'Gemi çanı', "Ship's bell"), template: 'shopfront',
         line: l(
           'Şunu bir götürüver. Gemi çanı bu, yolda çalarsan bütün Karaköy vapur kalkıyor sanır.',
           "Take this one for me. It's a ship's bell, ring it on the way and all of Karaköy will think a ferry is leaving.",
@@ -225,7 +225,7 @@ const REGULARS: RegularDef[] = [
       },
     ],
     again: {
-      item: special('kv_vida', 'normal', 'electronics', '🔩', 'Vida kutusu', 'Box of screws'), template: 'shopfront',
+      item: special('kv_vida', 'normal', 'electronics', 'screws', 'Vida kutusu', 'Box of screws'), template: 'shopfront',
       line: l('Necmi hâlâ bir şey tutamadı. Artık makarayı değil, havayı suçluyor.', "Necmi still hasn't caught a thing. Now he blames the weather, not the reel."),
     },
   },
@@ -245,7 +245,7 @@ const REGULARS: RegularDef[] = [
         ],
       },
       {
-        item: special('el_lakerda', 'fragile', 'grocer', '🐟', 'Lakerda', 'Lakerda (cured bonito)'), template: 'door',
+        item: special('el_lakerda', 'fragile', 'grocer', 'lakerda', 'Lakerda', 'Lakerda (cured bonito)'), template: 'door',
         line: l(
           "Lakerdayı Karaköy'den aldın değil mi? Başka yerinkini ağzıma sürmem, balığa yazık.",
           "You got the lakerda from Karaköy, didn't you? I won't touch anyone else's, it'd be a waste of fish.",
@@ -341,7 +341,7 @@ interface SpecialDef {
 const SPECIALS: Record<SpecialId, SpecialDef> = {
   torun: {
     id: 'torun',
-    item: special('sp_borek', 'fragile', 'bakery', '🥧', 'Börek tepsisi', 'Tray of börek'),
+    item: special('sp_borek', 'fragile', 'bakery', 'borek', 'Börek tepsisi', 'Tray of börek'),
     customer: NERMIN, portrait: 'aunt',
     accept: {
       template: 'incar',
@@ -364,7 +364,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   mac_gunu: {
     id: 'mac_gunu',
-    item: special('sp_lahmacun40', 'heavy', 'lahmacun', '🫓', "40'lık lahmacun", 'Forty lahmacun'),
+    item: special('sp_lahmacun40', 'heavy', 'lahmacun', 'lahmacun_stack', "40'lık lahmacun", 'Forty lahmacun'),
     customer: RIZA, portrait: 'uncle',
     pickup: {
       template: 'shopfront', cast: { shopkeeper: 'amca' },
@@ -387,7 +387,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   teklif: {
     id: 'teklif',
-    item: special('sp_ring', 'fragile', null, '💍', 'Yüzük kutusu', 'Ring box'),
+    item: special('sp_ring', 'fragile', null, 'ring', 'Yüzük kutusu', 'Ring box'),
     customer: SINAN, portrait: 'office',
     accept: {
       template: 'incar', maxSeconds: 8,
@@ -416,7 +416,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   pazarlik: {
     id: 'pazarlik',
-    item: special('sp_fish', 'fragile', null, '🐟', 'Buzda taze balık', 'Fresh fish on ice'),
+    item: special('sp_fish', 'fragile', null, 'fish_ice', 'Buzda taze balık', 'Fresh fish on ice'),
     customer: SEVGI, portrait: 'woman',
     pickup: {
       template: 'spot', anchor: 'A_cut_balikpazari', cast: { fishmonger: 'amca', customer: 'kadin' }, maxSeconds: 10,
@@ -438,7 +438,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   olta: {
     id: 'olta',
-    item: special('sp_olta', 'fragile', null, '🎣', 'Olta makarası', 'Fishing reel'),
+    item: special('sp_olta', 'fragile', null, 'reel', 'Olta makarası', 'Fishing reel'),
     customer: KEMAL, portrait: 'uncle',
     pickup: {
       template: 'shopfront', cast: { shopkeeper: 'amca' },
@@ -465,7 +465,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   vapur: {
     id: 'vapur',
-    item: special('sp_kurabiye', 'fragile', null, '🍪', 'Kurabiye kutusu', 'Box of cookies'),
+    item: special('sp_kurabiye', 'fragile', null, 'cookies', 'Kurabiye kutusu', 'Box of cookies'),
     customer: ELENI, portrait: 'aunt',
     timeMul: 0.65,
     accept: {
@@ -492,7 +492,7 @@ const SPECIALS: Record<SpecialId, SpecialDef> = {
   },
   duvak: {
     id: 'duvak',
-    item: special('sp_duvak', 'fragile', 'florist', '👰', 'Duvak ve gelin buketi', 'Veil and bridal bouquet'),
+    item: special('sp_duvak', 'fragile', 'florist', 'veil', 'Duvak ve gelin buketi', 'Veil and bridal bouquet'),
     customer: BRIDE, portrait: 'woman',
     accept: {
       template: 'incar',

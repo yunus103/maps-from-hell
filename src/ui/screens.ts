@@ -11,14 +11,13 @@ import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { career, careerShifts } from '../game/progression';
+import { career } from '../game/progression';
 import { weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { replacedBy } from '../game/updates';
 import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
-import { cardArt } from './cardArt';
 import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
@@ -27,6 +26,7 @@ import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
+import { vehiclePic } from './pics';
 import { jobById } from '../game/missions/vehicleJobs';
 import { itemEmoji } from '../game/orders';
 
@@ -45,7 +45,7 @@ const MS = {
   only_title: { en: 'Your first job is settled', tr: 'İlk işin belli' },
   only_sub: { en: '{name} asked for you by name. No choosing.', tr: '{name} seni ismen istedi. Seçmek yok.' },
   big: { en: 'Big job', tr: 'Büyük iş' },
-  locked: { en: '🔒 Needs {vehicle} · {pay}', tr: '🔒 {vehicle} gerekir · {pay}' },
+  locked: { en: 'Needs {vehicle} · {pay}', tr: '{vehicle} gerekir · {pay}' },
 } satisfies Record<string, L10n>;
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
@@ -234,7 +234,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       pic(ICON + 'heavy.svg', '📦', 'badge-ico', b);
       el('span', '', b, tx(S.badge_heavy));
     }
-    if (o.twist) el('span', 'badge badge-twist', badges, `❗ ${tx(S.badge_twist)}`);
+    if (o.twist) {
+      const b = el('span', 'badge badge-twist', badges);
+      pic('ui/items/warning.webp', '❗', 'badge-ico', b);
+      el('span', '', b, tx(S.badge_twist));
+    }
     const m = o.mission;
     if (m?.kind === 'regular') {
       const b = el('span', 'badge badge-regular', badges);
@@ -243,7 +247,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     } else if (m?.kind === 'special') el('span', 'badge badge-special', badges, `★ ${tx(MS.special)}`);
     else if (m?.kind === 'vehicle') {
       const job = jobById(m.job);
-      if (job) el('span', 'badge badge-job', badges, `${activeVehicle().emoji} ${tx(job.name)}`);
+      if (job) {
+        const b = el('span', 'badge badge-job', badges);
+        pic(vehiclePic(activeVehicle().id), activeVehicle().emoji, 'badge-ico badge-car', b);
+        el('span', '', b, tx(job.name));
+      }
     }
     if (o.package === 'passenger') {
       const b = el('span', 'badge badge-passenger', badges);
@@ -252,8 +260,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     }
 
     const art = el('div', 'ticket-art', card);
-    if (o.item.icon.includes('/')) pic(o.item.icon, itemEmoji(o.item), 'ticket-img', art);
-    else el('span', 'ticket-img fb', art, o.item.icon);
+    pic(o.item.icon, itemEmoji(o.item), 'ticket-img', art);
     el('div', 'ticket-item', card, tx(o.item.name));
     // Passenger items may already be named after the passenger ("Nuri Dede (kahveye)"): don't print the name twice.
     if (o.customer && !tx(o.item.name).startsWith(tx(o.customer))) {
@@ -333,23 +340,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('span', '', meta, `★ ${decimal(s.rating, 1)}`);
     const row = el('div', 'tickets', sc);
     s.offers.slice(0, 3).forEach((o, i) => offerCard(row, o, i, s));
-    // The one plain explanation of the tip and the safe: first real shift, until the first delivery.
-    const explain = careerShifts() === 0 && s.daily === null && s.deliveries === 0;
-    if (explain) {
-      const tip = el('div', 'tip-help', sc);
-      pic(ICON + 'safe.svg', '🔒', 'tip-help-ico', tip);
-      const body = el('div', 'tip-help-body', tip);
-      el('strong', '', body, tx(S.tip_help_title));
-      el('span', '', body, tx(S.tip_help_short));
-    }
     if (s.pair) pairStrip(sc, s.pair);
     const lk = s.locked;
-    if (lk && !explain && !s.pair) {
+    if (lk && !s.pair) {
       // A teaser strip under the tickets, not a fourth card: not clickable, no key.
       const v = VEHICLES[lk.needs as VehicleId];
       const card = el('div', 'ticket-locked', sc);
-      el('span', 'locked-ico', card, lk.icon);
+      pic(lk.icon, '📦', 'locked-ico', card);
       el('span', 'locked-name', card, tx(lk.name));
+      pic('ui/items/lock.webp', '🔒', 'locked-ico locked-lock', card);
       el('span', 'locked-need', card, tx(MS.locked, { vehicle: v ? tx(v.name) : lk.needs, pay: money(lk.pay) }));
     }
   }
@@ -358,29 +357,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   function drawnCard(u: UpdateDef): HTMLElement {
     const perk = u.family === 'perk';
     const card = el('div', `upd-img upd-fb${perk ? ' upd-perk-card' : ''}`);
-    if (!perk) card.style.setProperty('--acc', cardArt(u.id).accent);
     const panel = el('div', 'upd-fb-panel', card);
     el('div', 'upd-fb-title', panel, tx(u.name));
-    cardIcon(u, 'upd-fb-ico', el('div', 'upd-fb-art', panel));
+    cardIcon(u, 'upd-fb-art', panel);
     el('div', 'upd-fb-brand', panel, tx(perk ? S.card_brand_perk : S.card_brand_update));
     return card;
   }
 
   function cardFace(parent: HTMLElement, u: UpdateDef) {
-    const front = el('div', 'upd-face upd-front', parent);
-    if (!u.card) {
-      front.append(drawnCard(u));
-      return;
-    }
-    const img = el('img', 'upd-img', front);
-    img.alt = tx(u.name);
-    img.src = u.card;
-    // The card art has its English title baked in: cover it with a localised label.
-    const label = getLang() !== 'en' ? el('div', 'upd-label', front, tx(u.name)) : null;
-    img.onerror = () => {
-      label?.remove();
-      img.replaceWith(drawnCard(u));
-    };
+    el('div', 'upd-face upd-front', parent).append(drawnCard(u));
   }
 
   function chips(parent: HTMLElement, label: L10n, list: UpdateDef[]) {
@@ -512,7 +497,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     pic(ICON + (towed ? 'health.svg' : 'star.svg'), towed ? '🔧' : '★', 'perk-ico', good);
     el('span', '', good, tx(towed ? S.cont_perk_towed : S.cont_perk_fired));
     const warn = el('li', 'perk perk-warn', perks);
-    el('span', 'perk-ico fb', warn, '🏁');
+    pic('ui/items/finish.webp', '🏁', 'perk-ico', warn);
     el('span', '', warn, tx(S.cont_perk_unranked));
 
     const btns = el('div', 'cont-btns', card);

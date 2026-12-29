@@ -17,6 +17,7 @@ async function page(setup = false, on = browser) {
   p.setDefaultTimeout(20000);
   await p.addInitScript((setup) => {
     localStorage.setItem('mfh.lang', 'tr');
+    localStorage.setItem('mfh.guide.v1', '["phone","title","update","cards","board","drive","week"]');
     if (!setup) localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true }));
   }, setup);
   await p.route('**/*', r => r.request().url().startsWith(root) ? r.continue() : r.abort());
@@ -84,7 +85,7 @@ async function phoneMeter(mode, pr, hideTimer) {
       return begin.apply(this, args);
     };
   }, hideTimer);
-  await p.goto(root + '?tier=low&intro=trust&fps=' + mode + '&pr=' + pr, { waitUntil: 'domcontentloaded' });
+  await p.goto(root + '?tier=low&intro=lie&fps=' + mode + '&pr=' + pr, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => document.querySelector('.gate') && !document.querySelector('#boot'), null, { timeout: 60000 });
   await p.locator('.gate').click({ force: true });
   const meter = p.locator('body > div').filter({ hasText: /FPS\s+p95/ });
@@ -96,7 +97,7 @@ async function phoneMeter(mode, pr, hideTimer) {
   const samples = await p.evaluate(() => window.samples);
   if (mode === 'detail') {
     assert.match(readout, /Ana [\d.]+ +Fiz [\d.]+ .*Çiz [\d.]+ +GPU (—|[\d.]+)/);
-    assert.match(readout, /Max trust \d+ms +Fiz \d+ +Çiz \d+ +Yer \d+/);
+    assert.match(readout, /Max lie \d+ms +Fiz \d+ +Çiz \d+ +Yer \d+/);
     if (hideTimer) assert.match(readout, /GPU —/);
     const box = await meter.boundingBox();
     assert.ok(box.x >= 0 && box.x + box.width <= 844);
@@ -267,7 +268,10 @@ async function textures(on, packed) {
 // arrive (ad blockers) is no failed boot.
 async function crash() {
   const c = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, deviceScaleFactor: 2 });
-  await c.addInitScript(() => localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true })));
+  await c.addInitScript(() => {
+    localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true }));
+    localStorage.setItem('mfh.guide.v1', '["phone","title","update","cards","board","drive","week"]');
+  });
   await c.route('**/*', r => r.request().url().startsWith(root) ? r.continue() : r.abort());
   await c.route(url + '&safe', async r => {
     const page = await r.fetch();

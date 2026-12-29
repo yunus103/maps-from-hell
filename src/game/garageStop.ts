@@ -51,7 +51,7 @@ export function createGarageStop(scene: THREE.Scene, graph: RoadGraph) {
       at = p;
       hold = 0;
       used = false;
-      if (p && !onJob) fx.push({ type: 'toast', text: p.name, sub: HINT[p.kind], icon: p.kind === 'garage' ? '🔧' : '🚗', tone: 'info' });
+      if (p && !onJob) fx.push({ type: 'toast', text: p.name, sub: HINT[p.kind], icon: p.kind === 'garage' ? 'ui/items/tools.webp' : 'ui/garage/vehicles/hatch.webp', tone: 'info' });
     }
     if (onJob) used = true;
     if (!p || used) return { open: null, fx };

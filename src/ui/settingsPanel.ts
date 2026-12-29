@@ -130,6 +130,7 @@ function controlSizeGroup(parent: HTMLElement) {
 // An on/off setting with a line under it saying what the current state does; returns its sync.
 function switchRow(card: HTMLElement, key: 'esp' | 'swearFilter' | 'alwaysFurious', label: L10n, onSub: L10n, offSub: L10n) {
   const row = el('div', 'set-row set-esp', card);
+  row.dataset.set = key;
   const text = el('div', 'set-esp-text', row);
   el('span', 'set-label', text, tx(label));
   const sub = el('span', 'set-sub', text);
@@ -148,14 +149,14 @@ function switchRow(card: HTMLElement, key: 'esp' | 'swearFilter' | 'alwaysFuriou
   };
 }
 
-type Tab = 'sound' | 'graphics' | 'gameplay' | 'controls';
-const TABS: { id: Tab; label: L10n }[] = [
+export type SettingsTab = 'sound' | 'graphics' | 'gameplay' | 'controls';
+const TABS: { id: SettingsTab; label: L10n }[] = [
   { id: 'sound', label: SS.tab_sound },
   { id: 'graphics', label: SS.tab_graphics },
   { id: 'gameplay', label: SS.tab_gameplay },
   { id: 'controls', label: SS.tab_controls },
 ];
-let lastTab: Tab = 'sound'; // reopening lands where the player left off
+let lastTab: SettingsTab = 'sound'; // reopening lands where the player left off
 
 function soundTab(box: HTMLElement) {
   const syncs = [volumeRow(box, 'music', SS.music), volumeRow(box, 'sfx', SS.sfx), volumeRow(box, 'voice', SS.voice)];
@@ -236,13 +237,13 @@ function controlsTab(box: HTMLElement) {
   return syncCtl;
 }
 
-const BUILDERS: Record<Tab, (box: HTMLElement) => () => void> = {
+const BUILDERS: Record<SettingsTab, (box: HTMLElement) => () => void> = {
   sound: soundTab, graphics: graphicsTab, gameplay: gameplayTab, controls: controlsTab,
 };
 
 // Settings in four tabs; every change applies and persists at once (graphics tier: on reload).
-export function openSettings(host: HTMLElement, opener?: HTMLElement | null) {
-  let tabs: ReturnType<typeof dialogTabs<Tab>> | null = null;
+export function openSettings(host: HTMLElement, opener?: HTMLElement | null, tab = lastTab) {
+  let tabs: ReturnType<typeof dialogTabs<SettingsTab>> | null = null;
   const d = openDialog(host, { cls: 'dlg-settings', title: SS.settings, opener, onKey: (e) => tabs?.key(e) ?? false });
   tabs = dialogTabs(d, TABS, (id) => {
     lastTab = id;
@@ -250,5 +251,6 @@ export function openSettings(host: HTMLElement, opener?: HTMLElement | null) {
     refresh = BUILDERS[id](box);
     refresh();
   });
-  tabs.select(lastTab);
+  tabs.select(tab);
+  return d;
 }

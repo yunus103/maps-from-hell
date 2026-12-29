@@ -128,5 +128,9 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
   - **Waiting for ElevenLabs credits (quota resets Jan 16 2027):** 33 spare takes, 6 lines of the current intro and first shift (subtitle only for now), tourist Steve's roughly 28 English lines (browser voice). List them with `node tools/audio/gen-voice.mjs --dry --list <file>`.
   - **Not checked:** the new clips by ear, real phones.
 - **Dec 29 2026:** new gameplay setting "YOLDAŞ hep küplere binmiş" (`settings.alwaysFurious`, off by default): pins her mood at the top level, her real mood goes on underneath. The scripted first shift ignores it.
-- **Next:** the intro rebuilt for the new systems, with its lines → voicing the rest → **first-launch guide** → the owner's full test → trailer.
-  - **First-launch guide (owner, Dec 29; built last, once the screens are final):** step by step like in other games: one thing highlighted at a time with what it is and what it does, waiting for a tap before the next. Not designed yet; settle first how it splits the work with the scripted first shift.
+- **Dec 29 2026, intro, screen guide and pictures (branch `v3-fixes`, built and checked in the browser, not on a real phone):**
+  - **Intro:** five beats in place of eleven (who she is, a lie, a caught lie, the top rank, off to the trial delivery), two new clips through the ElevenLabs MCP.
+  - **Screen guide** (`src/game/guide.ts` what and when, `src/ui/guide.ts` the ring and the card): one part lit at a time, plain wording, waits for a tap; seven short chapters, each on the screen it explains, so nothing comes all at once. Settings, clip recording, swear filter and the always-furious switch are in it. Skippable; again from Diğer → Ekran rehberi. The drive stands still under it.
+  - **Pictures:** every emoji icon in the UI is now a painted picture from Google Flow (36 cards, order and mission items, garage, ranks, ads, toasts, passenger faces, İsmail's portraits). Vehicle pictures come from the game's own models: `tools/models/bake_vehicle_pics.mjs`. YOLDAŞ's silent-mode emoji lines stay on purpose.
+  - **Open, small:** the ticket pictures stay hidden on phones under 380 px of height (iPhone Safari with its bars), the English board is tight at 667x375.
+- **Next:** the owner's full test (real phone, Instagram's own browser) → voicing the rest (Jan 16) → trailer.

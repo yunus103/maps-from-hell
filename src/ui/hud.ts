@@ -10,7 +10,7 @@ import { SS } from './settingsPanel';
 import { createDestPointer } from './destPointer';
 import { createLoadArt } from './loadArt';
 import { createUpdateFx } from './updateFx';
-import { cardArt } from './cardArt';
+import { cardPic } from './pics';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
@@ -283,7 +283,9 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     tipName.textContent = tx(S.lbl_tip);
     safeName.textContent = tx(S.chip_safe);
     pkgBox.title = tx(S.lbl_urgent);
-    lock.textContent = `🔒 ${tx(S.premium_locked)}`;
+    lock.textContent = '';
+    pic('ui/items/lock.webp', '🔒', 'lock-ico', lock);
+    lock.append(tx(S.premium_locked));
     deadText.textContent = tx(S.phone_dead);
     orderLast.textContent = tx(S.last_order);
     radio.title = `${tx(SS.radio)} (B / N)`;
@@ -370,6 +372,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setNum(moneyText, Math.round(s.money), money);
     if (s.week) setFrac(moneyChip, (s.week.earned + s.money + s.spent) / s.week.target); // a thin line under the cash: the week so far
     setClass(moneyChip, 'wk-on', s.week !== null);
+    setClass(tipChip, 'off', !s.order && !tipText.textContent); // nothing to show before the first order
     if (s.order) {
       setNum(tipText, s.order.tip, money);
       setClass(tipChip, 'full', s.order.tip >= s.mods.tipCap);
@@ -394,8 +397,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     if (last.get(orderItem) !== offer.id) {
       last.set(orderItem, offer.id);
       orderItem.textContent = '';
-      if (offer.item.icon.includes('/')) pic(offer.item.icon, itemEmoji(offer.item), 'item-img', orderItem);
-      else el('span', 'item-img fb', orderItem, offer.item.icon);
+      pic(offer.item.icon, itemEmoji(offer.item), 'item-img', orderItem);
       drawLoad = null;
       // A load shows its own state in the drawing and a passenger on their card (ui/passengerCard.ts); only a deadline needs the bar.
       setClass(pkgBox, 'show', !o.load && offer.package === 'urgent');
@@ -754,8 +756,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const node = el('div', `toast toast-${opts.kind ?? 'info'}`, toasts);
     const ms = opts.ms ?? TOAST_MS;
     node.style.animationDuration = `${ms}ms`;
-    if (opts.icon?.includes('.')) pic(ICON + opts.icon, '', 'toast-ico', node);
-    else if (opts.icon) el('span', 'toast-ico fb', node, opts.icon);
+    if (opts.icon) pic(opts.icon.includes('/') ? opts.icon : ICON + opts.icon, '', 'toast-ico', node); // a picture, or a file of ui/icons
     const body = el('div', 'toast-body', node);
     el('div', 'toast-main', body, main);
     if (opts.sub) el('div', 'toast-sub', body, opts.sub);
@@ -943,7 +944,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         urgentTick(e.level);
         break;
       case 'penalty':
-        toast(tx(S.toast_ped, { n: decimal(e.amount, 2) }), { icon: '🚶', kind: 'bad' });
+        toast(tx(S.toast_ped, { n: decimal(e.amount, 2) }), { icon: 'ui/items/pedestrian.webp', kind: 'bad' });
         flash.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
         break;
       case 'delivered':
@@ -979,11 +980,9 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });
         else if (e.reason === 'drift' && e.amount >= 1) toast(tx(S.toast_drift_cash, { n: Math.round(e.amount) }), { icon: 'drift.svg', kind: 'good', priority: 0 });
         break; // 'repair': the mechanic prompt shows the spending
-      case 'cardFelt': {
-        const { icon } = cardArt(e.card.id);
-        toast(tx(e.card.name), { sub: e.amount ? `+${money(e.amount)}` : tx(e.card.felt!), icon, kind: 'good', ms: CARD_TOAST_MS });
+      case 'cardFelt':
+        toast(tx(e.card.name), { sub: e.amount ? `+${money(e.amount)}` : tx(e.card.felt!), icon: cardPic(e.card.id), kind: 'good', ms: CARD_TOAST_MS });
         break;
-      }
       case 'fakeRoadHit':
         flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
         slam(tx(S.stamp_not_road), 'bad', { cause: cur?.order ? 'order' : null });

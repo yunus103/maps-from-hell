@@ -128,7 +128,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
   const label = (text: L10n, params?: Record<string, string | number>): L10n => ({ tr: tx(text, params), en: tx(text, params) });
   // The garage is an overlay, the screen underneath stays: not through act().
   const garageButton = (parent: HTMLElement) =>
-    void (deps.button(parent, T.garage, 'G', () => undefined, 'btn-secondary').onclick = () => deps.openGarage('vehicles'));
+    void (deps.button(parent, T.garage, 'G', () => undefined, 'btn-secondary btn-garage').onclick = () => deps.openGarage('vehicles'));
 
   function firstPartPrice(sum: ShiftSummary): number | null {
     const v = activeVehicle();
