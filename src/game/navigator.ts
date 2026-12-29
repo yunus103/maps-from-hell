@@ -87,6 +87,7 @@ const EXIT_DOT = 0.5;
 const GUESS_DOT = 0.85; // heading and position both this aligned with an exit = visibly taking it
 const PRECISE_HOLD = 4; // s the phone shows the exact number that was spoken
 const SIGH_COOLDOWN = 10;
+const REVERSING = -0.5; // cos between nose and motion: below this the car goes backwards
 const FLIP_HOLD = 0.6;
 // Turning back only counts once the car has really lost this much ground along the street: heading alone flips
 // on every swerve across an open square, where travel and street direction are unrelated.
@@ -334,9 +335,11 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   // Metres along edge e from its far end toward node n (grows as the car nears n).
   const progress = (e: EdgeId, n: NodeId) => (graph.edges[e].b === n ? carT : 1 - carT) * graph.edges[e].length;
 
+  // Backing up or thrown back by a crash, the car still faces the way it will drive on.
   function travelDir(car: CarSample): [number, number] {
     const v = hyp(car.vx, car.vz);
-    return v > DIR_MIN_SPEED ? [car.vx / v, car.vz / v] : [Math.sin(car.heading), Math.cos(car.heading)];
+    const [hx, hz] = [Math.sin(car.heading), Math.cos(car.heading)];
+    return v > DIR_MIN_SPEED && car.vx * hx + car.vz * hz > REVERSING * v ? [car.vx / v, car.vz / v] : [hx, hz];
   }
 
   // End of edge `e` the car (at carT) is moving toward, or null when moving across it.
@@ -687,7 +690,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     }
 
     // On a fake street heading for the blocker: the far node is unreachable, the only way on is back.
-    if (e.fake && (n === e.b ? carT < 0.5 : carT > 0.5)) {
+    if (e.fake && (n === e.b ? carT < e.blockerT : carT > e.blockerT)) {
       const pub: NavCommand = { node: -1, said: 'uturn', meantEdge: ein, isLie: false, tell: null, arriveSide: null };
       if (!discovered.has(ein) && blockerDist(ein) > REVEAL_DIST) {
         // Silent "straight" (the lie was already spoken); node -1 so it never produces a decision.
@@ -832,14 +835,16 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   }
 
   // Past the junction mouth and heading along edge x, away from node n.
-  function exitCommitted(n: NodeId, x: EdgeId, car: CarSample): boolean {
+  // How the car has left junction n for street x: driven in, or backed in and facing the junction.
+  function exitCommitted(n: NodeId, x: EdgeId, car: CarSample): 'driven' | 'backed' | null {
     const nd = graph.nodes[n];
     const { x: ux, z: uz } = exitDir(graph, x, n);
     const depth = (carX - nd.x) * ux + (carZ - nd.z) * uz;
     const [dx, dz] = travelDir(car);
     // Halfway down a very short street is far enough: the next junction is already waiting for its call.
     const far = Math.min(setback(graph, x, n) + graph.map.sidewalk + EXIT_DEPTH, graph.edges[x].length / 2);
-    return depth >= far && dx * ux + dz * uz > EXIT_DOT;
+    const out = dx * ux + dz * uz;
+    return depth < far || Math.abs(out) <= EXIT_DOT ? null : out > 0 ? 'driven' : 'backed';
   }
 
   function decide(n: NodeId, x: EdgeId, c: Cmd) {
@@ -925,6 +930,15 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     issue(graph.other(x, n), x);
   }
 
+  // Backed out of junction n into x: no way chosen yet, the junction is ahead again, now seen from x.
+  function onBackedInto(n: NodeId, x: EdgeId) {
+    if (x === edge && upcoming === n) return;
+    releaseOutcome();
+    trap = null;
+    droveOn = null;
+    issue(n, x);
+  }
+
   function recalc() {
     events.push({ type: 'recalc' });
     recalcShow = RECALC_SHOW;
@@ -975,7 +989,11 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       return;
     }
     flipTime += dt;
-    if (flipTime < FLIP_HOLD) return;
+    if (flipTime >= FLIP_HOLD) onTurnedRound(t, x);
+  }
+
+  function onTurnedRound(t: NodeId, x: EdgeId) {
+    const wasUturn = cmd?.pub.said === 'uturn' || hidden === x;
     releaseOutcome();
     droveOn = null;
     if (cmd?.uturn) {
@@ -1182,6 +1200,11 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
         const wasResolve = needResolve;
         resolveInNode(pos.node, car);
         if (lost && !wasResolve) recalc();
+      } else if (target && edge !== null && incident(edge, pos.node) && upcoming !== pos.node) {
+        // Backed out of the street and turned round in the junction: the way on is due here.
+        const u = exitDir(graph, edge, pos.node);
+        const [dx, dz] = travelDir(car);
+        if (dx * u.x + dz * u.z < -EXIT_DOT) onTurnedRound(pos.node, edge);
       }
       return;
     }
@@ -1195,11 +1218,13 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       resolveOnEdge(x, car);
       if (lost && !wasResolve) recalc();
     } else if (exitNode !== null && incident(x, exitNode)) {
-      if (!exitCommitted(exitNode, x, car)) {
+      const how = exitCommitted(exitNode, x, car);
+      if (!how) {
         passing = { node: exitNode, exit: x };
         return; // still in the junction's mouth: keep the exit pending
       }
-      onExit(exitNode, x);
+      if (how === 'driven') onExit(exitNode, x);
+      else onBackedInto(exitNode, x);
     } else if (x !== edge && edge !== null && upcoming !== null && incident(x, upcoming) && incident(edge, upcoming)) {
       onExit(upcoming, x); // corner cut across the sidewalk, never touched the intersection box
     } else if (x !== edge) {
