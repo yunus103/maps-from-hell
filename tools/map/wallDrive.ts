@@ -97,6 +97,28 @@ function spots({ world, map }: MapWorld, list: number[][], ids: Id[], kmh: numbe
 const WANDER = 40; // s each
 const HELD = 12; // s within HELD_R: stuck
 const HELD_R = 2.5; // m
+const OUT = 6; // s per try to get out
+const OUT_R = 6; // m
+// Whether a driver who thinks gets out: back off one way, then ahead another, or the other way round.
+function wayOut(r: Rig) {
+  const { body } = r.car;
+  const p = { ...body.translation() }, q = { ...body.rotation() };
+  for (const first of [-1, 1])
+    for (const a of [0, -1, 1])
+      for (const b of [0, -1, 1]) {
+        body.setTranslation(p, true);
+        body.setRotation(q, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        for (let i = 0; i < OUT / DT; i++) {
+          const ahead = (i * DT < OUT / 3 ? first : -first) > 0;
+          tick(r, { ...idle(), steer: i * DT < OUT / 3 ? a : b, throttle: ahead ? 1 : 0, brake: ahead ? 0 : 1 });
+          const t = body.translation();
+          if (Math.hypot(t.x - p.x, t.z - p.z) > OUT_R && t.y > p.y - 2) return true;
+        }
+      }
+  return false;
+}
 function wander({ world, map }: MapWorld, n: number, ids: Id[], near: number[] | undefined, seed: number) {
   const rand = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const starts = map.edges.flatMap((e) => e.pts.slice(1).flatMap((b, i) => {
@@ -137,15 +159,15 @@ function wander({ world, map }: MapWorld, n: number, ids: Id[], near: number[] |
         since += DT;
         const why = since > HELD ? 'stuck' : r.car.needsReset() ? 'beached' : r.car.isFlipped() ? 'flipped' : '';
         if (p.y < -8 || why) {
-          if (why) held.push({ id, x: p.x, z: p.z, y: p.y, why });
+          if (why) held.push({ id, x: p.x, z: p.z, y: p.y, why: why === 'stuck' && wayOut(r) ? 'dawdled' : why });
           break;
         }
       }
     }
     world.removeRigidBody(r.car.body);
   }
-  console.log(`${drives} drives of ${WANDER} s, ${held.length} ended stuck`);
-  for (const h of held) console.log(`  ${h.why} ${h.id} (${h.x.toFixed(1)}, ${h.y.toFixed(1)}, ${h.z.toFixed(1)})`);
+  console.log(`${drives} drives of ${WANDER} s, ${held.filter((h) => h.why !== 'dawdled').length} ended stuck, ${held.filter((h) => h.why === 'dawdled').length} dawdled where two moves lead out`);
+  for (const h of held) if (h.why !== 'dawdled') console.log(`  ${h.why} ${h.id} (${h.x.toFixed(1)}, ${h.y.toFixed(1)}, ${h.z.toFixed(1)})`);
 }
 
 export async function run(o: { climb?: boolean; spots?: number[][]; wander?: number; near?: number[]; seed?: number; ids?: Id[]; kmh?: number; dir?: string }) {
