@@ -24,7 +24,7 @@ const ANY_MOOD = [
 ];
 const CALM = [
   ...of('scenic_view', 'Bi camdan', 'Şurda durup', 'Çek bi'), ...of('shift_start', 'Yine biz'), ...of('mood_down_0', 'Böyle böyle'),
-  ...of('ad_premium'), ...of('prk_buddy'), ...of('prk_sweet'), ...of('fol_0'),
+  ...of('ad_premium'), ...of('prk_buddy'), ...of('fol_0'),
 ];
 const CROSS = [
   ...of('morning_trouble'), ...of('xs_angry', 'Bugün sakin'), ...of('re_crash_sorry', 'Of.', 'Yeter ki'), ...of('prk_credit'),
