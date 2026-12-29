@@ -5,6 +5,8 @@ import { readJSON, writeJSON } from '../storage';
 const KEY = 'mfh.discovered';
 export const DISCOVER_REACH = 35; // metres past the landmark's own radius
 
+export const foundSpots = (): string[] => readJSON<string[]>(KEY, []);
+
 export interface DiscoverySpot {
   id: string;
   x: number;

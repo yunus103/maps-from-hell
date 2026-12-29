@@ -8,6 +8,7 @@ export type Lang = 'en' | 'tr';
 export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
+import type { ShiftStory } from './shiftLog';
 import type { WeekResult, WeekView } from './week';
 
 // ---------- Road network (world) ----------
@@ -49,6 +50,7 @@ export interface RoadEdge {
   length: number; // along pts
   width: number; // carriageway width
   lanes: 1 | 2;
+  name?: string; // on its blue plate; unnamed lanes have none
   oneWay: boolean; // true: legal direction is a→b only (traffic obeys it; the player and YOLDAŞ may not)
   speed: SpeedClass;
   district: DistrictId;
@@ -631,12 +633,15 @@ export interface ShiftSummary {
   city?: CityId;
   stars?: number;
   week?: WeekResult; // what this shift did to the week; absent on the Daily Route
+  story?: ShiftStory; // absent in summaries stored by older builds, like `streak`
+  streak?: number; // days in a row, this one included
 }
 
 export interface DailyStatus {
   day: number; // today's Daily Route number (UTC days since the epoch, starting at 1)
   played: boolean; // today's one attempt has been started
   summary?: ShiftSummary; // its result, once finished (absent if the attempt was abandoned)
+  yesterday?: number; // ₺ yesterday's one made; absent once today's has been started
 }
 
 export interface ShiftState {

@@ -815,6 +815,13 @@ export function sentByShop(offer: OrderOffer): boolean {
   return m?.kind === 'regular' && regularDef(m.regular).atShop;
 }
 
+export interface NextVisit { who: L10n; portrait: CustomerPortrait; visit: number; of: number }
+// The regular's visit that waits in the next shift, for the teaser.
+export function nextVisit(): NextVisit | null {
+  const r = dueVisit();
+  return r && { who: r.label, portrait: r.portrait, visit: save.visits[r.id] + 1, of: VISITS };
+}
+
 // The finale the next shift opens with, for the teaser; null when that shift starts with an ordinary board.
 export function nextHint(): L10n | null {
   const finale = dueFinale();

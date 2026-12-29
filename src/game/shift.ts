@@ -10,6 +10,7 @@ import {
 import { lossLira, lossWhy } from './loads';
 import { findPair, withPair } from './double';
 import { createTip } from './tip';
+import { createShiftLog } from './shiftLog';
 import { partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
@@ -175,6 +176,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     cutscene: null,
   };
   let events: ShiftEvent[] = [];
+  const log = createShiftLog(graph, state);
 
   // Per-shift tallies for the summary.
   let cancelled = 0;
@@ -229,7 +231,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const street: EdgeSample = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 0 }; // inZone's scratch
 
-  const emit = (e: ShiftEvent) => events.push(e);
+  const emit = (e: ShiftEvent) => {
+    log.event(e);
+    events.push(e);
+  };
   const placeById = (id: number): Place => graph.places.find((p) => p.id === id)!;
 
   function setPhase(phase: GamePhase) {
@@ -586,6 +591,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     }
     summary.progress = recordShift(rankBefore);
     Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0)));
+    log.finish(summary);
     if (state.daily !== null) {
       summary.daily = state.daily;
       writeJSON(DAILY_KEY, { day: state.daily, summary });
@@ -913,6 +919,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     fareRaise = 1;
     insureT = 0;
     runningTip.resetShift();
+    log.reset();
     missions.resetShift();
     boardPending = false;
     resetLineMemory();
@@ -961,7 +968,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const day = dailyNumber();
     const stored = readDaily();
     const played = stored?.day === day;
-    return { day, played, summary: played ? stored?.summary : undefined };
+    return { day, played, summary: played ? stored?.summary : undefined, yesterday: stored?.day === day - 1 ? stored.summary?.total : undefined };
   }
 
   function startDaily() {
@@ -1121,6 +1128,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function onNavEvent(e: NavEvent) {
+    log.nav(e);
     const phase = state.phase;
     if (phase !== 'ftue' && phase !== 'driving') return;
     const order = phase === 'driving' ? state.order : null; // the tutorial's tip stands still
@@ -1177,6 +1185,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function applyDamage(points: number) {
     if (state.phase !== 'driving' || points <= 0) return;
     state.health = Math.max(0, state.health - points);
+    log.harm(points);
     if (points >= FELT_CAR) felt('p_kasko');
   }
 
