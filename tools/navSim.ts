@@ -1,12 +1,14 @@
-// Navigator stability check: drives a synthetic car across the open areas (meydan plaza, hub roundabout, quay
-// promenade) and through the FTUE, and reports how the phone (distance, icon, recalcs) behaves.
+// Navigator check, two parts. First the live map (navDrive.ts): are the honest calls right, clear and short? Then
+// stability: a synthetic car across the open areas of the old city (meydan plaza, hub roundabout, quay promenade) and
+// through the live map's FTUE, reporting how the phone (distance, icon, recalcs) behaves.
 // Lies and mood: tools/lieSim.ts.
 // Run (NAV_TRACE="<scenario name>" prints its events):
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/navSim.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
 import type { CarSample, EdgeId, NodeId, Place, Voice } from '../src/game/types';
 import { BASE_MODIFIERS } from '../src/game/types';
-import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
+import { createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
+import { liveGraph, run as driveLive } from './navDrive';
 
 const DT = 1 / 30;
 const SPEED = 10;
@@ -186,7 +188,9 @@ async function ftue(graph: WorldGraph) {
 export async function run() {
   const g = globalThis as Record<string, unknown>;
   g.localStorage = { getItem: () => 'en', setItem() {} };
-  const graph = createRoadGraph(JSON.parse(readFileSync(`public/${MAP_FILE}`, 'utf8')));
+  await driveLive();
+  console.log('');
+  const graph = createRoadGraph(JSON.parse(readFileSync('public/map/city.json', 'utf8')));
   const nodeAt = (x: number, z: number) => graph.nearestNode(x, z);
   const far = graph.places.reduce((a, p) => (p.x > a.x ? p : a)); // somewhere on the waterfront
   const west = graph.places.reduce((a, p) => (p.x < a.x ? p : a));
@@ -203,5 +207,5 @@ export async function run() {
   const q = ['Q4', 'Q5', 'Q6', 'Q7'].map((_, i) => graph.nodes[nodeAt(...([[200, -56], [226, -20], [218, 36], [194, 92]][i] as Pt))]);
   await scenario(graph, 'quay promenade', west, walk(q.map((n) => [n.x + 10, n.z] as Pt)));
   await scenario(graph, 'quay avenue', west, walk(q.map((n) => [n.x + 2, n.z] as Pt)));
-  await ftue(graph);
+  await ftue(await liveGraph());
 }

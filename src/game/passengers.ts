@@ -26,6 +26,7 @@ import { pickFrom } from './lineBag';
 import { hasSwear } from './swears';
 import { driftTaste, SULK } from './patience';
 import { landmarks } from '../world/districtMap';
+import { exitCost } from './route';
 import type { WorldGraph } from '../world/roadGraph';
 
 // Direction calls. They are fun, never evidence: whatever a passenger adds to a call goes with right and wrong ones.
@@ -693,14 +694,6 @@ export function createPassengers(
 
   const mayTalk = (r: Ride, cs: CarSample) => r.stage === 0 && r.moments > 0 && r.time > MOMENT_AFTER && talkCd <= 0 && !r.leaving && !turnNear(cs);
 
-  // Same cost as the navigator: road length from node n through exit x to the place.
-  function exitCost(n: NodeId, x: EdgeId, place: Place): number {
-    const e = graph.edges[x];
-    if (e.fake) return Infinity;
-    if (place.edge === x) return (n === e.a ? place.t : 1 - place.t) * e.length;
-    return e.length + graph.distToPlace(graph.other(x, n), place);
-  }
-
   // Goes with right and wrong calls alike, only not equally often: a hint at best, never proof.
   function tailFor(def: PassengerDef, good: boolean): L10n | null {
     const [story, reason] = good ? TAIL_GOOD : TAIL_BAD;
@@ -731,7 +724,7 @@ export function createPassengers(
     const costs = new Map<EdgeId, number>();
     let bestCost = Infinity;
     for (const x of exits) {
-      const cost = exitCost(n, x, dropoff);
+      const cost = exitCost(graph, n, x, dropoff);
       costs.set(x, cost);
       bestCost = Math.min(bestCost, cost);
     }

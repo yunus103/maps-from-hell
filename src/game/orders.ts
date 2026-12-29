@@ -1,5 +1,5 @@
 import type {
-  ActiveOrder, CarSample, DeliveryResult, EdgeId, ItemDef, L10n, LoadArrival, LoadBeat, LoadSoul, NodeId, OrderOffer, PackageKind, PassengerId, Place,
+  ActiveOrder, CarSample, DeliveryResult, EdgeId, ItemDef, L10n, LoadArrival, LoadBeat, LoadSoul, OrderOffer, PackageKind, PassengerId, Place,
   RoadGraph, ShiftModifiers, ShopTag,
 } from './types';
 import { CUSTOMER_NAMES, ITEM_NOTES, NOTES, portraitOf } from './customers';
@@ -7,17 +7,17 @@ import { exitDir } from '../world/roadGraph';
 import { districtAt, districts } from '../world/districtMap';
 import { activeVehicle, carries, fareMulFor } from './vehicles';
 import { LIE_SLACK_S } from './yoldas/lies';
+import { UTURN_COST, bestExit, exitCost, plan, type RoutePos } from './route';
 import { arrival, newLoad, stepLoad } from './loads';
 import { readText } from '../storage';
 import { districtTuning } from './missions/tuning';
 import { feelRide } from './patience';
 
-// Budget = the route YOLDAŞ will actually give (from the car's heading, never a U-turn at a junction, around fake
-// streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
+// Budget = the route YOLDAŞ will actually give (from the car's heading, U-turns only where the street has room, around
+// fake streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
 export const EXPECTED_SPEED = 7; // m/s
 const EXPECTED_SLACK = 30; // s
 const JUNCTION_TIME = 0.8; // s per junction passed
-const UTURN_COST = 25; // m-equivalent of turning around mid-street
 const MIN_TIME = 45; // s
 const URGENT_TIME = 0.85;
 const HEAVY_TIME = 1.2;
@@ -178,66 +178,41 @@ function flavour(item: ItemDef, rand: () => number): Pick<OrderOffer, 'customer'
   return { customer, customerPortrait, note: own && rand() < ITEM_NOTE_CHANCE ? pick(own, rand) : pickFresh(NOTES, recentNotes, rand) };
 }
 
-// A point on the road moving toward node `toward`.
-export interface RoutePos {
-  edge: EdgeId;
-  t: number;
-  toward: NodeId;
-}
+export type { RoutePos };
 
 export interface Leg {
-  length: number; // m, U-turns included as UTURN_COST
+  length: number; // m, U-turns included at their price (route.ts)
   junctions: number;
   end: RoutePos; // at the place, moving the way the car arrives
 }
 
-function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number {
-  const e = graph.edges[x];
-  if (e.fake) return Infinity;
-  if (place.edge === x) return (n === e.a ? place.t : 1 - place.t) * e.length;
-  return e.length + graph.distToPlace(graph.other(x, n), place);
-}
-
-// The honest route as the navigator would give it: best exit at every junction, never back the way it came.
-// `path` (optional) collects the edges taken after the start edge, in order.
+// The honest route as the navigator would give it. `path` (optional) collects the edges taken after the start edge, in
+// order; an edge that follows itself, or the start edge coming first, means turning round in it.
 export function routeLeg(graph: RoadGraph, from: RoutePos, place: Place, path?: EdgeId[]): Leg {
-  const e0 = graph.edges[from.edge];
-  const forward = from.toward === e0.b;
-  if (from.edge === place.edge) {
-    const ahead = forward ? place.t >= from.t : place.t <= from.t;
-    const d = Math.abs(place.t - from.t) * e0.length;
-    if (ahead) return { length: d, junctions: 0, end: { edge: from.edge, t: place.t, toward: from.toward } };
-    return { length: d + UTURN_COST, junctions: 0, end: { edge: from.edge, t: place.t, toward: graph.other(from.edge, from.toward) } };
-  }
-  let length = (forward ? 1 - from.t : from.t) * e0.length;
-  let n = from.toward;
-  let ein = from.edge;
-  for (let junctions = 1; junctions < 40; junctions++) {
-    const exits = graph.nodes[n].edges.filter((x) => x !== ein);
-    let best = -1;
-    let bestCost = Infinity;
-    for (const x of exits) {
-      const c = exitCost(graph, n, x, place);
-      if (c < bestCost) [best, bestCost] = [x, c];
+  let pos = from;
+  let length = 0;
+  for (let junctions = 0; junctions < 60; ) {
+    const p = plan(graph, pos, place);
+    if (p.kind === 'ahead') return { length: length + p.cost, junctions, end: { edge: pos.edge, t: place.t, toward: pos.toward } };
+    const e = graph.edges[pos.edge];
+    length += Math.abs(p.s - pos.t * e.length);
+    if (p.kind === 'turn') {
+      const back: RoutePos = { edge: pos.edge, t: p.s / e.length, toward: graph.other(pos.edge, pos.toward) };
+      length += p.cost - Math.abs(p.s - pos.t * e.length) - plan(graph, back, place).cost;
+      path?.push(pos.edge);
+      pos = back;
+      continue;
     }
-    if (best < 0) {
-      // Dead end: the only way on is back.
-      best = ein;
-      length += UTURN_COST;
-    }
-    const be = graph.edges[best];
-    const next = graph.other(best, n);
-    path?.push(best);
-    if (best === place.edge) {
-      length += (n === be.a ? place.t : 1 - place.t) * be.length;
-      return { length, junctions, end: { edge: best, t: place.t, toward: next } };
-    }
-    length += be.length;
-    ein = best;
-    n = next;
+    const n = pos.toward;
+    const next = bestExit(graph, n, pos.edge, place);
+    if (next === null || exitCost(graph, n, next, place) === Infinity) length += UTURN_COST; // a dead end: the only way on is back
+    const x = next === null || exitCost(graph, n, next, place) === Infinity ? pos.edge : next;
+    path?.push(x);
+    junctions++;
+    pos = { edge: x, t: graph.edges[x].a === n ? 0 : 1, toward: graph.other(x, n) };
   }
   // Should not happen on a connected map: fall back to the plain shortest path.
-  return { length: length + graph.distToPlace(n, place), junctions: 40, end: { edge: place.edge, t: place.t, toward: graph.edges[place.edge].b } };
+  return { length: length + graph.distToPlace(pos.toward, place), junctions: 40, end: { edge: place.edge, t: place.t, toward: graph.edges[place.edge].b } };
 }
 
 // Where the car is, moving the way it faces. At a junction or off-road: on the open street it faces most.

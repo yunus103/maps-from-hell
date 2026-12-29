@@ -9,6 +9,7 @@ export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
 import type { WeekResult, WeekView } from './week';
+import type { TurnCalls } from '../world/turnCalls';
 
 // ---------- Road network (world) ----------
 
@@ -112,6 +113,8 @@ export interface RoadGraph {
   edges: RoadEdge[];
   places: Place[];
   openPlaces: Place[]; // those the honest route reaches in the current layout: a mural's street can hold a shop
+  layout: number; // grows whenever streets close or open
+  avoid: { node: NodeId; ein: EdgeId; exit: EdgeId } | null; // a turn the player has just mixed up: route.ts leads round it
   spawn: Spawn; // shift start
   ftue: FtueSetup;
   locate(x: number, z: number): RoadPos; // node if inside a junction disc (+ sidewalk), else nearest edge within width/2 + sidewalk
@@ -122,6 +125,7 @@ export interface RoadGraph {
   distToPlace(node: NodeId, place: Place): number; // node → place along true roads
   placeDist(from: Place, to: Place): number;
   turn(from: NodeId, via: NodeId, to: NodeId): Turn; // driver's view arriving from `from`; uses the edges' tangents at `via`, not node centres
+  calls: TurnCalls; // the same by street, with the angles and what can be mixed up
 }
 
 // ---------- Car snapshot (built by main.ts each frame) ----------
@@ -293,6 +297,12 @@ export interface NavCommand {
   arriveSide: 'left' | 'right' | null;
 }
 
+// Angles in degrees from straight on, left +.
+export interface NavFork {
+  way: number; // the street she sends the car into
+  arms: number[]; // the others
+}
+
 export interface NavView {
   icon: Turn | 'arrive_left' | 'arrive_right' | 'recalc' | 'none';
   distance: number | null; // metres to the node (or place); null = hide
@@ -300,6 +310,8 @@ export interface NavView {
   glitch: boolean; // icon glitch tell is playing
   trial?: number; // Premium Trial: s of perfect directions left
   locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
+  fork?: NavFork | null; // the junction ahead as the phone draws it; null: no junction call
+  street?: string | null; // name of the street she means, when her word fits two of them
   target: TargetKind | null;
   mood: YoldasMood; // YOLDAŞ v2 mood level (mood meter, portrait)
   dest: { x: number; z: number } | null; // the REAL target place (destination pointer, pause map), never the wrong-door decoy
@@ -324,6 +336,7 @@ export interface NavScript {
 export type NavEvent =
   | { type: 'command'; command: NavCommand }
   // bend: only one way led on, so it says nothing about trust (no tip, no mood).
+  // node -1: turned round in the street, as told.
   | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; bend?: boolean }
   | { type: 'recalc' }
   | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean; followed: boolean } // first = not yet discovered this shift; followed = YOLDAŞ sent the car in

@@ -220,7 +220,7 @@ export function createDriftScore(graph: RoadGraph, voice: Voice, rand: () => num
       cmdNode = e.command.node;
     } else if (e.type === 'decision' && scoring) {
       const followed = e.outcome === 'followTruth' || e.outcome === 'followLie'; // following a lie counts: that's the joke
-      if (followed && e.node === styleNode && now - styleAt < ROUTE_STYLE_WINDOW) {
+      if (followed && e.node >= 0 && e.node === styleNode && now - styleAt < ROUTE_STYLE_WINDOW) {
         bonus('routeStyle', ROUTE_STYLE_BONUS, ROUTE_STYLE_BONUS);
         say('routeStyle');
       }
