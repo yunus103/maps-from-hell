@@ -51,6 +51,7 @@ import { createPackageFx } from './game/packageFx';
 import { createPassengers } from './game/passengers';
 import { createPassengerFigure } from './game/passengerFigure';
 import { createLoad } from './game/load';
+import { createSmallTalk } from './game/smallTalk';
 import { showRewardedAd } from './game/ads';
 import { createDriftMeter } from './ui/driftMeter';
 import { createPassengerCard } from './ui/passengerCard';
@@ -635,6 +636,7 @@ function createGame(graph: WorldGraph) {
   const pkgFx = createPackageFx(voice);
   const passengers = createPassengers(createPassengerFigure(scene), graph, voice, shift);
   const load = createLoad(car.model);
+  const smallTalk = createSmallTalk(voice, (l) => voice.beatSeconds(l, {}));
   const garageStop = createGarageStop(scene, graph);
   const playFinale = () => onceBuilt(finalePlace(graph.spawn).spawn, () => shift.startFinale());
   const actions: ScreenActions = {
@@ -690,7 +692,7 @@ function createGame(graph: WorldGraph) {
   const doorFigure = createDoorFigure(scene, voice);
   nav.reset();
   return {
-    voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, garageStop,
+    voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, smallTalk, garageStop,
     npcVoice: createNpcVoice({ fallbackSfx: true }), // pedestrian lines; the "hey" sfx while they are unvoiced
     hud, driftMeter, passengerCard, mechPrompt, screens, garage, cutscene, doorFigure, discovery,
   };
@@ -1142,7 +1144,7 @@ const heavyAboard = (s: ShiftState) => (isHeavy(s.order) ? s.order : isHeavy(s.s
 let lastDropoff: Place | null = null; // the door figure's spot on maps without door anchors
 function updateGame(dt: number, impact: number) {
   if (!game) return;
-  const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, npcVoice } = game;
+  const { voice, nav, shift, damage, markers, city, drift, mechanic, pkgFx, passengers, load, smallTalk, npcVoice } = game;
   const { hud, driftMeter, passengerCard, mechPrompt, screens, cutscene, doorFigure } = game;
   const sample = sampleCar(impact);
   const phase = shift.state.phase;
@@ -1168,6 +1170,7 @@ function updateGame(dt: number, impact: number) {
       drift.onNavEvent(e);
       passengers.onNavEvent(e);
       pkgFx.onNavEvent(e);
+      smallTalk.onNavEvent(e);
       hud.event(e);
     }
     // Obeying a lie into a fake road is the joke, not a punishment.
@@ -1309,6 +1312,7 @@ function updateGame(dt: number, impact: number) {
         break;
     }
   }
+  smallTalk.update(dt, shift.state, { nav: nav.view(), speed: sample.speed, loud: impact > 0 || npcVoice.isBusy(), hush: passengers.view()?.asleep ?? false });
   voice.update(dt);
   // Held = a cutscene owns the voice: no pedestrian or driver lines over its beats. They don't wait for YOLDAŞ.
   npcVoice.update(dt, city.drainBarks(), sample.x, sample.z, sample.heading, voice.held());
