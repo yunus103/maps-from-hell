@@ -106,12 +106,13 @@ export const GUIDE_BOOK: { title: L10n; steps: GuideStep[] }[] = [
   { title: { tr: 'Ayarlar', en: 'Settings' }, steps: ['furious', 'swear', 'clip'].map(step) },
 ];
 
-// Calm enough to stop the car and point at something: standing, or on a straight with no junction close.
-const CALM_ETA = 4; // s to the next junction
+// Calm enough to stop the car and point at something: standing, or on a straight with no junction or door close.
+const CALM_ETA = 4; // s to the next one
 const CALM_YAW = 0.12; // rad/s
 const STANDING = 1; // m/s
 export const calmRoad = (nav: NavView, speed: number, yawRate: number): boolean =>
-  speed < STANDING || (Math.abs(yawRate) < CALM_YAW && nav.distance !== null && nav.distance / speed > CALM_ETA);
+  speed < STANDING ||
+  (Math.abs(yawRate) < CALM_YAW && !nav.icon.startsWith('arrive') && nav.distance !== null && nav.distance / speed > CALM_ETA);
 
 const SEEN_KEY = 'mfh.guide.v2';
 const V1_KEY = 'mfh.guide.v1'; // chapters by screen; its 'phone' and 'drive' covered what the moments tell now
