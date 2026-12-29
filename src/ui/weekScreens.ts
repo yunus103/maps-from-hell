@@ -33,6 +33,8 @@ const T = {
   full: { tr: 'Hedef tuttu! Gerisi keyfine', en: 'Target reached! The rest is a bonus' },
   reached: { tr: 'Hedef tuttu!', en: 'Target reached!' },
   missed: { tr: 'Hedefe {pay} eksik kaldı', en: '{pay} short of the target' },
+  loan: { tr: 'Hedefe {pay} eksikti, YOLDAŞ verdi', en: '{pay} short, YOLDAŞ paid it' },
+  loan_sub: { tr: 'YOLDAŞ kasadan verdi. Yüzüne vuracak.', en: "YOLDAŞ covered it from her safe. You'll hear about it." },
   prize: { tr: 'Ödülü: terfi ve “{name}”', en: 'The prize: a promotion and “{name}”' },
   today: { tr: 'Bugün kazandığın', en: 'Earned today' },
   jobs: { tr: '{n} teslimat', en: '{n} deliveries' },
@@ -189,9 +191,9 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (wk) {
       const { view, status } = wk;
       const box = weekBar(main, view, view.earned, today);
-      const text = status === 'reached' ? tx(T.reached) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
+      const text = status === 'reached' ? (wk.loan ? tx(T.loan, { pay: money(wk.loan) }) : tx(T.reached)) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
         : weekLeft(view, view.earned, view.shifts - view.shift);
-      el('div', `wk-msg${status === 'missed' ? ' bad' : view.earned >= view.target ? ' good' : ''}`, box, text);
+      el('div', `wk-msg${status === 'missed' ? ' bad' : status === 'reached' || view.earned >= view.target ? ' good' : ''}`, box, text);
       const next = RANKS[wk.rankAfter + 1]?.power;
       if (status === 'running' && next) el('div', 'wk-prize', box, tx(T.prize, { name: tx(next.name) }));
       const inSafe = status === 'reached' ? wk.safePaid : s.safe;
@@ -311,11 +313,12 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     };
     if (won) {
       const paid = Math.round(wk.safePaid);
+      if (wk.loan) gain('safe.svg', '🤝', tx(T.missed, { pay: money(wk.loan) }), tx(T.loan_sub));
       if (paid > 0) {
         const { row, sub } = gain('safe.svg', '🔓', tx(T.safe_open), tx(T.to_wallet, { pay: money(walletBalance()) }), 'won-safe');
         el('span', 'won-val num', row, `+${money(paid)}`);
         if (!still && !staged) payOut(row, sub, paid);
-      } else gain('safe.svg', '🔓', tx(T.safe_empty), tx(T.safe_empty_sub));
+      } else if (!wk.loan) gain('safe.svg', '🔓', tx(T.safe_empty), tx(T.safe_empty_sub));
       if (promoted) {
         gain('cash.svg', '💵', tx(T.raise, { n: RAISE_PCT }), tx(T.raise_sub));
         powerRow(gains, sum.progress!.rank, 'won');

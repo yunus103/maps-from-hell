@@ -212,7 +212,7 @@ export function shiftEnded(info: {
   if (stats?.shiftsCompleted === 1) track('first_shift_completed');
   const w = info.week;
   if (w && w.status !== 'running') {
-    track(`week_${w.status}`, { week: w.view.week, shift: w.view.shift, shifts: w.view.shifts, earned: w.view.earned, target: w.view.target, safe_paid: Math.round(w.safePaid) });
+    track(`week_${w.status}`, { week: w.view.week, shift: w.view.shift, shifts: w.view.shifts, earned: w.view.earned, target: w.view.target, safe_paid: Math.round(w.safePaid), loan: w.loan });
   }
 }
 

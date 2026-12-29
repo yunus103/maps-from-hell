@@ -649,11 +649,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   // The week's own screen, after the slip of its last shift. Everything it shows is already banked and saved.
   function closeWeek() {
-    const status = state.summary?.week?.status;
-    if (state.phase !== 'shiftEnd' || !status || status === 'running') return;
+    const week = state.summary?.week;
+    if (state.phase !== 'shiftEnd' || !week || week.status === 'running') return;
     setPhase('week');
     voice.flush();
-    voice.say(status === 'reached' ? 'week_reached' : 'week_missed');
+    const { target, earned } = week.view;
+    voice.say(week.status === 'reached' ? 'week_reached' : 'week_missed', { ctx: { ride: false, loan: week.loan > 0, missing: 1 - earned / target } });
   }
 
   // After the week that made the courier independent, and from the title for whoever wants to see it again. Nothing hangs
