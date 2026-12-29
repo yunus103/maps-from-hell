@@ -1,4 +1,7 @@
 import type { EdgeId, LieKind, NodeId, Place, RoadGraph, YoldasMood } from '../types';
+import { bestExit, costFrom, exitCost, turnsInside } from '../route';
+
+export { exitCost }; // the honest metres every lie is measured against
 
 // Lies (GDD §2.0.1): no quota, only chance. At every junction where a wrong road exists YOLDAŞ may lie, except right
 // before the door. Her mood picks the kind of lie, not how many.
@@ -16,7 +19,7 @@ const DOOR_CHANCE = 0.12; // per delivery
 const FINAL_JUNCTIONS = 1; // no lie at the last junctions before the target…
 const FINAL_DIST = 90; // …nor this close (route metres) to it
 const FAKE_MIN_BLOCKER = 25; // m from the junction to the blocker, so the gag is seen
-// A wrong open road is this much longer: less is no lie anybody notices, more ruins the delivery.
+// A wrong open road is this much longer, turning straight back included (route.ts): less is no lie anybody notices, more ruins the delivery.
 const WRONG_MIN = 25;
 const WRONG_MAX = 210;
 const SCENIC_MAX = 320; // the long way may be this much longer
@@ -26,36 +29,10 @@ const DOOR_MIN = 60;
 const DOOR_MAX = 110;
 const DOOR_END_PAD = 4; // m kept clear of the junction disc for a decoy on the same street
 
-// Cost of leaving junction n along x toward place (Infinity for a fake street).
-export function exitCost(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number {
-  const e = graph.edges[x];
-  if (e.fake) return Infinity;
-  // distToPlace from the far node would route back along this edge; measure from n directly instead.
-  if (place.edge === x) return (n === e.a ? place.t : 1 - place.t) * e.length;
-  return e.length + graph.distToPlace(graph.other(x, n), place);
-}
-
-// The exit an honest call names at n, reached along ein; null when nothing leads on.
-function bestExit(graph: RoadGraph, n: NodeId, ein: EdgeId | null, place: Place): EdgeId | null {
-  let best: EdgeId | null = null;
-  let bestCost = Infinity;
-  for (const x of graph.nodes[n].edges) {
-    if (x === ein) continue;
-    const c = exitCost(graph, n, x, place);
-    if (c < bestCost) {
-      bestCost = c;
-      best = x;
-    }
-  }
-  return best;
-}
-
-// Can a call into x be told from one into the honest exit? Two streets on the right are one and the same "right", and
-// "turn round" is no call at a junction.
+// Can a call into x be told from one into the honest exit? Two streets on the right are one and the same "right".
 function tellsApart(graph: RoadGraph, n: NodeId, ein: EdgeId | null, x: EdgeId, best: EdgeId | null): boolean {
-  if (ein === null) return true;
-  const turn = (e: EdgeId) => graph.turn(graph.other(ein, n), n, graph.other(e, n));
-  return turn(x) !== 'uturn' && (best === null || turn(x) !== turn(best));
+  if (ein === null || best === null) return true;
+  return !graph.calls.alike(n, ein, x, best) && !graph.calls.alike(n, ein, best, x);
 }
 
 export interface RouteJunction {
@@ -71,11 +48,11 @@ export function routeJunctions(graph: RoadGraph, n: NodeId, ein: EdgeId | null, 
   let from = ein;
   for (let step = 0; step < 200; step++) {
     const edges = graph.nodes[cur].edges;
-    if (edges.length >= 3) out.push({ node: cur, ein: from, dist: graph.distToPlace(cur, place) });
     const best = bestExit(graph, cur, from, place);
+    if (edges.length >= 3) out.push({ node: cur, ein: from, dist: from === null ? graph.distToPlace(cur, place) : costFrom(graph, cur, from, place) });
     if (best === null || best === place.edge) break;
     from = best;
-    cur = graph.other(best, cur);
+    if (!turnsInside(graph, cur, best, place)) cur = graph.other(best, cur);
   }
   return out;
 }
@@ -113,32 +90,15 @@ function closedExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
   });
 }
 
-// Metres really driven from n through exit x to place when every later call is honest: no turning round in the street,
-// so one wrong turn can mean going all the way round a block.
-function drivenLength(graph: RoadGraph, n: NodeId, x: EdgeId, place: Place): number {
-  let cur = n;
-  let e = x;
-  let sum = 0;
-  for (let step = 0; step < 60; step++) {
-    if (e === place.edge) return sum + exitCost(graph, cur, e, place);
-    sum += graph.edges[e].length;
-    cur = graph.other(e, cur);
-    const next = bestExit(graph, cur, e, place);
-    if (next === null) return Infinity;
-    e = next;
-  }
-  return Infinity;
-}
-
 // Open exits of n that are clearly longer than the best one.
 function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
   const { graph, place } = ctx;
   const best = bestExit(graph, n, ein, place);
   if (best === null) return [];
-  const driven = drivenLength(graph, n, best, place);
+  const driven = exitCost(graph, n, best, place);
   return graph.nodes[n].edges.filter((x) => {
-    if (x === ein || x === best || graph.edges[x].fake || !tellsApart(graph, n, ein, x, best)) return false;
-    const extra = drivenLength(graph, n, x, place) - driven;
+    if (x === ein || x === best || graph.edges[x].fake || turnsInside(graph, n, x, place) || !tellsApart(graph, n, ein, x, best)) return false;
+    const extra = exitCost(graph, n, x, place) - driven;
     return extra >= WRONG_MIN && extra <= (ctx.scenic ? SCENIC_MAX : WRONG_MAX);
   });
 }
@@ -152,12 +112,14 @@ function closedLies(ctx: LieCtx, route: RouteJunction[]): Lie[] {
   const best = bestExit(graph, node, ein, place);
   return graph.nodes[node].edges.flatMap((exit) => {
     const n = graph.other(exit, node);
-    const rest = graph.distToPlace(n, place);
-    if (exit === ein || graph.edges[exit].fake || exit === place.edge || rest < FINAL_DIST) return [];
+    if (exit === ein || graph.edges[exit].fake || exit === place.edge) return [];
     if (!tellsApart(graph, node, ein, exit, best)) return [];
-    const extra = graph.edges[exit].length + rest - route[0].dist;
-    if (extra <= TIE || extra > ASIDE_MAX) return [];
-    return closedExits(ctx, n, exit).map((x): Lie => ({ kind: 'fake', exit, trap: { node: n, ein: exit, exit: x } }));
+    return closedExits(ctx, n, exit).flatMap((x): Lie[] => {
+      const rest = costFrom(graph, n, x, place); // out of the closed road again
+      const extra = graph.edges[exit].length + rest - route[0].dist;
+      if (rest < FINAL_DIST || extra <= TIE || extra > ASIDE_MAX) return [];
+      return [{ kind: 'fake', exit, trap: { node: n, ein: exit, exit: x } }];
+    });
   });
 }
 
