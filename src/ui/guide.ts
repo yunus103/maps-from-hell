@@ -1,6 +1,6 @@
 import './guide.css';
-import type { ShiftState } from '../game/types';
-import { CHAPTERS, chapterSeen, nextChapter, skipGuide, type GuideChapter } from '../game/guide';
+import type { NavView, ShiftState } from '../game/types';
+import { calmRoad, CHAPTERS, chapterSeen, dueChapters, skipGuide, type GuideChapter } from '../game/guide';
 import { tx } from '../game/lang';
 import { track } from '../game/telemetry';
 import type { Dialog } from './dialog';
@@ -11,12 +11,16 @@ import { isTouch } from './touch';
 
 const SETTLE_MS = 450; // the screen's own entry animation
 const TAP_GUARD_MS = 250; // a double tap doesn't skip a step unread
+// Boxes on the road: never right at the start of a drive, one at a time, and only once the road has been calm for a while.
+const DRIVE_FIRST_MS = 20000;
+const SPACING_MS = 45000;
+const CALM_MS = 2000; // at town speed that is also clear of the junction behind
 const GAP = 14; // px between the lit part and the card
 const PAD = 5;
 
 // The element each step lights (all matches, as one box). `tab`: the settings page it lives on, opened for the step.
-// `free`: with nothing to light the card stands alone in the middle; every other step is left out then.
-const PARTS: Record<string, { sel: string; tab?: SettingsTab; free?: boolean }> = {
+// A step with nothing to light is left out.
+const PARTS: Record<string, { sel: string; tab?: SettingsTab }> = {
   phone: { sel: '.hud-phone' },
   arrow: { sel: '.dest-pointer' },
   mood: { sel: '.mood-meter' },
@@ -25,22 +29,25 @@ const PARTS: Record<string, { sel: string; tab?: SettingsTab; free?: boolean }> 
   swear: { sel: '[data-set="swearFilter"]', tab: 'gameplay' },
   clip: { sel: '[data-set="clip"]', tab: 'graphics' },
   update: { sel: '.news' },
-  cards: { sel: '.upd-cards' },
-  ticket: { sel: '.ticket:first-child' },
   tip: { sel: '.chip-tip' },
   safe: { sel: '.chip-safe' },
-  clock: { sel: '.st-clock' },
+  load: { sel: '.load-box' },
   condition: { sel: '.st-rating, .st-health' },
-  save_clip: { sel: '.cbtn-clip' },
-  pause: { sel: '.cbtn-pause', free: true },
   week: { sel: '.end-main .wk' },
   wallet: { sel: '.end-note' },
   garage: { sel: '.end-btns .btn-garage' },
 };
 
+export interface RoadNow {
+  nav: NavView;
+  speed: number; // m/s
+  yawRate: number; // rad/s
+  talking: boolean; // YOLDAŞ or someone else has a line up
+}
+
 export interface Guide {
   // Every frame. `free`: nothing else (a cutscene, a loading cover) has the screen. True: the drive stands still.
-  update(s: ShiftState, free: boolean): boolean;
+  update(s: ShiftState, free: boolean, road: () => RoadNow): boolean;
 }
 
 export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Guide {
@@ -60,6 +67,9 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
   let settings: Dialog | null = null;
   let placed = '';
   let params: Record<string, string | number> = {};
+  let phase = '';
+  let quietUntil = 0; // no box on the road before this
+  let calmSince = 0;
 
   function box(id: string): DOMRect | null {
     let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
@@ -89,14 +99,14 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
       const part = PARTS[steps[i].id];
       openTab(part.tab);
       root.querySelector(part.sel)?.scrollIntoView({ block: 'nearest' });
-      if (part.free || box(steps[i].id)) break;
+      if (box(steps[i].id)) break;
     }
     if (i >= steps.length) return finish(false);
     step = i;
     shownAt = performance.now();
     const s = steps[i];
     card.textContent = '';
-    el('div', 'guide-count num', card, `${i + 1}/${steps.length}`);
+    if (steps.length > 1) el('div', 'guide-count num', card, `${i + 1}/${steps.length}`);
     el('h3', 'guide-title', card, tx(s.title));
     el('p', 'guide-text', card, tx(isTouch() && s.touchText ? s.touchText : s.text, params));
     const row = el('div', 'guide-btns', card);
@@ -122,6 +132,7 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
     if (skipped) skipGuide();
     else chapterSeen(chapter!.id);
     track('guide', { chapter: chapter!.id, step: chapter!.steps[Math.min(step, chapter!.steps.length - 1)].id, skipped });
+    if (chapter!.moment) quietUntil = performance.now() + SPACING_MS;
     chapter = null;
     dueAt = 0;
     shown = false;
@@ -183,8 +194,22 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
   addEventListener('keydown', onKey, true);
   addEventListener('keyup', onKey, true);
 
+  // Whether the car may be stopped now for a chapter that waited for its moment.
+  function calm(road: () => RoadNow, now: number): boolean {
+    if (now < quietUntil) return false;
+    const { nav, speed, yawRate, talking } = road();
+    if (talking || !calmRoad(nav, speed, yawRate)) calmSince = 0;
+    else calmSince ||= now;
+    return calmSince > 0 && now - calmSince > CALM_MS;
+  }
+
   return {
-    update(s, free) {
+    update(s, free, road) {
+      const now = performance.now();
+      if (s.phase !== phase) {
+        if (phase !== 'paused' && s.phase === 'driving') quietUntil = Math.max(quietUntil, now + DRIVE_FIRST_MS);
+        phase = s.phase;
+      }
       if (chapter && shown) {
         if (free && chapter.phases.includes(s.phase)) place();
         else { // paused under it, or turned upright: the chapter starts over when its screen is back
@@ -197,7 +222,8 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
         }
         return held;
       }
-      const due = free ? nextChapter(s.phase) : undefined;
+      const all = dueChapters(s, () => road().nav);
+      const due = free ? all.find((c) => !c.moment || (calm(road, now) && box(c.steps[0].id))) : undefined;
       if (due !== chapter) {
         chapter = due ?? null;
         dueAt = 0;
@@ -206,10 +232,9 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
         setHold(false);
         return false;
       }
-      const now = performance.now();
       dueAt ||= now;
       setHold(s.phase === 'ftue' || s.phase === 'driving');
-      if (now - dueAt >= SETTLE_MS) {
+      if (chapter.moment || now - dueAt >= SETTLE_MS) {
         const w = s.summary?.week?.view;
         params = w ? { n: w.shifts, pay: money(w.target) } : {};
         show(0);

@@ -58,6 +58,7 @@ import { createDriftMeter } from './ui/driftMeter';
 import { createPassengerCard } from './ui/passengerCard';
 import { createIntroGate } from './ui/introGate';
 import type { Intro } from './ui/intro';
+import { chapterSeen } from './game/guide';
 import { introSeen, markIntroSeen } from './game/intro/seen';
 import { createMechanicPrompt } from './ui/mechanicPrompt';
 import { createJuice } from './fx/juice';
@@ -811,6 +812,7 @@ async function playIntro(trial: boolean) {
     resumeStreetVoices?.();
     intro = null;
     markIntroSeen();
+    if (played) chapterSeen('phone'); // the intro rings it
     // Watched to the end by a new player: the last shot already stands where the tutorial starts, so no cut.
     if (!played || !trial) cover.cover(true);
     if (trial) played ? shift.startFtue() : onceBuilt(graph!.map.ftue.spawn, shift.startFtue);
@@ -940,6 +942,10 @@ const guide = game && createGuide(document.getElementById('ui')!, (on) => {
   const { phase } = game!.shift.state;
   game!.voice.setPaused(on || phase === 'paused');
   setAudioPaused(on || !DRIVE_PHASES.includes(phase));
+});
+const roadNow = () => ({
+  nav: game!.nav.view(), speed: car.stats.speed, yawRate: car.body.angvel().y,
+  talking: game!.voice.current() !== null || game!.npcVoice.isBusy(),
 });
 const flipPrompt = createFlipPrompt(document.getElementById('ui')!);
 createFullscreenButton(touchUi.corner);
@@ -1490,7 +1496,7 @@ renderer.setAnimationLoop((time) => {
   // The first-time guide holds the drive while it points at the HUD.
   // Before the first delivery the title is only the backdrop the intro and the tutorial start from.
   const guided = !!game && guide!.update(game.shift.state, booted && !intro && !covered && !building && !game.cutscene.active() &&
-    !game.garage.isOpen() && !startScreenOpen() && !(game.shift.state.phase === 'title' && needsFtue()));
+    !game.garage.isOpen() && !startScreenOpen() && !(game.shift.state.phase === 'title' && needsFtue()), roadNow);
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !guided && (!game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase)));
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz

@@ -1,11 +1,12 @@
 import './moreMenu.css';
 import type { L10n } from '../game/types';
-import { restartGuide } from '../game/guide';
+import { comingCities } from '../game/cities';
 import { tx } from '../game/lang';
 import { openCardGuide } from './cardGuide';
 import { openDialog } from './dialog';
 import { createTitleFullscreenButtons } from './fullscreen';
 import { FB, openFeedback } from './feedbackForm';
+import { openGuideBook } from './guideBook';
 import { el } from './hud';
 import { privacyLink } from './pauseMenu';
 import { RANKS_LABEL, openRanks } from './rankPanel';
@@ -45,7 +46,7 @@ export function openMoreMenu(o: {
   item(RANKS_LABEL, () => openRanks(o.host, o.opener, o.replayFinale));
   item(S.guide_btn, () => openCardGuide(o.root));
   item(S.replay_intro, o.replayIntro);
-  item(S.guide_again, restartGuide);
+  item(S.guide_again, () => openGuideBook(o.host, o.opener));
   item(SS.settings, () => openSettings(o.host, o.opener));
   item(FB.title, () => openFeedback(o.host, o.opener));
   const row = el('div', 'more-row', d.body);
@@ -53,5 +54,7 @@ export function openMoreMenu(o: {
   createTitleFullscreenButtons(row);
   privacyLink(row);
   o.records(d.body);
+  const soon = comingCities();
+  if (soon.length) el('p', 'more-soon', d.body, `${tx(S.cities_soon)} ${soon.map((c) => tx(c.name)).join(' · ')}`);
   return d;
 }
