@@ -71,6 +71,7 @@
 | D59 | **Every job has something of its own** (eggs break, the cake slides, a parrot repeats her directions), sweet and never harsh, shown with one small drawing next to the tip | ✅ Decided and built (Dec 28 2026) |
 | D60 | **Demo on the web, store version in Unity.** The demo has every system of §2.0 and 19 YOLDAŞ updates; the voice-heavy updates, ramps, the sea scene and two jobs wait for the full game. Play's closed test may run on the web build while the Unity version is made | ✅ Decided and built (Dec 28 2026) |
 | D60 | **Scope.** The demo is today's game with all of §2.0: 19 shifts from intern to the final cutscene, not a cut-down trial. The full game adds more İstanbul districts, districts of İzmir and Ankara, more cards, updates, jobs and voices, and purchases | ✅ Decided (Dec 28 2026) |
+| D61 | **Fun wave (§2.0.11).** Opening lie into a painted wall, no honest stretch over a minute, overtime, resume, a navigation that can turn round, paid drifting, the shift told as a story, a daily streak. Core mechanics unchanged | ✅ Decided and built (Dec 29 2026) |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -335,6 +336,27 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 #### 2.0.10 Not important now
 
 - Daily Route. Old players' saves need no migration.
+
+#### 2.0.11 Fun wave (Dec 29 2026)
+
+> After a whole-game review: the look and the writing are strong, repetition and the first shift were the weak side. Where it disagrees with the sections above, this wins.
+
+- [ok] **Opening lie:** the first real shift starts beside a painted wall and opens with one calm lie into it. Once per career; whoever drives on is paid as for any lie seen through.
+- [ok] **Dry spell (owner's idea):** about 60 s of driving without a lie makes the next call a lie, only at a junction with a believable wrong road, never on a straight road or right before the door. The rest stays chance, about 1 call in 6.
+- [ok] A lying "straight on" is spoken, and so are honest ones where the junction is unclear.
+- [ok] **Lines finish:** she starts nothing that cannot end before the next call; the arrow still shows at once.
+- [ok] **Jokes are dosed:** in a voice update about 1 call in 3 is a joke, none twice within 3 minutes. The first shift's update is Teyze or Vicdan Beta.
+- [ok] She starts angry in about a quarter of the shifts, and never listening makes her furious in about 2 minutes.
+- [ok] **Navigation:** the phone draws the real junction and names the street when two exits share a word. She proposes a U-turn where the car can really turn and it clearly saves way. Ignoring it costs nothing.
+- [ok] **Overtime:** a parcel aboard at the bell may still be delivered, 90 s at most, once per shift.
+- [ok] **Resume:** an unfinished shift is saved and offered on the title; quitting loses nothing. Closing the page gains nothing either.
+- [for now] **Style pays:** a clean corner drift about 8 lira, a near miss 2, at most 40 per order (cards raise it, delicate loads halve it). A landmark pays 25 once.
+- [ok] **First minutes:** the first screen is the art and one button, graphics are set by themselves, the city picker is skipped while one city is open, guide boxes come when a thing first matters.
+- [ok] **The slip tells a story:** the day's lie, what each card did, what waits tomorrow. The share card is built around one brag. A promotion is a short, skippable stage.
+- [ok] **Daily streak:** one missed day a week is forgiven, a broken streak is never mentioned.
+- [ok] The green medians on Barbaros are a bump, not a wall.
+- Not built on purpose: keeping part of a missed week's money (wait for real player numbers).
+- [ok] The store version starts with the swear filter on.
 
 #### Measured on the real map (rough simulation)
 
