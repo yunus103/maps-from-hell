@@ -162,8 +162,8 @@ const SILENCED: UpdateId[] = [
   'scenic', // and the praise
   'offline', // no voice, a late arrow and no distance: nothing to drive by
 ];
-// The very first update of a career: funny, and the directions stay readable.
-const FIRST: UpdateId[] = ['confessor', 'beta_voice', 'convoy'];
+// The very first update of a career: loud, funny, and the directions stay readable.
+const FIRST: UpdateId[] = ['confessor', 'teyze_voice'];
 const PLAN_STEPS = 3000; // search steps before the plan gives up on the updates left
 const OLDEST = 1 / 3; // once all had their turn: one of this share that waited longest
 
