@@ -446,7 +446,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     setClass(turn, 'empty', !hasTurn);
     setText(street, nav.street ? plateName(nav.street) : '');
     setClass(phone, 'named', !!nav.street);
-    if (!drawFork(nav.fork ?? null) && hasTurn) {
+    if (!drawFork(nav.icon === 'uturn' ? 'uturn' : nav.fork ?? null) && hasTurn) {
       setSrc(turnImg, ICON + TURN_SRC[icon]);
       setText(turnFb, TURN_FB[icon]);
     }

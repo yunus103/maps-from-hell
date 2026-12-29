@@ -33,6 +33,9 @@ function wayPath(deg: number): { line: string; head: string } {
   };
 }
 
+// Turning round where the car is: up on the right, over, and back down on the left.
+const BACK = { line: 'M69 90L69 42A19 19 0 0 0 31 42L31 58', head: 'M31 84L14 57L48 57Z' };
+
 export function createForkArrow(parent: HTMLElement) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
@@ -45,20 +48,20 @@ export function createForkArrow(parent: HTMLElement) {
     return p;
   };
   const [roads, edge, headEdge, line, head] = ['fork-roads', 'fork-edge', 'fork-edge fork-head', 'fork-way', 'fork-way fork-head'].map(path);
-  let shown: NavFork | null = null;
+  let shown: NavFork | 'uturn' | null = null;
 
-  // True while the junction's own drawing stands in for the plain arrow icon.
-  return (fork: NavFork | null): boolean => {
+  // True while a drawing of its own stands in for the plain arrow icon.
+  return (fork: NavFork | 'uturn' | null): boolean => {
     if (fork === shown) return fork !== null;
     shown = fork;
     parent.classList.toggle('forked', fork !== null);
     if (!fork) return false;
-    const arms = fork.arms.map((a) => {
+    const arms = fork === 'uturn' ? [] : fork.arms.map((a) => {
       const gap = a - fork.way;
       return Math.abs(gap) < APART ? fork.way + Math.sign(gap || 1) * APART : a;
     });
     roads.setAttribute('d', arms.map((a) => `M${CX} ${CY}L${xy(point(a, ROAD))}`).join(''));
-    const way = wayPath(fork.way);
+    const way = fork === 'uturn' ? BACK : wayPath(fork.way);
     for (const p of [edge, line]) p.setAttribute('d', way.line);
     for (const p of [headEdge, head]) p.setAttribute('d', way.head);
     return true;
