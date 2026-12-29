@@ -12,7 +12,6 @@ html.is-touch.vp-portrait .screen.scr-pause { padding-top: calc(var(--inset-t) +
 .pause-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em; }
 .pause-btns .btn { min-width: 0; width: 100%; justify-content: center; padding-inline: 0.7em; text-align: center; }
 .pause-btns .btn.pause-wide { grid-column: 1 / -1; justify-content: space-between; }
-.pause-btns .btn.btn-danger { color: var(--cream); background: var(--red); }
 .pause-foot { display: flex; justify-content: center; }
 .privacy-link {
   pointer-events: auto; display: inline-flex; align-items: center; padding: 0.25em 0.7em;

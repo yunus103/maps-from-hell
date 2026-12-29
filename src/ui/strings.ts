@@ -19,6 +19,7 @@ export const S = {
   hired_stamp: { en: 'APPROVED', tr: 'ONAYLANDI' },
 
   board_title: { en: 'New orders', tr: 'Yeni siparişler' },
+  board_late: { en: 'Day ends in {t}. Pick up by then, get {s} s to deliver.', tr: 'Mesaiden {t} kaldı. Yetişip alırsan teslime {s} saniye ek.' },
   board_sub: { en: 'Pick one. The other two go to someone hungrier.', tr: 'Birini seç. Diğer ikisini daha aç biri kapar.' },
   pair_take: { en: 'Take both', tr: 'İkisini birden al' },
   pair_bonus: { en: 'Double delivery +{pay}', tr: 'Çifte teslimat +{pay}' },
@@ -38,8 +39,6 @@ export const S = {
   paused: { en: 'Paused', tr: 'Duraklatıldı' },
   paused_sub: { en: 'The customer is still waiting. Spiritually.', tr: 'Müşteri hâlâ bekliyor. Manevi olarak.' },
   resume: { en: 'Resume', tr: 'Devam et' },
-  quit_loses: { en: 'Sure? You lose {pay}', tr: 'Emin misin? {pay} silinir' },
-  quit_daily: { en: "Sure? Today's try is used up", tr: 'Emin misin? Bugünkü hakkın biter' },
   quit_title: { en: 'Quit to title', tr: 'Ana menüye dön' },
 
   end_time: { en: 'Shift complete', tr: 'Mesai bitti' },
@@ -117,6 +116,7 @@ export const S = {
   daily_btn: { en: 'Daily Route #{n}', tr: 'Günün Rotası #{n}' },
   daily_header: { en: 'Daily Route #{n}', tr: 'Günün Rotası #{n}' },
   daily_tomorrow: { en: 'tomorrow again', tr: 'yarın yine' },
+  daily_running: { en: 'go on', tr: 'kaldığın yerden' },
   daily_hint: { en: 'Same route for everyone today. One try.', tr: 'Bugün herkese aynı rota. Tek deneme.' },
   badge_twist: { en: 'Surprise', tr: 'Sürpriz' },
   phone_dead: { en: 'Battery 1%', tr: 'Pil %1' },
@@ -152,6 +152,10 @@ export const S = {
   ticket_passenger: { en: 'Passenger', tr: 'Yolcu' },
 
   toast_drift_cash: { en: 'Drift bonus +₺{n}', tr: 'Drift bonusu +₺{n}' },
+  toast_style_full: { en: "That's all this order pays for style", tr: 'Bu siparişte artistlik parası bitti' },
+  lbl_overtime: { en: 'Overtime', tr: 'Fazla mesai' },
+  toast_overtime: { en: 'Day over. {s} s to hand it over', tr: 'Mesai bitti. Teslim et, {s} saniyen var' },
+  toast_left: { en: 'Not picked up in time: {item}', tr: 'Bu kaldı, alamadın: {item}' },
   toast_ped: { en: 'Pedestrian! −{n}★', tr: 'Yaya! −{n}★' },
   res_comfort: { en: 'Patience', tr: 'Sabır' },
   res_passenger: { en: 'Passenger', tr: 'Yolcu' },
@@ -168,7 +172,8 @@ export const S = {
   cont_yes_sub: { en: 'Free — for now', tr: 'Ücretsiz — şimdilik' },
   cont_no: { en: 'End shift', tr: 'Mesaiyi bitir' },
 
-  row_drift_cash: { en: 'Drift bonus', tr: 'Drift bonusu' },
+  row_drift_cash: { en: 'Drifts and close calls', tr: 'Drift ve makas' },
+  row_spots: { en: 'New places', tr: 'Keşfettiğin yerler' },
   row_mechanic: { en: 'Mechanic', tr: 'Sanayi' },
   row_drift_score: { en: 'Drift score', tr: 'Drift puanı' },
   row_best_chain: { en: 'Best chain', tr: 'En iyi zincir' },
@@ -176,6 +181,7 @@ export const S = {
   row_peds: { en: 'Pedestrians hit', tr: 'Çarpılan yaya' },
   two_parcels: { en: '2 parcels', tr: '2 paket' },
   row_unfinished: { en: 'Left in the car', tr: 'Arabada kalan' },
+  row_not_picked: { en: 'Not picked up', tr: 'Alamadığın' },
 
   // HUD cell labels
   lbl_shift: { en: 'Shift', tr: 'Mesai' },

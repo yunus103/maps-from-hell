@@ -180,7 +180,7 @@ export function introOffers(graph: RoadGraph): OrderOffer[] {
 export function introShift(): ShiftState {
   return {
     phase: 'driving', pausedFrom: null, city: 'istanbul', clock01: 0, clockText: clockText(0), money: 0, spent: 0, rating: 5, health: 100,
-    deliveries: 0, safe: 0, week: null, order: null, second: null, offers: [], pair: null, activeUpdates: [], cards: [], cardChoices: [], carrying: false, sponsor: null, lastOrder: false, mods: { ...BASE_MODIFIERS },
+    deliveries: 0, safe: 0, week: null, order: null, second: null, offers: [], pair: null, activeUpdates: [], cards: [], cardChoices: [], carrying: false, sponsor: null, lastOrder: false, overtime: null, mods: { ...BASE_MODIFIERS },
     summary: null, continueUsed: false, unranked: false, pendingEnd: null, daily: null, repairFree: false, locked: null, cutscene: null,
   };
 }

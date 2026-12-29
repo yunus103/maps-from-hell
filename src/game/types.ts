@@ -624,8 +624,9 @@ export interface ShiftSummary {
   best: number; // all-time best total (storage)
   driftScore: number; // banked drift points this shift
   bestChain: number; // longest drift chain multiplier
-  driftCash: number; // ₺ earned from drift points
+  driftCash: number; // ₺ earned with drifts and near misses
   cardCash?: number; // ₺ the courier's cards paid
+  spotCash?: number; // ₺ for landmarks passed for the first time
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
@@ -650,7 +651,11 @@ export interface DailyStatus {
   day: number; // today's Daily Route number (UTC days since the epoch, starting at 1)
   played: boolean; // today's one attempt has been started
   summary?: ShiftSummary; // its result, once finished (absent if the attempt was abandoned)
+  running: boolean; // it was left halfway and can go on
 }
+
+// A shift left halfway, as the title shows it.
+export interface SavedRun { money: number; clockText: string; deliveries: number; at: Spawn }
 
 export interface ShiftState {
   phase: GamePhase;
@@ -674,6 +679,7 @@ export interface ShiftState {
   cardChoices: UpdateDef[]; // phase 'cards': one of these
   carrying: boolean; // ...and they are last week's cards, one of them comes along
   sponsor: Place | null; // Sponsored Route: this shift's shop
+  overtime: number | null; // s left to hand over what is aboard, once the day is over; null before that
   lastOrder: boolean; // the next delivery is the shift's last one and pays by the Last Order card
   mods: ShiftModifiers;
   summary: ShiftSummary | null;
@@ -707,7 +713,8 @@ export type ShiftEvent =
   | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
   | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
-  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'repair' } // repair: negative amount
+  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair'; full?: boolean } // repair: negative amount; full: this order pays no more for style
+  | { type: 'overtime'; seconds: number; left?: L10n } // the day is over with something aboard; left: the second parcel, not picked up in time
   | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }
@@ -724,7 +731,12 @@ export interface Shift {
   startFree(spawn?: Spawn): void; // phase 'free'
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;
-  toTitle(): void; // phase 'title'
+  toTitle(): void; // phase 'title'; a running shift is kept on disk
+  save(): void; // the page is going away: the running shift goes to disk (it also saves itself, see SAVE_EVERY)
+  savedRun(slot: 'career' | 'daily'): SavedRun | null; // a shift left halfway that can go on
+  resumeRun(slot: 'career' | 'daily'): boolean; // 'title' → where it was left; false: it turned out broken and is gone
+  endKeptRun(): void; // 'title' → shiftEnd: the career shift left halfway is closed as it stands
+  paySpot(): number; // first pass by a landmark: ₺ paid (0 outside a career shift)
   pickOffer(index: number): void; // board → driving
   pickPair(): void; // board → driving with both orders of state.pair
   closeUpdate(): void; // update → cards, or board when no card is due
