@@ -7,7 +7,7 @@ const KEY = 'mfh.week.v1';
 
 // The owner makes about 1100 ₺ in a first shift (Dec 28), careerSim's average player about 700.
 const WEEKS: { shifts: number; target: number }[] = [
-  { shifts: 3, target: 2200 },
+  { shifts: 3, target: 2000 },
   { shifts: 3, target: 2700 },
   { shifts: 4, target: 3700 },
   { shifts: 4, target: 4400 },

@@ -187,7 +187,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 | Week | Shifts | Target (lira) |
 |---|---|---|
-| 1 | 3 | 2,200 |
+| 1 | 3 | 2,000 |
 | 2 | 3 | 2,700 |
 | 3 | 4 | 3,700 |
 | 4 | 4 | 4,400 |
