@@ -94,6 +94,8 @@ export const S = {
   lie_fell_told: { en: 'Catch her lies and you get it back.', tr: 'Yalanını yakaladıkça geri alırsın.' },
   lie_caught: { en: 'Caught the lie!', tr: 'Yalanı yakaladın!' },
   lie_caught_short: { en: 'Caught it!', tr: 'Yakaladın!' },
+  lie_wall: { en: 'That road was painted on a wall. You passed.', tr: 'O sokak duvar resmiydi. Yutmadın.' },
+  lie_wall_short: { en: 'That road was a painting!', tr: 'O yol duvar resmiydi!' },
   lie_caught_back: { en: 'You took ₺{n} back from her safe', tr: 'Kasasından ₺{n} geri aldın' },
   lie_caught_tip: { en: 'Your tip grew by ₺{n}', tr: 'Bahşişin ₺{n} arttı' },
   lie_caught_none: { en: 'Your tip stays with you', tr: 'Bahşişin sende kaldı' },
@@ -159,6 +161,7 @@ export const S = {
   ticket_customer: { en: 'Customer', tr: 'Müşteri' },
   ticket_passenger: { en: 'Passenger', tr: 'Yolcu' },
 
+  toast_cards: { en: 'Your cards', tr: 'Kartların' },
   toast_drift_cash: { en: 'Drift bonus +₺{n}', tr: 'Drift bonusu +₺{n}' },
   toast_style_full: { en: "That's all this order pays for style", tr: 'Bu siparişte artistlik parası bitti' },
   lbl_overtime: { en: 'Overtime', tr: 'Fazla mesai' },

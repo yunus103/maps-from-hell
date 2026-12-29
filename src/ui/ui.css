@@ -1065,6 +1065,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   /* how a lie ended: a line of its own right of the minimap, over the house fronts */
   .lied .tip-note { position: absolute; left: 104px; top: calc(100% + 0.5em); margin: 0; padding: 0.15em 0.7em 0.2em; }
   .lied .tip-note-main { font-size: 1.9em; }
+  .hud.has-result .lied .tip-note { visibility: hidden; } /* the receipt lies there */
   .load-box { height: 2.9em; width: 4.7em; padding: 0.1em; }
   .load-box.wide { width: 7.2em; }
   .hud-result { --result-top: calc(var(--inset-t) + 4.6em); padding: 0.6em 1.2em 0.7em; } /* under the order strip */
