@@ -1298,7 +1298,7 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'layout':
         // Traffic and pedestrians only pick up the new fake roads on a reset; the car is about to be put at the spawn.
-        level.traps?.reroll(e.seed);
+        level.traps?.reroll(e.seed, e.opening);
         nav.setSeed(e.daily ? e.seed : null);
         Object.assign(runLog, { marks: [], walls: 0, smashed: 0 });
         city.reset(graph!.spawn.x, graph!.spawn.z, graph!.spawn.heading);

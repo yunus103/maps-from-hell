@@ -34,8 +34,13 @@ const REACT_TTL = 3; // s a reaction may wait for the slot before it is out of d
 const CHATTER_TTL = 1.5;
 const NAV_TTL = 6; // a nav line without its own valid()
 const CRITICAL_TTL = 30; // safety net only: critical lines are never dropped for waiting
-const NAV_HOLD = 1.5; // a nav line waits for a reaction/chatter line that ends within this; longer ones are cut
-const NAV_HOLD_CRITICAL = 3; // s a nav line waits for a critical line before cutting it
+// The navigator holds a call back while she can still finish (left()), so one that gets here is due: it waits this much
+// longer and then cuts in.
+const NAV_HOLD = 0.6; // s
+const NAV_LATEST = 1.4; // s before the junction a call may still start after a line that ends first…
+const CRITICAL_SPARE = 0.6; // …and s closer to it for the sake of a critical line
+// A line only starts if it can end before her next call has to. The longer a critical one waits, the tighter a gap it takes.
+const CRITICAL_SQUEEZE = 0.25; // s per s waited
 const CUT_IN_AFTER = 0.6; // s into a YOLDAŞ line before a cut needs a cut-in ("Her neyse—"); earlier it is dropped silently
 const CUT_IN_ETA = 4.5; // s: a closer junction leaves no time for a cut-in (clips run 1.2-3 s) before the command
 const BURST = 3; // s: a reaction on the topic of a line that started this recently is folded into that line
@@ -136,6 +141,7 @@ interface Request {
   valid: (() => boolean) | null;
   topic: string | null;
   yoldas: boolean;
+  length: number | null; // s of its shortest take, worked out when first needed
   beat: boolean; // a cutscene beat (sayBeat): the only kind that plays while the voice is held
 }
 
@@ -148,6 +154,7 @@ export interface VoiceHold {
   prefetchBeat(text: L10n, o: SayTextOptions): void; // warms the clip so the subtitle doesn't blink out between beats
   speaking(): boolean; // a beat is loading or playing (its subtitle may still linger after)
   beatSeconds(text: L10n, o: SayTextOptions): number | null; // length of the beat's clip; null = no clip
+  left(): number; // s of the line now playing that a call should let finish; 0 = go ahead
   paused(): boolean; // the pause menu: the cutscene's own clock stops with the voice
 }
 
@@ -199,6 +206,7 @@ export function createVoice(): Voice & VoiceHold {
   const topicAt = new Map<string, number>(); // clock a line on the topic started
   let folded = 0; // crash events folded into the crash line that started last
   let turnEta: number | null = null;
+  let room = Infinity; // s until her next call has to start
   let moodLevel: YoldasMood = 0;
   let pendingNav: (Request & { token: number; at: number }) | null = null;
   let token = 0;
@@ -406,9 +414,28 @@ export function createVoice(): Voice & VoiceHold {
 
   const live = (q: Request) => !q.valid || q.valid();
 
+  // Seconds it takes to say a text: its clip's length, else the reading time.
+  const seconds = (key: string, lang: Lang, text: string) => clipFor(key, lang, text)?.dur ?? Math.max(1, text.length / READ_CHARS_PER_S);
+
+  function shortest(q: Request): number {
+    if (q.length !== null) return q.length;
+    const { lang } = q;
+    if (q.free) q.length = seconds(speakerKey(q, q.yoldas, q.free.o.speaker), lang, fill(q.free.text[lang], q.free.o.params, lang));
+    else {
+      const line = LINES[q.id!];
+      const key = speakerKey(q, true, undefined);
+      const takes = [line.text, ...(line.variants ?? [])].map((v) => fill(v[lang], q.opts.params, lang));
+      const voiced = takes.filter((x) => clipFor(key, lang, x));
+      q.length = Math.min(...(voiced.length ? voiced : takes).map((x) => seconds(key, lang, x)));
+    }
+    return q.length;
+  }
+
+  const fits = (q: Request) => q.beat || room === Infinity || shortest(q) - (q.tier === 'critical' ? q.wait * CRITICAL_SQUEEZE : 0) <= room;
+
   function maxWait(q: Request): number {
     if (q.tier === 'nav') return q.valid ? Infinity : NAV_TTL;
-    if (q.tier === 'critical') return CRITICAL_TTL;
+    if (q.tier === 'critical') return q.ttl || CRITICAL_TTL;
     if (q.tier === 'chatter') return q.ttl || CHATTER_TTL;
     return q.ttl || REACT_TTL;
   }
@@ -468,19 +495,19 @@ export function createVoice(): Voice & VoiceHold {
     pending = pending.filter((q) => live(q) && q.wait <= maxWait(q));
     const nav = pending.find((q) => q.tier === 'nav') ?? null; // submit keeps only the latest
     const p = cur && !cur.done ? cur : null;
-    // Out of date mid-line (junction passed, route changed, order over): it makes way for anything waiting, and
-    // stops anyway unless it is nearly done.
+    // A call out of date mid-line (junction passed, route changed) makes way for anything waiting, and stops anyway
+    // unless it is nearly done. Everything else that has started is said to the end.
     const left = p ? (p.loadWait >= 0 ? Infinity : p.estimate - p.age) : 0;
-    if (p && !live(p.req) && (pending.length || left > STALE_CUT)) cut(p);
+    if (p && p.req.tier === 'nav' && !live(p.req) && (pending.length || left > STALE_CUT)) cut(p);
     else if (p) {
       if (!nav || p.req.tier === 'nav' || p.req.tier === 'cut') return;
-      const hold = left <= NAV_HOLD || (p.req.tier === 'critical' && nav.wait < NAV_HOLD_CRITICAL);
-      if (!hold) interrupt(p);
+      const latest = NAV_LATEST - (p.req.tier === 'critical' ? CRITICAL_SPARE : 0);
+      if (left > NAV_HOLD && !(turnEta !== null && turnEta - left > latest)) interrupt(p);
       return;
     }
     const share = talkShare();
-    const crit = pending.find((q) => q.tier === 'critical');
-    const react = pending.find((q) => q.tier === 'react' && (!capped(q) || share < TALK_CAP));
+    const crit = pending.find((q) => q.tier === 'critical' && fits(q));
+    const react = pending.find((q) => q.tier === 'react' && (!capped(q) || share < TALK_CAP) && fits(q));
     const calm = !nav && !crit && !react && (turnEta === null || turnEta > CALM_ETA) && share < TALK_CAP;
     const next = nav ?? crit ?? react ?? (calm ? pending.find((q) => q.tier === 'chatter') : undefined);
     if (!next) return;
@@ -502,7 +529,11 @@ export function createVoice(): Voice & VoiceHold {
     if (req.id) {
       const line = LINES[req.id];
       // The Merge persona's voice only has the first take of the plain directions.
-      const words = req.opts.persona === 'b' && req.id.startsWith('dir_') ? line.text : lineText(req.id, req.opts.ctx, (v) => !!clipFor(speakerKey(req, true, undefined), lang, fill(v[lang], req.opts.params, lang)));
+      const key = speakerKey(req, true, undefined);
+      const as = (v: L10n) => fill(v[lang], req.opts.params, lang);
+      const words = req.opts.persona === 'b' && req.id.startsWith('dir_') ? line.text
+        : req.opts.take !== undefined ? [line.text, ...(line.variants ?? [])][req.opts.take]
+        : lineText(req.id, req.opts.ctx, (v) => !!clipFor(key, lang, as(v)), req.tier === 'nav' || room === Infinity ? undefined : (v) => seconds(key, lang, as(v)) <= Math.max(room, shortest(req)));
       text = fill(words[lang], req.opts.params, lang);
       mood = line.mood;
       emoji = line.emoji;
@@ -627,7 +658,7 @@ export function createVoice(): Voice & VoiceHold {
     const critical = CRITICAL.has(asked) || MUST_HEAR.test(asked);
     return {
       id: moodTake(asked, moodLevel), free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
-      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(asked), yoldas: true, beat: false,
+      wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(asked), yoldas: true, length: null, beat: false,
     };
   }
 
@@ -643,7 +674,7 @@ export function createVoice(): Voice & VoiceHold {
     const critical = beat || !!o.critical;
     return {
       id: null, free: { text, o }, opts, critical, tier: tierOf(o.priority, critical), ttl: o.ttl ?? 0, lang,
-      wait: 0, seq: seq++, valid: o.valid ?? null, topic: o.topic ?? null, yoldas, beat,
+      wait: 0, seq: seq++, valid: o.valid ?? null, topic: o.topic ?? null, yoldas, length: null, beat,
     };
   }
 
@@ -671,13 +702,9 @@ export function createVoice(): Voice & VoiceHold {
     pending.push(req);
   }
 
-  // Several crashes in a few seconds: the crash line playing (unless it must be heard) makes way for re_crash_burst.
+  // Several crashes in a few seconds: re_crash_burst follows the crash line playing, in place of those still waiting.
   function burst() {
     if (cur && !cur.done && cur.req.id?.startsWith('re_crash_burst')) return;
-    if (cur && !cur.done && cur.req.topic === 'crash' && cur.req.tier !== 'critical') {
-      cut(cur);
-      quietSince = -Infinity;
-    }
     pending = pending.filter((q) => q.topic !== 'crash' || q.tier !== 'react');
     pending.push(request('re_crash_burst', { ttl: REACT_TTL + 1 }));
   }
@@ -783,9 +810,16 @@ export function createVoice(): Voice & VoiceHold {
         if (p.done && p.age >= Math.max(SUB_MIN, p.doneAge + SUB_TAIL)) cur = null;
       }
       schedule();
+      room = Infinity; // told anew every frame of driving; menus have no next call
     },
-    turnAhead(eta) {
+    turnAhead(eta, talkRoom = Infinity) {
       turnEta = eta;
+      room = talkRoom;
+    },
+    left() {
+      const p = cur && !cur.done ? cur : null;
+      if (!p || p.req.tier === 'nav' || p.req.tier === 'cut') return 0;
+      return Math.max(0, (p.loadWait >= 0 ? p.readTime : p.estimate - p.age) - (p.req.tier === 'critical' ? CRITICAL_SPARE : 0));
     },
     setWhisper(on) {
       whisper = on;
