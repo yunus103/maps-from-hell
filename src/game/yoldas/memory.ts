@@ -10,12 +10,13 @@ export interface YoldasMemory {
   liesDodged: number;
   lastShiftFollowed: number;
   lastShiftDodged: number;
+  opened: boolean; // the career's opening lie, into a painted wall, has been told
 }
 
 const KEY = 'yoldas.memory.v1';
 const HABIT = 4; // lies followed/dodged in the last shift before YOLDAŞ calls it a habit
 
-const fresh = (): YoldasMemory => ({ shifts: 0, lastEndLevel: 0, lastEnd: null, liesFollowed: 0, liesDodged: 0, lastShiftFollowed: 0, lastShiftDodged: 0 });
+const fresh = (): YoldasMemory => ({ shifts: 0, lastEndLevel: 0, lastEnd: null, liesFollowed: 0, liesDodged: 0, lastShiftFollowed: 0, lastShiftDodged: 0, opened: false });
 
 export const loadMemory = (): YoldasMemory => ({ ...fresh(), ...readJSON<Partial<YoldasMemory>>(KEY, {}) });
 

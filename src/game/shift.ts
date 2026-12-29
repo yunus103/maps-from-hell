@@ -15,6 +15,7 @@ import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekVie
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
+import { openingBoard, openingSpawn } from './firstLie';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
@@ -368,8 +369,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setTarget(order.offer[kind], kind);
   }
 
+  const isOpening = () => state.week !== null && careerShifts() === 0; // the career's first shift
+
   function toBoard() {
-    const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
+    const draw = (g: RoadGraph) => missions.board(g, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
+    const b = isOpening() && state.deliveries === 0 ? openingBoard(graph, here(), draw) : draw(graph);
     const raise = fareMul();
     const two = state.week !== null && rankPowers(weekRank()).twoOrders;
     const offers = two ? withPair(graph, here(), rnd, state.mods, b.offers) : b.offers;
@@ -995,9 +999,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
     clearOrder();
     const seed = daily === null ? weekSeed() : layoutSeed(rnd); // the closed roads stay the same for a week
-    emit({ type: 'layout', seed, daily: daily !== null });
+    emit({ type: 'layout', seed, daily: daily !== null, opening: state.week?.week === 1 });
     layoutInFlight = true;
-    placeCar(graph.spawn);
+    placeCar(isOpening() ? openingSpawn(graph) : graph.spawn);
     shiftStarted(
       { daily: daily !== null, city: state.city, vehicle: activeVehicleId() },
       state.week,
