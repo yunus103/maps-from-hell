@@ -25,12 +25,12 @@ const T = {
   week: { tr: '{n}. hafta', en: 'Week {n}' },
 } satisfies Record<string, L10n>;
 
-const SAFE_MS = 2700;
+const SAFE_MS = 2500;
 const SAFE_OPENS_MS = 850;
 const PAY_MS = 1200;
-const RANK_MS = 1900;
-const POWER_MS = 2000;
-const CARDS_MS = 1300;
+const RANK_MS = 1700;
+const POWER_MS = 1900;
+const CARDS_MS = 1800;
 const COINS = 14;
 const CONFETTI = ['#d9702e', '#2a9d8f', '#f0b43c', '#f4ecd9', '#e4b9a9'];
 const PIECES = 40;
@@ -50,10 +50,7 @@ function minimapDemo(box: HTMLElement) {
   m.innerHTML = '<svg viewBox="0 0 120 120"><g fill="none" stroke-linecap="round" stroke-linejoin="round">'
     + '<path d="M-10 84H130M34-10V130M88-10V130M34 40H130M-10 24 34 40" stroke="#26221f" stroke-width="15"/>'
     + '<path d="M-10 84H130M34-10V130M88-10V130M34 40H130M-10 24 34 40" stroke="#e8dcc2" stroke-width="10"/></g>'
-    + '<path d="M0-9 7 8 0 4-7 8Z" fill="#d9702e" stroke="#26221f" stroke-width="3" stroke-linejoin="round">'
-    + '<animateMotion dur="2s" fill="freeze" rotate="auto" path="M34 118V88Q34 84 38 84H84Q88 84 88 80V44Q88 40 92 40H112"/></path></svg>';
-  // The arrow is drawn pointing up, animateMotion turns +x forward.
-  m.querySelector('animateMotion')!.parentElement!.setAttribute('d', 'M9 0-8 7-4 0-8-7Z');
+    + '<path class="demo-arrow" d="M10 0-8 8-4 0-8-8Z" fill="#d9702e" stroke="#26221f" stroke-width="3" stroke-linejoin="round"/></svg>';
 }
 
 function powerDemo(box: HTMLElement, p: Promotion) {

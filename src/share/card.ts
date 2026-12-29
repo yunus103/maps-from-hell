@@ -321,28 +321,31 @@ function drawStory(g: G, a: Art) {
   road(g, W, H, 1640);
   // Instagram's own bars cover about 250 px at the top and the bottom: nothing there that has to be read.
   if (a.logo) g.drawImage(a.logo, mid - 235, 190, 470, (470 * a.logo.height) / a.logo.width);
+  // The Daily Route's name and marks take their room from the lettering and the photo.
+  const k = a.header ? 0.78 : 1;
+  const up = a.header ? 24 : 0;
   let y = 480;
   if (a.header) {
-    label(g, a.header, mid, 500, 42, INK, CREAM, 800);
-    y = 556;
+    label(g, a.header, mid, 494, 42, INK, CREAM, 800);
+    y = 546;
   }
-  y += lettering(g, a.b.top, mid, y, 960, 92, CREAM, true);
-  y += lettering(g, a.b.big, mid, y + 8, 960, 230, a.b.good ? GOLD : '#ffffff', true);
-  lettering(g, a.b.end, mid, y - 2, 960, 118, CREAM, true);
-  if (a.b.note) tilted(g, 470, a.photo ? 1310 : 1290, -3.5, () => lieCard(g, a.photo, a.b.note!, a.photo ? 780 : 800, a.kicker));
+  y += lettering(g, a.b.top, mid, y, 960, 92 * k, CREAM, true);
+  y += lettering(g, a.b.big, mid, y + 8, 960, 230 * k, a.b.good ? GOLD : '#ffffff', true);
+  lettering(g, a.b.end, mid, y - 2, 960, 118 * k, CREAM, true);
+  if (a.b.note) tilted(g, 470, (a.photo ? 1310 : 1290) - up, -3.5, () => lieCard(g, a.photo, a.b.note!, a.photo ? 780 : 800, a.kicker));
   const size = a.b.note ? 470 : 620;
   if (a.face) sticker(g, a.face, a.b.note ? 865 : mid + 40, a.b.note ? 1410 : 1330, size, 6);
   bubble(g, tx(a.b.say), a.b.note ? 800 : 300, a.b.note ? (a.photo ? 1085 : 1050) : 1030, 420, 46, a.b.note ? 60 : 110);
-  if (a.b.tag) label(g, a.b.tag, a.b.note ? 84 : mid, a.photo ? 968 : 940, 58, a.b.good ? GREEN : RED, CREAM, 520, -5, !!a.b.note);
+  if (a.b.tag) label(g, a.b.tag, a.b.note ? 84 : mid, (a.photo ? 968 : 975) - up, 58, a.b.good ? GREEN : RED, CREAM, 520, -5, !!a.b.note);
   if (a.marks) {
     g.font = `44px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(a.marks, mid, 1700);
+    g.fillText(a.marks, mid, 1712);
     g.textAlign = 'left';
   }
   const ask = tx(a.b.ask);
-  lettering(g, ask, mid, a.marks ? 1732 : 1700, 900, a.marks ? 56 : 66, CREAM, true);
+  lettering(g, ask, mid, a.marks ? 1742 : 1700, 900, a.marks ? 56 : 66, CREAM, true);
   label(g, SITE, mid, 1838, 44, GOLD, INK, 700);
 }
 

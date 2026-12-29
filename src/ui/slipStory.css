@@ -77,9 +77,15 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
   .ahead-ico { width: 1.8em; height: 1.8em; }
   .streak { width: 5.2em; height: 5.2em; margin-block: -0.6em; }
 }
+@container app (orientation: portrait) {
+  .title-col > .found { justify-content: center; }
+}
 @container app (min-height: 501px) {
+  .slip { width: min(32em, 100%); }
   .end-side { display: contents; }
   .end-side > .found { order: 1; } /* the last thing on the slip */
+  .day-cards { flex-wrap: nowrap; }
+  .day-card { flex: 0 1 auto; min-width: 0; }
 }
 /* on the title: over the picture */
 .title-col > .found { color: var(--cream); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }

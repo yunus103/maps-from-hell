@@ -41,7 +41,7 @@ const T = {
   streak: { tr: '{n} gün', en: '{n} days' },
   streak_row: { tr: 'üst üste', en: 'in a row' },
   streak_1: { tr: '1. gün', en: 'Day 1' },
-  streak_next: { tr: 'yarın 2', en: '2 tomorrow' },
+  streak_next: { tr: 'yarın 2', en: '2 is next' },
 } satisfies Record<string, L10n>;
 
 const PART: Record<PartId, { name: L10n; pic: string }> = {

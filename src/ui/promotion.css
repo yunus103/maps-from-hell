@@ -1,5 +1,5 @@
 /* a promotion's beats, over the week's card */
-.promo-beat { font-size: 1.3em; }
+.promo-beat { font-size: 1.6em; }
 .promo { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; overflow: hidden; cursor: pointer; pointer-events: auto; color: var(--cream); background: rgba(38, 34, 31, 0.88); }
 .promo-beat { display: flex; flex-direction: column; align-items: center; gap: 0.7em; max-width: min(46em, 92%); text-align: center; animation: promo-in 0.25s ease-out both; }
 @keyframes promo-in { from { opacity: 0; transform: translateY(1.2em); } }
@@ -43,6 +43,16 @@
 .demo { position: relative; display: flex; align-items: center; justify-content: center; height: 11em; }
 .demo-map { width: 11em; height: 11em; overflow: hidden; background: var(--teal); border: 0.35em solid var(--ink); outline: 0.25em solid var(--cream); border-radius: 50%; }
 .demo-map svg { display: block; width: 100%; height: 100%; }
+/* two corners along the drawn streets */
+.demo-arrow { animation: demo-drive 1.7s 0.1s linear both; }
+@keyframes demo-drive {
+  0% { transform: translate(34px, 116px) rotate(-90deg); }
+  28% { transform: translate(34px, 86px) rotate(-90deg); }
+  34% { transform: translate(37px, 84px) rotate(0deg); }
+  64% { transform: translate(85px, 84px) rotate(0deg); }
+  70% { transform: translate(88px, 81px) rotate(-90deg); }
+  92%, 100% { transform: translate(88px, 46px) rotate(-90deg); }
+}
 .demo-2 { gap: 1.4em; }
 .demo-week { display: grid; place-items: end center; width: 6.4em; height: 9em; padding-bottom: 0.5em; font-size: 1.1em; font-weight: 900; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; }
 .demo-card { position: absolute; left: calc(50% - 7.6em); top: 1.6em; width: 6em; height: 6em; object-fit: contain; animation: demo-hop 0.75s 0.5s cubic-bezier(.4, 0, .3, 1) both; }
@@ -53,7 +63,7 @@
 .demo-ticket { display: flex; flex-direction: column; gap: 0.1em; padding: 0.7em 1.8em; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; box-shadow: var(--drop); }
 .demo-ticket s { font-size: 1.5em; font-weight: 800; opacity: 0.6; }
 .demo-ticket strong { font-size: 3.6em; font-weight: 900; line-height: 1; color: var(--green); animation: promo-stamp 0.3s 0.55s backwards; }
-.demo-times { position: absolute; left: calc(50% + 4.2em); top: -0.1em; padding: 0.05em 0.35em; font-size: 2em; font-weight: 900; color: var(--ink); background: var(--gold); border: var(--line); border-radius: 0.4em; transform: rotate(9deg); animation: promo-stamp 0.3s 0.75s backwards; }
+.demo-times { position: absolute; left: calc(50% + 2em); top: 0.2em; padding: 0.05em 0.35em; font-size: 2em; font-weight: 900; color: var(--ink); background: var(--gold); border: var(--line); border-radius: 0.4em; transform: rotate(9deg); animation: promo-stamp 0.3s 0.75s backwards; }
 .demo-face { width: 9em; height: 9em; object-fit: contain; }
 .demo-clap { width: 6em; height: 6em; margin-left: -1em; object-fit: contain; animation: demo-drop 0.4s 0.4s backwards; }
 
@@ -65,7 +75,7 @@
 .promo-front, .promo-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .promo-front { container-type: inline-size; }
 .promo-back { display: grid; place-items: center; background: var(--orange); border: var(--line); border-radius: 0.8em; transform: rotateY(180deg); }
-.promo-back-ico { width: 50%; }
+.promo-back-ico { width: 50%; border-radius: 22%; }
 
 @container app (max-height: 500px) {
   .promo-beat { gap: 0.4em; font-size: 1.35em; }
