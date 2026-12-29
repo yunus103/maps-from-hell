@@ -229,12 +229,15 @@ export interface LineCtx {
   ride: boolean;
   handover?: boolean;
   traffic?: boolean; // a crash into another vehicle
+  loan?: boolean; // the week was reached with money from her safe
+  missing?: number; // share of the week's target not earned
 }
 
 // A line variant; `only` keeps it to the jobs it fits: parcel = not on a passenger ride, handover = only when
 // arriving at a package dropoff ("hand it over"), ride = only on a passenger ride, wall = not after hitting a vehicle,
-// crashed = a parcel, in a shift that already saw a crash.
-export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' };
+// crashed = a parcel, in a shift that already saw a crash, earned = not after a loan out of her safe, far = a target
+// missed by a lot.
+export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' | 'earned' | 'far' };
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
 
@@ -314,6 +317,7 @@ export interface NavView {
   locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
   fork?: NavFork | null; // the junction ahead as the phone draws it; null: no junction call
   street?: string | null; // name of the street she means, when her word fits two of them
+  bend?: 'slight' | 'sharp' | null; // which of the two it is, when they share the name as well
   target: TargetKind | null;
   mood: YoldasMood; // YOLDAŞ v2 mood level (mood meter, portrait)
   dest: { x: number; z: number } | null; // the REAL target place (destination pointer, pause map), never the wrong-door decoy
@@ -731,6 +735,7 @@ export type ShiftEvent =
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
   | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair'; full?: boolean } // repair: negative amount; full: this order pays no more for style
   | { type: 'overtime'; seconds: number; left?: L10n } // the day is over with something aboard; left: the second parcel, not picked up in time
+  | { type: 'wallSpotted' } // the career's opening lie was seen through; its 'tip' event follows
   | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }

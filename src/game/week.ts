@@ -15,6 +15,7 @@ const WEEKS: { shifts: number; target: number }[] = [
 ];
 export const LAST_WEEK = WEEKS.length; // reaching this one is the finale; weeks go on after it
 export const RETRY_CUT = 0.15; // off the target while a missed week is played again; the same cut however often
+const LOAN_SHARE = 0.1; // of the target: a week that ends this close is made up out of YOLDAŞ's safe, if there is enough in it
 const LATER_GROWTH = 1.12; // × target per week after the finale
 export const MAX_RANK = WEEKS.length;
 export const RAISE_PER_RANK = 0.15;
@@ -37,6 +38,7 @@ export interface WeekResult {
   view: WeekView; // the week as this shift left it (shift = the one just worked)
   status: 'running' | 'reached' | 'missed'; // missed only after the week's last shift
   safePaid: number; // ₺ the player got out of YOLDAŞ's safe (reached)
+  loan: number; // ₺ of the target she made up out of the safe first; 0 = reached without her, or not at all
   safeLeft: number; // ₺ in it afterwards
   rankBefore: number;
   rankAfter: number;
@@ -146,13 +148,17 @@ export function finishShift(income: number, safe: number): WeekResult {
   save.earned = Math.max(0, save.earned + Math.round(income));
   save.safe = Math.round(safe);
   const view: WeekView = { week: save.week, shift: save.done, shifts, target, earned: save.earned };
-  const reached = save.earned >= target;
+  const short = target - save.earned;
+  const lastShift = save.done >= shifts;
+  // Once per week number at most: it reaches the week, and a reached week never comes back.
+  const loan = lastShift && short > 0 && short <= target * LOAN_SHARE && short <= save.safe ? short : 0;
+  const reached = short <= 0 || loan > 0;
   // The story's last week runs its full length: its visits and finale come before the final scene.
-  if (save.done < shifts && !(reached && save.week !== LAST_WEEK)) {
+  if (!lastShift && !(reached && save.week !== LAST_WEEK)) {
     commit();
-    return { view, status: 'running', safePaid: 0, safeLeft: save.safe, rankBefore, rankAfter: rankBefore, finale: false };
+    return { view, status: 'running', safePaid: 0, loan, safeLeft: save.safe, rankBefore, rankAfter: rankBefore, finale: false };
   }
-  const safePaid = reached ? save.safe : 0;
+  const safePaid = reached ? save.safe - loan : 0;
   const finale = reached && save.week === LAST_WEEK;
   if (finale) save.finaleDue = 1;
   if (reached) {
@@ -162,5 +168,5 @@ export function finishShift(income: number, safe: number): WeekResult {
   save.retry = reached ? 0 : 1;
   Object.assign(save, { done: 0, earned: 0, seed: newSeed(), roads: [], updates: [], cards: [], updatedFor: 0, picked: 0, lastCards: save.cards });
   commit();
-  return { view, status: reached ? 'reached' : 'missed', safePaid, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale };
+  return { view, status: reached ? 'reached' : 'missed', safePaid, loan, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale };
 }

@@ -215,7 +215,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
       label = `${label} · ${total} · ★\u00a0${decimal(d.summary.rating, 1)}`;
     } else if (d.running) label = `${label} · ${tx(S.daily_running)}`;
-    const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
+    const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, `btn-secondary btn-daily${d.running ? ' btn-resume' : ''}`);
     if (d.played && !d.summary && !d.running) b.disabled = true;
     b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, dailyHint(d)));
   }

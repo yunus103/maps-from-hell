@@ -195,6 +195,9 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
   addEventListener('keydown', onKey, true);
   addEventListener('keyup', onKey, true);
 
+  // Whoever comes back to an unfinished shift wants its button, not a tour of the title.
+  const welcomeBack = (c: GuideChapter): boolean => c.phases.includes('title') && root.querySelector('.scr-home .btn-resume') !== null;
+
   // Whether the car may be stopped now for a chapter that waited for its moment.
   function calm(road: () => RoadNow, now: number): boolean {
     if (now < quietUntil) return false;
@@ -224,7 +227,7 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
         return held;
       }
       const all = dueChapters(s, () => road().nav);
-      const due = free ? all.find((c) => !c.moment || (calm(road, now) && box(c.steps[0].id))) : undefined;
+      const due = free ? all.find((c) => (c.moment ? calm(road, now) && box(c.steps[0].id) : !welcomeBack(c))) : undefined;
       if (due !== chapter) {
         chapter = due ?? null;
         dueAt = 0;

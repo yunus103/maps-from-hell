@@ -6,8 +6,10 @@ import type { EdgeId, NodeId, Place, RoadGraph } from './types';
 // calls a way short that the car cannot drive.
 
 export const UTURN_COST = 60; // m of driving one U-turn is worth: she only asks for it when it saves more than this
-const NARROW_UTURN_COST = 120; // to and fro in a narrow street: only for a door just passed
-const TURN_ROOM = 3; // m of carriageway a U-turn needs beyond the car's turning circle: it starts in the lane, not at the kerb
+const NARROW_UTURN_COST = 120; // over the kerb, or to and fro: worth it only for a longer way round
+const TURN_ROOM = 3; // m of carriageway a U-turn needs beyond the car's turning circle
+// …and this much for one sweep out of the car's own lane, a quarter of the width off the middle, half a car short of the kerb.
+const sweepWidth = (circle: number) => ((circle + 1) * 4) / 3;
 const TURN_MIN_WIDTH = 10; // m: no U-turns in lanes, however small the vehicle
 // What stands in the carriageway itself. Everything else, the green strips of Barbaros too, can be driven over; prove a
 // change with real cars: node tools/runSim.mjs turnDrive.
@@ -52,7 +54,7 @@ function wideSpot(graph: RoadGraph, e: EdgeId, circle: number): TurnSpot | null 
   if (ed.fake || ed.oneWay || ed.ramp || ed.speed === 'alley') return null;
   if (ed.width < Math.max(TURN_MIN_WIDTH, circle + TURN_ROOM)) return null;
   const [lo, hi] = openStretch(graph, e, graph.nodes[ed.a].radius + TURN_CLEAR, ed.length - graph.nodes[ed.b].radius - TURN_CLEAR);
-  return hi - lo < TURN_SPAN ? null : { cost: UTURN_COST, lo, hi };
+  return hi - lo < TURN_SPAN ? null : { cost: ed.width < sweepWidth(circle) ? NARROW_UTURN_COST : UTURN_COST, lo, hi };
 }
 
 function turnSpot({ graph, wide }: City, e: EdgeId, place: Place): TurnSpot | null {
@@ -179,12 +181,12 @@ export interface Plan {
   room: number; // m of street left to begin the U-turn in
 }
 
-// Where in this street, wide enough for it, the car could turn round next; null when it no longer can.
+// Where in this street the car could next turn round in one sweep; null when it cannot, or no longer.
 export function turnAhead(graph: RoadGraph, pos: RoutePos): { s: number; room: number } | null {
   const spot = cityOf(graph).wide[pos.edge];
   const ed = graph.edges[pos.edge];
   const s = pos.t * ed.length;
-  if (!spot || (pos.toward === ed.b ? s > spot.hi : s < spot.lo)) return null;
+  if (!spot || spot.cost > UTURN_COST || (pos.toward === ed.b ? s > spot.hi : s < spot.lo)) return null;
   return pos.toward === ed.b ? { s: Math.max(s, spot.lo), room: spot.hi - s } : { s: Math.min(s, spot.hi), room: s - spot.lo };
 }
 

@@ -153,7 +153,7 @@ const NAV_LATE_ETA = 0.8; // s
 const HONEST_STRAIGHT = 0.4; // of the honest "go straight" calls at a fork are said aloud
 const NAV_LEAD = 3.2; // s of warning before a junction, whatever the speed: 40 m is nothing at 70 km/h
 const UTURN_WAIT = 3.5; // s the player has to start the U-turn before a close junction gets its call instead
-const UTURN_REACT = 1.2; // s from her word to the wheel: a U-turn that no longer fits in what is left of the street is not asked for
+const UTURN_REACT = 2; // s from her word to the wheel: a U-turn that no longer fits in what is left of the street is not asked for
 const UTURN_NEAR = 8; // m: closer than this the place to turn round is simply here
 const TURN_SEEN = 40; // m driven on after a "turn back" that was a lie: the player does not believe it
 const TURN_JOKE = 1; // s after a U-turn for nothing before she asks for the one back: her line about it goes first
@@ -189,6 +189,7 @@ interface Cmd {
   turnAt: number; // where it first fits, m from the street's a end
   fork: NavFork | null;
   street: string | null;
+  bend: NavView['bend'];
   unsure: boolean; // "straight on" that is not obvious
   preSaid: Cmd | null; // already said as the second half of this earlier call (merged call)
 }
@@ -511,7 +512,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       opts = {};
     }
     firstLinePending = false;
-    cmd = { pub, ein: pub.meantEdge!, costs, bestCost, line, joke: null, mute: false, aloud: false, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, trap: null, excuse: false, sameTurn: [], bends: [], uturn: false, turnAt: 0, fork: null, street: null, unsure: false, preSaid: null };
+    cmd = { pub, ein: pub.meantEdge!, costs, bestCost, line, joke: null, mute: false, aloud: false, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, trap: null, excuse: false, sameTurn: [], bends: [], uturn: false, turnAt: 0, fork: null, street: null, bend: null, unsure: false, preSaid: null };
     glitchTime = -1;
     events.push({ type: 'command', command: pub });
   }
@@ -863,6 +864,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       cmd.fork = forkOf(n, ein, meant);
       cmd.unsure = graph.calls.unsure(n, ein, meant);
       if (cmd.sameTurn.length) cmd.street = nameApart(meant, cmd.sameTurn);
+      if (cmd.sameTurn.length && !cmd.street) cmd.bend = bendApart(meant, cmd.sameTurn, (x) => Math.abs(graph.calls.arm(n, ein, x).angle));
     }
     cmd.excuse = !locked && tell === 'excuse';
     if (isScripted) cmd.glitch = true;
@@ -878,6 +880,12 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   function nameApart(x: EdgeId, others: EdgeId[]): string | null {
     const name = graph.map.edges[x].name;
     return name && others.every((y) => graph.map.edges[y].name !== name) ? name : null;
+  }
+
+  // Namesakes (Enis Akaygen Sokağı leaves one junction twice to the right) differ in how far they bend.
+  function bendApart(x: EdgeId, others: EdgeId[], bend: (e: EdgeId) => number): 'slight' | 'sharp' | null {
+    const rest = others.map(bend);
+    return bend(x) > Math.max(...rest) ? 'sharp' : bend(x) < Math.min(...rest) ? 'slight' : null;
   }
 
   function blockerDist(x: EdgeId): number {
@@ -1552,7 +1560,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       const glitch =
         glitchTime >= 0 && glitchTime % GLITCH_PERIOD < GLITCH_LEN && Math.floor(glitchTime / GLITCH_FLICKER) % 3 !== 2;
       const junction = icon === 'left' || icon === 'right' || icon === 'straight' ? c : null;
-      return { icon, distance, distanceText, glitch, fork: junction?.fork, street: junction?.street, target: targetKind, locked: c?.locked ?? false, trial: premiumPerfect() ? PREMIUM_FREE - premiumT : undefined, ...base };
+      return { icon, distance, distanceText, glitch, fork: junction?.fork, street: junction?.street, bend: junction?.bend, target: targetKind, locked: c?.locked ?? false, trial: premiumPerfect() ? PREMIUM_FREE - premiumT : undefined, ...base };
     },
     mapInfo() {
       // Painted walls last: a card that shows some of the closed roads must not spoil the best of them.

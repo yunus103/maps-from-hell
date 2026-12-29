@@ -23,8 +23,9 @@ const SIDE = 40; // °: from here on a street answers to "left" / "right" when n
 const APART = 20; // °: arms this close together look the same on the phone
 // The reference: metres of the shortest legal way, a U-turn counted as this many. Same rule as the game's, written again.
 const TURN = 60;
-const TURN_NARROW = 120; // only to a door just passed
+const TURN_NARROW = 120; // in a tighter one
 const TURN_WIDTH = 13;
+const TURN_EASY = 14; // m: from here on the default car sweeps round without touching the kerb
 const ISLAND = 17; // the hairpin on Kadırgalar: only partly free, left out here
 
 export async function liveGraph(): Promise<WorldGraph> {
@@ -101,7 +102,7 @@ interface State { edge: EdgeId; toward: NodeId; s: number } // s: metres from th
 const turnCost = (graph: WorldGraph, e: EdgeId, place: Place): number => {
   const ed = graph.edges[e];
   if (ed.fake) return Infinity;
-  if (!ed.oneWay && e !== ISLAND && ed.width >= TURN_WIDTH && ed.length > 40) return TURN;
+  if (!ed.oneWay && e !== ISLAND && ed.width >= TURN_WIDTH && ed.length > 40) return ed.width >= TURN_EASY ? TURN : TURN_NARROW;
   return place.edge === e ? TURN_NARROW : Infinity;
 };
 

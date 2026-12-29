@@ -1,6 +1,6 @@
 import './ui.css';
 import type {
-  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, Place, RoadGraph, ShiftEvent, ShiftState, TipReason,
+  DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, Place, RoadGraph, ShiftEvent, ShiftState, TipReason, UpdateDef,
 } from '../game/types';
 import { getLang, onLangChange, tx } from '../game/lang';
 import { S } from './strings';
@@ -63,6 +63,7 @@ const ICON = 'ui/icons/';
 const FACE = 'ui/yoldas/';
 const TOAST_MS = 1600;
 const CARD_TOAST_MS = 2000;
+const CARD_GAP_MS = 30000; // small card money adds up this long, or until the delivery, before it is told
 const HINT_MS = 10000;
 const HINT_HIDE_KMH = 8;
 const RESULT_MS = 4000; // at most: the shift's hold ends it earlier (dockResult), and the next menu (screens.ts) waits for it
@@ -70,6 +71,7 @@ const DOCK_MS = 2600; // the receipt's last line over that menu, for whoever had
 const TIP_NOTE_MS = 2000; // why the tip just moved, beside the tip and the safe
 const TIP_TOLD_KEY = 'mfh.tipTold.v2'; // how often each reason was explained, ever
 const LIE_NOTE_MS = 2800; // how a lie ended: the same note, bigger and longer
+const WALL_NOTE_MS = 5000; // ...and the career's first, painted one
 const LIE_TOLD_TIMES = 2; // with what the safe is for, the first times
 const SAFE_COUNT_MS = 450; // the safe's figure runs to its new value
 const COIN_FLY_MS = 550; // tip → safe and back
@@ -449,8 +451,10 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const icon = nav.icon;
     const hasTurn = icon in TURN_SRC;
     setClass(turn, 'empty', !hasTurn);
-    setText(street, nav.street ? plateName(nav.street) : '');
-    setClass(phone, 'named', !!nav.street);
+    const bend = nav.bend && (icon === 'left' || icon === 'right') ? tx(S[`${nav.bend}_${icon}`]) : '';
+    const plate = nav.street ? plateName(nav.street) : bend;
+    setText(street, plate);
+    setClass(phone, 'named', plate !== '');
     if (!drawFork(nav.icon === 'uturn' ? 'uturn' : nav.fork ?? null) && hasTurn) {
       setSrc(turnImg, ICON + TURN_SRC[icon]);
       setText(turnFb, TURN_FB[icon]);
@@ -847,6 +851,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   let noteReason: TipReason | null = null; // on screen now: the same reason again adds up instead of flickering
   let noteSum = 0;
   let backNow = 0; // ₺ just out of the safe
+  let wallNow = false; // the catch about to be told was the painted wall
   let safeHold = 0; // performance.now() until which the safe's figure waits for the coin on its way
 
   function clearTipNote() {
@@ -865,10 +870,10 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     return tx(what, { n }) + (explain ? `. ${tx(caught ? S.lie_caught_told : S.lie_fell_told)}` : '');
   }
 
-  function lieEnd(caught: boolean, delta: number, short: boolean): string {
+  function lieEnd(caught: boolean, delta: number, short: boolean, wall: boolean): string {
     if (!short) return tx(caught ? S.lie_caught : S.lie_fell);
     const n = backNow || Math.abs(delta);
-    return tx(caught ? S.lie_caught_short : S.lie_fell) + (n ? ` ${caught ? '+' : '−'}${money(n)}` : '');
+    return tx(wall ? S.lie_wall_short : caught ? S.lie_caught_short : S.lie_fell) + (n ? ` ${caught ? '+' : '−'}${money(n)}` : '');
   }
 
   // `own`: the load's own words for what happened ("3 eggs broke").
@@ -883,10 +888,13 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const lie = !intro && (reason === 'lie' || reason === 'dodge');
     const big = lie || (!intro && reason === 'forgiven'); // a lie's end, whoever paid for it
     const short = viewport.h < SHORT_SCREEN;
-    noteMain.textContent = lie ? lieEnd(good, delta, short) : tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
+    const wall = lie && wallNow;
+    wallNow = false;
+    noteMain.textContent = lie ? lieEnd(good, delta, short, wall) : tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
     // Each idea is explained once, ever. The intro has its own captions for them.
     // A phone has no room for a second line beside the load: there the first line carries the amount.
     if (short) noteSub.textContent = '';
+    else if (wall) noteSub.textContent = tx(S.lie_wall);
     else if (lie) noteSub.textContent = lieMoney(good, delta);
     else if (!again) {
       const explain = why.told && delta !== 0 && !told[reason] && !intro;
@@ -895,7 +903,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     }
     tipRow.classList.add('noted', good ? 'gain' : 'loss');
     tipRow.classList.toggle('lied', big);
-    noteTimer = window.setTimeout(clearTipNote, big ? LIE_NOTE_MS : TIP_NOTE_MS);
+    noteTimer = window.setTimeout(clearTipNote, wall ? WALL_NOTE_MS : big ? LIE_NOTE_MS : TIP_NOTE_MS);
     if (good) {
       if (!again) playSfx('coin', 0.35);
       pulse(tipChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 450);
@@ -941,6 +949,28 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     }, COIN_FLY_MS);
   }
 
+  // ---- what the held cards bring: a few lira at a time, so they are told together ----
+  const cardMoney = new Map<UpdateDef, number>(); // not told yet
+  let cardsToldAt = -Infinity;
+  let cardTimer = 0;
+  function cardPaid(card: UpdateDef, amount: number) {
+    cardMoney.set(card, (cardMoney.get(card) ?? 0) + amount);
+    if (performance.now() - cardsToldAt >= CARD_GAP_MS) tellCards();
+  }
+  // Once this frame's events are through: a delivery pays some cards right after it.
+  function tellCards() {
+    cardTimer ||= window.setTimeout(() => {
+      cardTimer = 0;
+      const all = [...cardMoney];
+      if (!all.length) return;
+      const [[card, amount]] = all;
+      cardMoney.clear();
+      cardsToldAt = performance.now();
+      if (all.length === 1) toast(tx(card.name), { sub: `+${money(amount)}`, icon: cardPic(card.id), kind: 'good', ms: CARD_TOAST_MS });
+      else toast(tx(S.toast_cards), { sub: all.map(([c, n]) => `${tx(c.name)} +${money(n)}`).join(' · '), icon: cardPic(card.id), kind: 'good', ms: CARD_TOAST_MS });
+    });
+  }
+
   function event(e: NavEvent | ShiftEvent | HudFx) {
     switch (e.type) {
       case 'toast':
@@ -967,6 +997,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'delivered':
         orderOver();
+        tellCards();
         // The other parcel is on its way already: one line, no receipt over the road.
         if (e.more) {
           toast(tx(S.toast_first_door, { pay: money(e.result.fare + e.result.tip) }), {
@@ -1004,7 +1035,11 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         pulse(clockChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 500);
         break;
       case 'cardFelt':
-        toast(tx(e.card.name), { sub: e.amount ? `+${money(e.amount)}` : tx(e.card.felt!), icon: cardPic(e.card.id), kind: 'good', ms: CARD_TOAST_MS });
+        if (e.amount) cardPaid(e.card, e.amount);
+        else toast(tx(e.card.name), { sub: tx(e.card.felt!), icon: cardPic(e.card.id), kind: 'good', ms: CARD_TOAST_MS });
+        break;
+      case 'wallSpotted':
+        wallNow = true;
         break;
       case 'fakeRoadHit':
         flash.animate([{ opacity: 0.55 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' });
@@ -1013,6 +1048,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       case 'phase':
         if (e.phase === 'shiftEnd' || e.phase === 'continue' || e.phase === 'title' || e.phase === 'free') {
           clearToasts();
+          cardMoney.clear(); // the slip has the sums
           clearSlam();
           clearTipNote();
           hideResult();

@@ -1,5 +1,5 @@
 // Customer flavour: names, ticket notes, delivery reactions and worried phone calls.
-import type { CustomerPortrait, DeliveryResult, L10n, LoadArrival } from './types';
+import type { CustomerPortrait, DeliveryResult, ItemDef, L10n, LoadArrival, ShopTag } from './types';
 
 const same = (s: string): L10n => ({ en: s, tr: s });
 const c = (name: L10n, portrait: CustomerPortrait) => ({ name, portrait });
@@ -222,9 +222,13 @@ export const ITEM_NOTES: Record<string, L10n[]> = {
 };
 
 type CustomerVoice = 'customer_f' | 'customer_m';
-type VoicedLine = L10n & { voice: CustomerVoice };
+type VoicedLine = L10n & { voice: CustomerVoice; hot?: true }; // hot: only for food that comes hot
 const f = (l: L10n): VoicedLine => ({ ...l, voice: 'customer_f' });
 const m = (l: L10n): VoicedLine => ({ ...l, voice: 'customer_m' });
+
+const HOT_SHOPS = new Set<ShopTag | null>(['kebab', 'lahmacun']);
+const HOT_BAKES = new Set(['simit', 'pogaca', 'vj_ct_simit', 'sp_borek']);
+const isHot = (item: ItemDef): boolean => HOT_SHOPS.has(item.shop) || HOT_BAKES.has(item.id);
 
 type ReactionKey = 'fast' | 'late' | 'battered' | 'mess' | 'heavy' | 'heavyBattered' | 'ok';
 
@@ -233,9 +237,11 @@ export const CUSTOMER_LINES: Record<ReactionKey, VoicedLine[]> = {
   fast: [
     f({ en: 'Whoa, that was quick!', tr: 'Oha, ne çabuk geldin!' }),
     f({ en: 'I literally just placed the order.', tr: 'Daha siparişi yeni vermiştim ya.' }),
-    m({ en: 'Respect, still piping hot.', tr: 'Helal olsun, sıcak sıcak.' }),
+    { ...m({ en: 'Respect, still piping hot.', tr: 'Helal olsun, sıcak sıcak.' }), hot: true },
     m({ en: "You're the king, thanks.", tr: 'Kral adamsın, sağ ol.' }),
     f({ en: 'What, were you waiting outside my door?', tr: 'Hayırdır, kapının önünde mi bekliyordun?' }),
+    m({ en: 'All good, have a good shift.', tr: 'Tamamdır, iyi çalışmalar.' }),
+    m({ en: 'Thanks abi, good luck out there.', tr: 'Sağ ol abi, hayırlı işler.' }),
   ],
   late: [
     m({ en: "Bro, where were you? I've been at the window for half an hour.", tr: 'Kardeşim neredesin ya, yarım saattir camdayım.' }),
@@ -523,7 +529,7 @@ export function customerLine(result: DeliveryResult, rand: () => number, voice: 
   }
   if (result.late) return pick(lines?.late, CUSTOMER_LINES.late);
   if (kind === 'heavy' && rand() < 0.5) return pick(CUSTOMER_LINES.heavy);
-  return pick(lines?.fine, result.stars >= 5 ? CUSTOMER_LINES.fast : CUSTOMER_LINES.ok);
+  return pick(lines?.fine, result.stars >= 5 ? CUSTOMER_LINES.fast.filter((l) => !l.hot || isHot(item)) : CUSTOMER_LINES.ok);
 }
 
 // The customer calling because the tracker shows their package having a bad time.
