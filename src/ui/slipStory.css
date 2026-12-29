@@ -55,7 +55,7 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
   color: var(--orange-lo); border: 0.2em solid currentColor; border-radius: 50%; box-shadow: inset 0 0 0 0.16em var(--streak-bg, var(--paper)), inset 0 0 0 0.24em currentColor;
   font: 900 max(10px, 0.8em)/1 var(--font); text-align: center; transform: rotate(-9deg);
 }
-.streak strong { font-size: 1.25em; font-weight: 900; white-space: nowrap; }
+.streak strong { font-size: 1.12em; font-weight: 900; white-space: nowrap; }
 .streak span { font-size: 0.85em; white-space: nowrap; }
 .slip-head .streak { margin-left: auto; animation: stamp-streak 0.35s 0.55s cubic-bezier(.3, 1.6, .5, 1) backwards; }
 @keyframes stamp-streak { from { opacity: 0; transform: rotate(-9deg) scale(2.2); } }
@@ -88,6 +88,6 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
   .day-card { flex: 0 1 auto; min-width: 0; }
 }
 /* on the title: over the picture */
-.title-col > .found { color: var(--cream); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
+.title-col > .found { margin-top: -0.4em; color: var(--cream); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
 .title-status .streak { --streak-bg: transparent; color: var(--gold); background: rgba(38, 34, 31, 0.55); }
 .rk-coll { display: flex; flex-wrap: wrap; gap: 0.3em 1em; }
