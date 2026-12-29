@@ -179,6 +179,15 @@ export interface Plan {
   room: number; // m of street left to begin the U-turn in
 }
 
+// Where in this street, wide enough for it, the car could turn round next; null when it no longer can.
+export function turnAhead(graph: RoadGraph, pos: RoutePos): { s: number; room: number } | null {
+  const spot = cityOf(graph).wide[pos.edge];
+  const ed = graph.edges[pos.edge];
+  const s = pos.t * ed.length;
+  if (!spot || (pos.toward === ed.b ? s > spot.hi : s < spot.lo)) return null;
+  return pos.toward === ed.b ? { s: Math.max(s, spot.lo), room: spot.hi - s } : { s: Math.min(s, spot.hi), room: s - spot.lo };
+}
+
 // What a car in the middle of a street should do now.
 export function plan(graph: RoadGraph, pos: RoutePos, place: Place): Plan {
   const ed = graph.edges[pos.edge];

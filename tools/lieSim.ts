@@ -92,7 +92,8 @@ function drive(graph: WorldGraph, driver: Driver, runs: number, mods: Partial<Sh
         if (ev.type === 'command') {
           cmd = ev.command;
           saidAt = said.length;
-          if (cmd.said === 'uturn' && cmd.node < 0 && !ed.fake) to = graph.other(e, to);
+          const seen = cmd.isLie && (driver === 'defies' || (driver === 'catches half' && rand() < 0.5));
+          if (cmd.said === 'uturn' && cmd.node < 0 && !ed.fake && !seen) to = graph.other(e, to);
         } else if (ev.type === 'lie') {
           row.lies++;
           kinds[ev.kind] = (kinds[ev.kind] ?? 0) + 1;

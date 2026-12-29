@@ -116,7 +116,10 @@ const CRITICAL = new Set<LineId>([
 
 // The day's update, and reactions the player must hear (mood changes, lie punchlines); the navigator gives them a valid() so a
 // late one drops instead of playing out of context.
-const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|fell_|confess_|morning_|door_wrong|upd_|night_)/;
+const MUST_HEAR = /^(mood_up_|mood_down_|crash_mine_|crash_own_|fx_|spite_won_|fell_|dodge_|detour_skip_|scenic_skip|ign_|confess_|morning_|door_wrong|upd_|night_)/;
+// Her answers to being seen through or ignored: one she has just used would sound like a recording, so she says none.
+const RESTED = /^(dodge_|detour_skip_|scenic_skip|ign_)/;
+const REST = 180; // s
 
 // Crash-like reactions share one topic, so a pile-up gets one line.
 function topicOf(id: LineId): string {
@@ -412,6 +415,9 @@ export function createVoice(): Voice & VoiceHold {
     return text.replaceAll('*', '').replace(/(^|[^.])\.\.(?!\.)/g, '$1.');
   }
 
+  const usedAt = new Map<string, number>(); // text of a RESTED line -> clock it was last said
+  const fresh = (id: LineId, text: string) => !RESTED.test(id) || clock - (usedAt.get(text) ?? -Infinity) >= REST;
+
   const live = (q: Request) => !q.valid || q.valid();
 
   // Seconds it takes to say a text: its clip's length, else the reading time.
@@ -424,7 +430,7 @@ export function createVoice(): Voice & VoiceHold {
     else {
       const line = LINES[q.id!];
       const key = speakerKey(q, true, undefined);
-      const takes = [line.text, ...(line.variants ?? [])].map((v) => fill(v[lang], q.opts.params, lang));
+      const takes = [line.text, ...(line.variants ?? [])].map((v) => fill(v[lang], q.opts.params, lang)).filter((x) => fresh(q.id!, x));
       const voiced = takes.filter((x) => clipFor(key, lang, x));
       q.length = Math.min(...(voiced.length ? voiced : takes).map((x) => seconds(key, lang, x)));
     }
@@ -533,8 +539,9 @@ export function createVoice(): Voice & VoiceHold {
       const as = (v: L10n) => fill(v[lang], req.opts.params, lang);
       const words = req.opts.persona === 'b' && req.id.startsWith('dir_') ? line.text
         : req.opts.take !== undefined ? [line.text, ...(line.variants ?? [])][req.opts.take]
-        : lineText(req.id, req.opts.ctx, (v) => !!clipFor(key, lang, as(v)), req.tier === 'nav' || room === Infinity ? undefined : (v) => seconds(key, lang, as(v)) <= Math.max(room, shortest(req)));
+        : lineText(req.id, req.opts.ctx, (v) => !!clipFor(key, lang, as(v)), (v) => fresh(req.id!, as(v)) && (req.tier === 'nav' || seconds(key, lang, as(v)) <= Math.max(room, shortest(req))));
       text = fill(words[lang], req.opts.params, lang);
+      if (RESTED.test(req.id)) usedAt.set(text, clock);
       mood = line.mood;
       emoji = line.emoji;
     } else {
@@ -687,6 +694,7 @@ export function createVoice(): Voice & VoiceHold {
   // has already made the old commands invalid by then).
   function submit(req: Request) {
     if (held !== req.beat) return;
+    if (req.id && RESTED.test(req.id) && shortest(req) === Infinity) return; // all of its takes are resting
     if (paused && req.tier !== 'nav' && !req.critical) return;
     if (clock < settleUntil && !resumeOpen && req.yoldas && req.tier !== 'nav' && !req.critical) return;
     if (req.tier === 'nav') pending = pending.filter((q) => q.tier !== 'nav'); // only the latest command counts

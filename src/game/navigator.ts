@@ -29,8 +29,8 @@ import { seededRandom } from './shift';
 import { exitDir, setback, type WorldGraph } from '../world/roadGraph';
 import { YOLDAS_LINES } from './yoldasLines';
 import { createMood, type MoodCause } from './yoldas/mood';
-import { bestExit, exitCost, plan, turnsInside } from './route';
-import { TIE, awayFromTarget, pickDecoy, rollDoor, rollLie, routeJunctions, type LieCtx, type SideTrap } from './yoldas/lies';
+import { bestExit, exitCost, plan, turnsInside, type RoutePos } from './route';
+import { TIE, awayFromTarget, lateDoor, pickDecoy, rollDoor, rollLie, routeJunctions, turnLie, type LieCtx, type SideTrap } from './yoldas/lies';
 import { pickTell, stammerChance, tellChance, tellLine, type Tell } from './yoldas/tells';
 import { crossShiftLine, loadMemory, saveMemory } from './yoldas/memory';
 import { createJokes, type Joke } from './yoldas/jokes';
@@ -48,6 +48,7 @@ const MERGE_LIE_MUL = 2;
 const FIRST_LIE_MUL = 10;
 // Driving time without a lie after which the next junction that allows one gets it.
 const DRY_SPELL = 60; // s
+const NO_LIE_AHEAD = 120; // m: a junction already found honest and this far off is not worth waiting out, the one after it is too late
 // The first shift of a career opens with a lie into a painted wall (firstShift.ts); until then, for this long, no other.
 const OPENING_FOR = 75; // s
 // Premium Trial: perfect for this long (driving time with a target), then every n-th junction call is locked.
@@ -107,8 +108,8 @@ const FAKE_HIT_COOLDOWN = 2;
 // A fake street counts one hit per visit: reversing out or pushing against the blocker re-arms nothing until the
 // car is this far from it.
 const FAKE_HIT_REARM = 25;
-const IGNORE_LINE_CHANCE = 0.75;
-const DODGE_LINE_CHANCE = 0.85;
+const IGNORE_LINE_CHANCE = 0.9;
+const CATCH_FRESH = 7; // s her answer to a lie seen through or a call ignored may wait: after the next call it still belongs to it
 const SPITE_WON_SHARE = 0.35; // of the "you fell for it" lines after a wrong road out of spite
 const FELL_AT_BLOCKER = 0.4; // chance she talks about her cut at the closed road instead of making excuses
 const FOLLOW_LINE_CHANCE = 0.15;
@@ -154,6 +155,9 @@ const NAV_LEAD = 3.2; // s of warning before a junction, whatever the speed: 40 
 const UTURN_WAIT = 3.5; // s the player has to start the U-turn before a close junction gets its call instead
 const UTURN_REACT = 1.2; // s from her word to the wheel: a U-turn that no longer fits in what is left of the street is not asked for
 const UTURN_NEAR = 8; // m: closer than this the place to turn round is simply here
+const TURN_SEEN = 40; // m driven on after a "turn back" that was a lie: the player does not believe it
+const TURN_JOKE = 1; // s after a U-turn for nothing before she asks for the one back: her line about it goes first
+const TURN_SLOW = 6; // m/s: below this the car may be about to turn round after all
 const UTURN_SAYS = 2; // U-turns asked for aloud on one leg while the player drives on; after that only the arrow shows them
 // Two turns this close (junction to junction along the called exit) go out as one call: "Sağa dön." + "Hemen ardından
 // sola." The second junction's lie roll is made early so the merged half can carry a lie; a tell there skips the merge.
@@ -223,6 +227,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let closest = Infinity; // route metres to the target from the nearest junction called on this leg
   let uturnsIgnored = 0; // on this leg
   let uturnAt = 0; // clock of the U-turn call
+  let uturnFrom = 0; // progress() where a made-up one was said
+  let fooled: EdgeId | null = null; // street the player has just turned round in for nothing
+  let stretched: EdgeId | null = null; // street already looked at for a way to end a long honest stretch
   let droveOn: EdgeId | null = null; // street she wanted the car to turn round in, and it did not
   let trap: SideTrap | null = null; // the player is on the side street of a closed road she is leading into
   let daily = false;
@@ -388,9 +395,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   const firstLieMul = () => (lieDue && (mods.lieChanceMul >= 2 || mods.confessor || mods.scenic || mods.merge) ? FIRST_LIE_MUL : 1);
   const wallDue = () => career && mem.shifts === 0 && !mem.opened;
   const opensWith = (x: EdgeId) => wallDue() && graph.edges[x].blocker === 'mural';
-  const lieCtx = (place: Place): LieCtx => ({
+  const lieCtx = (place: Place, nearer: boolean): LieCtx => ({
     graph, place, discovered, mood: mood.level(), chanceMul: chanceMul() * firstLieMul(), scenic: mods.scenic,
-    sure: dry >= DRY_SPELL, wall: wallDue(), hush: wallDue() && driven < OPENING_FOR,
+    sure: dry >= DRY_SPELL, far: dry >= DRY_SPELL && nearer, wall: wallDue(), hush: wallDue() && driven < OPENING_FOR,
   });
 
   // Mood changes are frozen during the scripted FTUE.
@@ -399,6 +406,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   }
 
   let clock = 0; // s of navigator time
+  let answers = 0; // to the player's disobedience: only the latest is still worth saying
   let crowdWrongAt = 0; // on it: no wrong user comment before
 
   function syncMood() {
@@ -572,7 +580,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       // Still making up for the last wrong turn: honest until the car is nearer than ever, or lies feed on each other
       // and a trusting player circles for minutes. After a long honest stretch that is no danger any more.
       const nearer = route[0].dist < closest - TIE;
-      const lie = nearer || dry >= DRY_SPELL ? rollLie(lieCtx(place), route, rnd) : null;
+      const lie = nearer || dry >= DRY_SPELL ? rollLie(lieCtx(place, nearer), route, rnd) : null;
       if (nearer) closest = route[0].dist;
       if (lie) {
         meant = lie.exit;
@@ -647,6 +655,53 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     return `then_${said}`;
   }
 
+  // A long honest stretch, and the junction ahead (n along ein) has no wrong road to end it with: she makes the player
+  // turn round for nothing, or near the end takes the wrong door for the right one.
+  function stretchLie(n: NodeId, ein: EdgeId, pos: RoutePos, place: Place): boolean {
+    const told = (r: Roll | null) => r !== null && r.n === n && r.ein === ein && (r === ahead || r.kind !== null);
+    if (dry < DRY_SPELL || stretched === pos.edge || !liesOn() || chanceMul() <= 0 || wallDue() || via || told(ahead) || told(roll)) return false;
+    stretched = pos.edge;
+    const route = routeJunctions(graph, n, ein, target ?? place);
+    if (!route.length || route[0].dist >= closest + NO_LIE_AHEAD) return false; // still making up for the last one
+    const ctx = lieCtx(place, route[0].dist < closest - TIE);
+    const rolled = roll !== null && roll.n === n && roll.ein === ein && (cmdDistance() ?? 0) > NO_LIE_AHEAD;
+    if (!rolled && rollLie(ctx, route, () => 0)) return false;
+    const real = leg === 'dropoff' && !door && !mods.scenic && lateDoor(route) ? target : null;
+    const decoy = real && pickDecoy(graph, real, rnd);
+    if (decoy) {
+      door = { real, decoy };
+      roll = ahead = null; // made on the way to the real one
+      dry = 0;
+      events.push({ type: 'lie', kind: 'door', node: -1 });
+      issueCmd(pos.toward, pos.edge);
+      return true;
+    }
+    const s = turnLie(ctx, pos);
+    if (s === null) return false;
+    setCmd({ node: -1, said: 'uturn', meantEdge: pos.edge, isLie: true, tell: null, arriveSide: null }, new Map(), 0, uturnLine(), {});
+    if (cmd) [cmd.uturn, cmd.turnAt] = [true, s];
+    dry = 0;
+    lieDue = false;
+    events.push({ type: 'lie', kind: 'detour', node: -1 });
+    return true;
+  }
+
+  // The player turned round for nothing, or drove on. One she never got to say was no lie.
+  function turnDecided(outcome: 'followLie' | 'dodgeLie', c: Cmd) {
+    if (!c.spoken) {
+      dry = DRY_SPELL;
+      return;
+    }
+    if (outcome === 'followLie') {
+      fooled = c.ein;
+      fakeQuiet = Math.max(fakeQuiet, TURN_JOKE);
+    }
+    feel(outcome);
+    countLie(outcome);
+    events.push({ type: 'decision', outcome, node: -1 }, { type: 'lieExposed', kind: 'detour', caught: outcome === 'dodgeLie' });
+    answer(outcome, 'detour');
+  }
+
   // Command for node n, approached along edge ein; already spoken when it is the second half of a merged call.
   function issue(n: NodeId, ein: EdgeId) {
     const m = merged;
@@ -701,6 +756,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       }
       return setCmd(pub, new Map(), 0, uturnLine(), {});
     }
+
+    if (stretchLie(past.n, past.ein, { edge: ein, t: carT, toward: n }, place)) return;
 
     ({ n, ein } = past);
     const { exits, costs, best, bestCost } = exitCosts(n, ein, place);
@@ -876,16 +933,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     if (outcome === 'ignoreTruth') memory.set(n, 'wrong');
     else if (outcome === 'dodgeLie') memory.set(n, 'right');
     if (outcome !== 'ignoreLie') feel(outcome);
-    if (outcome === 'followLie' || outcome === 'dodgeLie') {
-      if (outcome === 'followLie') {
-        mem.liesFollowed++;
-        shiftLies.followed++;
-      } else {
-        mem.liesDodged++;
-        shiftLies.dodged++;
-      }
-      saveMemory(mem);
-    }
+    if (outcome === 'followLie' || outcome === 'dodgeLie') countLie(outcome);
     if (graph.edges[x].fake && !discovered.has(x)) {
       heldOutcome = { outcome, node: n }; // released with the dead-end reveal
       return;
@@ -893,19 +941,38 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     events.push({ type: 'decision', outcome, node: n });
     if ((c.kind === 'detour' || c.kind === 'spite') && (outcome === 'followLie' || outcome === 'dodgeLie'))
       events.push({ type: 'lieExposed', kind: c.kind, caught: outcome === 'dodgeLie' });
+    answer(outcome, c.kind);
+  }
+
+  function countLie(outcome: 'followLie' | 'dodgeLie') {
+    if (outcome === 'followLie') {
+      mem.liesFollowed++;
+      shiftLies.followed++;
+    } else {
+      mem.liesDodged++;
+      shiftLies.dodged++;
+    }
+    saveMemory(mem);
+  }
+
+  // What she says to being obeyed or not. kind: of the lie, null for an honest call.
+  function answer(outcome: DecisionOutcome, kind: LieKind | null) {
     const m = mood.level();
-    if (mods.confessor && isLie && (outcome === 'followLie' || outcome === 'dodgeLie') && rnd() < CONFESS_CHANCE) {
+    const mine = outcome === 'ignoreTruth' || outcome === 'dodgeLie' ? ++answers : 0;
+    const back = (id: LineId) => react(id, { ttl: CATCH_FRESH, valid: () => answers === mine });
+    if (mods.confessor && (outcome === 'followLie' || outcome === 'dodgeLie') && rnd() < CONFESS_CHANCE) {
       confessIn = CONFESS_AFTER;
       return;
     }
     if (mods.scenic && (outcome === 'followLie' || (outcome === 'followTruth' && rnd() < VIEW_CHANCE))) return react('scenic_view', { ttl: PUNCHLINE_FRESH });
-    if (mods.scenic && outcome === 'dodgeLie') return react('scenic_skip');
-    if (outcome === 'ignoreTruth' && rnd() < IGNORE_LINE_CHANCE) react(`ign_${m}`);
-    else if (outcome === 'dodgeLie' && rnd() < DODGE_LINE_CHANCE) {
-      const skipped = c.kind === 'detour' && rnd() < DETOUR_SKIP_SHARE;
-      react(!skipped ? `dodge_${m}` : m <= 1 ? 'detour_skip_calm' : 'detour_skip_angry');
+    if (mods.scenic && outcome === 'dodgeLie') return back('scenic_skip');
+    if (outcome === 'ignoreTruth') {
+      if (m <= moodShown && rnd() < IGNORE_LINE_CHANCE) back(`ign_${m}`); // else mood_up says it
+    } else if (outcome === 'dodgeLie') {
+      const skipped = kind === 'detour' && rnd() < DETOUR_SKIP_SHARE;
+      back(!skipped ? `dodge_${m}` : m <= 1 ? 'detour_skip_calm' : 'detour_skip_angry');
     } else if (outcome === 'followLie') {
-      const spite = c.kind === 'spite' && m >= 2 && rnd() < SPITE_WON_SHARE;
+      const spite = kind === 'spite' && m >= 2 && rnd() < SPITE_WON_SHARE;
       react(!spite ? `fell_${m}` : m === 3 ? 'spite_won_3' : 'spite_won_2', { ttl: PUNCHLINE_FRESH });
     } else if (outcome === 'followTruth' && rnd() < FOLLOW_LINE_CHANCE && !mods.phoneDead) voice.say(`fol_${m}`, { priority: 'chatter' });
   }
@@ -917,8 +984,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       if (!enteredFake.followed && mood.happy() && !discovered.has(x) && blockerDist(x) > FAKE_WARN_DIST) react('fake_warn');
     }
     trap = null;
-    droveOn = null;
+    droveOn = stretched = fooled = null;
     if (cmd && cmd.pub.node === n) decide(n, x, cmd);
+    else if (cmd?.uturn && cmd.pub.isLie) turnDecided('dodgeLie', cmd);
+    if (roll?.n === n) roll = null; // the way round may lead back here: the same lie again would never end
     // Round a bend the call stands: the junction it is for is still ahead.
     if (cmd && cmd.bends[0]?.edge === x) {
       cmd.bends.shift();
@@ -972,6 +1041,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
 
   // The player drives on instead of turning round, and the junction ahead needs its call now.
   function uturnMissed(x: EdgeId, n: NodeId): boolean {
+    if (cmd?.pub.isLie) {
+      const close = graph.edges[x].length - progress(x, n) < carSpeed * NAV_LEAD;
+      return cmd.spoken ? clock - uturnAt > UTURN_WAIT && (close || (carSpeed > TURN_SLOW && progress(x, n) - uturnFrom > TURN_SEEN)) : close;
+    }
     const place = via ?? dest();
     if (!place || plan(graph, { edge: x, t: carT, toward: n }, place).kind !== 'turn') return true;
     const left = graph.edges[x].length - progress(x, n);
@@ -996,7 +1069,8 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     const wasUturn = cmd?.pub.said === 'uturn' || hidden === x;
     releaseOutcome();
     droveOn = null;
-    if (cmd?.uturn) {
+    if (cmd?.uturn && cmd.pub.isLie) turnDecided('followLie', cmd);
+    else if (cmd?.uturn) {
       uturnsIgnored = 0;
       feel('followTruth');
       events.push({ type: 'decision', outcome: 'followTruth', node: -1 });
@@ -1071,12 +1145,15 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   // s the car needs for the next d metres.
   const driveTime = (d: number) => Math.max(0, d) / Math.max(carSpeed, TALK_SPEED) + Math.max(0, TALK_SPEED - carSpeed) / (2 * TALK_ACCEL);
 
+  // Must this U-turn be asked for at once? Not out of a dead end, nor back from one for nothing.
+  const hurried = (c: Cmd) => c.uturn && fooled !== c.ein;
+
   // s until her next call has to start: the one to come, or the one at the end of the street the last one led into.
   function roomToTalk(): number {
     if (!cmd || upcoming === null) return Infinity;
     const { said, node, meantEdge: x } = cmd.pub;
     const over = cmd.spoken || filler(cmd);
-    if (said === 'uturn') return over ? AFTER_UTURN : cmd.uturn ? 0 : DEAD_END_HOLD;
+    if (said === 'uturn') return over ? AFTER_UTURN : hurried(cmd) ? 0 : DEAD_END_HOLD;
     if (said === 'arrive' && over) return Infinity;
     const nd = graph.nodes[upcoming];
     let way = cmdDistance() ?? hyp(carX - nd.x, carZ - nd.z);
@@ -1102,8 +1179,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     if (fakeQuiet > 0 || (quiet > 0 && eta > CALL_LEAD && !now)) return;
     if (clock - navAt < NAV_GAP && !due) return;
     const left = filler(cmd) || scripted() ? 0 : (voice.left?.() ?? 0);
-    if (left > 0 && (d === null ? left < (cmd.uturn ? UTURN_HOLD : DEAD_END_HOLD) : eta - left > CALL_LATEST)) return;
+    if (left > 0 && (d === null ? left < (hurried(cmd) ? UTURN_HOLD : DEAD_END_HOLD) : eta - left > CALL_LATEST)) return;
     cmd.spoken = true;
+    if (cmd.uturn && cmd.pub.isLie && upcoming !== null) [uturnAt, uturnFrom] = [clock, progress(cmd.ein, upcoming)];
     // A plain "go straight" is not worth cutting her off, unless it is a lie.
     const drop = left > 0 && cmd.aloud && !cmd.unsure && !cmd.pub.isLie && !cmd.joke && cmd.pub.said === 'straight' && cmd.pub.tell === null;
     // A dead phone says nothing; 'told' still marks the moment for a navigating passenger.
@@ -1237,8 +1315,11 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       flipCheck(x, car, dt);
       const goal = dest() ?? target;
       if (cmd?.uturn && upcoming !== null && flipTime <= 0 && uturnMissed(x, upcoming)) {
-        uturnsIgnored++;
-        droveOn = x;
+        if (cmd.pub.isLie) turnDecided('dodgeLie', cmd);
+        else {
+          uturnsIgnored++;
+          droveOn = x;
+        }
         issue(upcoming, x);
       } else if (cmd?.pub.said === 'arrive' && x === goal.edge) {
         const towardB = upcoming === graph.edges[x].b;
@@ -1248,6 +1329,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     }
     exitNode = null;
     edge = x;
+    // The stretch grew too long halfway down a street, or round a bend that needed no call.
+    const place = dest();
+    if (dry >= DRY_SPELL && stretched !== x && place && cmd && !cmd.spoken && cmd.pub.node >= 0 && upcoming !== null && flipTime <= 0) stretchLie(cmd.pub.node, cmd.ein, { edge: x, t: carT, toward: upcoming }, place);
   }
 
   return {
@@ -1264,7 +1348,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       trap = null;
       closest = Infinity;
       uturnsIgnored = 0;
-      droveOn = null;
+      droveOn = stretched = fooled = null;
       graph.avoid = null;
       glitchTime = -1;
       enteredFake = null;
@@ -1376,7 +1460,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       fakeQuiet = 0;
       fakeCooldown = 0;
       struck = null;
-      droveOn = null;
+      droveOn = stretched = fooled = null;
       graph.avoid = null;
       offTime = 0;
       flipTime = 0;
