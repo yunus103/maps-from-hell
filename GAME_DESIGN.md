@@ -343,6 +343,8 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 - [ok] **Opening lie:** the first real shift starts beside a painted wall and opens with one calm lie into it. Once per career; whoever drives on is paid as for any lie seen through.
 - [ok] **Dry spell (owner's idea):** about 60 s of driving without a lie makes the next call a lie, only at a junction with a believable wrong road, never on a straight road or right before the door. The rest stays chance, about 1 call in 6.
+- [for now] Where the next junction offers no believable wrong road, the dry spell ends with a longer detour, a closed road one street aside, the wrong door, or a "U dönüşü yap" for nothing (only where the car can turn; driving on sees through it).
+- [ok] Caught, she answers: about 8 of 10 catches get a line, none twice within 3 minutes.
 - [ok] A lying "straight on" is spoken, and so are honest ones where the junction is unclear.
 - [ok] **Lines finish:** she starts nothing that cannot end before the next call; the arrow still shows at once.
 - [ok] **Jokes are dosed:** in a voice update about 1 call in 3 is a joke, none twice within 3 minutes. The first shift's update is Teyze or Vicdan Beta.
