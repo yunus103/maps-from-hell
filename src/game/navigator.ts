@@ -1489,6 +1489,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
         premiumT += dt;
         if (was && !premiumPerfect()) react('re_premium_over');
       }
+      if (!target) confessIn = -1; // the job is over, so is the moment
       if (confessIn >= 0 && (confessIn -= dt) < 0) react(angry() ? 'confess_angry' : 'confess_calm', { ttl: PUNCHLINE_FRESH });
       if (target && mods.battery && !scripted() && !voice.held?.() && (batteryIn -= dt) < 0) {
         batteryIn = BATTERY_EVERY[0] + rnd() * (BATTERY_EVERY[1] - BATTERY_EVERY[0]);
@@ -1560,7 +1561,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       const glitch =
         glitchTime >= 0 && glitchTime % GLITCH_PERIOD < GLITCH_LEN && Math.floor(glitchTime / GLITCH_FLICKER) % 3 !== 2;
       const junction = icon === 'left' || icon === 'right' || icon === 'straight' ? c : null;
-      return { icon, distance, distanceText, glitch, fork: junction?.fork, street: junction?.street, bend: junction?.bend, target: targetKind, locked: c?.locked ?? false, trial: premiumPerfect() ? PREMIUM_FREE - premiumT : undefined, ...base };
+      return { icon, distance, distanceText, glitch, fork: junction?.fork, street: junction?.street, bend: junction?.bend, earnest: icon === 'uturn' && !!c?.uturn && !c.pub.isLie && fooled === c.ein, target: targetKind, locked: c?.locked ?? false, trial: premiumPerfect() ? PREMIUM_FREE - premiumT : undefined, ...base };
     },
     mapInfo() {
       // Painted walls last: a card that shows some of the closed roads must not spoil the best of them.

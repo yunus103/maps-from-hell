@@ -452,7 +452,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const hasTurn = icon in TURN_SRC;
     setClass(turn, 'empty', !hasTurn);
     const bend = nav.bend && (icon === 'left' || icon === 'right') ? tx(S[`${nav.bend}_${icon}`]) : '';
-    const plate = nav.street ? plateName(nav.street) : bend;
+    const plate = nav.earnest ? tx(S.uturn_earnest) : nav.street ? plateName(nav.street) : bend;
     setText(street, plate);
     setClass(phone, 'named', plate !== '');
     if (!drawFork(nav.icon === 'uturn' ? 'uturn' : nav.fork ?? null) && hasTurn) {

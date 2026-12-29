@@ -71,6 +71,7 @@ export const S = {
   slight_right: { en: 'Slight right', tr: 'Hafif sağ' },
   sharp_left: { en: 'Sharp left', tr: 'Keskin sol' },
   sharp_right: { en: 'Sharp right', tr: 'Keskin sağ' },
+  uturn_earnest: { en: 'For real this time', tr: 'Bu sefer ciddi' },
   recalculating: { en: 'Recalculating…', tr: 'Yeniden hesaplanıyor…' },
   no_route: { en: 'No active route', tr: 'Aktif rota yok' },
   yoldas_prefix: { en: 'YOLDAŞ', tr: 'YOLDAŞ' },

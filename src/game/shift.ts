@@ -598,6 +598,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     dropRun(state.daily === null ? 'career' : 'daily'); // before anything is banked: never both
     const o = state.order;
     const unfinished = o ? { item: o.offer.item, phase: o.phase, both: state.second !== null } : null;
+    for (const id of ['confess_calm', 'confess_angry'] as const) voice.drop(id); // nothing stale over the slip
     voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
     const gross = fares + tips + discoveryBonus + driftCash + spotCash + cardCash;
     const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
