@@ -33,6 +33,8 @@ const RULES: Record<LoadSoul, Rule> = {
   printer: { ...heavy, lean: 'swing', why: { en: 'The printer got knocked', tr: 'Yazıcı çarptı' } },
   melon: { ...heavy, lean: 'roll', why: { en: 'The watermelon got bruised', tr: 'Karpuz zedelendi' } },
 };
+// Loads a drift alone can damage, without touching anything.
+export const hatesSliding = (soul: LoadSoul): boolean => !!RULES[soul].lean || soul === 'cat';
 const HEAVY = new Set<LoadSoul>(['crate', 'machine', 'printer', 'melon']);
 
 const HIT_MIN = 3; // m/s: a hit that breaks something

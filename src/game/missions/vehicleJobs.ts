@@ -326,6 +326,8 @@ export interface Waypoint {
 const waypoints = new Map<number, Waypoint[]>(); // offer id → waypoints, for this board's offers only
 export const jobWaypoints = (offer: OrderOffer): Waypoint[] => [...(waypoints.get(offer.id) ?? [])];
 
+export const keepWaypoints = (offerId: number, list: Waypoint[]) => void waypoints.set(offerId, list); // a board from an unfinished shift
+
 let sigId = -1;
 // A signature anchor as a road point the navigator can route to.
 function signaturePlace(ctx: BoardCtx, x: number, z: number, name: L10n, near: Place): Place | null {

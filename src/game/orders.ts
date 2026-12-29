@@ -142,6 +142,8 @@ export const PASSENGER_NAMES: Record<PassengerId, L10n> = {
 export const itemEmoji = (i: ItemDef): string => ART_EMOJI[i.id] ?? '📦';
 
 let nextOfferId = 1;
+// Offers of an unfinished shift keep their ids: new ones must not get the same.
+export const skipOfferIds = (used: number[]) => void (nextOfferId = Math.max(nextOfferId, ...used.map((id) => id + 1)));
 // Module-level so variety carries across boards and shifts.
 const recentItems: string[] = [];
 const recentShops: number[] = [];

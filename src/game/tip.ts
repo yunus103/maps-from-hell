@@ -145,6 +145,12 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
       settleIn = -1;
     },
     taken: () => taken,
+    // For an unfinished shift on disk (runSave.ts); load() comes after leg().
+    save: () => ({ closest: Number.isFinite(closest) ? closest : null, forgiveLeft, share, meltOwed, loadDue, taken }),
+    load(s: { closest: number | null; forgiveLeft: number; share: number; meltOwed: number; loadDue: number; taken: number }) {
+      ({ forgiveLeft, share, meltOwed, loadDue, taken } = s);
+      closest = Math.min(closest, s.closest ?? Infinity);
+    },
     resetShift: () => void (taken = 0),
   };
 }

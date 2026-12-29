@@ -191,6 +191,12 @@ export function shiftStarted(info: { daily: boolean; city: string; vehicle: stri
   if (n === 2) track('second_shift_started');
 }
 
+// Taken up again after a quit or a closed page. `seconds` of its end count from here.
+export function shiftResumed(info: { daily: boolean }, week: WeekView | null, progress: () => { deliveries: number; earnings: number }) {
+  running = { started: Date.now(), daily: info.daily, week, progress };
+  track('shift_resumed', { ...info, ...weekProps(week), ...progress() });
+}
+
 export function shiftEnded(info: {
   reason: EndReason; daily: boolean; unranked: boolean; earnings: number; deliveries: number; liesCaught: number;
   liesFollowed: number; rating: number; week: WeekResult | undefined;

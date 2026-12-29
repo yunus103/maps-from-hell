@@ -2,7 +2,7 @@ import type {
   ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, DoorWait, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
-import { ftueScene, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, sceneShown } from './moments';
+import { ftueScene, loadMoments, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, saveMoments, sceneShown } from './moments';
 import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId, SpecialId } from './contract';
 import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
@@ -139,6 +139,14 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     lastRegular = null;
     resetMomentsShift();
     plan = newPlan(-1);
+  }
+
+  // For an unfinished shift on disk (runSave.ts).
+  const save = () => ({ twists, ordersStarted, lastTwist, regularsDone, lastRegular, specialsDone, bigShown, plan, moments: saveMoments() });
+  function load(s: ReturnType<typeof save>) {
+    ({ twists, ordersStarted, lastTwist, regularsDone, lastRegular, specialsDone, bigShown } = s);
+    plan = { ...newPlan(-1), ...s.plan };
+    loadMoments(s.moments);
   }
 
   function board(g: RoadGraph, from: RoutePos, rnd: () => number, mods: ShiftModifiers, info: ShiftInfo): { offers: OrderOffer[]; locked: LockedCard | null } {
@@ -486,7 +494,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   }
 
   return {
-    resetShift, board, rollTwist, startPair, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
+    resetShift, save, load, board, rollTwist, startPair, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
     withOrderMods,
     acceptScene, pickupScene, arrivalScene, ftueScene, cutsceneRequest, hint: stories.nextHint,
   };
