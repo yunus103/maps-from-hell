@@ -457,6 +457,11 @@ export function resetMomentsShift() {
   pending = null;
 }
 
+// An unfinished shift on disk (runSave.ts). A door moment rolled but not played yet is not worth keeping.
+export const saveMoments = () => ({ scenes, street, landmark, sinceScene, lastStreetOrder, decidedFor, orderHadScene });
+export const loadMoments = (s: ReturnType<typeof saveMoments>) =>
+  void ({ scenes, street, landmark, sinceScene, lastStreetOrder, decidedFor, orderHadScene } = s);
+
 export function momentsElapse(dt: number) {
   sinceScene += dt;
 }

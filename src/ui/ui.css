@@ -130,8 +130,9 @@ html.vp-portrait #ui { font-size: clamp(11px, min(var(--app-h) * 0.015, var(--ap
     linear-gradient(rgba(38, 34, 31, 0.2), rgba(38, 34, 31, 0.2)) 0.4em 100% / calc(100% - 0.9em) 0.2em no-repeat;
 }
 .st-health .chip-val { min-width: 2.4em; }
-.st-rating.warn, .st-health.warn { animation: warn 0.9s steps(2) infinite; }
-.st-rating.warn .chip-val, .st-health.warn .chip-val { color: var(--red); }
+.st-clock.overtime { background: var(--gold); border-radius: 0.5em; } /* the clock counts down what is left of the overtime */
+.st-clock.warn, .st-rating.warn, .st-health.warn { animation: warn 0.9s steps(2) infinite; }
+.st-clock.warn .chip-val, .st-rating.warn .chip-val, .st-health.warn .chip-val { color: var(--red); }
 @keyframes warn { 50% { background: #f1c4b4; } }
 /* the chips under the strip say what they are: the safe is no icon anybody knows */
 .chip-body { display: flex; flex-direction: column; line-height: 1.05; }
@@ -605,7 +606,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 /* start, daily and More span the column; free drive and the garage share a row */
 .title-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7em; width: min(30em, 100%); }
 .title-btns .btn { min-width: 0; width: 100%; }
-.title-btns :is(.btn-primary, .btn-daily, .btn-more) { grid-column: 1 / -1; }
+.title-btns :is(.btn-primary, .btn-daily, .btn-more, .btn-end-run) { grid-column: 1 / -1; }
+.title-btns .btn-danger { color: var(--cream); background: var(--red); }
 .title-btns .btn:not(.btn-primary) { padding-inline: 1em 0.8em; gap: 0.5em; }
 /* long Turkish labels (the daily button carries day, payout and stars) wrap inside the button, never out of it */
 .btn-label { min-width: 0; overflow-wrap: anywhere; text-align: left; }
@@ -932,29 +934,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 #ui button, #ui .btn { touch-action: manipulation; }
 .screen { touch-action: pan-y; } /* fallback scroll for menus taller than the screen */
 /* menus still scroll when they must, without a page scrollbar down the edge */
-.screen, .setup-screen { scrollbar-width: none; }
-.screen::-webkit-scrollbar, .setup-screen::-webkit-scrollbar { display: none; }
+.screen { scrollbar-width: none; }
+.screen::-webkit-scrollbar { display: none; }
 /* touch controls, the corner buttons and the rotate card: touch.css */
 
-/* touch start gate: one tap → fullscreen + audio, then the game starts (under the rotate overlay) */
-.gate {
-  position: absolute; z-index: 15; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.4em;
-  padding: calc(var(--inset-t) + 1em) calc(var(--inset-r) + 1em) calc(var(--inset-b) + 1em) calc(var(--inset-l) + 1em);
-  pointer-events: auto; cursor: pointer;
-  background: radial-gradient(ellipse at 50% 40%, #3a3430, var(--ink) 75%); /* opaque: the title renders underneath until the tap */
-  transition: opacity 0.25s;
-}
-.gate.out { opacity: 0; pointer-events: none; }
-.gate-logo { width: auto; max-width: 100%; height: min(45cqh, 16em, 50cqw); object-fit: contain; animation: logo-in 0.6s cubic-bezier(.2, .9, .3, 1.25) both; }
-.gate-logo.logo-tr { border: var(--line); border-radius: 1.4em; box-shadow: 0 0.35em 0 var(--ink); }
-.gate-pill {
-  display: flex; align-items: center; gap: 0.6em;
-  padding: 0.45em 1.3em 0.5em 0.5em; font-size: 1.5em; font-weight: 900;
-  background: var(--orange); border: var(--line); border-radius: 99px; box-shadow: var(--drop);
-  animation: gate-pulse 1.4s ease-in-out infinite;
-}
-.gate-ico { width: 1.8em; height: 1.8em; border-radius: 0.45em; border: 0.12em solid var(--ink); }
 @keyframes gate-pulse { 50% { transform: scale(1.06); } }
 
 /* title fullscreen/install: touch only for fullscreen (desktop keeps the corner button), install wherever offered */
@@ -1089,7 +1072,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   /* board / update: room for a two-line docked subtitle */
   .screen.scr-cards, .screen.scr-board { padding-bottom: calc(var(--inset-b) + 3.6em); }
   .screen.scr-end > :first-child { margin-top: auto; }
-  .scr-board:not(.scr-only) .scr-sub { display: none; } /* one fixed job: why there is nothing to choose */
+  .scr-board:not(.scr-only, .scr-late) .scr-sub { display: none; } /* one fixed job: why there is nothing to choose; late: how long is left */
   /* the explanation as one paragraph across the width: two lines instead of four */
   .scr-head { gap: 0.4em 0.6em; padding-right: 7em; } /* clear of the corner buttons */
   /* touch: the corner is 2 × 44 px + gap; board / update head chips end left of it */
@@ -1334,7 +1317,8 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
 .btn-daily { border-color: var(--gold); }
-.daily-hint { display: block; opacity: 0.75; font-size: max(11px, 0.72em); font-weight: 700; }
+.daily-hint, .btn-note { display: block; opacity: 0.75; font-size: max(11px, 0.72em); font-weight: 700; }
+.btn-big .btn-note { font-size: max(11px, 0.6em); }
 
 /* title key art: the painted street fills the screen; a left-side ink wash keeps the logo and buttons readable.
    The art already has YOLDAŞ as the sun, so the mascot stays hidden; the hired contract still shows. */

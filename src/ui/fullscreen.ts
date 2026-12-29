@@ -1,5 +1,4 @@
-import { getLang, onLangChange, tx } from '../game/lang';
-import { unlockAudio } from '../audio';
+import { onLangChange, tx } from '../game/lang';
 import { S } from './strings';
 import { el } from './hud';
 
@@ -99,7 +98,7 @@ export function createTitleFullscreenButtons(parent: HTMLElement) {
   };
 }
 
-// iPhone: shown on every tap, nothing persisted. Lives on #ui so closing it can never reach the start gate.
+// iPhone: shown on every tap, nothing persisted. Lives on #ui so closing it can never reach the start screen.
 function openInstallPanel() {
   const root = document.getElementById('ui')!;
   if (root.querySelector('.install-panel')) return;
@@ -120,40 +119,4 @@ function openInstallPanel() {
     if (e.target === back) close();
   });
   ok.focus();
-}
-
-// Touch only: one tap before the game starts, so going fullscreen (and the viewport jump that comes with it)
-// happens before the FTUE puts the player in a moving car. click, not pointerdown: a touch only grants user
-// activation on release, and fullscreen, AudioContext.resume and iOS speech all need it.
-export function createStartGate(parent: HTMLElement, onStart: () => void) {
-  const gate = el('div', 'gate', parent);
-  const lang = getLang();
-  const logo = el('img', `gate-logo logo-${lang}`, gate);
-  logo.alt = 'Maps From Hell';
-  logo.src = `ui/brand/logo_${lang}.png`;
-  logo.onerror = () => logo.replaceWith(el('h1', 'logo-fb', undefined, lang === 'tr' ? 'Cehennem Haritası' : 'Maps From Hell'));
-  const pill = el('div', 'gate-pill', gate);
-  const icon = el('img', 'gate-ico', pill);
-  icon.alt = '';
-  icon.src = 'ui/brand/app_icon.png';
-  icon.onerror = () => icon.remove();
-  el('span', 'gate-text', pill, tx(S.gate_tap));
-  gate.addEventListener(
-    'click',
-    async () => {
-      unlockAudio();
-      // iOS only lets speech start from inside a gesture; an empty utterance unlocks it for later lines.
-      try {
-        if (typeof speechSynthesis !== 'undefined') speechSynthesis.speak(new SpeechSynthesisUtterance(''));
-      } catch (err) {
-        console.warn('no speech', err); // some in-app browsers have only half of it; the game starts all the same
-      }
-      // Wait out the resize so it lands before the car is live, but never hang on a request that doesn't settle.
-      await Promise.race([enterFullscreen(), new Promise((r) => setTimeout(r, 800))]);
-      onStart();
-      gate.classList.add('out');
-      setTimeout(() => gate.remove(), 300);
-    },
-    { once: true },
-  );
 }

@@ -2,9 +2,10 @@ import type {
   ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, DoorWait, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
-import { ftueScene, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, sceneShown } from './moments';
+import { ftueScene, loadMoments, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, saveMoments, sceneShown } from './moments';
 import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId, SpecialId } from './contract';
-import { distanceFare, makeOffers, withCrossDistrict, type RoutePos } from '../orders';
+import { distanceFare, makeOffers, routeLeg, withCrossDistrict, type RoutePos } from '../orders';
+import { firstPickupLimit } from '../firstShift';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
 import { anchorOfPlace } from '../../world/tiles/anchors';
@@ -141,8 +142,17 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     plan = newPlan(-1);
   }
 
+  // For an unfinished shift on disk (runSave.ts).
+  const save = () => ({ twists, ordersStarted, lastTwist, regularsDone, lastRegular, specialsDone, bigShown, plan, moments: saveMoments() });
+  function load(s: ReturnType<typeof save>) {
+    ({ twists, ordersStarted, lastTwist, regularsDone, lastRegular, specialsDone, bigShown } = s);
+    plan = { ...newPlan(-1), ...s.plan };
+    loadMoments(s.moments);
+  }
+
   function board(g: RoadGraph, from: RoutePos, rnd: () => number, mods: ShiftModifiers, info: ShiftInfo): { offers: OrderOffer[]; locked: LockedCard | null } {
-    const offers = makeOffers(g, from, rnd, mods);
+    const maxPickup = firstPickupLimit(careerShifts(), ordersStarted, info.daily);
+    const offers = makeOffers(g, from, rnd, mods, maxPickup);
     if (info.daily) return { offers, locked: null };
     // The week's story first (GDD §2.0.3); then, by chance, someone else's.
     const ctx: BoardCtx = {
@@ -151,7 +161,11 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     };
     const fixed = stories.fixedOffer(ctx);
     if (fixed) return { offers: [fixed], locked: null };
-    const put = (i: number, o: OrderOffer) => (i < offers.length ? (offers[i] = o) : offers.push(o));
+    const put = (i: number, o: OrderOffer) => {
+      if (maxPickup !== null && routeLeg(g, from, o.pickup).length > maxPickup) return;
+      if (i < offers.length) offers[i] = o;
+      else offers.push(o);
+    };
     // A story takes the first slot (the plain far order), a regular next to a pending special, a vehicle job the last,
     // the shift's big job one that is left.
     const visit = stories.weekOffer(ctx);
@@ -168,7 +182,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
       const free = [1, 2, 0].find((i) => offers[i] && !offers[i].mission);
       put(free ?? offers.length - 1, big);
     }
-    return { offers: withCrossDistrict(g, from, rnd, mods, offers), locked: lockedCard(ctx) };
+    return { offers: maxPickup === null ? withCrossDistrict(g, from, rnd, mods, offers) : offers, locked: lockedCard(ctx) };
   }
 
   // The twist this offer can have, given the map's anchors and places.
@@ -486,7 +500,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
   }
 
   return {
-    resetShift, board, rollTwist, startPair, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
+    resetShift, save, load, board, rollTwist, startPair, onAccept, onCancelled: orderEnded, onPickedUp, tick, holdAtDoor, honk, onDrift, deadlinePassed, doorMoment, onDelivered,
     withOrderMods,
     acceptScene, pickupScene, arrivalScene, ftueScene, cutsceneRequest, hint: stories.nextHint,
   };

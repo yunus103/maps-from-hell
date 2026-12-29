@@ -30,6 +30,7 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
   let target: Place | null = null;
   let closest = Infinity; // m of route left after the best turn of this leg
   let straightAt = -1; // junction of the last call when it was "straight"
+  let uturnPaid = false; // one U-turn a leg pays: turning away and back again earns nothing
   let forgiveLeft = 0; // believed lies without a cut left on this order
   let share = 1; // what lateness has left of the tip so far
   let meltOwed = 0; // melted, not yet a whole lira
@@ -50,6 +51,7 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
   function leg(place: Place | null, from: RoutePos) {
     target = place;
     closest = place ? routeLeg(graph, from, place).length : Infinity;
+    uturnPaid = false;
   }
 
   function progress(node: number, at: RoutePos): boolean {
@@ -95,7 +97,11 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
   function decision(order: ActiveOrder, e: Decision, at: RoutePos) {
     if (e.outcome === 'followLie') believed(order);
     else if (e.outcome === 'ignoreTruth') move(order, -IGNORED, 'ignored');
-    else if (e.outcome === 'followTruth') {
+    else if (e.outcome === 'followTruth' && e.node < 0) {
+      if (uturnPaid || !progress(e.node, at)) return;
+      uturnPaid = true;
+      move(order, TURN, 'truth');
+    } else if (e.outcome === 'followTruth') {
       const nearer = progress(e.node, at);
       if (nearer && e.node !== straightAt) move(order, TURN, 'truth');
     } else if (e.outcome === 'dodgeLie') {
@@ -145,6 +151,12 @@ export function createTip(graph: RoadGraph, state: ShiftState, emit: (e: ShiftEv
       settleIn = -1;
     },
     taken: () => taken,
+    // For an unfinished shift on disk (runSave.ts); load() comes after leg().
+    save: () => ({ closest: Number.isFinite(closest) ? closest : null, forgiveLeft, share, meltOwed, loadDue, taken, uturnPaid }),
+    load(s: { closest: number | null; forgiveLeft: number; share: number; meltOwed: number; loadDue: number; taken: number; uturnPaid: boolean }) {
+      ({ forgiveLeft, share, meltOwed, loadDue, taken, uturnPaid } = s);
+      closest = Math.min(closest, s.closest ?? Infinity);
+    },
     resetShift: () => void (taken = 0),
   };
 }

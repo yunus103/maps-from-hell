@@ -4,10 +4,9 @@ import { GRAPHICS_TIERS, MOBILE, TIER, guessTier } from '../quality';
 import { settings, type FpsCap, type GraphicsTier } from '../settings';
 import { el } from './hud';
 
-// Copy and controls for the three performance choices, shared by the first-launch screen and the settings card.
+// Copy and controls for the three performance choices of the settings card. Until a player opens it, the device's
+// recommended ones are in use (startScreen.ts).
 export const GO = {
-  title: { en: 'Set up your game', tr: 'Oyunu ayarla' },
-  sub: { en: 'You can change all of this later in Settings.', tr: 'Bunların hepsini sonra Ayarlar\'dan değiştirebilirsin.' },
   graphics: { en: 'Graphics', tr: 'Grafik' },
   ultra: { en: 'Ultra Performance', tr: 'Ultra Performans' },
   low: MOBILE ? { en: 'Performance', tr: 'Performans' } : { en: 'Low', tr: 'Düşük' },
@@ -32,7 +31,6 @@ export const GO = {
   fps0_d: { en: 'As smooth as your screen allows (e.g. 144 Hz); hottest and hungriest.', tr: 'Ekranın izin verdiği kadar akıcı (örn. 144 Hz); en çok ısınır, en çok pil harcar.' },
   reload_note: { en: 'Changing graphics reloads the game.', tr: 'Grafiği değiştirmek oyunu yeniden yükler.' },
   apply: { en: 'Apply and reload', tr: 'Uygula ve yeniden yükle' },
-  start: { en: 'Start', tr: 'Başla' },
 } satisfies Record<string, L10n>;
 
 export type Draft = { graphics: GraphicsTier; clip: boolean; fpsCap: FpsCap };
@@ -75,10 +73,9 @@ export const currentDraft = (): Draft => ({
 type Opt = { value: string; label: L10n; desc: L10n; tag?: L10n };
 type Group = { label: L10n; opts: Opt[]; get(): string; set(v: string): void };
 
-// compact: segmented buttons with only the picked option's line under them (settings card);
-// otherwise every option is a card with its own line (first-launch screen).
+// Segmented buttons with the picked option's line under them.
 // onChange fires after the draft changed.
-export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, compact: boolean, onChange: () => void) {
+export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, onChange: () => void) {
   const rec = guessTier();
   const groups: Group[] = [
     {
@@ -109,19 +106,17 @@ export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, compact:
   ];
 
   const syncs = groups.map((g) => {
-    const box = el('div', `go-group${compact ? ' go-compact' : ''}`, parent);
+    const box = el('div', 'go-group go-compact', parent);
     if (g.label === GO.clip) box.dataset.set = 'clip';
     el('div', 'go-label', box, tx(g.label));
     const row = el('div', 'go-opts', box);
-    const note = compact ? el('div', 'set-sub go-note', box) : null;
+    const note = el('div', 'set-sub go-note', box);
     const btns = g.opts.map((o) => {
       const b = el('button', 'go-opt', row);
       b.type = 'button';
       b.value = o.value;
       b.setAttribute('role', 'radio');
-      const head = el('span', 'go-opt-name', b, tx(o.label));
-      if (o.tag && !compact) el('span', 'go-tag', head, tx(o.tag));
-      if (!compact) el('span', 'go-opt-desc', b, tx(o.desc));
+      el('span', 'go-opt-name', b, tx(o.label));
       b.onclick = () => {
         g.set(o.value);
         sync();
@@ -134,7 +129,7 @@ export function buildGraphicsOptions(parent: HTMLElement, draft: Draft, compact:
     const sync = () => {
       g.opts.forEach((o, i) => btns[i].setAttribute('aria-checked', String(g.get() === o.value)));
       const cur = g.opts.find((o) => o.value === g.get())!;
-      if (note) note.textContent = tx(cur.desc) + (cur.tag ? ` (${tx(cur.tag)})` : '');
+      note.textContent = tx(cur.desc) + (cur.tag ? ` (${tx(cur.tag)})` : '');
     };
     sync();
     return sync;

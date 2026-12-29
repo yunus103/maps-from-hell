@@ -1,12 +1,11 @@
 import type {
-  DailyStatus, EndReason, L10n, OrderOffer, PairOffer, ScreenActions, Screens, ShiftState, ShiftSummary, UpdateDef,
+  DailyStatus, EndReason, L10n, OrderOffer, PairOffer, SavedRun, ScreenActions, Screens, ShiftState, ShiftSummary, UpdateDef,
 } from '../game/types';
 import { getLang, tx } from '../game/lang';
 import { S } from './strings';
 import { el, money, pic } from './hud';
 import { decimal } from './format';
 import { pauseMenuExtras } from './pauseMenu';
-import { createSetupScreen } from './setupScreen';
 import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
@@ -23,11 +22,13 @@ import { foundLine, streakStamp } from './slipStory';
 import { openRanks } from './rankPanel';
 import { streak } from '../game/streak';
 import './cards.css';
-import { FTUE_PAY } from '../game/shift';
+import { FTUE_PAY, OVERTIME, secondsLeft } from '../game/shift';
 import { createCityPicker } from './cityPicker';
+import { KEY_ART } from './startScreen';
 import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
 import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
+import { keptNote, resumeButtons } from './resumeButtons';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { vehiclePic } from './pics';
@@ -37,6 +38,7 @@ import { itemEmoji } from '../game/orders';
 const ICON = 'ui/icons/';
 // A new screen ignores input this long, so a key mashed for the previous screen can't pick blind here.
 const INPUT_GRACE_MS = 600;
+const LATE_BOARD = 120; // s of the day left: the board says what the end of it means for this order
 // Garage copy (the rest of the garage's text lives in ui/garage.ts).
 const GS = {
   garage: { en: 'Garage', tr: 'Garaj' },
@@ -70,7 +72,10 @@ export type ScreenExtras = {
   share(): Promise<'shared' | 'saved' | 'cancelled'>;
   prepareShare(): void;
   dailyStatus(): DailyStatus;
-  startDaily(): void;
+  startDaily(): void; // or goes on with today's
+  savedRun(): SavedRun | null; // a career shift left halfway
+  resumeRun(): void;
+  endKeptRun(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
   openGarage(tab: GarageTab): void;
   pauseMap?: { mount(buttons: HTMLElement): void }; // absent without a road graph
@@ -80,7 +85,6 @@ export type ScreenExtras = {
 
 export function createScreens(root: HTMLElement, actions: ScreenActions, extras: ScreenExtras): Screens {
   const layer = el('div', 'screens', root);
-  createSetupScreen(root);
 
   let state: ShiftState | null = null;
   let builtKey = '';
@@ -133,8 +137,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // ---------- title ----------
   function buildTitle() {
     const sc = screen('scr-home');
-    // Set from here so the path resolves against the page like every other ui/ asset.
-    sc.style.setProperty('--key-art', `url("${new URL(import.meta.env.BASE_URL + 'ui/brand/key_art.jpg', document.baseURI).href}")`);
+    sc.style.setProperty('--key-art', KEY_ART);
     const col = el('div', 'title-col', sc);
     const lang = getLang();
     const logoWrap = el('div', `title-logo logo-${lang}`, col);
@@ -144,7 +147,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     logo.onerror = () => logo.replaceWith(el('h1', 'logo-fb', undefined, lang === 'tr' ? 'Cehennem Haritası' : 'Maps From Hell'));
 
     const btns = el('div', 'title-btns', col);
-    button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
+    const run = extras.savedRun();
+    if (run) resumeButtons(btns, button, run, { resume: extras.resumeRun, end: extras.endKeptRun, restart: actions.startShift });
+    else button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     dailyButton(btns);
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
@@ -209,9 +214,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (d.played && d.summary) {
       const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
       label = `${label} · ${total} · ★\u00a0${decimal(d.summary.rating, 1)}`;
-    } else if (d.played) label = `${label} · ${tx(S.daily_tomorrow)}`;
+    } else if (d.played) label = `${label} · ${tx(d.running ? S.daily_running : S.daily_tomorrow)}`;
     const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
-    if (d.played && !d.summary) b.disabled = true;
+    if (d.played && !d.summary && !d.running) b.disabled = true;
     b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, dailyHint(d)));
   }
 
@@ -339,12 +344,14 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   function buildBoard(s: ShiftState) {
     const only = s.offers.length === 1 && s.offers[0].mission && s.offers[0].customer;
-    const sc = screen(`scr-board${only ? ' scr-only' : ''}`);
+    const left = secondsLeft(s.clock01);
+    const late = !only && left < LATE_BOARD;
+    const sc = screen(`scr-board${only ? ' scr-only' : late ? ' scr-late' : ''}`);
     const head = el('div', 'scr-head', sc);
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
-    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : tx(S.board_sub));
+    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);
     if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);
@@ -449,22 +456,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   // ---------- pause ----------
-  // Quitting throws away the shift's money and uses up a daily: the first press says so, the second one quits.
-  const QUIT_AGAIN_MS = 400; // the second half of a double click doesn't count
-  let quitArmedAt = 0;
-  function askQuit(s: ShiftState) {
-    const btn = layer.querySelector('.btn-quit');
-    const loses = s.pausedFrom === 'driving' && (s.daily !== null || s.money >= 1);
-    const now = performance.now();
-    if (!loses || !btn || (quitArmedAt && now - quitArmedAt > QUIT_AGAIN_MS)) return act(actions.quitToTitle);
-    if (quitArmedAt || now - builtAt < INPUT_GRACE_MS) return;
-    quitArmedAt = now;
-    btn.classList.add('btn-danger');
-    btn.querySelector('.btn-label')!.textContent = s.daily !== null ? tx(S.quit_daily) : tx(S.quit_loses, { pay: money(s.money) });
-  }
-
   function buildPause(s: ShiftState) {
-    quitArmedAt = 0;
     const sc = screen('scr-pause');
     const p = el('div', 'panel pause-panel', sc);
     const head = el('div', 'pause-head', p);
@@ -479,7 +471,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     extras.pauseMap?.mount(btns);
     const foot = el('div', 'pause-foot', p);
     pauseMenuExtras(btns, foot); // Settings, Feedback, the privacy link
-    button(btns, S.quit_title, 'Q', () => undefined, 'btn-secondary pause-wide btn-quit').onclick = () => askQuit(s);
+    const quit = button(btns, S.quit_title, 'Q', actions.quitToTitle, 'btn-secondary pause-wide btn-quit');
+    if (s.pausedFrom === 'driving') keptNote(quit);
   }
 
   // ---------- continue (one per shift, after towed / fired) ----------
@@ -630,10 +623,10 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     let handled = true;
     switch (s.phase) {
       case 'title':
-        if (k === 'Enter') act(actions.startShift);
+        if (k === 'Enter') act(extras.savedRun() ? extras.resumeRun : actions.startShift);
         else if (lower === 'f') act(actions.freeDrive);
         else if (lower === 'g') extras.openGarage('vehicles');
-        else if (lower === 'd' && !(extras.dailyStatus().played && !extras.dailyStatus().summary)) act(extras.startDaily);
+        else if (lower === 'd') layer.querySelector<HTMLElement>('.btn-daily:enabled')?.click();
         else if (lower === 'l') toggleLang();
         else handled = false;
         break;
@@ -655,7 +648,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         break;
       case 'paused':
         if (k === 'Enter') act(actions.resume);
-        else if (lower === 'q') askQuit(s);
+        else if (lower === 'q') act(actions.quitToTitle);
         else if (lower === 'l') toggleLang();
         else handled = false;
         break;

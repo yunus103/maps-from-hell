@@ -1,5 +1,6 @@
 import type { L10n, ShiftSummary } from '../game/types';
 import type { Totals } from '../game/totals';
+import type { ShareMark } from '../game/shiftLog';
 import { lieText } from '../game/lieText';
 import { getLang, tx } from '../game/lang';
 import { herFace } from '../ui/slipStory';
@@ -11,10 +12,8 @@ import { deliver } from './output';
 // and the question to whoever sees it. Upright (1080×1920, a story) on phones, 1200×630 (what link previews use)
 // elsewhere, plus a text version; the Daily Route's adds Wordle-style marks.
 
-export type ShareMark = 'ok' | 'late' | 'fail' | 'wall';
 type ShiftShare = {
   summary: ShiftSummary;
-  marks: ShareMark[]; // one per order outcome and fake-wall hit, in order
   header?: string; // e.g. "Daily Route #12"
 };
 export type ShareData = ShiftShare | { career: Totals };
@@ -389,7 +388,7 @@ export async function renderShareCard(d: ShareData, format: ShareFormat): Promis
   return new Promise((resolve, reject) => c.toBlob((x) => (x ? resolve(x) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.92));
 }
 
-const marksOf = (d: ShareData): string => ('header' in d && d.header ? d.marks.slice(-MAX_MARKS).map((m) => MARK[m]).join('') : '');
+const marksOf = (d: ShareData): string => ('header' in d && d.header ? (d.summary.story?.marks ?? []).slice(-MAX_MARKS).map((m) => MARK[m]).join('') : '');
 
 export function shareText(d: ShareData): string {
   const b = brag(d);

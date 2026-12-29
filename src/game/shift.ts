@@ -1,17 +1,18 @@
 import { BASE_MODIFIERS } from './types';
 import type {
   ActiveOrder, CarSample, DailyStatus, DeliveryResult, EdgeSample, EndReason, GamePhase, L10n, LineCtx, LineId, NavEvent, OrderOffer, Place, RoadGraph,
-  Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, TipReason, UpdateId, Voice,
+  SavedRun, Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, TipReason, UpdateId, Voice,
 } from './types';
 import {
   EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, calledOffFare, carPos, deliver, distanceFare, isLate, legSeconds, resetOrderMemory, routeLeg,
-  shouldCancel, startOrder, updatePackage,
+  shouldCancel, skipOfferIds, startOrder, updatePackage,
 } from './orders';
 import { lossLira, lossWhy } from './loads';
 import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { createShiftLog } from './shiftLog';
-import { partsPay } from './vehicles';
+import { NEAR_MISS_PAY, driftPay, styleRoom } from './stylePay';
+import { activeVehicle, carries, partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
@@ -21,18 +22,25 @@ import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
-import { activeVehicleId, bank, spend, walletBalance } from './economy';
+import { activeVehicleId, bank, selectVehicle, spend, walletBalance } from './economy';
 import { cityById, type CityId } from './cities';
 import { cardRankIndex, careerShifts, currentRankIndex, discover, isCardUnlocked, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
+import { RUN_VERSION, dropRun, hasRun, readRun, revived, sameNumbers, writeRun, type RunSlot } from './runSave';
 import { createMissionDirector } from './missions/director';
+import { jobWaypoints, keepWaypoints } from './missions/vehicleJobs';
 import { riderOutScene } from './missions/moments';
 import { mayLeave, SULK } from './patience';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 import { FINALE_CLOCK, finalePlace } from './missions/finale';
-import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftStarted, tutorialDone } from './telemetry';
+import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftResumed, shiftStarted, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
+export const secondsLeft = (clock01: number): number => (1 - clock01) * SHIFT_SECONDS; // of the working day
+export const OVERTIME = 90; // s to hand over what is aboard when the day ends; one stretch, however many doors
+const LAST_BOARD = 45; // s left: too late for another pickup, the shift ends on the delivery just made
+const SAVE_EVERY = 5; // s of driving between two snapshots of the shift, besides those at every stop and pause
+const SPOT_PAY = 25; // ₺ for the first pass by a landmark
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
 const START_HOUR = 9;
 const NIGHT_START_HOUR = 21;
@@ -84,7 +92,6 @@ const CONTINUE_RATING = 3.5; // ...or the rating to at least this
 const PED_RATING_PENALTY = 0.05; // owner, Dec 15 2026: hitting people should sting, not end the shift (was 0.2)
 const PED_PENALTY_COOLDOWN = 2; // s
 const PED_LINE_CHANCE = 0.5;
-const DRIFT_CASH_PER_1000 = 2; // ₺ per 1000 banked drift points, × mods.driftCashMul
 const REPAIR_EVENT_EVERY = 1; // s: mechanic spending is reported at most once per second
 const CUTSCENE_TIMEOUT = 30; // s: resume on our own if the view never calls cutsceneDone() (the view caps a scene at ~26 s)
 
@@ -100,16 +107,18 @@ const DAILY_EPOCH = Date.UTC(2026, 0, 1);
 const DAY_MS = 86_400_000;
 export const dailyNumber = (now = Date.now()): number => Math.floor((now - DAILY_EPOCH) / DAY_MS) + 1;
 
-// mulberry32: small, fast, good enough for gameplay rolls.
-export function seededRandom(seed: number): () => number {
+// mulberry32: small, fast, good enough for gameplay rolls. A new one seeded with state() goes on where this one is.
+export type SeededRandom = (() => number) & { state(): number };
+export function seededRandom(seed: number): SeededRandom {
   let a = seed >>> 0;
-  return () => {
+  const next = () => {
     a = (a + 0x6d2b79f5) >>> 0;
     let t = a;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  return Object.assign(next, { state: () => a });
 }
 
 function readDaily(): { day: number; summary?: ShiftSummary } | null {
@@ -128,7 +137,7 @@ const PED_LINES: L10n[] = [
 // First run (or ?ftue): main.ts should call startFtue() instead of toTitle().
 export function needsFtue(): boolean {
   if (new URLSearchParams(location.search).has('ftue')) return true;
-  return readText(FTUE_KEY) === null && careerShifts() === 0; // whoever quit it and worked a shift knows the job
+  return readText(FTUE_KEY) === null && careerShifts() === 0 && !hasRun('career'); // whoever quit it and worked a shift knows the job
 }
 
 const readNum = (key: string): number => Number(readText(key)) || 0;
@@ -165,6 +174,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     carrying: false,
     sponsor: null,
     lastOrder: false,
+    overtime: null,
     mods: { ...BASE_MODIFIERS },
     summary: null,
     continueUsed: false,
@@ -190,7 +200,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let liesFollowed = 0;
   let driftScore = 0;
   let bestChain = 0;
-  let driftCash = 0;
+  let driftCash = 0; // ₺, near misses included
+  let spotCash = 0; // ₺ for landmarks
   let repairs = 0;
   let walletRepairs = 0; // the share of `repairs` already paid from the wallet
   let pedsHit = 0;
@@ -208,6 +219,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let lastCalled = false; // the last order has been announced
   let feltNow = new Set<UpdateId>(); // cards that already said they helped on this order
   let nearMisses = 0; // paid on this order
+  let stylePaid = 0; // ₺ this order has paid for drifts and near misses
   let lastSponsor: Place | null = null; // the previous shift's shop: never twice in a row
   let ftuePickupSaid = false;
   let ftueHintTimer = -1; // < 0 = not scheduled
@@ -228,6 +240,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   // The 'layout' event is applied by main after drain(); a board built before that would use the old fakes.
   let layoutInFlight = false;
   let boardPending = false;
+  let layout = 0; // the run's closed roads
+  let dailyRnd: SeededRandom | null = null;
+  let saveIn = SAVE_EVERY; // s of driving until the next snapshot
+  let returning: Job | null = null; // the order of a shift taken up again, until the first frame on the road
 
   const street: EdgeSample = { x: 0, y: 0, z: 0, dirX: 0, dirZ: 0 }; // inZone's scratch
 
@@ -239,12 +255,15 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function setPhase(phase: GamePhase) {
     state.phase = phase;
+    if (phase !== 'driving') saveRun();
     emit({ type: 'phase', phase });
   }
 
   function setTarget(place: Place | null, kind: TargetKind | null) {
     runningTip.leg(place, here());
     target = place;
+    targetKind = kind;
+    saveIn = 0; // picked up, delivered, called off, sent elsewhere
     emit({ type: 'target', place, kind, ride: !!place && !!state.order && rideCtx(state.order).ride });
   }
 
@@ -265,6 +284,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   const fareMul = () => (state.daily === null ? fareRaise * partsPay() : 1);
   const runningTip = createTip(graph, state, emit, felt);
   let target: Place | null = null; // where the shift sends the car now
+  let targetKind: TargetKind | null = null;
 
   const missions = createMissionDirector(graph, () => rnd(), {
     voice, customerSpeaker, setTarget, inZone, emit, adjustTip: (delta) => adjustTip(delta, 'job'),
@@ -336,7 +356,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     lateSaid = false;
     comboSaid = false;
     feltNow = new Set();
-    nearMisses = 0;
+    nearMisses = stylePaid = 0;
     legClock = 0;
     pairBonus = 0;
     if (state.mods.sponsored) viaSponsor(order, order.offer.pickup);
@@ -361,7 +381,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     runningTip.start(next);
     lateSaid = comboSaid = false;
     feltNow = new Set();
-    nearMisses = 0;
+    nearMisses = stylePaid = 0;
     if (state.lastOrder) felt('p_last');
     headFor(next);
   }
@@ -374,12 +394,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function toBoard() {
+    if (secondsLeft(state.clock01) < LAST_BOARD) return endShift('time');
     const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
     const raise = fareMul();
     const two = state.week !== null && rankPowers(weekRank()).twoOrders;
     const offers = two ? withPair(graph, here(), rnd, state.mods, b.offers) : b.offers;
     state.offers = offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * raise) }));
-    state.pair = two ? findPair(graph, here(), state.offers, (1 - state.clock01) * SHIFT_SECONDS) : null;
+    state.pair = two ? findPair(graph, here(), state.offers, secondsLeft(state.clock01)) : null;
     state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * raise) };
     emit({ type: 'doorClear' });
     setPhase('board');
@@ -553,10 +574,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function endShift(reason: EndReason) {
+    dropRun(state.daily === null ? 'career' : 'daily'); // before anything is banked: never both
     const o = state.order;
     const unfinished = o ? { item: o.offer.item, phase: o.phase, both: state.second !== null } : null;
     voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
-    const gross = fares + tips + discoveryBonus + driftCash + cardCash;
+    const gross = fares + tips + discoveryBonus + driftCash + spotCash + cardCash;
     const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
     const cap = Math.max(0, Math.round(REPAIR_CAP_SHARE * gross - repairs));
     const repairBill = state.repairFree ? 0 : Math.min(Math.round(rawBill * state.mods.repairBillMul), cap);
@@ -578,6 +600,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (state.repairFree) summary.repairFree = true;
     else if (repairBill < rawBill) summary.repairCapped = true;
     if (cardCash > 0) summary.cardCash = cardCash;
+    if (spotCash > 0) summary.spotCash = spotCash;
     const rankBefore = currentRankIndex();
     // The week counts what was earned: repairs are spending, and spending does not lower it.
     if (state.daily === null) {
@@ -651,10 +674,33 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setPhase('continue');
   }
 
+  const lostLife = (): 'fired' | 'towed' | null => (state.rating < FIRE_RATING ? 'fired' : state.health <= 0 ? 'towed' : null);
+
+  // The day is over with a parcel or a passenger aboard: a little longer to hand it over. A second order nobody has
+  // picked up yet stays where it is.
+  function startOvertime(): boolean {
+    const { order, second } = state;
+    const aboard = [order, second].find((o) => o?.phase === 'toDropoff');
+    if (!order || !aboard) return false;
+    state.overtime = OVERTIME;
+    const behind = [order, second].find((o) => o?.phase === 'toPickup');
+    if (behind) {
+      aboard.tip = order.tip; // there is one running tip
+      state.order = aboard;
+      state.second = null;
+      stops = [];
+      pairBonus = 0;
+      headFor(aboard);
+    }
+    emit({ type: 'overtime', seconds: OVERTIME, left: behind?.offer.item.name });
+    return true;
+  }
+  const handingOver = (): boolean => (state.overtime === null ? startOvertime() : state.overtime > 0 && state.order !== null);
+
   // Ends the shift (or offers a continue) if a life ran out or the day is over; true if play stopped.
   function checkEnd(resume: () => void = backToDriving): boolean {
-    const lost = state.rating < FIRE_RATING ? 'fired' : state.health <= 0 ? 'towed' : null;
-    if (state.clock01 >= 1) endShift(lost ?? 'time'); // nothing left to continue
+    const lost = lostLife();
+    if (state.clock01 >= 1 && (lost || !handingOver())) endShift(lost ?? 'time'); // nothing left to continue
     else if (lost) failOrContinue(lost, resume);
     else return false;
     return true;
@@ -855,7 +901,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         if (!state.mods.phoneDead) voice.say('re_late', { valid: () => state.order === order, ctx: rideCtx(order) });
       }
       if (shouldCancel(order) || missions.deadlinePassed(order)) return cancelOrder();
-      if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY) exTwist(order);
+      if (order.offer.twist === 'ex' && !order.twistDone && order.phase === 'toDropoff' && legClock > EX_DELAY && state.overtime === null) exTwist(order);
       missions.tick(order, car, dt);
     }
 
@@ -871,7 +917,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       };
       if (ftue) {
         if (!playCutscene(() => missions.ftueScene('arrival'), order.offer, () => finishFtue(order, true))) finishFtue(order);
-      } else if (order.offer.twist === 'chain' && !order.twistDone) {
+      } else if (order.offer.twist === 'chain' && !order.twistDone && state.overtime === null) {
         redirect(order, order.offer.pickup, pickOne(TWIST_LINES.chain), 're_chain');
       } else if (!playCutscene(() => missions.arrivalScene(order), order.offer, () => arrive(0))) arrive(dt);
     }
@@ -899,6 +945,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.carrying = false;
     state.sponsor = null;
     state.lastOrder = false;
+    state.overtime = null;
     state.mods = { ...BASE_MODIFIERS };
     state.summary = null;
     state.continueUsed = false;
@@ -907,10 +954,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.daily = null;
     state.repairFree = false;
     rnd = rand;
+    dailyRnd = returning = null;
+    saveIn = SAVE_EVERY;
     resumeAfterContinue = null;
     driftScore = bestChain = driftCash = repairs = walletRepairs = walletDue = pedsHit = starsSum = 0;
     penaltyCooldown = repairPending = repairClock = 0;
-    cancelled = fares = tips = cardCash = discoveries = discoveryBonus = 0;
+    cancelled = fares = tips = cardCash = discoveries = discoveryBonus = spotCash = 0;
     trusted = liesDodged = liesFollowed = 0;
     eveningSaid = lateSaid = comboSaid = lastCalled = false;
     state.locked = null;
@@ -968,13 +1017,16 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const day = dailyNumber();
     const stored = readDaily();
     const played = stored?.day === day;
-    return { day, played, summary: played ? stored?.summary : undefined, yesterday: stored?.day === day - 1 ? stored.summary?.total : undefined };
+    const summary = played ? stored?.summary : undefined;
+    const yesterday = stored?.day === day - 1 ? stored.summary?.total : undefined;
+    return { day, played, summary, running: played && !summary && keptRun('daily') !== null, yesterday };
   }
 
   function startDaily() {
     const status = dailyStatus();
     if (status.played) {
-      // One attempt a day: show what it scored (an abandoned attempt has no summary and just goes back to the title).
+      // One attempt a day: go on with it, or show what it scored (one that is lost has no summary: back to the title).
+      if (status.running && resumeRun('daily')) return;
       clearOrder();
       clearHold();
       if (!status.summary) return toTitle();
@@ -988,6 +1040,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function startRun(daily: number | null) {
+    dropRun(daily === null ? 'career' : 'daily');
     resetShiftState();
     state.daily = daily;
     if (daily === null) {
@@ -998,11 +1051,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     }
     state.repairFree = careerShifts() === 0;
     setRookieTimeScale(daily === null ? rookieTimeMul() : 1);
-    rnd = daily === null ? rand : seededRandom(daily);
+    if (daily !== null) rnd = dailyRnd = seededRandom(daily);
     resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
     clearOrder();
-    const seed = daily === null ? weekSeed() : layoutSeed(rnd); // the closed roads stay the same for a week
-    emit({ type: 'layout', seed, daily: daily !== null });
+    layout = daily === null ? weekSeed() : layoutSeed(rnd); // the closed roads stay the same for a week
+    emit({ type: 'layout', seed: layout, daily: daily !== null });
     layoutInFlight = true;
     placeCar(graph.spawn);
     shiftStarted(
@@ -1022,13 +1075,182 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function toTitle() {
-    shiftLeft(); // no-op unless a shift is still running (quit from the pause menu)
+    saveRun(); // quit from the pause menu: the title offers to go on
+    shiftLeft(); // no-op unless a shift is still running
+    closeStaleRuns();
     dropUpdates();
     clearOrder();
     clearHold();
     state.pausedFrom = null;
     state.health = 100; // no smoking wreck behind the menu
     setPhase('title');
+  }
+
+  // ---------- an unfinished shift on disk (runSave.ts) ----------
+  // Saved at every stop and pause, when the page goes away, and every few seconds of driving: closing the page changes
+  // nothing about the shift, for better or worse. A playing cutscene is not kept, its order stands where it began.
+  const stateNumbers = () => {
+    const { clock01, money, spent, rating, health, deliveries, safe } = state;
+    return { clock01, money, spent, rating, health, deliveries, safe };
+  };
+  const counts = () => ({
+    cancelled, fares, tips, cardCash, discoveries, discoveryBonus, spotCash, trusted, liesDodged, liesFollowed, driftScore, bestChain, driftCash, repairs,
+    walletRepairs, walletDue, repairPending, pedsHit, starsSum, nearMisses, stylePaid, legClock, pairBonus,
+  });
+  const jobNow = () => ({ order: state.order, second: state.second, stops: stops.map((o) => (o === state.order ? 0 : 1)), target, targetKind });
+  type Job = ReturnType<typeof jobNow>;
+  const boardNow = () => ({
+    offers: state.offers, pair: state.pair, locked: state.locked, waypoints: state.offers.map((o) => ({ offer: o.id, list: jobWaypoints(o) })).filter((w) => w.list.length > 0),
+  });
+  const idsOf = (list: { id: UpdateId }[]) => list.map((u) => u.id);
+  const capture = () => ({
+    v: RUN_VERSION,
+    daily: state.daily, rng: dailyRnd?.state() ?? null,
+    week: state.week?.week ?? null, shift: state.week?.shift ?? null, layout, vehicle: activeVehicleId(),
+    phase: state.phase === 'paused' || state.phase === 'continue' ? 'driving' : state.phase, // a lost life is asked about again at once
+    at: { x: carX, z: carZ, heading: carHeading },
+    numbers: stateNumbers(), counts: counts(), tip: runningTip.save(),
+    flags: { overtime: state.overtime, lastOrder: state.lastOrder, continueUsed: state.continueUsed, unranked: state.unranked, repairFree: state.repairFree, carrying: state.carrying },
+    said: { eveningSaid, lateSaid, comboSaid, lastCalled },
+    updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
+    job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, log: log.save(),
+  });
+  type Kept = ReturnType<typeof capture>;
+
+  const RUN_PHASES: GamePhase[] = ['update', 'cards', 'board', 'driving', 'paused', 'continue'];
+  function saveRun() {
+    if (returning || (state.daily === null && !state.week) || !RUN_PHASES.includes(state.phase)) return;
+    saveIn = SAVE_EVERY;
+    writeRun(graph, state.daily === null ? 'career' : 'daily', capture());
+  }
+
+  // Null: there is none, or it does not belong to this build, week or day.
+  function keptRun(slot: RunSlot): Kept | null {
+    const s = readRun(slot) as Kept | null;
+    if (!s || s.v !== RUN_VERSION || !sameNumbers(s.numbers, stateNumbers()) || !sameNumbers(s.counts, counts()) || !sameNumbers(s.at, { x: 0, z: 0, heading: 0 })) return null;
+    if (slot === 'daily') return s.daily === dailyNumber() && Number.isFinite(s.rng) ? s : null;
+    const w = weekView();
+    return s.week === w.week && s.shift === w.shift && s.layout === weekSeed() ? s : null;
+  }
+
+  // From an older build, or a Daily Route of another day: nobody can go on with it, but what it earned is the player's.
+  // One of another week is not paid: that shift was finished in another tab.
+  function closeStaleRuns() {
+    for (const slot of ['career', 'daily'] as const) {
+      if (!hasRun(slot) || keptRun(slot)) continue;
+      const s = readRun(slot) as Partial<Kept> | null;
+      dropRun(slot);
+      const money = s?.numbers?.money ?? 0;
+      if ((slot === 'daily' || s?.v !== RUN_VERSION) && Number.isFinite(money) && money > 0) bank(money);
+    }
+  }
+
+  // Everything but the road. Throws on a damaged one.
+  function putBack(s: Kept): Job | null {
+    resetShiftState();
+    state.daily = s.daily;
+    if (s.daily === null) {
+      state.week = weekView();
+      fareRaise = payRaise();
+    } else rnd = dailyRnd = seededRandom(s.rng!);
+    setRookieTimeScale(s.daily === null ? rookieTimeMul() : 1);
+    resetOrderMemory();
+    layout = s.layout;
+    Object.assign(state, s.numbers, s.flags);
+    ({
+      cancelled, fares, tips, cardCash, discoveries, discoveryBonus, spotCash, trusted, liesDodged, liesFollowed, driftScore, bestChain, driftCash, repairs,
+      walletRepairs, walletDue, repairPending, pedsHit, starsSum, nearMisses, stylePaid, legClock, pairBonus,
+    } = s.counts);
+    ({ eveningSaid, lateSaid, comboSaid, lastCalled } = s.said);
+    state.activeUpdates = cardsById(s.updates);
+    state.cards = cardsById(s.cards);
+    state.sponsor = lastSponsor = revived(graph, s.sponsor);
+    const story = revived(graph, s.missions);
+    if (story) missions.load(story);
+    runningTip.load(s.tip);
+    log.load(s.log);
+    syncMods();
+    state.clockText = clockText(state.clock01, state.mods.night);
+    const job = revived(graph, s.job);
+    if (!job?.order) return null;
+    const orders = [job.order, job.second].flatMap((o) => o ?? []);
+    skipOfferIds(orders.map((o) => o.offer.id));
+    // Another vehicle since, one that cannot take what is aboard: back into the one it was loaded in.
+    if (activeVehicleId() !== s.vehicle && !orders.every((o) => carries(activeVehicle(), o.offer.item))) selectVehicle(s.vehicle);
+    return job;
+  }
+
+  function resumeRun(slot: RunSlot): boolean {
+    const s = keptRun(slot);
+    if (!s) return false;
+    clearOrder();
+    clearHold();
+    try {
+      const job = putBack(s);
+      const board = revived(graph, s.board);
+      if (s.phase === 'cards') state.cardChoices = cardsById(s.choices);
+      else if (s.phase === 'board' && board && (activeVehicleId() === s.vehicle || board.offers.every((o) => carries(activeVehicle(), o.item)))) {
+        skipOfferIds(board.offers.map((o) => o.id));
+        for (const w of board.waypoints) keepWaypoints(w.offer, w.list);
+        Object.assign(state, { offers: board.offers, pair: board.pair, locked: board.locked });
+      }
+      if (s.phase === 'driving') returning = job ?? { ...jobNow(), order: null };
+    } catch {
+      dropRun(slot);
+      return false;
+    }
+    emit({ type: 'layout', seed: layout, daily: s.daily !== null });
+    layoutInFlight = true;
+    placeCar(s.at);
+    emit({ type: 'respawn' }); // onto the road, wherever it stood
+    shiftResumed({ daily: s.daily !== null }, state.week, () => ({ deliveries: state.deliveries, earnings: Math.round(state.money) }));
+    if (s.phase === 'update' || s.phase === 'driving') setPhase(s.phase);
+    else if (state.cardChoices.length) setPhase('cards');
+    else if (s.phase === 'cards') offerCards();
+    else {
+      boardPending = state.offers.length === 0;
+      setPhase('board');
+    }
+    return true;
+  }
+
+  // The first frame back on the road: the navigator knows by now where the car stands.
+  function rejoin(job: Job) {
+    returning = null;
+    const { order, second } = job;
+    if (order) {
+      state.order = order;
+      state.second = second;
+      stops = second ? job.stops.map((i) => (i === 0 ? order : second)) : [];
+      syncMods();
+      const tip = runningTip.save();
+      setTarget(job.target ?? order.offer[order.phase === 'toPickup' ? 'pickup' : 'dropoff'], job.targetKind ?? (order.phase === 'toPickup' ? 'pickup' : 'dropoff'));
+      runningTip.load(tip);
+      if (order.phase === 'toDropoff' || second?.phase === 'toDropoff') emit({ type: 'pickedUp', ride: rideCtx(order).ride });
+    }
+    if (!checkEnd(order ? backToDriving : toBoard) && !order) toBoard();
+  }
+
+  // The shift is over for the player: closed as it stands, with its slip, and it counts as one of the week's.
+  function endKeptRun() {
+    const s = keptRun('career');
+    if (!s || state.phase !== 'title') return;
+    try {
+      const job = putBack(s);
+      state.order = job?.order ?? null;
+      state.second = job?.second ?? null;
+    } catch {
+      dropRun('career');
+      return toTitle();
+    }
+    endShift(lostLife() ?? 'time');
+  }
+
+  function savedRun(slot: RunSlot): SavedRun | null {
+    const s = keptRun(slot);
+    if (!s) return null;
+    const night = Array.isArray(s.updates) && s.updates.includes('night');
+    return { money: s.numbers.money, clockText: clockText(s.numbers.clock01, night), deliveries: s.numbers.deliveries, at: s.at };
   }
 
   function leaveBoard() {
@@ -1098,6 +1320,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     carZ = car.z;
     carHeading = car.heading;
     if (phase === 'free') return;
+    if (returning) return rejoin(returning);
     if (state.cutscene) return cutsceneClock(dt);
 
     if (phase === 'ftue') {
@@ -1123,8 +1346,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       lastCalled = state.lastOrder = true;
       if (state.order && !state.second) felt('p_last');
     }
+    if (state.overtime !== null) state.overtime = Math.max(0, state.overtime - dt);
     updateOrder(dt, car, false);
     if (state.phase === 'driving' && !checkEnd()) tickHold(dt);
+    saveIn -= dt;
+    if (saveIn <= 0) saveRun();
   }
 
   function onNavEvent(e: NavEvent) {
@@ -1201,6 +1427,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function nearMiss() {
     if (state.phase !== 'driving' || !state.order || nearMisses >= NEAR_MISS_MAX) return;
     nearMisses++;
+    payStyle(NEAR_MISS_PAY, 'nearMiss');
     cardPays('p_weaver', state.mods.nearMissPay);
   }
 
@@ -1214,16 +1441,34 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     checkEnd();
   }
 
+  // ₺ paid: what is left in the order's pot at most (stylePay.ts).
+  function payStyle(due: number, reason: 'drift' | 'nearMiss'): number {
+    if (!state.order) return 0;
+    const room = styleRoom(state.order, state.mods, stylePaid);
+    const cash = Math.min(room, Math.round(due));
+    if (cash <= 0) return 0;
+    stylePaid += cash;
+    driftCash += cash;
+    state.money += cash;
+    emit({ type: 'money', amount: cash, reason, full: cash === room });
+    return cash;
+  }
+
+  // The first pass by a landmark (discovery.ts knows which one is the first).
+  function paySpot(): number {
+    if (state.phase !== 'driving' || !state.week) return 0;
+    spotCash += SPOT_PAY;
+    state.money += SPOT_PAY;
+    saveIn = 0;
+    return SPOT_PAY;
+  }
+
   function addDrift(points: number, chain: number) {
     if (state.phase !== 'driving' || points <= 0) return;
     driftScore += points;
     bestChain = Math.max(bestChain, chain);
     missions.onDrift(state.order, points, carX, carZ);
-    const cash = Math.round((points / 1000) * DRIFT_CASH_PER_1000 * state.mods.driftCashMul);
-    if (cash <= 0) return;
-    driftCash += cash;
-    state.money += cash;
-    emit({ type: 'money', amount: cash, reason: 'drift' });
+    const cash = payStyle(driftPay(points) * state.mods.driftCashMul, 'drift');
     const extra = Math.round(cash * (1 - 1 / state.mods.driftCashMul));
     if (extra > 0) for (const id of ['p_sahin', 'p_dede'] as const) felt(id, extra);
   }
@@ -1231,6 +1476,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function flushRepair() {
     const due = Math.min(Math.round(walletDue), walletBalance());
     if (spend(due)) walletRepairs += due;
+    saveIn = 0; // the wallet has paid: the repaired car must be on disk too
     walletDue = 0;
     emit({ type: 'money', amount: -Math.round(repairPending), reason: 'repair' });
     repairPending = 0;
@@ -1266,6 +1512,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   return {
     state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, tellsOfCrash: log.isStory, toTitle, pickOffer, pickPair, closeUpdate, pickCard, nearMiss, setPaused, update, onNavEvent, applyDamage,
-    acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
+    save: saveRun, savedRun, resumeRun, endKeptRun, paySpot, acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

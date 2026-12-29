@@ -182,6 +182,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     el('span', 'end-today-val num', hero, money(today));
     const notes = [tx(sum.deliveries === 1 ? T.job : T.jobs, { n: sum.deliveries })];
     if (repairs > 0) notes.push(tx(T.repair, { pay: money(repairs) }));
+    if (sum.unfinished) notes.push(leftOver(sum.unfinished).join(': '));
     if (sum.wallet !== undefined) notes.push(tx(T.wallet, { pay: money(walletBalance()) }));
     el('p', 'end-note', main, notes.join(' · '));
 
@@ -235,6 +236,10 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     window.setTimeout(() => screen.isConnected && deps.prepareShare(), SHARE_DRAW_MS);
   }
 
+  // What the end of the day caught: aboard, or not even picked up.
+  const leftOver = (u: NonNullable<ShiftSummary['unfinished']>): [string, string] =>
+    [tx(u.phase === 'toDropoff' || u.both ? S.row_unfinished : S.row_not_picked), tx(u.both ? S.two_parcels : u.item.name)];
+
   function detailRows(rows: HTMLElement, sum: ShiftSummary, s: ShiftState) {
     const row = (name: string, val: string, cls = '') => {
       const r = el('div', `slip-row ${cls}`, rows);
@@ -257,6 +262,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     for (const g of story?.cards ?? []) row(tx(cardById(g.id).name), cardWork(g), 'muted');
     if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
+    if (sum.spotCash) row(tx(S.row_spots), money(sum.spotCash));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
     if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
     else if (sum.repairBill > 0) row(tx(sum.repairCapped ? T.repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
@@ -264,7 +270,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
     if (sum.forgiven) row(tx(T.waived), money(sum.forgiven), 'record');
     if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
-    if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.both ? S.two_parcels : sum.unfinished.item.name), 'neg');
+    if (sum.unfinished) row(...leftOver(sum.unfinished), 'neg');
     if (s.activeUpdates.length) row(tx(T.update), updateNames(s.activeUpdates.slice(-1)));
     row(tx(S.row_rating), `★ ${decimal(sum.rating, 1)}`, sum.rating < 3 ? 'neg' : '');
     if (sum.unranked) row(tx(T.unranked), tx(T.yes));

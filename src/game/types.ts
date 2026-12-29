@@ -10,6 +10,7 @@ import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
 import type { ShiftStory } from './shiftLog';
 import type { WeekResult, WeekView } from './week';
+import type { TurnCalls } from '../world/turnCalls';
 
 // ---------- Road network (world) ----------
 
@@ -114,6 +115,8 @@ export interface RoadGraph {
   edges: RoadEdge[];
   places: Place[];
   openPlaces: Place[]; // those the honest route reaches in the current layout: a mural's street can hold a shop
+  layout: number; // grows whenever streets close or open
+  avoid: { node: NodeId; ein: EdgeId; exit: EdgeId } | null; // a turn the player has just mixed up: route.ts leads round it
   spawn: Spawn; // shift start
   ftue: FtueSetup;
   locate(x: number, z: number): RoadPos; // node if inside a junction disc (+ sidewalk), else nearest edge within width/2 + sidewalk
@@ -124,6 +127,7 @@ export interface RoadGraph {
   distToPlace(node: NodeId, place: Place): number; // node → place along true roads
   placeDist(from: Place, to: Place): number;
   turn(from: NodeId, via: NodeId, to: NodeId): Turn; // driver's view arriving from `from`; uses the edges' tangents at `via`, not node centres
+  calls: TurnCalls; // the same by street, with the angles and what can be mixed up
 }
 
 // ---------- Car snapshot (built by main.ts each frame) ----------
@@ -292,6 +296,12 @@ export interface NavCommand {
   arriveSide: 'left' | 'right' | null;
 }
 
+// Angles in degrees from straight on, left +.
+export interface NavFork {
+  way: number; // the street she sends the car into
+  arms: number[]; // the others
+}
+
 export interface NavView {
   icon: Turn | 'arrive_left' | 'arrive_right' | 'recalc' | 'none';
   distance: number | null; // metres to the node (or place); null = hide
@@ -299,6 +309,8 @@ export interface NavView {
   glitch: boolean; // icon glitch tell is playing
   trial?: number; // Premium Trial: s of perfect directions left
   locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
+  fork?: NavFork | null; // the junction ahead as the phone draws it; null: no junction call
+  street?: string | null; // name of the street she means, when her word fits two of them
   target: TargetKind | null;
   mood: YoldasMood; // YOLDAŞ v2 mood level (mood meter, portrait)
   dest: { x: number; z: number } | null; // the REAL target place (destination pointer, pause map), never the wrong-door decoy
@@ -323,6 +335,7 @@ export interface NavScript {
 export type NavEvent =
   | { type: 'command'; command: NavCommand }
   // bend: only one way led on, so it says nothing about trust (no tip, no mood).
+  // node -1: turned round in the street, as told.
   | { type: 'decision'; outcome: DecisionOutcome; node: NodeId; bend?: boolean }
   | { type: 'recalc' }
   | { type: 'fakeRoadHit'; edge: EdgeId; first: boolean; followed: boolean } // first = not yet discovered this shift; followed = YOLDAŞ sent the car in
@@ -613,8 +626,9 @@ export interface ShiftSummary {
   best: number; // all-time best total (storage)
   driftScore: number; // banked drift points this shift
   bestChain: number; // longest drift chain multiplier
-  driftCash: number; // ₺ earned from drift points
+  driftCash: number; // ₺ earned with drifts and near misses
   cardCash?: number; // ₺ the courier's cards paid
+  spotCash?: number; // ₺ for landmarks passed for the first time
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
@@ -642,7 +656,11 @@ export interface DailyStatus {
   played: boolean; // today's one attempt has been started
   summary?: ShiftSummary; // its result, once finished (absent if the attempt was abandoned)
   yesterday?: number; // ₺ yesterday's one made; absent once today's has been started
+  running: boolean; // it was left halfway and can go on
 }
+
+// A shift left halfway, as the title shows it.
+export interface SavedRun { money: number; clockText: string; deliveries: number; at: Spawn }
 
 export interface ShiftState {
   phase: GamePhase;
@@ -666,6 +684,7 @@ export interface ShiftState {
   cardChoices: UpdateDef[]; // phase 'cards': one of these
   carrying: boolean; // ...and they are last week's cards, one of them comes along
   sponsor: Place | null; // Sponsored Route: this shift's shop
+  overtime: number | null; // s left to hand over what is aboard, once the day is over; null before that
   lastOrder: boolean; // the next delivery is the shift's last one and pays by the Last Order card
   mods: ShiftModifiers;
   summary: ShiftSummary | null;
@@ -699,7 +718,8 @@ export type ShiftEvent =
   | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
   | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
-  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'repair' } // repair: negative amount
+  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair'; full?: boolean } // repair: negative amount; full: this order pays no more for style
+  | { type: 'overtime'; seconds: number; left?: L10n } // the day is over with something aboard; left: the second parcel, not picked up in time
   | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }
@@ -717,7 +737,12 @@ export interface Shift {
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;
   tellsOfCrash(edge: EdgeId): boolean; // this closed road ended the dearest lie of the shift so far: worth a photo
-  toTitle(): void; // phase 'title'
+  toTitle(): void; // phase 'title'; a running shift is kept on disk
+  save(): void; // the page is going away: the running shift goes to disk (it also saves itself, see SAVE_EVERY)
+  savedRun(slot: 'career' | 'daily'): SavedRun | null; // a shift left halfway that can go on
+  resumeRun(slot: 'career' | 'daily'): boolean; // 'title' → where it was left; false: it turned out broken and is gone
+  endKeptRun(): void; // 'title' → shiftEnd: the career shift left halfway is closed as it stands
+  paySpot(): number; // first pass by a landmark: ₺ paid (0 outside a career shift)
   pickOffer(index: number): void; // board → driving
   pickPair(): void; // board → driving with both orders of state.pair
   closeUpdate(): void; // update → cards, or board when no card is due

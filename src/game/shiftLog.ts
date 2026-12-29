@@ -25,6 +25,7 @@ export interface CardGain {
   saved: number; // ₺ it kept from being lost
   times: number; // for those without a price: how often it helped
 }
+export type ShareMark = 'ok' | 'late' | 'fail' | 'wall';
 export interface ShiftStory {
   lie: LieTold | null;
   mood: YoldasMood; // hers when the shift ended
@@ -37,6 +38,7 @@ export interface ShiftStory {
   riders: number; // ₺ of tip the passengers added, less what they took
   bestTip: { who: L10n | null; tip: number } | null;
   found: Partial<Record<CollectionKey, number>>; // new this shift
+  marks: ShareMark[]; // one per order outcome and closed road hit, in order: the Daily Route's result as emoji
 }
 
 const fresh = () => ({
@@ -47,6 +49,7 @@ const fresh = () => ({
   harm: 0, // health points lost
   raise: 0, parts: 0, pair: 0, big: 0, loadLoss: 0, riders: 0,
   bestTip: null as ShiftStory['bestTip'],
+  marks: [] as ShareMark[],
 });
 
 const HIT_BONUS = 1.5; // a crash makes the better story than a dearer detour
@@ -89,6 +92,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
   // Before the shift handles it: its tip events belong to this one.
   function nav(e: NavEvent) {
     if (e.type === 'mood') t.mood = e.level;
+    if (e.type === 'fakeRoadHit') t.marks.push('wall');
     if (state.phase !== 'driving') return;
     if (e.type === 'command') calls.set(e.command.node, e.command.meantEdge);
     else if (e.type === 'lie') kinds.set(e.node, e.kind);
@@ -105,7 +109,8 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
   }
 
   function delivered(e: Extract<ShiftEvent, { type: 'delivered' }>) {
-    const { offer, fare, tip, pair } = e.result;
+    const { offer, fare, tip, pair, late } = e.result;
+    t.marks.push(late ? 'late' : 'ok');
     if (state.daily === null) {
       const parts = partsPay();
       t.parts += fare * (1 - 1 / parts);
@@ -121,6 +126,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
 
   function event(e: ShiftEvent) {
     if (e.type === 'delivered') delivered(e);
+    else if (e.type === 'cancelled') t.marks.push('fail');
     else if (e.type === 'safe') back = e.reason === 'caught' ? -e.delta : 0;
     else if (e.type === 'cardFelt') gain(e.card.id, e.amount > 0 ? { paid: e.amount } : { times: 1 });
     else if (e.type === 'tip') {
@@ -164,7 +170,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
       mood: t.mood,
       cards: Object.values(t.cards).map(round).filter((g) => g.paid + g.saved + g.times > 0).sort((a, b) => b.paid + b.saved - a.paid - a.saved),
       raise: Math.round(t.raise), parts: Math.round(t.parts), pair: t.pair, big: t.big, loadLoss: t.loadLoss, riders: t.riders,
-      bestTip: t.bestTip, found,
+      bestTip: t.bestTip, found, marks: t.marks,
     };
     const day: Streak = playDay();
     sum.streak = day.days;

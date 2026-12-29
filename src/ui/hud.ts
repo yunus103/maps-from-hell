@@ -7,6 +7,7 @@ import { S } from './strings';
 import { playSfx } from '../sfx';
 import { RADIO_NAMES, radioStation, stepRadio } from '../audio';
 import { SS } from './settingsPanel';
+import { createForkArrow, plateName } from './forkArrow';
 import { createDestPointer } from './destPointer';
 import { createLoadArt } from './loadArt';
 import { createUpdateFx } from './updateFx';
@@ -73,6 +74,8 @@ const LIE_TOLD_TIMES = 2; // with what the safe is for, the first times
 const SAFE_COUNT_MS = 450; // the safe's figure runs to its new value
 const COIN_FLY_MS = 550; // tip → safe and back
 const WARN_TOAST_MS = 4500;
+const OVERTIME_TOAST_MS = 4000;
+const OVERTIME_WARN = 20; // s left
 const MORE_TOAST_MS = 2000; // one of two orders is over
 const HIT_TOAST_MIN = 3; // HP; smaller hits only flash
 const RATING_WARN = 3.5;
@@ -197,6 +200,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   turnImg.onerror = () => turnImg.classList.add('missing');
   const turnFb = el('span', 'turn-fb', turn);
   const turnSide = el('span', 'turn-side', turn);
+  const drawFork = createForkArrow(turn);
   const dist = el('div', 'phone-dist num', screen);
   const targetRow = el('div', 'phone-target', screen);
   const targetIco = el('img', 'target-ico', targetRow);
@@ -205,6 +209,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const targetText = el('div', 'target-text', targetRow);
   const targetLabel = el('span', 'target-label', targetText);
   const targetName = el('span', 'target-name', targetText);
+  const street = el('div', 'phone-street', screen);
   const lock = el('div', 'phone-lock', turn);
   const deadScreen = el('div', 'phone-dead', screen);
   el('div', 'dead-batt', deadScreen);
@@ -368,7 +373,10 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   }
 
   function updateStatus(s: ShiftState) {
-    setText(clockText, s.clockText);
+    const over = s.overtime !== null;
+    setText(clockText, over ? `+${mmss(s.overtime!)}` : s.clockText); // what is left of the overtime
+    setClass(clockChip, 'overtime', over);
+    setClass(clockChip, 'warn', over && s.overtime! < OVERTIME_WARN);
     setNum(moneyText, Math.round(s.money), money);
     if (s.week) setFrac(moneyChip, (s.week.earned + s.money + s.spent) / s.week.target); // a thin line under the cash: the week so far
     setClass(moneyChip, 'wk-on', s.week !== null);
@@ -441,7 +449,9 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const icon = nav.icon;
     const hasTurn = icon in TURN_SRC;
     setClass(turn, 'empty', !hasTurn);
-    if (hasTurn) {
+    setText(street, nav.street ? plateName(nav.street) : '');
+    setClass(phone, 'named', !!nav.street);
+    if (!drawFork(nav.icon === 'uturn' ? 'uturn' : nav.fork ?? null) && hasTurn) {
       setSrc(turnImg, ICON + TURN_SRC[icon]);
       setText(turnFb, TURN_FB[icon]);
     }
@@ -978,8 +988,13 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
         break;
       case 'money':
         if (e.reason === 'discovery') toast(tx(S.toast_report, { n: Math.round(e.amount) }), { icon: 'report.svg', kind: 'good', priority: 0 });
-        else if (e.reason === 'drift' && e.amount >= 1) toast(tx(S.toast_drift_cash, { n: Math.round(e.amount) }), { icon: 'drift.svg', kind: 'good', priority: 0 });
+        else if (e.reason === 'drift') toast(tx(S.toast_drift_cash, { n: e.amount }), { sub: e.full ? tx(S.toast_style_full) : undefined, icon: 'drift.svg', kind: 'good', priority: 0 });
+        else if (e.reason === 'nearMiss') pulse(moneyChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], 260);
         break; // 'repair': the mechanic prompt shows the spending
+      case 'overtime':
+        toast(tx(S.toast_overtime, { s: e.seconds }), { sub: e.left ? tx(S.toast_left, { item: tx(e.left) }) : undefined, icon: 'timer.svg', kind: 'info', ms: OVERTIME_TOAST_MS, priority: 2 });
+        pulse(clockChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], 500);
+        break;
       case 'cardFelt':
         toast(tx(e.card.name), { sub: e.amount ? `+${money(e.amount)}` : tx(e.card.felt!), icon: cardPic(e.card.id), kind: 'good', ms: CARD_TOAST_MS });
         break;
