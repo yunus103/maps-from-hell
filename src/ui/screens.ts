@@ -22,13 +22,13 @@ import { foundLine, streakStamp } from './slipStory';
 import { openRanks } from './rankPanel';
 import { streak } from '../game/streak';
 import './cards.css';
-import { FTUE_PAY, OVERTIME, secondsLeft } from '../game/shift';
+import { dayRoom, FTUE_PAY, OVERTIME, secondsLeft } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { KEY_ART } from './startScreen';
 import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
 import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
-import { keptNote, resumeButtons } from './resumeButtons';
+import { keptNote, resumeButtons, runNote } from './resumeButtons';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { vehiclePic } from './pics';
@@ -73,7 +73,7 @@ export type ScreenExtras = {
   prepareShare(): void;
   dailyStatus(): DailyStatus;
   startDaily(): void; // or goes on with today's
-  savedRun(): SavedRun | null; // a career shift left halfway
+  savedRun(slot: 'career' | 'daily'): SavedRun | null; // a shift left halfway
   resumeRun(): void;
   endKeptRun(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
@@ -147,7 +147,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     logo.onerror = () => logo.replaceWith(el('h1', 'logo-fb', undefined, lang === 'tr' ? 'Cehennem Haritası' : 'Maps From Hell'));
 
     const btns = el('div', 'title-btns', col);
-    const run = extras.savedRun();
+    const run = extras.savedRun('career');
     if (run) resumeButtons(btns, button, run, { resume: extras.resumeRun, end: extras.endKeptRun, restart: actions.startShift });
     else button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     dailyButton(btns);
@@ -214,14 +214,16 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (d.played && d.summary) {
       const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
       label = `${label} · ${total} · ★\u00a0${decimal(d.summary.rating, 1)}`;
-    } else if (d.played) label = `${label} · ${tx(d.running ? S.daily_running : S.daily_tomorrow)}`;
+    } else if (d.running) label = `${label} · ${tx(S.daily_running)}`;
     const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
     if (d.played && !d.summary && !d.running) b.disabled = true;
     b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, dailyHint(d)));
   }
 
   function dailyHint(d: DailyStatus): string {
-    if (d.played) return tx(S.daily_hint);
+    const run = d.running && extras.savedRun('daily');
+    if (run) return runNote(run);
+    if (d.played) return tx(S.daily_done);
     return d.yesterday === undefined ? tx(S.daily_open) : tx(S.daily_yesterday, { pay: d.yesterday < 0 ? `−${money(-d.yesterday)}` : money(d.yesterday) });
   }
 
@@ -297,13 +299,16 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('span', 'stop-name', b, tx(o.dropoff.name));
 
     const stats = el('div', 'ticket-stats', card);
-    const st = (label: L10n, val: string) => {
-      const s = el('div', 'stat', stats);
+    const st = (label: L10n, val: string, cls = '') => {
+      const s = el('div', `stat ${cls}`, stats);
       el('span', 'stat-label', s, tx(label));
       el('span', 'stat-val num', s, val);
     };
     st(S.route, `${decimal(o.routeLength / 1000, 1)} km`);
-    st(S.eta, mmss(o.expectedTime));
+    // The end of the day can come before the order's own time is up.
+    const room = dayRoom(o, s.clock01);
+    card.classList.toggle('wont-fit', !room.fits);
+    st(room.fits ? S.eta : S.wont_fit, mmss(room.time));
 
     const pay = el('div', 'ticket-pay', card);
     const f = el('div', 'pay-cell', pay);
@@ -623,7 +628,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     let handled = true;
     switch (s.phase) {
       case 'title':
-        if (k === 'Enter') act(extras.savedRun() ? extras.resumeRun : actions.startShift);
+        if (k === 'Enter') act(extras.savedRun('career') ? extras.resumeRun : actions.startShift);
         else if (lower === 'f') act(actions.freeDrive);
         else if (lower === 'g') extras.openGarage('vehicles');
         else if (lower === 'd') layer.querySelector<HTMLElement>('.btn-daily:enabled')?.click();

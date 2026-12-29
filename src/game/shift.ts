@@ -39,7 +39,16 @@ import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftResumed, shiftStarte
 const SHIFT_SECONDS = 600;
 export const secondsLeft = (clock01: number): number => (1 - clock01) * SHIFT_SECONDS; // of the working day
 export const OVERTIME = 90; // s to hand over what is aboard when the day ends; one stretch, however many doors
+const FIT_SPEED = 10; // m/s: an order longer than this pace covers in what is left of the day will not make it
 const LAST_BOARD = 45; // s left: too late for another pickup, the shift ends on the delivery just made
+// What the day leaves an order: picked up before it ends, handed over before the overtime does.
+export function dayRoom(o: OrderOffer, clock01: number): { time: number; fits: boolean } {
+  const left = secondsLeft(clock01);
+  return {
+    time: Math.min(o.expectedTime, left + OVERTIME),
+    fits: (o.pickupLength ?? 0) <= FIT_SPEED * left && o.routeLength <= FIT_SPEED * (left + OVERTIME),
+  };
+}
 const SAVE_EVERY = 5; // s of driving between two snapshots of the shift, besides those at every stop and pause
 const SPOT_PAY = 25; // ₺ for the first pass by a landmark
 export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
@@ -590,7 +599,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const total = Math.round(gross - repairs - repairBill); // may be negative
     const drift = Math.round(driftScore);
     // A continued shift is unranked: show the stored records, never overwrite them.
-    const best = state.unranked ? readNum(BEST_KEY) : Math.max(readNum(BEST_KEY), total);
+    const before = readNum(BEST_KEY);
+    const best = state.unranked ? before : Math.max(before, total);
     const bestDrift = state.unranked ? readNum(BEST_DRIFT_KEY) : Math.max(readNum(BEST_DRIFT_KEY), drift);
     if (!state.unranked) {
       writeText(BEST_KEY, String(best));
@@ -602,6 +612,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       driftScore: drift, bestChain, driftCash, repairs: Math.round(repairs), pedsHit, unranked: state.unranked, bestDrift,
       unfinished, rating: state.rating, stars: starsSum, city: state.city,
     };
+    if (!state.unranked && before > 0 && total > before) summary.record = true;
     if (state.repairFree) summary.repairFree = true;
     else if (repairBill < rawBill) summary.repairCapped = true;
     if (cardCash > 0) summary.cardCash = cardCash;
@@ -1470,12 +1481,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     return SPOT_PAY;
   }
 
-  function addDrift(points: number, chain: number) {
+  function addDrift(points: number, chain: number, near = false) {
     if (state.phase !== 'driving' || points <= 0) return;
     driftScore += points;
     bestChain = Math.max(bestChain, chain);
     missions.onDrift(state.order, points, carX, carZ);
-    const cash = payStyle(driftPay(points) * state.mods.driftCashMul, 'drift');
+    const cash = payStyle(driftPay(points) * state.mods.driftCashMul, near ? 'nearMiss' : 'drift');
     const extra = Math.round(cash * (1 - 1 / state.mods.driftCashMul));
     if (extra > 0) for (const id of ['p_sahin', 'p_dede'] as const) felt(id, extra);
   }

@@ -73,7 +73,11 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .end-part-go { font-size: 1.8em; line-height: 1; font-weight: 900; }
 .end-more {
   pointer-events: auto; cursor: pointer; display: block; min-height: 44px; margin: 0 auto -0.5em; padding: 0.3em 1em;
-  font: 800 max(12px, 0.95em) var(--font); color: var(--ink); background: none; border: none; text-decoration: underline; text-underline-offset: 0.2em; opacity: 0.75;
+  font: 800 max(12px, 0.95em) var(--font); color: var(--ink); background: none; border: none; text-decoration: underline; text-underline-offset: 0.2em;
+}
+/* a slip longer than the screen: it stays in reach right above the sticky buttons (ui.css .end-btns) */
+@container app (min-height: 501px) {
+  .end-more { position: sticky; bottom: 11.2em; z-index: 1; width: calc(100% + 3.2em); margin: 0 -1.6em -0.5em; background: var(--paper); }
 }
 :is(.end-part, .end-more):focus-visible { outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
 .slip .slip-rows, .slip.open .end-main { display: none; }

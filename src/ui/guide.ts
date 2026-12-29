@@ -116,7 +116,8 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
       e.stopPropagation();
       finish(true);
     };
-    const next = el('button', 'btn btn-primary guide-next', row);
+    // The lit part's own button is the orange one (the update's "Mecbur, tamam").
+    const next = el('button', `btn ${root.querySelector(PARTS[s.id].sel)?.querySelector('.btn-primary') ? 'btn-secondary' : 'btn-primary'} guide-next`, row);
     next.type = 'button';
     el('span', 'btn-label', next, tx(S.guide_next));
     placed = '';

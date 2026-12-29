@@ -32,7 +32,7 @@ const T = {
   left_last: { tr: 'Hedefe {pay}, son mesai', en: '{pay} to go, last shift' },
   full: { tr: 'Hedef tuttu! Gerisi keyfine', en: 'Target reached! The rest is a bonus' },
   reached: { tr: 'Hedef tuttu!', en: 'Target reached!' },
-  missed: { tr: 'Hedefe {pay} yetmedi', en: '{pay} short of the target' },
+  missed: { tr: 'Hedefe {pay} eksik kaldı', en: '{pay} short of the target' },
   prize: { tr: 'Ödülü: terfi ve “{name}”', en: 'The prize: a promotion and “{name}”' },
   today: { tr: 'Bugün kazandığın', en: 'Earned today' },
   jobs: { tr: '{n} teslimat', en: '{n} deliveries' },
@@ -77,7 +77,7 @@ const T = {
   next_week: { tr: '{n}. haftaya başla', en: 'Start week {n}' },
   not_yet: { tr: 'Olmadı, bir daha', en: 'Not this time' },
   kept: { tr: 'Kazandığın {pay} cebinde', en: 'The {pay} you earned is yours' },
-  kept_sub: { tr: 'Hedefe {pay} yetmedi, o kadar.', en: '{pay} short of the target, that is all.' },
+  kept_sub: { tr: 'Hedefe {pay} eksik kaldı, o kadar.', en: '{pay} short of the target, that is all.' },
   safe_waits: { tr: 'YOLDAŞ’ın kasasında {pay} duruyor', en: "{pay} still sits in YOLDAŞ's safe" },
   safe_waits_sub: { tr: 'Bir yere kaçmıyor. Hedefi tuttur, al.', en: "It's not going anywhere. Hit the target and take it." },
   same_week: { tr: 'Aynı hafta baştan', en: 'Same week, from the top' },
@@ -103,7 +103,7 @@ const weekLeft = (w: WeekView, earned: number, shiftsLeft: number): string => {
   return pay <= 0 ? tx(T.full) : tx(shiftsLeft === 1 ? T.left_last : T.left, { pay: money(pay), n: shiftsLeft });
 };
 
-export const weekLine = (w: WeekView): string => `${tx(T.where, { n: w.week, s: w.shift, of: w.shifts })} · ${money(w.earned)} / ${money(w.target)}`;
+export const weekLine = (w: WeekView): string => `${tx(T.where, { n: w.week, s: w.shift, of: w.shifts })} · ${money(w.earned)}\u00a0/\u00a0${money(w.target)}`;
 
 // Week, shift, a bar towards the target. `today`: ₺ of the bar's end that this shift brought.
 function weekBar(parent: HTMLElement, w: WeekView, earned: number, today = 0): HTMLElement {
@@ -178,7 +178,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const today = sum.total + repairs; // what the week counts
     const hero = el('div', 'end-today', main);
     el('span', 'end-today-label', hero, tx(T.today));
-    if (!sum.unranked && sum.total > 0 && sum.total >= sum.best) el('span', 'end-record', hero, tx(T.record));
+    if (sum.record) el('span', 'end-record', hero, tx(T.record));
     el('span', 'end-today-val num', hero, money(today));
     const notes = [tx(sum.deliveries === 1 ? T.job : T.jobs, { n: sum.deliveries })];
     if (repairs > 0) notes.push(tx(T.repair, { pay: money(repairs) }));

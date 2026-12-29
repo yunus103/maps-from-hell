@@ -140,7 +140,7 @@ export function createDriftScore(graph: RoadGraph, voice: Voice, rand: () => num
     }
     const total = Math.round(pts * bonusMul);
     shiftTotal += total;
-    pending.push({ type: 'driftBank', points: pts, chain: 1, total });
+    pending.push({ type: 'driftBank', points: pts, chain: 1, total, ...(kind === 'nearMiss' && { near: true }) });
   }
 
   function riskOf(s: ShiftState): number {

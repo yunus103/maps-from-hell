@@ -31,7 +31,7 @@ export const INTRO: IntroBeat[] = [
       'Arada yalan söylüyorum, baştan diyeyim. Yalanı yersen bahşişin yarısını alırım.',
       "I lie now and then, just so you know. Fall for it and I take half your tip.",
     ),
-    captions: [t('Yalanı yedin → bahşişin yarısı kasaya', 'Fell for the lie → half the tip to her safe')],
+    captions: [t('Yalanı yuttun → bahşişin yarısı kasaya', 'Fell for the lie → half the tip to her safe')],
   },
   {
     id: 'catch',

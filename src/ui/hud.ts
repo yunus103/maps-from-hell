@@ -374,7 +374,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
 
   function updateStatus(s: ShiftState) {
     const over = s.overtime !== null;
-    setText(clockText, over ? `+${mmss(s.overtime!)}` : s.clockText); // what is left of the overtime
+    setText(clockText, over ? tx(S.overtime_clock, { t: mmss(s.overtime!) }) : s.clockText); // what is left of the overtime
     setClass(clockChip, 'overtime', over);
     setClass(clockChip, 'warn', over && s.overtime! < OVERTIME_WARN);
     setNum(moneyText, Math.round(s.money), money);
@@ -865,6 +865,12 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     return tx(what, { n }) + (explain ? `. ${tx(caught ? S.lie_caught_told : S.lie_fell_told)}` : '');
   }
 
+  function lieEnd(caught: boolean, delta: number, short: boolean): string {
+    if (!short) return tx(caught ? S.lie_caught : S.lie_fell);
+    const n = backNow || Math.abs(delta);
+    return tx(caught ? S.lie_caught_short : S.lie_fell) + (n ? ` ${caught ? '+' : '−'}${money(n)}` : '');
+  }
+
   // `own`: the load's own words for what happened ("3 eggs broke").
   function tipMoved(delta: number, reason: TipReason, own?: L10n) {
     const again = noteReason === reason && !own;
@@ -875,10 +881,12 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     const why = TIP_WHY[reason];
     const intro = root.classList.contains('intro-on'); // it has its own captions
     const lie = !intro && (reason === 'lie' || reason === 'dodge');
-    noteMain.textContent = lie ? tx(good ? S.lie_caught : S.lie_fell) : tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
+    const big = lie || (!intro && reason === 'forgiven'); // a lie's end, whoever paid for it
+    const short = viewport.h < SHORT_SCREEN;
+    noteMain.textContent = lie ? lieEnd(good, delta, short) : tx(own ?? (good ? why.up : why.down)) + (noteSum === 0 ? '' : ` ${signed(noteSum)}`);
     // Each idea is explained once, ever. The intro has its own captions for them.
-    // A phone has no room for a second line beside the load: there the coin and the safe's figure tell the rest.
-    if (viewport.h < SHORT_SCREEN) noteSub.textContent = '';
+    // A phone has no room for a second line beside the load: there the first line carries the amount.
+    if (short) noteSub.textContent = '';
     else if (lie) noteSub.textContent = lieMoney(good, delta);
     else if (!again) {
       const explain = why.told && delta !== 0 && !told[reason] && !intro;
@@ -886,8 +894,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       if (explain) tell(reason);
     }
     tipRow.classList.add('noted', good ? 'gain' : 'loss');
-    tipRow.classList.toggle('lied', lie);
-    noteTimer = window.setTimeout(clearTipNote, lie ? LIE_NOTE_MS : TIP_NOTE_MS);
+    tipRow.classList.toggle('lied', big);
+    noteTimer = window.setTimeout(clearTipNote, big ? LIE_NOTE_MS : TIP_NOTE_MS);
     if (good) {
       if (!again) playSfx('coin', 0.35);
       pulse(tipChip, [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], 450);

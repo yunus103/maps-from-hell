@@ -21,9 +21,10 @@ const ASKS_MS = 4000;
 type Button = (parent: HTMLElement, label: L10n, key: string, onClick: () => void, cls?: string) => HTMLButtonElement;
 const small = (b: HTMLElement, text: string) => b.querySelector('.btn-label')!.append(el('small', 'btn-note', undefined, text));
 
+export const runNote = (run: SavedRun): string => tx(T.resume_sub, { t: run.clockText, pay: money(run.money) });
+
 export function resumeButtons(parent: HTMLElement, button: Button, run: SavedRun, go: { resume(): void; end(): void; restart(): void }) {
-  const pay = money(run.money);
-  small(button(parent, T.resume, 'Enter', go.resume, 'btn-primary btn-big'), tx(T.resume_sub, { t: run.clockText, pay }));
+  small(button(parent, T.resume, 'Enter', go.resume, 'btn-primary btn-big'), runNote(run));
   // Nothing earned yet: nothing to close, the shift simply starts over.
   if (run.money < 1 && run.deliveries === 0) return void button(parent, T.restart, '', go.restart, 'btn-secondary btn-end-run');
   const end = button(parent, T.end, '', go.end, 'btn-secondary btn-end-run');
@@ -31,7 +32,7 @@ export function resumeButtons(parent: HTMLElement, button: Button, run: SavedRun
   const show = (asking: boolean) => {
     end.classList.toggle('btn-danger', asking);
     label.textContent = tx(asking ? T.sure : T.end);
-    if (!asking) small(end, tx(T.end_sub, { pay }));
+    if (!asking) small(end, tx(T.end_sub, { pay: money(run.money) }));
   };
   show(false);
   // It uses up one of the week's shifts, so the first press only asks.
