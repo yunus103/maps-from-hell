@@ -45,6 +45,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .wk-msg { font-weight: 900; }
 .wk-msg.good { color: var(--green); }
 .wk-msg.bad { color: var(--red); }
+.wk-prize { font-size: max(12px, 0.95em); opacity: 0.8; }
 .wk-strip {
   width: 20em; max-width: 100%; padding: 0.4em 0.8em 0.5em; color: var(--ink);
   background: var(--cream); border: var(--line); border-radius: 0.7em; box-shadow: var(--drop);

@@ -18,6 +18,10 @@ import { replacedBy } from '../game/updates';
 import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
+import { drawnCard } from './cardFace';
+import { foundLine, streakStamp } from './slipStory';
+import { openRanks } from './rankPanel';
+import { streak } from '../game/streak';
 import './cards.css';
 import { FTUE_PAY } from '../game/shift';
 import { createCityPicker } from './cityPicker';
@@ -64,6 +68,7 @@ function mmss(sec: number): string {
 // Hooks main owns beyond ScreenActions: the share card and the Daily Route.
 export type ScreenExtras = {
   share(): Promise<'shared' | 'saved' | 'cancelled'>;
+  prepareShare(): void;
   dailyStatus(): DailyStatus;
   startDaily(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
@@ -149,6 +154,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
     el('p', 'rank-line', status, `${tx(career().rank.name)} · ${weekLine(weekView())}`);
+    const { days } = streak();
+    if (days > 1) streakStamp(status, days);
+    if (!hired) foundLine(col, {}, () => openRanks(sc));
     if (hired) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(FTUE_PAY) }));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
@@ -204,7 +212,12 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     } else if (d.played) label = `${label} · ${tx(S.daily_tomorrow)}`;
     const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, 'btn-secondary btn-daily');
     if (d.played && !d.summary) b.disabled = true;
-    b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, tx(S.daily_hint)));
+    b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, dailyHint(d)));
+  }
+
+  function dailyHint(d: DailyStatus): string {
+    if (d.played) return tx(S.daily_hint);
+    return d.yesterday === undefined ? tx(S.daily_open) : tx(S.daily_yesterday, { pay: d.yesterday < 0 ? `−${money(-d.yesterday)}` : money(d.yesterday) });
   }
 
   // ---------- order board ----------
@@ -354,16 +367,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   // ---------- the start of a shift: YOLDAŞ's update, then the courier's cards ----------
-  function drawnCard(u: UpdateDef): HTMLElement {
-    const perk = u.family === 'perk';
-    const card = el('div', `upd-img upd-fb${perk ? ' upd-perk-card' : ''}`);
-    const panel = el('div', 'upd-fb-panel', card);
-    el('div', 'upd-fb-title', panel, tx(u.name));
-    cardIcon(u, 'upd-fb-art', panel);
-    el('div', 'upd-fb-brand', panel, tx(perk ? S.card_brand_perk : S.card_brand_update));
-    return card;
-  }
-
   function cardFace(parent: HTMLElement, u: UpdateDef) {
     el('div', 'upd-face upd-front', parent).append(drawnCard(u));
   }
@@ -513,7 +516,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // ---------- shift end, week end ----------
   const week = createWeekScreens({
     screen, button, startShift: actions.startShift, closeWeek: actions.closeWeek, playFinale: actions.playFinale, quitToTitle: actions.quitToTitle,
-    openGarage: extras.openGarage, share: doShare,
+    openGarage: extras.openGarage, share: doShare, prepareShare: extras.prepareShare,
   });
 
   // Not routed through act(): sharing keeps the screen, and the share sheet needs this click's user activation.

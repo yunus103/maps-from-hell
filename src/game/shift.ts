@@ -1265,7 +1265,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   return {
-    state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickPair, closeUpdate, pickCard, nearMiss, setPaused, update, onNavEvent, applyDamage,
+    state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, tellsOfCrash: log.isStory, toTitle, pickOffer, pickPair, closeUpdate, pickCard, nearMiss, setPaused, update, onNavEvent, applyDamage,
     acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

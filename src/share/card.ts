@@ -1,117 +1,135 @@
 import type { L10n, ShiftSummary } from '../game/types';
-import { getLang, tx } from '../game/lang';
-import { deliver } from './output';
-import { activeVehicle } from '../game/vehicles';
-import { equippedCosmetic } from '../game/cosmetics';
 import type { Totals } from '../game/totals';
-import { decimal } from '../ui/format';
+import { lieText } from '../game/lieText';
+import { getLang, tx } from '../game/lang';
+import { herFace } from '../ui/slipStory';
+import { isTouch } from '../ui/touch';
+import { crashPhoto } from './crashPhoto';
+import { deliver } from './output';
 
-// Share card of a shift, or of the whole career after the final scene: a 1200×630 PNG (the size link previews use) plus
-// a Wordle-style text version.
+// Share card of a shift, or of the whole career after the final scene: one brag, the day's lie with its photo, her face,
+// and the question to whoever sees it. Upright (1080×1920, a story) on phones, 1200×630 (what link previews use)
+// elsewhere, plus a text version; the Daily Route's adds Wordle-style marks.
 
 export type ShareMark = 'ok' | 'late' | 'fail' | 'wall';
 type ShiftShare = {
   summary: ShiftSummary;
   marks: ShareMark[]; // one per order outcome and fake-wall hit, in order
-  walls: number;
-  smashed: number; // loads that arrived as a mess
-  header?: string; // e.g. "Daily Route #12"; replaces the default kicker
+  header?: string; // e.g. "Daily Route #12"
 };
 export type ShareData = ShiftShare | { career: Totals };
+export type ShareFormat = 'story' | 'link';
 
-const W = 1200;
-const H = 630;
 const MARK: Record<ShareMark, string> = { ok: '🟩', late: '🟨', fail: '🟥', wall: '🧱' };
-const MAX_MARKS = 40; // the most recent; older ones are dropped
-const MARK_ROWS = 2;
-const MARK_MAX_PX = 40;
+const MAX_MARKS = 16; // the most recent; older ones are dropped
 const INK = '#26221f';
-const CREAM = '#e8dcc2';
+const CREAM = '#f4ecd9';
 const ORANGE = '#d9702e';
+const RAY = '#e58a45';
+const GOLD = '#f0b43c';
+const RED = '#b83a30';
+const GREEN = '#2f7d4f';
+const ASPHALT = '#504d4b';
 const FONT = '"Nunito", "Segoe UI", system-ui, sans-serif';
+const SITE = 'mapsfromhell.com';
 
 const T = {
-  kicker: { en: 'Shift report', tr: 'Mesai raporu' },
-  towed: { en: 'Totalled the car. YOLDAŞ called it "a shortcut".', tr: 'Arabayı hurdaya çevirdim. YOLDAŞ "kestirme" dedi.' },
-  fired: { en: 'Suspended by an app that lies for a living.', tr: 'Yalan söylemek işi olan bir uygulama beni uzaklaştırdı.' },
-  walls: { en: 'Drove into {n} walls because an app told me to.', tr: 'Bir uygulama dedi diye {n} duvara girdim.' },
-  record: { en: 'New record. YOLDAŞ takes full credit.', tr: 'Yeni rekor. YOLDAŞ tüm övgüyü üstleniyor.' },
-  smashed: { en: '{n} packages delivered as abstract art.', tr: '{n} paket soyut sanat olarak teslim edildi.' },
-  survived: { en: 'Survived a shift with YOLDAŞ. Mostly.', tr: "YOLDAŞ'la bir mesaiyi atlattım. Çoğunlukla." },
-  trusted: { en: 'Trusted YOLDAŞ {n}×', tr: "YOLDAŞ'a {n} kez güvendim" },
-  walls_stat: { en: 'Walls hit {n}', tr: 'Duvara {n} kez' },
-  smashed_stat: { en: 'Packages smashed {n}', tr: 'Kırılan paket {n}' },
-  drift: { en: 'Drift {n}', tr: 'Drift {n}' },
-  career_kicker: { en: 'The end (of the demo)', tr: 'Demo bitti' },
-  career_head: { en: "I don't need YOLDAŞ any more. She's taking it badly.", tr: "Artık YOLDAŞ'a muhtaç değilim. Kendisi kabullenemedi." },
-  career_work: { en: '{w} weeks · {d} deliveries', tr: '{w} hafta · {d} teslimat' },
-  career_lies: { en: 'Caught {c} lies, fell for {b}', tr: '{c} yalan yakaladım, {b} yalan yuttum' },
-  career_stolen: { en: 'She stole ₺{n}', tr: 'Benden ₺{n} çaldı' },
-  footer: { en: 'your route, our idea · mapsfromhell.com', tr: 'senin rotan, bizim fikrimiz · mapsfromhell.com' },
+  fooled_top: { tr: 'YOLDAŞ beni', en: 'YOLDAŞ fooled me' },
+  fooled_big: { tr: '{n} kez', en: '{n} times' },
+  fooled_once: { tr: '1 kez', en: 'once' },
+  fooled_end: { tr: 'kandırdı', en: 'in one shift' },
+  stole: { tr: '{n} lira çaldı', en: 'She stole ₺{n}' },
+  caught_top: { tr: 'YOLDAŞ’ın', en: 'I caught' },
+  caught_big: { tr: '{n} yalanını', en: '{n} lies' },
+  caught_once: { tr: '1 yalanını', en: 'one lie' },
+  caught_end: { tr: 'yakaladım', en: 'YOLDAŞ told me' },
+  none_eaten: { tr: 'Hiçbirini yemedim', en: 'Fell for none' },
+  some_eaten: { tr: '{n} tanesini yuttum', en: 'Fell for {n}' },
+  day_top: { tr: 'YOLDAŞ’la bir mesai', en: 'One shift with YOLDAŞ' },
+  day_end: { tr: '{n} teslimat', en: '{n} deliveries' },
+  day_none: { tr: '0 teslimat', en: '0 deliveries' },
+  day_none_end: { tr: 'ama yol güzeldi', en: 'but a lovely drive' },
+  career_top: { tr: 'YOLDAŞ bana', en: 'YOLDAŞ told me' },
+  career_big: { tr: '{n} yalan', en: '{n} lies' },
+  career_end: { tr: 'söyledi', en: 'and I’m still here' },
+  career_note: { tr: '{w} hafta, {d} teslimat, {c} yalan yakaladım. Artık ona muhtaç değilim.', en: '{w} weeks, {d} deliveries, {c} lies caught. I don’t need her any more.' },
+  ask_fooled: { tr: 'Sen kaç kez kanarsın?', en: 'How long would you last?' },
+  ask_caught: { tr: 'Sen kaçını yakalarsın?', en: 'How many would you catch?' },
+  ask_day: { tr: 'Sen kaç yaparsın?', en: 'What would you make?' },
+  you: { tr: 'Sen?', en: 'You?' },
+  // her word on it
+  say_fooled: { tr: 'Kestirmeydi canım.', en: 'It was a shortcut, honey.' },
+  say_quiet: { tr: 'Ben ağzımı açmadım.', en: 'I never said a word.' },
+  say_furious: { tr: 'Dinleseydin!', en: 'Should have listened!' },
+  say_caught: { tr: 'Bu sayılmaz.', en: 'That one doesn’t count.' },
+  say_towed: { tr: 'Direksiyonda ben yoktum.', en: 'I wasn’t the one driving.' },
+  say_fired: { tr: 'Şikâyet eden ben değilim.', en: 'It wasn’t me who complained.' },
+  say_career: { tr: 'Nereye gidiyorsun?', en: 'Where are you going?' },
 } satisfies Record<string, L10n>;
-
-function headline(d: ShareData): string {
-  if ('career' in d) return tx(T.career_head);
-  const s = d.summary;
-  if (s.reason === 'towed') return tx(T.towed);
-  if (s.reason === 'fired') return tx(T.fired);
-  if (!s.unranked && s.total > 0 && s.total >= s.best) return tx(T.record);
-  if (d.walls >= 3) return tx(T.walls, { n: d.walls });
-  if (d.smashed >= 2) return tx(T.smashed, { n: d.smashed });
-  return tx(T.survived);
-}
-
-function portrait(d: ShareData): string {
-  if ('career' in d) return 'offended.png';
-  const s = d.summary;
-  if (s.reason === 'fired') return 'offended.png';
-  if (s.reason === 'towed') return 'panic.png';
-  if (!s.unranked && s.total > 0 && s.total >= s.best) return 'impressed.png';
-  if (d.walls >= 3) return 'deceptive.png';
-  return d.summary.rating < 3.5 ? 'sarcastic.png' : 'passive_aggressive.png';
-}
-
-// The ride and its bling: "Courier Moto · Evil eye bead · “ÇARPMA ÇAYIM DÖKÜLÜR”".
-function rideLine(): string {
-  const v = activeVehicle();
-  const bits = [tx(v.name)];
-  for (const slot of ['mirror', 'roof'] as const) {
-    const c = equippedCosmetic(slot);
-    if (c) bits.push(tx(c.name));
-  }
-  const sticker = equippedCosmetic('sticker');
-  if (sticker?.text) bits.push(`“${sticker.text}”`);
-  return bits.join(' · ');
-}
 
 const num = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');
 
-const kickerOf = (d: ShareData): string => ('career' in d ? tx(T.career_kicker) : d.header ?? tx(T.kicker));
-const marksOf = (d: ShareData): ShareMark[] => ('career' in d ? [] : d.marks);
-
-function statLines(d: ShareData): string[] {
-  if ('career' in d) {
-    const c = d.career;
-    return [tx(T.career_work, { w: c.weeks, d: num(c.deliveries) }), tx(T.career_lies, { c: num(c.caught), b: num(c.believed) }), tx(T.career_stolen, { n: num(c.stolen) }), rideLine()];
-  }
-  const s = d.summary;
-  const a = [tx(T.trusted, { n: s.trusted }), tx(T.walls_stat, { n: d.walls })];
-  if (d.smashed > 0) a.push(tx(T.smashed_stat, { n: d.smashed }));
-  const total = s.total < 0 ? `−₺${num(-s.total)}` : `₺${num(s.total)}`;
-  return [a.join(' · '), [tx(T.drift, { n: num(s.driftScore) }), total, `★ ${decimal(s.rating, 1)}`].join(' · '), rideLine()];
+interface Brag {
+  top: string;
+  big: string;
+  end: string;
+  tag: string | null;
+  good: boolean;
+  ask: L10n;
+  say: L10n;
+  face: string; // ui/share/<face>.webp
+  note: string | null; // the day's lie, in the player's words
 }
 
-// At most MARK_ROWS rows of equal length.
-function markRows(marks: ShareMark[]): string[] {
-  const shown = marks.slice(-MAX_MARKS).map((m) => MARK[m]);
-  const perRow = Math.max(1, Math.ceil(shown.length / MARK_ROWS));
-  const rows: string[] = [];
-  for (let i = 0; i < shown.length; i += perRow) rows.push(shown.slice(i, i + perRow).join(''));
-  return rows;
+function brag(d: ShareData): Brag {
+  if ('career' in d) {
+    const c = d.career;
+    return {
+      top: tx(T.career_top), big: tx(T.career_big, { n: num(c.caught + c.believed) }), end: tx(T.career_end), tag: tx(T.stole, { n: num(c.stolen) }), good: true,
+      ask: T.ask_fooled, say: T.say_career, face: 'offended', note: tx(T.career_note, { w: c.weeks, d: num(c.deliveries), c: num(c.caught) }),
+    };
+  }
+  const s = d.summary;
+  const { liesDodged: caught, liesFollowed: eaten } = s;
+  const mood = s.story?.mood ?? 0;
+  const good = caught > eaten;
+  const end = s.reason === 'towed' ? T.say_towed : s.reason === 'fired' ? T.say_fired : null;
+  const note = s.story?.lie ? lieText(s.story.lie, true) : null;
+  const base = { good, note, face: s.reason === 'towed' ? 'panic' : herFace(mood, good) };
+  if (caught + eaten === 0) {
+    const worked = s.deliveries > 0;
+    return {
+      ...base, top: tx(T.day_top), big: worked ? `₺${num(Math.max(0, s.total))}` : tx(T.day_none), end: worked ? tx(T.day_end, { n: s.deliveries }) : tx(T.day_none_end),
+      tag: null, ask: T.ask_day, say: end ?? T.say_quiet,
+    };
+  }
+  if (good) {
+    return {
+      ...base, top: tx(T.caught_top), big: caught === 1 ? tx(T.caught_once) : tx(T.caught_big, { n: caught }), end: tx(T.caught_end),
+      tag: eaten ? tx(T.some_eaten, { n: eaten }) : tx(T.none_eaten), ask: T.ask_caught, say: end ?? (mood >= 2 ? T.say_furious : T.say_caught),
+    };
+  }
+  return {
+    ...base, top: tx(T.fooled_top), big: eaten === 1 ? tx(T.fooled_once) : tx(T.fooled_big, { n: eaten }), end: tx(T.fooled_end),
+    tag: s.safeCut ? tx(T.stole, { n: num(s.safeCut) }) : null, ask: T.ask_fooled, say: end ?? (mood >= 2 ? T.say_furious : T.say_fooled),
+  };
+}
+
+// ---------- drawing ----------
+type G = CanvasRenderingContext2D;
+
+// Resolves null when the file is missing.
+function load(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
 }
 
 // Breaks text into at most `maxLines` lines at the largest font size (from `size` down) that fits `maxW`.
-function wrapFit(g: CanvasRenderingContext2D, text: string, maxW: number, size: number, maxLines: number): { lines: string[]; px: number } {
+function wrapFit(g: G, text: string, maxW: number, size: number, maxLines: number): { lines: string[]; px: number } {
   for (let px = size; ; px -= 2) {
     g.font = `900 ${px}px ${FONT}`;
     const lines: string[] = [];
@@ -128,134 +146,269 @@ function wrapFit(g: CanvasRenderingContext2D, text: string, maxW: number, size: 
   }
 }
 
-// Resolves null when the file is missing (optional art).
-function load(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
+function tilted(g: G, x: number, y: number, deg: number, draw: () => void) {
+  g.save();
+  g.translate(x, y);
+  g.rotate((deg * Math.PI) / 180);
+  draw();
+  g.restore();
+}
+
+function box(g: G, x: number, y: number, w: number, h: number, r: number, fill: string, line = 7, drop = 9) {
+  g.beginPath();
+  g.roundRect(x, y + drop, w, h, r);
+  g.fillStyle = INK;
+  g.fill();
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+  g.fillStyle = fill;
+  g.fill();
+  g.lineWidth = line;
+  g.strokeStyle = INK;
+  g.stroke();
+}
+
+function burst(g: G, w: number, h: number, cx: number, cy: number) {
+  g.fillStyle = ORANGE;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = RAY;
+  const far = w + h;
+  const rays = 14;
+  for (let i = 0; i < rays; i++) {
+    const a = ((i + 0.2) / rays) * Math.PI * 2;
+    const b = a + Math.PI / rays;
+    g.beginPath();
+    g.moveTo(cx, cy);
+    g.lineTo(cx + Math.cos(a) * far, cy + Math.sin(a) * far);
+    g.lineTo(cx + Math.cos(b) * far, cy + Math.sin(b) * far);
+    g.fill();
+  }
+}
+
+// The road along the bottom edge, its top at `y`.
+function road(g: G, w: number, h: number, y: number) {
+  g.fillStyle = INK;
+  g.fillRect(0, y - 12, w, h);
+  g.fillStyle = ASPHALT;
+  g.fillRect(0, y, w, h);
+  g.strokeStyle = GOLD;
+  g.lineWidth = 8;
+  g.setLineDash([52, 36]);
+  g.beginPath();
+  g.moveTo(-20, y + 24);
+  g.lineTo(w, y + 24);
+  g.stroke();
+  g.setLineDash([]);
+}
+
+// Lettering as on the logo: a fat ink outline and a hard shadow below. Returns the height it took.
+function lettering(g: G, text: string, x: number, y: number, maxW: number, size: number, fill: string, center: boolean): number {
+  const upper = text.toLocaleUpperCase(getLang());
+  const { px } = wrapFit(g, upper, maxW, size, 1);
+  g.textAlign = center ? 'center' : 'left';
+  g.textBaseline = 'alphabetic';
+  g.lineJoin = 'round';
+  g.strokeStyle = g.fillStyle = INK;
+  g.lineWidth = px * 0.2;
+  const base = y + px * 0.8;
+  g.strokeText(upper, x, base);
+  g.strokeText(upper, x, base + px * 0.07);
+  g.fillStyle = fill;
+  g.fillText(upper, x, base);
+  g.textAlign = 'left';
+  return px * 0.98;
+}
+
+// `left`: the pill's left end instead of its middle is at cx.
+function label(g: G, text: string, cx: number, cy: number, size: number, fill: string, ink: string, maxW: number, deg = 0, left = false) {
+  const { px } = wrapFit(g, text, maxW, size, 1);
+  const w = g.measureText(text).width + px * 1.1;
+  tilted(g, left ? cx + w / 2 : cx, cy, deg, () => {
+    const h = px * 1.6;
+    box(g, -w / 2, -h / 2, w, h, px * 0.4, fill, px * 0.13, px * 0.16);
+    g.fillStyle = ink;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 0, px * 0.06);
+    g.textAlign = 'left';
   });
 }
 
-function fitText(g: CanvasRenderingContext2D, text: string, maxW: number, size: number, weight = 900): void {
-  let s = size;
-  do g.font = `${weight} ${s}px ${FONT}`;
-  while (g.measureText(text).width > maxW && (s -= 2) > 14);
-}
-
-export async function renderShareCard(d: ShareData): Promise<Blob> {
-  const [bg, logo, face] = await Promise.all([
-    load('ui/brand/share_bg.png'),
-    load('ui/brand/logo_en.png'), // the transparent logo; logo_tr.png has an opaque box
-    load(`ui/yoldas/${portrait(d)}`),
-  ]);
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d')!;
-
-  if (bg) g.drawImage(bg, 0, 0, W, H);
-  else {
-    const grad = g.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, '#3a3430');
-    grad.addColorStop(1, INK);
-    g.fillStyle = grad;
-    g.fillRect(0, 0, W, H);
-    // A fat orange road stripe, the app's accent.
-    g.save();
-    g.translate(W * 0.78, H * 0.5);
-    g.rotate(-0.35);
-    g.fillStyle = ORANGE;
-    g.fillRect(-90, -700, 180, 1400);
-    g.setLineDash([46, 34]);
-    g.strokeStyle = CREAM;
-    g.lineWidth = 10;
-    g.beginPath();
-    g.moveTo(0, -700);
-    g.lineTo(0, 700);
-    g.stroke();
-    g.restore();
+// The day's lie: a photo with its caption, or a note without one. Centred on 0/0, `w` wide. Her face stands on the
+// right quarter: the text keeps clear of it.
+function lieCard(g: G, photo: HTMLCanvasElement | null, note: string, w: number, kicker: string) {
+  const pad = w * 0.045;
+  const inner = w - pad * 2;
+  const picH = photo ? (inner * photo.height) / photo.width : 0;
+  const { lines, px } = wrapFit(g, note, inner * 0.72, w * (photo ? 0.062 : 0.088), photo ? 2 : 4);
+  const textH = lines.length * px * 1.18;
+  const headH = photo ? 0 : w * 0.085;
+  const h = pad + headH + picH + pad * 0.7 + textH + pad * 0.8;
+  box(g, -w / 2, -h / 2, w, h, 10, CREAM);
+  let y = -h / 2 + pad;
+  if (photo) {
+    g.drawImage(photo, -inner / 2, y, inner, picH);
+    g.lineWidth = 5;
+    g.strokeRect(-inner / 2, y, inner, picH);
+    y += picH;
+  } else {
+    g.font = `900 ${w * 0.05}px ${FONT}`;
+    g.fillStyle = '#a9531d';
+    g.textBaseline = 'alphabetic';
+    g.fillText(kicker.toLocaleUpperCase(getLang()), -inner / 2, y + w * 0.05);
+    y += headH;
   }
-
-  // share_bg.png is a cream sheet inside a road frame: ink text, kept inside the frame's empty centre (≈130..1070 ×
-  // 85..525). The drawn fallback is dark: cream text out to a smaller margin.
-  const L = bg
-    ? { pad: 128, top: 92, bottom: 522, logoH: 84, face: 330, text: INK, soft: 'rgba(38, 34, 31, 0.82)', pill: INK, pillText: CREAM, shadow: false, footer: false }
-    : { pad: 56, top: 50, bottom: H - 70, logoH: 130, face: 360, text: CREAM, soft: 'rgba(232, 220, 194, 0.9)', pill: CREAM, pillText: INK, shadow: true, footer: true };
-  const { pad } = L;
-  if (logo) g.drawImage(logo, pad - 6, L.top - 22, (logo.width / logo.height) * L.logoH, L.logoH);
-  // Portrait: big, right side, standing on the bottom of the content area.
-  const faceX = W - pad - L.face + 20;
-  if (face) g.drawImage(face, faceX, L.bottom - L.face + 10, L.face, L.face);
-
-  // Kicker pill (Daily Route header goes here).
-  const kicker = 'header' in d && d.header ? d.header : `YOLDAŞ · ${kickerOf(d)}`;
-  g.font = `900 26px ${FONT}`;
-  const kw = g.measureText(kicker).width + 36;
-  g.fillStyle = L.pill;
-  g.beginPath();
-  g.roundRect(W - pad - kw, L.top - 18, kw, 46, 23);
-  g.fill();
-  g.fillStyle = L.pillText;
-  g.textBaseline = 'middle';
-  g.fillText(kicker, W - pad - kw + 18, L.top + 5);
-
-  const textW = faceX - pad - 24;
+  y += pad * 0.7;
+  g.font = `900 ${px}px ${FONT}`;
+  g.fillStyle = INK;
   g.textBaseline = 'alphabetic';
-  g.fillStyle = L.text;
-  if (L.shadow) {
-    g.shadowColor = INK;
-    g.shadowOffsetY = 4;
+  for (const l of lines) {
+    y += px * 1.18;
+    g.fillText(l, -inner / 2, y - px * 0.28);
   }
-  const head = wrapFit(g, headline(d), textW, 54, 2);
-  let y = L.top + L.logoH + 10 + head.px;
-  for (const line of head.lines) {
-    g.fillText(line, pad, y);
-    y += head.px * 1.12;
-  }
-  g.shadowOffsetY = 0;
-
-  g.fillStyle = L.soft;
-  y += 12;
-  for (const line of statLines(d)) {
-    fitText(g, line, textW, 32, 800);
-    g.fillText(line, pad, y);
-    y += 44;
-  }
-
-  // Marks fill the space left above the bottom edge, shrinking to fit both the width and the height.
-  const marks = marksOf(d);
-  const rows = markRows(marks);
-  if (rows.length) {
-    const perRow = Math.ceil(marks.slice(-MAX_MARKS).length / rows.length);
-    const room = Math.max(L.bottom - y, 30);
-    const px = Math.max(16, Math.min(MARK_MAX_PX, textW / (perRow * 1.2), room / (rows.length * 1.15 + 0.3)));
-    g.font = `${px}px ${FONT}`;
-    y += px * 0.3;
-    for (const row of rows) {
-      y += px * 1.15;
-      g.fillText(row, pad, Math.min(y, L.bottom));
-    }
-  }
-
-  if (L.footer) {
-    g.font = `800 22px ${FONT}`;
-    g.globalAlpha = 0.6;
-    g.fillStyle = L.text;
-    g.fillText(tx(T.footer), pad, H - 30);
-    g.globalAlpha = 1;
-  }
-
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'));
 }
+
+// A cut-out sticker: the picture on a fat cream rim.
+function sticker(g: G, img: HTMLImageElement, cx: number, cy: number, size: number, deg: number) {
+  const rim = document.createElement('canvas');
+  rim.width = rim.height = Math.ceil(size);
+  const r = rim.getContext('2d')!;
+  r.drawImage(img, 0, 0, size, size);
+  r.globalCompositeOperation = 'source-in';
+  r.fillStyle = CREAM;
+  r.fillRect(0, 0, size, size);
+  tilted(g, cx, cy, deg, () => {
+    const d = size * 0.028;
+    for (let i = 0; i < 16; i++) g.drawImage(rim, -size / 2 + Math.cos((i / 8) * Math.PI) * d, -size / 2 + Math.sin((i / 8) * Math.PI) * d);
+    g.drawImage(img, -size / 2, -size / 2, size, size);
+  });
+}
+
+// Her words, the tail pointing down (or up) at x = tail.
+function bubble(g: G, text: string, cx: number, cy: number, maxW: number, size: number, tail: number) {
+  const { lines, px } = wrapFit(g, text, maxW, size, 2);
+  const w = Math.max(...lines.map((l) => g.measureText(l).width)) + px * 1.3;
+  const h = lines.length * px * 1.15 + px * 0.9;
+  const bottom = cy + h / 2;
+  const tip = () => {
+    g.beginPath();
+    g.moveTo(cx + tail - px * 0.45, bottom - 5);
+    g.lineTo(cx + tail + px * 0.25, bottom + px * 0.85);
+    g.lineTo(cx + tail + px * 0.45, bottom - 5);
+  };
+  box(g, cx - w / 2, cy - h / 2, w, h, px * 0.7, '#fffaf0', 7, 0);
+  tip();
+  g.fillStyle = '#fffaf0';
+  g.fill();
+  g.stroke();
+  g.fillStyle = INK;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `900 ${px}px ${FONT}`;
+  lines.forEach((l, i) => g.fillText(l, cx, cy + (i - (lines.length - 1) / 2) * px * 1.15 + px * 0.05));
+  g.textAlign = 'left';
+}
+
+const KICKER: L10n = { tr: 'Günün yalanı', en: 'Lie of the day' };
+const KICKER_CAUGHT: L10n = { tr: 'Yutmadığım yalan', en: 'I saw through this one' };
+
+interface Art { b: Brag; logo: HTMLImageElement | null; face: HTMLImageElement | null; photo: HTMLCanvasElement | null; header: string | null; marks: string; kicker: string }
+
+function drawStory(g: G, a: Art) {
+  const [W, H] = [1080, 1920];
+  const mid = W / 2;
+  burst(g, W, H, mid, 1010);
+  road(g, W, H, 1640);
+  // Instagram's own bars cover about 250 px at the top and the bottom: nothing there that has to be read.
+  if (a.logo) g.drawImage(a.logo, mid - 235, 190, 470, (470 * a.logo.height) / a.logo.width);
+  let y = 480;
+  if (a.header) {
+    label(g, a.header, mid, 500, 42, INK, CREAM, 800);
+    y = 556;
+  }
+  y += lettering(g, a.b.top, mid, y, 960, 92, CREAM, true);
+  y += lettering(g, a.b.big, mid, y + 8, 960, 230, a.b.good ? GOLD : '#ffffff', true);
+  lettering(g, a.b.end, mid, y - 2, 960, 118, CREAM, true);
+  if (a.b.note) tilted(g, 470, a.photo ? 1310 : 1290, -3.5, () => lieCard(g, a.photo, a.b.note!, a.photo ? 780 : 800, a.kicker));
+  const size = a.b.note ? 470 : 620;
+  if (a.face) sticker(g, a.face, a.b.note ? 865 : mid + 40, a.b.note ? 1410 : 1330, size, 6);
+  bubble(g, tx(a.b.say), a.b.note ? 800 : 300, a.b.note ? (a.photo ? 1085 : 1050) : 1030, 420, 46, a.b.note ? 60 : 110);
+  if (a.b.tag) label(g, a.b.tag, a.b.note ? 84 : mid, a.photo ? 968 : 940, 58, a.b.good ? GREEN : RED, CREAM, 520, -5, !!a.b.note);
+  if (a.marks) {
+    g.font = `44px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(a.marks, mid, 1700);
+    g.textAlign = 'left';
+  }
+  const ask = tx(a.b.ask);
+  lettering(g, ask, mid, a.marks ? 1732 : 1700, 900, a.marks ? 56 : 66, CREAM, true);
+  label(g, SITE, mid, 1838, 44, GOLD, INK, 700);
+}
+
+function drawLink(g: G, a: Art) {
+  const [W, H] = [1200, 630];
+  burst(g, W, H, 820, 300);
+  road(g, W, H, 528);
+  const left = 48;
+  const room = 515;
+  if (a.logo) g.drawImage(a.logo, left - 6, 22, 232, (232 * a.logo.height) / a.logo.width);
+  if (a.header) label(g, a.header, 306, 88, 26, INK, CREAM, 260, 0, true);
+  let y = 178;
+  y += lettering(g, a.b.top, left, y, room, 58, CREAM, false);
+  y += lettering(g, a.b.big, left, y + 6, room, 138, a.b.good ? GOLD : '#ffffff', false);
+  lettering(g, a.b.end, left, y, room, 72, CREAM, false);
+  if (a.b.note) tilted(g, 850, a.photo ? 268 : 290, 3, () => lieCard(g, a.photo, a.b.note!, a.photo ? 520 : 500, a.kicker));
+  if (a.face) sticker(g, a.face, a.b.note ? 1080 : 900, a.b.note ? 410 : 330, a.b.note ? 250 : 400, 6);
+  bubble(g, tx(a.b.say), a.b.note ? 1040 : 700, a.photo ? 215 : a.b.note ? 110 : 90, 260, 26, a.b.note ? 40 : 70);
+  if (a.b.tag) label(g, a.b.tag, left, 470, 34, a.b.good ? GREEN : RED, CREAM, 320, -3, true);
+  if (a.marks) {
+    g.font = `26px ${FONT}`;
+    g.textBaseline = 'middle';
+    g.fillStyle = CREAM;
+    g.fillText(a.marks, 400, 470);
+  }
+  lettering(g, tx(a.b.ask), left, 562, 640, 46, CREAM, false);
+  label(g, SITE, 1010, 588, 30, GOLD, INK, 340);
+}
+
+const SIZE: Record<ShareFormat, [number, number]> = { story: [1080, 1920], link: [1200, 630] };
+
+export async function renderShareCard(d: ShareData, format: ShareFormat): Promise<Blob> {
+  const b = brag(d);
+  const [logo, face] = await Promise.all([load('ui/share/logo.webp'), load(`ui/share/${b.face}.webp`)]);
+  const lie = 'career' in d ? null : d.summary.story?.lie;
+  const photo = lie && !lie.caught ? crashPhoto(lie.edge) : null;
+  const c = document.createElement('canvas');
+  [c.width, c.height] = SIZE[format];
+  const art: Art = { b, logo, face, photo, header: 'header' in d ? d.header ?? null : null, marks: marksOf(d), kicker: tx(lie?.caught ? KICKER_CAUGHT : KICKER) };
+  (format === 'story' ? drawStory : drawLink)(c.getContext('2d')!, art);
+  return new Promise((resolve, reject) => c.toBlob((x) => (x ? resolve(x) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.92));
+}
+
+const marksOf = (d: ShareData): string => ('header' in d && d.header ? d.marks.slice(-MAX_MARKS).map((m) => MARK[m]).join('') : '');
 
 export function shareText(d: ShareData): string {
-  const rows = markRows(marksOf(d));
-  return [`Maps From Hell · ${kickerOf(d)}`, headline(d), ...rows, ...statLines(d), 'https://mapsfromhell.com/?utm_source=share'].join('\n');
+  const b = brag(d);
+  const told = b.ask === T.ask_day ? `${b.top}: ${b.big}, ${b.end}` : `${b.top} ${b.big} ${b.end}`;
+  const head = `${told}${b.tag ? `, ${b.tag.charAt(0).toLocaleLowerCase(getLang())}${b.tag.slice(1)}` : ''}. ${tx(T.you)}`;
+  const lines = ['header' in d && d.header, head, marksOf(d), b.note && `${b.note}.`.replace(/\.\.$/, '.'), `https://${SITE}/?utm_source=share`];
+  return lines.filter(Boolean).join('\n');
+}
+
+const formatHere = (): ShareFormat => (isTouch() ? 'story' : 'link');
+
+// The card of the screen on show, drawn ahead: a phone opens its share sheet only right after the tap.
+let ready: { of: object; lang: string; blob: Promise<Blob> } | null = null;
+const subject = (d: ShareData): object => ('career' in d ? d.career : d.summary);
+export function prepareShareCard(d: ShareData): Promise<Blob> {
+  if (ready?.of === subject(d) && ready.lang === getLang()) return ready.blob;
+  const blob = renderShareCard(d, formatHere());
+  ready = { of: subject(d), lang: getLang(), blob };
+  blob.catch(() => (ready = null)); // the next tap tries again
+  return blob;
 }
 
 export async function shareCard(d: ShareData): Promise<'shared' | 'saved' | 'cancelled'> {
-  const blob = await renderShareCard(d);
-  return deliver(blob, 'maps-from-hell-shift.png', shareText(d));
+  return deliver(await prepareShareCard(d), 'maps-from-hell.jpg', shareText(d));
 }

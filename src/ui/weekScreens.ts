@@ -4,12 +4,18 @@ import { getLang, tx } from '../game/lang';
 import { PARTS, partLevels, walletBalance } from '../game/economy';
 import { totals } from '../game/totals';
 import { activeVehicle, partPrice } from '../game/vehicles';
+import { ahead } from '../game/ahead';
+import { nextVisit } from '../game/missions/stories';
+import { RANKS } from '../game/progression';
+import { UPDATES, cardById } from '../game/updates';
 import type { GarageTab } from '../game/garageStop';
 import { playSfx } from '../sfx';
 import { S } from './strings';
 import { decimal } from './format';
 import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
+import { aheadList, cardWork, cardsLine, foundLine, storyBlock, streakStamp, updateNames } from './slipStory';
+import { playPromotion, promotionPlays } from './promotion';
 import './career.css';
 
 // The week as the player meets it: the strip where a shift is started, the slip after a shift, the screen that closes a
@@ -17,6 +23,7 @@ import './career.css';
 
 const ICON = 'ui/icons/';
 const COUNT_MS = 900; // the safe's money arriving in the wallet
+const SHARE_DRAW_MS = 1200;
 const COINS = 7;
 
 const T = {
@@ -26,6 +33,7 @@ const T = {
   full: { tr: 'Hedef tuttu! Gerisi keyfine', en: 'Target reached! The rest is a bonus' },
   reached: { tr: 'Hedef tuttu!', en: 'Target reached!' },
   missed: { tr: 'Hedefe {pay} yetmedi', en: '{pay} short of the target' },
+  prize: { tr: 'Ödülü: terfi ve “{name}”', en: 'The prize: a promotion and “{name}”' },
   today: { tr: 'Bugün kazandığın', en: 'Earned today' },
   jobs: { tr: '{n} teslimat', en: '{n} deliveries' },
   job: { tr: '1 teslimat', en: '1 delivery' },
@@ -44,6 +52,13 @@ const T = {
   unranked: { tr: 'Rekorlara sayılmadı', en: 'Not counted for records' },
   yes: { tr: 'devam ettin', en: 'you continued' },
   waived: { tr: 'Usta kalanı sildi', en: 'Usta waived the rest' },
+  of_raise: { tr: 'içinde rütbe zammı', en: 'of which your raise' },
+  of_parts: { tr: 'içinde araba parçaları', en: 'of which vehicle parts' },
+  of_big: { tr: 'içinde büyük iş', en: 'of which the big job' },
+  of_pair: { tr: 'içinde çifte teslimat', en: 'of which double delivery' },
+  of_riders: { tr: 'içinde yolcu keyfi', en: 'of which happy passengers' },
+  load_loss: { tr: 'Yük hasarına giden', en: 'Lost to damaged loads' },
+  update: { tr: 'Güncelleme', en: 'Update' },
   repair_free: { tr: 'Tamir: şirketten', en: 'Repairs: on the company' },
   repair_capped: { tr: 'Tamir faturası (tavan)', en: 'Repair bill (capped)' },
   // the end of a week
@@ -57,6 +72,7 @@ const T = {
   to_wallet: { tr: 'Cüzdan {pay}', en: 'Wallet {pay}' },
   raise: { tr: '%{n} zam', en: '{n}% raise' },
   raise_sub: { tr: 'Artık her iş daha çok ödüyor.', en: 'Every job pays more now.' },
+  next_visit: { tr: 'Yeni hafta: {who} seni bekliyor, {n}/{of}', en: 'New week: {who} expects you, {n}/{of}' },
   next_job: { tr: 'Yarın ilk iş belli. {hint}', en: "Tomorrow's first job is settled. {hint}" },
   next_week: { tr: '{n}. haftaya başla', en: 'Start week {n}' },
   not_yet: { tr: 'Olmadı, bir daha', en: 'Not this time' },
@@ -120,6 +136,7 @@ export interface WeekScreenDeps {
   quitToTitle(): void;
   openGarage(tab: GarageTab): void;
   share(b: HTMLButtonElement): void;
+  prepareShare(): void; // draws the card ahead, so that the tap only has to open the sheet
 }
 
 export const weekEnded = (s: ShiftSummary | null): boolean => !!s?.week && s.week.status !== 'running';
@@ -147,8 +164,15 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (sum.daily) el('div', 'slip-kicker', ht, tx(S.daily_header, { n: sum.daily }));
     el('h2', 'slip-title', ht, tx(sum.reason === 'fired' ? S.end_fired : sum.reason === 'towed' ? S.end_towed : S.end_time));
     if (sum.reason !== 'time') el('div', 'stamp stamp-red', head, tx(sum.reason === 'fired' ? S.stamp_fired : S.stamp_towed));
+    else if (sum.streak) streakStamp(head, sum.streak);
 
-    const main = el('div', 'end-main', slip);
+    const all = el('div', `end-main${sum.story ? ' two' : ''}`, slip);
+    const told = el('div', 'end-side', all);
+    const main = el('div', 'end-side', all);
+    if (sum.story) {
+      storyBlock(told, sum);
+      cardsLine(told, sum.story.cards);
+    }
     const wk = sum.week;
     const repairs = sum.repairs + sum.repairBill;
     const today = sum.total + repairs; // what the week counts
@@ -167,6 +191,8 @@ export function createWeekScreens(deps: WeekScreenDeps) {
       const text = status === 'reached' ? tx(T.reached) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
         : weekLeft(view, view.earned, view.shifts - view.shift);
       el('div', `wk-msg${status === 'missed' ? ' bad' : view.earned >= view.target ? ' good' : ''}`, box, text);
+      const next = RANKS[wk.rankAfter + 1]?.power;
+      if (status === 'running' && next) el('div', 'wk-prize', box, tx(T.prize, { name: tx(next.name) }));
       const inSafe = status === 'reached' ? wk.safePaid : s.safe;
       if (inSafe >= 1) {
         const safe = el('div', 'end-safe', main);
@@ -185,7 +211,9 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    detailRows(el('div', 'slip-rows', slip), sum);
+    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), deps.openGarage);
+    if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
+    detailRows(el('div', 'slip-rows', slip), sum, s);
     const more = el('button', 'end-more', slip, tx(T.details));
     more.type = 'button';
     more.onclick = () => (more.textContent = tx(slip.classList.toggle('open') ? T.summary : T.details));
@@ -199,19 +227,34 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     }
     const share = deps.button(btns, S.share, 'S', () => undefined, 'btn-secondary btn-share');
     share.onclick = () => deps.share(share);
+    drawCardSoon(slip);
   }
 
-  function detailRows(rows: HTMLElement, sum: ShiftSummary) {
+  // Once the screen has landed: drawing the picture costs a weak phone a few frames.
+  function drawCardSoon(screen: HTMLElement) {
+    window.setTimeout(() => screen.isConnected && deps.prepareShare(), SHARE_DRAW_MS);
+  }
+
+  function detailRows(rows: HTMLElement, sum: ShiftSummary, s: ShiftState) {
     const row = (name: string, val: string, cls = '') => {
       const r = el('div', `slip-row ${cls}`, rows);
       el('span', 'slip-label', r, name);
       el('span', 'slip-dots', r);
       el('span', 'slip-val num', r, val);
     };
+    const { story } = sum;
+    const part = (name: L10n, val = 0) => void (val > 0 && row(tx(name), money(val), 'muted')); // already in or out of the row above
     row(tx(S.row_fares), money(sum.fares));
+    part(T.of_raise, story?.raise);
+    part(T.of_parts, story?.parts);
+    part(T.of_big, story?.big);
+    part(T.of_pair, story?.pair);
     row(tx(S.row_tips), money(sum.tips));
-    if (sum.safeCut) row(tx(S.row_safe), money(sum.safeCut), 'muted'); // already out of the tips above
+    part(T.of_riders, story?.riders);
+    part(S.row_safe, sum.safeCut);
+    part(T.load_loss, story?.loadLoss);
     if (sum.cardCash && sum.cardCash > 0) row(tx(S.row_card_cash), money(sum.cardCash));
+    for (const g of story?.cards ?? []) row(tx(cardById(g.id).name), cardWork(g), 'muted');
     if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
@@ -222,6 +265,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (sum.forgiven) row(tx(T.waived), money(sum.forgiven), 'record');
     if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
     if (sum.unfinished) row(tx(S.row_unfinished), tx(sum.unfinished.both ? S.two_parcels : sum.unfinished.item.name), 'neg');
+    if (s.activeUpdates.length) row(tx(T.update), updateNames(s.activeUpdates.slice(-1)));
     row(tx(S.row_rating), `★ ${decimal(sum.rating, 1)}`, sum.rating < 3 ? 'neg' : '');
     if (sum.unranked) row(tx(T.unranked), tx(T.yes));
     row(tx(S.row_best), money(sum.best));
@@ -243,6 +287,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const promoted = wk.rankAfter > wk.rankBefore;
     const sc = deps.screen(`scr-week week-${wk.status}`);
     const card = el('div', 'wkend', sc);
+    const staged = promoted && !still && promotionPlays();
 
     const hero = el('div', 'wkend-hero', card);
     pic(`ui/yoldas/${won ? 'offended' : 'sarcastic'}.png`, won ? '😤' : '😏', 'wkend-face', hero);
@@ -263,7 +308,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
       if (paid > 0) {
         const { row, sub } = gain('safe.svg', '🔓', tx(T.safe_open), tx(T.to_wallet, { pay: money(walletBalance()) }), 'won-safe');
         el('span', 'won-val num', row, `+${money(paid)}`);
-        if (!still) payOut(row, sub, paid);
+        if (!still && !staged) payOut(row, sub, paid);
       } else gain('safe.svg', '🔓', tx(T.safe_empty), tx(T.safe_empty_sub));
       if (promoted) {
         gain('cash.svg', '💵', tx(T.raise, { n: RAISE_PCT }), tx(T.raise_sub));
@@ -271,11 +316,21 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         const lines = unlockLines(sum.progress!.unlocked);
         if (lines.length) el('p', 'wkend-more', gains, lines.join(' · '));
       }
+      const visit = nextVisit();
       if (sum.hint) el('p', 'wkend-next', gains, tx(T.next_job, { hint: tx(sum.hint) }));
+      else if (visit) el('p', 'wkend-next', gains, tx(T.next_visit, { who: tx(visit.who), n: visit.visit, of: visit.of }));
     } else {
       gain('cash.svg', '💵', tx(T.kept, { pay: money(view.earned) }), tx(T.kept_sub, { pay: money(view.target - view.earned) }));
       if (wk.safeLeft >= 1) gain('safe.svg', '🔒', tx(T.safe_waits, { pay: money(wk.safeLeft) }), tx(T.safe_waits_sub));
       gain('continue.svg', '🔁', tx(T.same_week), tx(T.same_week_sub, { n: view.shifts, pay: money(weekView().target) }));
+    }
+
+    if (staged) {
+      const opened = sum.progress!.unlocked.flatMap((u) => (u.kind === 'card' ? UPDATES.filter((x) => x.id === u.id) : []));
+      sc.classList.add('staging');
+      playPromotion(sc, {
+        paid: Math.round(wk.safePaid), wallet: walletBalance(), from: RANKS[wk.rankBefore], to: RANKS[wk.rankAfter], week: view.week, cards: opened.slice(0, 3),
+      }, () => sc.classList.remove('staging'));
     }
 
     const btns = el('div', 'week-btns', sc);
@@ -333,6 +388,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     deps.button(btns, T.fin_on, 'Enter', deps.startShift, 'btn-primary btn-big');
     const share = deps.button(btns, S.share, 'S', () => undefined, 'btn-secondary btn-share');
     share.onclick = () => deps.share(share);
+    drawCardSoon(card);
     deps.button(btns, S.to_title, 'Esc', deps.quitToTitle, 'btn-secondary');
   }
 

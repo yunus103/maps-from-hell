@@ -716,6 +716,7 @@ export interface Shift {
   startFree(spawn?: Spawn): void; // phase 'free'
   startDaily(): void; // today's seeded shift, phase 'board'; if today was already played: phase 'shiftEnd' with the stored summary
   dailyStatus(): DailyStatus;
+  tellsOfCrash(edge: EdgeId): boolean; // this closed road ended the dearest lie of the shift so far: worth a photo
   toTitle(): void; // phase 'title'
   pickOffer(index: number): void; // board → driving
   pickPair(): void; // board → driving with both orders of state.pair

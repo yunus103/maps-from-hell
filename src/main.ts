@@ -62,7 +62,8 @@ import { createJuice } from './fx/juice';
 import { AGENT_GROUPS, batchedDepth, trafficModelsReady } from './world/agentMesh';
 import { pendingPedMeshes } from './world/pedRig';
 import { hornDown, hornUp, playSfx, preloadSfx } from './sfx';
-import { shareCard, type ShareMark } from './share/card';
+import { prepareShareCard, shareCard, type ShareData, type ShareMark } from './share/card';
+import { createCrashCamera } from './share/crashPhoto';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
@@ -519,25 +520,23 @@ for (const ev of ['blur', 'focus', 'resize'] as const) addEventListener(ev, () =
 document.addEventListener('visibilitychange', () => quality.hold(QUALITY_HOLD));
 
 // What the share card needs beyond the shift summary, collected from events since the last layout reroll.
-const runLog = { marks: [] as ShareMark[], walls: 0, smashed: 0 };
+const runLog = { marks: [] as ShareMark[] };
 const DAILY_LOG_KEY = 'mfh.daily.log.v1'; // the daily's marks, for sharing its result again later
-function shareShift() {
+function shareData(): ShareData {
   const st = game!.shift.state;
-  if (st.phase === 'finale') {
-    const sent = shareCard({ career: totals() });
-    sent.then((result) => shared('finale', result), () => {});
-    return sent;
-  }
+  if (st.phase === 'finale') return { career: totals() };
   const sum = st.summary!;
   const kept = sum.daily ? readJSON<(typeof runLog & { day: number }) | null>(DAILY_LOG_KEY, null) : null;
   const log = kept && kept.day === sum.daily ? kept : runLog;
-  const sent = shareCard({
-    summary: sum, marks: log.marks, walls: log.walls, smashed: log.smashed,
-    header: sum.daily ? tx(S.daily_header, { n: sum.daily }) : undefined,
-  });
-  sent.then((result) => shared('card', result), () => {});
+  return { summary: sum, marks: log.marks, header: sum.daily ? tx(S.daily_header, { n: sum.daily }) : undefined };
+}
+function shareShift() {
+  const data = shareData();
+  const sent = shareCard(data);
+  sent.then((result) => shared('career' in data ? 'finale' : 'card', result), () => {});
   return sent;
 }
+const crashCamera = createCrashCamera(renderer.domElement, (edge) => !!game && !game.cutscene.active() && game.shift.state.phase === 'driving' && game.shift.tellsOfCrash(edge));
 
 // The cutscene player's view of the physics world: is a figure's spot free, where is the ground, can the camera see.
 // A standing person is a capsule from 0.25 m above the feet (curbs and steps don't count) to 1.75 m.
@@ -672,6 +671,7 @@ function createGame(graph: WorldGraph) {
   const mechPrompt = createMechanicPrompt(uiRoot);
   const screens = createScreens(uiRoot, actions, {
     share: shareShift,
+    prepareShare: () => void prepareShareCard(shareData()),
     dailyStatus: () => shift.dailyStatus(),
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
@@ -1162,7 +1162,7 @@ function updateGame(dt: number, impact: number) {
         fakeHit = true;
         if (graph?.edges[e.edge]?.blocker === 'teagarden') playSfx('tea_clink');
         runLog.marks.push('wall');
-        runLog.walls++;
+        if (e.followed) crashCamera.arm(e.edge);
       }
       shift.onNavEvent(e);
       drift.onNavEvent(e);
@@ -1279,7 +1279,6 @@ function updateGame(dt: number, impact: number) {
       case 'delivered':
         load.setLoad(heavyAboard(shift.state) ? 'heavy' : null);
         setPassengerSeated(car.model, null);
-        if (e.result.arrived === 'mess') runLog.smashed++;
         if (e.result.late) juice.failed();
         else juice.delivered(e.result.stars);
         runLog.marks.push(e.result.late ? 'late' : 'ok');
@@ -1300,7 +1299,8 @@ function updateGame(dt: number, impact: number) {
         // Traffic and pedestrians only pick up the new fake roads on a reset; the car is about to be put at the spawn.
         level.traps?.reroll(e.seed);
         nav.setSeed(e.daily ? e.seed : null);
-        Object.assign(runLog, { marks: [], walls: 0, smashed: 0 });
+        runLog.marks = [];
+        crashCamera.clear();
         city.reset(graph!.spawn.x, graph!.spawn.z, graph!.spawn.heading);
         break;
       case 'phase':
@@ -1648,6 +1648,7 @@ renderer.setAnimationLoop((time) => {
     clipSub = sub ? { who: sub.speaker?.label ?? 'YOLDAŞ', text: sub.text.replace(/\*/g, '') } : null;
   }
   clip.frame(time, clipSub, guided || phase === 'paused');
+  crashCamera.frame();
 
   if (!devVisible) return;
   const s = car.stats;

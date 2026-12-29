@@ -31,8 +31,8 @@ export interface ShiftStory {
   cards: CardGain[]; // the ones that did something, the best first
   raise: number; // ₺ of the fares that came from the rank
   parts: number; // ...and from the vehicle's parts
-  pair: number; // ₺ for carrying two at once
-  big: number; // ₺ a big job paid
+  pair: number; // ₺ of them for carrying two at once
+  big: number; // ₺ of the fares a big job paid
   loadLoss: number; // ₺ of tip the damaged loads cost
   riders: number; // ₺ of tip the passengers added, less what they took
   bestTip: { who: L10n | null; tip: number } | null;
@@ -112,7 +112,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
       t.raise += (fare / parts) * (1 - 1 / payRaise());
     }
     t.pair += pair ?? 0;
-    if (offer.mission?.kind === 'big') t.big += fare + tip;
+    if (offer.mission?.kind === 'big') t.big += fare;
     if (tip > (t.bestTip?.tip ?? 0)) t.bestTip = { who: offer.customer ?? null, tip };
     if (held('p_greedy')) gain('p_greedy', { paid: Math.max(0, tip - BASE_MODIFIERS.tipCap) });
     const o = state.order;
@@ -175,6 +175,13 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
     harm: (points: number) => void (t.harm += points),
     // The closed road of the dearest lie so far: is it this one? (which crash is worth a photo)
     isStory: (edge: EdgeId): boolean => t.believed?.edge === edge && t.believed.blocker !== null,
+    // For an unfinished shift on disk; load() comes after reset(). A snapshot without it just tells the rest of the shift.
+    save: () => ({ t, had }),
+    load(s: { t: typeof t; had: typeof had } | undefined) {
+      if (!s?.t || !s.had) return;
+      t = { ...t, ...s.t };
+      had = { ...had, ...s.had };
+    },
     reset() {
       t = fresh();
       had = collections();

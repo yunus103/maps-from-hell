@@ -1,0 +1,82 @@
+/* a promotion's beats, over the week's card */
+.promo-beat { font-size: 1.3em; }
+.promo { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; overflow: hidden; cursor: pointer; pointer-events: auto; color: var(--cream); background: rgba(38, 34, 31, 0.88); }
+.promo-beat { display: flex; flex-direction: column; align-items: center; gap: 0.7em; max-width: min(46em, 92%); text-align: center; animation: promo-in 0.25s ease-out both; }
+@keyframes promo-in { from { opacity: 0; transform: translateY(1.2em); } }
+.promo-skip {
+  position: absolute; right: calc(var(--inset-r) + 1em); bottom: calc(var(--inset-b) + 0.8em); min-width: 44px; min-height: 44px; padding: 0 0.8em;
+  pointer-events: auto; cursor: pointer; font: 800 max(13px, 1em) var(--font); color: var(--cream); background: none; border: none; opacity: 0.8;
+}
+.promo-kicker { font-size: 1.35em; font-weight: 900; color: var(--gold); }
+.promo-title { font-size: 2em; font-weight: 900; line-height: 1.1; text-wrap: balance; }
+.promo-desc { margin: 0; max-width: 30em; font-size: max(13px, 1.15em); font-weight: 700; line-height: 1.3; text-wrap: balance; }
+
+/* her safe */
+.promo-row { position: relative; display: flex; align-items: flex-end; }
+.promo-box { position: relative; animation: promo-rattle 0.8s 0.05s linear; }
+@keyframes promo-rattle { 0%, 100% { transform: none; } 15%, 45%, 75% { transform: rotate(-7deg) translateX(-0.3em); } 30%, 60%, 90% { transform: rotate(6deg) translateX(0.3em); } }
+.promo-ico { display: block; width: 9em; height: 9em; }
+.promo-ico.fb { width: auto; height: auto; font-size: 6em; }
+.promo-safe.open .promo-ico { animation: promo-pop 0.35s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes promo-pop { from { transform: scale(1.35) rotate(-8deg); } }
+.promo-face { width: 6em; height: 6em; margin-left: -1em; object-fit: contain; opacity: 0; }
+.promo-safe.open .promo-face { opacity: 1; animation: promo-pop 0.4s 0.15s cubic-bezier(.3, 1.8, .5, 1) backwards; }
+.promo-coin { position: absolute; left: 3.4em; top: 3em; width: 2.2em; height: 2.2em; opacity: 0; animation: promo-coin 0.95s calc(var(--i) * 0.07s) ease-in both; }
+@keyframes promo-coin { 0% { opacity: 1; transform: none; } 35% { opacity: 1; transform: translate(var(--x), -5em); animation-timing-function: ease-in; } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(calc(var(--x) * 0.3), 14em) scale(0.6); } }
+.promo-purse { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 1em; font-size: 1.5em; font-weight: 800; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 99px; }
+.promo-purse-ico { width: 1.4em; height: 1.4em; }
+.promo-purse strong { min-width: 3.4em; text-align: right; font-weight: 900; color: var(--green); }
+
+/* the new rank, stamped over the old one */
+.promo-rank { position: relative; }
+.promo-old { font-size: 1.6em; font-weight: 800; opacity: 0.6; }
+.promo-new {
+  padding: 0.1em 0.6em 0.16em; font-size: 4em; font-weight: 900; line-height: 1.1; color: var(--ink); background: var(--gold); border: var(--line); border-radius: 0.35em;
+  box-shadow: var(--drop); transform: rotate(-3deg); animation: promo-stamp 0.3s 0.15s cubic-bezier(.4, 0, .9, .5) backwards;
+}
+@keyframes promo-stamp { from { opacity: 0; transform: rotate(-12deg) scale(3); } }
+.promo-raise { margin-top: 0.4em; font-size: 1.4em; font-weight: 900; }
+.promo-bit { position: absolute; left: 50%; top: 45%; width: 0.7em; height: 1.1em; pointer-events: none; animation: promo-bit 1.5s cubic-bezier(.1, .7, .4, 1) both; }
+@keyframes promo-bit { 0% { transform: none; } 55% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)); } 100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 14em)) rotate(calc(var(--r) * 1.6)); } }
+
+/* what the rank can do */
+.demo { position: relative; display: flex; align-items: center; justify-content: center; height: 11em; }
+.demo-map { width: 11em; height: 11em; overflow: hidden; background: var(--teal); border: 0.35em solid var(--ink); outline: 0.25em solid var(--cream); border-radius: 50%; }
+.demo-map svg { display: block; width: 100%; height: 100%; }
+.demo-2 { gap: 1.4em; }
+.demo-week { display: grid; place-items: end center; width: 6.4em; height: 9em; padding-bottom: 0.5em; font-size: 1.1em; font-weight: 900; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; }
+.demo-card { position: absolute; left: calc(50% - 7.6em); top: 1.6em; width: 6em; height: 6em; object-fit: contain; animation: demo-hop 0.75s 0.5s cubic-bezier(.4, 0, .3, 1) both; }
+@keyframes demo-hop { 0% { transform: none; } 50% { transform: translate(4.4em, -4em) rotate(10deg); } 100% { transform: translate(9.1em, 0); } }
+.demo-car { height: 9em; max-width: 24em; object-fit: contain; }
+.demo-parcel { position: absolute; left: calc(50% - 4.5em + var(--i) * 4.5em); top: 0.3em; width: 4.4em; height: 4.4em; object-fit: contain; animation: demo-drop 0.4s calc(0.25s + var(--i) * 0.4s) cubic-bezier(.3, 1.5, .5, 1) backwards; }
+@keyframes demo-drop { from { opacity: 0; transform: translateY(-7em) rotate(-20deg); } }
+.demo-ticket { display: flex; flex-direction: column; gap: 0.1em; padding: 0.7em 1.8em; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 0.8em; box-shadow: var(--drop); }
+.demo-ticket s { font-size: 1.5em; font-weight: 800; opacity: 0.6; }
+.demo-ticket strong { font-size: 3.6em; font-weight: 900; line-height: 1; color: var(--green); animation: promo-stamp 0.3s 0.55s backwards; }
+.demo-times { position: absolute; left: calc(50% + 4.2em); top: -0.1em; padding: 0.05em 0.35em; font-size: 2em; font-weight: 900; color: var(--ink); background: var(--gold); border: var(--line); border-radius: 0.4em; transform: rotate(9deg); animation: promo-stamp 0.3s 0.75s backwards; }
+.demo-face { width: 9em; height: 9em; object-fit: contain; }
+.demo-clap { width: 6em; height: 6em; margin-left: -1em; object-fit: contain; animation: demo-drop 0.4s 0.4s backwards; }
+
+/* the new cards */
+.promo-deck { display: flex; justify-content: center; gap: 1.4em; perspective: 60em; }
+.promo-card { width: 11em; aspect-ratio: 896 / 1200; }
+.promo-flip { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; animation: promo-turn 0.5s calc(0.2s + var(--i) * 0.18s) cubic-bezier(.3, 1.2, .5, 1) both; }
+@keyframes promo-turn { from { transform: rotateY(180deg); } to { transform: none; } }
+.promo-front, .promo-back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.promo-front { container-type: inline-size; }
+.promo-back { display: grid; place-items: center; background: var(--orange); border: var(--line); border-radius: 0.8em; transform: rotateY(180deg); }
+.promo-back-ico { width: 50%; }
+
+@container app (max-height: 500px) {
+  .promo-beat { gap: 0.4em; font-size: 1.35em; }
+  .promo-ico { width: 7em; height: 7em; }
+  .promo-coin { left: 2.4em; top: 2em; }
+  .promo-new { font-size: 3.2em; }
+  .promo-title { font-size: 1.6em; }
+}
+@container app (max-width: 560px) {
+  .promo-new { font-size: 2.6em; }
+  .promo-deck { flex-wrap: wrap; gap: 0.8em; }
+  .promo-card { width: 8.5em; }
+}
+.staging > :not(.promo) { visibility: hidden; }
