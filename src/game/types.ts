@@ -229,12 +229,15 @@ export interface LineCtx {
   ride: boolean;
   handover?: boolean;
   traffic?: boolean; // a crash into another vehicle
+  loan?: boolean; // the week was reached with money from her safe
+  missing?: number; // share of the week's target not earned
 }
 
 // A line variant; `only` keeps it to the jobs it fits: parcel = not on a passenger ride, handover = only when
 // arriving at a package dropoff ("hand it over"), ride = only on a passenger ride, wall = not after hitting a vehicle,
-// crashed = a parcel, in a shift that already saw a crash.
-export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' };
+// crashed = a parcel, in a shift that already saw a crash, earned = not after a loan out of her safe, far = a target
+// missed by a lot.
+export type Variant = L10n & { only?: 'parcel' | 'handover' | 'ride' | 'wall' | 'crashed' | 'earned' | 'far' };
 
 export type SpeakerKind = 'yoldas' | 'passenger' | 'customer' | 'mechanic';
 

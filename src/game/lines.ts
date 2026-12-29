@@ -5,7 +5,7 @@ import { pickIndex } from './lineBag';
 import { EXTRA_VARIANTS, parcel, wall } from './linesExtra';
 
 export interface Line {
-  text: L10n; // variant 0
+  text: Variant; // variant 0
   variants?: Variant[]; // more ways to say the same thing; lineText() picks one
   mood: Mood;
   emoji: string; // Silent Mode subtitle
@@ -680,10 +680,10 @@ export const LINES: Record<LineId, Line> = {
   },
   // The end of a week: her safe opens and the player is promoted, or the same week starts over.
   week_reached: {
-    text: t("You hit the target. Take it, that's my safe. All of it. I'm not crying.", 'Tutturdun ya hedefi, al kasa senin. Ağlamıyorum, gözüme toz kaçtı.'),
+    text: { ...t("You hit the target. Take it, that's my safe. All of it. I'm not crying.", 'Tutturdun ya hedefi, al kasa senin. Ağlamıyorum, gözüme toz kaçtı.'), only: 'earned' },
     variants: [
-      t("The boss praised you. I'd written you a reference. A bad one. He didn't read it.", 'Patron seni övmüş. Ben kötülemiştim halbuki, okumamış demek ki.'),
-      t("Who told you the code to my safe? Oh. It was the target. Damn.", 'Kasanın hepsini mi alıyosun şimdi? Azıcık bıraksaydın bari.'),
+      { ...t("The boss praised you. I'd written you a reference. A bad one. He didn't read it.", 'Patron seni övmüş. Ben kötülemiştim halbuki, okumamış demek ki.'), only: 'earned' },
+      { ...t("Who told you the code to my safe? Oh. It was the target. Damn.", 'Kasanın hepsini mi alıyosun şimdi? Azıcık bıraksaydın bari.'), only: 'earned' },
       t("Look at you, getting somewhere in life. Don't forget who showed you the way. Sometimes.", 'Vay, adam oldun sen. Kimin sayesinde, söyle bakalım.'),
       t("I'd been saving that for my summer holiday. Enjoy it. Choke on it. Enjoy it.", 'O parayla tatile gidecektim ben ya. Neyse, afiyet olsun. Zıkkım olsun.'),
     ],
@@ -694,7 +694,7 @@ export const LINES: Record<LineId, Line> = {
     text: t("We missed the target. Me? No, no, you missed it. I was just sitting here.", 'Tutmadı hedef. Bana bakma, direksiyonda sen vardın.'),
     variants: [
       t("Same week, one more time. My safe says hi, by the way.", 'Yine aynı hafta. Kasa bende kalıyo bu arada, haberin olsun.'),
-      t("It was so close! Actually it wasn't. I lied again.", 'Az kalmıştı ya! Yok be, çok vardı. Üzülme diye dedim.'),
+      { ...t("It was so close! Actually it wasn't. I lied again.", 'Az kalmıştı ya! Yok be, çok vardı. Üzülme diye dedim.'), only: 'far' },
       t("Don't be sad, handsome. Your money's yours. Mine's mine. Yours in my safe is mine too.", 'Üzülme be yakışıklı, olur böyle. Paran kasamda, gözüm gibi bakıyorum.'),
       t("The boss asked about you. I said the traffic was bad. You owe me one.", 'Patron seni sordu, trafik vardı dedim. Bi çay borcun var bana.'),
     ],
@@ -941,8 +941,10 @@ export const PRECISE_DIST = [12.7, 18.3, 23.6, 31.4, 37.2, 46.8, 58.1, 73.9, 137
 export const CONF_PERCENT = [47, 58, 64, 71, 78, 84, 89, 93, 97, 100];
 export const distText = (d: number, lang: Lang) => (lang === 'tr' ? String(d).replace('.', ',') : String(d));
 
+const FAR_SHARE = 0.25; // of the week's target missing: "there was plenty missing" is true from here on
 const fits = (v: Variant, ctx: LineCtx | undefined) =>
-  v.only === 'wall' ? !ctx?.traffic : v.only === 'crashed' ? !ctx?.ride && crashes > 0 : v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride : true;
+  v.only === 'wall' ? !ctx?.traffic : v.only === 'crashed' ? !ctx?.ride && crashes > 0 : v.only === 'parcel' ? !ctx?.ride : v.only === 'handover' ? !!ctx?.handover : v.only === 'ride' ? !!ctx?.ride
+    : v.only === 'earned' ? !ctx?.loan : v.only === 'far' ? (ctx?.missing ?? 0) > FAR_SHARE : true;
 
 // Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
 // fit the job are left out; such a narrower pool keeps a bag of its own.
