@@ -151,6 +151,8 @@ const NAV_LATE_ETA = 0.8; // s
 const HONEST_STRAIGHT = 0.4; // of the honest "go straight" calls at a fork are said aloud
 const NAV_LEAD = 3.2; // s of warning before a junction, whatever the speed: 40 m is nothing at 70 km/h
 const UTURN_WAIT = 3.5; // s the player has to start the U-turn before a close junction gets its call instead
+const UTURN_REACT = 1.2; // s from her word to the wheel: a U-turn that no longer fits in what is left of the street is not asked for
+const UTURN_NEAR = 8; // m: closer than this the place to turn round is simply here
 const UTURN_SAYS = 2; // U-turns asked for aloud on one leg while the player drives on; after that only the arrow shows them
 // Two turns this close (junction to junction along the called exit) go out as one call: "Sağa dön." + "Hemen ardından
 // sola." The second junction's lie roll is made early so the merged half can carry a lie; a tell there skips the merge.
@@ -179,6 +181,7 @@ interface Cmd {
   // metres of each that will be driven.
   bends: { edge: EdgeId; length: number }[];
   uturn: boolean; // turn round in this street (not: a dead end)
+  turnAt: number; // where it first fits, m from the street's a end
   fork: NavFork | null;
   street: string | null;
   unsure: boolean; // "straight on" that is not obvious
@@ -497,7 +500,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       opts = {};
     }
     firstLinePending = false;
-    cmd = { pub, ein: pub.meantEdge!, costs, bestCost, line, joke: null, mute: false, aloud: false, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, trap: null, excuse: false, sameTurn: [], bends: [], uturn: false, fork: null, street: null, unsure: false, preSaid: null };
+    cmd = { pub, ein: pub.meantEdge!, costs, bestCost, line, joke: null, mute: false, aloud: false, opts, spoken: false, glitch: pub.tell === 'glitch', preciseText: null, locked: false, memLine: null, kind: null, trap: null, excuse: false, sameTurn: [], bends: [], uturn: false, turnAt: 0, fork: null, street: null, unsure: false, preSaid: null };
     glitchTime = -1;
     events.push({ type: 'command', command: pub });
   }
@@ -667,10 +670,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     if (!place) return;
     const e = graph.edges[ein];
 
-    const should = plan(graph, { edge: ein, t: carT, toward: n }, place).kind;
-    if (should === 'turn' && droveOn !== ein) {
+    const { kind: should, s: turnAt, room } = plan(graph, { edge: ein, t: carT, toward: n }, place);
+    if (should === 'turn' && droveOn !== ein && room > carSpeed * UTURN_REACT) {
       setCmd({ node: -1, said: 'uturn', meantEdge: ein, isLie: false, tell: null, arriveSide: null }, new Map(), 0, uturnLine(), {});
-      if (cmd) [cmd.uturn, cmd.spoken] = [true, uturnsIgnored >= UTURN_SAYS];
+      if (cmd) [cmd.uturn, cmd.turnAt, cmd.spoken] = [true, turnAt, uturnsIgnored >= UTURN_SAYS];
       uturnAt = clock;
       return;
     }
@@ -1011,6 +1014,13 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     return hyp(carX - next.x, carZ - next.z) + rest;
   }
 
+  // Metres to where the street is free to turn round in, null when it is free here.
+  function turnDistance(c: Cmd): number | null {
+    const e = graph.edges[c.ein];
+    const d = (c.turnAt - carT * e.length) * (upcoming === e.b ? 1 : -1);
+    return d > UTURN_NEAR ? d : null;
+  }
+
   function cmdDistance(): number | null {
     const goal = dest();
     if (!cmd || !goal) return null;
@@ -1020,7 +1030,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       const next = graph.nodes[graph.other(passing.exit, passing.node)];
       return hyp(carX - next.x, carZ - next.z);
     }
-    if (cmd.pub.said === 'uturn') return null;
+    if (cmd.pub.said === 'uturn') return cmd.uturn ? turnDistance(cmd) : null;
     // Never closer than the pin itself: out on a square beside the street the along-street figure alone undercounts.
     if (cmd.pub.said === 'arrive') return pinDistance(goal);
     if (cmd.pub.node < 0) return null;
@@ -1066,10 +1076,12 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     const d = cmdDistance();
     // The precise tell is called early so its number (an oddly exact one near the real distance) reads odd.
     const precise = cmd.pub.tell === 'precise' && d !== null;
-    if (d !== null && d > callReach() && !precise) return;
+    if (d !== null && d > (cmd.uturn ? UTURN_NEAR + carSpeed * UTURN_REACT : callReach()) && !precise) return;
     const eta = d === null ? Infinity : d / Math.max(carSpeed, ETA_MIN_SPEED);
-    const due = eta <= NAV_DUE_ETA;
-    if (fakeQuiet > 0 || (quiet > 0 && eta > CALL_LEAD)) return;
+    // Every second of silence costs street to turn round in.
+    const now = cmd.uturn && d === null;
+    const due = eta <= NAV_DUE_ETA || now;
+    if (fakeQuiet > 0 || (quiet > 0 && eta > CALL_LEAD && !now)) return;
     if (clock - navAt < NAV_GAP && !due) return;
     const left = filler(cmd) || scripted() ? 0 : (voice.left?.() ?? 0);
     if (left > 0 && (d === null ? left < (cmd.uturn ? UTURN_HOLD : DEAD_END_HOLD) : eta - left > CALL_LATEST)) return;

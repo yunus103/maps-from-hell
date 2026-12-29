@@ -9,7 +9,9 @@ export const UTURN_COST = 60; // m of driving one U-turn is worth: she only asks
 const NARROW_UTURN_COST = 120; // to and fro in a narrow street: only for a door just passed
 const TURN_ROOM = 3; // m of carriageway a U-turn needs beyond the car's turning circle: it starts in the lane, not at the kerb
 const TURN_MIN_WIDTH = 10; // m: no U-turns in lanes, however small the vehicle
-const DIVIDED_WIDTH = 18; // m: streets this wide carry a solid central strip (Barbaros, the bridge approach)
+// What stands in the carriageway itself. Everything else, the green strips of Barbaros too, can be driven over; prove a
+// change with real cars: node tools/runSim.mjs turnDrive.
+const ISLANDS = [{ x: -364, z: 36, r: 22 }]; // the hairpin on Kadırgalar
 const TURN_CLEAR = 4; // m kept to the junction discs at both ends
 const TURN_SPAN = 8; // m of street that must be left to turn in
 const AVOID_COST = 250; // m: a turn the player has just mixed up is only asked for again if the way round is longer
@@ -33,19 +35,30 @@ interface City {
   solved: Map<string, Left>;
 }
 
+// The longest part of lo..hi without an island.
+function openStretch(graph: RoadGraph, e: EdgeId, lo: number, hi: number): [number, number] {
+  let best: [number, number] = [lo, lo];
+  let from = lo;
+  for (let s = lo; s <= hi; s++) {
+    const p = graph.sample(e, s / graph.edges[e].length);
+    if (ISLANDS.some((i) => Math.hypot(p.x - i.x, p.z - i.z) < i.r)) from = s + 1;
+    else if (s - from > best[1] - best[0]) best = [from, s];
+  }
+  return best;
+}
+
 function wideSpot(graph: RoadGraph, e: EdgeId, circle: number): TurnSpot | null {
   const ed = graph.edges[e];
-  if (ed.fake || ed.oneWay || ed.ramp || ed.speed === 'alley' || ed.width >= DIVIDED_WIDTH) return null;
+  if (ed.fake || ed.oneWay || ed.ramp || ed.speed === 'alley') return null;
   if (ed.width < Math.max(TURN_MIN_WIDTH, circle + TURN_ROOM)) return null;
-  const lo = graph.nodes[ed.a].radius + TURN_CLEAR;
-  const hi = ed.length - graph.nodes[ed.b].radius - TURN_CLEAR;
+  const [lo, hi] = openStretch(graph, e, graph.nodes[ed.a].radius + TURN_CLEAR, ed.length - graph.nodes[ed.b].radius - TURN_CLEAR);
   return hi - lo < TURN_SPAN ? null : { cost: UTURN_COST, lo, hi };
 }
 
 function turnSpot({ graph, wide }: City, e: EdgeId, place: Place): TurnSpot | null {
   if (wide[e] || e !== place.edge) return wide[e];
   const ed = graph.edges[e];
-  if (ed.fake || ed.width >= DIVIDED_WIDTH) return null;
+  if (ed.fake) return null;
   const half = ed.length / 2;
   return { cost: NARROW_UTURN_COST, lo: Math.min(graph.nodes[ed.a].radius, half), hi: Math.max(ed.length - graph.nodes[ed.b].radius, half) };
 }
@@ -163,6 +176,7 @@ export interface Plan {
   kind: 'ahead' | 'turn' | 'on'; // the place comes up in this street; turn round here; drive on to the next junction
   cost: number; // m left
   s: number; // m from the street's a end where it happens: the place, the turning point, the junction
+  room: number; // m of street left to begin the U-turn in
 }
 
 // What a car in the middle of a street should do now.
@@ -172,14 +186,14 @@ export function plan(graph: RoadGraph, pos: RoutePos, place: Place): Plan {
   const s = pos.t * ed.length;
   const goal = place.t * ed.length;
   const here = pos.edge === place.edge;
-  if (here && (forward ? goal >= s : goal <= s)) return { kind: 'ahead', cost: Math.abs(goal - s), s: goal };
+  if (here && (forward ? goal >= s : goal <= s)) return { kind: 'ahead', cost: Math.abs(goal - s), s: goal, room: 0 };
   const city = cityOf(graph);
   const left = solved(city, place);
-  const on: Plan = { kind: 'on', cost: (forward ? ed.length - s : s) + left[at(graph, pos.edge, pos.toward)], s: forward ? ed.length : 0 };
+  const on: Plan = { kind: 'on', cost: (forward ? ed.length - s : s) + left[at(graph, pos.edge, pos.toward)], s: forward ? ed.length : 0, room: 0 };
   const spot = turnSpot(city, pos.edge, place);
   if (!spot || (forward ? s > spot.hi : s < spot.lo)) return on;
   const from = forward ? Math.max(s, spot.lo) : Math.min(s, spot.hi);
   const back = here ? Math.abs(goal - from) : (forward ? from : ed.length - from) + left[at(graph, pos.edge, graph.other(pos.edge, pos.toward))];
   const cost = Math.abs(from - s) + spot.cost + back;
-  return cost < on.cost ? { kind: 'turn', cost, s: from } : on;
+  return cost < on.cost ? { kind: 'turn', cost, s: from, room: forward ? spot.hi - s : s - spot.lo } : on;
 }
