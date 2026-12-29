@@ -42,7 +42,7 @@
 | D30 | Map build order: **Beşiktaş pilot** first (size, density, signature spots, fake streets tuned there), then the rest of İstanbul, then İzmir and Ankara, then the highways (see §5.0) | ✅ Decided (Dec 11 2026) |
 | D31 | Vehicles: **8 in the demo**, 10+ through updates, each clearly different; Tripo models finished in Blender; no real brand names, logos or exact designs (see §10) | ✅ Direction set |
 | D32 | Persistent progression: stars → courier rank; rank unlocks cards into the run pool, vehicles for purchase, some cosmetics; collections (see §9) | ✅ Direction set |
-| D33 | FTUE opens with a short, voiced, code-driven intro cinematic (YOLDAŞ narrates), then the learn-by-doing first shift (see §8) | ✅ Direction set |
+| D33 | FTUE opens with a short, voiced, code-driven intro cinematic (YOLDAŞ narrates), then the learn-by-doing first shift (see §8) | ✅ Built; the five-beat version is live since Dec 29 2026 |
 | D34 | Drift stays an extra: bonus points, penalised on fragile packages, tied into builds through cards. Softens D4 | ✅ Decided |
 | D35 | Language: Turkish fully voiced; English keeps text translation + TTS as today, no English voice-over. Refines D7 | ✅ Decided |
 | D36 | Story (§6) comes after the demo | ✅ Decided |
@@ -58,7 +58,7 @@
 | D46 | **Delivery markers stay small and local:** a small pin and a thin ring, visible only within ~50 m, no light beam, so YOLDAŞ's near-delivery lies still work. YOLDAŞ says two close turns (under ~45 m apart) as one line (see §2.8) | ✅ Decided and built (Dec 17 2026) |
 | D47 | **UI pass:** responsive on PC, Android and iOS with no per-frame cost; an NFS-style 3D garage where every cosmetic can be tried on the car before buying; an interactive pause map (zoom, pan, street names, landmarks revealed by driving past them); icon touch controls with a size setting (see §2.8, §12) | ✅ Decided and built (Dec 17 2026) |
 | D48 | **Audio:** the radio plays per-station playlists, with a fourth station, Kurye FM (ElevenLabs tracks); per-district city ambience (gulls, ferry horns, street vendors, harbour, workshops) that follows where the car is. Nothing religious without a separate decision | ✅ Decided and built (Dec 17 2026) |
-| D49 | **Analytics:** PostHog (EU), cookieless with no consent banner, so the first screen is the game. Returning players are measured from the save data (shifts played, days since first play), not from a personal id | ✅ Decided (Dec 17 2026), waiting for the project key |
+| D49 | **Analytics:** PostHog (EU), cookieless with no consent banner, so the first screen is the game. A lasting random number in the browser's storage ties one player's visits together; no name, no IP. Accepted without asking for consent because this is a demo: revisit before the store version | ✅ Live since Dec 29 2026 |
 | D50 | **Pre-demo order:** district and garage first, then the intro cinematic, then the YOLDAŞ line rewrite (owner rewrites the list: more absurd, funnier, ruder), then release prep and a mobile perf pass. **After the demo:** small absurd random events, story. **Not needed now:** a traffic jam system, fast travel (the map is not big enough). **Dropped:** fishing pier railings, moto courier behaviour | ✅ Decided (Dec 17 2026) |
 | D51 | **Hosting:** the web build is served by Cloudflare Workers Static Assets (free plan: static requests and transfer cost nothing), built from `main` on push. Vercel Hobby is retired: it was hitting its request limits in testing, pauses the site when they are exceeded, and forbids commercial use. The owner buys a domain for it. `npm run build` packs voice clips (3 packs by tier) and tile JSON, and cache rules live in `public/_headers` | ✅ Decided (Dec 20 2026) |
 | D52 | **Shift pace after the Dec 20 playtest:** a shift is **10 minutes** (13 → 9 on Dec 20 felt too short, 10 on Dec 21) with ~5 deliveries. Orders are a little longer, never forced: short cards drop off 500–950 m away and pickups come from the nearer half of the shops, so a delivery has more junctions for lies (lie chance per delivery back up to 35 % → 60 % over the shift). Vehicle prices +15 %; the first vehicle stays ~2 shifts away. YOLDAŞ can reach Küplere binmiş in two deliberately defiant deliveries (heat cap per delivery 55, slower cooling). **Eased slightly the same evening** (she got angry a bit too easily): heat cap per delivery 45, ignoring her call +10 (+13 from the second time in a delivery), dodging a lie +5, cooling 1/25 per s on her route. Scripted run of defiant deliveries from a calm start: ignoring every call still reaches Küplere binmiş in 2, ignoring two calls in three in 2–3 (median 3), half in ~3; a player who ignores ~15 % of calls ends a 5-delivery shift there 4 % of the time (was 17 %) | ✅ Decided (Dec 21 2026) |
@@ -119,7 +119,7 @@ The prototype had no real decision: the player followed the GPS or didn't, with 
 
 ### 2.0 Core design v3 (Dec 26-28 2026, CURRENT)
 
-> Settled with the owner in one long talk. **Built and live since Dec 28 2026**, except what D60 leaves to the full game and the new intro. Where this section and an older one disagree, this one wins.
+> Settled with the owner in one long talk. **Built and live since Dec 28 2026**, except what D60 leaves to the full game. The new intro and the screen guide followed on Dec 29 (§8). Where this section and an older one disagree, this one wins.
 > Direction, not hard rules: it changes when a better idea comes up, and all numbers get tuned by playing.
 > Marks: [ok] agreed, [for now] agreed until something better.
 
@@ -187,7 +187,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 | Week | Shifts | Target (lira) |
 |---|---|---|
-| 1 | 3 | 2,400 |
+| 1 | 3 | 2,200 |
 | 2 | 3 | 2,700 |
 | 3 | 4 | 3,700 |
 | 4 | 4 | 4,400 |
@@ -726,6 +726,10 @@ Time: 2:31
 
 > **Dec 11 2026 (D33):** before the first shift, a short (~30–45 s), skippable, code-driven intro cinematic narrated in YOLDAŞ's voice: who YOLDAŞ is, the company, who you are. Doubles as reel material. The first shift then teaches by doing, no text walls: a lie with a loud tell (already in code), her mood shifting the first time the player ignores her, a one-line explanation at the first card pick.
 
+> **Dec 29 2026, as built and live. Where the list above disagrees, this wins:**
+> - **Intro:** five voiced beats, skippable: who she is, a lie and what it costs, a lie caught, the top rank, off to the trial delivery. It only sets up who she is; no place names.
+> - **Screen guide:** explains the screen in plain, short words, not in YOLDAŞ's voice. One part is lit at a time and it waits for a tap. Seven short chapters, each the first time its screen opens, so nothing comes all at once. It covers the HUD, settings, the clip recorder, the swear filter, the always-furious switch and where the map is. Skippable, and it can be opened again from the title menu ("Diğer → Ekran rehberi").
+
 ---
 
 ## 9. Retention (why come back)
@@ -740,7 +744,7 @@ Time: 2:31
 6. **Courier Rank** — Intern → Courier → Senior → "Knows the city without GPS."
 7. **Drift leaderboards** per district.
 
-> **Dec 11 2026 (D32), demo focus:** every finished shift adds rank points by its stars. Rank unlocks new perk and update cards into the run pool (run builds and persistent progress feed each other), makes new vehicles purchasable, and sometimes gives a cosmetic. Money buys vehicles, cosmetics and repairs. Collections: malfunctions and regulars' stories ("3/9 hikâye"). No extra currency. Daily Route and Weekly Update come after the demo. Replay drive comes mostly from earning money and buying vehicles, so the economy must make that feel reachable (see §18.1 B).
+> **Dec 11 2026 (D32), demo focus:** every finished shift adds rank points by its stars. Rank unlocks new perk and update cards into the run pool (run builds and persistent progress feed each other), makes new vehicles purchasable, and sometimes gives a cosmetic. Money buys vehicles, cosmetics and repairs. Collections: malfunctions and regulars' stories ("3/9 hikâye"). No extra currency. Daily Route and Weekly Update come after the demo. Replay drive comes mostly from earning money and buying vehicles, so the economy must make that feel reachable (see §2.0).
 
 ---
 
@@ -888,39 +892,14 @@ Built on Turkish car culture:
 
 ## 18. Open Questions
 
-### 18.1 Design agenda (next clean session, as of Dec 8 2026)
+### 18.1 Still open (Dec 29 2026)
 
-**Status Dec 11 2026:** topic A was reopened and settled as the Türkiye mashup (D22–D24, §5.0). Topic C's core is set (YOLDAŞ v2 §2.7, tone §1.1, NPCs §5.4), and so are mission layers (§5.3), run builds (§4.1.1) and navigation UI (§2.8). Later the same day: city scope and build order (D30), vehicles (D31), progression (D32), FTUE intro (D33), drift (D34), language (D35) and story timing (D36). The logic-level design talk is done. Other notes: the radio gets 3–5 new songs; city ambience and voice production happen in the audio session (ElevenLabs, voice director design already approved); traffic follows the Dec 3 decisions plus highway traffic and, later, a jam system. Economy numbers (the harshness fix below) are tuned during implementation. Detailed lists (cards, orders, regulars, lines) and asset work (vehicles, NPC models, Tripo) go to their own sessions. The bullets below are the Dec 8 agenda, kept for the items not yet covered.
+The Dec 8 agenda that stood here is settled: economy, progression and lies in §2.0, missions in §5.3, NPCs in §5.4, how the lie is taught in §8. What is left:
 
-Each topic below is debated, then written into this doc. Sections not updated yet still describe the older plan.
-
-**B — Game loop and economy**
-- Economy is too harsh. Timers are ~1 min for 0.4 km, and repair bills wipe out each shift. A new player earns ₺0 in 3 shifts, so the garage is out of reach. A suggested fix is on the table: double the timers for the first 3 orders, make repairs free in shift 1, pay for the tutorial, and keep one cosmetic affordable after a single shift.
-- Mission types and their mix (D21): generic slot jobs, district specials and cross-district jobs.
-- Delivery-point cutscenes, where the player gets out of the car: which mission types use them.
-- Fast travel (D20): ferry, metrobüs, bridges.
-- Progression and reasons to come back. Retention systems themselves come last.
-- Overall fun review. The playtest score was 5/10.
-
-**C — YOLDAŞ and humour**
-- The lies are either too obvious, or a newcomer never notices them at all.
-- The lie mechanic is not taught in the tutorial; today it is explained only in the pause menu.
-- NPC interactions and funny moments.
-- Clippable easter eggs.
-- Small absurd random events.
-- Istanbul ambience sounds. Anything religious, such as ezan-like ambience, needs a separate decision.
-
-**E — Release and growth**
-- Platforms: web, Android, iOS. The competitor is iOS-only.
-- Partner reels and the "your neighbourhood is in the game" hook.
-- Release prep: two Draco decoders are bundled, the JS bundle is 5.9 MB, and the map is ~17.5 MB.
-- Final name (EN and TR).
-
-**D — Visuals and feel**
-- Pedestrians need a full rework: animation, look and behaviour.
-- Moto courier behaviour in traffic.
-- Camera preset: default or `?cam=c`.
-- Vehicle model quality.
+- **Repeated week:** should the target drop when a week is played again? Proposed: 15 % lower. Not decided.
+- **After the demo:** small absurd random events, İstanbul ambience sounds (anything religious needs a separate decision), story.
+- **Store version (Unity, D60):** which platforms come first, what the store build leaves out, whether swearing is sold as a pack.
+- **English voices:** tourist Steve still speaks with the browser's voice.
 
 ### 18.2 Performance (closed Dec 9 2026, in main since Dec 10)
 
@@ -928,9 +907,4 @@ The perf trade-offs once listed here were settled by the graphics tiers rather t
 
 ### 18.3 Older open questions
 
-- Final public name (EN + TR).
-- Visual reference board for lookdev.
-- Voice production: better TTS vs. voice actors; EN voices needed.
-- Currency naming and economy numbers.
-- Full YOLDAŞ Update list and balancing rules for Mesai.
-- New repo vs. this repo.
+- Voice production for the store version: TTS or voice actors.
