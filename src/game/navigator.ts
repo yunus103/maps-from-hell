@@ -1271,6 +1271,15 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
         cmd.opts = {};
       }
     },
+    save: () => ({ heat: mood.heat(), dry, driven, lieDue, greeted: !xsPending, followed: shiftLies.followed, dodged: shiftLies.dodged }),
+    load(k) {
+      mood.restore(k.heat);
+      ({ dry, driven, lieDue } = k);
+      xsPending = !k.greeted;
+      shiftLies.followed = k.followed;
+      shiftLies.dodged = k.dodged;
+      adoptMood();
+    },
     setSeed(seed) {
       rnd = seed === null ? rand : seededRandom(seed ^ 0x5eed);
       daily = seed !== null;

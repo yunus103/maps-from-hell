@@ -102,19 +102,19 @@ export const PERKS: UpdateDef[] = [
   {
     id: 'p_sahin', family: 'perk', line: 'prk_sahin',
     name: t('Şahin Spirit', 'Şahin Ruhu'),
-    desc: t('Drifts pay 50% more, and the flames last longer.', 'Drift %50 fazla öder, alev de uzun sürer.'),
+    desc: t('Drifts pay 50% more, up to ₺60 an order. Longer flames, too.', 'Drift %50 fazla öder, sipariş başı ₺60’a kadar. Alev de uzar.'),
     mods: { boostTimeMul: 2, driftCashMul: 1.5 },
   },
   {
     id: 'p_dede', family: 'perk', line: 'prk_dede', upgradeOf: 'p_sahin',
     name: t("Grandpa's Şahin", 'Dede Yadigârı Şahin'),
-    desc: t('Drifts pay double. Flames the way grandpa liked them.', 'Drift iki kat öder. Alev de dede usulü.'),
+    desc: t('Drifts pay double, up to ₺80 an order. Flames the way grandpa liked them.', 'Drift iki kat öder, sipariş başı ₺80’e kadar. Alev de dede usulü.'),
     mods: { boostTimeMul: 3, driftCashMul: 2 },
   },
   {
     id: 'p_weaver', family: 'perk', line: 'prk_weaver',
     name: t('Weaver', 'Makasçı'),
-    desc: t('Slip past traffic without touching it: ₺4 a car.', 'Trafiği değmeden sıyırıp geç, araba başı ₺4.'),
+    desc: t('Slip past traffic without touching it: ₺4 more a car.', 'Trafiği değmeden sıyırıp geç, araba başı ₺4 fazladan.'),
     mods: { nearMissPay: 4 },
   },
 ];

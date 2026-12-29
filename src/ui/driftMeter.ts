@@ -26,7 +26,7 @@ const T: Record<string, L10n> = {
 
 const fmt = (n: number) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, getLang() === 'tr' ? '.' : ',');
 
-export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phase: GamePhase): void; event(e: DriftEvent): void } {
+export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phase: GamePhase): void; event(e: DriftEvent): void; paid(lira: number): void } {
   const wrap = el('div', 'drift', root);
   const box = el('div', 'drift-box', wrap);
   const top = el('div', 'drift-top', box);
@@ -194,5 +194,8 @@ export function createDriftMeter(root: HTMLElement): { update(v: DriftView, phas
     if (v.bonusMul > 1) setText(riskMul, `×${decimal(v.bonusMul)}`);
   }
 
-  return { update, event };
+  // What a near miss brought, under its own popup (a drift's money has the HUD's toast).
+  const paid = (lira: number) => popup(`+₺${lira}`, 'bank', 0.9);
+
+  return { update, event, paid };
 }

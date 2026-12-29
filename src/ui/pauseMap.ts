@@ -4,7 +4,7 @@ import type { WorldGraph } from '../world/roadGraph';
 import { tx } from '../game/lang';
 import { S } from './strings';
 import { el, pic } from './hud';
-import { LANDMARK_LINES, PM } from './pauseMapText';
+import { LANDMARK_LINES, LANDMARK_QUIPS, PM } from './pauseMapText';
 import { buildMapModel, drawMap, landmarkIconSrc, onImageLoad, placePic, UNKNOWN_ICON, type Hit, type MapModel } from './mapRender';
 
 const MIN_ZOOM = 1;
@@ -274,7 +274,7 @@ export function createPauseMap(graph: WorldGraph, get: () => Source, discovery?:
       cardId = id;
       const known = found(id);
       cardName.textContent = known ? tx(l.name) : tx(PM.unknown_name);
-      const line = known ? LANDMARK_LINES[id] : PM.unknown_line;
+      const line = known ? LANDMARK_LINES[id] ?? LANDMARK_QUIPS[id] : PM.unknown_line;
       cardLine.textContent = line ? tx(line) : '';
       cardLine.hidden = !line;
       cardImg.hidden = false;

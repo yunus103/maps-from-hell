@@ -24,11 +24,12 @@ const EXTRA: Record<string, { edge: number; kinds: [BlockerKind, BlockerKind] }[
 };
 
 // The career opens with a lie into a painted wall (game/firstShift.ts). The first week always has this one up, and the
-// streets toward it open. The first shift starts at `start`, one block from the usual spot, in a street too narrow for a
-// U-turn: whatever the first job is, the honest way leads past the wall.
+// streets toward it open: one of them could have a wall of its own, and two in a row are one too many. The first shift
+// starts at `start`, one block from the usual spot, in a street too narrow for a U-turn: whatever the first job is, the
+// honest way leads past the wall.
 interface Opening { wall: string; open: number[]; start: { edge: number; toward: number; t: number } }
 const OPENING: Record<string, Opening> = {
-  besiktas: { wall: 'suleyman_seba', open: [31, 32, 36, 39], start: { edge: 31, toward: 27, t: 0.4 } },
+  besiktas: { wall: 'suleyman_seba', open: [31, 32, 34, 36, 39], start: { edge: 31, toward: 27, t: 0.4 } },
 };
 export const openingStart = (): Opening['start'] | null => OPENING[MAP_ID]?.start ?? null;
 
@@ -232,8 +233,9 @@ function pickLayout(graph: WorldGraph, list: Candidate[], seed: number, opening:
     else fake.delete(list[i].edge);
   };
 
-  const walls = shuffled(list.flatMap((c, i) => (c.mural ? [i] : [])));
   const first = opening ? OPENING[MAP_ID] : undefined;
+  const keptOpen = (i: number) => !!first?.open.includes(list[i].edge);
+  const walls = shuffled(list.flatMap((c, i) => (c.mural && !keptOpen(i) ? [i] : [])));
   if (first) walls.sort((a, b) => Number(list[b].mural === first.wall) - Number(list[a].mural === first.wall));
   const wanted = MURALS[Math.floor(rand() * MURALS.length)];
   const here = (i: number) => {
@@ -248,7 +250,7 @@ function pickLayout(graph: WorldGraph, list: Candidate[], seed: number, opening:
     if (out[i]) last = here(i);
   }
 
-  const rest = shuffled(list.map((_, i) => i).filter((i) => !out[i] && list[i].kinds[0] !== 'mural' && !first?.open.includes(list[i].edge) && roomy(graph, list[i])));
+  const rest = shuffled(list.map((_, i) => i).filter((i) => !out[i] && list[i].kinds[0] !== 'mural' && !keptOpen(i) && roomy(graph, list[i])));
   const long = (i: number) => {
     const e = graph.edges[list[i].edge], t = blockerT(graph, list[i], e);
     return Math.max(t, 1 - t) * e.length >= LIE_RUN;

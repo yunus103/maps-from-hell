@@ -26,6 +26,11 @@ function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (v && typeof v.wallet === 'number') {
     const s = { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
+    // A damaged field must not stop the boot.
+    if (!Array.isArray(s.vehicles)) s.vehicles = [];
+    if (!Array.isArray(s.cosmetics)) s.cosmetics = [];
+    if (typeof s.vehicle !== 'string') s.vehicle = 'sedan';
+    if (!s.equipped || typeof s.equipped !== 'object') s.equipped = {};
     // The pat-pat was replaced by the taxi.
     s.vehicles = [...new Set(s.vehicles.map((id) => (id === 'patpat' ? 'taxi' : id)))];
     if (s.vehicle === 'patpat') s.vehicle = 'taxi';

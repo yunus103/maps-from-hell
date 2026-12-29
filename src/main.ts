@@ -34,7 +34,7 @@ import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
 import { createStartScreen, startScreenOpen } from './ui/startScreen';
 import { createPauseMap } from './ui/pauseMap';
-import { PM } from './ui/pauseMapText';
+import { LANDMARK_QUIPS, PM } from './ui/pauseMapText';
 import { createDiscovery } from './game/discovery';
 import { createTouchControls, holdForRotate } from './ui/touch';
 import { createFullscreenButton } from './ui/fullscreen';
@@ -100,6 +100,7 @@ const PHYSICS_DT = 1 / 60;
 const MAX_STEPS_PER_FRAME = 5;
 const DISCOVERY_EVERY = 0.5; // s between landmark proximity checks
 let discoveryClock = 0;
+const SPOT_TOAST_MS = 4200; // a name and a line to read
 const RAD_TO_DEG = 180 / Math.PI;
 const params = new URLSearchParams(location.search);
 const startScreen = params.has('track') ? null : createStartScreen(document.getElementById('ui')!);
@@ -640,11 +641,22 @@ function createGame(graph: WorldGraph) {
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
+  shift.keepWith(nav.save);
   const passengers = createPassengers(createPassengerFigure(scene), graph, voice, shift);
   const load = createLoad(car.model);
   const smallTalk = createSmallTalk(voice, (l) => voice.beatSeconds(l, {}));
   const garageStop = createGarageStop(scene, graph);
   const playFinale = () => onceBuilt(finalePlace(graph.spawn).spawn, () => shift.startFinale());
+  // A shift left halfway goes on where the car stood.
+  const goOn = (slot: 'career' | 'daily') => {
+    const run = shift.savedRun(slot);
+    if (!run) return actions.startShift();
+    onceBuilt(run.at, () => {
+      voice.stop();
+      nav.reset();
+      if (!shift.resumeRun(slot)) actions.startShift();
+    });
+  };
   const actions: ScreenActions = {
     startShift: () => {
       if (shift.state.phase === 'title' && finaleDue()) return playFinale(); // the page was closed before it played
@@ -681,7 +693,11 @@ function createGame(graph: WorldGraph) {
   const hud = createHud(uiRoot, () => shift.skipResult());
   // Landmarks reveal themselves on the pause map once driven past.
   const discovery = createDiscovery(graph.map.landmarks ?? []);
-  discovery.onDiscover((l) => hud.event({ type: 'toast', text: PM.new_spot, params: { name: tx(l.name) }, icon: 'ui/items/spot.webp', tone: 'good' }));
+  discovery.onDiscover((l, pays) => {
+    const n = pays ? shift.paySpot() : 0;
+    hud.event({ type: 'toast', text: n ? PM.paid_spot : PM.new_spot, params: { name: tx(l.name), n }, sub: LANDMARK_QUIPS[l.id], icon: 'ui/items/spot.webp', tone: 'good', ms: SPOT_TOAST_MS });
+    if (n) playSfx('coin', 0.6);
+  });
   hud.setMinimapSource(graph, () => nav.mapInfo());
   const driftMeter = createDriftMeter(uiRoot);
   const passengerCard = createPassengerCard(uiRoot);
@@ -689,13 +705,16 @@ function createGame(graph: WorldGraph) {
   const screens = createScreens(uiRoot, actions, {
     share: shareShift,
     dailyStatus: () => shift.dailyStatus(),
+    savedRun: () => shift.savedRun('career'),
+    resumeRun: () => goOn('career'),
+    endKeptRun: () => shift.endKeptRun(),
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
     openGarage: (tab) => garage.open(tab),
     pickCity: (id) => onceBuilt(graph.spawn, () => shift.pickCity(id)),
     replayIntro: () => void playIntro(false),
     startDaily: () =>
-      onceBuilt(graph.spawn, () => {
+      shift.dailyStatus().running ? goOn('daily') : onceBuilt(graph.spawn, () => {
         voice.stop();
         nav.reset();
         shift.startDaily();
@@ -984,6 +1003,7 @@ addEventListener('keydown', (e) => {
   if (phase === 'paused') game.shift.setPaused(false);
   else if (DRIVE_PHASES.includes(phase)) game.shift.setPaused(true);
 });
+addEventListener('pagehide', () => game?.shift.save());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game) game.shift.setPaused(true);
   if (!touchUi.isPortrait()) intro?.setPaused(graphicsLost() || preparingIntro || document.hidden);
@@ -1228,6 +1248,9 @@ function updateGame(dt: number, impact: number) {
     passengers.onShiftEvent(e);
     for (const fx of pkgFx.onShiftEvent(e, shift.state)) hud.event(fx);
     switch (e.type) {
+      case 'money':
+        if (e.reason === 'nearMiss') driftMeter.paid(e.amount);
+        break;
       case 'target':
         nav.setTarget(e.place, e.kind, e.ride);
         markers.set(e.place, e.kind);
@@ -1260,6 +1283,9 @@ function updateGame(dt: number, impact: number) {
         load.setLoad(null);
         drift.reset();
         passengers.reset();
+        break;
+      case 'resumed':
+        nav.load(e.her);
         break;
       case 'respawn':
         resetToRoad();
@@ -1544,7 +1570,8 @@ renderer.setAnimationLoop((time) => {
   discoveryClock += dt;
   if (simulate && !intro && discoveryClock >= DISCOVERY_EVERY) {
     discoveryClock = 0;
-    game?.discovery.update(carAt.x, carAt.z);
+    const st = game?.shift.state;
+    game?.discovery.update(carAt.x, carAt.z, st?.phase === 'driving' && st.week !== null);
   }
   // A NaN body (a physics blow-up) would freeze the chase camera on its last pose for good: back to the nearest
   // road from the last finite spot.

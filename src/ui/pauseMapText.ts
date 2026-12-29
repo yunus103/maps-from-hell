@@ -17,6 +17,7 @@ export const PM = {
   leg_dealer: { en: 'Dealer', tr: 'Galeri' },
   // For the HUD toast main.ts shows on discovery.
   new_spot: { en: 'New spot: {name}', tr: 'Yeni yer: {name}' },
+  paid_spot: { en: '{name} +₺{n}', tr: '{name} +₺{n}' },
 } satisfies Record<string, L10n>;
 
 // One line per landmark id (MapData.landmarks[].id). An id without a line gets a card with its name only.
@@ -37,4 +38,24 @@ export const LANDMARK_LINES: Record<string, L10n> = {
     tr: 'Herkes tepesine çıkmak ister, kurye etrafında döner durur.',
     en: 'Everyone wants to climb it. Couriers just circle it.',
   },
+};
+
+// Under the toast of the first pass, read at speed: short. By landmark id.
+export const LANDMARK_QUIPS: Record<string, L10n> = {
+  barbaros: { tr: 'Denizleri aştı, bu kavşağı aşamadı.', en: 'Crossed every sea, stuck at this junction.' },
+  galata_koprusu: { tr: 'Bin olta, üç istavrit.', en: 'A thousand rods, three fish.' },
+  galata_kulesi: { tr: 'Hezarfen buradan uçtu, sen dürüm taşıyorsun.', en: 'A man flew off this. You carry kebab.' },
+  galataport: { tr: 'Bir kahvesi senin yevmiyen.', en: "One coffee here is your day's pay." },
+  iskele: { tr: 'Koşma, o vapur çoktan kalktı.', en: "Don't run, that ferry's gone." },
+  kabatas_iskele: { tr: 'Millet Adalar’a, sen üçüncü kata.', en: 'They sail to the islands, you climb to the third floor.' },
+  kamondo: { tr: 'Dolana dolana çıkıyor, aynı YOLDAŞ.', en: 'Never goes straight. Reminds you of someone?' },
+  karakoy_iskele: { tr: 'Balık ekmek kokuyor. Sakın durma.', en: 'Smells of fish sandwich. Do not stop.' },
+  kartal: { tr: 'Herkes burada buluşur, kimse kimseyi bulamaz.', en: 'Everyone meets here, nobody finds anybody.' },
+  kilic_ali_pasa: { tr: 'Mimar Sinan yaptı. Navigasyonsuz.', en: 'Built by Sinan. Without navigation.' },
+  mosque: { tr: 'Manzara bedava, park yeri yok.', en: 'The view is free. Parking is a myth.' },
+  nusretiye: { tr: 'Yüz kere geçtin, adını yeni öğrendin.', en: 'Passed it a hundred times, just learned its name.' },
+  saat_kulesi: { tr: 'Saat çalışıyor. Sen de çalış.', en: 'The clock is working. So should you.' },
+  stadium: { tr: 'Maç günü bu yolu unut.', en: 'On match day, forget this road.' },
+  tophane_cesmesi: { tr: 'Üç yüz yıllık, hâlâ senin arabadan temiz.', en: 'Three hundred years old, still cleaner than your car.' },
+  yuksek_kaldirim: { tr: 'Merdiven o. YOLDAŞ dese de girme.', en: 'Those are stairs. Whatever YOLDAŞ says.' },
 };

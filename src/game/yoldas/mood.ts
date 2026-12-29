@@ -58,6 +58,8 @@ export function createMood(locked: () => boolean) {
       excused = 0;
     },
     trouble: () => set(TROUBLE_HEAT),
+    heat: () => heat,
+    restore: set,
     apply(cause: MoodCause) {
       if (cause === 'ignoreTruth') ignored();
       else if (cause === 'cancelled') heat += CANCELLED;
