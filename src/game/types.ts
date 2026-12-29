@@ -314,6 +314,7 @@ export interface NavView {
   locked?: boolean; // Premium Trial: this junction's direction is locked (icon 'none')
   fork?: NavFork | null; // the junction ahead as the phone draws it; null: no junction call
   street?: string | null; // name of the street she means, when her word fits two of them
+  bend?: 'slight' | 'sharp' | null; // which of the two it is, when they share the name as well
   target: TargetKind | null;
   mood: YoldasMood; // YOLDAŞ v2 mood level (mood meter, portrait)
   dest: { x: number; z: number } | null; // the REAL target place (destination pointer, pause map), never the wrong-door decoy

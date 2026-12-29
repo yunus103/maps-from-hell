@@ -12,29 +12,54 @@ const CORNER = 17; // where her arrow starts to bend
 const HEAD = 17;
 const APART = 30; // °: arms closer than this are drawn this far apart
 
-const point = (deg: number, r: number): [number, number] => {
-  const a = (deg * Math.PI) / 180;
-  return [CX - Math.sin(a) * r, CY - Math.cos(a) * r];
-};
-const xy = (p: [number, number]) => p.map((v) => v.toFixed(1)).join(' ');
+// A turn back on yourself: a corner instead of a curve, and the way out runs down and aside. The U-turn arrow is the
+// opposite of both: a round arch with its head straight below.
+const SHARP = 108; // ° from here on
+const [SHARP_MIN, SHARP_MAX] = [122, 131]; // ° drawn: steeper and the head would sit on the stem
+const SHARP_ASIDE = 21; // the stem steps aside to make room for the way out
+const SHARP_Y = 34;
+const SHARP_WAY = 60;
+const SHARP_ROAD = 30;
 
-function wayPath(deg: number): { line: string; head: string } {
-  const neck = point(deg, WAY - HEAD * 0.7);
-  const tip = point(deg, WAY + 4);
+type Point = [number, number];
+const point = (deg: number, r: number, [x, y]: Point = [CX, CY]): Point => {
   const a = (deg * Math.PI) / 180;
-  const across: [number, number] = [Math.cos(a), -Math.sin(a)];
-  const wing = (k: number): [number, number] => {
-    const b = point(deg, WAY - HEAD);
-    return [b[0] + across[0] * k, b[1] + across[1] * k];
-  };
+  return [x - Math.sin(a) * r, y - Math.cos(a) * r];
+};
+const xy = (p: Point) => p.map((v) => v.toFixed(1)).join(' ');
+
+interface Drawing { at: Point; way: number; road: number; line: string; head: string }
+
+function headPath(deg: number, length: number, at: Point): string {
+  const a = (deg * Math.PI) / 180;
+  const b = point(deg, length - HEAD, at);
+  const wing = (k: number): Point => [b[0] + Math.cos(a) * k, b[1] - Math.sin(a) * k];
+  return `M${xy(point(deg, length + 4, at))}L${xy(wing(HEAD))}L${xy(wing(-HEAD))}Z`;
+}
+
+function wayPath(deg: number): Drawing {
+  if (Math.abs(deg) >= SHARP) {
+    const side = Math.sign(deg);
+    const way = side * Math.min(SHARP_MAX, Math.max(SHARP_MIN, Math.abs(deg)));
+    const at: Point = [CX + side * SHARP_ASIDE, SHARP_Y];
+    return { at, way, road: SHARP_ROAD, line: `M${at[0]} 98L${xy(at)}L${xy(point(way, SHARP_WAY - HEAD * 0.7, at))}`, head: headPath(way, SHARP_WAY, at) };
+  }
   return {
-    line: `M${CX} 98L${CX} ${CY + CORNER}Q${CX} ${CY} ${xy(point(deg, CORNER * 0.6))}L${xy(neck)}`,
-    head: `M${xy(tip)}L${xy(wing(HEAD))}L${xy(wing(-HEAD))}Z`,
+    at: [CX, CY], way: deg, road: ROAD,
+    line: `M${CX} 98L${CX} ${CY + CORNER}Q${CX} ${CY} ${xy(point(deg, CORNER * 0.6))}L${xy(point(deg, WAY - HEAD * 0.7))}`,
+    head: headPath(deg, WAY, [CX, CY]),
   };
 }
 
 // Turning round where the car is: up on the right, over, and back down on the left.
 const BACK = { line: 'M69 90L69 42A19 19 0 0 0 31 42L31 58', head: 'M31 84L14 57L48 57Z' };
+
+export function drawing(fork: NavFork | 'uturn'): { roads: string; line: string; head: string } {
+  if (fork === 'uturn') return { roads: '', ...BACK };
+  const { at, way, road, line, head } = wayPath(fork.way);
+  const arms = fork.arms.map((a) => (Math.abs(a - way) < APART ? way + (Math.sign(a - fork.way) || 1) * APART : a));
+  return { roads: arms.map((a) => `M${xy(at)}L${xy(point(a, road, at))}`).join(''), line, head };
+}
 
 export function createForkArrow(parent: HTMLElement) {
   const svg = document.createElementNS(SVG, 'svg');
@@ -56,12 +81,8 @@ export function createForkArrow(parent: HTMLElement) {
     shown = fork;
     parent.classList.toggle('forked', fork !== null);
     if (!fork) return false;
-    const arms = fork === 'uturn' ? [] : fork.arms.map((a) => {
-      const gap = a - fork.way;
-      return Math.abs(gap) < APART ? fork.way + Math.sign(gap || 1) * APART : a;
-    });
-    roads.setAttribute('d', arms.map((a) => `M${CX} ${CY}L${xy(point(a, ROAD))}`).join(''));
-    const way = fork === 'uturn' ? BACK : wayPath(fork.way);
+    const { roads: side, ...way } = drawing(fork);
+    roads.setAttribute('d', side);
     for (const p of [edge, line]) p.setAttribute('d', way.line);
     for (const p of [headEdge, head]) p.setAttribute('d', way.head);
     return true;
