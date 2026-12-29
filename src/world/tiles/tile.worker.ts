@@ -32,7 +32,7 @@ type Gltf = {
 };
 
 // The meshes of a glb as tools/map/export_city.py writes them: Draco throughout, already in world space.
-function* read(draco: Draco, file: ArrayBuffer): Generator<{ name: string; material: string; geo: Geo }> {
+export function* read(draco: Draco, file: ArrayBuffer): Generator<{ name: string; material: string; geo: Geo }> {
   const view = new DataView(file);
   if (view.getUint32(0, true) !== 0x46546c67) throw new Error('not a glb');
   const size = view.getUint32(12, true);
