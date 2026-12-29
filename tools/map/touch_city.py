@@ -9,7 +9,7 @@ are written. Nothing is added inside the landmark groups' footprints (assets/raw
 lmx_ geometry stays as it is, but for faces that roads lifts or trims where they lie too close to another, and the old shop
 windows that windows cuts out; squares needs
 landmarks/footprint/patch.json (tools/map/lm_footprint.py). Road graph and anchors are never written; collision only by
-roads, which takes out the stairs it turns into slopes. The kit run always starts from the Blender export in KIT_BASE, so
+roads, which takes out the stairs it turns into slopes, and barriers, which fits it to what is drawn. The kit run always starts from the Blender export in KIT_BASE, so
 running it again changes nothing.
 """
 import argparse
@@ -23,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from touch_lib import ROOT, City, Glb  # noqa: E402
 
-PASSES = ['coplanar', 'stairs', 'squares', 'signs', 'walls', 'roads', 'windows', 'thin']  # thin last: it marks what the others made
+PASSES = ['coplanar', 'stairs', 'squares', 'signs', 'walls', 'roads', 'windows', 'thin', 'barriers']  # thin marks what those before it made
 KIT_BASE = '5b9560f:public/map/kit.glb'
 
 
