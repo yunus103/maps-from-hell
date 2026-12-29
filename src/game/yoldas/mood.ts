@@ -4,11 +4,11 @@ import type { YoldasMood } from '../types';
 // a shift leave her calm, doubting every other call takes minutes to make her furious, and calming her down is slow too.
 export type MoodCause = 'ignoreTruth' | 'dodgeLie' | 'cancelled' | 'followTruth' | 'followLie' | 'onTime';
 
-const IGNORED = 8; // an honest call not listened to
-const IGNORE_GAP = 8; // s after it, about one junction, in which another doesn't count
+const IGNORED = 12; // an honest call not listened to
+const IGNORE_GAP = 6; // s after it, less than one junction, in which another doesn't count
 const EXCUSE = 12; // s after her own lie in which one doubt is forgiven
-const FOLLOWED = 2; // cooler for each call listened to…
-const FOLLOWED_FURIOUS = 1; // …half of it while Küplere binmiş: one good turn must not end that
+const FOLLOWED = 1.5; // cooler for each call listened to…
+const FOLLOWED_FURIOUS = 1; // …less while Küplere binmiş: one good turn must not end that
 const CANCELLED = 10;
 const ON_TIME = 8;
 const CARRY: Record<YoldasMood, number> = { 0: 5, 1: 10, 2: 20, 3: 30 }; // start heat by last shift's final level
