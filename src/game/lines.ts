@@ -947,7 +947,8 @@ const fits = (v: Variant, ctx: LineCtx | undefined) =>
 // Each line id is a shuffle bag (lineBag.ts): no variant repeats until all of them have played. Variants that don't
 // fit the job are left out; such a narrower pool keeps a bag of its own.
 // voiced: takes without a clip yet are left out too, unless none has one.
-export function lineText(id: LineId, ctx?: LineCtx, voiced?: (v: L10n) => boolean): L10n {
+// short: the takes there is time for.
+export function lineText(id: LineId, ctx?: LineCtx, voiced?: (v: L10n) => boolean, short?: (v: L10n) => boolean): L10n {
   const l = LINES[id];
   if (!l.variants?.length) return l.text;
   const full: Variant[] = [l.text, ...l.variants];
@@ -955,7 +956,7 @@ export function lineText(id: LineId, ctx?: LineCtx, voiced?: (v: L10n) => boolea
   const said = voiced ? fitting.filter(voiced) : fitting;
   const all = said.length ? said : fitting;
   const key = all.length === full.length ? id : `${id}|${ctx?.ride ? 'ride' : ctx?.handover ? 'handover' : 'parcel'}${all.length}`;
-  return all[pickIndex(key, all.length)];
+  return all[pickIndex(key, all.length, undefined, short && ((i) => short(all[i])))];
 }
 
 // Crash ladder within a shift: three denials, three vendor blames, three driver blames, then quiet apologies.

@@ -641,6 +641,7 @@ function createGame(graph: WorldGraph) {
   const drift = createDriftScore(graph, voice);
   const mechanic = createMechanic(scene, graph, voice, shift);
   const pkgFx = createPackageFx(voice);
+  shift.keepWith(nav.save);
   const passengers = createPassengers(createPassengerFigure(scene), graph, voice, shift);
   const load = createLoad(car.model);
   const smallTalk = createSmallTalk(voice, (l) => voice.beatSeconds(l, {}));
@@ -1283,6 +1284,9 @@ function updateGame(dt: number, impact: number) {
         drift.reset();
         passengers.reset();
         break;
+      case 'resumed':
+        nav.load(e.her);
+        break;
       case 'respawn':
         resetToRoad();
         city.reset(car.model.group.position.x, car.model.group.position.z); // clear the wreck's neighbours
@@ -1329,7 +1333,7 @@ function updateGame(dt: number, impact: number) {
         break;
       case 'layout':
         // Traffic and pedestrians only pick up the new fake roads on a reset; the car is about to be put at the spawn.
-        level.traps?.reroll(e.seed);
+        level.traps?.reroll(e.seed, e.opening);
         nav.setSeed(e.daily ? e.seed : null);
         Object.assign(runLog, { marks: [], walls: 0, smashed: 0 });
         city.reset(graph!.spawn.x, graph!.spawn.z, graph!.spawn.heading);

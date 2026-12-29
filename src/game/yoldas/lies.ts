@@ -10,9 +10,10 @@ export const LIE_SLACK_S = 30; // s added to each order's time budget for the li
 
 export const TIE = 1; // m: exits within this of the best are equally good (grids are full of ties)
 // Chance per junction to send the car into a closed road, and else down an open wrong one, by mood. Together about
-// 3.5 lies per delivery and 1 call in 6 (tools/lieSim.ts). A closed road at hand is rare, so it is seldom wasted.
-const CLOSED_CHANCE: Record<YoldasMood, number> = { 0: 0.65, 1: 0.7, 2: 0.9, 3: 0.95 };
-const OPEN_CHANCE: Record<YoldasMood, number> = { 0: 0.47, 1: 0.46, 2: 0.35, 3: 0.3 };
+// 3.5 lies per delivery and 1 call in 6 (tools/lieSim.ts), those that end a long honest stretch (LieCtx.sure) included.
+// A closed road at hand is rare, so it is seldom wasted.
+const CLOSED_CHANCE: Record<YoldasMood, number> = { 0: 0.5, 1: 0.55, 2: 0.75, 3: 0.85 };
+const OPEN_CHANCE: Record<YoldasMood, number> = { 0: 0.2, 1: 0.2, 2: 0.16, 3: 0.14 };
 const CHANCE_MAX = 0.95; // however many modifiers stack up
 const SPITE_SHARE: Record<YoldasMood, number> = { 0: 0, 1: 0.25, 2: 0.7, 3: 1 }; // of the open ones: on purpose, the rest are "nicer routes"
 const DOOR_CHANCE = 0.12; // per delivery
@@ -22,7 +23,7 @@ const FAKE_MIN_BLOCKER = 25; // m from the junction to the blocker, so the gag i
 // A wrong open road is this much longer, turning straight back included (route.ts): less is no lie anybody notices, more ruins the delivery.
 const WRONG_MIN = 25;
 const WRONG_MAX = 210;
-const SCENIC_MAX = 320; // the long way may be this much longer
+const SCENIC_MAX = 320; // the long way may be this much longer, and so may the one lie after a long honest stretch
 const SCENIC_CHANCE = 0.45; // instead of the two chances above: these are all the lies there are
 const ASIDE_MAX = 220; // m of extra way, back again included, to a closed road beside the route
 const DOOR_MIN = 60;
@@ -62,8 +63,11 @@ export interface LieCtx {
   place: Place;
   discovered: ReadonlySet<EdgeId>;
   mood: YoldasMood;
-  chanceMul: number;
+  chanceMul: number; // 0 = always honest
   scenic: boolean; // every lie is a long way round: no closed roads, no spite
+  sure: boolean; // a long time without a lie: any chance is taken
+  wall: boolean; // the career's opening lie is still to come: the first painted wall at hand is it
+  hush: boolean; // ...and nothing else before it
 }
 
 // The closed road a side street leads to: at `node`, reached along `ein`, she goes on into `exit`.
@@ -80,7 +84,7 @@ export interface Lie {
 }
 
 // Undiscovered closed roads a car reaching n along ein could be sent into.
-function closedExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
+function closedExits(ctx: Pick<LieCtx, 'graph' | 'place' | 'discovered'>, n: NodeId, ein: EdgeId | null): EdgeId[] {
   const { graph } = ctx;
   const best = bestExit(graph, n, ein, ctx.place);
   return graph.nodes[n].edges.filter((x) => {
@@ -99,7 +103,7 @@ function wrongExits(ctx: LieCtx, n: NodeId, ein: EdgeId | null): EdgeId[] {
   return graph.nodes[n].edges.filter((x) => {
     if (x === ein || x === best || graph.edges[x].fake || turnsInside(graph, n, x, place) || !tellsApart(graph, n, ein, x, best)) return false;
     const extra = exitCost(graph, n, x, place) - driven;
-    return extra >= WRONG_MIN && extra <= (ctx.scenic ? SCENIC_MAX : WRONG_MAX);
+    return extra >= WRONG_MIN && extra <= (ctx.scenic || ctx.sure ? SCENIC_MAX : WRONG_MAX);
   });
 }
 
@@ -123,6 +127,10 @@ function closedLies(ctx: LieCtx, route: RouteJunction[]): Lie[] {
   });
 }
 
+// Painted walls a car reaching junction n along ein can be sent into: what the career's opening lie is made of.
+export const wallsAt = (ctx: Pick<LieCtx, 'graph' | 'place' | 'discovered'>, n: NodeId, ein: EdgeId | null): EdgeId[] =>
+  closedExits(ctx, n, ein).filter((x) => ctx.graph.edges[x].blocker === 'mural');
+
 const approachOk = (route: RouteJunction[], i: number) => i < route.length - FINAL_JUNCTIONS && route[i].dist >= FINAL_DIST;
 
 // Is junction route[0] clear of the final approach (also used for the insider call)?
@@ -130,10 +138,13 @@ export const awayFromTarget = (route: RouteJunction[]) => route.length > 0 && ap
 
 // The call at junction route[0]: maybe a lie (null = honest).
 export function rollLie(ctx: LieCtx, route: RouteJunction[], rnd: () => number): Lie | null {
-  if (!approachOk(route, 0)) return null;
+  if (ctx.chanceMul <= 0 || !approachOk(route, 0)) return null;
   const { mood } = ctx;
+  const walls = ctx.wall ? wallsAt(ctx, route[0].node, route[0].ein) : [];
+  if (walls.length) return { kind: 'fake', exit: walls[0], trap: null };
+  if (ctx.hush) return null;
   const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
-  const hit = (chance: number) => rnd() < Math.min(CHANCE_MAX, chance * ctx.chanceMul);
+  const hit = (chance: number) => ctx.sure || rnd() < Math.min(CHANCE_MAX, chance * ctx.chanceMul);
   if (ctx.scenic) {
     const views = wrongExits(ctx, route[0].node, route[0].ein);
     return views.length && hit(SCENIC_CHANCE) ? { kind: 'detour', exit: pick(views), trap: null } : null;

@@ -23,6 +23,16 @@ const EXTRA: Record<string, { edge: number; kinds: [BlockerKind, BlockerKind] }[
   ],
 };
 
+// The career opens with a lie into a painted wall (game/firstShift.ts). The first week always has this one up, and the
+// streets toward it open: one of them could have a wall of its own, and two in a row are one too many. The first shift
+// starts at `start`, one block from the usual spot, in a street too narrow for a U-turn: whatever the first job is, the
+// honest way leads past the wall.
+interface Opening { wall: string; open: number[]; start: { edge: number; toward: number; t: number } }
+const OPENING: Record<string, Opening> = {
+  besiktas: { wall: 'suleyman_seba', open: [31, 32, 34, 36, 39], start: { edge: 31, toward: 27, t: 0.4 } },
+};
+export const openingStart = (): Opening['start'] | null => OPENING[MAP_ID]?.start ?? null;
+
 type Spot = { id: string; x: number; z: number };
 const SPOTS: Spot[] = (JSON.parse(spotsJson) as Record<string, Spot[]>)[MAP_ID] ?? [];
 
@@ -203,8 +213,8 @@ function roomy(graph: WorldGraph, c: Candidate): boolean {
   return Math.min(a, b) >= 2 && Math.max(a, b) >= 5;
 }
 
-// The closed streets of a layout, per candidate. The same seed gives the same ones.
-function pickLayout(graph: WorldGraph, list: Candidate[], seed: number): Closed[] {
+// The closed streets of a layout, per candidate. The same seed gives the same ones. opening: the first week's.
+function pickLayout(graph: WorldGraph, list: Candidate[], seed: number, opening: boolean): Closed[] {
   // The FTUE layout keeps its authored spots and kinds.
   if (seed === FTUE_SEED) return list.map((c) => (c.ftue ? { kind: c.kinds[0], t: c.t } : null));
   const rand = mulberry32(seed);
@@ -223,7 +233,10 @@ function pickLayout(graph: WorldGraph, list: Candidate[], seed: number): Closed[
     else fake.delete(list[i].edge);
   };
 
-  const walls = shuffled(list.flatMap((c, i) => (c.mural ? [i] : [])));
+  const first = opening ? OPENING[MAP_ID] : undefined;
+  const keptOpen = (i: number) => !!first?.open.includes(list[i].edge);
+  const walls = shuffled(list.flatMap((c, i) => (c.mural && !keptOpen(i) ? [i] : [])));
+  if (first) walls.sort((a, b) => Number(list[b].mural === first.wall) - Number(list[a].mural === first.wall));
   const wanted = MURALS[Math.floor(rand() * MURALS.length)];
   const here = (i: number) => {
     const at = graph.sample(list[i].edge, list[i].t);
@@ -237,7 +250,7 @@ function pickLayout(graph: WorldGraph, list: Candidate[], seed: number): Closed[
     if (out[i]) last = here(i);
   }
 
-  const rest = shuffled(list.map((_, i) => i).filter((i) => !out[i] && list[i].kinds[0] !== 'mural' && roomy(graph, list[i])));
+  const rest = shuffled(list.map((_, i) => i).filter((i) => !out[i] && list[i].kinds[0] !== 'mural' && !keptOpen(i) && roomy(graph, list[i])));
   const long = (i: number) => {
     const e = graph.edges[list[i].edge], t = blockerT(graph, list[i], e);
     return Math.max(t, 1 - t) * e.length >= LIE_RUN;
@@ -254,8 +267,8 @@ function pickLayout(graph: WorldGraph, list: Candidate[], seed: number): Closed[
 }
 
 // Picks a layout and writes it to the graph's streets.
-export function closeStreets(graph: WorldGraph, list: Candidate[], seed: number): Closed[] {
-  const layout = pickLayout(graph, list, seed);
+export function closeStreets(graph: WorldGraph, list: Candidate[], seed: number, opening = false): Closed[] {
+  const layout = pickLayout(graph, list, seed, opening);
   layout.forEach((closed, i) => {
     const edge = graph.edges[list[i].edge];
     edge.fake = !!closed;

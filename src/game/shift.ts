@@ -1,6 +1,6 @@
 import { BASE_MODIFIERS } from './types';
 import type {
-  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EdgeSample, EndReason, GamePhase, L10n, LineCtx, LineId, NavEvent, OrderOffer, Place, RoadGraph,
+  ActiveOrder, CarSample, DailyStatus, DeliveryResult, EdgeSample, EndReason, GamePhase, L10n, LineCtx, LineId, NavEvent, NavKept, OrderOffer, Place, RoadGraph,
   SavedRun, Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, TipReason, UpdateId, Voice,
 } from './types';
 import {
@@ -16,6 +16,7 @@ import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekVie
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
+import { openingBoard, openingSpawn } from './firstShift';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
@@ -388,9 +389,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setTarget(order.offer[kind], kind);
   }
 
+  const isOpening = () => state.week !== null && careerShifts() === 0; // the career's first shift
+  const openingWeek = () => state.week?.week === 1; // its closed roads include the opening lie's wall
+
   function toBoard() {
     if (secondsLeft(state.clock01) < LAST_BOARD) return endShift('time');
-    const b = missions.board(graph, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
+    const draw = (g: RoadGraph) => missions.board(g, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
+    const b = isOpening() && state.deliveries === 0 ? openingBoard(graph, here(), draw) : draw(graph);
     const raise = fareMul();
     const two = state.week !== null && rankPowers(weekRank()).twoOrders;
     const offers = two ? withPair(graph, here(), rnd, state.mods, b.offers) : b.offers;
@@ -1047,9 +1052,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
     clearOrder();
     layout = daily === null ? weekSeed() : layoutSeed(rnd); // the closed roads stay the same for a week
-    emit({ type: 'layout', seed: layout, daily: daily !== null });
+    emit({ type: 'layout', seed: layout, daily: daily !== null, opening: openingWeek() });
     layoutInFlight = true;
-    placeCar(graph.spawn);
+    placeCar(isOpening() ? openingSpawn(graph) : graph.spawn);
     shiftStarted(
       { daily: daily !== null, city: state.city, vehicle: activeVehicleId() },
       state.week,
@@ -1095,6 +1100,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     offers: state.offers, pair: state.pair, locked: state.locked, waypoints: state.offers.map((o) => ({ offer: o.id, list: jobWaypoints(o) })).filter((w) => w.list.length > 0),
   });
   const idsOf = (list: { id: UpdateId }[]) => list.map((u) => u.id);
+  let keptMood: () => NavKept | null = () => null;
   const capture = () => ({
     v: RUN_VERSION,
     daily: state.daily, rng: dailyRnd?.state() ?? null,
@@ -1105,7 +1111,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     flags: { overtime: state.overtime, lastOrder: state.lastOrder, continueUsed: state.continueUsed, unranked: state.unranked, repairFree: state.repairFree, carrying: state.carrying },
     said: { eveningSaid, lateSaid, comboSaid, lastCalled },
     updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
-    job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor,
+    job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, her: keptMood(),
   });
   type Kept = ReturnType<typeof capture>;
 
@@ -1190,7 +1196,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       dropRun(slot);
       return false;
     }
-    emit({ type: 'layout', seed: layout, daily: s.daily !== null });
+    emit({ type: 'layout', seed: layout, daily: s.daily !== null, opening: openingWeek() });
+    if (s.her) emit({ type: 'resumed', her: s.her });
     layoutInFlight = true;
     placeCar(s.at);
     emit({ type: 'respawn' }); // onto the road, wherever it stood
@@ -1501,6 +1508,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   return {
     state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, toTitle, pickOffer, pickPair, closeUpdate, pickCard, nearMiss, setPaused, update, onNavEvent, applyDamage,
-    save: saveRun, savedRun, resumeRun, endKeptRun, paySpot, acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
+    keepWith: (f) => void (keptMood = f), save: saveRun, savedRun, resumeRun, endKeptRun, paySpot, acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

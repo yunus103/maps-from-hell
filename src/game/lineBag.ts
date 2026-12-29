@@ -13,15 +13,19 @@ interface Bag {
 
 const bags = readJSON<Record<string, Bag>>(KEY, {});
 
-// prefer: among the variants still in the bag, take one it accepts if there is any (e.g. a clip already decoded).
-export function pickIndex(key: string, n: number, rand: () => number = Math.random, prefer?: (i: number) => boolean): number {
+// only: nothing but the variants it accepts, even ahead of their turn in the bag (e.g. no longer than there is time for).
+export function pickIndex(key: string, n: number, rand: () => number = Math.random, only?: (i: number) => boolean): number {
   if (n <= 1) return 0;
   let bag = bags[key];
   if (!bag || bag.n !== n || bag.left.some((i) => i >= n)) bag = bags[key] = { n, left: [], last: -1 };
   if (!bag.left.length) bag.left = [...Array(n).keys()];
   let choices = bag.left.length > 1 ? bag.left.filter((i) => i !== bag.last) : bag.left;
-  const liked = prefer ? choices.filter(prefer) : [];
-  if (liked.length) choices = liked;
+  if (only) {
+    const { last } = bag;
+    const allowed = [...Array(n).keys()].filter(only);
+    const left = choices.filter(only);
+    if (allowed.length) choices = left.length ? left : allowed.length > 1 ? allowed.filter((i) => i !== last) : allowed;
+  }
   const i = choices[Math.min(choices.length - 1, Math.floor(rand() * choices.length))];
   bag.left = bag.left.filter((x) => x !== i);
   bag.last = i;
