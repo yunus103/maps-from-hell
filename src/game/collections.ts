@@ -1,10 +1,12 @@
-// Everything there is to find, counted in one place: spots of the city, YOLDAŞ's updates, her kinds of lies, stories.
+// Everything there is to find, counted in one place: spots of the city, YOLDAŞ's updates, her kinds of lies, stories,
+// the stamps for dares done.
 import { landmarks } from '../world/districtMap';
 import { foundSpots } from './discovery';
+import { stampCount } from './goalRecord';
 import { MALFUNCTIONS, STORIES, isFound } from './progression';
 
-export type CollectionKey = 'spots' | 'updates' | 'lies' | 'stories';
-export const COLLECTION_KEYS: CollectionKey[] = ['spots', 'updates', 'lies', 'stories'];
+export type CollectionKey = 'spots' | 'updates' | 'lies' | 'stories' | 'stamps';
+export const COLLECTION_KEYS: CollectionKey[] = ['spots', 'updates', 'lies', 'stories', 'stamps'];
 export type Collections = Record<CollectionKey, { found: number; total: number }>;
 
 export function collections(): Collections {
@@ -16,5 +18,6 @@ export function collections(): Collections {
     updates: count(MALFUNCTIONS.filter((m) => m.id.startsWith('card_')), met),
     lies: count(MALFUNCTIONS.filter((m) => !m.id.startsWith('card_')), met),
     stories: count(STORIES, (id) => isFound('story', id)),
+    stamps: stampCount(),
   };
 }

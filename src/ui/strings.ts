@@ -195,6 +195,7 @@ export const S = {
 
   row_drift_cash: { en: 'Drifts and close calls', tr: 'Drift ve makas' },
   row_spots: { en: 'New places', tr: 'Keşfettiğin yerler' },
+  row_extra: { en: 'Side bets', tr: 'Yolda kazandığın' },
   row_mechanic: { en: 'Mechanic', tr: 'Sanayi' },
   row_drift_score: { en: 'Drift score', tr: 'Drift puanı' },
   row_best_chain: { en: 'Best chain', tr: 'En iyi zincir' },

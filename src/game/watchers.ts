@@ -5,6 +5,7 @@ import type { DoorMoment } from './missions/contract';
 import { createRematch } from './rematch';
 import type { CarSample, DeliveryResult, L10n, NavEvent, RoadGraph, ShiftEvent, ShiftState, ShiftSummary, Voice } from './types';
 import { createFunnel } from './funnel';
+import { createGoals } from './goalWatch';
 
 export interface WatchHost {
   graph: RoadGraph;
@@ -29,5 +30,5 @@ export interface ShiftWatcher {
 }
 
 export function createWatchers(host: WatchHost): ShiftWatcher[] {
-  return [createFunnel(host), createRematch(host), createEncounters(host)];
+  return [createFunnel(host), createRematch(host), createEncounters(host), createGoals(host)];
 }

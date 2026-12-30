@@ -57,6 +57,7 @@ const FOUND: Record<CollectionKey, { icon: string; name: L10n }> = {
   updates: { icon: 'ui/items/no_signal.webp', name: { tr: 'Güncellemeler', en: 'Updates' } },
   lies: { icon: 'ui/icons/report.svg', name: { tr: 'Yalan türleri', en: 'Kinds of lies' } },
   stories: { icon: 'ui/passengers/teyze_happy.png', name: { tr: 'Hikâyeler', en: 'Stories' } },
+  stamps: { icon: 'ui/icons/stamp.svg', name: { tr: 'Damgalar', en: 'Stamps' } },
 };
 
 // Her face at the end of the shift. Fooling the player she enjoys it, unless they made her furious; caught she sulks.

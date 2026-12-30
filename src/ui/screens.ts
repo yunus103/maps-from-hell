@@ -21,6 +21,7 @@ import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
 import { drawnCard } from './cardFace';
 import { foundLine, streakStamp } from './slipStory';
+import { goalLine } from './goalView';
 import { openRanks } from './rankPanel';
 import { streak } from '../game/streak';
 import './cards.css';
@@ -339,7 +340,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
-    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
+    if (only || late || !goalLine(ht)) el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);
     if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);

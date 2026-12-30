@@ -1,0 +1,8 @@
+<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <title>Rubber stamp</title>
+  <g stroke="#504d4b" stroke-width="44" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#d9702e" d="M420 560C440 460 350 380 350 260C350 150 420 80 512 80C604 80 674 150 674 260C674 380 584 460 604 560Z" />
+    <rect x="130" y="560" width="764" height="200" rx="80" fill="#e8dcc2" />
+    <path fill="none" stroke-width="64" d="M190 900H834" />
+  </g>
+</svg>

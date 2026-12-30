@@ -16,6 +16,7 @@ import { decimal } from './format';
 import { dayName, friendResult } from './dailyRoute';
 import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
+import { GT, goalBlock } from './goalView';
 import { aheadList, cardWork, cardsLine, foundLine, storyBlock, streakStamp, updateNames } from './slipStory';
 import { playPromotion, promotionPlays } from './promotion';
 import './career.css';
@@ -188,6 +189,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
       storyBlock(told, sum);
       cardsLine(told, sum.story.cards);
     }
+    if (sum.goal) goalBlock(told, sum.goal);
     const wk = sum.week;
     const repairs = sum.repairs + sum.repairBill;
     const today = sum.total + repairs; // what the week counts
@@ -280,6 +282,9 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (sum.discoveries > 0) row(tx(S.row_reports, { n: sum.discoveries }), money(sum.discoveryBonus));
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
     if (sum.spotCash) row(tx(S.row_spots), money(sum.spotCash));
+    if (sum.goal?.done) row(tx(GT.dare), money(sum.goal.reward));
+    const extra = (sum.bonusCash ?? 0) - (sum.goal?.done ? sum.goal.reward : 0); // rare encounters
+    if (extra > 0) row(tx(S.row_extra), money(extra));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
     if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
     else if (sum.repairBill > 0) row(tx(sum.repairCapped ? T.repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
