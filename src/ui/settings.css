@@ -168,6 +168,18 @@ html.is-touch .hud-radio { min-width: 44px; height: max(44px, 2.6em); border-wid
   80% { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: scale(0.95); }
 }
+/* a rare good one: slammed on like a rubber stamp, a little askew */
+#ui .toast-stamp { animation-name: toast-stamped; background: var(--paper); outline: 0.16em solid var(--green); outline-offset: -0.42em; }
+.toast-stamp .toast-main { color: var(--green); letter-spacing: 0.06em; }
+.toast-stamp .toast-sub { color: var(--ink); font-weight: 800; letter-spacing: 0; }
+.toast-stamp .toast-ico { width: 3em; height: 3em; object-fit: contain; }
+@keyframes toast-stamped {
+  0% { opacity: 0; transform: rotate(-9deg) scale(1.9); }
+  6% { opacity: 1; transform: rotate(-2deg) scale(0.94); }
+  10%, 88% { opacity: 1; transform: rotate(-2deg) scale(1); }
+  100% { opacity: 0; transform: rotate(-2deg) scale(0.95); }
+}
+@container app (max-height: 500px) { .toast-stamp { padding: 0.4em 0.9em 0.45em 0.7em; } .toast-stamp .toast-ico { width: 2em; height: 2em; } }
 
 /* ---- phone target name: two lines instead of an ellipsis, a size smaller for long names ---- */
 #ui .target-name {

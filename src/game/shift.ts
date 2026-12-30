@@ -194,7 +194,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     cutscene: null,
   };
   let events: ShiftEvent[] = [];
-  const log = createShiftLog(graph, state);
+  const log = createShiftLog(graph, state, (lie) => emit({ type: 'lieEnded', lie }));
 
   // Per-shift tallies for the summary.
   let cancelled = 0;
@@ -820,6 +820,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const other = state.second;
     const result = complete(order);
     const door = missions.doorMoment(order, result, rnd);
+    if (door) for (const w of watchers) door.line = w.door?.(door, result) ?? door.line;
     if (door) emit({ type: 'door', moment: door });
     missions.onDelivered(order.offer, result);
     const fare = result.fare + (result.pair ?? 0);

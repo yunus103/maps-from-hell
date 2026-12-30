@@ -20,6 +20,7 @@ export interface LieTold {
   street: string | null; // its name on the plate
   blocker: BlockerKind | null; // what the car ran into at its end
   opening?: true; // the career's first, into the painted wall
+  node?: NodeId; // where it was told; -1 between two junctions
 }
 export interface CardGain {
   id: UpdateId;
@@ -58,7 +59,8 @@ const fresh = () => ({
 const HIT_BONUS = 1.5; // a crash makes the better story than a dearer detour
 const worth = (l: LieTold) => l.opening ? Infinity : l.lira * (l.blocker ? HIT_BONUS : 1) + (l.blocker ? 1 : 0);
 
-export function createShiftLog(graph: RoadGraph, state: ShiftState) {
+// ended: every lie as it ends, with what it cost or kept.
+export function createShiftLog(graph: RoadGraph, state: ShiftState, ended?: (lie: LieTold) => void) {
   let t = fresh();
   let had: Collections = collections();
   const calls = new Map<NodeId, EdgeId | null>(); // where her latest call at a junction led
@@ -67,11 +69,11 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
   let hit: { edge: EdgeId; blocker: BlockerKind } | null = null; // the closed road the car just ran into
   let back = 0; // ₺ just out of the safe
 
-  function told(kind: LieKind, caught: boolean, edge: EdgeId | null): Omit<LieTold, 'lira'> {
+  function told(kind: LieKind, caught: boolean, edge: EdgeId | null, node = -1): Omit<LieTold, 'lira'> {
     const e = edge === null ? null : graph.edges[edge];
-    if (e && edge === t.wall) return { kind: 'fake', caught, edge, street: e.name ?? null, blocker: caught ? null : e.blocker ?? null, opening: true };
+    if (e && edge === t.wall) return { kind: 'fake', caught, edge, street: e.name ?? null, blocker: caught ? null : e.blocker ?? null, opening: true, node };
     // Second half of a lie in two steps: only the first junction has a 'lie' event.
-    return { kind: e?.fake ? 'fake' : kind, caught, edge, street: e?.name ?? null, blocker: !caught && hit && hit.edge === edge ? hit.blocker : null };
+    return { kind: e?.fake ? 'fake' : kind, caught, edge, street: e?.name ?? null, blocker: !caught && hit && hit.edge === edge ? hit.blocker : null, node };
   }
 
   function settle(lira: number) {
@@ -81,6 +83,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
     const slot = lie.caught ? 'caught' : 'believed';
     const best = t[slot];
     if (!best || worth(lie) > worth(best)) t[slot] = lie;
+    ended?.(lie);
   }
 
   // A card's work. Cards not held are never named by the events, so no check here.
@@ -104,7 +107,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
       const lie = !e.bend && (e.outcome === 'followLie' || e.outcome === 'dodgeLie');
       const edge = calls.get(e.node) ?? null;
       if (lie && t.wall === null && edge !== null && graph.edges[edge].blocker === 'mural' && state.week && careerShifts() === 0) t.wall = edge;
-      open = lie ? told(kinds.get(e.node) ?? 'detour', e.outcome === 'dodgeLie', edge) : null;
+      open = lie ? told(kinds.get(e.node) ?? 'detour', e.outcome === 'dodgeLie', edge, e.node) : null;
     } else if (e.type === 'lieExposed' && e.kind === 'door') open = told('door', e.caught, null);
     else if (e.type === 'fakeRoadHit' && e.followed) {
       const { blocker } = graph.edges[e.edge];
@@ -140,6 +143,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
       else if (e.reason === 'dodge') settle(open?.kind === 'door' ? back : cutOf(e.value - e.delta));
       else if (e.reason === 'forgiven') {
         gain('p_credit', { saved: cutOf(e.value) });
+        if (open) ended?.({ ...open, lira: 0 });
         open = null;
       } else if (e.reason === 'load') {
         t.loadLoss -= e.delta;

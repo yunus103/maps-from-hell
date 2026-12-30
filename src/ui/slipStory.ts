@@ -21,6 +21,8 @@ const T = {
   took: { tr: '{pay} kasasına gitti', en: '{pay} went into her safe' },
   took_none: { tr: 'Bahşiş boştu, bir şey alamadı', en: 'No tip to take. She got nothing' },
   kept: { tr: '{pay} cebinde kaldı', en: '{pay} stayed in your pocket' },
+  rematch: { tr: 'Rövanş: {pay} kaptırdığın köşeyi geri aldın', en: 'Rematch won: the corner where you lost {pay}' },
+  rematch_free: { tr: 'Rövanş: kandığın köşeyi geri aldın', en: 'Rematch won: the corner that fooled you' },
   caught: { tr: '{n} yakaladın', en: '{n} caught' },
   believed: { tr: '{n} yuttun', en: '{n} believed' },
   best_tip: { tr: 'Günün bahşişi', en: 'Tip of the day' },
@@ -102,6 +104,7 @@ export function storyBlock(parent: HTMLElement, sum: ShiftSummary) {
   el('div', 'slip-kicker', text, tx(t.kicker));
   el('strong', 'day-main', text, t.main);
   el('span', 'day-sub', text, t.sub);
+  if (sum.rematch) el('span', 'day-rematch', text, tx(sum.rematch.lira > 0 ? T.rematch : T.rematch_free, { pay: money(sum.rematch.lira) }));
   if (sum.liesDodged + sum.liesFollowed === 0) return;
   const score = el('div', 'day-score num', box);
   const side = (n: number, label: L10n, cls: string) => {

@@ -8,7 +8,8 @@ export type Lang = 'en' | 'tr';
 export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
-import type { ShiftStory } from './shiftLog';
+import type { LieTold, ShiftStory } from './shiftLog';
+import type { RematchWon } from './rematch';
 import type { WeekResult, WeekView } from './week';
 import type { TurnCalls } from '../world/turnCalls';
 
@@ -667,6 +668,7 @@ export interface ShiftSummary {
   week?: WeekResult; // what this shift did to the week; absent on the Daily Route
   story?: ShiftStory; // absent in summaries stored by older builds, like `streak`
   streak?: number; // days in a row, this one included
+  rematch?: RematchWon; // she was seen through where she had fooled the player before
 }
 
 export interface DailyStatus {
@@ -745,6 +747,8 @@ export type ShiftEvent =
   | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair' | 'bonus'; full?: boolean } // repair: negative amount; full: this order pays no more for style
   | { type: 'overtime'; seconds: number; left?: L10n } // the day is over with something aboard; left: the second parcel, not picked up in time
   | { type: 'wallSpotted' } // the career's opening lie was seen through; its 'tip' event follows
+  | Extract<HudFx, { type: 'toast' }> // from a watcher
+  | { type: 'lieEnded'; lie: LieTold } // a lie was believed or seen through; its 'tip' event follows
   | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)
   | { type: 'penalty'; amount: number; reason: 'pedestrian' } // rating points lost
   | { type: 'shiftEnd'; reason: EndReason }
@@ -839,7 +843,7 @@ export interface Screens {
 // ---------- HUD effects (produced by gameplay modules, rendered by hud.ts) ----------
 
 export type HudFx =
-  | { type: 'toast'; text: L10n; params?: Record<string, string | number>; sub?: L10n; icon?: string; tone: 'good' | 'bad' | 'info'; ms?: number } // icon: file under ui/icons/ (has a '.') or an emoji
+  | { type: 'toast'; text: L10n; params?: Record<string, string | number>; sub?: L10n; icon?: string; tone: 'good' | 'bad' | 'info'; ms?: number; stamp?: boolean } // icon: a file under ui/icons/ (has a '.'), a picture's path or an emoji; stamp: slammed on, for the rare good ones
   | { type: 'shake'; strength: number } // 0..1: HUD jolt + red edge flash
   | { type: 'pkgWobble'; strength: number } // 0..1: the load's drawing wobbles
   | { type: 'loadPop'; text: L10n } // a comic-book sound over the load's drawing: "Küt!"

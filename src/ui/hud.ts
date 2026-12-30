@@ -764,7 +764,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // icon: a file under ui/icons/ (has a '.') or an emoji.
   function toast(
     main: string,
-    opts: { sub?: string; icon?: string; kind?: 'good' | 'bad' | 'info'; ms?: number; priority?: number; cause?: Cause } = {},
+    opts: { sub?: string; icon?: string; kind?: 'good' | 'bad' | 'info'; ms?: number; priority?: number; cause?: Cause; stamp?: boolean } = {},
   ) {
     const priority = opts.priority ?? 1;
     const same = shownToasts.find((t) => t.main === main); // the same message again restarts it, never a copy
@@ -775,7 +775,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       if (weakest.priority > priority) return;
       removeToast(weakest);
     }
-    const node = el('div', `toast toast-${opts.kind ?? 'info'}`, toasts);
+    const node = el('div', `toast toast-${opts.kind ?? 'info'}${opts.stamp ? ' toast-stamp' : ''}`, toasts);
+    if (opts.stamp) playSfx('stamp', 0.8);
     const ms = opts.ms ?? TOAST_MS;
     node.style.animationDuration = `${ms}ms`;
     if (opts.icon) pic(opts.icon.includes('/') ? opts.icon : ICON + opts.icon, '', 'toast-ico', node); // a picture, or a file of ui/icons
@@ -982,7 +983,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   function event(e: NavEvent | ShiftEvent | HudFx) {
     switch (e.type) {
       case 'toast':
-        toast(tx(e.text, e.params), { sub: e.sub ? tx(e.sub, e.params) : undefined, icon: e.icon, kind: e.tone, ms: e.ms });
+        toast(tx(e.text, e.params), { sub: e.sub ? tx(e.sub, e.params) : undefined, icon: e.icon, kind: e.tone, ms: e.ms, stamp: e.stamp, priority: e.stamp ? 2 : undefined });
         break;
       case 'wrongDoor':
         toast(tx(S.toast_wrong_door), { kind: 'bad' });
