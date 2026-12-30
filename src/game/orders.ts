@@ -159,8 +159,11 @@ const recentNotes: L10n[] = [];
 // daily: a run must not depend on the boards of earlier runs.
 export function resetOrderMemory(daily: boolean) {
   recentItems.length = recentShops.length = recentNames.length = recentNotes.length = 0;
-  if (daily) return;
-  const m = shownLately();
+  if (!daily) recallBoards(shownLately());
+}
+// Also for a shift taken up again: its next boards depend on what it has already shown.
+export function recallBoards(m: BoardMemory) {
+  recentItems.length = recentShops.length = recentNames.length = recentNotes.length = 0;
   recentItems.push(...m.items);
   recentShops.push(...m.shops);
   recentNames.push(...CUSTOMER_NAMES.filter((n) => m.names.includes(n.en)));

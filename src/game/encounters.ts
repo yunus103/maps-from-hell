@@ -87,7 +87,8 @@ function read(): Save {
   return {
     seen: v.seen && typeof v.seen === 'object' ? v.seen : {},
     last: n(v.last), teyze: n(v.teyze), great: n(v.great),
-    known: Array.isArray(v.known) ? v.known : [], spots: Array.isArray(v.spots) ? v.spots : [],
+    known: Array.isArray(v.known) ? v.known.filter((k) => typeof k?.name === 'string') : [],
+    spots: Array.isArray(v.spots) ? v.spots.filter((s) => Number.isFinite(s?.x) && Number.isFinite(s.z)) : [],
   };
 }
 
@@ -283,7 +284,10 @@ export function createEncounters(host: WatchHost): ShiftWatcher {
     nav(e: NavEvent) {
       if (e.type === 'mood') mood = e.level;
       else if (e.type === 'command') toldInto = { node: e.command.node, edge: e.command.meantEdge };
-      else if (e.type === 'fakeRoadHit') crash = null;
+      else if (e.type === 'fakeRoadHit') {
+        crash = null;
+        crashRest = 4; // the hit itself is told only after this
+      }
       else if (e.type === 'decision' && e.outcome === 'ignoreLie' && !e.bend && toldInto?.node === e.node && toldInto.edge !== null && !graph.edges[toldInto.edge].fake) tryNow('short_lie');
     },
     event(e) {
@@ -291,7 +295,7 @@ export function createEncounters(host: WatchHost): ShiftWatcher {
       if (e.type === 'lieEnded' && !e.lie.caught) t.believed++;
       else if (e.type === 'pickedUp') aboard = 0;
       else if (e.type === 'delivered') delivered(e);
-      else if (e.type === 'cancelled') t.dare = null;
+      else if (e.type === 'cancelled' && t.dare?.order != null) t.dare = null;
     },
     door(moment, result) {
       const customer = result.offer.customer;

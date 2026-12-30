@@ -4,7 +4,7 @@ import type {
   SavedRun, Shift, ShiftEvent, ShiftState, ShiftSummary, Spawn, Speaker, TargetKind, TipReason, UpdateId, Voice,
 } from './types';
 import {
-  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, calledOffFare, carPos, deliver, distanceFare, isLate, legSeconds, resetOrderMemory, routeLeg,
+  EXPECTED_SPEED, ITEMS, setRookieTimeScale, buildOffer, calledOffFare, carPos, boardMemory, deliver, distanceFare, isLate, legSeconds, recallBoards, resetOrderMemory, routeLeg,
   shouldCancel, skipOfferIds, startOrder, updatePackage,
 } from './orders';
 import { lossLira, lossWhy } from './loads';
@@ -651,11 +651,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const repairBill = vouched ? 0 : bill;
     const total = Math.round(gross - repairs - repairBill); // may be negative
     const drift = Math.round(driftScore);
-    // A continued shift is unranked: show the stored records, never overwrite them.
+    // A continued shift and the Daily Route, with its lent vehicle and own fares, show the stored records but never overwrite them.
+    const ranked = !state.unranked && state.daily === null;
     const before = readNum(BEST_KEY);
-    const best = state.unranked ? before : Math.max(before, total);
-    const bestDrift = state.unranked ? readNum(BEST_DRIFT_KEY) : Math.max(readNum(BEST_DRIFT_KEY), drift);
-    if (!state.unranked) {
+    const best = !ranked ? before : Math.max(before, total);
+    const bestDrift = !ranked ? readNum(BEST_DRIFT_KEY) : Math.max(readNum(BEST_DRIFT_KEY), drift);
+    if (ranked) {
       writeText(BEST_KEY, String(best));
       writeText(BEST_DRIFT_KEY, String(bestDrift));
     }
@@ -665,7 +666,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       driftScore: drift, bestChain, driftCash, repairs: Math.round(repairs), pedsHit, unranked: state.unranked, bestDrift,
       unfinished, rating: state.rating, stars: starsSum, city: state.city,
     };
-    if (!state.unranked && before > 0 && total > before) summary.record = true;
+    if (ranked && before > 0 && total > before) summary.record = true;
     if (state.repairFree) summary.repairFree = true;
     else if (vouched) summary.repairVoucher = bill;
     else if (repairBill < rawBill) summary.repairCapped = true;
@@ -1204,7 +1205,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     said: { eveningSaid, smallSaid, lateSaid, comboSaid, lastCalled },
     updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
     job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, her: keptMood(), log: log.save(),
-    bonusCash, loan: loanedVehicle(), watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
+    shown: boardMemory(), bonusCash, loan: loanedVehicle(), watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
   });
   type Kept = ReturnType<typeof capture>;
 
@@ -1246,6 +1247,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     } else rnd = dailyRnd = seededRandom(s.rng!);
     setRookieTimeScale(s.daily === null ? rookieTimeMul() : 1);
     resetOrderMemory(s.daily !== null);
+    if (s.shown) recallBoards(s.shown);
     layout = s.layout;
     Object.assign(state, s.numbers, s.flags);
     ({

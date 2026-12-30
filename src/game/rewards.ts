@@ -210,6 +210,7 @@ function trialDriven(): VehicleId | undefined {
 export const rewardWatcher = (): ShiftWatcher => ({
   id: 'reward',
   finish(sum: ShiftSummary) {
+    if (!sum.deliveries) return; // quit on the first board is not a day's work
     const driven = sum.week ? trialDriven() : undefined;
     if (driven) sum.trial = driven;
     const claim = claimDay();

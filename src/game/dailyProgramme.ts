@@ -2,6 +2,7 @@
 // the shift, the title and the share card. Plain TS.
 //   A special week: add it to SPECIAL_WEEKS under its Monday (UTC). Days it leaves out, and every week without one, run
 //   WEEKDAYS. Pay is balanced with tools/dailySim.ts balance: run it after changing a day.
+import { now } from './clock';
 import type { BoardTaste } from './orders';
 import type { DayHours, L10n, Mood, UpdateId } from './types';
 import type { VehicleId } from './vehicles';
@@ -9,7 +10,7 @@ import type { VehicleId } from './vehicles';
 const EPOCH = Date.UTC(2026, 0, 1); // route #1
 const DAY_MS = 86_400_000;
 /** Number of the route of that moment. It changes at midnight UTC, for everybody at once. */
-export const dailyNumber = (now = Date.now()): number => Math.floor((now - EPOCH) / DAY_MS) + 1;
+export const dailyNumber = (at = now().getTime()): number => Math.floor((at - EPOCH) / DAY_MS) + 1;
 /** "2026-12-30" */
 export const dailyDate = (day: number): string => new Date(EPOCH + (day - 1) * DAY_MS).toISOString().slice(0, 10);
 

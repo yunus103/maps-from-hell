@@ -35,6 +35,7 @@ import { pickTell, stammerChance, tellChance, tellLine, type Tell } from './yold
 import { crossShiftLine, loadMemory, saveMemory } from './yoldas/memory';
 import { createJokes, type Joke } from './yoldas/jokes';
 import { hyp } from '../hyp';
+import { careerShifts } from './progression';
 import { knownRoads, learnRoad } from './week';
 
 // Lies are rolled per junction (yoldas/lies.ts); merge and the user comments keep their own rules below.
@@ -394,7 +395,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   const chanceMul = () => mods.lieChanceMul * (mods.merge ? MERGE_LIE_MUL : 1);
   // An update about her lies shows itself early: the shift's first lie comes at (almost) the first chance.
   const firstLieMul = () => (lieDue && (mods.lieChanceMul >= 2 || mods.confessor || mods.scenic || mods.merge) ? FIRST_LIE_MUL : 1);
-  const wallDue = () => career && mem.shifts === 0 && !mem.opened;
+  const wallDue = () => career && careerShifts() === 0 && !mem.opened;
   const opensWith = (x: EdgeId) => wallDue() && graph.edges[x].blocker === 'mural';
   const lieCtx = (place: Place, nearer: boolean): LieCtx => ({
     graph, place, discovered, mood: mood.level(), chanceMul: chanceMul() * firstLieMul(), scenic: mods.scenic,
@@ -448,7 +449,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   // The first line of a shift: her own trouble, or what she remembers of the last one.
   function greet() {
     xsPending = false;
-    if (career && mem.shifts > 0 && rnd() < TROUBLE_CHANCE) {
+    if (career && careerShifts() > 0 && rnd() < TROUBLE_CHANCE) {
       getAngry();
       return react('morning_trouble', { ttl: TROUBLE_LINE_TTL });
     }
@@ -954,10 +955,10 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
 
   function countLie(outcome: 'followLie' | 'dodgeLie') {
     if (outcome === 'followLie') {
-      mem.liesFollowed++;
+      if (!daily) mem.liesFollowed++;
       shiftLies.followed++;
     } else {
-      mem.liesDodged++;
+      if (!daily) mem.liesDodged++;
       shiftLies.dodged++;
     }
     saveMemory(mem);
@@ -1248,7 +1249,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
     const fx = `fx_${graph.edges[hit].blocker ?? 'wall'}`;
     const excuse: LineId = m <= 1 && fx in YOLDAS_LINES ? (fx as LineId) : `crash_mine_${m}`;
     // In a career's first shift always the excuse: it says what that wall was.
-    const mine: LineId = !(career && mem.shifts === 0) && rnd() < FELL_AT_BLOCKER ? `fell_${m}` : excuse;
+    const mine: LineId = !(career && careerShifts() === 0) && rnd() < FELL_AT_BLOCKER ? `fell_${m}` : excuse;
     const own: LineId = angry() ? 'confess_angry' : 'confess_calm';
     let line: LineId = followed ? (!first ? 're_dead_end' : mods.confessor && rnd() < CONFESS_CHANCE ? own : mine) : first ? `crash_own_${m}` : 're_fake_again';
     if (script?.fakeHitLine) {
@@ -1583,6 +1584,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       else if (r === 'cancelled') feel('cancelled');
     },
     endShift(reason) {
+      if (daily) return; // the career goes on as if it had not been
       mem.shifts++;
       mem.lastEnd = reason;
       mem.lastEndLevel = mood.real();
