@@ -25,6 +25,8 @@ interface Stats {
   returned: boolean; // has played on a later day than the first
   played?: number; // s of active play over all sessions (missing in saves from before Dec 25 2026)
   steps?: string[]; // first-time steps already reported (firstTime)
+  driveDay?: number; // local calendar day of the last drive
+  funnel?: 1; // `steps` covers the career ones too (since Dec 30 2026)
   legacy: boolean; // the save predates these counters: firstDay is the day they started, not the real first play
 }
 
@@ -69,15 +71,34 @@ export function setTelemetrySink(s: Sink) {
 export function sessionStarted(loadMs: number, priorShifts: number) {
   const today = localDay();
   const isNew = !stats;
+  if (stats && !stats.funnel) markPassed(priorShifts);
   if (!stats) {
     stats = {
       firstDay: today, lastDay: today, sessions: 0, sessionsToday: 0, shiftsStarted: priorShifts, shiftsCompleted: priorShifts,
-      returned: false, legacy: priorShifts > 0,
+      returned: false, legacy: priorShifts > 0, steps: passedBefore(priorShifts, priorShifts, priorShifts), funnel: 1,
     };
   }
   const back = countSession();
   if (isNew && !stats.legacy) track('first_launch');
   track('boot_ok', { load_ms: Math.round(loadMs), ...back });
+}
+
+// The career steps a save from before they were counted may already have behind it. Where it cannot tell, the step counts
+// as passed: better one player missing from the funnel than an old one reported as new.
+function passedBefore(careerShifts: number, started: number, completed: number): Step[] {
+  const out: Step[] = [];
+  if (started > 0) out.push('first_career_shift_started', 'first_lie_caught', 'first_lie_believed');
+  if (completed > 0) out.push('first_delivery');
+  if (careerShifts > 0) out.push('first_career_shift_completed');
+  if (careerShifts > 1 || (careerShifts === 1 && started > 1)) out.push('second_career_shift_order');
+  return out;
+}
+function markPassed(careerShifts: number) {
+  count((s) => {
+    s.steps = [...new Set([...(s.steps ?? []), ...passedBefore(careerShifts, s.shiftsStarted, s.shiftsCompleted)])];
+    if (s.shiftsStarted > 0) s.driveDay = s.lastDay;
+    s.funnel = 1;
+  });
 }
 
 // first_of_day + days_since_first_play give next-day / 7-day return; first_return counts each returning player once.
@@ -99,13 +120,17 @@ export function tutorialDone() {
   track('tutorial_done');
 }
 
-// The first-run funnel (first_launch → first_tap → intro_end → tutorial_start → tutorial_done → shift_start → first_delivery →
-// first_shift_completed → second_shift_started): a step that can repeat is sent only the first time. A save with a
-// finished shift had them before this counter existed.
-export function firstTime(step: 'first_tap' | 'tutorial_start' | 'first_delivery') {
-  if (!stats || stats.shiftsCompleted || stats.steps?.includes(step)) return;
+// The first-run funnel: first_launch → first_tap → intro_end → tutorial_start → tutorial_done → first_career_shift_started →
+// first_delivery → first_lie_caught / first_lie_believed → first_career_shift_completed → second_career_shift_order (came back
+// for more). A step that can repeat is sent only the first time.
+type Step =
+  | 'first_tap' | 'tutorial_start' | 'first_delivery' | 'first_career_shift_started' | 'first_lie_caught' | 'first_lie_believed'
+  | 'first_career_shift_completed' | 'second_career_shift_order';
+const BEFORE_SHIFTS: Step[] = ['first_tap', 'tutorial_start']; // a save with a finished shift had them before they were counted
+export function firstTime(step: Step, props: EventProps = {}) {
+  if (!stats || stats.steps?.includes(step) || (BEFORE_SHIFTS.includes(step) && stats.shiftsCompleted)) return;
   count((s) => (s.steps ??= []).push(step));
-  track(step);
+  track(step, props);
 }
 
 export function introEnded(outcome: 'watched' | 'skipped' | 'failed', beat: string, seconds: number, replay: boolean) {
@@ -130,6 +155,7 @@ let drove = false; // since the last look
 
 /** `used`: a key or a touch within the last minute. A page left open on a menu or with the car parked doesn't count. */
 export function played(seconds: number, now: string, used: boolean) {
+  if (drove) droveToday();
   if (!used && !drove && !now.startsWith('intro')) return;
   drove = false;
   if (lastPlayed && Date.now() - lastPlayed > AWAY_MS) {
@@ -141,6 +167,15 @@ export function played(seconds: number, now: string, used: boolean) {
   sessionSeconds += seconds;
   stage = now;
   if (part.seconds >= PLAY_EVERY) reportPlay();
+}
+
+// The first drive of a calendar day later than the last one: the player came back and really drove.
+function droveToday() {
+  const today = localDay();
+  const last = stats?.driveDay;
+  if (!stats || last === today) return;
+  count((s) => (s.driveDay = today));
+  if (last !== undefined && today > last) track('drove_another_day', { day_gap: today - last });
 }
 
 export function droveFrame(dt: number) {
@@ -162,6 +197,14 @@ export function reportPlay() {
   });
   part.seconds = part.drive = part.frames = part.slow = 0;
 }
+
+// What the side features report.
+export const challengeEnded = (id: string, done: boolean, reward: number) => track('challenge_ended', { id, done, reward });
+export const rewardClaimed = (day: number, id: string) => track('reward_claimed', { day, id });
+export const dailyShared = (day: number, via: string) => track('daily_shared', { day, via });
+export const dailyLinkOpened = (day: number, today: boolean) => track('daily_link_opened', { day, today });
+export const encounterSeen = (id: string) => track('encounter_seen', { id });
+export const rematch = (result: 'won' | 'lost') => track('rematch', { result });
 
 export function shared(kind: 'card' | 'clip' | 'finale', result: string) {
   track('shared', { kind, result });
@@ -188,7 +231,8 @@ export function shiftStarted(info: { daily: boolean; city: string; vehicle: stri
   count((s) => s.shiftsStarted++);
   const n = stats?.shiftsStarted ?? 1;
   track('shift_start', { shift_number: n, ...info, ...weekProps(week) });
-  if (n === 2) track('second_shift_started');
+  if (n === 2) track('second_shift_started'); // any second start, a restart or a Daily Route too: second_career_shift_order is the real one
+  if (info.daily) track('daily_started');
 }
 
 // Taken up again after a quit or a closed page. `seconds` of its end count from here.
@@ -209,10 +253,11 @@ export function shiftEnded(info: {
     deliveries: info.deliveries, lies_caught: info.liesCaught, lies_followed: info.liesFollowed,
     rating: Math.round(info.rating * 10) / 10, seconds,
   });
-  if (stats?.shiftsCompleted === 1) track('first_shift_completed');
+  if (stats?.shiftsCompleted === 1) track('first_shift_completed'); // of any kind
+  if (info.daily) track('daily_completed', { reason: info.reason, earnings: Math.round(info.earnings), deliveries: info.deliveries });
   const w = info.week;
   if (w && w.status !== 'running') {
-    track(`week_${w.status}`, { week: w.view.week, shift: w.view.shift, shifts: w.view.shifts, earned: w.view.earned, target: w.view.target, safe_paid: Math.round(w.safePaid), loan: w.loan });
+    track(`week_${w.status}`, { week: w.view.week, shift: w.view.shift, shifts: w.view.shifts, earned: w.view.earned, target: w.view.target, safe_paid: Math.round(w.safePaid), loan: w.loan, bet: w.bet ?? null });
   }
 }
 
