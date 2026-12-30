@@ -9,6 +9,7 @@ export type L10n = { en: string; tr: string };
 import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
 import type { Claim } from './rewards';
+import type { VehicleId } from './vehicles';
 import type { ShiftStory } from './shiftLog';
 import type { WeekResult, WeekView } from './week';
 import type { TurnCalls } from '../world/turnCalls';
@@ -669,6 +670,7 @@ export interface ShiftSummary {
   streak?: number; // days in a row, this one included
   reward?: Claim; // the day's reward, on the first shift or Daily Route of a day
   repairVoucher?: number; // ₺ of repair bill a free repair paid
+  trial?: VehicleId; // the vehicle was lent for this one shift (rewards.ts)
 }
 
 export interface DailyStatus {

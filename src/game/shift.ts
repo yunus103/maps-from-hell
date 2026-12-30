@@ -11,7 +11,7 @@ import { lossLira, lossWhy } from './loads';
 import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { createShiftLog } from './shiftLog';
-import { payRepair } from './rewards';
+import { payRepair, trialToday } from './rewards';
 import { createWatchers } from './watchers';
 import { NEAR_MISS_PAY, driftPay, styleRoom } from './stylePay';
 import { activeVehicle, carries, partsPay } from './vehicles';
@@ -1099,6 +1099,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       state.safe = savedSafe();
       fareRaise = payRaise();
       syncMods(); // the rank's powers
+      loanVehicle(trialToday());
     }
     state.repairFree = isOpening();
     setRookieTimeScale(daily === null ? rookieTimeMul() : 1);

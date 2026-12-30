@@ -15,6 +15,7 @@ import { S } from './strings';
 import { decimal } from './format';
 import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
+import { claimCard } from './rewardTrack';
 import { aheadList, cardWork, cardsLine, foundLine, storyBlock, streakStamp, updateNames } from './slipStory';
 import { playPromotion, promotionPlays } from './promotion';
 import { yoldasPic } from './yoldasLook';
@@ -64,6 +65,8 @@ const T = {
   load_loss: { tr: 'Yük hasarına giden', en: 'Lost to damaged loads' },
   update: { tr: 'Güncelleme', en: 'Update' },
   repair_free: { tr: 'Tamir: şirketten', en: 'Repairs: on the company' },
+  repair_voucher: { tr: 'Tamir, bedava hakkından ({pay})', en: 'Repairs, on your free one ({pay})' },
+  voucher: { tr: '{pay} tamir bedavaya geldi', en: '{pay} of repairs for free' },
   repair_capped: { tr: 'Tamir faturası (tavan)', en: 'Repair bill (capped)' },
   // the end of a week
   week_done: { tr: '{n}. hafta tamam', en: 'Week {n} done' },
@@ -186,6 +189,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     el('span', 'end-today-val num', hero, money(today));
     const notes = [tx(sum.deliveries === 1 ? T.job : T.jobs, { n: sum.deliveries })];
     if (repairs > 0) notes.push(tx(T.repair, { pay: money(repairs) }));
+    if (sum.repairVoucher) notes.push(tx(T.voucher, { pay: money(sum.repairVoucher) }));
     if (sum.unfinished) notes.push(leftOver(sum.unfinished).join(': '));
     if (sum.wallet !== undefined) notes.push(tx(T.wallet, { pay: money(walletBalance()) }));
     el('p', 'end-note', main, notes.join(' · '));
@@ -216,7 +220,8 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? careerHours(careerShifts()) : null, deps.openGarage);
+    if (sum.reward) claimCard(main, sum.reward);
+    if (!weekEnded(sum)) aheadList(main, ahead(sum.total, sum.trial).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? careerHours(careerShifts()) : null, deps.openGarage);
     if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
     detailRows(el('div', 'slip-rows', slip), sum, s);
     const more = el('button', 'end-more', slip, tx(T.details));
@@ -268,7 +273,8 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (sum.driftCash > 0) row(tx(S.row_drift_cash), money(sum.driftCash));
     if (sum.spotCash) row(tx(S.row_spots), money(sum.spotCash));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
-    if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
+    if (sum.repairVoucher) row(tx(T.repair_voucher, { pay: money(sum.repairVoucher) }), money(0), 'record');
+    else if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
     else if (sum.repairBill > 0) row(tx(sum.repairCapped ? T.repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
     // Repairs can outrun the takings: the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');

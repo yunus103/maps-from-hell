@@ -4,7 +4,7 @@
 import { readJSON, writeJSON } from '../storage';
 import { localDay, now } from './clock';
 import { COSMETICS, cosmetic } from './cosmetics';
-import { bank, equip, equipped, grantCosmetic, ownsCosmetic, ownsVehicle } from './economy';
+import { bank, equip, equipped, grantCosmetic, loanedVehicle, ownsCosmetic, ownsVehicle } from './economy';
 import { isGiftCosmetic } from './progression';
 import { rewardClaimed } from './telemetry';
 import type { ShiftSummary } from './types';
@@ -193,19 +193,25 @@ export function trialAhead(): { vehicle: VehicleId; waiting: boolean } | null {
 export function holdTrial(waiting: boolean) {
   writeJSON(KEY, { ...read(), waiting });
 }
-/** A career shift begins: the vehicle to take, used up by this. */
-export function takeTrial(): VehicleId | null {
+/** The vehicle to begin a career shift in. It counts as driven once that shift is over: one started anew keeps it. */
+export function trialToday(): VehicleId | null {
   const t = trialAhead();
-  if (!t || t.waiting) return null;
+  return t && !t.waiting ? t.vehicle : null;
+}
+function trialDriven(): VehicleId | undefined {
   const s = read();
-  s.trials.splice(s.trials.indexOf(t.vehicle), 1);
+  const at = s.trials.indexOf(loanedVehicle() as VehicleId);
+  if (at < 0) return undefined;
+  const [vehicle] = s.trials.splice(at, 1);
   writeJSON(KEY, s);
-  return t.vehicle;
+  return vehicle;
 }
 
 export const rewardWatcher = (): ShiftWatcher => ({
   id: 'reward',
   finish(sum: ShiftSummary) {
+    const driven = sum.week ? trialDriven() : undefined;
+    if (driven) sum.trial = driven;
     const claim = claimDay();
     if (claim) sum.reward = claim;
   },

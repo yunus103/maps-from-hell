@@ -153,6 +153,15 @@ html.is-touch .gar-cat { min-height: 44px; }
 .gar-hint.is-gone { opacity: 0; }
 .gar-hint[hidden] { display: none; }
 
+/* What YOLDAŞ wears: she steps in front of the car. */
+.gar-face {
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(17em, 80%, 70cqh); aspect-ratio: 1; max-height: 90%;
+  display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #f4e6c6, #d8bf93);
+  border: var(--line); border-radius: 50%; box-shadow: 0 0.35em 0 var(--ink); animation: gar-pop 0.25s cubic-bezier(.2, .9, .3, 1.4) both;
+}
+.gar-face[hidden] { display: none; }
+.gar-face-pic { width: 82%; height: 82%; object-fit: contain; }
+
 /* ---- detail panel ---- */
 .gar-panel {
   /* As tall as its content (CTA right under the info), capped by its grid area; the body scrolls past that. */
@@ -177,6 +186,7 @@ html.is-touch .gar-cat { min-height: 44px; }
 .gar-pan-tag.is-short { background: var(--red); color: var(--paper); }
 .gar-pan-tag.is-locked { background: var(--asphalt); color: var(--cream); }
 .gar-pan-blurb { margin: 0; font-size: max(12px, 0.92em); line-height: 1.35; opacity: 0.8; }
+.gar-pan-how { margin: 0; font-size: max(12px, 0.92em); font-weight: 800; line-height: 1.35; }
 .gar-listen {
   cursor: pointer; align-self: flex-start;
   display: inline-flex; align-items: center; gap: 0.45em; min-height: max(40px, 2.6em); padding: 0.3em 0.9em;

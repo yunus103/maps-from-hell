@@ -6,7 +6,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, createFrameMeter, installPerf, PERF } from './debug';
 import { readInput, type DriveInput } from './input';
 import { Car, carParams } from './car';
-import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
+import { DEFAULT_MODEL, carModelReady, loadVehicleModel, setLivery, setPassengerSeated, vehicleModelLoaded, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
 import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } from './chaseCamera';
 import { createTrack, type Track } from './track';
@@ -70,7 +70,8 @@ import { createCrashCamera } from './share/crashPhoto';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
-import { activeVehicle } from './game/vehicles';
+import { VEHICLES, activeVehicle } from './game/vehicles';
+import { trialToday } from './game/rewards';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
@@ -86,6 +87,7 @@ import { installS6Debug } from './debug';
 import './ui/safeDebug';
 import { createSpeechBubbles } from './ui/speechBubbles';
 import { initAnalytics } from './net/analytics';
+import { installTrueTime } from './net/trueTime';
 import { watchCrashes } from './net/crashMark';
 import { droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
@@ -93,6 +95,7 @@ import { hourAt } from './game/dayHours';
 import { totals } from './game/totals';
 import { finalePlace } from './game/missions/finale';
 
+if (!new URLSearchParams(location.search).has('dev')) installTrueTime(); // with ?dev the device's clock can be moved about
 initAnalytics(); // before the first await, so a boot that fails is counted too
 const atStage = watchCrashes(TIER);
 
@@ -660,10 +663,10 @@ function createGame(graph: WorldGraph) {
       };
       const only = soleCity();
       if (!only) return begin();
-      onceBuilt(graph.spawn, () => {
+      withVehicle((VEHICLES[trialToday()!] ?? activeVehicle()).model, () => onceBuilt(graph.spawn, () => {
         begin();
         shift.pickCity(only);
-      });
+      }));
     },
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
     freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),
@@ -748,6 +751,19 @@ let covered: 'draw' | 'drawn' | null = null; // meanwhile, up to the first frame
 let coverDrawn = 0;
 let undrawn = false; // the drive's first frame has enough to do without drawing
 const COVER_FRAME_MS = 400;
+// A drive in another vehicle than the one on the title begins once its model is here. A slow line is not waited for: it
+// joins on the road.
+function withVehicle(model: string | null, go: () => void) {
+  const file = model ?? DEFAULT_MODEL;
+  if (vehicleModelLoaded(file)) return go();
+  introGate!.keys(() => undefined);
+  introGate!.cover(true);
+  void within(loadVehicleModel(file), LATE_MS).then(() => {
+    introGate!.keys(null);
+    introGate!.cover(false);
+    go();
+  });
+}
 function onceBuilt({ x, z, heading }: WorldGraph['spawn'], go: () => void) {
   if (building) return;
   // The first frame of a drive steps the car before the shift has placed it: left where it was, the city would stream
