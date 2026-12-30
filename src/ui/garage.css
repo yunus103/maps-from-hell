@@ -155,7 +155,7 @@ html.is-touch .gar-cat { min-height: 44px; }
 
 /* What YOLDAŞ wears: she steps in front of the car. */
 .gar-face {
-  position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(17em, 80%, 70cqh); aspect-ratio: 1; max-height: 90%;
+  position: absolute; top: 50%; left: 50%; translate: -50% -50%; height: min(17em, 86%); max-width: 80%; aspect-ratio: 1;
   display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #f4e6c6, #d8bf93);
   border: var(--line); border-radius: 50%; box-shadow: 0 0.35em 0 var(--ink); animation: gar-pop 0.25s cubic-bezier(.2, .9, .3, 1.4) both;
 }
@@ -259,6 +259,8 @@ html.is-touch .gar-cat { min-height: 44px; }
   content: ""; position: absolute; inset: 0; border-radius: 0.4em;
   background: url("/ui/items/lock.webp") center / auto 70% no-repeat, rgba(38, 34, 31, 0.5);
 }
+/* Won, not sold: the lock steps aside, seeing what one could win is the point. */
+.gar-card.is-gift.is-locked .gar-card-art::after { inset: auto 0.15em 0.1em auto; width: 1.7em; height: 1.7em; background: url("/ui/items/lock.webp") center / contain no-repeat; }
 .gar-card-name {
   width: 100%; min-height: 2.3em; font-size: max(11px, 0.82em); font-weight: 900; line-height: 1.15; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;

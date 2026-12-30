@@ -220,7 +220,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    if (sum.reward) claimCard(main, sum.reward);
+    if (sum.reward) claimCard(main, sum.reward, weekEnded(sum));
     if (!weekEnded(sum)) aheadList(main, ahead(sum.total, sum.trial).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? careerHours(careerShifts()) : null, deps.openGarage);
     if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
     detailRows(el('div', 'slip-rows', slip), sum, s);

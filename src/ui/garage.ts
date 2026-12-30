@@ -75,6 +75,7 @@ const G = {
   back_road: t('Back to the road', 'Yola dön'),
   foot: t('Money comes from shifts: whatever a shift nets goes into the wallet.', 'Para mesaiden gelir: her mesainin neti cüzdana girer.'),
   try_on: t('Try-on — like it? To the till.', 'Prova — beğendiysen kasaya.'),
+  try_gift: t('Try-on. Not sold, only won.', 'Prova. Satılmaz, kazanılır.'),
   drag: t('Drag to turn', 'Çevirmek için sürükle'),
   inside: t('Inside view', 'İçeriden görünüş'),
   prev: t('Previous', 'Önceki'),
@@ -389,6 +390,7 @@ export function createGarage(root: HTMLElement) {
   function renderRail() {
     const rail = dom!.rail;
     rail.textContent = '';
+    let on: HTMLElement | undefined;
     CATS.forEach((c, i) => {
       const b = button(rail, `gar-cat${cat === c ? ' is-on' : ''}`, () => setCat(c));
       b.title = catName(c);
@@ -397,7 +399,10 @@ export function createGarage(root: HTMLElement) {
       el('span', 'gar-cat-name', b, catName(c));
       if (c === 'parts' && canUpgrade()) b.classList.add('is-hot');
       el('kbd', 'kbd', b, String(i + 1));
+      if (cat === c) on = b;
     });
+    // On small screens the rail is a row that scrolls.
+    if (on && rail.scrollWidth > rail.clientWidth) rail.scrollLeft = on.offsetLeft - rail.offsetLeft - (rail.clientWidth - on.offsetWidth) / 2;
   }
 
   function renderStrip() {
@@ -409,7 +414,7 @@ export function createGarage(root: HTMLElement) {
     items.forEach((item, i) => {
       const p = typeof item === 'string' ? item : null;
       const [state, cls] = p ? partState(p) : cat === 'dealer' ? vehicleState(item as VehicleDef) : cosmeticState(cat as Slot, item as CosmeticDef | null);
-      const card = button(strip, `gar-card${i === at ? ' is-sel' : ''}${cls ? ` ${cls}` : ''}`, () => (i === at ? replay() : pick(i)));
+      const card = button(strip, `gar-card${i === at ? ' is-sel' : ''}${cls ? ` ${cls}` : ''}${item && typeof item === 'object' && 'reward' in item ? ' is-gift' : ''}`, () => (i === at ? replay() : pick(i)));
       card.setAttribute('aria-pressed', String(i === at));
       art(card, 'gar-card-art', item);
       const name = el('span', 'gar-card-name', card, tx(p ? PART_TEXT[p].name : (item as VehicleDef | CosmeticDef | null)?.name ?? NONE[cat] ?? G.none));
@@ -553,7 +558,7 @@ export function createGarage(root: HTMLElement) {
     d.prev.setAttribute('aria-label', tx(G.prev));
     d.next.setAttribute('aria-label', tx(G.next));
     d.badge.hidden = !noStage && !trying() && (!isSlot(cat) || sel === equippedId(cat));
-    d.badge.textContent = tx(noStage ? G.no_stage : G.try_on);
+    d.badge.textContent = tx(noStage ? G.no_stage : isSlot(cat) && OPTIONS[cat][index()]?.reward ? G.try_gift : G.try_on);
     d.hint.textContent = tx(G.drag);
     d.hint.hidden = noStage || (cat !== 'dealer' && cat !== 'parts' && cat !== 'paint'); // over the car in the close-ups
     d.face.hidden = cat !== 'face';

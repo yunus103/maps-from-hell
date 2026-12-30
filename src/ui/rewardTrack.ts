@@ -96,8 +96,8 @@ function claimNote({ reward, worn }: Claim): string {
 
 let revealed: Claim | null = null; // the slip is rebuilt by a language switch or a purchase: no second fanfare
 
-/** On the slip. */
-export function claimCard(parent: HTMLElement, claim: Claim) {
+/** On the slip. `withNext`: nothing below it tells what tomorrow brings. */
+export function claimCard(parent: HTMLElement, claim: Claim, withNext: boolean) {
   const { reward, day } = claim;
   const again = revealed === claim;
   const card = el('div', `rt-claim${again ? '' : ' is-new'}`, parent);
@@ -111,6 +111,7 @@ export function claimCard(parent: HTMLElement, claim: Claim) {
   for (let i = 1; i <= 7; i++) el('i', i <= day ? 'on' : '', dots);
   el('strong', 'rt-name', text, rewardName(reward));
   el('span', 'rt-note', text, claimNote(claim));
+  if (withNext) el('span', 'rt-note', text, `${tx(T.tomorrow)}: ${rewardLine(claim.next)}`);
   if (again) return;
   revealed = claim;
   window.setTimeout(() => card.isConnected && playSfx('bonus', 0.7), REVEAL_MS);
