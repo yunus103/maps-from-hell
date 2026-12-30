@@ -193,7 +193,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     cutscene: null,
   };
   let events: ShiftEvent[] = [];
-  const log = createShiftLog(graph, state);
+  const log = createShiftLog(graph, state, (lie) => emit({ type: 'lieEnded', lie }));
 
   // Per-shift tallies for the summary.
   let cancelled = 0;

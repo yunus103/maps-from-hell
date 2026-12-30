@@ -163,6 +163,15 @@ export function reportPlay() {
   part.seconds = part.drive = part.frames = part.slow = 0;
 }
 
+// The rare encounters (encounters.ts) and her same trick at the same junction (rematch.ts).
+export function encounterSeen(id: string) {
+  track('encounter_seen', { id });
+}
+
+export function rematch(result: 'won' | 'lost') {
+  track('rematch', { result });
+}
+
 export function shared(kind: 'card' | 'clip' | 'finale', result: string) {
   track('shared', { kind, result });
 }
