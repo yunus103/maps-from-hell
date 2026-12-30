@@ -4,7 +4,7 @@
 //   aim(player, shifts, seed)        goals about what is aboard: one career per goal by a player who picks for it
 //   pay(player, shifts, seed)              a whole career from week 1: done rate, ₺ and what it does to the weeks
 // Rank and vehicle come from the save it is started with (mfh.week.v1, mfh.garage.v1).
-// The bots cannot drift or squeeze past traffic: those goals show as "-".
+// The bots cannot drift or squeeze past traffic, and YOLDAŞ's mood is not simulated for them: those goals show as "-".
 // node tools: see careerSim.ts for how to call an exported function.
 import { existsSync, readFileSync } from 'node:fs';
 import { createRoadGraph, loadMap, type WorldGraph } from '../src/world/roadGraph';
@@ -16,7 +16,7 @@ import { goalDay } from '../src/game/goalWatch';
 import type { NavEvent, CarSample, OrderOffer, Shift, ShiftEvent } from '../src/game/types';
 import { PLAYERS, VOICE, playShift, type Player } from './orderSim';
 
-const BLIND = new Set(['sideways', 'rubber', 'slide', 'by_a_hair']);
+const BLIND = new Set(['furious', 'sideways', 'rubber', 'slide', 'by_a_hair']);
 const FOOD = ['kebab', 'lahmacun', 'bakery', 'icecream'];
 const WANTS: Record<string, (o: OrderOffer, had: Set<string>) => boolean> = {
   gentle: (o) => o.package === 'fragile',
@@ -33,7 +33,6 @@ const WANTS: Record<string, (o: OrderOffer, had: Set<string>) => boolean> = {
   night_owl: (o) => o.routeLength < 900,
   early_bird: (o) => o.routeLength < 900,
   face_first: () => false, // believes nearly everything
-  furious: () => false, // does the opposite of nearly everything
 };
 
 async function world(): Promise<WorldGraph> {
@@ -96,7 +95,7 @@ function shifts(graph: WorldGraph, p: Player, n: number, seed: number, tally: Ta
   const had = new Set<string>();
   const want = only ? WANTS[only] : undefined;
   const bot: Player = want
-    ? { ...p, ...(only === 'face_first' ? { believes: 0.9 } : only === 'furious' ? { believes: 0, ignores: 0.5 } : {}), pick: (offers) => { const i = offers.findIndex((o) => want(o, had)); return i >= 0 ? i : Math.floor(rand() * offers.length); }, pickPair: () => only === 'double' }
+    ? { ...p, ...(only === 'face_first' ? { believes: 0.9 } : {}), pick: (offers) => { const i = offers.findIndex((o) => want(o, had)); return i >= 0 ? i : Math.floor(rand() * offers.length); }, pickPair: () => only === 'double' }
     : { ...p, pickPair: () => only === 'double' || rand() < 0.3 };
   for (let k = 0; k < n; k++) {
     const runs = new Map<string, GoalRun>();
