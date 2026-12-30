@@ -117,7 +117,7 @@ const FITTED_MS = 2600; // a part just bought is shown on its own this long, the
 type Cat = 'dealer' | 'parts' | Slot;
 const CATS: Cat[] = ['dealer', 'parts', ...SLOTS];
 const isSlot = (c: Cat): c is Slot => c !== 'dealer' && c !== 'parts';
-const CAT_PIC: Record<Cat, string> = { dealer: 'garage/vehicles/hatch', parts: 'items/tools', paint: 'garage/spray', mirror: 'garage/nazar', sticker: 'garage/sticker', roof: 'garage/carpet', horn: 'garage/horn' };
+const CAT_PIC: Record<Cat, string> = { dealer: 'garage/vehicles/hatch', parts: 'items/tools', paint: 'garage/spray', rim: 'garage/rim_tea', mirror: 'garage/nazar', sticker: 'garage/sticker', roof: 'garage/carpet', horn: 'garage/horn', face: 'garage/look_kasket' };
 const catName = (c: Cat) => tx(c === 'dealer' ? G.tab_vehicles : c === 'parts' ? G.tab_parts : SLOT_NAMES[c]);
 const PART_BARS = ['speed', 'grip', 'toughness'] as const;
 const JOBS_SHOWN = 3;

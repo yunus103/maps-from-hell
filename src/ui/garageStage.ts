@@ -51,6 +51,7 @@ const VIEWS: Partial<Record<Focus, View>> = {
   engine: { theta: -2.6, elev: 0.14, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.45, b.min.z), dist: (r) => 0.9 + r * 0.85 },
   tyres: { theta: 0.95, elev: 0.1, socket: ({ bounds: b, wheelR }) => new THREE.Vector3(b.max.x * 0.8, wheelR[0], b.max.z * 0.45), dist: (r) => 0.8 + r * 0.7 },
   body: { theta: 0.55, elev: 0.12, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.5, b.max.z * 0.75), dist: (r) => 1 + r * 0.95 },
+  rim: { theta: 0.95, elev: 0.1, socket: ({ bounds: b, wheelR }) => new THREE.Vector3(b.max.x * 0.8, wheelR[0], b.max.z * 0.45), dist: (r) => 0.8 + r * 0.7 },
   // The charm hangs inside behind glass baked opaque: a front three-quarter of the car, the charm itself in the inset.
   mirror: { theta: 0.6, elev: 0.22, socket: 'mirror', fit: 1, aim: 0.3 },
   // Raised behind the car, looking down onto the rear glass (most are raked back), close enough to read the

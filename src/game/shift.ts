@@ -11,6 +11,7 @@ import { lossLira, lossWhy } from './loads';
 import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { createShiftLog } from './shiftLog';
+import { payRepair } from './rewards';
 import { createWatchers } from './watchers';
 import { NEAR_MISS_PAY, driftPay, styleRoom } from './stylePay';
 import { activeVehicle, carries, partsPay } from './vehicles';
@@ -618,7 +619,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const gross = fares + tips + discoveryBonus + driftCash + spotCash + cardCash + bonusCash;
     const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
     const cap = Math.max(0, Math.round(REPAIR_CAP_SHARE * gross - repairs));
-    const repairBill = state.repairFree ? 0 : Math.min(Math.round(rawBill * state.mods.repairBillMul), cap);
+    const bill = state.repairFree ? 0 : Math.min(Math.round(rawBill * state.mods.repairBillMul), cap);
+    const vouched = state.daily === null && payRepair(bill);
+    const repairBill = vouched ? 0 : bill;
     const total = Math.round(gross - repairs - repairBill); // may be negative
     const drift = Math.round(driftScore);
     // A continued shift is unranked: show the stored records, never overwrite them.
@@ -637,6 +640,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     };
     if (!state.unranked && before > 0 && total > before) summary.record = true;
     if (state.repairFree) summary.repairFree = true;
+    else if (vouched) summary.repairVoucher = bill;
     else if (repairBill < rawBill) summary.repairCapped = true;
     if (cardCash > 0) summary.cardCash = cardCash;
     if (spotCash > 0) summary.spotCash = spotCash;

@@ -220,6 +220,10 @@ export function shiftEnded(info: {
 export const shiftLeft = () => abandon('title');
 export const pageClosing = () => abandon('closed');
 
+export function rewardClaimed(day: number, id: string) {
+  track('reward_claimed', { day, id });
+}
+
 export function vehicleBought(vehicle: string, price: number) {
   track('vehicle_bought', { vehicle, price });
 }

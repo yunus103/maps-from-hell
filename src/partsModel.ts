@@ -3,21 +3,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PartLevels } from './game/economy';
+import { REWARD_RIMS } from './rewardRims';
+import { SEG, around, ring, spoke, tint, type Rim } from './wheelKit';
 
 type P3 = [number, number, number];
 
-function tint(g: THREE.BufferGeometry, color: number, k = 1): THREE.BufferGeometry {
-  const c = new THREE.Color(color).multiplyScalar(k);
-  const arr = new Float32Array(g.attributes.position.count * 3);
-  for (let i = 0; i < arr.length; i += 3) arr.set([c.r, c.g, c.b], i);
-  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
-  g.deleteAttribute('uv');
-  return g;
-}
-
 // ---------- wheels ----------
 // Built with radius 1 around x and the tyre's walls at x = ±1, the outer face at +x; fitted to each wheel by scale.
-const SEG = 30;
 const RUBBER = 0x19181a;
 const STEEL = 0x83878d;
 
@@ -32,29 +24,6 @@ function tread(half: number, crown: number): THREE.BufferGeometry {
   return g;
 }
 
-// Surface of revolution from [radius, x] points.
-const ring = (points: [number, number][], color: number, k = 1) =>
-  tint(new THREE.LatheGeometry(points.map(([r, x]) => new THREE.Vector2(r, x)), SEG).rotateZ(-Math.PI / 2), color, k);
-
-type Spoke = { r0: number; r1: number; w0: number; w1: number; x0: number; x1: number; depth: number; lean?: number };
-// A tapering bar from the hub (r0, front face at x0) to the rim (r1, x1), `lean` rad further round at the rim.
-function spoke(angle: number, s: Spoke, color: number): THREE.BufferGeometry {
-  const g = new THREE.BoxGeometry(1, 1, 1);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const out = p.getY(i) > 0;
-    const r = out ? s.r1 : s.r0;
-    const across = p.getZ(i) * (out ? s.w1 : s.w0);
-    const x = (out ? s.x1 : s.x0) + (p.getX(i) - 0.5) * s.depth;
-    const a = angle + (out ? s.lean ?? 0 : 0);
-    p.setXYZ(i, x, Math.cos(a) * r - Math.sin(a) * across, Math.sin(a) * r + Math.cos(a) * across);
-  }
-  g.computeVertexNormals();
-  return tint(g, color);
-}
-const around = <T>(n: number, f: (angle: number, i: number) => T): T[] => Array.from({ length: n }, (_, i) => f((i / n) * Math.PI * 2, i));
-
-type Rim = { r: number; lip: number; lipColor: number; barrel: number; hub: number; disc: number; spokes: (x: number) => THREE.BufferGeometry[]; letters?: boolean };
 const RIMS: Rim[] = [
   // 1: graphite twin five-spoke with a bright lip
   {
@@ -89,8 +58,7 @@ function letterBlocks(x: number): THREE.BufferGeometry[] {
 }
 
 // `bothSides`: a two-wheeler's wheel is seen from left and right.
-function buildWheel(level: number, bothSides: boolean): THREE.BufferGeometry {
-  const rim = RIMS[level - 1];
+function buildWheel(rim: Rim, bothSides: boolean): THREE.BufferGeometry {
   const { r, lip } = rim;
   const face = (x: number) => [
     ring([[r, 0.9 * x], [r - lip * 0.4, 0.94 * x], [r - lip, 0.8 * x]], rim.lipColor),
@@ -98,7 +66,7 @@ function buildWheel(level: number, bothSides: boolean): THREE.BufferGeometry {
     ...rim.spokes(x),
     ...(rim.letters && !bothSides ? letterBlocks(1.02 * x) : []),
   ];
-  const hub = (x: number) => tint(new THREE.CylinderGeometry(0.17, 0.19, 0.35, 12).rotateZ(-Math.PI / 2 * Math.sign(x)).translate(0.62 * x, 0, 0), rim.hub);
+  const hub = (x: number) => (rim.hub === undefined ? [] : [tint(new THREE.CylinderGeometry(0.17, 0.19, 0.35, 12).rotateZ(-Math.PI / 2 * Math.sign(x)).translate(0.62 * x, 0, 0), rim.hub)]);
   // A two-wheeler's tyre is round across, a car's nearly flat.
   const [shoulder, flat, crown] = bothSides ? [0.84, 0.85, 0.1] : [0.92, 0.8, 0.015];
   const parts = [
@@ -107,9 +75,9 @@ function buildWheel(level: number, bothSides: boolean): THREE.BufferGeometry {
     ring([[1 - crown, flat], [shoulder, 1], [r + 0.03, 1], [r - 0.03, 0.9]], RUBBER),
     ring([[0.28, 0], [0.5, 0]], rim.disc),
     ring([[0.02, -0.02], [0.29, -0.02]], 0x2a2a2e),
-    ...face(1), hub(1),
+    ...face(1), ...hub(1),
   ];
-  if (bothSides) parts.push(...face(-1), hub(-1));
+  if (bothSides) parts.push(...face(-1), ...hub(-1));
   else parts.push(ring([[0.5, -0.3], [r - lip, -0.3]], 0x0d0d0f)); // the wheel well's dark, not the road behind it
   const g = mergeGeometries(parts)!;
   g.computeBoundingSphere();
@@ -117,10 +85,11 @@ function buildWheel(level: number, bothSides: boolean): THREE.BufferGeometry {
 }
 
 const wheels = new Map<string, THREE.BufferGeometry>();
-export function wheelGeometry(level: number, bothSides: boolean): THREE.BufferGeometry {
-  const key = `${level}${bothSides}`;
+/** By tyre level (1..), or a won rim, which goes on tyres of any level. */
+export function wheelGeometry(look: number | string, bothSides: boolean): THREE.BufferGeometry {
+  const key = `${look}${bothSides}`;
   let g = wheels.get(key);
-  if (!g) wheels.set(key, (g = buildWheel(level, bothSides)));
+  if (!g) wheels.set(key, (g = buildWheel(typeof look === 'number' ? RIMS[look - 1] : REWARD_RIMS[look], bothSides)));
   return g;
 }
 // × the stock tyre's width, by level; the moto's fork leaves less room.

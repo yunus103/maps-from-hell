@@ -1,5 +1,6 @@
 // Side systems that follow a shift without steering it: they hear every event, are saved with an unfinished shift and
 // may pay a bonus. A new one gets its own file and one line in createWatchers; shift.ts does not change for it. Plain TS.
+import { rewardWatcher } from './rewards';
 import type { CarSample, NavEvent, RoadGraph, ShiftEvent, ShiftState, ShiftSummary, Voice } from './types';
 
 export interface WatchHost {
@@ -24,5 +25,5 @@ export interface ShiftWatcher {
 }
 
 export function createWatchers(_host: WatchHost): ShiftWatcher[] {
-  return [];
+  return [rewardWatcher()];
 }
