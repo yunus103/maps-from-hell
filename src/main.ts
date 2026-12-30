@@ -660,7 +660,7 @@ function createGame(graph: WorldGraph) {
       };
       const only = soleCity();
       if (!only) return begin();
-      onceBuilt(graph.spawn, () => {
+      onceBuilt(shift.startsAt(), () => {
         begin();
         shift.pickCity(only);
       });
@@ -705,7 +705,7 @@ function createGame(graph: WorldGraph) {
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
     openGarage: (tab) => garage.open(tab),
-    pickCity: (id) => onceBuilt(graph.spawn, () => shift.pickCity(id)),
+    pickCity: (id) => onceBuilt(shift.startsAt(), () => shift.pickCity(id)),
     replayIntro: () => void playIntro(false),
     startDaily: () =>
       shift.dailyStatus().running ? goOn('daily') : onceBuilt(graph.spawn, () => {

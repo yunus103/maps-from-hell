@@ -4,6 +4,7 @@ import type { BoardCtx } from './director';
 import { ITEMS, buildMissionOffer } from '../orders';
 import { careerShifts, discover } from '../progression';
 import { LAST_WEEK, weekView } from '../week';
+import { pickRested } from '../jobHistory';
 import { readJSON, writeJSON } from '../../storage';
 import { anchorById, anchorsByType } from '../../world/tiles/anchors';
 import { districtAt } from '../../world/districtMap';
@@ -23,7 +24,7 @@ const OTHER_CHANCE = 0.25; // per board without the week's regular; one such vis
 const LONG_WAY = 2400; // m, car → pickup → door: a visit further than this waits for a better moment
 const FAR_FROM = 0.5; // clock01 from which the week's own visit no longer waits
 const FIRST_VISIT_BY = 2; // orders into the career's first shift after which Nermin's first visit is the only job
-const AGAIN_GAP = 3; // career shifts before the same regular's comeback visit can return
+const AGAIN_GAP = 5; // career shifts before the same regular's comeback visit can return
 const REGULAR_PAY = 1.2;
 const HATIR_TIP = 30; // ₺ on top of a delivered regular visit
 const SPECIAL_TIME = 0.85;
@@ -614,7 +615,7 @@ function legFrom(
     .map((p) => ({ p, d: g.placeDist(from, p) }))
     .sort((a, b) => a.d - b.d);
   const fit = list.filter((c) => c.d >= t.minDropoff && c.d <= t.deliveryMax).slice(0, NEAR_SHOPS);
-  if (fit.length) return fit[Math.floor(rand() * fit.length)].p;
+  if (fit.length) return pickRested(fit.map((c) => c.p), rand);
   return list.sort((a, b) => Math.abs(a.d - t.minDropoff) - Math.abs(b.d - t.minDropoff))[0]?.p;
 }
 
@@ -665,12 +666,15 @@ export function fixedOffer(ctx: BoardCtx): OrderOffer | null {
     ? buildRegular(ctx, first, new Set(), ctx.clock01 >= FAR_FROM) : null;
 }
 
+// Their scene is at the counter, the next stop: not right after another one, while the shift is young.
+const tooSoon = (ctx: BoardCtx, r: RegularDef): boolean => ctx.sceneJust && r.atShop && ctx.clock01 < FAR_FROM;
+
 // The week's own visit comes on every board until it is taken, only not right after an order of the same person.
 export function weekOffer(ctx: BoardCtx): OrderOffer | null {
   const r = dueVisit();
   // On the first board too: Karaköy is a long drive from where every shift starts.
   const far = ctx.orders === 0 || ctx.clock01 >= FAR_FROM;
-  return r && ctx.lastRegular !== r.id ? buildRegular(ctx, r, usedPlaces(ctx), far) : null;
+  return r && ctx.lastRegular !== r.id && !tooSoon(ctx, r) ? buildRegular(ctx, r, usedPlaces(ctx), far) : null;
 }
 
 // Someone else's visit: regulars without a week, and comebacks of stories that are over. Not in the first shift,
@@ -683,6 +687,7 @@ export function otherRegularOffer(ctx: BoardCtx): OrderOffer | null {
   const shift = careerShifts();
   // Least progress first, ties in random order; a finished story's comeback visit after those, not every shift.
   const order = others
+    .filter((r) => !tooSoon(ctx, r))
     .filter((r) => save.visits[r.id] < VISITS || shift - (save.lastAgain[r.id] ?? -AGAIN_GAP) >= AGAIN_GAP)
     .map((r) => ({ r, k: save.visits[r.id] + ctx.rand() * 0.5 }))
     .sort((a, b) => a.k - b.k);
@@ -726,7 +731,7 @@ function buildSpecial(ctx: BoardCtx, id: SpecialId, used: Set<number>): OrderOff
 }
 
 export function specialOffer(ctx: BoardCtx): OrderOffer | null {
-  if (ctx.specialsDone.length) return null;
+  if (ctx.specialsDone.length || ctx.sceneJust) return null; // both open with a scene
   const used = usedPlaces(ctx);
   for (const s of STANDALONE) {
     if (ctx.rank < s.rank || save.done.includes(s.id) || !anchorById(s.anchor)) continue;
@@ -813,6 +818,14 @@ export function storyArrival(order: ActiveOrder): CutsceneDef | null {
 export function sentByShop(offer: OrderOffer): boolean {
   const m = offer.mission;
   return m?.kind === 'regular' && regularDef(m.regular).atShop;
+}
+
+/** The story place the next shift has a job for; `first`: the finale it opens with. */
+export function dueStory(g: RoadGraph): { place: Place; first: boolean } | null {
+  const finale = dueFinale();
+  const r = finale ? REGULARS.find((d) => d.finale === finale) : dueVisit();
+  const place = r && regularPlace(g, r);
+  return place ? { place, first: !!finale } : null;
 }
 
 export interface NextVisit { who: L10n; portrait: CustomerPortrait; visit: number; of: number }

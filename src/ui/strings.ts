@@ -23,6 +23,8 @@ export const S = {
   overtime_clock: { en: 'EXTRA {t}', tr: 'EK {t}' },
   board_late: { en: 'Day ends in {t}. Pick up by then, get {s} s to deliver.', tr: 'Mesaiden {t} kaldı. Yetişip alırsan teslime {s} saniye ek.' },
   board_sub: { en: 'Pick one. The other two go to someone hungrier.', tr: 'Birini seç. Diğer ikisini daha aç biri kapar.' },
+  pair_taste: { en: 'Just this once: two parcels, two doors close together, both fares.', tr: 'Bir kerelik: iki paket, birbirine yakın iki kapı, iki ücret.' },
+  pair_taste_tag: { en: 'Try it', tr: 'Deneme' },
   pair_take: { en: 'Take both', tr: 'İkisini birden al' },
   pair_bonus: { en: 'Double delivery +{pay}', tr: 'Çifte teslimat +{pay}' },
   pair_pay: { en: 'Both fares', tr: 'İki ücret' },

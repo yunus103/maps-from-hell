@@ -329,6 +329,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const strip = el('button', 'pair', parent);
     strip.type = 'button';
     strip.onclick = () => act(actions.pickPair);
+    if (p.taste) el('span', 'pair-tag', strip, tx(S.pair_taste_tag));
     el('kbd', 'kbd pair-key', strip, '4');
     const stops = el('span', 'pair-stops', strip);
     p.stops.forEach((who, i) => {
@@ -357,7 +358,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
-    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
+    el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(s.pair?.taste ? S.pair_taste : S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);
     if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);
