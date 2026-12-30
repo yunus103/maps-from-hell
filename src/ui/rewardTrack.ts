@@ -18,7 +18,7 @@ const T = {
   done: { tr: 'Aldın', en: 'Collected' },
   tomorrow: { tr: 'Yarın', en: 'Tomorrow' },
   repair: { tr: 'Bedava tamir', en: 'Free repair' },
-  trial: { tr: '{car}, bir mesailik', en: '{car} for one shift' },
+  trial: { tr: '{car}, bir mesailik', en: '{car}, one shift' },
   claimed: { tr: 'Günün ödülü', en: "Today's reward" },
   day: { tr: '{n}. gün', en: 'Day {n}' },
   in_wallet: { tr: 'Cüzdana girdi', en: 'In your wallet' },

@@ -1164,6 +1164,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function toTitle() {
+    if (state.phase !== 'ftue') voice.stop(); // her last word about the shift would lie over the menu; the trial's is about signing on
     saveRun(); // quit from the pause menu: the title offers to go on
     shiftLeft(); // no-op unless a shift is still running
     endLoan();

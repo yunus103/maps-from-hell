@@ -318,6 +318,11 @@ html.is-touch .gar-cat { min-height: 44px; }
   .gar-cat .kbd { display: none; }
 }
 
+/* narrow phones: the last tab in sight is cut in half, so that it shows there are more */
+@container app (orientation: landscape) and (max-width: 760px) {
+  .garage .gar-cat { min-width: 40px; padding-inline: 0.3em; }
+}
+
 /* ---- portrait: top bar, tab row, car, panel, strip ---- */
 @container app (orientation: portrait) {
   .gar-ui {

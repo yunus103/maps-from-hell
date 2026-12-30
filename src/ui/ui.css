@@ -884,8 +884,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .end-btns {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; width: min(38em, 100%);
   /* a slip taller than the screen scrolls behind its buttons */
-  position: sticky; bottom: 0; z-index: 1; padding: 0.6em; border-radius: 1em;
-  background: rgba(38, 34, 31, 0.9); box-shadow: 0 -0.4em 1.2em rgba(38, 34, 31, 0.6);
+  position: sticky; bottom: 0; z-index: 2; padding: 0.6em; border-radius: 1em;
+  background: rgba(38, 34, 31, 0.96); box-shadow: 0 -0.4em 1.2em rgba(38, 34, 31, 0.6);
 }
 .end-btns .btn { min-width: 0; width: 100%; justify-content: center; white-space: nowrap; }
 .end-btns:has(> :nth-child(4)) .btn-primary { grid-column: 1 / -1; }
@@ -1337,7 +1337,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
 .btn:disabled { opacity: 0.5; cursor: default; transform: none; box-shadow: var(--drop); }
 .btn-daily { border-color: var(--gold); }
 .daily-hint, .btn-note { display: block; opacity: 0.75; font-size: max(11px, 0.72em); font-weight: 700; }
-.btn-big .btn-note { font-size: max(11px, 0.6em); }
+.btn-big .btn-note { font-size: max(11px, 0.6em); opacity: 1; }
 
 /* title key art: the painted street fills the screen; a left-side ink wash keeps the logo and buttons readable.
    The art already has YOLDAŞ as the sun, so the mascot stays hidden; the hired contract still shows. */
@@ -1386,7 +1386,7 @@ html.is-touch .clip-pill.show { transform: translate(-50%, 0); }
   .side-hired .contract-ico { display: none; }
 
   .scr-head { padding-right: 0; }
-  .end-btns { width: min(28em, 100%); }
+  .end-btns { width: min(32em, 100%); background: var(--ink); box-shadow: 0 4em 0 var(--ink); } /* as wide as the slip and down to the edge: no paper shows around it */
   /* a line during the shift end docks at the top (under the corner buttons): the bottom belongs to the buttons */
   .hud[data-phase="shiftEnd"] .hud-sub { top: calc(var(--inset-t) + 44px + 0.6em); bottom: auto; }
   html.is-touch #ui .screen.scr-end { padding-top: calc(var(--inset-t) + 44px + 5.6em); } /* the slip starts below that line */

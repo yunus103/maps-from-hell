@@ -46,7 +46,6 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .wk-msg { font-weight: 900; }
 .wk-msg.good { color: var(--green); }
 .wk-msg.bad { color: var(--red); }
-.wk-prize { font-size: max(12px, 0.95em); opacity: 0.8; }
 .wk-strip {
   width: 20em; max-width: 100%; padding: 0.4em 0.8em 0.5em; color: var(--ink);
   background: var(--cream); border: var(--line); border-radius: 0.7em; box-shadow: var(--drop);
@@ -62,6 +61,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 .end-today-val { margin-left: auto; font-size: 2.6em; font-weight: 900; line-height: 1; color: var(--green); }
 .end-record { padding: 0.05em 0.6em; font-size: max(11px, 0.85em); font-weight: 900; background: var(--gold); border: 0.13em solid var(--ink); border-radius: 99px; }
 .end-note { margin: -0.5em 0 0; font-size: max(12px, 0.95em); opacity: 0.75; }
+.wk-msg { text-wrap: pretty; }
 .end-safe { display: flex; align-items: center; gap: 0.6em; padding: 0.4em 0.7em; color: var(--cream); background: var(--asphalt); border: var(--line); border-radius: 0.7em; line-height: 1.25; }
 .end-safe-ico { width: 1.9em; height: 1.9em; flex: none; }
 .end-safe-ico.fb { width: auto; height: auto; font-size: 1.4em; }
@@ -78,7 +78,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 }
 /* a slip longer than the screen: it stays in reach right above the sticky buttons (ui.css .end-btns) */
 @container app (min-height: 501px) {
-  .end-more { position: sticky; bottom: 11.2em; z-index: 1; width: calc(100% + 3.2em); margin: 0 -1.6em -0.5em; background: var(--paper); box-shadow: 0 1em 0 var(--paper); }
+  .end-more { position: sticky; bottom: 11.2em; z-index: 1; width: calc(100% + 3.2em); margin: 0.6em -1.6em -0.5em; background: var(--paper); box-shadow: 0 2.5em 0 var(--paper), 0 -0.5em 0.6em var(--paper); }
 }
 :is(.end-part, .end-more):focus-visible { outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
 .slip .slip-rows, .slip.open .end-main { display: none; }
@@ -165,7 +165,7 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
   .city-pick .wk-strip { width: min(26em, 100%); font-size: 1em; }
   .end-main { gap: 0.55em; padding-top: 0.5em; }
   .end-today-val { font-size: 2.2em; }
-  .end-more { margin-top: 0.3em; }
+  .end-more { position: absolute; top: 0.4em; right: 7.5em; margin: 0; } /* in the head: the rows need the height */
   .slip.open .slip-rows { display: grid; }
   .wkend { width: min(60em, 100%); gap: 1.2em; padding: 0.8em 1.2em; }
   .wkend-hero { flex-basis: 15em; }

@@ -23,8 +23,7 @@ const T = {
   took: { tr: '{pay} kasasına gitti', en: '{pay} went into her safe' },
   took_none: { tr: 'Bahşiş boştu, bir şey alamadı', en: 'No tip to take. She got nothing' },
   kept: { tr: '{pay} cebinde kaldı', en: '{pay} stayed in your pocket' },
-  rematch: { tr: 'Rövanş: {pay} kaptırdığın köşeyi geri aldın', en: 'Rematch won: the corner where you lost {pay}' },
-  rematch_free: { tr: 'Rövanş: kandığın köşeyi geri aldın', en: 'Rematch won: the corner that fooled you' },
+  rematch: { tr: 'Eski köşenin rövanşını aldın', en: 'Rematch won at an old corner' },
   caught: { tr: '{n} yakaladın', en: '{n} caught' },
   believed: { tr: '{n} yuttun', en: '{n} believed' },
   best_tip: { tr: 'Günün bahşişi', en: 'Tip of the day' },
@@ -38,7 +37,6 @@ const T = {
   card_saved: { tr: '{pay} kurtardı', en: 'saved {pay}' },
   card_times: { tr: '{n} kez yetişti', en: 'helped {n}×' },
   tomorrow: { tr: 'Yarın', en: 'Tomorrow' },
-  planned: { tr: 'plan: {hours}', en: 'planned: {hours}' },
   visit: { tr: '{who} seni bekliyor', en: '{who} expects you' },
   visit_last: { tr: '{who}, son ziyaret', en: '{who}, the last visit' },
   missing: { tr: '{pay} kaldı', en: '{pay} to go' },
@@ -107,7 +105,7 @@ export function storyBlock(parent: HTMLElement, sum: ShiftSummary) {
   el('div', 'slip-kicker', text, tx(t.kicker));
   el('strong', 'day-main', text, t.main);
   el('span', 'day-sub', text, t.sub);
-  if (sum.rematch) el('span', 'day-rematch', text, tx(sum.rematch.lira > 0 ? T.rematch : T.rematch_free, { pay: money(sum.rematch.lira) }));
+  if (sum.rematch) el('span', 'day-rematch', text, tx(T.rematch));
   if (sum.liesDodged + sum.liesFollowed === 0) return;
   const score = el('div', 'day-score num', box);
   const side = (n: number, label: L10n, cls: string) => {
@@ -124,6 +122,7 @@ export function cardsLine(parent: HTMLElement, cards: CardGain[]) {
   row.setAttribute('aria-label', tx(T.cards));
   for (const g of cards.slice(0, CARDS_MAX)) {
     const c = el('div', `day-card${g.paid > 0 ? ' paid' : ''}`, row);
+    c.title = tx(cardById(g.id).name);
     pic(cardPic(g.id), '', 'day-card-ico', c);
     const text = el('span', '', c);
     el('span', 'day-card-name', text, tx(cardById(g.id).name));
@@ -137,7 +136,7 @@ export function aheadList(parent: HTMLElement, items: Ahead[], next: DayHours | 
   const box = el('div', 'day-ahead', parent);
   const head = el('div', 'ahead-head', box);
   el('span', 'slip-kicker', head, tx(T.tomorrow));
-  if (next) el('span', 'ahead-hours num', head, tx(T.planned, { hours: hoursText(next) }));
+  if (next) el('span', 'ahead-hours num', head, hoursText(next));
   for (const a of items) {
     if (a.kind === 'reward') {
       tomorrowRow(box, a.reward);
@@ -160,19 +159,20 @@ export function aheadList(parent: HTMLElement, items: Ahead[], next: DayHours | 
   }
 }
 
-// How much there is still to find, in one line. fresh: what the shift just added.
+// What the shift added to the collections, in one line; how much is left to find is on the ranks screen.
 export function foundLine(parent: HTMLElement, fresh: Partial<Record<CollectionKey, number>>, onClick: () => void) {
+  if (!COLLECTION_KEYS.some((k) => fresh[k])) return;
   const line = el('button', 'found', parent);
   line.type = 'button';
-  foundItems(line, fresh);
+  foundItems(line, fresh, true);
   line.onclick = onClick;
 }
 
-export function foundItems(line: HTMLElement, fresh: Partial<Record<CollectionKey, number>> = {}) {
+export function foundItems(line: HTMLElement, fresh: Partial<Record<CollectionKey, number>> = {}, onlyFresh = false) {
   const all = collections();
   for (const k of COLLECTION_KEYS) {
     const { found, total } = all[k];
-    if (!total) continue; // a map without spots
+    if (!total || (onlyFresh && !fresh[k])) continue; // no total: a map without spots
     const c = el('span', `found-one${fresh[k] ? ' new' : ''}`, line);
     c.title = tx(FOUND[k].name);
     pic(FOUND[k].icon, '', 'found-ico', c);

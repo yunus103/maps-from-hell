@@ -3,6 +3,7 @@ import type { L10n } from '../game/types';
 import type { GoalResult, GoalView } from '../game/goalWatch';
 import type { GoalUnit } from '../game/goals';
 import { goalNow } from '../game/goalWatch';
+import { dareLeft } from '../game/encounters';
 import { onLangChange, tx } from '../game/lang';
 import { playSfx } from '../sfx';
 import { el, money, pic } from './hud';
@@ -16,6 +17,7 @@ export const GT = {
   dare: { tr: 'Günün iddiası', en: 'Dare of the day' },
   stamped: { tr: 'Damgalandı!', en: 'Stamped!' },
   stamps: { tr: '{n}. damga', en: 'Stamp no. {n}' },
+  time: { tr: 'Süre', en: 'Time' },
 } satisfies Record<string, L10n>;
 
 const DONE_MS = 3600;
@@ -43,6 +45,7 @@ export function goalLine(parent: HTMLElement): boolean {
   const fresh = g.done && !told;
   const line = el('p', `goal-line${fresh ? ' fresh' : ''}`, parent);
   pic(STAMP_PIC, '', 'goal-ico', line);
+  el('span', 'goal-tag', line, tx(GT.dare));
   el('strong', 'goal-name', line, `${tx(g.name)}:`);
   line.append(` ${g.done ? tx(GT.stamped) : tx(g.text)} `);
   el('span', 'goal-pay num', line, !g.done && g.have > 0 ? progressText(g) : `+${money(g.reward)}`);
@@ -84,7 +87,15 @@ export function createGoalChip(tipRow: HTMLElement): GoalChip {
   return {
     update(busy) {
       const g = goalNow();
-      chip.classList.toggle('on', !!g && !g.done);
+      const bet = dareLeft(); // a bet made on the road runs on a clock, and takes the chip meanwhile
+      chip.classList.toggle('on', bet !== null || (!!g && !g.done));
+      if (bet !== null) {
+        shown = '';
+        val.textContent = clockText(Math.max(0, bet));
+        nameEl.textContent = chip.title = tx(GT.time);
+        chip.classList.add('clocked');
+        return;
+      }
       if (!g) {
         id = '';
         return;
@@ -121,7 +132,7 @@ export function goalBlock(parent: HTMLElement, g: GoalResult) {
   pic(STAMP_PIC, '✓', 'end-goal-ico', box);
   const text = el('div', 'end-goal-text', box);
   el('strong', '', text, tx(g.name));
-  const what = el('span', 'end-goal-what', text, tx(g.text));
-  if (g.stamp) el('strong', 'end-goal-new', what, tx(GT.stamps, { n: g.stamps }));
+  box.title = tx(g.text);
+  if (g.stamp) el('strong', 'end-goal-new', text, tx(GT.stamps, { n: g.stamps }));
   el('strong', 'end-goal-val num', box, g.done ? `+${money(g.reward)}` : progressText(g));
 }

@@ -92,6 +92,10 @@ function read(): Save {
   };
 }
 
+let running: () => number | null = () => null;
+/** s left of a bet made on the road, null without one. For the view. */
+export const dareLeft = () => running();
+
 export function createEncounters(host: WatchHost): ShiftWatcher {
   const { graph, state, voice } = host;
   let mem = read();
@@ -108,6 +112,7 @@ export function createEncounters(host: WatchHost): ShiftWatcher {
 
   const now = () => careerShifts() + 1;
   const on = () => state.week !== null && state.phase === 'driving';
+  running = () => (on() && t.dare ? t.dare.left : null);
   const rider = (): PassengerId | null => (state.order?.phase === 'toDropoff' ? state.order.offer.item.passenger ?? null : null);
   // Somebody who ordered a parcel that is on its way to them, and nobody with a story of their own.
   const buyer = (): L10n | null => {

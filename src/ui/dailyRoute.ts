@@ -20,7 +20,7 @@ export const dayName = (day: number): string => {
 };
 
 function friendLine(c: Challenge, mine?: number): string {
-  if (c.kind === 'old') return tx(S.daily_friend_old, { n: c.day });
+  if (c.kind === 'old') return tx(S.daily_friend_old);
   const pay = money(c.score);
   if (mine === undefined) return tx(S.daily_friend, { pay });
   const ahead = c.score - Math.round(mine);
@@ -40,14 +40,14 @@ export function dailyButton(parent: HTMLElement, button: Button, d: DailyStatus,
   const b = button(parent, { en: label, tr: label }, 'D', start, `btn-secondary btn-daily${d.running ? ' btn-resume' : ''}${waiting ? ' btn-challenge' : ''}`);
   if (d.played && !result && !d.running) b.disabled = true;
   if (waiting) parent.prepend(b);
-  b.prepend(car(dailyTheme(d.played && !d.running ? d.day + 1 : d.day)));
+  b.prepend(car(dailyTheme(d.day)));
 
   const hints: string[] = [];
   if (d.running && run) hints.push(runNote(run));
   else if (d.played) {
     // Both on one line: who won is on the slip.
     const next = VEHICLES[dailyTheme(d.day + 1).vehicle].name;
-    if (challenge?.kind === 'today' && result) hints.push(`${tx(S.daily_friend_short, { pay: money(challenge.score) })} · ${tx(S.daily_tomorrow, { what: tx(next) })}`);
+    if (challenge?.kind === 'today' && result) hints.push(`${tx(S.daily_friend_short, { pay: money(challenge.score) })} · ${tx(S.daily_tomorrow_car, { what: tx(next) })}`);
     else hints.push(tx(S.daily_tomorrow, { what: dayName(d.day + 1) }));
   } else {
     if (challenge) hints.push(friendLine(challenge));

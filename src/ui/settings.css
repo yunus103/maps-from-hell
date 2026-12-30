@@ -8,7 +8,7 @@ html.is-touch.vp-portrait .screen.scr-pause { padding-top: calc(var(--inset-t) +
 .scr-pause .pause-head .panel-ico { flex: none; width: 2.8em; height: 2.8em; }
 .scr-pause .pause-head .scr-title { flex: 1; min-width: 0; font-size: 1.9em; }
 .scr-pause .pause-head .lang-ico { display: none; }
-.scr-pause .pause-panel .scr-sub { margin: 0; }
+.scr-pause .pause-panel .scr-sub, .scr-pause .pause-panel .goal-line { margin: 0; }
 .pause-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6em; }
 .pause-btns .btn { min-width: 0; width: 100%; justify-content: center; padding-inline: 0.7em; text-align: center; }
 .pause-btns .btn.pause-wide { grid-column: 1 / -1; justify-content: space-between; }
@@ -32,6 +32,7 @@ html.is-touch .scr-pause .pause-btns .btn.pause-wide { justify-content: center; 
   .scr-pause .pause-foot { grid-area: foot; }
   .scr-pause .pause-btns { grid-area: btns; gap: 0.45em; }
   .scr-pause .pause-panel .scr-sub, .scr-pause .pause-head .panel-ico { display: none; }
+  .scr-pause .pause-panel .goal-line { grid-column: 1 / -1; margin: 0; }
   .scr-pause .pause-head .scr-title { font-size: 1.5em; }
   .scr-pause .pause-btns .btn { padding-block: 0.45em 0.5em; }
 }

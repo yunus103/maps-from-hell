@@ -131,7 +131,6 @@ export function rewardsUntil(id: string): number | null {
   const at = coming(read(), CYCLE * (EXCLUSIVE[7].length + 1)).findIndex((r) => r.kind === 'item' && r.id === id);
   return at < 0 ? null : at + 1;
 }
-export const rewardDay = (id: string): number => Number(Object.keys(EXCLUSIVE).find((d) => EXCLUSIVE[Number(d)].includes(id)) ?? 0);
 
 // ---------- collecting ----------
 function hand(s: Save, reward: Reward): boolean {

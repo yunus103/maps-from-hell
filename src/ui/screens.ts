@@ -20,9 +20,7 @@ import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
 import { drawnCard } from './cardFace';
-import { foundLine } from './slipStory';
 import { goalLine } from './goalView';
-import { openRanks } from './rankPanel';
 import './cards.css';
 import { dayRoom, OVERTIME, secondsLeft } from '../game/shift';
 import { createCityPicker } from './cityPicker';
@@ -164,7 +162,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
     el('p', 'rank-line', status, `${tx(career().rank.name)} · ${weekLine(weekView())}`);
-    if (!hired) foundLine(col, {}, () => openRanks(sc));
     if (anyShifts()) trackCard(sc);
     if (hired && state?.hiredPay) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(state.hiredPay) }));
 
@@ -341,7 +338,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
-    if (only || late || s.pair?.taste || !goalLine(ht)) el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(s.pair?.taste ? S.pair_taste : S.board_sub));
+    if (only || late || !goalLine(ht)) el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);
     if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);
@@ -461,7 +458,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     pic(ICON + 'pause.svg', '⏸', 'panel-ico', head);
     el('h2', 'scr-title', head, tx(S.paused));
     langToggle(head);
-    el('p', 'scr-sub', p, tx(S.paused_sub));
+    if (!goalLine(p)) el('p', 'scr-sub', p, tx(S.paused_sub));
     const btns = el('div', 'panel-btns pause-btns', p);
     // An upright phone can't drive (main pauses it again at once): show the rotate card instead.
     button(btns, S.resume, 'Enter', () => holdForRotate() || actions.resume(), 'btn-primary pause-wide');

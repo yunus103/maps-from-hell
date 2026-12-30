@@ -36,9 +36,9 @@ const T = {
   left: { tr: 'Hedefe {pay}, {n} mesai kaldı', en: '{pay} to go, {n} shifts left' },
   left_last: { tr: 'Hedefe {pay}, son mesai', en: '{pay} to go, last shift' },
   full: { tr: 'Hedef tuttu! Gerisi keyfine', en: 'Target reached! The rest is a bonus' },
-  bet: { tr: 'Hedef tuttu! YOLDAŞ’la iddia: {pay} daha kazan, {prize} ondan', en: 'Target reached! YOLDAŞ bets {prize} you won’t make {pay} more' },
+  bet: { tr: 'Hedef tuttu! İddia: {pay} daha kazan, {prize} al', en: 'Target reached! Bet: make {pay} more, win {prize}' },
   bet_led: { tr: 'YOLDAŞ’la iddiayı da alıyorsun: {prize}', en: 'You’re winning YOLDAŞ’s bet too: {prize}' },
-  bet_won: { tr: 'Hedef de iddia da tuttu!', en: 'Target reached, bet won!' },
+  bet_won: { tr: 'Hedef de iddia da tuttu! +{prize}', en: 'Target reached, bet won! +{prize}' },
   bet_lost: { tr: 'Hedef tuttu! İddia {pay} farkla kaçtı', en: 'Target reached! {pay} short of the bet' },
   bet_paid: { tr: 'YOLDAŞ’la iddiayı kazandın', en: 'You won YOLDAŞ’s bet' },
   bet_paid_sub: { tr: 'Kendi cebinden ödedi, hâlâ söyleniyor.', en: 'Paid from her own pocket. Still grumbling.' },
@@ -47,12 +47,11 @@ const T = {
   missed: { tr: 'Hedefe {pay} eksik kaldı', en: '{pay} short of the target' },
   loan: { tr: 'Hedefe {pay} eksikti, YOLDAŞ verdi', en: '{pay} short, YOLDAŞ paid it' },
   loan_sub: { tr: 'YOLDAŞ kasadan verdi. Yüzüne vuracak.', en: "YOLDAŞ covered it from her safe. You'll hear about it." },
-  prize: { tr: 'Ödülü: terfi ve “{name}”', en: 'The prize: a promotion and “{name}”' },
   today: { tr: 'Bugün kazandığın', en: 'Earned today' },
   jobs: { tr: '{n} teslimat', en: '{n} deliveries' },
   job: { tr: '1 teslimat', en: '1 delivery' },
   repair: { tr: 'tamir −{pay}', en: 'repairs −{pay}' },
-  wallet: { tr: 'cüzdanda {pay}', en: '{pay} in the wallet' },
+  wallet: { tr: 'Cüzdanda', en: 'In the wallet' },
   record: { tr: 'Rekor!', en: 'Record!' },
   safe: { tr: 'YOLDAŞ’ın kasasında {pay}. Hedefi tuttur, senin.', en: "{pay} in YOLDAŞ's safe. Hit the target and it's yours." },
   safe_soon: { tr: 'YOLDAŞ’ın kasasında {pay}. Hafta bitince senin.', en: "{pay} in YOLDAŞ's safe. Yours when the week ends." },
@@ -75,8 +74,7 @@ const T = {
   load_loss: { tr: 'Yük hasarına giden', en: 'Lost to damaged loads' },
   update: { tr: 'Güncelleme', en: 'Update' },
   repair_free: { tr: 'Tamir: şirketten', en: 'Repairs: on the company' },
-  repair_voucher: { tr: 'Tamir, bedava hakkından ({pay})', en: 'Repairs, on your free one ({pay})' },
-  voucher: { tr: '{pay} tamir bedavaya geldi', en: '{pay} of repairs for free' },
+  repair_voucher: { tr: 'Tamir (bedava hak)', en: 'Repairs (your free one)' },
   repair_capped: { tr: 'Tamir faturası (tavan)', en: 'Repair bill (capped)' },
   // the end of a week
   week_done: { tr: '{n}. hafta tamam', en: 'Week {n} done' },
@@ -204,20 +202,15 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const notes = [tx(sum.deliveries === 1 ? T.job : T.jobs, { n: sum.deliveries })];
     if (sum.daily) notes.unshift(dayName(sum.daily));
     if (repairs > 0) notes.push(tx(T.repair, { pay: money(repairs) }));
-    if (sum.repairVoucher) notes.push(tx(T.voucher, { pay: money(sum.repairVoucher) }));
-    if (sum.unfinished) notes.push(leftOver(sum.unfinished).join(': '));
-    if (sum.wallet !== undefined) notes.push(tx(T.wallet, { pay: money(walletBalance()) }));
     el('p', 'end-note', main, notes.join(' · '));
     friendResult(main, sum);
 
     if (wk) {
       const { view, status } = wk;
       const box = weekBar(main, view, view.earned, today);
-      const text = status === 'reached' ? (wk.loan ? tx(T.loan, { pay: money(wk.loan) }) : wk.bet === 'won' ? tx(T.bet_won) : wk.bet === 'lost' ? tx(T.bet_lost, { pay: money(view.bet! - view.earned) }) : tx(T.reached)) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
+      const text = status === 'reached' ? (wk.loan ? tx(T.loan, { pay: money(wk.loan) }) : wk.bet === 'won' ? tx(T.bet_won, { prize: money(BET_PAY) }) : wk.bet === 'lost' ? tx(T.bet_lost, { pay: money(view.bet! - view.earned) }) : tx(T.reached)) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
         : weekLeft(view, view.earned, view.shifts - view.shift);
       el('div', `wk-msg${status === 'missed' ? ' bad' : status === 'reached' || view.earned >= view.target ? ' good' : ''}`, box, text);
-      const next = RANKS[wk.rankAfter + 1]?.power;
-      if (status === 'running' && next && !view.bet) el('div', 'wk-prize', box, tx(T.prize, { name: tx(next.name) }));
       const inSafe = status === 'reached' ? wk.safePaid : s.safe;
       if (inSafe >= 1) {
         const safe = el('div', 'end-safe', main);
@@ -236,7 +229,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    if (sum.reward) claimCard(main, sum.reward, weekEnded(sum));
+    if (sum.reward) claimCard(told, sum.reward, weekEnded(sum));
     if (!weekEnded(sum)) aheadList(main, ahead(sum.total, sum.trial).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? plannedHours() : null, deps.openGarage);
     if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
     detailRows(el('div', 'slip-rows', slip), sum, s);
@@ -292,11 +285,12 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const extra = (sum.bonusCash ?? 0) - (sum.goal?.done ? sum.goal.reward : 0); // rare encounters
     if (extra > 0) row(tx(S.row_extra), money(extra));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
-    if (sum.repairVoucher) row(tx(T.repair_voucher, { pay: money(sum.repairVoucher) }), money(0), 'record');
+    if (sum.repairVoucher) row(tx(T.repair_voucher), money(0), 'record');
     else if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
     else if (sum.repairBill > 0) row(tx(sum.repairCapped ? T.repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
     // Repairs can outrun the takings: the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');
+    if (sum.wallet !== undefined) row(tx(T.wallet), money(walletBalance()), 'muted');
     if (sum.forgiven) row(tx(T.waived), money(sum.forgiven), 'record');
     if (sum.cancelled > 0) row(tx(S.row_cancelled), String(sum.cancelled));
     if (sum.unfinished) row(...leftOver(sum.unfinished), 'neg');

@@ -50,15 +50,12 @@
   .rt-steps { gap: 0.25em; }
   .rt-step { aspect-ratio: 1.25; border-radius: 0.4em; }
   .rt-lines { line-height: 1.2; gap: 0.1em; }
-  .rt-how { display: none; }
+  .rt-how, .rt-line:last-child { display: none; }
   .rt-dots { gap: 0.15em; }
   .rt-dots i { flex-basis: 0.5em; width: 0.5em; border-width: 1px; }
   .rt-claim { gap: 0.6em; padding: 0.3em 0.6em 0.35em 0.35em; }
   .rt-prize { width: 3.2em; height: 3.2em; }
   .rt-name { font-size: 1.05em; }
-}
-@container app (max-height: 500px) and (max-width: 760px) {
-  .scr-home:has(.rt-card) .found-name { display: none; } /* as on the slip: four pictures with counts, a tap names them */
 }
 @container app (orientation: portrait) {
   .rt-card { position: static; flex: none; width: min(28em, 100%); margin-bottom: auto; }

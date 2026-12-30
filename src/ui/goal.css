@@ -1,6 +1,7 @@
 /* the shift's dare (goalView.ts): on the board, beside the safe while driving, the stamp when it is done, on the slip */
 .goal-line { margin: 0.25em 0 0; font-size: 1.1em; font-weight: 700; line-height: 1.35; }
 .goal-ico { display: inline-block; width: 1.5em; height: 1.5em; margin-right: 0.35em; padding: 0.12em; vertical-align: middle; background: var(--cream); border-radius: 0.35em; }
+.goal-tag { margin-right: 0.5em; padding: 0.05em 0.5em 0.1em; font-size: max(11px, 0.8em); font-weight: 900; border: 0.13em solid currentColor; border-radius: 0.4em; white-space: nowrap; }
 .goal-name { font-weight: 900; color: var(--gold); }
 .goal-pay { padding: 0 0.5em; border-radius: 99px; font-weight: 900; color: var(--ink); background: var(--gold); white-space: nowrap; }
 .goal-line.fresh .goal-ico { animation: goal-stamp 0.32s 0.25s cubic-bezier(.3, 1.6, .5, 1) backwards; }
@@ -32,15 +33,17 @@
 .end-goal { display: flex; align-items: center; gap: 0.7em; padding-top: 0.6em; border-top: 0.14em dashed rgba(38, 34, 31, 0.45); }
 .end-goal-ico { width: 2.4em; height: 2.4em; flex: none; opacity: 0.45; filter: grayscale(1); }
 .end-goal.done .end-goal-ico { opacity: 1; filter: none; transform: rotate(-9deg); }
-.end-goal-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.end-goal-text { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; line-height: 1.2; }
 .end-goal-text strong { font-weight: 900; }
-.end-goal-what { font-size: max(11px, 0.88em); font-weight: 700; }
-.end-goal-new { margin-left: 0.6em; color: var(--orange-lo); white-space: nowrap; }
+.end-goal-new { font-size: max(11px, 0.88em); color: var(--orange-lo); white-space: nowrap; }
 .end-goal-val { font-size: 1.15em; font-weight: 900; white-space: nowrap; }
 .end-goal.done .end-goal-val { color: var(--green); }
 
+/* the tip's note and the toasts need the width */
+@container app (max-width: 1100px) { .chip-goal .chip-name { display: none; } }
 @container app (max-height: 500px) {
   .goal-line { font-size: max(12px, 0.9em); line-height: 1.25; }
+  .goal-line .goal-name { display: none; } /* one line on a phone: what to do matters */
   .chip-goal .chip-ico { width: 1.4em; height: 1.4em; }
   .goal-done { left: 104px; top: calc(100% + 0.5em); padding-block: 0.15em 0.2em; } /* right of the minimap, as the tip's note */
   .hud.has-result .goal-done { visibility: hidden; } /* the receipt lies there */

@@ -59,7 +59,7 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
   font: 900 max(10px, 0.8em)/1 var(--font); text-align: center; transform: rotate(-9deg);
 }
 .streak strong { font-size: 1.12em; font-weight: 900; white-space: nowrap; }
-.streak span { font-size: 0.85em; white-space: nowrap; }
+.streak span { font-size: max(11px, 0.85em); white-space: nowrap; }
 .slip-head .streak { margin-left: auto; animation: stamp-streak 0.35s 0.55s cubic-bezier(.3, 1.6, .5, 1) backwards; }
 @keyframes stamp-streak { from { opacity: 0; transform: rotate(-9deg) scale(2.2); } }
 
@@ -70,26 +70,31 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
   .end-main.two .slip-kicker { white-space: nowrap; letter-spacing: 0.04em; }
   .end-main.two .end-today-label { font-size: 1em; line-height: 1.1; }
   .end-main.two .end-today { gap: 0.4em; }
-  .slip .found { gap: 0.2em 0.55em; }
-  .slip .found-name { display: none; } /* four pictures with counts in one line; a tap names them */
+  .slip .day-cards, .slip .found-name { display: none; } /* the details tell what each card did */
+  .slip .found { flex-wrap: nowrap; gap: 0.7em; }
   .day-pic { width: 4.4em; }
   .day-pic.has-photo { width: 7.4em; }
   .has-photo .day-face { width: 3.6em; }
   .day-main { font-size: 1.08em; }
   .day-lie { gap: 0.4em 0.9em; }
   .ahead-ico { width: 1.8em; height: 1.8em; }
-  .streak { width: 5.2em; height: 5.2em; margin-block: -0.6em; }
+  .streak { width: max(5.4em, 62px); height: max(5.4em, 62px); margin-block: -0.7em; }
 }
-@container app (orientation: portrait) {
-  .title-col > .found { justify-content: center; }
+@container app (min-height: 501px) and (min-width: 860px) {
+  .slip:not(.open):has(.two) { width: min(58em, 100%); }
+  .slip:not(.open) .end-main.two { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 0 2.2em; align-items: start; }
+  .end-side { display: flex; flex-direction: column; gap: 0.8em; min-width: 0; }
+}
+@container app (min-height: 501px) and (max-width: 859px) {
+  /* one column: the money before what the day adds */
+  .end-side { display: contents; }
+  .end-side > .rt-claim { order: 1; }
+  .end-side > .day-ahead { order: 2; }
+  .end-side > .found { order: 3; }
 }
 @container app (min-height: 501px) {
   .slip { width: min(32em, 100%); }
-  .end-side { display: contents; }
-  .end-side > .found { order: 1; } /* the last thing on the slip */
   .day-cards { flex-wrap: nowrap; }
   .day-card { flex: 0 1 auto; min-width: 0; }
 }
-/* on the title: over the picture */
-.title-col > .found { margin-top: -0.4em; color: var(--cream); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
 .rk-coll { display: flex; flex-wrap: wrap; gap: 0.3em 1em; }

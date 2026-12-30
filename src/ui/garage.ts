@@ -18,7 +18,7 @@ import {
 import { jobsOpenedBy } from '../game/missions/vehicleJobs';
 import { cosmeticRank, isCosmeticUnlocked, isGiftCosmetic, onProgressChange } from '../game/progression';
 import { COSMETICS, SLOTS, SLOT_NAMES, type CosmeticDef } from '../game/cosmetics';
-import { holdTrial, rewardDay, rewardsUntil, trialAhead } from '../game/rewards';
+import { holdTrial, rewardsUntil, trialAhead } from '../game/rewards';
 import type { Look } from '../game/garageLook';
 import { revEngine, setGarageAudio } from '../audio';
 import { hornDown, hornUp, playSfx, type SfxId } from '../sfx';
@@ -58,7 +58,8 @@ const G = {
   none: t('None', 'Yok'),
   none_rim: t('The tyre’s own rims', 'Lastiğin kendi jantı'),
   none_face: t('As she is', 'Kendi hali'),
-  day_gift: t('Day {n} reward', '{n}. gün ödülü'),
+  gift_in: t('In {n} rewards', '{n} ödül sonra'),
+  gift_next: t('Next daily reward', 'Sıradaki ödül'),
   day_how: t('Not for sale. Finish a shift or the Daily Route on any day and collect that day’s reward: this one is {n} rewards away.', 'Satılık değil. Her gün bir mesai ya da Günün Rotası bitir, o günün ödülünü al. Buna {n} ödül kaldı.'),
   day_next: t('Not for sale. It is the next daily reward: finish a shift or the Daily Route.', 'Satılık değil. Sıradaki günlük ödül bu: bir mesai ya da Günün Rotası bitir.'),
   lent: t('Lent to you', 'Emanet'),
@@ -288,7 +289,8 @@ export function createGarage(root: HTMLElement) {
 
   const cosmeticOwned = (c: CosmeticDef | null) => !c || ownsCosmetic(c.id, c.price);
   const cosmeticLocked = (c: CosmeticDef | null) => !!c && !cosmeticOwned(c) && (!!c.reward || !isCosmeticUnlocked(c.id));
-  const lockText = (c: CosmeticDef) => c.reward ? tx(G.day_gift, { n: rewardDay(c.id) }) : tx(isGiftCosmetic(c.id) ? G.gift_at : G.locked_at, { rank: tx(cosmeticRank(c.id)!.name) });
+  const giftText = (n: number | null) => tx(n === 1 ? G.gift_next : G.gift_in, { n: n ?? '?' });
+  const lockText = (c: CosmeticDef) => c.reward ? giftText(rewardsUntil(c.id)) : tx(isGiftCosmetic(c.id) ? G.gift_at : G.locked_at, { rank: tx(cosmeticRank(c.id)!.name) });
 
   function cosmeticCta(slot: Slot, c: CosmeticDef | null): Cta {
     if (cosmeticLocked(c)) return { label: lockText(c!) };
@@ -488,13 +490,18 @@ export function createGarage(root: HTMLElement) {
       const trial = trialAhead();
       if (trial?.vehicle === v.id) {
         el('p', 'gar-pan-how', body, tx(trial.waiting ? G.lent_wait : G.lent_next));
-        const toggle = button(body, 'gar-listen', () => {
-          holdTrial(!trial.waiting);
-          update();
-        });
-        pic(vehiclePic(trial.waiting ? v.id : activeVehicle().id), '', 'gar-job-ico', toggle);
-        el('span', '', toggle, tx(trial.waiting ? G.lent_take : G.lent_leave));
-      }
+        // The big button is the choice at hand; buying it steps back.
+        const buy = vehicleCta(v);
+        if (buy.act) el('span', '', button(body, 'gar-listen', buy.act), buy.label);
+        else el('p', 'gar-pan-how', body, `${money(v.price)} · ${buy.label}`);
+        cta = {
+          label: tx(trial.waiting ? G.lent_take : G.lent_leave),
+          act: () => {
+            holdTrial(!trial.waiting);
+            update();
+          },
+        };
+      } else cta = vehicleCta(v);
       bars(body, v, [...PART_BARS, 'cargo'], partLevels(v.id));
       const jobs = jobsOpenedBy(v).slice(0, JOBS_SHOWN);
       const jb = el('div', 'gar-jobs', body);
@@ -507,7 +514,6 @@ export function createGarage(root: HTMLElement) {
       }
       const perks = el('ul', 'gar-perks', body);
       for (const pk of v.perks) el('li', '', perks, tx(pk));
-      cta = vehicleCta(v);
     } else if (cat === 'parts') {
       const v = activeVehicle();
       const now = owned();
@@ -543,6 +549,7 @@ export function createGarage(root: HTMLElement) {
       }
       cta = cosmeticCta(slot, c);
     }
+    if (isSlot(cat) && !cta.act && OPTIONS[cat][index()]?.reward && cosmeticLocked(OPTIONS[cat][index()])) return; // nothing to press: the text above says how
     const foot = el('div', 'gar-pan-foot', p);
     const b = button(foot, `btn gar-cta${cta.act ? ' btn-primary' : ''}`, () => cta?.act?.());
     b.disabled = !cta.act;
