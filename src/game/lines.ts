@@ -1,6 +1,7 @@
 import type { L10n, Lang, LineCtx, LineId, Mood, Variant, YoldasMood } from './types';
 import { LOAD_LINES } from './loadLines';
 import { YOLDAS_LINES } from './yoldasLines';
+import { GOAL_LINES } from './goalLines';
 import { pickIndex } from './lineBag';
 import { EXTRA_VARIANTS, parcel, wall } from './linesExtra';
 
@@ -18,6 +19,7 @@ const t = (en: string, tr: string): L10n => ({ en, tr });
 export const LINES: Record<LineId, Line> = {
   ...YOLDAS_LINES,
   ...LOAD_LINES,
+  ...GOAL_LINES,
   dir_left: { text: t('Turn left.', 'Sola dön.'), mood: 'neutral', emoji: '⬅️' },
   dir_right: { text: t('Turn right.', 'Sağa dön.'), mood: 'neutral', emoji: '➡️' },
   dir_straight: { text: t('Continue straight.', 'Düz devam et.'), mood: 'neutral', emoji: '⬆️' },

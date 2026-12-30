@@ -167,6 +167,10 @@ export function shared(kind: 'card' | 'clip' | 'finale', result: string) {
   track('shared', { kind, result });
 }
 
+export function challengeEnded(id: string, done: boolean, reward: number) {
+  track('challenge_end', { id, done, reward });
+}
+
 // Null on the Daily Route, which is outside the weeks.
 const weekProps = (w: WeekView | null | undefined): EventProps => ({ week: w?.week ?? null, shift_in_week: w?.shift ?? null });
 

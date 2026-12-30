@@ -2,6 +2,8 @@
 
 import type { CutsceneRequest, DoorMoment, LockedCard, MissionTag, MissionTwist } from './missions/contract';
 import type { LoadLineId } from './loadLines';
+import type { GoalLineId } from './goalLines';
+import type { GoalResult } from './goalWatch';
 import type { YoldasLineId } from './yoldasLines';
 
 export type Lang = 'en' | 'tr';
@@ -161,6 +163,7 @@ export type LieKind = 'fake' | 'detour' | 'spite' | 'door';
 export type LineId =
   | YoldasLineId // YOLDAŞ v2 lines (game/yoldasLines.ts)
   | LoadLineId // about the load on the way (game/loadLines.ts)
+  | GoalLineId // the shift's dare done (game/goalLines.ts)
   | 'dir_left' | 'dir_right' | 'dir_straight' | 'dir_uturn' | 'dir_arrive_left' | 'dir_arrive_right'
   | 'then_left' | 'then_right' | 'then_arrive_left' | 'then_arrive_right' // second half of a merged call (navigator)
   | 'hes_left' | 'hes_right' | 'hes_straight' // tell: hesitation
@@ -666,6 +669,7 @@ export interface ShiftSummary {
   week?: WeekResult; // what this shift did to the week; absent on the Daily Route
   story?: ShiftStory; // absent in summaries stored by older builds, like `streak`
   streak?: number; // days in a row, this one included
+  goal?: GoalResult; // the shift's dare (goalWatch.ts); absent when there was none
 }
 
 export interface DailyStatus {
