@@ -15,7 +15,7 @@ const T = {
   how: { tr: 'Bir mesai ya da Günün Rotası bitir, senin.', en: 'Finish a shift or the Daily Route and it is yours.' },
   row: { tr: '{n} gün üst üste', en: '{n} days in a row' },
   today: { tr: 'Bugün', en: 'Today' },
-  done: { tr: 'Aldın', en: 'Collected' },
+  done: { tr: 'Bugünkü tamam. Yarın:', en: 'Today’s is yours. Tomorrow:' },
   tomorrow: { tr: 'Yarın', en: 'Tomorrow' },
   repair: { tr: 'Bedava tamir', en: 'Free repair' },
   trial: { tr: '{car}, bir mesailik', en: '{car}, one shift' },
@@ -52,18 +52,12 @@ function rewardLine(r: Reward): string {
   return slot === 'sticker' ? tx(SLOT_NAMES.sticker) : `${tx(SLOT_NAMES[slot])}: ${tx(name)}`;
 }
 
-function steps(parent: HTMLElement, rewards: Reward[], got: number) {
-  const row = el('div', 'rt-steps', parent);
+function steps(parent: HTMLElement, rewards: Reward[], got: number, open: boolean) {
+  const row = el('div', `rt-steps${open ? '' : ' is-done'}`, parent);
   rewards.forEach((r, i) => {
     const s = el('span', `rt-step${i < got ? ' is-got' : i === got ? ' is-next' : ''}`, row);
     pic(rewardPic(r), String(i + 1), 'rt-pic', s);
   });
-}
-
-function line(parent: HTMLElement, when: L10n, r: Reward, done = false) {
-  const row = el('div', `rt-line${done ? ' is-done' : ''}`, parent);
-  el('span', 'rt-when', row, tx(when));
-  el('strong', '', row, done ? tx(T.done) : rewardLine(r));
 }
 
 /** On the title: how far along, what today brings and what tomorrow. */
@@ -74,11 +68,14 @@ export function trackCard(parent: HTMLElement) {
   el('strong', '', head, tx(T.title));
   const { days } = streak();
   if (days > 1) el('span', 'rt-row num', head, tx(T.row, { n: days }));
-  steps(card, rewards, got);
-  const lines = el('div', 'rt-lines', card);
-  line(lines, T.today, today ?? next, !today);
-  line(lines, T.tomorrow, next);
-  if (today) el('p', 'rt-how', card, tx(T.how));
+  const prize = el('div', 'rt-now', card);
+  pic(rewardPic(today ?? next), '🎁', 'rt-pic', el('span', 'rt-prize', prize));
+  const text = el('div', 'rt-text', prize);
+  el('span', 'rt-when', text, tx(today ? T.today : T.done));
+  el('strong', 'rt-name', text, rewardLine(today ?? next));
+  if (today) el('span', 'rt-note', text, tx(T.how));
+  steps(card, rewards, got, !!today);
+  if (today) el('p', 'rt-next', card, `${tx(T.tomorrow)} · ${rewardLine(next)}`);
 }
 
 /** Under "start the shift" while a lent vehicle is waiting for it. */

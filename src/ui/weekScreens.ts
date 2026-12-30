@@ -32,6 +32,7 @@ const SHARE_DRAW_MS = 1200;
 const COINS = 7;
 
 const T = {
+  goal: { tr: 'hedef', en: 'target' },
   where: { tr: '{n}. hafta · mesai {s}/{of}', en: 'Week {n} · shift {s}/{of}' },
   left: { tr: 'Hedefe {pay}, {n} mesai kaldı', en: '{pay} to go, {n} shifts left' },
   left_last: { tr: 'Hedefe {pay}, son mesai', en: '{pay} to go, last shift' },
@@ -119,13 +120,12 @@ const weekLeft = (w: WeekView, earned: number, shiftsLeft: number): string => {
   return pay <= 0 ? tx(T.full) : tx(shiftsLeft === 1 ? T.left_last : T.left, { pay: money(pay), n: shiftsLeft });
 };
 
-export const weekLine = (w: WeekView): string => `${tx(T.where, { n: w.week, s: w.shift, of: w.shifts })} · ${money(w.earned)}\u00a0/\u00a0${money(w.bet ?? w.target)}`;
-
 // Week, shift, a bar towards the target. `today`: ₺ of the bar's end that this shift brought.
-function weekBar(parent: HTMLElement, w: WeekView, earned: number, today = 0): HTMLElement {
+function weekBar(parent: HTMLElement, w: WeekView, earned: number, today = 0, rank = ''): HTMLElement {
   const box = el('div', 'wk', parent);
   const top = el('div', 'wk-top', box);
-  el('span', 'wk-where', top, tx(T.where, { n: w.week, s: w.shift, of: w.shifts }));
+  const where = el('span', 'wk-where', top, tx(T.where, { n: w.week, s: w.shift, of: w.shifts }));
+  if (rank) where.prepend(el('span', 'wk-rank', undefined, `${rank} · `));
   const goal = w.bet ?? w.target;
   el('span', 'wk-num num', top, `${money(earned)} / ${money(goal)}`);
   const bar = el('div', 'wk-bar', box);
@@ -142,6 +142,13 @@ export function weekStrip(parent: HTMLElement, w: WeekView, money: number, msg =
   const box = weekBar(parent, w, earned);
   box.classList.add('wk-strip');
   if (msg) el('div', 'wk-msg', box, weekLeft(w, earned, w.shifts - w.shift + 1));
+}
+
+/** On the title, under the menu. */
+export function titleWeek(parent: HTMLElement, rank: string, w: WeekView) {
+  const box = weekBar(parent, w, w.earned, 0, rank);
+  box.classList.add('wk-strip', 'title-week');
+  el('span', 'wk-goal', box.querySelector<HTMLElement>('.wk-num')!, ` ${tx(T.goal)}`);
 }
 
 type Button = (parent: HTMLElement, label: L10n, key: string, onClick: () => void, cls?: string) => HTMLButtonElement;

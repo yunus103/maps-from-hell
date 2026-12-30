@@ -10,7 +10,7 @@ import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { anyShifts, career } from '../game/progression';
+import { career } from '../game/progression';
 import { seenUpdates, weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { SHIFT_NAME, hoursText } from '../game/dayHours';
@@ -25,7 +25,7 @@ import './cards.css';
 import { dayRoom, OVERTIME, secondsLeft } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { KEY_ART } from './startScreen';
-import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
+import { createWeekScreens, titleWeek, weekEnded, weekStrip } from './weekScreens';
 import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
 import { dailyButton, dayRow } from './dailyRoute';
@@ -161,8 +161,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     more.onclick = openMore; // an overlay like the garage: not routed through act()
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
-    el('p', 'rank-line', status, `${tx(career().rank.name)} · ${weekLine(weekView())}`);
-    if (anyShifts()) trackCard(sc);
+    titleWeek(status, tx(career().rank.name), weekView());
+    trackCard(sc);
     if (hired && state?.hiredPay) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(state.hiredPay) }));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);

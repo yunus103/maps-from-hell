@@ -608,17 +608,17 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .logo-tr .logo-img { border: var(--line); border-radius: 1.4em; box-shadow: 0 0.35em 0 var(--ink); }
 .logo-fb { margin: 0; font-size: 4em; font-weight: 900; color: var(--orange); text-shadow: 0 0.06em 0 var(--ink); line-height: 1; }
 @keyframes logo-in { from { opacity: 0; transform: translateY(-0.6em) rotate(-3deg) scale(0.9); } }
-/* start, daily and More span the column; free drive and the garage share a row */
-.title-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7em; width: min(30em, 100%); }
+/* start and daily span the column; free drive, the garage and More share a row */
+.title-btns { display: grid; grid-template-columns: 1.35fr 1fr 0.8fr; gap: 0.7em; width: min(30em, 100%); }
 .title-btns .btn { min-width: 0; width: 100%; }
-.title-btns :is(.btn-primary, .btn-daily, .btn-more, .btn-end-run) { grid-column: 1 / -1; }
+.title-btns :is(.btn-primary, .btn-daily, .btn-end-run) { grid-column: 1 / -1; }
 .title-btns .btn-danger { color: var(--cream); background: var(--red); }
 .title-btns .btn:not(.btn-primary) { padding-inline: 1em 0.8em; gap: 0.5em; }
 /* long Turkish labels (the daily button carries day, payout and stars) wrap inside the button, never out of it */
 .btn-label { min-width: 0; overflow-wrap: anywhere; text-align: left; }
 .title-status { display: flex; align-items: center; gap: 0.6em 0.7em; flex-wrap: wrap; }
-@container app (orientation: landscape) { .title-status { flex-wrap: nowrap; width: max-content; max-width: 60cqw; } }
-.title-status .rank-line { font-size: max(11px, 0.93em); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
+.title-status { width: min(30em, 100%); }
+.title-week { flex: 1 1 26em; }
 .best-chip {
   display: flex; align-items: center; gap: 0.45em;
   padding: 0.3em 0.8em 0.3em 0.4em; color: var(--ink); background: var(--cream);
@@ -1114,6 +1114,7 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .title-btns { grid-template-columns: repeat(6, minmax(0, 1fr)); width: 100%; }
   .title-btns .btn { grid-column: span 2; }
   .title-btns :is(.btn-primary, .btn-daily) { grid-column: span 3; }
+  .title-status { flex-wrap: nowrap; width: 100%; }
   .btn-big { font-size: 1.25em; }
 
   .tickets { gap: 0.8em; }
@@ -1294,6 +1295,10 @@ html.is-touch .hud:is([data-phase="ftue"], [data-phase="driving"], [data-phase="
   .side-hired .contract-ico { display: none; }
   .side-hired .contract-title { margin-top: 0; font-size: 1.45em; }
   .side-hired .stamp { font-size: 1.25em; right: 0.3em; }
+}
+@container app (max-height: 500px) and (max-width: 720px) {
+  .title-logo { height: 24cqh; }
+  .title-week :is(.wk-rank, .wk-goal) { display: none; } /* the amounts need the room */
 }
 @container app (max-height: 340px) { .title-logo { height: 22cqh; } } /* a phone browser with its bars showing */
 @container app (max-height: 500px) {
