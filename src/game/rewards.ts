@@ -1,155 +1,180 @@
-// The daily reward track: seven steps, one for every day with a finished shift or Daily Route. It never goes back: a
-// missed day costs nothing but time (the days in a row are streak.ts's business). A calendar day pays once, whatever the
-// clock did in between, so days collected ahead of time are missing later. Plain TS.
+// The daily reward track: one step for every day with a finished shift or Daily Route. A week of it rebuilds a car from
+// scrap (builds.ts), the cars one after another; with all of them built every day still pays, and brings one of the things
+// that cannot be bought while there are any left. It never goes back: a missed day costs nothing but time (the days in a
+// row are streak.ts's business). A calendar day pays once, whatever the clock did in between, so days collected ahead of
+// time are missing later. The money goes into the wallet, not towards the week's target. Plain TS.
 import { readJSON, writeJSON } from '../storage';
+import { BUILDS, BUILD_STEPS, buildOf, type Build, type BuildState, type BuildStep } from './builds';
 import { localDay, now } from './clock';
-import { COSMETICS, cosmetic } from './cosmetics';
-import { bank, equip, equipped, grantCosmetic, loanedVehicle, ownsCosmetic, ownsVehicle } from './economy';
-import { isGiftCosmetic } from './progression';
+import { cosmetic } from './cosmetics';
+import { activeVehicleId, bank, equip, equipped, grantCosmetic, grantVehicle, ownsCosmetic, takeBack, wonColor } from './economy';
 import { rewardClaimed } from './telemetry';
 import type { ShiftSummary } from './types';
-import { VEHICLE_ORDER, type VehicleId } from './vehicles';
+import type { VehicleId } from './vehicles';
 import type { ShiftWatcher } from './watchers';
-import { payRaise } from './week';
 
-const KEY = 'mfh.rewards.v1';
-export const CYCLE = 7;
+const KEY = 'mfh.build.v1';
+export const CYCLE = BUILD_STEPS.length; // days a week of the track has
 const DAYS_KEPT = 60;
 
 export type Reward =
-  | { kind: 'cash'; amount: number }
-  | { kind: 'repair' } // the next repair bill of a career shift is paid
-  | { kind: 'trial'; vehicle: VehicleId } // one career shift with a vehicle the player does not own
-  | { kind: 'item'; id: string };
-export interface Claim { day: number; reward: Reward; worn: boolean; next: Reward } // day: 1..7; worn: put on at once
+  | { kind: 'build'; vehicle: VehicleId; step: BuildStep; day: number; cash: number; items: string[] } // day: 1..7
+  | { kind: 'item'; id: string; cash: number }
+  | { kind: 'cash'; amount: number };
+export interface Claim { day: number; reward: Reward; worn: string[]; next: Reward } // day: 1..7; worn: items put on at once
 
-// ₺ of a first-week shift's money; grows with the rank's raise like every fare. Together under 2 % of what seven shifts bring.
-const CASH: Record<number, number> = { 1: 30, 4: 60 };
-// What only the track gives, in the order it gives it: a colour or a sticker, something with character, the week's big one.
-const EXCLUSIVE: Record<number, string[]> = {
-  3: ['paint_erguvan', 'sticker_rampa', 'paint_kilim', 'sticker_ara', 'paint_cini', 'sticker_kayip', 'paint_damali'],
-  6: ['roof_cat', 'horn_vapur', 'mirror_galata', 'horn_davul', 'mirror_terlik', 'horn_elise'],
-  7: ['rim_tea', 'look_kasket', 'rim_nazar', 'roof_tea', 'rim_simit', 'look_kral', 'rim_baklava'],
-};
-// With all of those won: something from the shop up to this price, and when that is empty too, money.
-const SHOP_MAX: Record<number, number> = { 3: 110, 6: 160, 7: Infinity };
-const SPARE_CASH: Record<number, number> = { 3: 25, 6: 40, 7: 90 };
-// The order they are lent in: what is the most different from the starter comes first.
-const TEMPTING: VehicleId[] = ['hatch', 'muscle', 'taxi', 'esuv', 'moto', 'van', 'minivan'];
+// What comes after the last car: the money of each day of the week. Like the cars' the same at every rank: 10-13 % of the
+// first seven shifts, a little less once the raises are in (tools/rewardSim.ts, careerSim.ts)...
+const CASH = [80, 100, 120, 140, 150, 160, 250];
+// ...and, one a day in this order, what only the track gives and no car brings along.
+const EXCLUSIVE = [
+  'rim_tea', 'paint_erguvan', 'roof_cat', 'sticker_rampa', 'horn_davul', 'mirror_galata', 'look_kral',
+  'rim_nazar', 'paint_kilim', 'roof_tea', 'sticker_ara', 'horn_elise', 'mirror_terlik', 'rim_simit',
+  'paint_cini', 'sticker_kayip', 'paint_damali', 'rim_baklava',
+];
 
+interface Given { cash: number; id?: string }
 interface Save {
-  step: number; // rewards collected, ever
+  built: Partial<Record<VehicleId, number>>; // days collected, by car
+  of: string; // the car the week at hand builds, '' = none...
+  given: Given[]; // ...and what the days of such a week have brought
   days: number[]; // calendar days that paid, the latest last
-  given: Reward[]; // of the cycle at hand
-  won: string[]; // exclusive items, once more than in the garage: another tab's old copy of it may overwrite them
-  repairs: number; // unused free repairs
-  trials: VehicleId[]; // vehicles still to be driven for a shift
-  waiting: boolean; // the player keeps their own car for now
-  tried: VehicleId[];
+  won: string[]; // items, once more than in the garage: another tab's old copy of it may overwrite them
+  colors: Partial<Record<VehicleId, string>>; // BuildColor ids the player picked
+  scenes: Partial<Record<VehicleId, number>>; // cutscenes watched
 }
 
-const VEHICLE = new Set<string>(VEHICLE_ORDER);
-const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+const count = (v: unknown, max: number): number => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(0, Math.floor(v))) : 0);
 const list = <T>(v: unknown, ok: (x: unknown) => boolean): T[] => (Array.isArray(v) ? v.filter(ok) as T[] : []);
-const isVehicle = (v: unknown) => typeof v === 'string' && VEHICLE.has(v);
-function isReward(v: unknown): boolean {
-  const r = v as Reward | null;
-  if (r?.kind === 'cash') return Number.isFinite(r.amount);
-  if (r?.kind === 'trial') return isVehicle(r.vehicle);
-  return r?.kind === 'repair' || (r?.kind === 'item' && !!cosmetic(r.id));
-}
+const isGiven = (v: unknown): boolean => {
+  const g = v as Given | null;
+  return !!g && Number.isFinite(g.cash) && (g.id === undefined || !!cosmetic(g.id));
+};
 
 // Read anew each time: a second tab may have collected the day.
 function read(): Save {
   const v = readJSON<Partial<Save>>(KEY, {});
-  return {
-    step: count(v.step), days: list(v.days, Number.isFinite), given: list<Reward>(v.given, isReward).slice(0, CYCLE), won: list(v.won, (x) => !!cosmetic(x as string)),
-    repairs: count(v.repairs), trials: list(v.trials, isVehicle), waiting: v.waiting === true, tried: list(v.tried, isVehicle),
+  const s: Save = {
+    built: {}, colors: {}, scenes: {},
+    of: buildOf(v.of as string)?.vehicle ?? '', given: list<Given>(v.given, isGiven).slice(0, CYCLE),
+    days: list(v.days, Number.isFinite), won: list(v.won, (x) => !!cosmetic(x as string)),
   };
+  for (const { vehicle, colors } of BUILDS) {
+    s.built[vehicle] = count(v.built?.[vehicle], CYCLE);
+    s.scenes[vehicle] = count(v.scenes?.[vehicle], s.built[vehicle]!);
+    const picked = v.colors?.[vehicle];
+    if (colors.some((c) => c.id === picked)) s.colors[vehicle] = picked;
+  }
+  return s;
 }
 
 // ---------- which reward ----------
-interface Has { items: Set<string>; tried: VehicleId[] }
-
-function shopGift(day: number, has: Has): string | undefined {
-  return COSMETICS.filter((c) => !c.reward && c.price > 0 && c.price <= SHOP_MAX[day] && !has.items.has(c.id) && !isGiftCosmetic(c.id))
-    .sort((a, b) => b.price - a.price)[0]?.id;
+function stepOf(b: Build, at: number): Reward {
+  const step = BUILD_STEPS[at];
+  const { cash, items = [] } = b.days[step];
+  return { kind: 'build', vehicle: b.vehicle, step, day: at + 1, cash, items: [...items] };
 }
-
-function trialVehicle(has: Has): VehicleId | undefined {
-  const left = TEMPTING.filter((id) => !ownsVehicle(id));
-  return left.find((id) => !has.tried.includes(id)) ?? left[0];
-}
-
-const cash = (amount: number): Reward => ({ kind: 'cash', amount: Math.round((amount * payRaise()) / 5) * 5 });
-
-function rewardOf(day: number, has: Has): Reward {
-  if (CASH[day]) return cash(CASH[day]);
-  if (day === 2) return { kind: 'repair' };
-  if (day === 5) {
-    const vehicle = trialVehicle(has);
-    return vehicle ? { kind: 'trial', vehicle } : { kind: 'repair' };
-  }
-  const id = EXCLUSIVE[day].find((x) => !has.items.has(x)) ?? shopGift(day, has);
-  return id ? { kind: 'item', id } : cash(SPARE_CASH[day]);
-}
-
-const hasNow = (s: Save): Has => ({ items: new Set(COSMETICS.filter((c) => ownsCosmetic(c.id, c.price) || s.won.includes(c.id)).map((c) => c.id)), tried: [...s.tried] });
+const loose = ({ cash, id }: Given): Reward => (id ? { kind: 'item', id, cash } : { kind: 'cash', amount: cash });
 
 // The next `n` rewards as they stand today.
 function coming(s: Save, n: number): Reward[] {
-  const has = hasNow(s);
-  return Array.from({ length: n }, (_, i) => {
-    const r = rewardOf(((s.step + i) % CYCLE) + 1, has);
-    if (r.kind === 'item') has.items.add(r.id);
-    if (r.kind === 'trial') has.tried.push(r.vehicle);
-    return r;
-  });
+  const out: Reward[] = BUILDS.flatMap((b) => BUILD_STEPS.map((_, i) => i).slice(s.built[b.vehicle]).map((i) => stepOf(b, i)));
+  const left = EXCLUSIVE.filter((id) => !s.won.includes(id) && !ownsCosmetic(id, cosmetic(id)!.price));
+  const at = s.of || out.length ? 0 : s.given.length;
+  for (let i = 0; out.length < n; i++) out.push(loose({ cash: CASH[(at + i) % CYCLE], id: left[i] }));
+  return out.slice(0, n);
 }
 
 // ---------- the track, for the screens ----------
 export interface Track {
-  rewards: Reward[]; // the seven of the cycle at hand
+  rewards: Reward[]; // the seven days of the week at hand
   got: number; // how many of them are collected
   today: Reward | null; // still to earn today; null = done
   next: Reward; // the one after that: tomorrow's
 }
 
+// A finished week stays up for the rest of its last day.
+const stillUp = (s: Save, at: Date): boolean => s.days.includes(localDay(at)) && (s.of ? s.built[s.of as VehicleId] : s.given.length) === CYCLE;
+const current = (s: Save): Build | undefined => BUILDS.find((b) => s.built[b.vehicle]! < CYCLE);
+
 export function track(at = now()): Track {
   const s = read();
   const paid = s.days.includes(localDay(at));
-  // The full row stays up for the rest of its last day.
-  const got = paid && s.step > 0 && s.step % CYCLE === 0 ? CYCLE : s.step % CYCLE;
+  const build = stillUp(s, at) ? buildOf(s.of) : current(s);
   const ahead = coming(s, CYCLE + 1);
-  const given = s.given.slice(0, got);
-  while (given.length < got) given.push(rewardOf(given.length + 1, hasNow(s))); // a damaged save
-  return { rewards: [...given, ...ahead].slice(0, CYCLE), got, today: paid ? null : ahead[0], next: ahead[paid ? 0 : 1] };
+  const ends = { today: paid ? null : ahead[0], next: ahead[paid ? 0 : 1] };
+  if (build) return { rewards: BUILD_STEPS.map((_, i) => stepOf(build, i)), got: s.built[build.vehicle]!, ...ends };
+  const given = s.of || (s.given.length === CYCLE && !paid) ? [] : s.given.map(loose);
+  return { rewards: [...given, ...ahead].slice(0, CYCLE), got: given.length, ...ends };
 }
 
 /** How many rewards away an exclusive item is: 1 = the next one. Null: the track does not give it (any more). */
 export function rewardsUntil(id: string): number | null {
-  const at = coming(read(), CYCLE * (EXCLUSIVE[7].length + 1)).findIndex((r) => r.kind === 'item' && r.id === id);
+  const at = coming(read(), BUILDS.length * CYCLE + EXCLUSIVE.length).findIndex((r) => (r.kind === 'item' && r.id === id) || (r.kind === 'build' && r.items.includes(id)));
   return at < 0 ? null : at + 1;
 }
 
-// ---------- collecting ----------
-function hand(s: Save, reward: Reward): boolean {
-  if (reward.kind === 'cash') bank(reward.amount);
-  else if (reward.kind === 'repair') s.repairs++;
-  else if (reward.kind === 'trial') {
-    s.trials.push(reward.vehicle);
-    s.waiting = false;
-    s.tried = s.tried.includes(reward.vehicle) ? [reward.vehicle] : [...s.tried, reward.vehicle]; // all had their turn: from the top
-  } else {
-    const { slot } = cosmetic(reward.id)!;
-    s.won.push(reward.id);
-    grantCosmetic(reward.id);
-    if (equipped(slot) !== undefined) return false;
-    equip(slot, reward.id); // an empty slot: seen on the next drive without a visit to the garage
-    return true;
-  }
-  return false;
+// ---------- the car ----------
+const colorOf = (s: Save, b: Build): string => (b.colors.find((c) => c.id === s.colors[b.vehicle]) ?? b.colors[0]).color;
+
+/** How far a car is: without `vehicle` the one being built (0 days: nothing of it yet), or the last one with all done. */
+export function buildState(vehicle?: string, at = now()): BuildState | null {
+  const s = read();
+  const b = vehicle ? buildOf(vehicle) : (stillUp(s, at) ? buildOf(s.of) : undefined) ?? current(s) ?? BUILDS[BUILDS.length - 1];
+  return b ? { vehicle: b.vehicle, done: s.built[b.vehicle]!, color: colorOf(s, b) } : null;
 }
+
+const PAINTED = BUILD_STEPS.indexOf('paint') + 1;
+/** The car whose paint day has come and which has no colour picked yet: until then it wears the first one. */
+export function colorPending(): VehicleId | null {
+  const s = read();
+  return BUILDS.find(({ vehicle }) => s.built[vehicle]! >= PAINTED && !s.colors[vehicle])?.vehicle ?? null;
+}
+/** From the paint day on, as often as they like until the key is theirs; whoever has never picked can still do it then. */
+export function pickBuildColor(vehicle: string, colorId: string): boolean {
+  const s = read();
+  const b = buildOf(vehicle);
+  const done = b ? s.built[b.vehicle]! : 0;
+  if (!b || !b.colors.some((c) => c.id === colorId) || done < PAINTED || (done === CYCLE && s.colors[b.vehicle])) return false;
+  s.colors[b.vehicle] = colorId;
+  writeJSON(KEY, s);
+  if (done === CYCLE) grantVehicle(vehicle, colorOf(s, b));
+  return true;
+}
+
+/** The oldest collected step whose cutscene has not been watched. `car`: as it stands with that step. */
+export function sceneUnseen(): { vehicle: VehicleId; step: BuildStep; day: number; car: BuildState } | null {
+  const s = read();
+  const b = BUILDS.find(({ vehicle }) => s.scenes[vehicle]! < s.built[vehicle]!);
+  if (!b) return null;
+  const at = s.scenes[b.vehicle]!;
+  return { vehicle: b.vehicle, step: BUILD_STEPS[at], day: at + 1, car: { vehicle: b.vehicle, done: at + 1, color: colorOf(s, b) } };
+}
+/** The one sceneUnseen() gives has been watched or skipped. */
+export function markSceneSeen() {
+  const scene = sceneUnseen();
+  if (!scene) return;
+  const s = read();
+  s.scenes[scene.vehicle] = scene.day;
+  writeJSON(KEY, s);
+}
+
+// ---------- collecting ----------
+// Into the garage; put on at once where the slot is empty: seen on the next drive without a visit to the garage.
+function giveItem(s: Save, id: string): boolean {
+  const { slot } = cosmetic(id)!;
+  if (!s.won.includes(id)) s.won.push(id);
+  grantCosmetic(id);
+  if (equipped(slot) !== undefined || (slot === 'paint' && drivesWon())) return false;
+  equip(slot, id);
+  return true;
+}
+// The colour of such a car was picked by the player: a new paint does not go over it by itself.
+const drivesWon = (): boolean => wonColor(activeVehicleId()) !== undefined;
+
+const cashOf = (r: Reward): number => (r.kind === 'cash' ? r.amount : r.cash);
+const itemsOf = (r: Reward): string[] => (r.kind === 'build' ? r.items : r.kind === 'item' ? [r.id] : []);
+const idOf = (r: Reward): string => (r.kind === 'build' ? `${r.vehicle}_${r.step}` : r.kind === 'item' ? r.id : 'cash');
 
 /** A shift or Daily Route was finished: the day's reward, or null when the day has paid already. */
 export function claimDay(at = now()): Claim | null {
@@ -157,61 +182,61 @@ export function claimDay(at = now()): Claim | null {
   const today = localDay(at);
   if (s.days.includes(today)) return null;
   const reward = coming(s, 1)[0];
-  const day = (s.step % CYCLE) + 1;
-  if (day === 1) s.given = [];
-  s.given.push(reward);
-  s.step++;
+  if (reward.kind === 'build') s.built[(s.of = reward.vehicle)] = reward.day;
+  else {
+    if (s.of || s.given.length === CYCLE) s.given = [];
+    s.of = '';
+    s.given.push({ cash: cashOf(reward), ...(reward.kind === 'item' ? { id: reward.id } : {}) });
+  }
   s.days = [...s.days, today].slice(-DAYS_KEPT);
-  const worn = hand(s, reward);
+  bank(cashOf(reward));
+  const worn = itemsOf(reward).filter((id) => giveItem(s, id));
   writeJSON(KEY, s);
-  rewardClaimed(day, reward.kind === 'item' ? reward.id : reward.kind === 'trial' ? `trial_${reward.vehicle}` : reward.kind);
+  handOver(s);
+  const day = reward.kind === 'build' ? reward.day : s.given.length;
+  rewardClaimed(day, idOf(reward));
   return { day, reward, worn, next: coming(s, 1)[0] };
 }
 
-for (const id of read().won) grantCosmetic(id);
-
-// ---------- using what was won ----------
-const SMALL_BILL = 25; // ₺: a scratch does not use up a free repair
-
-export const freeRepairs = (): number => read().repairs;
-/** Pays a repair bill with a free repair, if there is one and the bill is worth it. */
-export function payRepair(bill: number): boolean {
+// What the collected days have brought is the player's, whatever another tab or a damaged garage makes of it.
+function handOver(s: Save) {
+  for (const b of BUILDS) {
+    const done = s.built[b.vehicle]!;
+    for (const step of BUILD_STEPS.slice(0, done)) for (const id of b.days[step].items ?? []) grantCosmetic(id);
+    if (done === CYCLE) grantVehicle(b.vehicle, colorOf(s, b));
+  }
+}
+{
   const s = read();
-  if (!s.repairs || bill < SMALL_BILL) return false;
-  s.repairs--;
+  for (const id of s.won) grantCosmetic(id);
+  handOver(s);
+}
+
+// For trying it out (main.ts, ?dev). `done`: the first car as after so many days, with what the later ones gave taken back.
+// Either way today is still to be earned.
+export function devTrack(done?: number) {
+  const s = read();
+  s.days = s.days.filter((d) => d !== localDay(now()));
+  if (done !== undefined) {
+    const [b] = BUILDS;
+    const days = count(done, CYCLE);
+    const items = BUILD_STEPS.map((step) => b.days[step].items ?? []);
+    s.built = { [b.vehicle]: days };
+    s.scenes = { [b.vehicle]: days };
+    s.of = b.vehicle;
+    if (days < PAINTED) delete s.colors[b.vehicle];
+    s.won = s.won.filter((id) => !items.flat().includes(id));
+    takeBack(b.vehicle, items.flat());
+    for (const id of items.slice(0, days).flat()) giveItem(s, id);
+  }
   writeJSON(KEY, s);
-  return true;
-}
-
-/** The vehicle waiting for its one shift. `waiting`: the player goes with their own for now. */
-export function trialAhead(): { vehicle: VehicleId; waiting: boolean } | null {
-  const s = read();
-  const vehicle = s.trials.find((id) => !ownsVehicle(id)); // bought in the meantime: nothing left to try
-  return vehicle ? { vehicle, waiting: s.waiting } : null;
-}
-export function holdTrial(waiting: boolean) {
-  writeJSON(KEY, { ...read(), waiting });
-}
-/** The vehicle to begin a career shift in. It counts as driven once that shift is over: one started anew keeps it. */
-export function trialToday(): VehicleId | null {
-  const t = trialAhead();
-  return t && !t.waiting ? t.vehicle : null;
-}
-function trialDriven(): VehicleId | undefined {
-  const s = read();
-  const at = s.trials.indexOf(loanedVehicle() as VehicleId);
-  if (at < 0) return undefined;
-  const [vehicle] = s.trials.splice(at, 1);
-  writeJSON(KEY, s);
-  return vehicle;
+  handOver(read());
 }
 
 export const rewardWatcher = (): ShiftWatcher => ({
   id: 'reward',
   finish(sum: ShiftSummary) {
     if (!sum.deliveries) return; // quit on the first board is not a day's work
-    const driven = sum.week ? trialDriven() : undefined;
-    if (driven) sum.trial = driven;
     const claim = claimDay();
     if (claim) sum.reward = claim;
   },

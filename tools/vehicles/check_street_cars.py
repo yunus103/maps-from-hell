@@ -41,7 +41,7 @@ def check(vid, models=MODELS):
         bounds = doc["accessors"][wheel["attributes"]["POSITION"]]
         assert abs(y + bounds["min"][1]) < .002, "wheel moved off the ground"
         assert abs(y - bounds["max"][1]) < .015, "off-centre wheel pivot"
-        assert doc["materials"][wheel["material"]]["name"] == ("paint" if vid == "moto" else "wheel")
+        assert doc["materials"][wheel["material"]]["name"] == "wheel"
     body = doc["meshes"][nodes["body"]["mesh"]]
     p, = body["primitives"]
     assert {"NORMAL", "TEXCOORD_0", "COLOR_0"} <= p["attributes"].keys()
@@ -63,4 +63,4 @@ def check(vid, models=MODELS):
 
 if __name__ == "__main__":
     directory = Path(sys.argv[1]) if len(sys.argv) > 1 else MODELS
-    print("Total", sum(check(v, directory) for v in "sedan hatch taxi minivan esuv van muscle moto".split()))
+    print("Total", sum(check(v, directory) for v in "sedan hatch taxi minivan esuv van muscle moto super".split()))

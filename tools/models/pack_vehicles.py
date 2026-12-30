@@ -3,7 +3,8 @@
 and writes the phone set m/<id>.glb: the same file with the coat at 2048 (4096 with its mipmaps is 85 MB of texture
 memory) and
   node `chase`   the body at half its triangles, for the chase view on a phone screen (the garage draws the full one);
-                 its back, which the player looks at all the time, stays as it is.
+                 its back, which the player looks at all the time, stays as it is, and
+  node `lite`    (LITE only) the body coarser still, for the road on the two lowest graphics tiers.
 carModel.ts merges both into the body's buffers. Run after a vehicle's build (tools/vehicles/build_<id>.py):
   python tools/models/pack_vehicles.py [id ...] [--src folder with the built files] [--out public/models/vehicles]
 """
@@ -13,7 +14,7 @@ from PIL import Image
 
 from pack_lib import *
 
-IDS = ('sedan', 'taxi', 'hatch', 'minivan', 'van', 'esuv', 'muscle', 'moto')
+IDS = ('sedan', 'taxi', 'hatch', 'minivan', 'van', 'esuv', 'muscle', 'moto', 'super')
 SHADOW = 1600  # triangles
 SHADOW_PARTS = {'wheel_': 100, 'liners': 200, 'rider': 500}  # without the liners the sun shines through the arches
 TWO_SIDED = ('wheel_', 'liners')  # their own material is, the paint that draws `shadow` is not: both windings
@@ -22,6 +23,8 @@ CHASE = 26000
 BACK = .4  # of the length, from the rear: what faces backwards there is the car's back
 CHASE_ERROR = 0.01  # m (a pixel is about 1 cm at the car on a phone)
 CHASE_WEIGHTS = (.2, .2, .2, 8, 8, .1)  # normal (dents show up in the light first), uv, paint shade, against metres
+LITE = {'super': (15000, 5500)}  # triangles of all of it and of its back
+LITE_ERROR = .03  # m
 COAT = 2048
 COAT_QUALITY = 90
 BITS = (14, 10, 14, 8, 8)
@@ -104,6 +107,15 @@ for vid in ids:
     J = simplify(full.P, np.concatenate([full.N, full.UV, full.C[:, :1] / 65535], 1), CHASE_WEIGHTS, full.I, target, CHASE_ERROR, lock=keep)
     a, J = compact(attrs(full), J)
     w.add('chase', [{**w.draco(a, J, BITS), 'material': prim['material']}], translation=[float(x) for x in at(body)])
+    if vid in LITE:
+        total, rear = LITE[vid]
+        data = np.concatenate([full.N, full.UV, full.C[:, :1] / 65535], 1)
+        other = len(full.I) - keep[full.I].all(1).sum()
+        L = simplify(full.P, data, CHASE_WEIGHTS, full.I, other + rear, LITE_ERROR, lock=~keep)
+        L = simplify(full.P, data, CHASE_WEIGHTS, L, total, LITE_ERROR, lock=keep)
+        a, L = compact(attrs(full), L)
+        w.add('lite', [{**w.draco(a, L, BITS), 'material': prim['material']}], translation=[float(x) for x in at(body)])
+        print(f'{vid}: lite {len(L)} triangles')
     im = w.doc['images'][0]
     assert im['name'].startswith('coat')
     pic, buf = Image.open(io.BytesIO(w.views[im['bufferView']])), io.BytesIO()

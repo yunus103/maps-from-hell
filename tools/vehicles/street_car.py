@@ -11,7 +11,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "assets/raw/vehicles/remake"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import finish_min as kit
+import moto_wheels
 
 vid = kit.VID
 out = Path(kit.ARGS[1]).resolve()
@@ -157,6 +159,9 @@ def hd_meshes(body, specs, img, rubber):
     uv = read(attrs["TEXCOORD_0"], 2)
     faces = read(primitive["indices"], 1, "<u4").reshape(-1, 3)
     assert np.allclose(pos.min(0) + pos.max(0), [0, pos[:, 1].max(), 0], atol=.001)
+    bike = kit.C["two_wheels"]
+    if bike:
+        pos, normal, uv, faces = moto_wheels.carve(pos, normal, uv, faces, specs, kit.pixels(img))
     # Source paint is yellow. Preserve contrast against black trim during
     # simplification even where both share a continuous UV island.
     w, h = img.size
@@ -168,25 +173,22 @@ def hd_meshes(body, specs, img, rubber):
     tone = np.maximum(srgb(red)-srgb(blue), 0).astype(np.float32)
     attributes = np.column_stack((normal, uv, tone))
 
-    # Keep the original motorcycle tyres and hub textures. For cars only
-    # the pivot is reused, with a separate, fully closed wheel on each axle.
+    # Only the pivot is reused, with a separate, fully closed wheel on each axle.
     wheels = []
-    bike = kit.C["two_wheels"]
     for spec in specs:
+        ob = bpy.data.objects.new(spec["name"], bpy.data.meshes.new(spec["name"]))
+        bpy.context.scene.collection.objects.link(ob)
+        ob.location = spec["hub"]
+        wheels.append(ob)
+        if bike:
+            moto_wheels.build(ob, spec, rubber)
+            continue
         _, y, z = spec["hub"]
         radial = np.hypot(pos[:, 1]-z, pos[:, 2]+y)
-        inside = (np.abs(pos[:, 0]) < spec["xo"] if bike else
-                  pos[:, 0]*spec["sx"] > spec["xi"]-.09)
+        inside = pos[:, 0]*spec["sx"] > spec["xi"]-.09
         radius = spec["r"]+.01
         if vid == "taxi":
             radius = spec["r"] * 1.037
-        if bike:
-            # Keep the fixed front fork, mudguard and casing off the spinning
-            # mesh. The narrow tyre passes close to the inside of the fork.
-            inside &= (tone < .17) & (radial < spec["r"] + .003)
-            if y < 0:
-                fork = (pos[:, 1] > z+.035) & (np.abs(pos[:, 2]+y+.42*(pos[:, 1]-z)) < .043)
-                inside &= ~(fork & (np.abs(pos[:, 0]) > .066))
         cut = (inside & (radial < radius))[faces].all(axis=1)
         if vid == "taxi":
             # Place the irregular boundary behind the lip. Removing whole
@@ -196,20 +198,13 @@ def hd_meshes(body, specs, img, rubber):
             centre = np.array([z, -y])
             pos[edge, 1:] = centre + (pos[edge, 1:] - centre) * (radius/radial[edge, None])
         assert cut.any(), spec["name"]
-        ob = bpy.data.objects.new(spec["name"], bpy.data.meshes.new(spec["name"]))
-        bpy.context.scene.collection.objects.link(ob)
-        ob.location = spec["hub"]
-        if bike:
-            hd_part(ob, pos, attributes, faces[cut], 5500, spec["r"])
-        else:
-            wheel(ob, spec, rubber)
-        wheels.append(ob)
+        wheel(ob, spec, rubber)
         faces = faces[~cut]
-    hd_part(body, pos, attributes, faces, 46000 if bike else 54000)
+    hd_part(body, pos, attributes, faces, 42800 if bike else 54000)
     return wheels
 
 
-def hd_part(obj, pos, attributes, faces, target, tyre_radius=None):
+def hd_part(obj, pos, attributes, faces, target):
     normal, uv = attributes[:, :3], attributes[:, 3:5]
     with TemporaryDirectory() as tmp:
         stream, result = Path(tmp)/"source.bin", Path(tmp)/"triangles.bin"
@@ -232,21 +227,6 @@ def hd_part(obj, pos, attributes, faces, target, tyre_radius=None):
     triangles = remap.reshape(-1, 3)
     normals = z_up(normal)
     texcoords = uv[faces.ravel()]
-    if tyre_radius:
-        # The scooter tyre and fixed mudguard share a strip of faces. Back
-        # the cut from inside with a double-sided annulus, leaving spokes
-        # open. Sample rubber from the underside on the existing atlas.
-        count = 48
-        angle = np.arange(count) * math.tau / count
-        strip = np.column_stack((np.zeros(count), np.cos(angle), np.sin(angle)))
-        i = np.arange(count) + len(local)
-        j = np.roll(i, -1)
-        extra = np.vstack((np.column_stack((i, i+count, j)), np.column_stack((j, i+count, j+count))))
-        rubber_uv = uv[indices[local[:, 2].argmin()]]
-        local = np.vstack((local, strip*.68*tyre_radius, strip*.95*tyre_radius))
-        normals = np.vstack((normals, np.tile([1., 0., 0.], (count*2, 1))))
-        triangles = np.vstack((triangles, extra))
-        texcoords = np.vstack((texcoords, np.tile(rubber_uv, (extra.size, 1))))
     me.from_pydata(local.tolist(), [], triangles.tolist())
     me.polygons.foreach_set("use_smooth", np.ones(len(triangles), dtype=bool))
     texcoords[:, 1] = 1-texcoords[:, 1]
@@ -365,17 +345,17 @@ def save_editable(path):
 def main():
     body = kit.import_body()
     img = kit.base_image(body)
-    specs = kit.find_wheels(body)
     bike = kit.C["two_wheels"]
+    specs = (moto_wheels.measure(kit.vcoords(body.data)[:, (0, 2, 1)] * (1, 1, -1)) if bike
+             else kit.find_wheels(body))
     rubber = bpy.data.materials.new("wheel")
     rubber.diffuse_color = (1, 1, 1, 1)
     rubber.roughness = .58
     wheels = hd_meshes(body, specs, img, rubber)
     samples = kit.face_samples(body.data, kit.pixels(img))
     paint = surface(img, samples)
-    for obj in [body] + (wheels if bike else []):
-        obj.data.materials.clear()
-        obj.data.materials.append(paint)
+    body.data.materials.clear()
+    body.data.materials.append(paint)
     # Replacing wheel data does not immediately refresh matrix_world.
     bpy.context.view_layer.update()
     zmin = min((o.matrix_world @ v.co).z for o in wheels for v in o.data.vertices)

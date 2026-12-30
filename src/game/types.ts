@@ -13,7 +13,6 @@ import type { ShiftProgress } from './progression';
 import type { LieTold, ShiftStory } from './shiftLog';
 import type { RematchWon } from './rematch';
 import type { Claim } from './rewards';
-import type { VehicleId } from './vehicles';
 import type { WeekResult, WeekView } from './week';
 import type { TurnCalls } from '../world/turnCalls';
 
@@ -139,6 +138,7 @@ export interface RoadGraph {
 
 export interface CarSample {
   x: number;
+  y?: number;
   z: number;
   vx: number;
   vz: number;
@@ -149,6 +149,7 @@ export interface CarSample {
   beta: number; // rad
   driftTime: number; // s
   nearMiss?: boolean; // a car or a pedestrian was passed very closely this frame
+  ram?: boolean; // the battering ram counts: traffic it hits is flung away
 }
 
 // ---------- YOLDAŞ voice ----------
@@ -678,8 +679,6 @@ export interface ShiftSummary {
   rematch?: RematchWon; // she was seen through where she had fooled the player before
   goal?: GoalResult; // the shift's dare (goalWatch.ts); absent when there was none
   reward?: Claim; // the day's reward, on the first shift or Daily Route of a day
-  repairVoucher?: number; // ₺ of repair bill a free repair paid
-  trial?: VehicleId; // the vehicle was lent for this one shift (rewards.ts)
 }
 
 export interface DailyStatus {
@@ -866,7 +865,8 @@ export type CityEvent =
   | { type: 'nearMiss'; target: 'car' | 'ped' }
   | { type: 'pedHit' }
   | { type: 'convoy' } // the wedding convoy came close, in view
-  | { type: 'trafficHit'; impact: number };
+  | { type: 'trafficHit'; impact: number }
+  | { type: 'ram'; keep: number; impact: number }; // the battering ram threw a car: the player keeps this share of its speed (< 1)
 
 // A pedestrian's shout (hook for voice / HUD); hey, scream, fist, grumble and stop already play their sounds.
 // topic: the line set (game/npcLines.ts) when the shout has words; ped: stable id while the person exists.

@@ -6,12 +6,18 @@ import { vehicleBought } from './telemetry';
 
 const KEY = 'mfh.garage.v1';
 
-export type Slot = 'paint' | 'rim' | 'mirror' | 'sticker' | 'roof' | 'horn' | 'face';
+export type Slot = 'paint' | 'rim' | 'front' | 'mirror' | 'sticker' | 'roof' | 'horn' | 'face';
 export type PartId = 'engine' | 'tyres' | 'body';
 export type PartLevels = Record<PartId, number>; // 0 = stock
 export const PARTS: PartId[] = ['engine', 'tyres', 'body'];
 export const PART_MAX = 3;
 
+// A car that was won, not bought (rewards.ts). It keeps its own paint: the one put on the others stays off it, and the
+// other way round.
+interface Won {
+  color: string; // hex, its factory colour
+  paint?: string; // cosmetic on top of it
+}
 interface Save {
   wallet: number;
   vehicles: string[]; // owned, besides the starter
@@ -19,10 +25,11 @@ interface Save {
   cosmetics: string[]; // owned
   equipped: Partial<Record<Slot, string>>;
   parts: Record<string, Partial<PartLevels>>; // by vehicle
+  won: Record<string, Won>; // by vehicle
 }
 
 function read(): Save {
-  const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {}, parts: {} };
+  const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {}, parts: {}, won: {} };
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (v && typeof v.wallet === 'number') {
     const s = { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
@@ -35,6 +42,8 @@ function read(): Save {
     s.vehicles = [...new Set(s.vehicles.map((id) => (id === 'patpat' ? 'taxi' : id)))];
     if (s.vehicle === 'patpat') s.vehicle = 'taxi';
     if (!s.parts || typeof s.parts !== 'object') s.parts = {};
+    if (!s.won || typeof s.won !== 'object') s.won = {};
+    s.won = Object.fromEntries(Object.entries(s.won).filter(([, w]) => typeof w?.color === 'string'));
     return s;
   }
   return fresh;
@@ -77,7 +86,6 @@ export const activeVehicleId = (): string => loan ?? save.vehicle;
 // Until endLoan() the active vehicle is the loaned one, owned or not, with stock parts: car, sound, pay and orders all
 // follow. It is never saved: the player's own choice, vehicles and parts stay as they are however the drive ends. The shift
 // puts it into its own snapshot (resumed, it is on loan again) and gives it back at the shift's end and on the title.
-//   Daily Route: shift.ts does it all. One career shift: loanVehicle(id) on the title, then start the shift as usual.
 let loan: string | null = null;
 export const loanedVehicle = (): string | null => loan;
 export function loanVehicle(id: string | null) {
@@ -95,6 +103,16 @@ export function buyVehicle(id: string, price: number): boolean {
   vehicleBought(id, price);
   return true;
 }
+
+/** Owned without paying, in this factory colour; given again, it only changes the colour. Does not switch to it. */
+export function grantVehicle(id: string, color: string) {
+  if (ownsVehicle(id) && save.won[id]?.color === color) return;
+  if (!ownsVehicle(id)) save.vehicles.push(id);
+  save.won[id] = { ...save.won[id], color };
+  commit();
+}
+/** The factory colour of a car that was won, undefined for all others. */
+export const wonColor = (vehicle: string): string | undefined => save.won[vehicle]?.color;
 
 export function partLevels(vehicle: string): PartLevels {
   const own = save.parts[vehicle] ?? {};
@@ -123,12 +141,24 @@ export function selectVehicle(id: string) {
 }
 
 export const ownsCosmetic = (id: string, price: number): boolean => price === 0 || save.cosmetics.includes(id);
-export const equipped = (slot: Slot): string | undefined => save.equipped[slot];
+const ownPaint = (slot: Slot, vehicle: string): Won | undefined => (slot === 'paint' ? save.won[vehicle] : undefined);
+/** What `vehicle` wears in this slot. Everything but the paint of a car that was won is shared by all of them. */
+export function equippedOn(slot: Slot, vehicle: string): string | undefined {
+  const own = ownPaint(slot, vehicle);
+  return own ? own.paint : save.equipped[slot];
+}
+export const equipped = (slot: Slot): string | undefined => equippedOn(slot, activeVehicleId());
+function wear(slot: Slot, id: string | undefined) {
+  const own = ownPaint(slot, activeVehicleId());
+  if (own) own.paint = id;
+  else if (id) save.equipped[slot] = id;
+  else delete save.equipped[slot];
+}
 
 export function buyCosmetic(slot: Slot, id: string, price: number): boolean {
   if (ownsCosmetic(id, price) || !spend(price)) return false;
   save.cosmetics.push(id);
-  save.equipped[slot] = id;
+  wear(slot, id);
   commit();
   return true;
 }
@@ -142,7 +172,16 @@ export function grantCosmetic(id: string) {
 
 // null takes the slot off (back to stock).
 export function equip(slot: Slot, id: string | null) {
-  if (id === null) delete save.equipped[slot];
-  else save.equipped[slot] = id;
+  wear(slot, id ?? undefined);
+  commit();
+}
+
+/** For trying the daily track again from an earlier day (rewards.ts devTrack): what it gave goes back. */
+export function takeBack(vehicle: string, items: string[]) {
+  save.vehicles = save.vehicles.filter((id) => id !== vehicle);
+  delete save.won[vehicle];
+  if (save.vehicle === vehicle) save.vehicle = 'sedan';
+  save.cosmetics = save.cosmetics.filter((id) => !items.includes(id));
+  for (const slot of Object.keys(save.equipped) as Slot[]) if (items.includes(save.equipped[slot]!)) delete save.equipped[slot];
   commit();
 }

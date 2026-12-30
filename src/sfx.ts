@@ -1,5 +1,5 @@
 // One-shot sound cues: synthesised (WebAudio, no files) and sampled (public/audio/sfx, ElevenLabs), the synth as fallback.
-import { audioOut, audioUrl, fetchBuffer, playSampleBuffer, worldPanner } from './audio';
+import { CUE_GAIN, audioOut, audioUrl, fetchBuffer, playSampleBuffer, worldPanner } from './audio';
 
 export type SfxId =
   | 'crack' | 'squish' | 'thud_box' | 'tick' | 'cheer' | 'boo'
@@ -25,7 +25,6 @@ const SYNTH_UPGRADE: Partial<Record<SfxId, SampleId>> = {
 const SAMPLE_GAIN = 0.8;
 
 const MAX_VOICES = 8;
-const BUS_GAIN = 0.9;
 
 let ctx: AudioContext | null = null;
 let bus: GainNode;
@@ -36,7 +35,7 @@ const ends: number[] = []; // end times of the cues still sounding
 function setup(ac: AudioContext, out: AudioNode) {
   ctx = ac;
   bus = ac.createGain();
-  bus.gain.value = BUS_GAIN;
+  bus.gain.value = CUE_GAIN;
   bus.connect(out);
   target = bus;
   noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -495,7 +494,7 @@ export function preloadSfx() {
 
 const isSample = (id: SfxId | SampleId): id is SampleId => id in SAMPLE_FALLBACK;
 
-export function playSfx(id: SfxId | SampleId, gain = 1, pitch = 1): void {
+export function playSfx(id: SfxId | SampleId, gain = 1, pitch = 1, to?: AudioNode): void {
   const o = audioOut();
   if (!o) return;
   if (ctx !== o.ac) setup(o.ac, o.out);
@@ -506,12 +505,25 @@ export function playSfx(id: SfxId | SampleId, gain = 1, pitch = 1): void {
   const sample = isSample(id) ? id : SYNTH_UPGRADE[id];
   const buf = sample && samples.get(sample);
   if (buf) {
-    playSampleBuffer(buf, gain * SAMPLE_GAIN * BUS_GAIN);
+    playSampleBuffer(buf, gain * SAMPLE_GAIN * (to ? 1 : CUE_GAIN), false, to);
     ends.push(t + buf.duration);
     return;
   }
   const synth = isSample(id) ? SAMPLE_FALLBACK[id] : id;
+  if (to) target = to;
   ends.push(t + CUES[synth](t, gain, pitch));
+  target = bus;
+}
+
+/** What the cues above are made of, for one that only a single screen needs. `make` gets the time to start at. */
+export interface CueKit { tone: typeof tone; noise: typeof noise; blast: typeof blast }
+export function playCue(make: (t: number, kit: CueKit) => void, to?: AudioNode) {
+  const o = audioOut();
+  if (!o) return;
+  if (ctx !== o.ac) setup(o.ac, o.out);
+  target = to ?? bus;
+  make(o.ac.currentTime, { tone, noise, blast });
+  target = bus;
 }
 
 // A cue placed in the world at (x, z) (pedestrian shouts): heard from the listener audio.ts setListener() moves.

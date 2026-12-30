@@ -79,7 +79,7 @@ interface Manifest {
 }
 
 // Must stay identical to clipHash() in tools/audio/lib.mjs.
-function clipHash(speaker: string, lang: Lang, text: string): string {
+export function clipHash(speaker: string, lang: Lang, text: string): string {
   const s = `${speaker}|${lang}|${text}`;
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;

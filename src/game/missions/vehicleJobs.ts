@@ -3,8 +3,7 @@ import type { JobRule, LockedCard, VehicleJob, VehicleJobVariant } from './contr
 import type { BoardCtx } from './director';
 import { EXPECTED_SPEED, PASSENGER_NAMES, buildMissionOffer, distanceFare } from '../orders';
 import { CUSTOMER_NAMES, portraitOf } from '../customers';
-import { VEHICLES, VEHICLE_ORDER, activeVehicle, type VehicleDef } from '../vehicles';
-import { ownsVehicle } from '../economy';
+import { VEHICLES, VEHICLE_ORDER, activeVehicle, forSale, type VehicleDef } from '../vehicles';
 import { anchorsByType } from '../../world/tiles/anchors';
 import { readJSON, readText, writeJSON } from '../../storage';
 import { districtTuning } from './tuning';
@@ -476,9 +475,9 @@ export function jobsOpenedBy(v: VehicleDef): { name: L10n; icon: string; pay: nu
     .map((j) => ({ name: j.name, icon: iconOf(j.variants[0]), pay: j.payMul }));
 }
 
-// The cheapest vehicle the player does not own that takes the job.
+// The cheapest vehicle to be bought that takes the job.
 function cheapestFor(j: Job): VehicleDef | null {
-  const list = VEHICLE_ORDER.map((id) => VEHICLES[id]).filter((v) => !ownsVehicle(v.id) && takes(v, j));
+  const list = VEHICLE_ORDER.map((id) => VEHICLES[id]).filter((v) => forSale(v) && takes(v, j));
   list.sort((a, b) => a.price - b.price);
   return list[0] ?? null;
 }

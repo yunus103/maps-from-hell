@@ -39,7 +39,7 @@ const regions = {
 let floor = indices, panels = indices;
 if (vehicle === 'moto') {
   // Keep the handlebar, mirrors, lights and delivery box during the first pass.
-  if (part === 'body') panels = reduce(indices, .001, (x, y, z) => y > .8 || z > .75);
+  panels = reduce(indices, .001, (x, y, z) => y > .8 || z > .75);
 } else {
   const [h, w, l, belt, end, trim, lo, hi] = regions[vehicle];
   floor = reduce(indices, .005, (x, y, z) => y > h || x > w || z > l);

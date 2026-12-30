@@ -73,6 +73,7 @@
 | D60 | **Scope.** The demo is today's game with all of §2.0: 19 shifts from intern to the final cutscene, not a cut-down trial. The full game adds more İstanbul districts, districts of İzmir and Ankara, more cards, updates, jobs and voices, and purchases | ✅ Decided (Dec 28 2026) |
 | D61 | **Fun wave (§2.0.11).** Opening lie into a painted wall, no honest stretch over a minute, overtime, resume, a navigation that can turn round, paid drifting, the shift told as a story, a daily streak. Core mechanics unchanged | ✅ Decided and built (Dec 29 2026) |
 | D62 | **Replay wave (§2.0.12).** Rematch, a dare a shift, rare encounters, orders that remember, a daily track, a Daily Route per weekday. Core mechanics and weekly targets unchanged | 🟡 Built (Dec 30 2026), waits for the owner's test |
+| D63 | **The daily track builds a car (§2.0.12).** Seven days turn a scrapyard wreck into a supercar that no money buys. Replaces the first track (small cash, a free repair, a vehicle for one shift), which was not worth coming back for and never went live | 🟡 Game logic built (Dec 30 2026), waits for the owner's test |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -365,13 +366,17 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 
 #### 2.0.12 Replay wave (Dec 30 2026)
 
-> So that every shift goes differently and tomorrow has a reason to come. Built on `replay-wave`; numbers are first guesses from simulations, not from players.
+> So that every shift goes differently and tomorrow has a reason to come. Live since Dec 31 2026; numbers are first guesses from simulations, not from players.
 
 - [for now] **Rematch:** she remembers the junctions where a dearer lie worked and has a word to say when the same trick comes up there again. Her lies and their odds do not change.
 - [for now] **The day's dare (Günün iddiası):** one optional extra goal a shift out of 39, a few lira and a stamp. Three levels that follow how the player does; aims at about 6 done out of 10.
 - [for now] **Encounters:** 24 rare small scenes on the road, at most one in a shift, none in about half of them.
 - [for now] **Orders remember:** shops, items and customers of the last shifts step back, shifts begin at different places, every shift has two or three cutscenes, and in the second shift a new courier may try two orders at once a single time. The permanent right still comes with the rank.
-- [for now] **Daily track:** seven steps, one per day played, never going back. Money, a free repair, a vehicle for one shift, and paints, rims, horns and YOLDAŞ looks that only come from here. All cash together is about 1 % of the income.
+- [for now] **Daily track:** a wreck from the scrapyard becomes a supercar, Aygır, in seven steps: shell, wheels, engine, paint (the player picks the colour), front bumper with the battering ram, extras, key. One step per calendar day with a finished shift or Daily Route; a missed day costs nothing. Every step also pays into the wallet (not towards the week's target), ₺1000 in all: 10-13 % of the first seven shifts. Afterwards a day brings the same money and one of the items that only come from here, then money only.
+  - **Aygır** cannot be bought. The fastest and the best grip, but every hit hurts 25 % more, and no heavy parcels. The garage shows it as it stands, and any of its seven days on a click.
+  - **Battering ram (Koçbaşı):** once won it stands under the garage's upgrades and can be put on and taken off; it works while it is on, on every own vehicle, not in the Daily Route: above 30 km/h a hit car flies up and out of the lane, tumbling, and the player drives on with 80-90 % of the speed (a minibus: 65-75 %); below that it is only shoved a little further. Hits on traffic cost 60 % less health. Nothing pushes the player's own car: it only loses less.
+  - **Ferry horn:** a horn like the others in the garage, for every vehicle; it also stands on the roof while it is chosen.
+  - The cutscenes have no music, only their sounds and voices.
 - [for now] **Daily Route:** a programme per weekday, see §7.1. It leaves no trace in the career: not in the shift count, the records or her memory.
 - [open] **Embarrassed YOLDAŞ** (many lies seen through in a row): proposed, not built.
 - Known limit: the map has about 12 km of street, so after ten shifts nearly every road was driven before. Only a new district changes that.
@@ -822,6 +827,8 @@ All vehicles need **accessory sockets** (spoiler, rims, mirror ornament, dashboa
 >   - Look: good-looking, not chunky or toy-like; each rear is distinct.
 > - **Status:** the owner is lukewarm on v3, but vehicles are closed for the demo. Revisit after the demo metrics.
 > - **Accessories:** must fit every vehicle, through the per-vehicle sockets `socket_roof/mirror/rear/horn`.
+
+> **Dec 30 2026 (D63):** a ninth vehicle, the supercar Aygır, only comes from the daily track (§2.0.12). The dealer shows it once it is won.
 
 ---
 

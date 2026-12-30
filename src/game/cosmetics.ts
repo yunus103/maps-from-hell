@@ -2,7 +2,7 @@
 import type { SfxId, SampleId } from '../sfx';
 import type { L10n } from './types';
 import type { Slot } from './economy';
-import { equipped } from './economy';
+import { activeVehicleId, equippedOn, loanedVehicle } from './economy';
 
 export type DecoId = 'erguvan' | 'kilim' | 'cini' | 'damali';
 
@@ -52,6 +52,8 @@ export const COSMETICS: CosmeticDef[] = [
   won('rim', 'nazar', 'Evil eye', 'Nazar', 'rim_nazar'),
   won('rim', 'simit', 'Simit', 'Simit', 'rim_simit'),
   won('rim', 'baklava', 'Baklava lattice', 'Baklava dilimi', 'rim_baklava'),
+  // On the nose; it works while it is on (ramming). The garage has it among the upgrades.
+  won('front', 'kocbasi', 'Battering ram', 'Koçbaşı', 'front_kocbasi'),
   // Mirror charms
   { id: 'mirror_nazar', slot: 'mirror', name: t('Evil eye bead', 'Nazar boncuğu'), price: 50, pic: 'nazar' },
   { id: 'mirror_tespih', slot: 'mirror', name: t('Prayer beads', 'Tespih'), price: 75, pic: 'tespih' },
@@ -91,11 +93,12 @@ export const COSMETICS: CosmeticDef[] = [
   won('face', 'kral', 'The King', 'Mahallenin kralı', 'look_kral'),
 ];
 
-export const SLOTS: Slot[] = ['paint', 'rim', 'mirror', 'sticker', 'roof', 'horn', 'face'];
+export const SLOTS: Slot[] = ['paint', 'rim', 'front', 'mirror', 'sticker', 'roof', 'horn', 'face'];
 
 export const SLOT_NAMES: Record<Slot, L10n> = {
   paint: t('Paint', 'Boya'),
   rim: t('Rims', 'Jant'),
+  front: t('Front', 'Ön'),
   mirror: t('Mirror charm', 'Ayna süsü'),
   sticker: t('Rear sticker', 'Arka cam yazısı'),
   roof: t('Roof', 'Tavan'),
@@ -107,5 +110,8 @@ const byId = new Map(COSMETICS.map((c) => [c.id, c]));
 const STOCK_HORN = byId.get('horn_stock')!;
 
 export const cosmetic = (id: string | undefined): CosmeticDef | undefined => (id ? byId.get(id) : undefined);
-export const equippedCosmetic = (slot: Slot): CosmeticDef | undefined => cosmetic(equipped(slot));
+export const equippedCosmetic = (slot: Slot, vehicle = activeVehicleId()): CosmeticDef | undefined => cosmetic(equippedOn(slot, vehicle));
 export const activeHorn = (): CosmeticDef => equippedCosmetic('horn') ?? STOCK_HORN;
+// Traffic is flung away and hurts less: with the battering ram on, on every vehicle of the player's own. On a lent one
+// (the Daily Route) everybody drives the same.
+export const ramming = (): boolean => equippedCosmetic('front')?.id === 'front_kocbasi' && !loanedVehicle();

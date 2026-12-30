@@ -3,11 +3,12 @@ import { BET_PAY, betWon, weekView, type WeekView } from '../game/week';
 import { getLang, tx } from '../game/lang';
 import { PARTS, partLevels, walletBalance } from '../game/economy';
 import { totals } from '../game/totals';
-import { activeVehicle, partPrice } from '../game/vehicles';
+import { VEHICLES, activeVehicle, partPrice } from '../game/vehicles';
 import { ahead } from '../game/ahead';
 import { nextVisit } from '../game/missions/stories';
 import { RANKS } from '../game/progression';
 import { UPDATES, cardById } from '../game/updates';
+import type { BuildState } from '../game/builds';
 import type { GarageTab } from '../game/garageStop';
 import { playSfx } from '../sfx';
 import { plannedHours } from '../game/planChange';
@@ -17,7 +18,7 @@ import { dayName, friendResult } from './dailyRoute';
 import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
 import { GT, goalBlock } from './goalView';
-import { claimCard } from './rewardTrack';
+import { claimCard, newRide } from './rewardTrack';
 import { aheadList, cardWork, cardsLine, foundLine, storyBlock, streakStamp, updateNames } from './slipStory';
 import { playPromotion, promotionPlays } from './promotion';
 import { yoldasPic } from './yoldasLook';
@@ -62,6 +63,7 @@ const T = {
   details: { tr: 'Ayrıntılar', en: 'Details' },
   summary: { tr: 'Özet', en: 'Summary' },
   next_shift: { tr: '{n}. mesaiye başla', en: 'Start shift {n}' },
+  next_in: { tr: '{car} ile başla', en: 'Start in the {car}' },
   close_week: { tr: 'Haftayı kapat', en: 'Close the week' },
   garage: { tr: 'Garaj', en: 'Garage' },
   unranked: { tr: 'Rekorlara sayılmadı', en: 'Not counted for records' },
@@ -75,7 +77,6 @@ const T = {
   load_loss: { tr: 'Yük hasarına giden', en: 'Lost to damaged loads' },
   update: { tr: 'Güncelleme', en: 'Update' },
   repair_free: { tr: 'Tamir: şirketten', en: 'Repairs: on the company' },
-  repair_voucher: { tr: 'Tamir (bedava hak)', en: 'Repairs (your free one)' },
   repair_capped: { tr: 'Tamir faturası (tavan)', en: 'Repair bill (capped)' },
   // the end of a week
   week_done: { tr: '{n}. hafta tamam', en: 'Week {n} done' },
@@ -162,6 +163,7 @@ export interface WeekScreenDeps {
   openGarage(tab: GarageTab): void;
   share(b: HTMLButtonElement): void;
   prepareShare(): void; // draws the card ahead, so that the tap only has to open the sheet
+  watch(again?: BuildState): void; // the day's cutscene
 }
 
 export const weekEnded = (s: ShiftSummary | null): boolean => !!s?.week && s.week.status !== 'running';
@@ -236,8 +238,8 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    if (sum.reward) claimCard(told, sum.reward, weekEnded(sum));
-    if (!weekEnded(sum)) aheadList(main, ahead(sum.total, sum.trial).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? plannedHours() : null, deps.openGarage);
+    if (sum.reward) claimCard(told, sum.reward, weekEnded(sum), deps.watch);
+    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? plannedHours() : null, deps.openGarage);
     if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
     detailRows(el('div', 'slip-rows', slip), sum, s);
     const more = el('button', 'end-more', slip, tx(T.details));
@@ -247,12 +249,15 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const btns = el('div', 'end-btns', sc);
     if (weekEnded(sum)) deps.button(btns, T.close_week, 'Enter', deps.closeWeek, 'btn-primary btn-big');
     else {
-      deps.button(btns, wk ? label(T.next_shift, { n: wk.view.shift + 1 }) : S.new_shift, 'Enter', deps.startShift, 'btn-primary btn-big');
+      const ride = sum.reward && newRide(sum.reward);
+      deps.button(btns, ride ? label(T.next_in, { car: tx(VEHICLES[ride].name) }) : wk ? label(T.next_shift, { n: wk.view.shift + 1 }) : S.new_shift, 'Enter', deps.startShift, 'btn-primary btn-big');
       garageButton(btns);
       deps.button(btns, S.to_title, 'Esc', deps.quitToTitle, 'btn-secondary');
     }
     const share = deps.button(btns, S.share, 'S', () => undefined, 'btn-secondary btn-share');
     share.onclick = () => deps.share(share);
+    // One row of buttons or two: career.css keeps "Details" right above them.
+    new ResizeObserver(() => sc.style.setProperty('--btns-h', `${btns.offsetHeight}px`)).observe(btns);
     drawCardSoon(slip);
   }
 
@@ -292,8 +297,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const extra = (sum.bonusCash ?? 0) - (sum.goal?.done ? sum.goal.reward : 0); // rare encounters
     if (extra > 0) row(tx(S.row_extra), money(extra));
     if (sum.repairs > 0) row(tx(S.row_mechanic), `−${money(sum.repairs)}`, 'neg');
-    if (sum.repairVoucher) row(tx(T.repair_voucher), money(0), 'record');
-    else if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
+    if (sum.repairFree) row(tx(T.repair_free), money(0), 'record');
     else if (sum.repairBill > 0) row(tx(sum.repairCapped ? T.repair_capped : S.row_repair), `−${money(sum.repairBill)}`, 'neg');
     // Repairs can outrun the takings: the real net, in red, rather than a flat ₺0.
     row(tx(S.row_total), sum.total < 0 ? `−${money(-sum.total)}` : money(sum.total), sum.total < 0 ? 'total neg' : 'total');

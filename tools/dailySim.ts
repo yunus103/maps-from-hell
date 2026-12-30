@@ -21,7 +21,7 @@ import type { VehicleId } from '../src/game/vehicles';
 import { PLAYERS, VOICE, playShift } from './orderSim';
 
 // How fast each one gets through the streets next to the sedan: a guess from its power, weight and grip.
-const PACE: Record<VehicleId, number> = { sedan: 1, moto: 1.08, minivan: 0.97, van: 0.92, taxi: 1.03, hatch: 1.06, esuv: 1.05, muscle: 1.05 };
+const PACE: Record<VehicleId, number> = { sedan: 1, moto: 1.08, minivan: 0.97, van: 0.92, taxi: 1.03, hatch: 1.06, esuv: 1.05, muscle: 1.05, super: 1.1 };
 
 async function city() {
   Object.assign(globalThis, {

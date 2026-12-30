@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PartLevels } from './game/economy';
+import { motoWheel } from './motoWheel';
 import { REWARD_RIMS } from './rewardRims';
 import { SEG, around, ring, spoke, tint, type Rim } from './wheelKit';
 
@@ -57,43 +58,40 @@ function letterBlocks(x: number): THREE.BufferGeometry[] {
   });
 }
 
-// `bothSides`: a two-wheeler's wheel is seen from left and right.
-function buildWheel(rim: Rim, bothSides: boolean): THREE.BufferGeometry {
+function buildWheel(rim: Rim): THREE.BufferGeometry {
   const { r, lip } = rim;
-  const face = (x: number) => [
-    ring([[r, 0.9 * x], [r - lip * 0.4, 0.94 * x], [r - lip, 0.8 * x]], rim.lipColor),
-    ring([[r - lip, 0.8 * x], [r - lip - 0.02, 0.1 * x]], rim.barrel, 0.7),
-    ...rim.spokes(x),
-    ...(rim.letters && !bothSides ? letterBlocks(1.02 * x) : []),
-  ];
-  const hub = (x: number) => (rim.hub === undefined ? [] : [tint(new THREE.CylinderGeometry(0.17, 0.19, 0.35, 12).rotateZ(-Math.PI / 2 * Math.sign(x)).translate(0.62 * x, 0, 0), rim.hub)]);
-  // A two-wheeler's tyre is round across, a car's nearly flat.
-  const [shoulder, flat, crown] = bothSides ? [0.84, 0.85, 0.1] : [0.92, 0.8, 0.015];
+  const [shoulder, flat, crown] = [0.92, 0.8, 0.015];
   const parts = [
     ring([[r - 0.03, -0.95], [r + 0.03, -1], [shoulder, -1], [1 - crown, -flat]], RUBBER),
     tread(flat, crown),
     ring([[1 - crown, flat], [shoulder, 1], [r + 0.03, 1], [r - 0.03, 0.9]], RUBBER),
     ring([[0.28, 0], [0.5, 0]], rim.disc),
     ring([[0.02, -0.02], [0.29, -0.02]], 0x2a2a2e),
-    ...face(1), ...hub(1),
+    ring([[r, 0.9], [r - lip * 0.4, 0.94], [r - lip, 0.8]], rim.lipColor),
+    ring([[r - lip, 0.8], [r - lip - 0.02, 0.1]], rim.barrel, 0.7),
+    ...rim.spokes(1),
+    ...(rim.letters ? letterBlocks(1.02) : []),
+    ...(rim.hub === undefined ? [] : [tint(new THREE.CylinderGeometry(0.17, 0.19, 0.35, 12).rotateZ(-Math.PI / 2).translate(0.62, 0, 0), rim.hub)]),
+    ring([[0.5, -0.3], [r - lip, -0.3]], 0x0d0d0f), // the wheel well's dark, not the road behind it
   ];
-  if (bothSides) parts.push(...face(-1), ...hub(-1));
-  else parts.push(ring([[0.5, -0.3], [r - lip, -0.3]], 0x0d0d0f)); // the wheel well's dark, not the road behind it
   const g = mergeGeometries(parts)!;
   g.computeBoundingSphere();
   return g;
 }
 
 const wheels = new Map<string, THREE.BufferGeometry>();
-/** By tyre level (1..), or a won rim, which goes on tyres of any level. */
+/** By tyre level (1..), or a won rim, which goes on tyres of any level. `bothSides`: a two-wheeler's, seen from left and right. */
 export function wheelGeometry(look: number | string, bothSides: boolean): THREE.BufferGeometry {
   const key = `${look}${bothSides}`;
   let g = wheels.get(key);
-  if (!g) wheels.set(key, (g = buildWheel(typeof look === 'number' ? RIMS[look - 1] : REWARD_RIMS[look], bothSides)));
+  if (!g) {
+    const rim = typeof look === 'number' ? RIMS[look - 1] : REWARD_RIMS[look];
+    wheels.set(key, (g = bothSides ? motoWheel(look, rim) : buildWheel(rim)));
+  }
   return g;
 }
-// × the stock tyre's width, by level; the moto's fork leaves less room.
-export const tyreWidth = (level: number, moto: boolean) => 1 + level * (moto ? 0.02 : 0.11);
+// × the stock tyre's width, by level; the moto's fork and mudguard leave no room, and the super's own tyres fill their arches.
+export const tyreWidth = (level: number, file: string) => 1 + level * (file === 'moto.glb' || file === 'super.glb' ? 0 : 0.11);
 // Same settings as the GLBs' own `wheel` material, so it runs on their shader program.
 export const WHEEL_MAT = new THREE.MeshStandardMaterial({ name: 'wheel', vertexColors: true, roughness: 0.5, side: THREE.DoubleSide });
 
@@ -142,6 +140,7 @@ const FIT: Record<string, Fit> = {
   'hatch.glb': { nose: 1.9, corner: 1.79, tail: -1.9, lip: 0.22, sill: 0.82, axles: [1.18, -1.27], bar: 0.7, pipeX: 0.45, pipeY: 0.28, side: 1 },
   'esuv.glb': { nose: 2.29, corner: 2.15, tail: -2.29, lip: 0.21, sill: 0.95, axles: [1.4, -1.28], bar: 0.76, pipeX: 0.5, pipeY: 0.25, side: -1 },
   'muscle.glb': { nose: 2.39, corner: 2.24, tail: -2.39, lip: 0.29, sill: 0.9, axles: [1.42, -1.31], bar: 0.74, pipeX: 0.52, pipeY: 0.345, side: 0 },
+  'super.glb': { nose: 2.28, corner: 2.0, tail: -2.28, lip: 0.17, sill: 0.93, axles: [1.217, -1.404], bar: 0.62, pipeX: 0.55, pipeY: 0.3, side: 0 },
 };
 
 // A bash plate: a face over the bumper's lower edge, bent back under it, narrower towards the bottom.
@@ -163,23 +162,26 @@ function skidPlate({ nose, lip }: Fit): THREE.BufferGeometry {
 }
 
 // 1: skid plate. 2: push bar. 3: wings round the headlights with two lamps, side bars and a rear bar.
-function carGuards(f: Fit, level: number): THREE.BufferGeometry[] {
+// The battering ram takes the push bar's place, and with it that of what hangs on it.
+function carGuards(f: Fit, level: number, ram: boolean): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   if (level < 1) return out;
   out.push(skidPlate(f), ...[-0.24, -0.08, 0.08, 0.24].map((x) => box(0.05, 0.06, 0.01, [x, f.lip + 0.055, f.nose + 0.035], BLACK, 0.2)));
   if (level < 2) return out;
   const z = f.nose + 0.09;
   const x = 0.4;
-  out.push(
+  if (!ram) out.push(
     tube([[-x, 0.25, f.nose - 0.04], [-x, 0.3, z], [-x, f.bar - 0.05, z], [-x + 0.07, f.bar, z], [x - 0.07, f.bar, z], [x, f.bar - 0.05, z], [x, 0.3, z], [x, 0.25, f.nose - 0.04]], 0.03, BLACK),
     tube([[-x, 0.44, z], [x, 0.44, z]], 0.024, BLACK, 2),
     ...mirror((s) => box(0.05, 0.06, 0.12, [s * x, 0.4, f.nose + 0.035], BLACK)),
   );
   if (level < 3) return out;
   const c = f.corner + 0.07;
-  out.push(
+  if (!ram) out.push(
     ...mirror((s) => tube([[s * x, f.bar - 0.07, z], [s * 0.72, f.bar - 0.06, c], [s * 0.86, f.bar - 0.16, c - 0.12], [s * 0.86, 0.45, c - 0.13], [s * 0.72, 0.38, c], [s * x, 0.4, z]], 0.026, BLACK)),
     ...mirror((s) => lamp(s * 0.2, f.bar + 0.09, z, 0.085)),
+  );
+  out.push(
     ...mirror((s) => tube([[s * (f.sill - 0.05), 0.3, f.axles[0] - 0.5], [s * (f.sill + 0.06), 0.27, f.axles[0] - 0.62], [s * (f.sill + 0.06), 0.27, f.axles[1] + 0.62], [s * (f.sill - 0.05), 0.3, f.axles[1] + 0.5]], 0.032, BLACK)),
     tube([[-0.72, 0.4, f.tail + 0.06], [-0.66, 0.4, f.tail - 0.07], [0.66, 0.4, f.tail - 0.07], [0.72, 0.4, f.tail + 0.06]], 0.036, BLACK),
   );
@@ -242,12 +244,13 @@ function motoKit(l: PartLevels): THREE.BufferGeometry[] {
   return out;
 }
 
-const KIT_MAT = new THREE.MeshStandardMaterial({ name: 'kit', vertexColors: true, roughness: 0.42, side: THREE.DoubleSide });
+/** Also what the props of the scrap car are drawn with (buildProps.ts). */
+export const KIT_MAT = new THREE.MeshStandardMaterial({ name: 'kit', vertexColors: true, roughness: 0.42, side: THREE.DoubleSide });
 
-export function kitMesh(file: string, l: PartLevels): THREE.Mesh | null {
+export function kitMesh(file: string, l: PartLevels, ram = false): THREE.Mesh | null {
   const f = FIT[file];
   const parts = file === 'moto.glb' ? motoKit(l)
-    : f ? [...carGuards(f, l.body), ...(file === 'esuv.glb' ? diffuser(f, l.engine) : carPipes(f, l.engine))] : [];
+    : f ? [...carGuards(f, l.body, ram), ...(file === 'esuv.glb' ? diffuser(f, l.engine) : carPipes(f, l.engine))] : [];
   if (!parts.length) return null;
   const m = new THREE.Mesh(mergeGeometries(parts), KIT_MAT);
   m.castShadow = true;
@@ -255,8 +258,10 @@ export function kitMesh(file: string, l: PartLevels): THREE.Mesh | null {
 }
 
 // Mouths of the pipes in model space, one per side: where flames leave.
+const SUPER_PIPES: P3[] = [[-0.092, 0.378, -2.29], [0.092, 0.378, -2.29]]; // its own, side by side in the middle
 export function pipeMouths(file: string, engine: number): P3[] {
   if (file === 'moto.glb') return [MOTO_PIPE];
+  if (file === 'super.glb' && !engine) return SUPER_PIPES;
   const { pipeX: x, pipeY: y, tail, side } = FIT[file] ?? FIT['sedan.glb'];
   const z = tail - PIPE_OUT - 0.03;
   return engine >= 2 || !side ? [[-x, y, z], [x, y, z]] : [[side * x, y, z]];

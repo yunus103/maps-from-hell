@@ -78,8 +78,10 @@ button.city-card.sel { transform: translateY(-0.25em); outline: 0.2em solid var(
 }
 /* a slip longer than the screen: it stays in reach right above the sticky buttons (ui.css .end-btns) */
 @container app (min-height: 501px) {
-  .end-more { position: sticky; bottom: 11.2em; z-index: 1; width: calc(100% + 3.2em); margin: 0.6em -1.6em -0.5em; background: var(--paper); box-shadow: 0 2.5em 0 var(--paper), 0 -0.5em 0.6em var(--paper); }
+  .end-more { position: sticky; bottom: calc(var(--btns-h, 10em) + 0.6em); z-index: 1; width: calc(100% + 3.2em); margin: 0.6em -1.6em -0.5em; background: var(--paper); box-shadow: 0 2.5em 0 var(--paper), 0 -0.5em 0.6em var(--paper); }
+  .end-btns:has(> :nth-child(2):last-child) { grid-template-columns: 3fr 2fr; } /* the week's end: the long label is the main button's */
 }
+.end-btns .btn { padding-inline: 0.8em; }
 :is(.end-part, .end-more):focus-visible { outline: 0.2em solid var(--orange); outline-offset: 0.15em; }
 .slip .slip-rows, .slip.open .end-main { display: none; }
 .slip.open .slip-rows { display: flex; }

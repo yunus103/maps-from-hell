@@ -5,7 +5,7 @@ import type { CarSample, CityEvent, DriverYell, RoadGraph, ShotView } from '../g
 import { QUALITY, MOBILE } from '../quality';
 import { worldMaterial } from '../palette';
 import { playSfx } from '../sfx';
-import { AGENT_GROUPS, DOLMUS, MOTO, SEDAN, createInstanced, dolmusGeometry, isTaxiSlot, motoGeometry, sedanGeometry, trafficLamps } from './agentMesh';
+import { AGENT_GROUPS, DOLMUS, GHOST, MOTO, SEDAN, SOLID, createInstanced, dolmusGeometry, isTaxiSlot, motoGeometry, sedanGeometry, trafficLamps } from './agentMesh';
 import type { Parked } from './parked';
 import { createTrafficBrain, type TCar, type TrafficView, type YieldObstacle } from './trafficBrain';
 import { hyp } from '../hyp';
@@ -23,6 +23,7 @@ const VIEW_FAR = 320; // m: past the fog's far end nothing shows
 const HORN_RANGE = 50;
 const MASS = { car: 900, dolmus: 1800, moto: 220 }; // kg; the player is 1200, so a hard hit shoves a car, not a wall
 const KNOCK_DAMPING = { linear: 0.8, angular: 2 };
+const THROWN_ANGULAR = 0.3; // damping while the ram's throw lasts: it goes on turning in the air
 const BLINK_PERIOD = 0.66;
 const BLINK_ON = 0.36;
 const LAMP_SIZE = [0.3, 0.15, 0.05];
@@ -158,6 +159,7 @@ export function createTraffic(
   });
   const shown = brain.cars.map(() => -1); // gen on screen, −1 = hidden
   const dynamic = brain.cars.map(() => false);
+  const ghosts = brain.cars.map(() => false);
   const meshOf = (c: TCar) => (c.kind === 'dolmus' ? dolmuses : c.kind === 'moto' ? motos : sedans);
   for (const c of brain.cars) meshOf(c).setMatrixAt(c.slot, hidden);
   for (let i = 0; i < brain.convoySize; i++) ribbons.setMatrixAt(i, hidden);
@@ -187,6 +189,15 @@ export function createTraffic(
         ray.dir.z = z + dz - camPos.z;
         return world.castRay(ray, 0.98, true, RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC, CAMERA_QUERY_GROUPS) !== null;
       });
+    },
+    room(x, y, z, dx, dz, max) {
+      ray.origin.x = x;
+      ray.origin.y = y + 1.2;
+      ray.origin.z = z;
+      ray.dir.x = dx;
+      ray.dir.y = 0;
+      ray.dir.z = dz;
+      return world.castRay(ray, max, true, RAPIER.QueryFilterFlags.ONLY_FIXED)?.timeOfImpact ?? max;
     },
   };
 
@@ -270,6 +281,11 @@ export function createTraffic(
       if (!c.active) {
         if (shown[i] >= 0) {
           if (dynamic[i]) toKinematic(i);
+          if (ghosts[i]) {
+            body.collider(0).setSolverGroups(SOLID);
+            body.setAngularDamping(KNOCK_DAMPING.angular);
+            ghosts[i] = false;
+          }
           body.setEnabled(false);
           mesh.setMatrixAt(c.slot, hidden);
           for (let k = 0; k < 4; k++) lamps.setMatrixAt(i * 4 + k, hidden);
@@ -291,12 +307,23 @@ export function createTraffic(
           mesh.instanceColor!.needsUpdate = true;
         }
       }
+      if (ghosts[i] !== c.ghost) {
+        ghosts[i] = c.ghost;
+        body.collider(0).setSolverGroups(c.ghost ? GHOST : SOLID);
+        body.setAngularDamping(c.ghost ? THROWN_ANGULAR : KNOCK_DAMPING.angular);
+      }
       if (knocked && !dynamic[i]) {
         dynamic[i] = true;
         body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
         body.setLinvel({ x: c.kvx, y: c.kvy, z: c.kvz }, true);
-        body.setAngvel({ x: 0, y: c.kspin, z: 0 }, true);
+        body.setAngvel({ x: c.kwx, y: c.kspin, z: c.kwz }, true);
       } else if (!knocked && dynamic[i]) toKinematic(i);
+      else if (c.flung) {
+        // Loose before the hit (or lying there as a wreck): thrown all the same.
+        body.setLinvel({ x: c.kvx, y: c.kvy, z: c.kvz }, true);
+        body.setAngvel({ x: c.kwx, y: c.kspin, z: c.kwz }, true);
+      }
+      c.flung = false;
 
       if (dynamic[i]) {
         const t = body.translation();
@@ -360,7 +387,7 @@ export function createTraffic(
         const fx = 2 * (r.x * r.z + r.w * r.y);
         const fz = 1 - 2 * (r.x * r.x + r.y * r.y);
         const upY = 1 - 2 * (r.x * r.x + r.z * r.z);
-        brain.knockedPose(c, t.x, t.y, t.z, Math.atan2(fx, fz), hyp(v.x, v.z), upY > 0.6);
+        brain.knockedPose(c, t.x, t.y, t.z, Math.atan2(fx, fz), hyp(v.x, v.z), upY > 0.6, v.x, v.z);
       }
       camera.updateMatrixWorld();
       projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);

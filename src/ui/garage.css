@@ -182,11 +182,30 @@ html.is-touch .gar-cat { min-height: 44px; }
   border: 0.14em solid var(--ink); border-radius: 99px; background: var(--cream);
 }
 .gar-pan-tag.is-on { background: var(--gold); }
+.gar-pan-tag.is-build { background: var(--orange); }
 .gar-pan-tag.is-price { background: var(--green); color: var(--paper); }
 .gar-pan-tag.is-short { background: var(--red); color: var(--paper); }
 .gar-pan-tag.is-locked { background: var(--asphalt); color: var(--cream); }
 .gar-pan-blurb { margin: 0; font-size: max(12px, 0.92em); line-height: 1.35; opacity: 0.8; }
 .gar-pan-how { margin: 0; font-size: max(12px, 0.92em); font-weight: 800; line-height: 1.35; }
+/* the car from the scrapyard: its seven days, and the colours it can have */
+.gar-days { display: grid; grid-template-columns: var(--days-cols, minmax(0, 1fr)); gap: var(--days-gap, 0.15em); margin: 0; padding: 0; list-style: none; font-size: max(12px, 0.92em); font-weight: 800; line-height: 1.2; }
+.gar-day {
+  cursor: pointer; display: flex; align-items: center; justify-content: var(--days-at, start); gap: 0.5em; width: 100%; min-height: var(--days-tall, max(25px, 1.9em)); padding: var(--days-pad, 0.1em 0.5em 0.1em 0.3em);
+  font: inherit; color: inherit; text-align: left; background: var(--days-bg, none); border: 0.13em solid transparent; border-radius: 0.5em;
+}
+.gar-day > span { display: var(--days-name, inline); }
+.is-got > .gar-day { background: var(--days-got, none); }
+.gar-days li:not(.is-got, .is-next) > .gar-day:not([aria-pressed="true"]) { opacity: 0.6; }
+.is-got > .gar-day::after { content: "✓"; display: var(--days-name, inline); margin-left: auto; font-weight: 900; color: var(--green); }
+.is-next > .gar-day { background: #f6dfa0; border-color: var(--ink); }
+.gar-day:hover { background: #fff6dc; }
+.gar-day[aria-pressed="true"] { border-color: var(--orange); box-shadow: 0 0 0 0.1em var(--orange); } /* the one on the stage */
+.gar-days-next { display: var(--days-next, none); margin: 0; font-size: max(12px, 0.92em); font-weight: 900; }
+.gar-colors { display: grid; grid-template-columns: repeat(6, minmax(0, max(40px, 2.8em))); gap: 0.2em; }
+.gar-color { cursor: pointer; display: grid; place-items: center; aspect-ratio: 1; padding: 0; background: none; border: 0.16em solid transparent; border-radius: 50%; }
+.gar-color .gar-swatch { height: 78%; max-height: none; }
+.gar-color[aria-pressed="true"] { border-color: var(--orange); }
 .gar-listen {
   cursor: pointer; align-self: flex-start;
   display: inline-flex; align-items: center; gap: 0.45em; min-height: max(40px, 2.6em); padding: 0.3em 0.9em;
@@ -270,11 +289,12 @@ html.is-touch .gar-cat { min-height: 44px; }
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .gar-card-state.is-on { background: var(--gold); border: 0.12em solid var(--ink); font-weight: 900; }
+.gar-card-state.is-build { background: var(--orange); border: 0.12em solid var(--ink); font-weight: 900; }
 .gar-card-state.is-price { color: var(--green); font-weight: 900; }
 .gar-card-state.is-short { color: var(--red); font-weight: 900; }
 .gar-card-state.is-locked { opacity: 0.75; }
 
-.gar-cat:focus-visible, .gar-card:focus-visible, .gar-arrow:focus-visible, .gar-listen:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; }
+.gar-cat:focus-visible, .gar-color:focus-visible, .gar-card:focus-visible, .gar-arrow:focus-visible, .gar-listen:focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.2em; }
 /* Keyboard hints mean nothing on a touch screen. */
 @media (pointer: coarse) { .garage .kbd { display: none; } }
 
@@ -318,6 +338,24 @@ html.is-touch .gar-cat { min-height: 44px; }
   .gar-cat .kbd { display: none; }
 }
 
+/* the seven days without the room for a list: pictures in a row, and in words only what comes next */
+.gar-pan-body:has(.gar-colors) { --days-cols: repeat(7, minmax(0, 1fr)); --days-gap: 0.25em; --days-at: center; --days-pad: 0.15em; --days-tall: max(36px, 2.4em); --days-bg: var(--cream); --days-got: #cfe3c9; --days-name: none; --days-next: block; }
+@container app ((orientation: landscape) and (max-height: 760px)) or (orientation: portrait) {
+  .gar-pan-body { --days-cols: repeat(7, minmax(0, 1fr)); --days-gap: 0.25em; --days-at: center; --days-pad: 0.15em; --days-tall: max(36px, 2.4em); --days-bg: var(--cream); --days-got: #cfe3c9; --days-name: none; --days-next: block; }
+}
+@container app ((orientation: landscape) and (max-height: 560px)) or (orientation: portrait) {
+  .gar-pan-body:has(.gar-colors) .gar-pan-how { display: none; } /* known by the fourth day, and the colours come into sight */
+}
+
+/* phones on their side: seven days next to each other, every pixel for the fingers */
+@container app (orientation: landscape) and (max-height: 560px) {
+  .gar-pan-body, .gar-pan-body:has(.gar-colors) { --days-gap: 0; }
+}
+/* phones on their side: nine tabs, the last of them next to the wallet */
+@container app (orientation: landscape) and (max-height: 560px) and (min-width: 761px) {
+  .gar-rail { margin-right: -5em; }
+  .garage .gar-cat { min-width: 40px; }
+}
 /* narrow phones: the last tab in sight is cut in half, so that it shows there are more */
 @container app (orientation: landscape) and (max-width: 760px) {
   .garage .gar-cat { min-width: 40px; padding-inline: 0.3em; }
@@ -352,3 +390,5 @@ html.is-touch .gar-cat { min-height: 44px; }
   .gar-card { width: 9.4em; padding: 0.35em 0.35em 0.4em; gap: 0.2em; }
   .gar-card-art { height: 3.2em; }
 }
+/* the last line of a car's panel fits without scrolling */
+@container app (orientation: portrait) and (max-height: 700px) { .gar-kicker { display: none; } }

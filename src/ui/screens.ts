@@ -6,11 +6,14 @@ import { S } from './strings';
 import { el, money, pic } from './hud';
 import { decimal } from './format';
 import { pauseMenuExtras } from './pauseMenu';
-import { walletBalance } from '../game/economy';
+import { selectVehicle, walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
+import type { BuildState } from '../game/builds';
+import { localDay, now } from '../game/clock';
 import { career } from '../game/progression';
+import { buildState, sceneUnseen } from '../game/rewards';
 import { seenUpdates, weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { SHIFT_NAME, hoursText } from '../game/dayHours';
@@ -33,7 +36,9 @@ import { keptNote, resumeButtons } from './resumeButtons';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { vehiclePic } from './pics';
-import { trackCard, trialNote } from './rewardTrack';
+import { buildSceneOpen } from './buildScene';
+import { buildRev, takeFinished, watchAgain, watchUnseen } from './buildWatch';
+import { trackCard } from './rewardTrack';
 import { yoldasPic } from './yoldasLook';
 import { jobById } from '../game/missions/vehicleJobs';
 import { itemEmoji } from '../game/orders';
@@ -80,7 +85,8 @@ export type ScreenExtras = {
   resumeRun(): void;
   endKeptRun(): void;
   receiptUntil(): number; // performance.now() until which the HUD's delivery receipt is up
-  openGarage(tab: GarageTab): void;
+  openGarage(tab: GarageTab, at?: string): void; // at: the vehicle or cosmetic to show
+  hush(): void; // YOLDAŞ breaks off
   pauseMap?: { mount(buttons: HTMLElement): void }; // absent without a road graph
   pickCity(id: CityId): void;
   replayIntro(): void;
@@ -102,11 +108,30 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   const cityPicker = createCityPicker({ button, act, pick: extras.pickCity, back: actions.quitToTitle });
 
   function act(f: () => void) {
-    if (locked || performance.now() - builtAt < INPUT_GRACE_MS) return;
+    if (locked || buildSceneOpen() || performance.now() - builtAt < INPUT_GRACE_MS) return;
     locked = true;
     setTimeout(() => (locked = false), 400); // in case the action didn't change the screen
     f();
   }
+
+  // ---------- the cutscenes of the car from the scrapyard ----------
+  // They play over the screen, which is still there afterwards.
+  function watch(again?: BuildState) {
+    extras.hush();
+    const back = () => void (builtAt = performance.now()); // the tap that skips it can be a double one
+    if (again) watchAgain(root, again, back);
+    else watchUnseen(root, back);
+  }
+  // Whoever leaves the slip without having watched the day's one gets to see it first. The key's puts them into the car only
+  // on the slip it came with: days later they have chosen what to drive.
+  function leaveSlip(go: () => void) {
+    const won = state?.summary?.reward?.reward;
+    if (!won || !sceneUnseen()) return go();
+    extras.hush();
+    watchUnseen(root, go, { byItself: true, ride: (vehicle) => won.kind === 'build' && won.step === 'key' && won.vehicle === vehicle });
+  }
+  const openGarage = (tab: GarageTab, at?: string) => void (buildSceneOpen() || extras.openGarage(tab, at));
+  const fromSlip = { startShift: () => leaveSlip(actions.startShift), closeWeek: () => leaveSlip(actions.closeWeek), quitToTitle: () => leaveSlip(actions.quitToTitle) };
 
   function button(parent: HTMLElement, label: L10n, key: string, onClick: () => void, cls = '') {
     const b = el('button', `btn ${cls}`, parent);
@@ -152,7 +177,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const btns = el('div', 'title-btns', col);
     const run = extras.savedRun('career');
     if (run) resumeButtons(btns, button, run, { resume: extras.resumeRun, end: extras.endKeptRun, restart: actions.startShift });
-    else trialNote(button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big'));
+    else button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
     dailyButton(btns, button, extras.dailyStatus(), extras.savedRun('daily'), extras.startDaily);
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
@@ -162,7 +187,15 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
     titleWeek(status, tx(career().rank.name), weekView());
-    trackCard(sc);
+    trackCard(sc, {
+      garage: (at) => openGarage('vehicles', at),
+      watch: () => act(watch),
+      drive: (vehicle) => act(() => {
+        takeFinished(buildState(vehicle));
+        selectVehicle(vehicle);
+        actions.freeDrive();
+      }),
+    });
     if (hired && state?.hiredPay) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(state.hiredPay) }));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
@@ -197,7 +230,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   // Not routed through act(): the garage is an overlay, the screen underneath stays.
   function garageButton(parent: HTMLElement) {
     const b = button(parent, GS.garage, 'G', () => undefined, 'btn-secondary btn-garage');
-    b.onclick = () => extras.openGarage('vehicles');
+    b.onclick = () => openGarage('vehicles');
     return b;
   }
 
@@ -503,8 +536,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   // ---------- shift end, week end ----------
   const week = createWeekScreens({
-    screen, button, startShift: actions.startShift, closeWeek: actions.closeWeek, playFinale: actions.playFinale, quitToTitle: actions.quitToTitle,
-    openGarage: extras.openGarage, share: doShare, prepareShare: extras.prepareShare,
+    screen, button, ...fromSlip, playFinale: actions.playFinale,
+    openGarage, share: doShare, prepareShare: extras.prepareShare, watch: (again) => act(() => watch(again)),
   });
 
   // Not routed through act(): sharing keeps the screen, and the share sheet needs this click's user activation.
@@ -524,13 +557,13 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   function keyOf(s: ShiftState): string {
     const parts: (string | number)[] = [s.phase, getLang()];
-    if (s.phase === 'title') parts.push(hired ? 'hired' : '', Math.round(walletBalance()));
+    if (s.phase === 'title') parts.push(hired ? 'hired' : '', Math.round(walletBalance()), buildRev(), localDay(now()));
     if (s.phase === 'board') parts.push(s.offers.map((o) => o.id).join(','));
     if (s.phase === 'update') parts.push(s.activeUpdates.map((u) => u.id).join(','));
     if (s.phase === 'cards') parts.push(s.cardChoices.map((u) => u.id).join(','), s.cards.length);
     if (s.phase === 'continue') parts.push(s.pendingEnd ?? '-');
     if (s.phase === 'finale') parts.push(s.cutscene ? 'scene' : 'card');
-    if (s.phase === 'shiftEnd' || s.phase === 'week') parts.push(Math.round(walletBalance())); // the garage opens over both
+    if (s.phase === 'shiftEnd' || s.phase === 'week') parts.push(Math.round(walletBalance()), buildRev()); // the garage opens over both
     return parts.join('|');
   }
 
@@ -599,7 +632,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     if (afterDelivery && s.phase !== layer.dataset.phase && performance.now() < extras.receiptUntil()) return;
     const key = keyOf(s);
     if (key !== builtKey) {
-      const same = (s.phase === 'shiftEnd' || s.phase === 'week') && layer.dataset.phase === s.phase && summary === s.summary;
+      const same = (s.phase === 'title' || s.phase === 'shiftEnd' || s.phase === 'week') && layer.dataset.phase === s.phase && summary === s.summary;
       const relang = same || (withoutLang(key) === withoutLang(builtKey) && builtKey !== '');
       summary = s.summary;
       builtKey = key;
@@ -608,7 +641,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
   }
 
   window.addEventListener('keydown', (e) => {
-    if (!state || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!state || buildSceneOpen() || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     // The screen for this phase isn't built yet (receipt still up, or the board waiting for offers): no blind picks.
     if (state.phase !== layer.dataset.phase && state.phase !== 'ftue' && state.phase !== 'driving' && state.phase !== 'free') return;
     const s = state;
@@ -620,7 +653,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
       case 'title':
         if (k === 'Enter') act(extras.savedRun('career') ? extras.resumeRun : actions.startShift);
         else if (lower === 'f') act(actions.freeDrive);
-        else if (lower === 'g') extras.openGarage('vehicles');
+        else if (lower === 'g') openGarage('vehicles');
         else if (lower === 'd') layer.querySelector<HTMLElement>('.btn-daily:enabled')?.click();
         else if (lower === 'l') toggleLang();
         else handled = false;
@@ -653,11 +686,11 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
         else handled = false;
         break;
       case 'shiftEnd':
-        if (weekEnded(s.summary) && (k === 'Enter' || k === 'Escape')) act(actions.closeWeek);
-        else if (k === 'Enter') act(actions.startShift);
-        else if (k === 'Escape') act(actions.quitToTitle);
+        if (weekEnded(s.summary) && (k === 'Enter' || k === 'Escape')) act(fromSlip.closeWeek);
+        else if (k === 'Enter') act(fromSlip.startShift);
+        else if (k === 'Escape') act(fromSlip.quitToTitle);
         else if (lower === 's') layer.querySelector<HTMLElement>('.btn-share')?.click();
-        else if (lower === 'g' && !weekEnded(s.summary)) extras.openGarage('vehicles');
+        else if (lower === 'g' && !weekEnded(s.summary)) openGarage('vehicles');
         else handled = false;
         break;
       case 'week':
@@ -666,7 +699,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
           else handled = false;
         } else if (k === 'Enter') act(actions.startShift);
         else if (k === 'Escape') act(actions.quitToTitle);
-        else if (lower === 'g') extras.openGarage('vehicles');
+        else if (lower === 'g') openGarage('vehicles');
         else if (lower === 'r') layer.querySelector<HTMLElement>('.btn-ranks')?.click();
         else handled = false;
         break;

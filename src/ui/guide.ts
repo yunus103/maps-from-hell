@@ -19,8 +19,8 @@ const GAP = 14; // px between the lit part and the card
 const PAD = 5;
 
 // The element each step lights (all matches, as one box). `tab`: the settings page it lives on, opened for the step.
-// A step with nothing to light is left out.
-const PARTS: Record<string, { sel: string; tab?: SettingsTab }> = {
+// `clear`: what the card may not cover. A step with nothing to light is left out.
+const PARTS: Record<string, { sel: string; tab?: SettingsTab; clear?: string }> = {
   phone: { sel: '.hud-phone' },
   arrow: { sel: '.dest-pointer' },
   mood: { sel: '.mood-meter' },
@@ -33,9 +33,8 @@ const PARTS: Record<string, { sel: string; tab?: SettingsTab }> = {
   safe: { sel: '.chip-safe' },
   load: { sel: '.load-box' },
   condition: { sel: '.st-rating, .st-health' },
-  week: { sel: '.end-main .wk' },
-  wallet: { sel: '.end-note' },
-  garage: { sel: '.end-btns .btn-garage' },
+  week: { sel: '.end-main .wk', clear: '.rt-claim' },
+  garage: { sel: '.end-btns .btn-garage', clear: '.rt-claim' },
 };
 
 export interface RoadNow {
@@ -66,6 +65,7 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
   let held = false;
   let settings: Dialog | null = null;
   let placed = '';
+  let sized = ''; // the layer when the lit part was last scrolled to: a turned phone has it elsewhere
   let params: Record<string, string | number> = {};
   let phase = '';
   let quietUntil = 0; // no box on the road before this
@@ -98,7 +98,6 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
     for (; i < steps.length; i++) {
       const part = PARTS[steps[i].id];
       openTab(part.tab);
-      root.querySelector(part.sel)?.scrollIntoView({ block: 'nearest' });
       if (box(steps[i].id)) break;
     }
     if (i >= steps.length) return finish(false);
@@ -120,7 +119,7 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
     const next = el('button', `btn ${root.querySelector(PARTS[s.id].sel)?.querySelector('.btn-primary') ? 'btn-secondary' : 'btn-primary'} guide-next`, row);
     next.type = 'button';
     el('span', 'btn-label', next, tx(S.guide_next));
-    placed = '';
+    placed = sized = '';
     place();
     if (!shown) {
       shown = true;
@@ -148,8 +147,14 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
   // The card goes to the side of the lit part with the most room; where none has enough it lies flat, buttons beside the text.
   function place() {
     const area = layer.getBoundingClientRect();
-    const r = box(chapter!.steps[step].id);
-    const key = r ? `${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0},${area.width | 0},${area.height | 0}` : `${area.width | 0},${area.height | 0}`;
+    const { id } = chapter!.steps[step];
+    const size = `${area.width | 0},${area.height | 0}`;
+    if (size !== sized) {
+      sized = size;
+      root.querySelector(PARTS[id].sel)?.scrollIntoView({ block: 'nearest' });
+    }
+    const r = box(id);
+    const key = r ? `${r.left | 0},${r.top | 0},${r.width | 0},${r.height | 0},${size}` : size;
     if (key === placed) return;
     placed = key;
     card.classList.remove('flat');
@@ -161,12 +166,19 @@ export function createGuide(root: HTMLElement, hold: (on: boolean) => void): Gui
     if (r) {
       const l = r.left - area.left - PAD, t = r.top - area.top - PAD, rw = r.width + 2 * PAD, rh = r.height + 2 * PAD;
       ring.style.cssText = `left:${l}px;top:${t}px;width:${rw}px;height:${rh}px`;
+      const { clear } = PARTS[id];
+      const keep = clear && root.querySelector(clear)?.getBoundingClientRect();
+      const covers = (x: number, y: number) => {
+        if (!keep) return false;
+        const [left, top] = [area.left + Math.max(GAP, Math.min(x, area.width - w - GAP)), area.top + Math.max(GAP, Math.min(y, area.height - h - GAP))];
+        return left < keep.right && left + w > keep.left && top < keep.bottom && top + h > keep.top;
+      };
       const best = () => [
         { free: area.width - l - rw - w, x: l + rw + GAP, y: t + (rh - h) / 2 },
         { free: l - w, x: l - GAP - w, y: t + (rh - h) / 2 },
         { free: area.height - t - rh - h, x: l + (rw - w) / 2, y: t + rh + GAP },
         { free: t - h, x: l + (rw - w) / 2, y: t - GAP - h },
-      ].sort((a, b) => b.free - a.free)[0];
+      ].sort((a, b) => Number(covers(a.x, a.y)) - Number(covers(b.x, b.y)) || b.free - a.free)[0];
       let room = best();
       if (room.free < GAP) {
         card.classList.add('flat');

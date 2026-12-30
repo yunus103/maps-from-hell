@@ -10,6 +10,10 @@ import { QUALITY } from '../quality';
 
 // Membership bit 2: the player car collides with agents, the chase camera's shape-cast (bit 0 only) ignores them.
 export const AGENT_GROUPS = 0x0004ffff;
+// Solver groups: the player's body is bit 3, so a car it goes through with the ram can leave just that one out.
+export const PLAYER_SOLID = 0x0008ffff;
+export const SOLID = 0xffffffff;
+export const GHOST = 0xfffffff7;
 
 export const SEDAN = { L: 4.4, W: 1.8, halfL: 2.2, halfW: 0.92, halfH: 0.7 }; // collider halves (plan values)
 export const DOLMUS = { L: 5.4, W: 2.0, halfL: 2.7, halfW: 1.0, halfH: 1.1 };

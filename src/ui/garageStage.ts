@@ -3,8 +3,8 @@
 // Picking a cosmetic slot flies the camera to that slot's socket. The car is framed into the "hole" the garage UI
 // leaves free (a view offset), so the panels never cover it.
 // Its own renderer, created on first use and kept (contexts are a scarce resource); it only draws while its canvas
-// is mounted, which is while the garage is open. It gets ready in small steps behind the garage's UI (raise()): done
-// at once, its shaders alone hold a phone's main thread for over two seconds.
+// is mounted, which is while the garage is open. The scrap car's cutscenes borrow it (borrowRenderer). It gets ready in
+// small steps behind the garage's UI (raise()): done at once, its shaders alone hold a phone's main thread for over two seconds.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -12,14 +12,17 @@ import {
   createCarModel, DEFAULT_MODEL, fetchVehicleModel, loadVehicleModel, setVehicleModel, socketOf, trimVehicleModels, vehicleModelLoaded,
   type CarModel, type ModelDims, type Socket,
 } from '../carModel';
-import { PARTS, equipped, partLevels, type PartId, type Slot } from '../game/economy';
+import { buildLookLoaded, dressBuild, isBuilt, loadBuildLook, scrapOf, trimScraps } from '../buildLook';
+import { loadProps, propsLoaded } from '../buildProps';
+import { PARTS, equippedOn, partLevels, wonColor, type PartId, type Slot } from '../game/economy';
 import { SLOTS } from '../game/cosmetics';
-import { dressModel, type Look } from '../game/garageLook';
-import { activeVehicle, VEHICLE_ORDER, VEHICLES, type VehicleDef } from '../game/vehicles';
+import { dressModel, inBuild, type Look } from '../game/garageLook';
+import { activeVehicle, dealerVehicles, VEHICLES, type VehicleDef } from '../game/vehicles';
 import { within } from '../net/files';
 import { pipeMouths } from '../partsModel';
-import { MOBILE } from '../quality';
+import { MOBILE, QUALITY } from '../quality';
 import { breathe } from './boot';
+import { stagePace } from './stagePace';
 
 const FOV_WIDE = 30; // deg, landscape stage
 const FOV_TALL = 42; // deg, portrait stage: a 30° lens would need the camera 25 m out to fit the car's length
@@ -45,13 +48,14 @@ const MAX_POLAR = 1.54; // rad: just above the floor
 // elevation (may dip below the aim). Whole-car views take `fit` × the overview distance and aim `aim` of the way
 // from the car's centre to the socket; close-ups take `dist` (m, from the bounding radius r, sized for a 4:3 frame
 // with a 30° lens) from the socket, `drop` m below it. Paint keeps the overview. A part has no socket but a point.
-export type Focus = Slot | PartId;
+export type Focus = Slot | PartId | 'ferry';
 type View = { theta: number; elev: number; socket: Socket | ((d: ModelDims) => THREE.Vector3); fit?: number; aim?: number; dist?: (r: number) => number; drop?: number };
 const VIEWS: Partial<Record<Focus, View>> = {
   engine: { theta: -2.6, elev: 0.14, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.45, b.min.z), dist: (r) => 0.9 + r * 0.85 },
   tyres: { theta: 0.95, elev: 0.1, socket: ({ bounds: b, wheelR }) => new THREE.Vector3(b.max.x * 0.8, wheelR[0], b.max.z * 0.45), dist: (r) => 0.8 + r * 0.7 },
   body: { theta: 0.55, elev: 0.12, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.5, b.max.z * 0.75), dist: (r) => 1 + r * 0.95 },
   rim: { theta: 0.95, elev: 0.1, socket: ({ bounds: b, wheelR }) => new THREE.Vector3(b.max.x * 0.8, wheelR[0], b.max.z * 0.45), dist: (r) => 0.8 + r * 0.7 },
+  front: { theta: 0.5, elev: 0.13, socket: ({ bounds: b }) => new THREE.Vector3(0, 0.45, b.max.z), dist: (r) => 0.7 + r * 0.75 },
   // The charm hangs inside behind glass baked opaque: a front three-quarter of the car, the charm itself in the inset.
   mirror: { theta: 0.6, elev: 0.22, socket: 'mirror', fit: 1, aim: 0.3 },
   // Raised behind the car, looking down onto the rear glass (most are raked back), close enough to read the
@@ -59,6 +63,7 @@ const VIEWS: Partial<Record<Focus, View>> = {
   sticker: { theta: Math.PI, elev: 0.5, socket: 'rear', dist: (r) => 0.4 + r * 0.45, drop: 0.05 },
   roof: { theta: 2.4, elev: 0.5, socket: 'roof', fit: 1, aim: 0.35 },
   horn: { theta: -0.55, elev: 0.15, socket: 'horn', fit: 0.9, aim: 0.35 },
+  ferry: { theta: -0.55, elev: 0.3, socket: 'roof', fit: 0.62, aim: 0.75 }, // the one horn that is on the roof
 };
 
 type Stage = {
@@ -113,9 +118,10 @@ function blobTexture(): THREE.Texture {
 }
 
 function createRenderer() {
-  // Mobile tier: no MSAA, no shadow map (the blob does the contact shadow), a low DPR.
-  const renderer = new THREE.WebGLRenderer({ antialias: !MOBILE, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE ? 1.25 : 2));
+  // Phones: no shadow map (the blob does the contact shadow), and as sharp as their tier's road, but for what an eye no
+  // longer sees. MSAA is cheap next to that, and without it the thin things (spokes, chains, wires) are all steps.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MOBILE ? QUALITY.pixelRatios[0] : 2, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // as the game's post chain, so paint reads as on the road
   renderer.shadowMap.enabled = !MOBILE;
@@ -274,13 +280,14 @@ function frameCharm(camera: THREE.PerspectiveCamera, charm: THREE.Mesh) {
 let lost = false; // the WebGL context is gone; the browser may give it back
 let resume: (() => void)[] = [];
 const goOn = () => {
-  if (!host || lost) return;
+  if ((!host && !lent) || lost) return;
   for (const f of resume.splice(0)) f();
 };
-// Between two steps: lets the page breathe, and waits out a closed garage (the steps would cost the drive frames).
-async function turn() {
+// Between two steps: lets the page breathe, and waits out a closed garage (the steps would cost the drive frames). What
+// the cutscenes need too (`shared`) goes on for them, the rest of the stage waits until they are over.
+async function turn(shared = false) {
   await breathe();
-  while (!host || lost) await new Promise<void>((r) => resume.push(r));
+  while (lost || (shared ? !host && !lent : !host || lent)) await new Promise<void>((r) => resume.push(r));
 }
 
 // Links the programs that `root` needs in `scene`, side by side where the browser can, then does three's first-use
@@ -307,46 +314,59 @@ async function link({ renderer }: Pick<Stage, 'renderer'>, root: THREE.Object3D,
   await turn();
 }
 
+let based: Promise<Stage> | null = null;
 let raised: Promise<void> | null = null;
-// Everything but the vehicle.
-function raise(): Promise<void> {
-  raised ??= (async () => {
+// The renderer, the lights and what they shine on, nothing of it compiled yet.
+function base(): Promise<Stage> {
+  based ??= (async () => {
     const env = fetchEnvironment();
     env.catch(() => {});
     await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); // the UI first
-    await turn();
+    await turn(true);
     const renderer = createRenderer();
-    await turn();
+    await turn(true);
     const p = create(renderer);
     renderer.domElement.addEventListener('webglcontextlost', () => {
       lost = true;
       st = null;
       renderer.domElement.remove(); // stops the loop
       setWaiting(true);
+      lent?.gone();
     });
     renderer.domElement.addEventListener('webglcontextrestored', () => {
       lost = false;
       used = new WeakSet();
       recent.length = 0;
       dressed = '';
-      raised = furnish(p, env);
+      based = light(p, env);
+      raised = based.then(furnish);
       goOn();
       redress?.();
     });
-    await turn();
-    await furnish(p, env);
+    return light(p, env);
   })().catch((err) => {
-    raised = null; // the next vehicle or the next visit tries again
+    based = null; // the next vehicle or the next visit tries again
+    throw err;
+  });
+  return based;
+}
+async function light(p: Stage, env: Promise<THREE.Texture>): Promise<Stage> {
+  const texture = await within(env, ENV_MS).catch(() => undefined);
+  await turn(true);
+  p.scene.environment = p.inset.scene.environment = texture ?? generateEnvironment(p.renderer);
+  return p;
+}
+// Everything but the vehicle.
+function raise(): Promise<void> {
+  raised ??= base().then(furnish).catch((err) => {
+    raised = null;
     throw err;
   });
   return raised;
 }
 
-async function furnish(p: Stage, env: Promise<THREE.Texture>): Promise<void> {
+async function furnish(p: Stage): Promise<void> {
   const own = used;
-  const texture = await within(env, ENV_MS).catch(() => undefined);
-  await turn();
-  p.scene.environment = p.inset.scene.environment = texture ?? generateEnvironment(p.renderer);
   await turn();
   await link(p, p.scene, p.scene, p.camera);
   await link(p, p.inset.scene, p.inset.scene, p.inset.camera);
@@ -586,15 +606,22 @@ function updateFlames({ flames }: Stage, dt: number) {
 
 function loop(p: Stage) {
   let last = performance.now();
+  let asked = last;
   let paced = 0;
   let t = 0;
   running = true;
+  const pace = stagePace(p.renderer.getPixelRatio(), (ratio) => {
+    p.renderer.setPixelRatio(ratio);
+    paced = 0; // that emptied the canvas
+  });
   const tick = (now: number) => {
-    if (!p.renderer.domElement.isConnected) {
+    if (!p.renderer.domElement.isConnected || lent) {
       running = false;
       return;
     }
     requestAnimationFrame(tick);
+    if (!preparing.size) pace(Math.min((now - asked) / 1000, 0.1)); // a vehicle being made ready is slow for once only
+    asked = now;
     // Let direct manipulation and camera flights use every frame. Pace the idle mobile turntable only.
     const interval = 1000 / 30;
     if (MOBILE && !grabbing && flight < 0 && p.controls.autoRotate) {
@@ -667,7 +694,7 @@ export function mountStage(parent: HTMLElement, holeEl: HTMLElement, box: HTMLEl
 
 // The canvas joins the page once there is something to draw on it.
 function show() {
-  if (!st || !host || !hole) return;
+  if (!st || !host || !hole || lent) return;
   host.prepend(st.renderer.domElement);
   observer?.disconnect();
   observer?.observe(host);
@@ -688,8 +715,58 @@ export function unmountStage() {
   aheadOf = '';
   onGrab = null;
   spitting = -1;
-  if (st) st.flames.visible = false;
+  waitingFor = '';
+  if (st) {
+    st.flames.visible = false;
+    // The rust, the blocks and the lacquer are for an open garage only.
+    const { file } = st.model;
+    if (file && isBuilt(file)) {
+      dressBuild(st.model, file, null);
+      dressed = '';
+    }
+  }
+  trimStage();
   frame.w = 0;
+}
+
+// ---------- lent out ----------
+// One WebGL context for the stage and the cutscenes. While it is away the stage stands still, open or not. The borrower may
+// give it back at any time, also before it was `ready`; `gone` runs when the context is lost meanwhile. `file` is the vehicle
+// it shows. That stays loaded for a moment longer: the next scene shows it too, and after the key it is the player's.
+const KEEP_MS = 1000;
+let lent: { file: string; gone: () => void } | null = null;
+export interface RendererLoan {
+  ready: Promise<{ renderer: THREE.WebGLRenderer; environment: THREE.Texture }>;
+  giveBack(): void;
+}
+export function borrowRenderer(file: string, gone: () => void): RendererLoan {
+  if (lent) throw new Error('the renderer is out already');
+  const loan = (lent = { file, gone });
+  const giveBack = () => {
+    if (lent !== loan) return;
+    lent = null;
+    if (st) {
+      st.renderer.renderLists.dispose();
+      st.renderer.setRenderTarget(null);
+      st.renderer.domElement.remove();
+    }
+    setTimeout(trimStage, KEEP_MS);
+    show();
+    goOn();
+  };
+  goOn();
+  const ready = base().then(({ renderer, scene }) => {
+    if (lent !== loan) throw new Error('given back already');
+    renderer.domElement.remove(); // stops the stage's loop
+    return { renderer, environment: scene.environment! };
+  });
+  return { ready, giveBack };
+}
+
+/** Frees what neither the stage nor a cutscene has any use for: parsed vehicles, and rust that nobody wears. */
+export function trimStage() {
+  trimVehicleModels(new Set([...recent, ...preparing.keys(), fileOf(activeVehicle()), DEFAULT_MODEL, ...(lent ? [lent.file] : [])]));
+  trimScraps(lent?.file ?? (waitingFor ? wanted : ''));
 }
 
 // ---------- vehicles ----------
@@ -727,14 +804,17 @@ async function rehearse(file: string): Promise<void> {
   for (const old of recent.slice(PARSED)) {
     if (old !== fileOf(activeVehicle()) && old !== wanted) recent.splice(recent.indexOf(old), 1);
   }
-  trimVehicleModels(new Set([...recent, ...preparing.keys(), fileOf(activeVehicle()), DEFAULT_MODEL]));
+  trimStage();
   setVehicleModel(probe, file);
+  dressBuild(probe, file, null); // a built car has a program of its own here
   await turn();
   const maps = new Set<THREE.Texture>();
   probe.group.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) if (m.map) maps.add(m.map);
   });
+  const rust = scrapOf(file);
+  if (rust) maps.add(rust);
   for (const m of maps) {
     renderer.initTexture(m);
     await turn();
@@ -749,7 +829,7 @@ let aheadOf = ''; // the vehicle it starts from
 async function preload(file: string) {
   aheadOf = file;
   const run = ++preloadRun;
-  const files = VEHICLE_ORDER.map((id) => fileOf(VEHICLES[id]));
+  const files = dealerVehicles().map((id) => fileOf(VEHICLES[id]));
   const n = files.length;
   const at = files.indexOf(file);
   await prepare(file);
@@ -778,16 +858,26 @@ let redress: (() => void) | null = null; // once more, after a lost context
 export function dressStage(v: VehicleDef, look: Look) {
   redress = () => dressStage(v, look);
   const parts = { ...partLevels(v.id), ...look.parts };
-  const key = `${v.id}|${SLOTS.map((s) => (s in look ? look[s] : equipped(s)) ?? '').join('|')}|${PARTS.map((p) => parts[p])}`;
+  const build = inBuild(look);
+  const worn = (s: Slot) => (s in look ? look[s] : equippedOn(s, v.id)) ?? '';
+  const key = build ? `${v.id}|day ${build.done}|${build.color}` : `${v.id}|${wonColor(v.id)}|${SLOTS.map(worn).join('|')}|${PARTS.map((p) => parts[p])}`;
   const file = fileOf(v);
+  // Without them the car is shown all the same: garageLook.ts puts them on when they come.
+  const things = build ? (buildLookLoaded(build) ? null : loadBuildLook(build)) : (worn('front') || worn('horn') === 'horn_vapur') && !propsLoaded() ? loadProps() : null;
   wanted = file;
   if (file !== aheadOf) preload(file).catch(() => {});
   if (key === dressed) return;
-  if (!st || !recent.includes(file) || preparing.has(file)) {
+  if (!st || !recent.includes(file) || preparing.has(file) || things) {
     dressed = '';
     waitingFor = key;
     setWaiting(true);
-    prepare(file).then(() => waitingFor === key && dress(v, look, key), (err) => console.warn('garage stage', err));
+    const fetched = things ? things.then(() => true, (err) => (console.warn('garage stage', err), false)).finally(() => host || trimStage()) : true; // closed meanwhile
+    Promise.all([prepare(file), fetched]).then(([, ok]) => {
+      if (waitingFor !== key) return;
+      // A scene that played meanwhile has freed the rust when it closed: fetch it again.
+      if (ok && build && !buildLookLoaded(build)) dressStage(v, look);
+      else dress(v, look, key);
+    }, (err) => console.warn('garage stage', err));
     return;
   }
   dress(v, look, key);
@@ -806,7 +896,7 @@ function dress(v: VehicleDef, look: Look, key: string) {
   const old: THREE.Object3D[] = [];
   st.model.body.traverse((o) => o.name.startsWith('cosmetic-') && old.push(o));
   charm = dressModel(st.model, v, look);
-  for (const o of old) if (!o.parent) dispose(o);
+  for (const o of old) if (!o.parent && !o.userData.shared) dispose(o);
   // The inset's twin shares the charm's geometry and material.
   const { holder } = st.inset;
   holder.clear();

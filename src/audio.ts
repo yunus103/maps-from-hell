@@ -2,6 +2,7 @@ import type { CarStats } from './car';
 import { activeVehicle, type EngineSound } from './game/vehicles';
 import { onSettingsChange, saveSettings, settings, type Channel } from './settings';
 
+export const CUE_GAIN = 0.9; // sfx.ts's bus into the master
 export const audioParams = { volume: 0.6 };
 export const musicParams = { volume: 0.45 };
 
@@ -93,7 +94,7 @@ function init() {
   voiceBus.gain.value = VOICE_GAIN * channelGain('voice');
   voiceBus.connect(out);
   musicBus = ac.createGain();
-  musicBus.gain.value = musicParams.volume * channelGain('music');
+  musicBus.gain.value = musicLevel();
   musicBus.connect(out);
   musicDuck = ac.createGain();
   musicDuck.connect(musicBus);
@@ -229,7 +230,7 @@ function applyMix() {
   if (!ac) return;
   const t = ac.currentTime;
   master.gain.setTargetAtTime(sfxGain(), t, 0.05);
-  musicBus.gain.setTargetAtTime(musicParams.volume * channelGain('music'), t, 0.05);
+  musicBus.gain.setTargetAtTime(musicLevel(), t, 0.05);
   voiceBus.gain.setTargetAtTime(VOICE_GAIN * channelGain('voice') * (npcTalking ? DUCK_NPC_VOICE : 1), t, 0.05);
 }
 onSettingsChange(applyMix);
@@ -252,9 +253,44 @@ export function setGarageAudio(on: boolean) {
   inGarage = on;
   if (!ac) return;
   master.gain.setTargetAtTime(sfxGain(), ac.currentTime, 0.05);
-  world.gain.setTargetAtTime(on ? 0 : 1, ac.currentTime, 0.05);
+  world.gain.setTargetAtTime(on || inBuildScene ? 0 : 1, ac.currentTime, 0.05);
 }
-const sfxGain = () => (paused && !inGarage ? 0 : channelGain('sfx'));
+// The same for a cutscene of the scrap car (ui/buildScenePlayer.ts), which plays over a menu; there is no music in it.
+let inBuildScene = false;
+export function setBuildSceneAudio(on: boolean) {
+  inBuildScene = on;
+  if (!ac) return;
+  master.gain.setTargetAtTime(sfxGain(), ac.currentTime, 0.05);
+  world.gain.setTargetAtTime(on || inGarage ? 0 : 1, ac.currentTime, 0.05);
+  musicBus.gain.setTargetAtTime(musicLevel(), ac.currentTime, SCENE_MUSIC_FADE);
+}
+const musicLevel = () => (inBuildScene ? 0 : musicParams.volume * channelGain('music'));
+const SCENE_MUSIC_FADE = 0.25; // s, time constant
+const SCENE_CUT = 0.2; // s
+/** A cutscene's own way to the speakers: whatever it has started is gone with cut(). `cues` is for sfx.ts, as loud as its bus. */
+export interface SceneMix { sfx: AudioNode; cues: AudioNode; voice: AudioNode; cut(): void }
+export function sceneMix(): SceneMix | null {
+  if (!ac) return null;
+  const c = ac;
+  const gain = (to: AudioNode, level = 1) => {
+    const g = c.createGain();
+    g.gain.value = level;
+    g.connect(to);
+    return g;
+  };
+  const sfx = gain(master);
+  const voice = gain(voiceBus);
+  return {
+    sfx, voice, cues: gain(sfx, CUE_GAIN),
+    cut() {
+      for (const g of [sfx, voice]) {
+        g.gain.setTargetAtTime(0, c.currentTime, SCENE_CUT / 4);
+        setTimeout(() => g.disconnect(), SCENE_CUT * 2000);
+      }
+    },
+  };
+}
+const sfxGain = () => (paused && !inGarage && !inBuildScene ? 0 : channelGain('sfx'));
 
 // Mutes game sounds via the master gain; the engine graph keeps running so resuming is seamless. Music and voice go on.
 export function setAudioPaused(p: boolean) {
@@ -290,15 +326,15 @@ export function fetchBuffer(url: string): Promise<AudioBuffer | null> {
 }
 
 // One-shot through the voice bus (no pause mute). Returns a stop function; onEnded fires only on a natural end.
-export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () => void, volume = 1): (() => void) | null {
+export function playVoiceBuffer(buf: AudioBuffer, offset: number, onEnded: () => void, volume = 1, to: AudioNode = voiceBus): (() => void) | null {
   if (!ac) return null;
   const src = ac.createBufferSource();
   src.buffer = buf;
-  if (volume === 1) src.connect(voiceBus);
+  if (volume === 1) src.connect(to);
   else {
     const gain = ac.createGain();
     gain.gain.value = volume;
-    src.connect(gain).connect(voiceBus);
+    src.connect(gain).connect(to);
   }
   let stopped = false;
   src.onended = () => {
@@ -365,14 +401,14 @@ export function playBufferAt(buf: AudioBuffer, x: number, z: number, gain: numbe
 export const audioTime = () => ac?.currentTime ?? 0;
 
 // Sampled cue through the master bus, like the synth cues. Loops until the returned stop() when loop is set.
-export function playSampleBuffer(buf: AudioBuffer, gain: number, loop = false): (() => void) | null {
+export function playSampleBuffer(buf: AudioBuffer, gain: number, loop = false, to: AudioNode = master): (() => void) | null {
   if (!ac) return null;
   const src = ac.createBufferSource();
   src.buffer = buf;
   src.loop = loop;
   const g = ac.createGain();
   g.gain.value = gain;
-  src.connect(g).connect(master);
+  src.connect(g).connect(to);
   src.start();
   return () => src.stop();
 }
@@ -574,6 +610,42 @@ export function revEngine(snd: EngineSound) {
     if (at === 0) lp.frequency.setValueAtTime(f, t);
     else lp.frequency.linearRampToValueAtTime(f, t + at);
   }
+}
+
+/** An engine that runs for as long as a cutscene wants it to, in this vehicle's voice. revs: 0 idle .. 1 */
+export interface EngineVoice { rev(revs: number, volume: number, glide?: number): void; stop(fade?: number): void }
+export function startEngineVoice(snd: EngineSound, to: AudioNode): EngineVoice | null {
+  if (!ac) return null;
+  const c = ac;
+  const lp = c.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.Q.value = 2;
+  lp.frequency.value = snd.lpBase;
+  const g = c.createGain();
+  g.gain.value = 0;
+  lp.connect(g).connect(to);
+  const voices = ([['sawtooth', 1, 1], ['square', 0.5, snd.sub], ['triangle', 2.02, snd.rough]] as const).map(([type, ratio, level]) => {
+    const o = c.createOscillator();
+    o.type = type;
+    o.frequency.value = (snd.idle / 30) * ratio;
+    const mix = c.createGain();
+    mix.gain.value = level;
+    o.connect(mix).connect(lp);
+    o.start();
+    return { o, ratio };
+  });
+  return {
+    rev(revs, volume, glide = 0.06) {
+      const t = c.currentTime;
+      for (const { o, ratio } of voices) o.frequency.setTargetAtTime(((snd.idle + revs * snd.span) / 30) * ratio, t, glide);
+      lp.frequency.setTargetAtTime(snd.lpBase + revs * (snd.lpRev + snd.lpThr), t, glide);
+      g.gain.setTargetAtTime(0.12 * snd.vol * volume, t, glide);
+    },
+    stop(fade = 0.3) {
+      g.gain.setTargetAtTime(0, c.currentTime, fade / 3);
+      for (const { o } of voices) o.stop(c.currentTime + fade * 1.5);
+    },
+  };
 }
 
 export function updateAudio(dt: number, stats: CarStats, throttle: number, maxSpeed: number, impact: number) {

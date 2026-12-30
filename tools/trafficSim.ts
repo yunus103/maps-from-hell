@@ -1,11 +1,11 @@
 // Headless traffic check: runs trafficBrain on real trap layouts with a scripted player and chase camera for a few
 // shifts and reports anything popping in or out of view, teleports, AI-AI overlaps, deadlocks, special events the
-// player saw, average speeds and heading smoothness (per-frame heading jumps, yaw rate vs speed). MAP=city.json
+// player saw, average speeds, heading smoothness (per-frame heading jumps, yaw rate vs speed) and what the ram throws. MAP=city.json
 // switches the map (default: the game's MAP_FILE); MOTOS=n courier count (default 3); YIELD=1 adds standing
 // crossings (yield hook); JAM=1 the Live Traffic update, WEDDING=1 the convoy; DEBUG=1 prints the context of every violation.
 // node -e "import('vite').then(async({createServer})=>{const s=await createServer({server:{middlewareMode:true,hmr:false},appType:'custom',logLevel:'error'});await (await s.ssrLoadModule('/tools/trafficSim.ts')).run();await s.close()})"
 import { readFileSync } from 'node:fs';
-import { MAP_FILE, createRoadGraph } from '../src/world/roadGraph';
+import { MAP_FILE, createRoadGraph, type WorldGraph } from '../src/world/roadGraph';
 import { setDistrictData } from '../src/world/districtMap';
 import { closeStreets, withMurals } from '../src/world/trapLayout';
 import type { CarSample, CityEvent, SpeedClass } from '../src/game/types';
@@ -440,4 +440,50 @@ export async function run() {
   console.log(`spillback: stuck in a box squeezed on unseen ${st.boxStuck}, took another exit ${st.reroutes}`);
   console.log(`moto couriers filtered past blockers ${st.splits} times (${perMin(st.splits)}/min), seen ${st.splitsSeen}`);
   console.log('avg speed m/s:', Object.entries(spd).map(([k, v]) => `${k} ${v.n ? (v.sum / v.n).toFixed(1) : '-'}`).join(', '));
+  ramCheck(graph);
+}
+
+// The battering ram throws the car the player ran into, every time, and never one that only stands next to a wall the
+// player scrapes; such a scrape is no traffic hit either. Each case on fresh traffic: the frame before the hit, then the hit.
+function ramCheck(graph: WorldGraph) {
+  const rand = seededRandom(5);
+  const brain = createTrafficBrain(graph, {
+    cars: 12, dolmus: 0, base: 12, carDims: { halfL: 2.2, halfW: 0.92 }, dolmusDims: { halfL: 2.7, halfW: 1 }, motos: 0,
+    motoDims: { halfL: 1.05, halfW: 0.4 }, isTaxi: () => false, rand,
+  });
+  const view: TrafficView = { visible: () => true };
+  const { x: homeX, z: homeZ } = graph.spawn;
+  // Heading of the player, where (along, across the car's own axes) and the push of the hit, all as seen from the car.
+  const touch = 0.05;
+  const cases: { name: string; hit: boolean; turn: number; along: number; across: number; push: [number, number] }[] = [
+    { name: 'rear', hit: true, turn: 0, along: -4.45 - touch, across: 0, push: [-1, 0] },
+    { name: 'head-on', hit: true, turn: Math.PI, along: 4.45 + touch, across: 0, push: [1, 0] },
+    { name: 'side', hit: true, turn: Math.PI / 2, along: 0, across: -3.17 - touch, push: [0, -1] },
+    { name: 'corner', hit: true, turn: 0, along: -4.45 - touch, across: 1.4, push: [-1, 0.2] },
+    { name: 'wall, car beside', hit: false, turn: 0, along: 0.5, across: -2.2, push: [0, 1] },
+    { name: 'wall, car right ahead', hit: false, turn: 0, along: -4.8, across: 0, push: [0, 1] },
+    { name: 'wall, oncoming car', hit: false, turn: Math.PI, along: 3, across: -2.2, push: [0, 1] },
+  ];
+  const wrong: string[] = [];
+  let n = 0;
+  for (const c of cases) for (const impact of [3.5, 8, 20]) for (let k = 0; k < 5; k++) {
+    brain.reset(homeX, homeZ);
+    const events: CityEvent[] = [];
+    const still = { x: homeX, z: homeZ, vx: 0, vz: 0, heading: 0, speed: 0, impact: 0, drifting: false, beta: 0, driftTime: 0, ram: true };
+    for (let i = 0; i < 15; i++) brain.update(DT, still, view, 12, true, events, []);
+    const t = brain.cars.filter((o) => o.active && o.mode === 'drive' && o.speed > 2)[k];
+    if (!t) continue;
+    const fx = Math.sin(t.heading), fz = Math.cos(t.heading);
+    const world = (along: number, across: number) => ({ x: fx * along + fz * across, z: fz * along - fx * across });
+    const at = world(c.along, c.across), push = world(...c.push);
+    const before = { ...still, x: t.x + at.x, z: t.z + at.z, heading: t.heading + c.turn, speed: 20, vx: Math.sin(t.heading + c.turn) * 20, vz: Math.cos(t.heading + c.turn) * 20 };
+    events.length = 0;
+    brain.update(0, before, view, 12, true, events, []);
+    brain.update(0, { ...before, impact, vx: before.vx + push.x * impact, vz: before.vz + push.z * impact }, view, 12, true, events, []);
+    const flung = brain.cars.filter((o) => o.flung);
+    n++;
+    if (c.hit ? flung.length !== 1 || flung[0] !== t : flung.length || events.some((e) => e.type === 'trafficHit')) wrong.push(`${c.name} at ${impact} m/s`);
+    for (const o of brain.cars) o.flung = false; // traffic.ts does this once the body has its speed
+  }
+  console.log(`RAM ${wrong.length || !n ? 'FAIL' : 'PASS'}: ${n} hits and wall scrapes${wrong.length ? `, wrong: ${[...new Set(wrong)].join('; ')}` : ''}`);
 }

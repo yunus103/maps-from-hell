@@ -88,7 +88,6 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
 @container app (min-height: 501px) and (max-width: 859px) {
   /* one column: the money before what the day adds */
   .end-side { display: contents; }
-  .end-side > .rt-claim { order: 1; }
   .end-side > .day-ahead { order: 2; }
   .end-side > .found { order: 3; }
 }

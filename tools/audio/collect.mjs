@@ -207,6 +207,10 @@ export async function collect() {
       for (const l of list) add(4, speaker, l[LANG]);
     }
 
+    // The cutscenes of the car from the scrapyard.
+    const { SCENE_LINES, PAINT_SETTLED } = await server.ssrLoadModule('/src/ui/buildSceneLines.ts');
+    for (const l of [...Object.values(SCENE_LINES).flat(), PAINT_SETTLED]) add(5, l.who, l.text[LANG], { mood: l.mood });
+
     // Pedestrian barks: every archetype in its own voice; gather/argue lines exist once per voice.
     const { ARCHETYPES } = await server.ssrLoadModule('/src/world/pedCast.ts');
     const npc = await server.ssrLoadModule('/src/game/npcLines.ts');

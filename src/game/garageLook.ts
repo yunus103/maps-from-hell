@@ -4,11 +4,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Car } from '../car';
-import { DEFAULT_MODEL, modelParams, setAttachment, setPaintDeco, setTyres, setVehicleModel, type CarModel } from '../carModel';
+import { DEFAULT_MODEL, modelParams, setAttachment, setPaintDeco, setTyres, setVehicleModel, vehicleModelLoaded, type CarModel } from '../carModel';
 import { kitMesh } from '../partsModel';
+import { loadProps, propMesh, propsLoaded, ramMesh } from '../buildProps';
+import { dressBuild } from '../buildLook';
 import { REWARD_MIRROR, REWARD_ROOF, stirRoof } from '../rewardModels';
-import { PARTS, activeParts, equipped, onEconomyChange, partLevels, type PartId, type Slot } from './economy';
-import { activeVehicle, type VehicleDef } from './vehicles';
+import { BUILD_STEPS, type BuildState } from './builds';
+import { PARTS, activeParts, equipped, onEconomyChange, partLevels, wonColor, type PartId, type PartLevels, type Slot } from './economy';
+import { activeVehicle, factoryPaint, type VehicleDef } from './vehicles';
 import { cosmetic, equippedCosmetic, type CosmeticDef } from './cosmetics';
 import { cameraParams } from '../chaseCamera';
 
@@ -28,6 +31,7 @@ const STICKER: Record<string, { w: number; h: number }> = {
   'hatch.glb': { w: 0.9, h: 0.14 }, // rear window
   'esuv.glb': { w: 0.7, h: 0.12 }, // tailgate under the light bar
   'muscle.glb': { w: 0.8, h: 0.14 }, // rear window
+  'super.glb': { w: 0.62, h: 0.09 }, // the tail panel, under the brake light
 };
 // Roof items are sized for a car roof; the moto's delivery-box lid needs them smaller or they hide the rider.
 const ROOF_SCALE: Record<string, number> = { 'moto.glb': 0.5 };
@@ -38,6 +42,19 @@ const ROOF_FIT: Record<string, { z?: number; round?: number; rails?: number }> =
   'taxi.glb': { z: -0.15, round: -0.42 },
   'hatch.glb': { z: -0.1 },
   'minivan.glb': { rails: 0.04 },
+};
+// The ferry horn stands in the middle of a bare roof. Where something else has that place (m, socket space; the sedan always
+// carries its box) it moves out of the way: ahead of it, beside the taxi's sign, behind it where the windscreen begins.
+const HORN_BESIDE: Record<string, { x?: number; y: number; z: number; tilt?: number; size?: number }> = {
+  'sedan.glb': { y: -0.02, z: 0.64, tilt: 0.06 },
+  'moto.glb': { y: -0.4, z: 1.24, size: 0.6 },
+  'minivan.glb': { y: -0.022, z: 0.64, tilt: 0.06 },
+  'van.glb': { y: -0.012, z: 0.66, tilt: 0.04 },
+  'taxi.glb': { x: 0.44, y: -0.03, z: 0.56, tilt: 0.06 },
+  'hatch.glb': { x: 0.36, y: -0.045, z: 0.58, tilt: 0.12 },
+  'esuv.glb': { y: -0.07, z: 0.66, tilt: 0.26 },
+  'muscle.glb': { y: -0.04, z: -0.62, tilt: -0.15 },
+  'super.glb': { y: -0.125, z: -0.62, tilt: -0.34 },
 };
 const STICKER_PX_PER_M = 790;
 
@@ -199,35 +216,48 @@ function stickerMesh(text: string, size: { w: number; h: number }, gilded = fals
 const ONE = { x: 1, y: 1, z: 1 };
 
 // A loadout override, for the garage's try-on: a slot given here (an id, or null for empty) wins over the equipped
-// one, a part level over the bought one.
-export type Look = Partial<Record<Slot, string | null>> & { parts?: Partial<Record<PartId, number>> };
-const worn = (slot: Slot, look?: Look): CosmeticDef | undefined =>
-  look && slot in look ? cosmetic(look[slot] ?? undefined) : equippedCosmetic(slot);
-export const paintOf = (v: VehicleDef, look?: Look): string => worn('paint', look)?.color || v.paint;
+// one, a part level over the bought one. `build`: the car as so many days of the track have made it (buildLook.ts); until
+// the key it wears what the track has put on it and nothing of the garage's.
+export type Look = Partial<Record<Slot, string | null>> & { parts?: Partial<Record<PartId, number>>; build?: BuildState | null };
+const worn = (slot: Slot, v: VehicleDef, look?: Look): CosmeticDef | undefined =>
+  look && slot in look ? cosmetic(look[slot] ?? undefined) : equippedCosmetic(slot, v.id);
+export const paintOf = (v: VehicleDef, look?: Look): string => worn('paint', v, look)?.color || factoryPaint(v);
+
+const STOCK: PartLevels = { engine: 0, tyres: 0, body: 0 };
+const BARE: Look = { paint: null, rim: null, front: null, mirror: null, sticker: null, roof: null, horn: null, face: null, parts: STOCK };
+/** What a car on its way shows of the player's own things: none but the ram of its fifth day. */
+const underway = (s: BuildState): Look => ({ ...BARE, front: s.done > BUILD_STEPS.indexOf('bumper') ? 'front_kocbasi' : null });
+export const inBuild = (look?: Look): BuildState | null => (look?.build && look.build.done < BUILD_STEPS.length ? look.build : null);
 
 // Vehicle model, paint and cosmetics (the equipped ones, or `look`'s) onto `model`; returns the mirror charm (null if none).
 export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.Object3D | null {
   const file = v.model ?? DEFAULT_MODEL;
+  const build = inBuild(look);
+  if (build) look = underway(build);
   setVehicleModel(model, file);
   const s = v.model ? ONE : v.spec.scale;
   model.group.scale.set(s.x, s.y, s.z);
-  model.paint.color.set(paintOf(v, look));
-  model.respray = !!worn('paint', look)?.color;
-  setPaintDeco(model, worn('paint', look)?.deco ?? null, file);
+  model.paint.color.set(build?.color ?? paintOf(v, look));
+  model.respray = !!worn('paint', v, look)?.color;
+  setPaintDeco(model, worn('paint', v, look)?.deco ?? null, file);
+  dressBuild(model, file, vehicleModelLoaded(file) ? build : null); // the sedan that stands in for it is no wreck
 
   const parts = { ...partLevels(v.id), ...look?.parts };
-  setTyres(model, parts.tyres, worn('rim', look)?.id);
-  setAttachment(model, 'kit', 'body', kitMesh(file, parts));
+  setTyres(model, parts.tyres, worn('rim', v, look)?.id);
+  model.ram = worn('front', v, look)?.id === 'front_kocbasi';
+  setAttachment(model, 'kit', 'body', kitMesh(file, parts, model.ram));
+  const ferry = build ? build.done > BUILD_STEPS.indexOf('extras') : worn('horn', v, look)?.id === 'horn_vapur';
+  fitProps(model, file, !ferry ? null : worn('roof', v, look) || file === DEFAULT_MODEL ? HORN_BESIDE[file] : HORN_FREE);
 
-  const mirror = worn('mirror', look);
+  const mirror = worn('mirror', v, look);
   const charm = mirror ? MIRROR[mirror.id]() : null;
   setAttachment(model, 'mirror', 'mirror', charm);
 
-  const sticker = worn('sticker', look);
+  const sticker = worn('sticker', v, look);
   const size = STICKER[file] ?? STICKER[DEFAULT_MODEL];
   setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size, sticker.reward) : null);
 
-  const roof = worn('roof', look);
+  const roof = worn('roof', v, look);
   const roofItem = roof ? ROOF[roof.id]() : null;
   if (roof && roofItem) {
     const fit = ROOF_FIT[file];
@@ -238,6 +268,25 @@ export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.O
   }
   setAttachment(model, 'roof', 'roof', roofItem);
   return charm;
+}
+
+// The ram and the ferry horn. Their file is only fetched for whoever has them.
+type HornAt = (typeof HORN_BESIDE)[string];
+const HORN_FREE: HornAt = { y: 0, z: 0 };
+function ferryHorn({ x = 0, y, z, tilt = 0, size = 1 }: HornAt): THREE.Mesh | null {
+  const m = propMesh('ferry_horn');
+  m?.position.set(x, y, z);
+  m?.scale.setScalar(size);
+  m?.rotation.set(tilt, 0, 0);
+  return m;
+}
+function fitProps(model: CarModel, file: string, horn: HornAt | null) {
+  setAttachment(model, 'front', 'body', model.ram ? ramMesh(file, model.stage) : null);
+  setAttachment(model, 'ferry', 'roof', horn && ferryHorn(horn));
+  model.ferry = !!horn;
+  if ((!model.ram && !horn) || propsLoaded()) return;
+  const { ram } = model;
+  loadProps().then(() => model.want === file && model.ram === ram && model.ferry === !!horn && fitProps(model, file, horn), (err) => console.warn('build props', err));
 }
 
 export function createGarageLook(car: Car) {
@@ -251,11 +300,11 @@ export function createGarageLook(car: Car) {
   let roofItem: THREE.Object3D | undefined;
   let time = 0;
 
-  const SLOTS: Slot[] = ['paint', 'rim', 'mirror', 'sticker', 'roof'];
+  const SLOTS: Slot[] = ['paint', 'rim', 'front', 'mirror', 'sticker', 'roof', 'horn'];
   const loadout = () => {
     const { id } = activeVehicle();
     const parts = activeParts();
-    return [id, ...SLOTS.map(equipped), ...PARTS.map((p) => parts[p])].join();
+    return [id, wonColor(id), ...SLOTS.map(equipped), ...PARTS.map((p) => parts[p])].join();
   };
   let dressed = '';
 

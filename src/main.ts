@@ -72,10 +72,12 @@ import { createCrashCamera } from './share/crashPhoto';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
+import { buildSceneOpen, onBuildScene, playBuildScene } from './ui/buildScene';
 import { VEHICLES, activeVehicle } from './game/vehicles';
 import { dailyNumber, dailyTheme } from './game/dailyProgramme';
-import { trialToday } from './game/rewards';
-import { activeHorn } from './game/cosmetics';
+import { BUILDS, BUILD_STEPS } from './game/builds';
+import { devTrack } from './game/rewards';
+import { activeHorn, ramming } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
 import { bootDone, bootFailed, bootProgress, breathe, onBootProgress } from './ui/boot';
@@ -117,6 +119,14 @@ onBootProgress((pct) => {
   startScreen?.progress(pct);
 });
 const DEV = params.has('dev');
+// ?dev&build=<0..7>: the daily track as after so many days, today still to earn. Once: a reload goes on from there.
+// ?dev&nextday: every load is another day for the track.
+if (DEV && (params.has('build') || params.has('nextday'))) {
+  devTrack(params.has('build') ? Number(params.get('build')) : undefined);
+  const url = new URL(location.href);
+  url.searchParams.delete('build');
+  history.replaceState(history.state, '', url);
+}
 const DRIVE_PHASES: GamePhase[] = ['ftue', 'driving', 'free'];
 // Phases whose lighting follows the shift clock; the others keep the lil-gui preset.
 const PARKED: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: true, reset: false };
@@ -131,6 +141,7 @@ const CONTINUE_GRACE = 3; // s without damage after a continue puts the car back
 const FAKE_HIT_DAMAGE_MUL = 0.5;
 const FAKE_HIT_DAMAGE_MAX = 8; // hp
 const TRAFFIC_HIT_DAMAGE_MUL = 0.5; // rear-ending a car shouldn't hurt like a wall
+const RAM_HIT_DAMAGE_MUL = 0.4; // × that with the battering ram won
 // Fake-road reveal: freeze a beat, punch the camera in, then let YOLDAŞ's line land.
 const FAKE_HIT_STOP = 0.1; // s
 const FAKE_HIT_PUNCH = 0.9;
@@ -637,6 +648,7 @@ function stageProbe(graph: WorldGraph, city: { setKeepOut: StageProbe['keepOut']
 function createGame(graph: WorldGraph) {
   const uiRoot = document.getElementById('ui')!;
   const voice = createVoice();
+  onBuildScene(() => voice.stop());
   const nav = createNavigator(graph, voice);
   const shift = createShift(graph, voice);
   const damage = createDamage(scene, car.model);
@@ -671,13 +683,13 @@ function createGame(graph: WorldGraph) {
       };
       const only = soleCity();
       if (!only) return begin();
-      withVehicle((VEHICLES[trialToday()!] ?? activeVehicle()).model, () => onceBuilt(shift.startsAt(), () => {
+      withVehicle(activeVehicle().model, () => onceBuilt(shift.startsAt(), () => {
         begin();
         shift.pickCity(only);
       }));
     },
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
-    freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),
+    freeDrive: () => withVehicle(activeVehicle().model, () => onceBuilt(graph.spawn, () => shift.startFree())),
     pickOffer: (i) => shift.pickOffer(i),
     pickPair: () => shift.pickPair(),
     closeUpdate: () => shift.closeUpdate(),
@@ -715,7 +727,8 @@ function createGame(graph: WorldGraph) {
     endKeptRun: () => shift.endKeptRun(),
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
-    openGarage: (tab) => garage.open(tab),
+    openGarage: (tab, at) => garage.open(tab, { at }),
+    hush: () => voice.stop(),
     pickCity: (id) => onceBuilt(shift.startsAt(), () => shift.pickCity(id)),
     replayIntro: () => void playIntro(false),
     startDaily: () => {
@@ -1052,6 +1065,7 @@ function sampleCar(impact: number): CarSample {
   fwd.set(0, 0, 1).applyQuaternion(g.quaternion);
   return {
     x: g.position.x,
+    y: g.position.y,
     z: g.position.z,
     vx: v.x,
     vz: v.z,
@@ -1061,6 +1075,7 @@ function sampleCar(impact: number): CarSample {
     drifting: s.drifting,
     beta: s.beta,
     driftTime: s.driftTime,
+    ram: ramming(),
   };
 }
 
@@ -1201,13 +1216,14 @@ function updateGame(dt: number, impact: number) {
   const live = DRIVE_PHASES.includes(phase);
   // The city keeps moving behind menus; it freezes with the pause screen and has nothing to show on the title.
   const cityEvents = phase === 'paused' || phase === 'title' ? NO_CITY_EVENTS : city.update(dt, sample, live);
+  for (const e of cityEvents) if (e.type === 'ram') car.plough(e.keep, e.impact);
   sample.nearMiss = cityEvents.some((e) => e.type === 'nearMiss');
   crashLineCooldown -= dt;
   if (live) {
     let lost = damage.update(dt, impact, shift.state.health) * activeVehicle().damageMul * (game?.shift.state.mods.carDamageMul ?? 1);
     damageGrace -= dt;
     if (damageGrace > 0) lost = 0;
-    if (cityEvents.some((e) => e.type === 'trafficHit')) lost *= TRAFFIC_HIT_DAMAGE_MUL;
+    if (cityEvents.some((e) => e.type === 'trafficHit')) lost *= TRAFFIC_HIT_DAMAGE_MUL * (sample.ram ? RAM_HIT_DAMAGE_MUL : 1);
     let fakeHit = false;
     for (const e of nav.update(dt, sample)) {
       if (e.type === 'fakeRoadHit') {
@@ -1541,7 +1557,7 @@ renderer.setAnimationLoop((time) => {
   // The first-time guide holds the drive while it points at the HUD.
   // Before the first delivery the title is only the backdrop the intro and the tutorial start from.
   const guided = !!game && guide!.update(game.shift.state, booted && !intro && !covered && !building && !game.cutscene.active() &&
-    !game.garage.isOpen() && !startScreenOpen() && !(game.shift.state.phase === 'title' && needsFtue()), roadNow);
+    !game.garage.isOpen() && !buildSceneOpen() && !startScreenOpen() && !(game.shift.state.phase === 'title' && needsFtue()), roadNow);
   // Menus and pause freeze the car: no physics steps, no reset.
   const simulate = !guided && (!game || (intro ? intro.driving() : DRIVE_PHASES.includes(game.shift.state.phase)));
   // Skipped frames keep lastTime, so the next frame's dt spans them. On the FPS grid (as in clip.ts) so a 165 Hz
@@ -1664,9 +1680,9 @@ renderer.setAnimationLoop((time) => {
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
   if (simulate && !intro && car.stats.speed > 1) droveFrame(dt);
-  // The garage is an opaque full-screen 3D stage with its own renderer, and the start screen covers
-  // everything too: the world behind them needn't draw.
-  if (game?.garage.isOpen() || (booted && startScreenOpen())) {
+  // The garage is an opaque full-screen 3D stage with its own renderer, the cutscenes of the car from the scrapyard are
+  // another, and the start screen covers everything too: the world behind them needn't draw.
+  if (game?.garage.isOpen() || buildSceneOpen() || (booted && startScreenOpen())) {
     redraw(); // for the moment it closes
     return;
   }
@@ -1697,6 +1713,14 @@ renderer.setAnimationLoop((time) => {
     }
     sessionStarted(performance.now(), careerShifts());
     startScreen?.ready();
+    // ?dev&scene=<1..7>: that day's cutscene over the title.
+    const day = DEV ? Number(params.get('scene')) : 0;
+    const [build] = BUILDS;
+    const playDay = () => {
+      if (startScreenOpen()) return void setTimeout(playDay, 200); // a phone taps that away first
+      playBuildScene(document.getElementById('ui')!, { vehicle: build.vehicle, step: BUILD_STEPS[day - 1], day, car: { vehicle: build.vehicle, done: day, color: build.colors[0].color }, onColor: () => {} }, () => {});
+    };
+    if (BUILD_STEPS[day - 1]) playDay();
   }
   clip.setEnabled(clipWanted && !intro && (simulate || guided || phase === 'paused'));
   const sub = game?.voice.current() ?? null;

@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DecoId } from './game/cosmetics';
 import { activeVehicle } from './game/vehicles';
+import { addRoadBlob } from './blobShadow';
+import { buildUniforms, shadeBuild, type BuildUniforms } from './buildLook';
 import { coatKey, shadeCoat } from './coat';
 import { gltfLoader } from './gltf';
 import { freeImage } from './net/files';
 import { decoUniforms, setDeco, shadeDeco, type DecoUniforms } from './paintDeco';
-import { MOBILE } from './quality';
+import { MOBILE, TIER, ULTRA } from './quality';
 import { WHEEL_MAT, tyreWidth, wheelGeometry as partWheel } from './partsModel';
 import { splitTwoSided, twoSidedPair } from './twoSided';
 
@@ -61,6 +63,9 @@ export type CarModel = {
   respray: boolean; // a bought paint: the courier livery's odd-coloured door goes too
   tyres: number; // bought tyre level, 0 = the GLB's own wheels
   rim: string | null; // a won rim (rewardRims.ts), on any of them
+  ram: boolean; // the battering ram on the nose
+  ferry: boolean; // the ferry horn on the roof
+  build: { on: boolean; uniforms: BuildUniforms }; // on the stage: a car from the scrapyard, rust and lacquer (buildLook.ts)
   dims: ModelDims;
 };
 
@@ -140,8 +145,10 @@ export function trimVehicleModels(keep: ReadonlySet<string>) {
 }
 
 // Coarser versions of the body come as nodes of their own. They join its buffers as index ranges, picked per pass:
-// `shadow` (body, wheels and rider in one) for the shadow map, `chase` (phone set only) for the road.
-type Lods = { vertices: number; full: [number, number]; chase?: [number, number]; shadow?: [number, number] };
+// `shadow` (body, wheels and rider in one) for the shadow map, `chase` (phone set only) for the road, and for some a still
+// coarser `lite` in its place on the two lowest graphics tiers.
+type Lods = { vertices: number; full: [number, number]; chase?: [number, number]; lite?: [number, number]; shadow?: [number, number] };
+const LITE = TIER === 'ultra' || TIER === 'low';
 const lodsOf = (g: THREE.BufferGeometry) => g.userData.lods as Lods | undefined;
 const IN_SHADOW_LOD = /^(wheel_|liners|rider)/;
 function mergeLods(scene: THREE.Group) {
@@ -151,7 +158,7 @@ function mergeLods(scene: THREE.Group) {
   const lods: Lods = { vertices: body.geometry.attributes.position.count, full: [0, count(body.geometry)] };
   const parts: THREE.BufferGeometry[] = [body.geometry];
   let start = lods.full[1];
-  for (const name of ['chase', 'shadow'] as const) {
+  for (const name of ['chase', 'lite', 'shadow'] as const) {
     const lod = scene.getObjectByName(name);
     if (!(lod instanceof THREE.Mesh)) continue;
     lods[name] = [start, count(lod.geometry)];
@@ -299,10 +306,13 @@ export function createCarModel(stage = false): CarModel {
   // the scene's own shading and N8AO, and light paints read dull and dark in the chase view.
   paint.name = 'paint';
   const deco: CarModel['deco'] = { id: null, uniforms: decoUniforms() };
-  paint.customProgramCacheKey = () => coatKey(paint.map) + (deco.id ? '-deco' : '');
+  const build: CarModel['build'] = { on: false, uniforms: buildUniforms() };
+  const scrap = () => build.on && coatKey(paint.map) === 'mfh-coat-hd';
+  paint.customProgramCacheKey = () => coatKey(paint.map) + (deco.id ? '-deco' : '') + (scrap() ? '-build' : '');
   paint.onBeforeCompile = (sh) => {
     if (deco.id) shadeDeco(sh, deco.uniforms);
     shadeCoat(sh, paint.map);
+    if (scrap()) shadeBuild(sh, build.uniforms);
     sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= mix(vec3(1.0), vColor.rgb, ${PAINT_SHADING.toFixed(2)});`);
   };
   const wheels = WHEEL_LAYOUT.map(() => {
@@ -312,10 +322,11 @@ export function createCarModel(stage = false): CarModel {
     body.add(pivot);
     return { pivot, spin };
   });
-  const model: CarModel = { group, body, wheels, paint, deco, livery: 'courier', root: null, file: null, template: null, want: null, leans: false, stage, respray: false, tyres: 0, rim: null, dims: FALLBACK_DIMS };
+  const model: CarModel = { group, body, wheels, paint, deco, livery: 'courier', root: null, file: null, template: null, want: null, leans: false, stage, respray: false, tyres: 0, rim: null, ram: false, ferry: false, build, dims: FALLBACK_DIMS };
   const start = activeVehicle().model ?? DEFAULT_MODEL;
   if (!loaded.get(start)) buildFallback(model);
   setVehicleModel(model, start);
+  if (ULTRA && !stage) addRoadBlob(model, { rest: wheelR, lowest: WHEEL_TRAVEL.min, track: 2 * WHEEL_LAYOUT[0].x, base: 2 * WHEEL_Z }); // no sun shadow there
   return model;
 }
 
@@ -358,7 +369,7 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
   const lods = body?.geometry && lodsOf(body.geometry);
   if (lods) {
     const g = body.geometry;
-    const main = (!model.stage && lods.chase) || lods.full;
+    const main = (!model.stage && ((LITE && lods.lite) || lods.chase)) || lods.full;
     const shadow = (!model.stage && lods.shadow) || main;
     body.onBeforeRender = () => g.setDrawRange(...main);
     body.onBeforeShadow = () => g.setDrawRange(...shadow);
@@ -394,7 +405,7 @@ function useModel(model: CarModel, file: string, template: THREE.Group) {
     const node = WHEEL_NODES[i].map((n) => root.getObjectByName(n)).find((n) => n);
     if (!node) return;
     node.removeFromParent();
-    pivot.position.copy(node.position);
+    pivot.position.set(node.position.x, wheelR, node.position.z);
     spin.position.y = node.position.y - wheelR;
     node.position.set(0, 0, 0);
     spin.add(node);
@@ -441,7 +452,7 @@ function fitTyres(model: CarModel) {
     if (!stock.geometry.boundingBox) stock.geometry.computeBoundingBox();
     const { min, max } = stock.geometry.boundingBox!;
     const half = (max.x - min.x) / 2;
-    const wide = half * tyreWidth(model.tyres, model.leans);
+    const wide = half * tyreWidth(model.tyres, model.file!);
     const side = model.leans ? 0 : Math.sign(WHEEL_LAYOUT[i].x);
     Object.assign(node, { geometry: partWheel(model.rim ?? model.tyres, model.leans), material: WHEEL_MAT });
     node.scale.set(wide, model.dims.wheelR[i], model.dims.wheelR[i]);

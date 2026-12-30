@@ -13,16 +13,20 @@ import {
   partLevels, selectVehicle, walletBalance, type PartId, type PartLevels, type Slot,
 } from '../game/economy';
 import {
-  VEHICLES, VEHICLE_ORDER, activeVehicle, barOf, carries, partPrice, payOf, withParts, type VehicleDef, type VehicleId,
+  VEHICLES, activeVehicle, barOf, carries, dealerVehicles, factoryPaint, forSale, partPrice, payOf, withParts, type VehicleDef, type VehicleId,
 } from '../game/vehicles';
 import { jobsOpenedBy } from '../game/missions/vehicleJobs';
 import { cosmeticRank, isCosmeticUnlocked, isGiftCosmetic, onProgressChange } from '../game/progression';
-import { COSMETICS, SLOTS, SLOT_NAMES, type CosmeticDef } from '../game/cosmetics';
-import { holdTrial, rewardsUntil, trialAhead } from '../game/rewards';
+import { COSMETICS, SLOTS, SLOT_NAMES, cosmetic, type CosmeticDef } from '../game/cosmetics';
+import { BUILD_STEPS, buildOf, buildParts, type BuildState } from '../game/builds';
+import { buildState, colorPending, rewardsUntil, sceneUnseen } from '../game/rewards';
 import type { Look } from '../game/garageLook';
 import { revEngine, setGarageAudio } from '../audio';
 import { hornDown, hornUp, playSfx, type SfxId } from '../sfx';
-import { vehiclePic } from './pics';
+import { STEP } from './buildSteps';
+import { pickColor, sceneFailed, takeFinished, watchAgain, watchUnseen } from './buildWatch';
+import { buildSceneOpen } from './buildScene';
+import { buildPic, vehiclePic } from './pics';
 import { yoldasPic } from './yoldasLook';
 import { el, money, pic } from './hud';
 import { dressStage, focusStage, mountStage, spitFlames, stageReady, unmountStage } from './garageStage';
@@ -62,13 +66,25 @@ const G = {
   gift_next: t('Next daily reward', 'Sıradaki ödül'),
   day_how: t('Not for sale. Finish a shift or the Daily Route on any day and collect that day’s reward: this one is {n} rewards away.', 'Satılık değil. Her gün bir mesai ya da Günün Rotası bitir, o günün ödülünü al. Buna {n} ödül kaldı.'),
   day_next: t('Not for sale. It is the next daily reward: finish a shift or the Daily Route.', 'Satılık değil. Sıradaki günlük ödül bu: bir mesai ya da Günün Rotası bitir.'),
-  lent: t('Lent to you', 'Emanet'),
-  lent_next: t('Yours for the next shift, free of charge.', 'Sıradaki mesaide sende, bedava.'),
-  lent_wait: t('Kept for you. Take it whenever you like.', 'Kenarda bekliyor. Ne zaman istersen al.'),
-  lent_take: t('Take it for the next shift', 'Sıradaki mesai bunu al'),
-  lent_leave: t('I’ll take my own', 'Kendi aracımla gireyim'),
+  build_how: t('Not for sale. Finish a shift or the Daily Route on any day and it gets its next part.', 'Satılık değil. Her gün bir mesai ya da Günün Rotası bitir, bir parçası daha takılsın.'),
+  build_goal: t('This is where 7 days take it', '7 günde böyle olacak'),
+  build_now: t('This is how it stands now', 'Şu anki hali'),
+  build_was: t('Day {n}: it looked like this', '{n}. gün böyleydi'),
+  build_will: t('Day {n}: it will look like this', '{n}. gün böyle olacak'),
+  build_days: t('{n} days', '{n} gün'),
+  build_next: t('Next: {part}', 'Sıradaki: {part}'),
+  build_day: t('Day {n}: {part}', '{n}. gün: {part}'),
+  build_hint: t('Pick a day to see the car then', 'Bir güne bas, o günkü halini gör'),
+  color: t('Colour', 'Rengi'),
+  color_once: t('You can only pick once now.', 'Artık bir kere seçilir, iyi düşün.'),
+  color_until: t('You can change it until the key is yours.', 'Anahtarı alana kadar değiştirebilirsin.'),
+  watch: t('Watch what’s new', 'Yeniliği izle'),
+  watch_again: t('Watch the last scene', 'Son sahneyi izle'),
+  ram_how: t('Hit the traffic and it flies, with little damage to you. While it is on, every vehicle of yours has it.', 'Trafiğe dal, arabalar uçsun, sende hasar az. Takılıyken bütün araçlarında çalışır.'),
+  horn_how: t('It sits on the roof of every vehicle of yours. Take it off and the sound goes with it.', 'Bütün araçlarının tavanına takılır. Çıkarırsan sesi de gider.'),
   on: t('On', 'Takılı'),
   equip: t('Equip', 'Tak'),
+  take_off: t('Take it off', 'Çıkar'),
   owned: t('Owned', 'Sende'),
   stock: t('Stock', 'Standart'),
   preview: t('Listen', 'Dinle'),
@@ -76,6 +92,7 @@ const G = {
   back_road: t('Back to the road', 'Yola dön'),
   foot: t('Money comes from shifts: whatever a shift nets goes into the wallet.', 'Para mesaiden gelir: her mesainin neti cüzdana girer.'),
   try_on: t('Try-on — like it? To the till.', 'Prova — beğendiysen kasaya.'),
+  try_own: t('Try-on. It is already yours.', 'Prova. Zaten sende.'),
   try_gift: t('Try-on. Not sold, only won.', 'Prova. Satılmaz, kazanılır.'),
   drag: t('Drag to turn', 'Çevirmek için sürükle'),
   inside: t('Inside view', 'İçeriden görünüş'),
@@ -125,32 +142,42 @@ const MOTO_BODY = [
 ];
 const partText = (v: VehicleDef, p: PartId, level: number) =>
   (p === 'engine' && v.sound.electric ? EV_ENGINE : p === 'body' && v.id === 'moto' ? MOTO_BODY : PART_TEXT[p].levels)[level - 1];
-const PART_SFX: Partial<Record<PartId, SfxId>> = { tyres: 'wrench', body: 'thud_box' };
+const PART_SFX: Partial<Record<Upgrade, SfxId>> = { tyres: 'wrench', body: 'thud_box', ram: 'thud_box' };
 const FITTED_MS = 2600; // a part just bought is shown on its own this long, then the next level is tried on
 
-type Cat = 'dealer' | 'parts' | Slot;
-const CATS: Cat[] = ['dealer', 'parts', ...SLOTS];
-const isSlot = (c: Cat): c is Slot => c !== 'dealer' && c !== 'parts';
+// The ram is won, not bought, but it is hardware: it stands with the parts and has no category of its own.
+const RAM = cosmetic('front_kocbasi')!;
+type Upgrade = PartId | 'ram';
+const UPGRADES: Upgrade[] = [...PARTS, 'ram'];
+type Tab = Exclude<Slot, 'front'>;
+type Cat = 'dealer' | 'parts' | Tab;
+const isSlot = (c: Slot | Cat): c is Tab => c !== 'dealer' && c !== 'parts' && c !== 'front';
+const CATS: Cat[] = ['dealer', 'parts', ...SLOTS.filter(isSlot)];
 const CAT_PIC: Record<Cat, string> = { dealer: 'garage/vehicles/hatch', parts: 'items/tools', paint: 'garage/spray', rim: 'garage/rim_tea', mirror: 'garage/nazar', sticker: 'garage/sticker', roof: 'garage/carpet', horn: 'garage/horn', face: 'garage/look_kasket' };
 const catName = (c: Cat) => tx(c === 'dealer' ? G.tab_vehicles : c === 'parts' ? G.tab_parts : SLOT_NAMES[c]);
 const PART_BARS = ['speed', 'grip', 'toughness'] as const;
 const JOBS_SHOWN = 3;
 // Slots that can be left empty get a "none" option first; the others start with their stock item.
-const OPTIONAL: Slot[] = ['rim', 'mirror', 'sticker', 'roof', 'face'];
-const NONE: Partial<Record<Cat, L10n>> = { rim: G.none_rim, face: G.none_face };
+const OPTIONAL: Slot[] = ['rim', 'front', 'mirror', 'sticker', 'roof', 'face'];
+const NONE: Partial<Record<Cat | Slot, L10n>> = { rim: G.none_rim, face: G.none_face };
 const OPTIONS = {} as Record<Slot, (CosmeticDef | null)[]>;
 for (const s of SLOTS) OPTIONS[s] = [...(OPTIONAL.includes(s) ? [null] : []), ...COSMETICS.filter((c) => c.slot === s)];
 const HORN_PREVIEW_MS = 450; // held horns sound this long in the preview; tunes play through
 
+const FERRY_HORN = 'horn_vapur';
+// The car of the track with its key: as it comes, without what the player's own vehicles wear.
+const PROMISED: Look = { ...Object.fromEntries(SLOTS.map((s) => [s, null])), front: RAM.id, horn: FERRY_HORN, parts: { engine: 0, tyres: 0, body: 0 } };
+
 // What the slot wears now: an id, or null for an empty optional slot.
 const equippedId = (slot: Slot): string | null => equipped(slot) ?? OPTIONS[slot][0]?.id ?? null;
 
-type Cta = { label: string; act?: () => void; short?: boolean };
+type Cta = { label: string; act?: () => void; short?: boolean; plain?: boolean };
 
 export type GarageOpts = {
   onClose?: () => void;
   onRoad?: boolean; // opened from a place mid-shift
   orders?: ItemDef[]; // the running orders' items: vehicles that can't carry them can't be picked
+  at?: string; // the vehicle or cosmetic it opens at
 };
 
 export function createGarage(root: HTMLElement) {
@@ -160,7 +187,9 @@ export function createGarage(root: HTMLElement) {
   let opts: GarageOpts = {};
   let cat: Cat = 'dealer';
   let veh: VehicleId = 'sedan'; // shown in the dealer
-  let part: PartId = 'engine'; // selected in the parts category: its next level is tried on
+  let build: BuildState | null = null; // the car the daily track is at, until it is the player's: last in the dealer's row
+  let day: number | null = null; // of that car: the day it is looked at, null = as it stands
+  let part: Upgrade = 'engine'; // selected in the parts category: its next level is tried on
   let fitted = 0; // timer: a part was just bought and stands on the car as it is
   let sel: string | null = null; // selected option in a cosmetic category (tried on unless equipped)
   let cta: Cta | null = null;
@@ -175,13 +204,29 @@ export function createGarage(root: HTMLElement) {
 
   const shownVehicle = (): VehicleDef => (cat === 'dealer' ? VEHICLES[veh] : activeVehicle());
   const owned = (): PartLevels => partLevels(activeVehicleId());
-  const nextLevel = () => Math.min(PART_MAX, owned()[part] + 1);
-  const trying = () => cat === 'parts' && !fitted && owned()[part] < PART_MAX;
-  const look = (): Look =>
-    trying() ? { parts: { [part]: nextLevel() } } : isSlot(cat) && sel !== equippedId(cat) ? { [cat]: sel } : {};
-  const count = () => (cat === 'dealer' ? VEHICLE_ORDER.length : cat === 'parts' ? PARTS.length : OPTIONS[cat].length);
+  const nextLevel = (p: PartId) => Math.min(PART_MAX, owned()[p] + 1);
+  const trying = () => cat === 'parts' && (part === 'ram' ? !cosmeticOwned(RAM) : !fitted && owned()[part] < PART_MAX);
+  /** How many days the car on the stage has: of the one looked at, or as it stands. Before the first day the finished one. */
+  const daysShown = (car: BuildState) => day ?? (car.done || BUILD_STEPS.length);
+  function look(): Look {
+    if (trying()) return part === 'ram' ? { front: RAM.id } : { parts: { [part]: nextLevel(part) } };
+    if (isSlot(cat)) return sel !== equippedId(cat) ? { [cat]: sel } : {};
+    const car = cat === 'dealer' && building(veh);
+    if (!car) return {};
+    const done = daysShown(car);
+    return done < BUILD_STEPS.length ? { build: { ...car, done } } : PROMISED;
+  }
+  const readBuild = () => {
+    const b = buildState();
+    takeFinished(b);
+    if (b?.done !== build?.done) day = null; // a day further: as it stands now
+    build = b && !ownsVehicle(b.vehicle) ? b : null;
+  };
+  const building = (id: string) => (build?.vehicle === id ? build : null);
+  const dealer = (): VehicleId[] => (build ? [...dealerVehicles(), build.vehicle] : dealerVehicles());
+  const count = () => (cat === 'dealer' ? dealer().length : cat === 'parts' ? UPGRADES.length : OPTIONS[cat].length);
   const index = () =>
-    cat === 'dealer' ? VEHICLE_ORDER.indexOf(veh) : cat === 'parts' ? PARTS.indexOf(part) : OPTIONS[cat].findIndex((o) => (o?.id ?? null) === sel);
+    cat === 'dealer' ? dealer().indexOf(veh) : cat === 'parts' ? UPGRADES.indexOf(part) : OPTIONS[cat].findIndex((o) => (o?.id ?? null) === sel);
 
   function button(parent: HTMLElement, cls: string, onClick: () => void, text?: string) {
     const b = el('button', cls, parent, text);
@@ -208,6 +253,7 @@ export function createGarage(root: HTMLElement) {
   function setCat(next: Cat) {
     if (cat === next) return;
     cat = next;
+    day = null;
     unfit();
     veh = activeVehicle().id; // back to the equipped loadout
     sel = isSlot(cat) ? equippedId(cat) : null;
@@ -218,11 +264,13 @@ export function createGarage(root: HTMLElement) {
   }
 
   function pick(i: number, sound = true) {
-    if (cat === 'dealer') veh = VEHICLE_ORDER[i];
-    else if (cat === 'parts') {
-      part = PARTS[i];
+    if (cat === 'dealer') {
+      veh = dealer()[i];
+      day = null;
+    } else if (cat === 'parts') {
+      part = UPGRADES[i];
       unfit();
-      if (sound) partSound(nextLevel());
+      if (sound) partSound(part);
     } else {
       const o = OPTIONS[cat][i];
       sel = o?.id ?? null;
@@ -241,60 +289,79 @@ export function createGarage(root: HTMLElement) {
   }
 
   // What a part does, heard (and for the engine seen) on the car.
-  function partSound(level: number) {
-    if (part !== 'engine') return playSfx(PART_SFX[part]!, 0.8);
+  function partSound(p: Upgrade, level = p === 'ram' ? 0 : nextLevel(p)) {
+    if (p !== 'engine') return playSfx(PART_SFX[p]!, 0.8);
     const v = activeVehicle();
     revEngine(withParts(v, { ...owned(), engine: level }).sound);
     if (!noStage) spitFlames(v, level);
   }
 
-  function fitPart(price: number) {
+  function fitPart(p: PartId, price: number) {
     unfit();
     // Before the purchase redraws the page: the bought level stands alone for a moment.
     fitted = window.setTimeout(() => {
       fitted = 0;
       update();
     }, FITTED_MS);
-    if (!buyPart(activeVehicleId(), part, price)) return unfit();
+    if (!buyPart(activeVehicleId(), p, price)) return unfit();
     playSfx('cash');
-    partSound(owned()[part]);
+    partSound(p, owned()[p]);
   }
 
   const step = (d: number, sound = true) => pick((index() + d + count()) % count(), sound);
 
   // ---------- rules ----------
-  function vehicleCta(v: VehicleDef): Cta {
-    if (activeVehicleId() === v.id) return { label: tx(G.upgrade), act: () => setCat('parts') };
-    if (opts.orders?.some((i) => !carries(v, i))) return { label: tx(G.finish_order) };
-    if (ownsVehicle(v.id)) {
-      const pickOwn = () => {
-        if (trialAhead()) holdTrial(true); // they chose what to drive next
-        selectVehicle(v.id);
-      };
-      return { label: tx(G.select), act: pickOwn };
-    }
-    const short = v.price - walletBalance();
-    if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };
-    return { label: tx(G.buy, { p: money(v.price) }), act: () => buyVehicle(v.id, v.price) && playSfx('cash') };
+  const canCarry = (v: VehicleDef) => !opts.orders?.some((i) => !carries(v, i));
+  const watchCta = (): Cta => ({ label: tx(G.watch), act: () => watchUnseen(root, update, { ride: (id) => canCarry(VEHICLES[id]) }) });
+
+  function buildCta(car: BuildState): Cta {
+    if (sceneUnseen()) return watchCta();
+    return car.done ? { label: tx(G.watch_again), act: () => watchAgain(root, car, update), plain: true } : { label: '' };
   }
 
-  function partCta(): Cta {
-    if (owned()[part] === PART_MAX) return { label: tx(G.part_full) };
-    const price = partPrice(activeVehicle(), nextLevel());
+  function vehicleCta(v: VehicleDef): Cta {
+    const car = building(v.id);
+    if (car) return buildCta(car);
+    if (sceneUnseen()?.vehicle === v.id && !sceneFailed()) return watchCta();
+    if (activeVehicleId() === v.id) return { label: tx(G.upgrade), act: () => setCat('parts') };
+    if (!canCarry(v)) return { label: tx(G.finish_order) };
+    if (ownsVehicle(v.id)) return { label: tx(G.select), act: () => selectVehicle(v.id) };
+    const short = v.price - walletBalance();
+    if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };
+    return { label: tx(G.buy, { p: money(v.price) }), act: () => forSale(v) && buyVehicle(v.id, v.price) && playSfx('cash') };
+  }
+
+  function partCta(p: PartId): Cta {
+    if (owned()[p] === PART_MAX) return { label: tx(G.part_full) };
+    const price = partPrice(activeVehicle(), nextLevel(p));
     const short = price - walletBalance();
     if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };
-    return { label: tx(G.buy, { p: money(price) }), act: () => fitPart(price) };
+    return { label: tx(G.buy, { p: money(price) }), act: () => fitPart(p, price) };
   }
   const canUpgrade = () => PARTS.some((p) => owned()[p] < PART_MAX && partPrice(activeVehicle(), owned()[p] + 1) <= walletBalance());
 
+  /** The cosmetic in the panel, and its slot: the ram stands among the parts. */
+  const shownItem = (): [Slot, CosmeticDef | null] | null =>
+    isSlot(cat) ? [cat, OPTIONS[cat][index()] ?? null] : cat === 'parts' && part === 'ram' ? ['front', RAM] : null;
+  const toWin = () => {
+    const c = shownItem()?.[1];
+    return !!c?.reward && cosmeticLocked(c);
+  };
   const cosmeticOwned = (c: CosmeticDef | null) => !c || ownsCosmetic(c.id, c.price);
   const cosmeticLocked = (c: CosmeticDef | null) => !!c && !cosmeticOwned(c) && (!!c.reward || !isCosmeticUnlocked(c.id));
   const giftText = (n: number | null) => tx(n === 1 ? G.gift_next : G.gift_in, { n: n ?? '?' });
   const lockText = (c: CosmeticDef) => c.reward ? giftText(rewardsUntil(c.id)) : tx(isGiftCosmetic(c.id) ? G.gift_at : G.locked_at, { rank: tx(cosmeticRank(c.id)!.name) });
 
+  // The bare slot is selected with it: still tried on, the thing would stay on the car.
+  function takeOff(slot: Slot) {
+    if (slot === cat) sel = OPTIONS[slot][0]?.id ?? null;
+    scrollToSel = true;
+    equip(slot, null);
+  }
+
   function cosmeticCta(slot: Slot, c: CosmeticDef | null): Cta {
     if (cosmeticLocked(c)) return { label: lockText(c!) };
-    if ((c?.id ?? null) === equippedId(slot)) return { label: tx(G.on) };
+    if ((c?.id ?? null) === equippedId(slot)) return c && c.price !== 0 && slot !== 'paint' ? { label: tx(G.take_off), act: () => takeOff(slot), plain: true } : { label: tx(G.on) };
     if (cosmeticOwned(c)) return { label: tx(G.equip), act: () => equip(slot, !c || c.price === 0 ? null : c.id) };
     const short = c!.price - walletBalance();
     if (short > 0) return { label: tx(G.short, { p: money(short) }), short: true };
@@ -303,9 +370,10 @@ export function createGarage(root: HTMLElement) {
 
   // Short state line for a card or the panel tag: [text, class].
   function vehicleState(v: VehicleDef): [string, string] {
+    const car = building(v.id);
+    if (car) return [car.done ? `${car.done}/${BUILD_STEPS.length}` : tx(G.build_days, { n: BUILD_STEPS.length }), 'is-build'];
     if (activeVehicleId() === v.id) return [tx(G.in_use), 'is-on'];
     if (ownsVehicle(v.id)) return [tx(G.owned), ''];
-    if (trialAhead()?.vehicle === v.id) return [tx(G.lent), 'is-on'];
     return [money(v.price), v.price > walletBalance() ? 'is-short' : 'is-price'];
   }
 
@@ -329,11 +397,12 @@ export function createGarage(root: HTMLElement) {
     const a = el('span', cls, parent);
     if (typeof item === 'string') pic(`ui/garage/${PART_TEXT[item].pic}.webp`, '', 'gar-pic', a);
     else if (item && 'spec' in item) {
-      a.style.setProperty('--art', item.paint);
+      const car = building(item.id);
+      a.style.setProperty('--art', buildOf(item.id) ? '#7fb3a6' : factoryPaint(item)); // one that all of its colours stand out on
       a.classList.add('is-plate');
-      pic(vehiclePic(item.id), item.emoji, 'gar-pic', a);
+      pic(car ? buildPic(car.done ? car : { ...car, done: BUILD_STEPS.length }) : vehiclePic(item.id), item.emoji, 'gar-pic', a);
     } else if (cat === 'paint' && !(item as CosmeticDef).deco) {
-      el('i', 'gar-swatch', a).style.setProperty('--sw', (item as CosmeticDef).color || activeVehicle().paint);
+      el('i', 'gar-swatch', a).style.setProperty('--sw', (item as CosmeticDef).color || factoryPaint(activeVehicle()));
     } else pic(`ui/${item ? `garage/${item.pic}` : 'items/none'}.webp`, '', 'gar-pic', a);
   }
 
@@ -400,7 +469,7 @@ export function createGarage(root: HTMLElement) {
       pic(`ui/${CAT_PIC[c]}.webp`, '', 'gar-cat-ico', b);
       el('span', 'gar-cat-name', b, catName(c));
       if (c === 'parts' && canUpgrade()) b.classList.add('is-hot');
-      el('kbd', 'kbd', b, String(i + 1));
+      el('kbd', 'kbd', b, String((i + 1) % 10)); // the tenth is on 0
       if (cat === c) on = b;
     });
     // On small screens the rail is a row that scrolls.
@@ -412,10 +481,10 @@ export function createGarage(root: HTMLElement) {
     strip.textContent = '';
     const at = index();
     const items: (VehicleDef | CosmeticDef | PartId | null)[] =
-      cat === 'dealer' ? VEHICLE_ORDER.map((id) => VEHICLES[id]) : cat === 'parts' ? PARTS : OPTIONS[cat];
+      cat === 'dealer' ? dealer().map((id) => VEHICLES[id]) : cat === 'parts' ? [...PARTS, RAM] : OPTIONS[cat];
     items.forEach((item, i) => {
       const p = typeof item === 'string' ? item : null;
-      const [state, cls] = p ? partState(p) : cat === 'dealer' ? vehicleState(item as VehicleDef) : cosmeticState(cat as Slot, item as CosmeticDef | null);
+      const [state, cls] = p ? partState(p) : cat === 'dealer' ? vehicleState(item as VehicleDef) : cosmeticState(cat === 'parts' ? 'front' : (cat as Slot), item as CosmeticDef | null);
       const card = button(strip, `gar-card${i === at ? ' is-sel' : ''}${cls ? ` ${cls}` : ''}${item && typeof item === 'object' && 'reward' in item ? ' is-gift' : ''}`, () => (i === at ? replay() : pick(i)));
       card.setAttribute('aria-pressed', String(i === at));
       art(card, 'gar-card-art', item);
@@ -473,6 +542,46 @@ export function createGarage(root: HTMLElement) {
     }
   }
 
+  // The seven days: what is on the car, and what is still to come instead of a price.
+  function buildDays(parent: HTMLElement, car: BuildState) {
+    el('p', 'gar-pan-how', parent, tx(G.build_how));
+    const list = el('ol', 'gar-days', parent);
+    BUILD_STEPS.forEach((step, i) => {
+      const li = el('li', i < car.done ? 'is-got' : i === car.done ? 'is-next' : '', list);
+      const b = button(li, 'gar-day', () => {
+        day = i + 1;
+        update();
+      });
+      b.title = tx(STEP[step].part);
+      b.setAttribute('aria-label', `${i + 1}. ${tx(STEP[step].part)}`);
+      b.setAttribute('aria-pressed', String(i + 1 === daysShown(car)));
+      pic(STEP[step].pic, String(i + 1), 'gar-job-ico', b);
+      el('span', '', b, tx(STEP[step].part));
+    });
+    // Where the list is a row of pictures: the name of one of them.
+    const named = day ?? car.done + 1;
+    el('p', 'gar-days-next', parent, tx(day === null ? G.build_next : G.build_day, { n: named, part: tx(STEP[BUILD_STEPS[named - 1]].part) }));
+  }
+
+  function colors(parent: HTMLElement, id: VehicleId) {
+    const { color } = buildState(id)!;
+    const box = el('div', 'gar-colors', parent);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', tx(G.color));
+    for (const c of buildOf(id)!.colors) {
+      const b = button(box, 'gar-color', () => {
+        pickColor(id, c.id);
+        day = null;
+        update();
+      });
+      b.title = tx(c.name);
+      b.setAttribute('aria-label', tx(c.name));
+      b.setAttribute('aria-pressed', String(c.color === color));
+      el('i', 'gar-swatch', b).style.setProperty('--sw', c.color);
+    }
+    el('p', 'gar-pan-note', parent, tx(building(id) ? G.color_until : G.color_once));
+  }
+
   function renderPanel() {
     const p = dom!.panel;
     p.textContent = '';
@@ -486,38 +595,29 @@ export function createGarage(root: HTMLElement) {
       el('h3', 'gar-pan-name', ht, tx(v.name));
       const [state, cls] = vehicleState(v);
       el('span', `gar-pan-tag num ${cls}`, ht, state);
-      el('p', 'gar-pan-blurb', body, tx(v.blurb));
-      const trial = trialAhead();
-      if (trial?.vehicle === v.id) {
-        el('p', 'gar-pan-how', body, tx(trial.waiting ? G.lent_wait : G.lent_next));
-        // The big button is the choice at hand; buying it steps back.
-        const buy = vehicleCta(v);
-        if (buy.act) el('span', '', button(body, 'gar-listen', buy.act), buy.label);
-        else el('p', 'gar-pan-how', body, `${money(v.price)} · ${buy.label}`);
-        cta = {
-          label: tx(trial.waiting ? G.lent_take : G.lent_leave),
-          act: () => {
-            holdTrial(!trial.waiting);
-            update();
-          },
-        };
-      } else cta = vehicleCta(v);
+      cta = vehicleCta(v);
+      const car = building(v.id);
+      if (car) buildDays(body, car);
+      else el('p', 'gar-pan-blurb', body, tx(v.blurb));
+      if (colorPending() === v.id || (car && buildParts(car).paint)) colors(body, v.id);
       bars(body, v, [...PART_BARS, 'cargo'], partLevels(v.id));
       const jobs = jobsOpenedBy(v).slice(0, JOBS_SHOWN);
-      const jb = el('div', 'gar-jobs', body);
-      el('span', 'gar-jobs-title', jb, tx(v.price ? G.jobs : G.jobs_own));
-      for (const j of jobs) {
-        const row = el('span', 'gar-job', jb);
-        pic(j.icon, '', 'gar-job-ico', row);
-        el('span', '', row, tx(j.name));
-        el('b', 'num', row, tx(G.job_pay, { n: decimal(j.pay) }));
+      if (jobs.length) {
+        const jb = el('div', 'gar-jobs', body);
+        el('span', 'gar-jobs-title', jb, tx(v.price ? G.jobs : G.jobs_own));
+        for (const j of jobs) {
+          const row = el('span', 'gar-job', jb);
+          pic(j.icon, '', 'gar-job-ico', row);
+          el('span', '', row, tx(j.name));
+          el('b', 'num', row, tx(G.job_pay, { n: decimal(j.pay) }));
+        }
       }
       const perks = el('ul', 'gar-perks', body);
       for (const pk of v.perks) el('li', '', perks, tx(pk));
-    } else if (cat === 'parts') {
+    } else if (cat === 'parts' && part !== 'ram') {
       const v = activeVehicle();
       const now = owned();
-      const level = trying() ? nextLevel() : now[part];
+      const level = trying() ? nextLevel(part) : now[part];
       const text = partText(v, part, level);
       art(head, 'gar-pan-art', part);
       const ht = el('div', 'gar-pan-htext', head);
@@ -529,10 +629,9 @@ export function createGarage(root: HTMLElement) {
       const earns = el('p', 'gar-pay', body);
       pic('ui/items/money.webp', '', 'gar-job-ico', earns);
       earns.append(`${trying() || !pay ? tx(G.pay_level) : tx(G.pay_total, { n: pay })}`);
-      cta = partCta();
+      cta = partCta(part);
     } else {
-      const slot = cat;
-      const c = OPTIONS[slot][index()] ?? null;
+      const [slot, c] = shownItem()!;
       art(head, 'gar-pan-art', c);
       const ht = el('div', 'gar-pan-htext', head);
       el('h3', 'gar-pan-name', ht, tx(c?.name ?? NONE[slot] ?? G.none));
@@ -547,15 +646,22 @@ export function createGarage(root: HTMLElement) {
         const n = rewardsUntil(c.id);
         if (n) el('p', 'gar-pan-how', body, tx(n === 1 ? G.day_next : G.day_how, { n }));
       }
+      if (c === RAM) el('p', 'gar-pan-blurb', body, tx(G.ram_how));
+      if (c?.id === FERRY_HORN) el('p', 'gar-pan-blurb', body, tx(G.horn_how));
       cta = cosmeticCta(slot, c);
     }
-    if (isSlot(cat) && !cta.act && OPTIONS[cat][index()]?.reward && cosmeticLocked(OPTIONS[cat][index()])) return; // nothing to press: the text above says how
+    if (!cta.act && (cat === 'dealer' ? building(veh) : toWin())) return; // nothing to press: the text above says how
     const foot = el('div', 'gar-pan-foot', p);
-    const b = button(foot, `btn gar-cta${cta.act ? ' btn-primary' : ''}`, () => cta?.act?.());
+    const b = button(foot, `btn gar-cta${cta.act && !cta.plain ? ' btn-primary' : ''}`, () => cta?.act?.());
     b.disabled = !cta.act;
     el('span', 'btn-label', b, cta.label);
     if (cta.act) el('kbd', 'kbd', b, 'Enter');
     if (cta.short) el('p', 'gar-pan-note', foot, tx(G.foot));
+  }
+
+  function dayText(car: BuildState): string {
+    const n = daysShown(car);
+    return tx(day === null && !car.done ? G.build_goal : n === car.done ? G.build_now : n < car.done ? G.build_was : G.build_will, { n });
   }
 
   function renderHole() {
@@ -564,9 +670,10 @@ export function createGarage(root: HTMLElement) {
     d.prev.hidden = d.next.hidden = !dealer;
     d.prev.setAttribute('aria-label', tx(G.prev));
     d.next.setAttribute('aria-label', tx(G.next));
-    d.badge.hidden = !noStage && !trying() && (!isSlot(cat) || sel === equippedId(cat));
-    d.badge.textContent = tx(noStage ? G.no_stage : isSlot(cat) && OPTIONS[cat][index()]?.reward && cosmeticLocked(OPTIONS[cat][index()]) ? G.try_gift : G.try_on);
-    d.hint.textContent = tx(G.drag);
+    const car = dealer ? building(veh) : null;
+    d.badge.hidden = !noStage && !car && !trying() && (!isSlot(cat) || sel === equippedId(cat));
+    d.badge.textContent = noStage ? tx(G.no_stage) : car ? dayText(car) : tx(toWin() ? G.try_gift : isSlot(cat) && cosmeticOwned(OPTIONS[cat][index()]) ? G.try_own : G.try_on);
+    d.hint.textContent = tx(car ? G.build_hint : G.drag);
     d.hint.hidden = noStage || (cat !== 'dealer' && cat !== 'parts' && cat !== 'paint'); // over the car in the close-ups
     d.face.hidden = cat !== 'face';
     if (cat === 'face') {
@@ -582,11 +689,12 @@ export function createGarage(root: HTMLElement) {
   function renderStage() {
     if (noStage) return;
     dressStage(shownVehicle(), look());
-    focusStage(cat === 'dealer' ? null : cat === 'parts' ? part : cat);
+    focusStage(cat === 'dealer' ? null : cat === 'parts' ? (part === 'ram' ? 'front' : part) : sel === FERRY_HORN ? 'ferry' : cat);
   }
 
   function update() {
     if (!open || !dom) return;
+    readBuild();
     renderTop();
     renderRail();
     renderStrip();
@@ -599,12 +707,12 @@ export function createGarage(root: HTMLElement) {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!open) return;
+      if (!open || buildSceneOpen()) return;
       e.stopImmediatePropagation();
       const k = e.key;
       const arrow = k === 'ArrowLeft' || k === 'ArrowRight';
       if (e.repeat && !arrow) return;
-      const n = Number(k);
+      const n = k === '0' ? 10 : Number(k);
       if (k === 'Escape' || k.toLowerCase() === 'g') close();
       else if (n >= 1 && n <= CATS.length) setCat(CATS[n - 1]);
       else if (arrow) step(k === 'ArrowLeft' ? -1 : 1, !e.repeat);
@@ -627,9 +735,13 @@ export function createGarage(root: HTMLElement) {
     open(at: GarageTab, o: GarageOpts = {}) {
       opts = o;
       noStage = false;
-      cat = at === 'vehicles' ? 'dealer' : at === 'parts' ? 'parts' : 'paint';
-      veh = activeVehicle().id;
-      sel = isSlot(cat) ? equippedId(cat) : null;
+      readBuild();
+      const item = cosmetic(o.at);
+      cat = item === RAM ? 'parts' : item && isSlot(item.slot) ? item.slot : at === 'vehicles' ? 'dealer' : at === 'parts' ? 'parts' : 'paint';
+      veh = dealer().find((id) => id === o.at) ?? activeVehicle().id;
+      day = null;
+      if (item === RAM) part = 'ram';
+      sel = isSlot(cat) ? item?.id ?? equippedId(cat) : null;
       scrollToSel = true;
       open = true;
       setGarageAudio(true);
@@ -667,6 +779,10 @@ export function createGarage(root: HTMLElement) {
     },
     isOpen: () => open,
     close,
-    show: (id: VehicleId) => pick(VEHICLE_ORDER.indexOf(id)), // turns the dealer to a vehicle (tools/models/bake_vehicle_pics.mjs)
+    // For the pictures (tools/models/bake_vehicle_pics.mjs, bake_build_pics.mjs): turns the dealer to a vehicle.
+    show(id: VehicleId, as?: BuildState) {
+      pick(dealer().indexOf(id));
+      if (as) dressStage(VEHICLES[id], { build: as });
+    },
   };
 }

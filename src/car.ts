@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { DriveInput } from './input';
 import { lateralGrip } from './tire';
 import { settings } from './settings';
+import { PLAYER_SOLID } from './world/agentMesh';
 import { CAR_DIMS, WHEEL_LAYOUT, WHEEL_TRAVEL, createCarModel, modelParams, type CarModel } from './carModel';
 
 const DEG = Math.PI / 180;
@@ -58,6 +59,8 @@ const STUCK_SPEED = 0.8; // m/s
 const UNSTICK_PUSH = 2.6; // m/s away from the obstacle
 const UNSTICK_LIFT = 1.2; // m/s up, to unhook from curbs and bumpers
 const UNSTICK_YAW = 1.4; // rad/s
+// A two-wheeler shows this share of its steering: the GLB's fork stays put, and the tyre goes through its leg past 8 degrees.
+const FORK_STEER = 0.28;
 const HOLD_SPEED = 1; // m/s
 const HOLD_DECEL = 2; // m/s², holds slopes up to ~11°
 const SLIP_READ_SPEED = 0.3; // m/s
@@ -228,6 +231,7 @@ export class Car {
   private readonly prevPos = new THREE.Vector3(0, SPAWN_Y, 0);
   private readonly prevQuat = new THREE.Quaternion();
   private readonly lastVel = new THREE.Vector3();
+  private ploughed = 0; // m/s of impact the next step reports for plough()
   private yawInertia = 1;
   private sag = 0; // m, static spring sag the visual body is raised by
   private handbrakeWindow = 0;
@@ -275,7 +279,8 @@ export class Car {
         // Near-zero friction so a scraping body slides instead of snagging; restitution makes hits bounce.
         .setFriction(0.05)
         .setRestitution(0.4)
-        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max),
+        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max)
+        .setSolverGroups(PLAYER_SOLID),
       this.body,
     );
   }
@@ -329,6 +334,7 @@ export class Car {
     this.boostTime = 0;
     this.driftRamp = 0;
     this.lastVel.set(0, 0, 0);
+    this.ploughed = 0;
     this.stats.gear = 1;
     this.stuckTime = 0;
     this.beachedTime = 0;
@@ -399,6 +405,17 @@ export class Car {
     return this.flippedTime >= FLIP_TIME;
   }
 
+  // The battering ram went through a car: `keep` (< 1) of the speed is left, the way it was going. Never a push. `impact`:
+  // what the hit counts as.
+  plough(keep: number, impact: number) {
+    const v = this.body.linvel();
+    const lost = Math.min(keep, 1) - 1;
+    this.body.setLinvel({ x: v.x + v.x * lost, y: v.y, z: v.z + v.z * lost }, true);
+    this.lastVel.x += v.x * lost;
+    this.lastVel.z += v.z * lost;
+    this.ploughed = impact;
+  }
+
   // Call once per fixed step, before world.step().
   step(input: DriveInput, dt: number) {
     const p = this.params;
@@ -417,6 +434,8 @@ export class Car {
     const hit = Math.hypot(lv.x - this.lastVel.x, lv.y - this.lastVel.y + 9.81 * dt, lv.z - this.lastVel.z);
     stats.impact = hit >= IMPACT_MIN ? hit * this.hitHardness() : 0;
     if (stats.impact < IMPACT_MIN) stats.impact = 0;
+    stats.impact = Math.max(stats.impact, this.ploughed);
+    this.ploughed = 0;
 
     up.set(0, 1, 0).applyQuaternion(quat);
     down.copy(up).negate();
@@ -718,7 +737,7 @@ export class Car {
       const { pivot, spin } = this.model.wheels[i];
       // Clamped so the wheel stays inside its arch.
       pivot.position.y = Math.min(Math.max(HARDPOINT_Y - this.sag - w.susp, WHEEL_TRAVEL.min), WHEEL_TRAVEL.max);
-      pivot.rotation.y = w.steer;
+      pivot.rotation.y = this.model.leans ? w.steer * FORK_STEER : w.steer;
       spin.rotation.x = (w.spin * CAR_DIMS.wheelR) / (this.model.dims.wheelR[i] * g.scale.y);
     });
   }

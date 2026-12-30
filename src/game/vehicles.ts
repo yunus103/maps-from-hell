@@ -1,10 +1,10 @@
-// The eight courier vehicles: physics, cargo rules, toughness and pay, all as data. Pure (no three.js), so the
+// The nine courier vehicles: physics, cargo rules, toughness and pay, all as data. Pure (no three.js), so the
 // order logic and tools/orderSim.ts can read it.
 import type { VehicleSpec } from '../car';
 import type { ItemDef, L10n, PackageKind } from './types';
-import { PARTS, activeParts, activeVehicleId, onEconomyChange, type PartId, type PartLevels } from './economy';
+import { PARTS, activeParts, activeVehicleId, onEconomyChange, ownsVehicle, wonColor, type PartId, type PartLevels } from './economy';
 
-export type VehicleId = 'sedan' | 'moto' | 'minivan' | 'van' | 'taxi' | 'hatch' | 'esuv' | 'muscle';
+export type VehicleId = 'sedan' | 'moto' | 'minivan' | 'van' | 'taxi' | 'hatch' | 'esuv' | 'muscle' | 'super';
 
 // Engine voice, read by audio.ts every frame. Frequencies follow rpm / 30; sub and rough are mix levels of the
 // half-frequency square and the 2.02x triangle; the lowpass cutoff is lpBase + rev * lpRev + throttle * lpThr.
@@ -25,11 +25,12 @@ export interface VehicleDef {
   name: L10n;
   blurb: L10n;
   emoji: string;
-  price: number;
+  price: number; // ₺, and what its parts cost goes by it
+  won?: true; // never for sale: the daily track builds it (builds.ts). Not to be offered anywhere until it is owned
   // GLB under public/models/vehicles/ (true size: spec.scale only sizes the physics box); null = the hero sedan
   // scaled by spec.scale and tinted `paint` as a placeholder.
   model: string | null;
-  paint: string; // stock colour
+  paint: string; // stock colour; read it with factoryPaint()
   camScale: number; // × chase-camera distance, so small and big vehicles fill the frame alike
   spec: VehicleSpec;
   damageMul: number; // × health lost per hit
@@ -40,7 +41,7 @@ export interface VehicleDef {
   tipMul: number;
   fragileCare: number; // × condition lost by fragile packages (orders.updatePackage)
   sound: EngineSound;
-  bars: { speed: number; grip: number; toughness: number; cargo: number }; // 1..5, garage display only
+  bars: { speed: number; grip: number; toughness: number; cargo: number }; // 1..5.5, garage display only
   turnCircle: number; // m across a full-lock U-turn at 20-30 km/h, measured with the real car: which streets fit one (route.ts)
   // What fits, for vehicle-specific orders: 0 small parcels only, 1 car boot, 2 big jobs (minivan, SUV), 3 biggest (panel van).
   cargoTier: 0 | 1 | 2 | 3;
@@ -307,13 +308,56 @@ export const VEHICLES: Record<VehicleId, VehicleDef> = {
     cargoTier: 1,
     perks: [
       t('Customers tip 25% more for the show', 'Müşteri gösteriye %25 fazla bahşiş verir'),
-      t('Top speed and a huge launch', 'En yüksek hız, en sert kalkış'),
+      t('Very fast, with a huge launch', 'Çok hızlı, kalkışı da sert'),
       t('Loose tail that is easy to hold in a drift', 'Arkası kolay kayar, drifti tutmak kolay'),
+    ],
+  },
+  super: {
+    id: 'super',
+    name: t('Stallion', 'Aygır'),
+    blurb: t('Pulled out of a scrapyard, and nobody has caught it since. Hates walls and speed bumps alike.', 'Hurdadan çıktı, o gün bugündür tutan yok. Duvarı da sevmez, kasisi de.'),
+    emoji: '🐎',
+    price: 16000,
+    won: true,
+    model: 'super.glb',
+    paint: '#c4161c',
+    camScale: 1,
+    spec: {
+      massScale: 1.1,
+      tune: {
+        engineForce: 1.9, maxSpeed: 1.45, frontGrip: 1.2, rearGrip: 1.24, powerOversteer: 0.7, yawInertia: 0.92, comHeight: 0.8, brakeForce: 1.2,
+        highSpeedStability: 1.5,
+      },
+      scale: { x: 1.05, y: 0.8, z: 1.015 },
+    },
+    damageMul: 1.25,
+    heavyLoad: 1,
+    noHeavy: true,
+    heavyFirst: false,
+    fareMul: {},
+    tipMul: 1,
+    fragileCare: 1,
+    // A flat-plane V8: next to no rumble, a hard edge, and it goes on revving where Kaslı has long changed gear.
+    sound: { idle: 1150, span: 7600, sub: 0.25, rough: 0.6, lpBase: 520, lpRev: 2300, lpThr: 900, vol: 1.05, electric: false },
+    bars: { speed: 5.5, grip: 5.5, toughness: 2, cargo: 1 },
+    turnCircle: 9.5,
+    cargoTier: 0,
+    perks: [
+      t('The fastest thing in the city, and it sticks to the road', 'Şehrin en hızlısı, yola da yapışır'),
+      t('Every hit hurts 25% more', 'Her darbe %25 daha çok acıtır'),
+      t('No heavy or bulky parcels', 'Ağır ve büyük paket almaz'),
     ],
   },
 };
 
-export const VEHICLE_ORDER: VehicleId[] = ['sedan', 'moto', 'minivan', 'van', 'taxi', 'hatch', 'esuv', 'muscle'];
+export const VEHICLE_ORDER: VehicleId[] = ['sedan', 'moto', 'minivan', 'van', 'taxi', 'hatch', 'esuv', 'muscle', 'super'];
+
+/** To be bought: neither the player's already nor one that can only be won. */
+export const forSale = (v: VehicleDef): boolean => !v.won && !ownsVehicle(v.id);
+/** What the dealer shows. */
+export const dealerVehicles = (): VehicleId[] => VEHICLE_ORDER.filter((id) => ownsVehicle(id) || forSale(VEHICLES[id]));
+/** The stock colour; for a car that was won the one it was painted in. */
+export const factoryPaint = (v: VehicleDef): string => wonColor(v.id) ?? v.paint;
 
 // ---------- parts: three levels of engine, tyres and body per vehicle ----------
 // Per level, on top of the vehicle's own tune. Tyres raise both axles alike and leave the handbrake's hold on the rear
@@ -373,11 +417,11 @@ export const payOf = (l: PartLevels): number => 1 + PAY_PER_LEVEL * PARTS.reduce
 // × what a believed lie moves into YOLDAŞ's safe: the electric SUV is her cousin.
 export const safeCutMul = (): number => (active.id === 'esuv' ? 0.5 : 1);
 
-// Garage bars, 0..1: the vehicle's own 1..5 plus half a step per part level.
+// Garage bars, 0..1: the vehicle's own 1..5.5 plus half a step per part level.
 const BAR_PART: Partial<Record<keyof VehicleDef['bars'], PartId>> = { speed: 'engine', grip: 'tyres', toughness: 'body' };
 export function barOf(v: VehicleDef, bar: keyof VehicleDef['bars'], levels: PartLevels): number {
   const part = BAR_PART[bar];
-  return (v.bars[bar] + (part ? levels[part] * 0.5 : 0)) / 6.5;
+  return (v.bars[bar] + (part ? levels[part] * 0.5 : 0)) / 7;
 }
 
 export const carries = (v: VehicleDef, item: ItemDef): boolean => !(v.noHeavy && isBulky(item));

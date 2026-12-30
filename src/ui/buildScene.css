@@ -1,0 +1,121 @@
+/* The cutscenes of the car from the scrapyard (buildSceneShell.ts, buildScenePlayer.ts): a black sheet over everything, the picture in the
+   middle, the lines in the bar below it. */
+.bs {
+  position: absolute; inset: 0; z-index: 9; overflow: hidden; pointer-events: auto; cursor: pointer; color: var(--cream); background: #0b0908;
+  --bar-t: 11cqh; --bar-b: 15cqh; opacity: 1; transition: opacity 0.3s;
+}
+.bs.is-out { opacity: 0; }
+.bs-view { position: absolute; left: 0; right: 0; top: var(--bar-t); bottom: var(--bar-b); overflow: hidden; background: #000; }
+.bs-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: inherit; touch-action: manipulation; }
+.bs-black { position: absolute; inset: 0; z-index: 2; background: #0b0908; opacity: 0; }
+
+/* the day and how far the car is, in the bar above */
+.bs-head {
+  position: absolute; left: var(--inset-l); right: var(--inset-r); top: var(--safe-t); height: calc(var(--bar-t) - var(--safe-t));
+  display: flex; align-items: center; gap: 0.7em; font-size: 1.25em; opacity: 0; transition: opacity 0.5s 0.4s;
+}
+.bs.is-on .bs-head { opacity: 1; }
+.bs-head b { font-weight: 900; color: var(--gold); letter-spacing: 0.02em; }
+.bs-head span { font-weight: 800; }
+.bs-dots { display: flex; gap: 0.3em; margin-left: auto; }
+.bs-dots i { width: 0.62em; height: 0.62em; border-radius: 50%; border: 0.12em solid rgba(232, 220, 194, 0.45); }
+.bs-dots i.on { background: var(--gold); border-color: var(--gold); }
+
+/* the lines, in the bar below; over the cover while it lasts, skipping is for then too */
+.bs-foot {
+  position: absolute; z-index: 4; left: var(--inset-l); right: var(--inset-r); bottom: var(--safe-b); height: calc(var(--bar-b) - var(--safe-b));
+  display: grid; grid-template-columns: 7em minmax(0, 1fr) 7em; align-items: center;
+}
+.bs-say { grid-column: 2; display: flex; align-items: center; justify-content: center; gap: 0.9em; opacity: 0; transition: opacity 0.15s; }
+.bs-say.on { opacity: 1; animation: bs-say 0.22s ease-out; }
+@keyframes bs-say { from { transform: translateY(0.5em); } }
+.bs-face { flex: none; width: 5.2em; height: 5.2em; }
+.bs-face[hidden] { display: none; }
+.bs-face :is(img, .fb) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.bs-words { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15em; min-width: 0; }
+.bs-words b { padding: 0.05em 0.6em 0.1em; font-size: max(11px, 0.95em); font-weight: 900; color: var(--ink); border-radius: 0.4em; }
+.bs-words b.is-mechanic { background: #a3adb8; }
+.bs-words b.is-yoldas { background: var(--orange-hi); }
+.bs-words p { margin: 0; font-size: max(14px, 1.55em); font-weight: 800; line-height: 1.22; text-wrap: balance; }
+.bs-skip {
+  grid-column: 3; justify-self: end; min-width: 44px; min-height: 44px; padding: 0.3em 0.4em; cursor: pointer; background: none; border: 0;
+  font: 800 max(13px, 1.15em) var(--font); color: rgba(232, 220, 194, 0.72); animation: bs-skip 0.3s 0.7s both;
+}
+@keyframes bs-skip { from { opacity: 0; } }
+.bs.is-on .bs-foot { z-index: 1; transition: z-index 0s 0.5s; }
+.bs-skip:hover { color: var(--cream); }
+
+/* the stamp of the day, black around it until the picture is there */
+.bs-cover { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: #0b0908; transition: opacity 0.45s; }
+.bs.is-on .bs-cover { opacity: 0; pointer-events: none; }
+.bs-stamp {
+  display: flex; flex-direction: column; align-items: center; padding: 0.7em 2em 0.8em; color: var(--gold);
+  border: 0.34em solid currentColor; border-radius: 1em; outline: 0.12em solid currentColor; outline-offset: 0.35em; transform: rotate(-5deg);
+  animation: bs-stamp 0.34s cubic-bezier(.2, .8, .3, 1.15) both;
+}
+@keyframes bs-stamp { from { opacity: 0; transform: rotate(-11deg) scale(1.9); } }
+.bs-stamp b { font-size: 5em; font-weight: 900; line-height: 1; letter-spacing: 0.01em; }
+.bs-stamp span { margin-top: 0.25em; font-size: 1.9em; font-weight: 900; color: var(--cream); }
+
+/* YOLDAŞ, dressed up */
+.bs-phone {
+  position: absolute; z-index: 1; right: max(var(--inset-r), 7cqw); top: 50%; width: 17em; height: 17em; opacity: 0;
+  transform: translateY(-40%) rotate(14deg) scale(0.4); transition: transform 0.45s cubic-bezier(.2, .9, .3, 1.35), opacity 0.15s;
+}
+.bs-phone.on { opacity: 1; transform: translateY(-50%) rotate(4deg); }
+.bs-phone :is(img, .fb) { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0.5em 0 rgba(20, 15, 12, 0.35)); }
+
+/* the colours */
+.bs-pick {
+  position: absolute; z-index: 2; left: 50%; bottom: calc(var(--bar-b) + 1em); transform: translateX(-50%); cursor: default;
+  display: flex; align-items: center; gap: 1.1em; padding: 0.8em 1.1em; color: var(--ink); background: var(--paper);
+  border: var(--line); border-radius: 1.1em; box-shadow: var(--drop); animation: bs-pick 0.32s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+@keyframes bs-pick { from { opacity: 0; transform: translate(-50%, 1.6em); } }
+.bs-pick.is-out { opacity: 0; pointer-events: none; transform: translate(-50%, 1.2em); transition: opacity 0.2s, transform 0.2s; }
+.bs-pick strong { font-size: 1.25em; font-weight: 900; white-space: nowrap; }
+.bs-colors { display: flex; gap: 0.35em; }
+.bs-color {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.35em; width: 6.6em; min-height: 44px; padding: 0.4em 0.2em 0.3em;
+  font: 800 max(11px, 0.92em) var(--font); line-height: 1.1; color: var(--ink); background: none; border: 0; border-radius: 0.7em; cursor: pointer;
+}
+.bs-color i { width: 3.1em; height: 3.1em; border: 0.2em solid var(--ink); border-radius: 50%; box-shadow: inset 0 0.45em 0 rgba(255, 255, 255, 0.28); transition: transform 0.12s; }
+.bs-color.on { background: rgba(38, 34, 31, 0.10); }
+.bs-color.on i { outline: 0.22em solid var(--orange); outline-offset: 0.12em; transform: scale(1.06); }
+.bs-go {
+  min-height: 44px; padding: 0.5em 1.1em; font: 900 max(14px, 1.2em) var(--font); color: #fff; white-space: nowrap; background: var(--orange);
+  border: var(--line); border-radius: 0.8em; box-shadow: var(--drop); cursor: pointer;
+}
+.bs-go:hover { background: var(--orange-hi); }
+.bs :is(button):focus-visible { outline: 0.2em solid var(--gold); outline-offset: 0.15em; }
+
+/* phones on their side */
+@container app (max-height: 500px) {
+  .bs { --bar-t: 9cqh; --bar-b: max(17cqh, 58px); }
+  .bs-face { width: 44px; height: 44px; }
+  .bs-words b { font-size: 11px; }
+  .bs-words p { font-size: 14px; }
+  .bs-stamp b { font-size: 3.6em; }
+  .bs-phone { width: 12em; height: 12em; }
+  .bs-pick { padding: 0.5em 0.8em; gap: 0.7em; bottom: calc(var(--bar-b) + 0.4em); }
+  .bs-pick strong { display: none; }
+  .bs-color { width: 5.6em; }
+  .bs-color i { width: 30px; height: 30px; }
+}
+/* and upright: a taller picture, the lines with room under it */
+@container app (max-aspect-ratio: 1/1) {
+  .bs { --bar-t: max(9cqh, calc(var(--safe-t) + 44px)); --bar-b: 25cqh; }
+  .bs-foot { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .bs-say { grid-column: 1; justify-content: flex-start; padding: 0.4em 0.2em 0; align-self: center; }
+  .bs-face { width: 64px; height: 64px; }
+  .bs-words p { font-size: max(17px, 1.55em); }
+  .bs-skip { grid-column: 1; grid-row: 2; }
+  .bs-phone { right: 50%; top: 26%; margin-right: -8em; width: 16em; height: 16em; }
+  .bs-pick { bottom: auto; top: calc(100cqh - var(--bar-b) - 7em); left: var(--inset-l); right: var(--inset-r); transform: none; flex-direction: column; gap: 0.7em; padding: 0.9em 0.8em 1em; }
+  @keyframes bs-pick { from { opacity: 0; } }
+  .bs-pick.is-out { transform: none; }
+  .bs-colors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3em; width: 100%; }
+  .bs-color { width: 100%; font-size: 12px; }
+  .bs-color i { width: 38px; height: 38px; }
+  .bs-go { width: 100%; }
+}

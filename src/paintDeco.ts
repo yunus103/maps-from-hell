@@ -189,7 +189,7 @@ function pattern(id: DecoId): THREE.CanvasTexture {
 
 // Where the band's middle runs on each vehicle (m above the ground): over the wheels' centres, under the glass.
 const BELT: Record<string, number> = {
-  'sedan.glb': 0.66, 'moto.glb': 0.62, 'van.glb': 0.82, 'minivan.glb': 0.76, 'taxi.glb': 0.58, 'hatch.glb': 0.66, 'esuv.glb': 0.74, 'muscle.glb': 0.64,
+  'sedan.glb': 0.66, 'moto.glb': 0.62, 'van.glb': 0.82, 'minivan.glb': 0.76, 'taxi.glb': 0.58, 'hatch.glb': 0.66, 'esuv.glb': 0.74, 'muscle.glb': 0.64, 'super.glb': 0.56,
 };
 
 export type DecoUniforms = {

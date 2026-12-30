@@ -2,6 +2,7 @@ import type { CarSample, CityEvent, DistrictId, DriverYell, RoadGraph } from '..
 import { CLASS_RANK, CLASS_SPEED, UTURN_RUN, createLanes, laneId, type Path } from './trafficPaths';
 import { hyp } from '../hyp';
 import { streetLife } from '../game/dayHours';
+import { activeVehicle } from '../game/vehicles';
 
 // Ambient traffic logic without rendering or physics (traffic.ts draws it and owns the Rapier bodies;
 // tools/trafficSim.ts runs it headless).
@@ -86,6 +87,42 @@ const HIT_IMPACT = 3;
 const KNOCK_IMPACT = 5; // m/s: hard enough to knock the car loose (dynamic body)
 const KNOCK_T = 2.5;
 const KNOCK_LIFT = 0.6; // m/s up on a knock, so it skips instead of grinding
+// The battering ram (CarSample.ram) at speed: the player does not crash into a car but goes through it. Just before they
+// meet, the car stops being solid for the player (ghost) and is thrown up and to the freer side, tumbling; the player only
+// loses the share `keep` leaves out. Numbers run from RAM_FAST to RAM_FULL, the player's speed at the hit.
+const RAM_FAST = 8.5; // m/s
+const RAM_FULL = 28;
+const RAM_CLOSING = 3; // m/s: a softer touch is a bump, whatever the speed
+const RAM_AHEAD = 0.25; // s before the hit it turns ghost
+const RAM_AGAIN = 0.8; // s until the same car can be thrown again
+const RAM_LEVEL = 1.2; // m: higher above the player than this it is in the air
+const RAM_ON = [10, 19]; // m/s the way the player drives
+const RAM_SIDE = [4, 7]; // m/s out of the lane
+const RAM_UP = [4.5, 9.8]; // m/s; the lift comes early, so that 60 km/h already looks like something
+const RAM_ROLL = [3, 6]; // rad/s over its long side: about once round
+const RAM_DIVE = [0.5, 1.5]; // rad/s over its length
+const RAM_YAW = [1, 2.5]; // rad/s
+const RAM_ROOM = 18; // m of free way looked for on either side
+const RAM_KIND = {
+  car: { keep: [0.9, 0.82], throw: 1, spin: 1 },
+  dolmus: { keep: [0.75, 0.66], throw: 0.85, spin: 0.6 },
+  moto: { keep: [0.95, 0.92], throw: 1.05, spin: 1.2 },
+}; // keep: of the player's speed, from a soft to a RAM_CLOSED hit
+const RAM_CLOSED = 40; // m/s
+const RAM_IMPACT = [0.6, 5, 20]; // what the hit counts as for damage, sparks and sound: × closing speed, at least, at most
+// A slower hit throws the car a little, one of RAM_HARD m/s of impact furthest. Capped: it has to stay in its street.
+const RAM_HARD = 14; // m/s of impact
+const RAM_PUSH = 1.9; // × impact, m/s away from the player on top of the car's own speed
+const RAM_SPEED_MAX = 27; // m/s
+const RAM_LIFT = [1.5, 3.2]; // m/s up, softest to hardest
+const RAM_SPIN = [1.5, 5]; // rad/s
+// It only throws what it touched: the boxes this close (m, and s on top of the frame for what they have parted since at the
+// speed of the impact), and the player pushed away from that side of the car (cosine), not from a wall.
+const RAM_TOUCH = 0.2;
+const RAM_PARTED = 0.015;
+const RAM_PUSHED = 0.6;
+const RAM_CORNER = 0.7; // m between two sides' gaps: either may have been the one hit
+const RAM_FELL = 25; // m below where it was hit: off the map, taken away
 // Going dynamic only after the hit makes the first frame feel like a wall: a car the player is about to hit
 // hard goes dynamic a step or two early, keeping its own velocity.
 const PRE_RANGE = 12; // m
@@ -190,9 +227,12 @@ const UTURN_MIN_WIDTH = 10;
 const rnd = (rand: () => number, r: [number, number]) => r[0] + rand() * (r[1] - r[0]);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
+const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
 export interface TrafficView {
   visible(x: number, y: number, z: number, r: number): boolean; // camera frustum within view distance
   covered?(x: number, y: number, z: number): boolean; // a building stands between the camera and a car there
+  room?(x: number, y: number, z: number, dx: number, dz: number, max: number): number; // m free of walls that way (unit vector)
 }
 
 export interface TCar {
@@ -266,6 +306,14 @@ export interface TCar {
   kspin: number;
   kvy: number;
   struck: boolean; // the player actually hit it since it went dynamic
+  flung: boolean; // the ram has just thrown it: traffic.ts gives its body the kv* once, whether it was loose or not
+  flungY: number; // m, where
+  kwx: number; // rad/s, tumbling when thrown (world axes)
+  kwz: number;
+  vx: number; // m/s while loose
+  vz: number;
+  ghost: boolean; // not solid for the player, who has the ram and is about to throw it, or just has
+  ramT: number; // s until the ram can throw it again
   yielding: boolean; // braking for an announced crossing (setYields)
 }
 
@@ -329,7 +377,7 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       x: 0, y: -50, z: 0, heading: 0, pitch: 0, blink: 0, braking: false,
       blocker: -1, waitT: 0, lineT: 0, holdT: 0, ignoreAi: 0, hornCd: 0, blockP: 0, blockedT: 0, backT: 0, intoP: false, giveWayT: 0,
       hitStop: 0, nearCd: 0, yellCd: 0, hitYellCd: 0, nearPending: 0, special: 'none', phase: 0, spT: 0, ot: 0, otT: 0, otPast: 0, otStart: 0, splitLat: 0,
-      knockT: 0, recoverT: 0, upright: true, kvx: 0, kvz: 0, kspin: 0, kvy: 0, struck: false, yielding: false,
+      knockT: 0, recoverT: 0, upright: true, kvx: 0, kvz: 0, kspin: 0, kvy: 0, struck: false, flung: false, flungY: -Infinity, kwx: 0, kwz: 0, vx: 0, vz: 0, ghost: false, ramT: 0, yielding: false,
     });
   }
   const stats: TrafficStats = {
@@ -360,7 +408,9 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
   let events: CityEvent[] = [];
   let yells: DriverYell[] | null = null;
   let live = false;
-  let hitId = -1; // the car the player hit this frame (nearest in HIT_REACH), -1 = none
+  let hitId = -1; // the car the player hit this frame (nearest in HIT_REACH, with the ram among those it touched), -1 = none
+  // The player's speed (x, z) now and after each of its last two changes: an impact is reported up to one change late.
+  const speeds = [0, 0, 0, 0, 0, 0];
   let femaleDue = true; // the first plain car spawned in a live shift is the kadın sürücü
   let yields: readonly YieldObstacle[] = [];
 
@@ -1060,6 +1110,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.path = null;
     c.mode = 'drive';
     c.y = -50;
+    c.ghost = false;
+    c.ramT = 0;
   }
 
   // A spot on a random lane in the ring [min, max] around the player; `view` set: out of view and heading in.
@@ -1219,7 +1271,11 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.kvz = Math.cos(c.heading) * c.speed;
     c.kvy = 0;
     c.struck = false;
-    c.kspin = 0;
+    c.flung = false;
+    c.flungY = -Infinity;
+    c.kspin = c.kwx = c.kwz = 0;
+    c.vx = c.kvx;
+    c.vz = c.kvz;
   }
 
   // Will the player's box (three circles along it) touch c's within PRE_T, closing fast?
@@ -1257,6 +1313,149 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     c.kspin = Math.max(-3, Math.min(3, ((dx * car.vz - dz * car.vx) / l) * 0.12));
     c.kvy = KNOCK_LIFT;
     c.struck = true;
+    stats.knocks++;
+  }
+
+  // Did the player's last impact come from c?
+  function touched(c: TCar, car: CarSample, dt: number) {
+    const [ax, az, bx, bz, cx, cz] = speeds;
+    const pushes = [[ax - bx, az - bz], [bx - cx, bz - cz]].filter(([x, z]) => hyp(x, z) > car.impact / 2);
+    const { x: wide, z: long } = activeVehicle().spec.scale;
+    const dx = car.x - c.x, dz = car.z - c.z;
+    const near = RAM_TOUCH + car.impact * (RAM_PARTED + dt);
+    let gap = -Infinity;
+    const sides: [number, number][] = [];
+    for (const h of [c.heading, c.heading + Math.PI / 2, car.heading, car.heading + Math.PI / 2]) {
+      const nx = Math.sin(h), nz = Math.cos(h);
+      const ext = (hh: number, hl: number, hw: number) => {
+        const gx = Math.sin(hh), gz = Math.cos(hh);
+        return Math.abs(gx * nx + gz * nz) * hl + Math.abs(gz * nx - gx * nz) * hw;
+      };
+      const at = dx * nx + dz * nz;
+      const apart = Math.abs(at) - ext(c.heading, c.halfL, c.halfW) - ext(car.heading, PLAYER_HALF_L * long, PLAYER_HALF_W * wide);
+      if (apart > near) return false;
+      gap = Math.max(gap, apart);
+      sides.push([apart, Math.max(...pushes.map(([x, z]) => ((x * nx + z * nz) / hyp(x, z)) * (at < 0 ? -1 : 1)))]);
+    }
+    return sides.some(([apart, pushed]) => apart > gap - RAM_CORNER && pushed > RAM_PUSHED);
+  }
+
+  // s until c's box and the player's meet, both going on as they do (0 = they do already), and how fast they close in on the
+  // side that meets. Infinity: they pass each other.
+  function meets(c: TCar, car: CarSample): { t: number; closing: number } {
+    const loose = c.mode !== 'drive';
+    const rx = car.vx - (loose ? c.vx : Math.sin(c.heading) * c.speed), rz = car.vz - (loose ? c.vz : Math.cos(c.heading) * c.speed);
+    const { x: wide, z: long } = activeVehicle().spec.scale;
+    const dx = car.x - c.x, dz = car.z - c.z;
+    let from = -Infinity, to = Infinity, closing = 0;
+    for (const h of [c.heading, c.heading + Math.PI / 2, car.heading, car.heading + Math.PI / 2]) {
+      const nx = Math.sin(h), nz = Math.cos(h);
+      const ext = (hh: number, hl: number, hw: number) => {
+        const gx = Math.sin(hh), gz = Math.cos(hh);
+        return Math.abs(gx * nx + gz * nz) * hl + Math.abs(gz * nx - gx * nz) * hw;
+      };
+      const at = dx * nx + dz * nz;
+      const going = rx * nx + rz * nz;
+      const reach = ext(c.heading, c.halfL, c.halfW) + ext(car.heading, PLAYER_HALF_L * long, PLAYER_HALF_W * wide);
+      if (Math.abs(going) < 0.01) {
+        if (Math.abs(at) >= reach) return { t: Infinity, closing: 0 };
+        continue;
+      }
+      const t = (-Math.sign(going) * reach - at) / going;
+      if (t > from) [from, closing] = [t, Math.abs(going)];
+      to = Math.min(to, (Math.sign(going) * reach - at) / going);
+    }
+    return from < to && to > 0 ? { t: Math.max(from, 0), closing } : { t: Infinity, closing: 0 };
+  }
+
+  let owed = 0; // s the impact of a plough() may still take to come back as car.impact
+  function plough(c: TCar, dt: number, car: CarSample, view: TrafficView) {
+    c.ramT = Math.max(0, c.ramT - dt);
+    const reach = c.halfL + PLAYER_HALF_L + 2 + (car.speed + 25) * (RAM_AHEAD + dt);
+    const { t, closing } = dist2P(c.x, c.z) < reach * reach ? meets(c, car) : { t: Infinity, closing: 0 };
+    if (c.ramT > 0) return;
+    const low = c.y - (car.y ?? c.y) < RAM_LEVEL;
+    const hits = low && car.speed > RAM_FAST && closing > RAM_CLOSING;
+    // Under or in it right after the throw: solid again only once they are apart.
+    c.ghost = (hits && t < RAM_AHEAD + dt) || (c.ghost && t === 0);
+    if (hits && t <= dt / 2) hurl(c, car, closing, view);
+  }
+
+  function hurl(c: TCar, car: CarSample, closing: number, view: TrafficView) {
+    const kind = RAM_KIND[c.kind];
+    const v = hyp(car.vx, car.vz) || 1;
+    const hard = clamp((v - RAM_FAST) / (RAM_FULL - RAM_FAST), 0, 1);
+    const of = ([a, b]: number[], k = hard) => a + (b - a) * k;
+    const fx = car.vx / v, fz = car.vz / v; // the player's way, and the left of it
+    const lx = fz, lz = -fx;
+    const off = (c.x - car.x) * lx + (c.z - car.z) * lz;
+    const on = of(RAM_ON) * kind.throw, out = of(RAM_SIDE) * kind.throw;
+    // To the side it already is on, unless the other one has more room; rather over the road than over the pavement.
+    const pos = graph.locate(c.x, c.z);
+    const mid = pos.kind === 'edge' ? graph.sample(pos.edge, pos.t, 0) : null;
+    const toMid = mid ? (mid.x - c.x) * lx + (mid.z - c.z) * lz : 0;
+    const free = (side: 1 | -1) => {
+      const wx = fx * on + lx * out * side, wz = fz * on + lz * out * side;
+      const l = hyp(wx, wz);
+      const way = view.room?.(c.x, c.y, c.z, wx / l, wz / l, RAM_ROOM) ?? RAM_ROOM;
+      const beside = view.room?.(c.x, c.y, c.z, lx * side, lz * side, RAM_ROOM / 2) ?? RAM_ROOM / 2;
+      return way / RAM_ROOM + beside / (RAM_ROOM / 2) + side * (0.5 * clamp(off / c.halfW, -1, 1) + 0.4 * clamp(toMid, -1, 1));
+    };
+    const side = free(1) >= free(-1) ? 1 : -1;
+    if (c.mode === 'drive') loosen(c);
+    c.mode = 'knocked';
+    c.kvx = fx * on + lx * out * side;
+    c.kvz = fz * on + lz * out * side;
+    c.kvy = of(RAM_UP, Math.sqrt(hard)) * kind.throw;
+    // Mostly over its own long side: over its length it would scrape along the road.
+    const along = Math.abs(Math.sin(c.heading) * fx + Math.cos(c.heading) * fz);
+    const over = of(RAM_ROLL) * kind.spin, end = of(RAM_DIVE) * kind.spin;
+    const roll = (end + (over - end) * along) * side, dive = over + (end - over) * along;
+    c.kwx = lz * roll + fz * dive;
+    c.kwz = -lx * roll - fx * dive;
+    c.kspin = of(RAM_YAW) * kind.spin * (off < 0 ? -1 : 1);
+    c.knockT = KNOCK_T;
+    c.struck = c.flung = c.ghost = true;
+    c.flungY = c.y;
+    c.ramT = RAM_AGAIN;
+    c.hitStop = HIT_STOP;
+    c.nearPending = 0;
+    honks.push({ x: c.x, z: c.z });
+    yell(c, 'hit');
+    const [per, least, most] = RAM_IMPACT;
+    events.push({ type: 'ram', keep: of(kind.keep, clamp(closing / RAM_CLOSED, 0, 1)), impact: clamp(closing * per, least, most) });
+    owed = 0.2;
+    stats.knocks++;
+  }
+
+  function fling(c: TCar, car: CarSample) {
+    if (c.mode === 'drive') loosen(c); // else its kv* are still those it had before this hit, or the last one's
+    const hard = Math.min(1, car.impact / RAM_HARD);
+    const dx = c.x - car.x, dz = c.z - car.z;
+    const l = hyp(dx, dz) || 1;
+    // Half away from the player, half the way the player drives: a car hit on a corner flies on, not into the shop beside it.
+    const v = hyp(car.vx, car.vz) || 1;
+    const ax = dx / l + car.vx / v, az = dz / l + car.vz / v;
+    const al = hyp(ax, az) || 1;
+    // What it still had towards the player is gone, and it is not solid for the player until they are apart: a second hit
+    // would shove the player back.
+    const own = c.struck ? 0 : 1;
+    const push = car.impact * RAM_PUSH - Math.min(0, own * (c.kvx * ax + c.kvz * az) / al);
+    c.kvx = own * c.kvx + (ax / al) * push;
+    c.kvz = own * c.kvz + (az / al) * push;
+    c.ghost = true;
+    c.ramT = RAM_AGAIN;
+    const over = hyp(c.kvx, c.kvz) / RAM_SPEED_MAX;
+    if (over > 1) {
+      c.kvx /= over;
+      c.kvz /= over;
+    }
+    c.kvy = RAM_LIFT[0] + (RAM_LIFT[1] - RAM_LIFT[0]) * hard;
+    const turn = (dx * car.vz - dz * car.vx) / l;
+    c.kspin = (turn < 0 ? -1 : 1) * (RAM_SPIN[0] + (RAM_SPIN[1] - RAM_SPIN[0]) * hard);
+    c.knockT = KNOCK_T;
+    c.struck = c.flung = true;
+    c.flungY = c.y;
     stats.knocks++;
   }
 
@@ -1359,7 +1558,8 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       c.nearPending = 0;
       honks.push({ x: c.x, z: c.z });
       yell(c, 'hit');
-      if (car.impact >= KNOCK_IMPACT && c.mode === 'drive') knock(c, car);
+      if (car.ram) fling(c, car);
+      else if (car.impact >= KNOCK_IMPACT && c.mode === 'drive') knock(c, car);
       c.struck = true;
     }
     if (c.nearPending > 0) {
@@ -1387,7 +1587,10 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       loosen(c);
       stats.preKnocks++;
     }
-    if (c.mode !== 'drive') c.blocker = -1;
+    if (c.mode !== 'drive') {
+      c.blocker = -1;
+      if (c.y < c.flungY - RAM_FELL) return deactivate(c);
+    }
     if (c.mode === 'knocked') {
       c.knockT -= dt;
       c.blink = 0;
@@ -1931,15 +2134,29 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
       }
       population(dt, view);
       if (convoy) updateConvoy(dt, view);
+      if (car.vx !== speeds[0] || car.vz !== speeds[1]) {
+        speeds.copyWithin(2, 0);
+        speeds[0] = car.vx;
+        speeds[1] = car.vz;
+      }
       hitId = -1;
-      if (live && car.impact >= HIT_IMPACT) {
+      owed = Math.max(0, owed - dt);
+      if (live && car.impact >= HIT_IMPACT && owed > 0) {
+        events.push({ type: 'trafficHit', impact: car.impact });
+        owed = 0;
+      } else if (live && car.impact >= HIT_IMPACT) {
         let best = HIT_REACH;
         for (const c of cars) {
           const g = c.active ? boxGap(c, car) : Infinity;
-          if (g < best) [best, hitId] = [g, c.id];
+          if (g < best && (!car.ram || touched(c, car, dt))) [best, hitId] = [g, c.id];
         }
       }
-      for (const c of cars) if (c.active) step(c, dt, car);
+      for (const c of cars) {
+        if (!c.active) continue;
+        if (live && car.ram) plough(c, dt, car, view);
+        else c.ghost = false;
+        step(c, dt, car);
+      }
       cut = false;
     },
     // jammed: Live Traffic; wedding: a convoy is out.
@@ -1967,13 +2184,15 @@ export function createTrafficBrain(graph: RoadGraph, opt: BrainOptions) {
     setYields(list: readonly YieldObstacle[]) {
       yields = list;
     },
-    knockedPose(c: TCar, x: number, y: number, z: number, heading: number, speed: number, upright: boolean) {
+    knockedPose(c: TCar, x: number, y: number, z: number, heading: number, speed: number, upright: boolean, vx = 0, vz = 0) {
       c.x = x;
       c.y = y;
       c.z = z;
       c.heading = heading;
       c.speed = speed;
       c.upright = upright;
+      c.vx = vx;
+      c.vz = vz;
     },
   };
 }

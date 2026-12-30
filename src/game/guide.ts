@@ -71,11 +71,14 @@ export const CHAPTERS: GuideChapter[] = [
       { id: 'update', title: { tr: 'YOLDAŞ güncellemesi', en: 'YOLDAŞ update' }, text: { tr: 'Her mesai yeni bir tane gelir, oyunu değiştirir. En fazla 3 tanesi yüklü kalır, sonraki en eskisini siler. Hafta bitince hepsi gider.', en: 'Each shift brings a new one that changes the game. At most 3 stay installed, the next one replaces the oldest. All are gone when the week ends.' } },
     ],
   },
+  // The first slip brings the first daily reward: one box and out of its way, the garage with the next slip.
   {
-    id: 'week', phases: ['shiftEnd'],
+    id: 'target', phases: ['shiftEnd'],
+    steps: [{ id: 'week', title: { tr: 'Haftanın hedefi', en: "The week's target" }, text: { tr: 'Bu hafta {n} mesaide {pay} kazan. Tutturursan terfi ve zam alırsın.', en: 'Earn {pay} in {n} shifts this week. Make it and you get a promotion and a raise.' } }],
+  },
+  {
+    id: 'week', phases: ['shiftEnd'], after: () => careerShifts() > 1,
     steps: [
-      { id: 'week', title: { tr: 'Haftanın hedefi', en: "The week's target" }, text: { tr: 'Bu hafta {n} mesaide {pay} kazan. Tutturursan terfi ve zam alırsın.', en: 'Earn {pay} in {n} shifts this week. Make it and you get a promotion and a raise.' } },
-      { id: 'wallet', title: { tr: 'Cüzdan', en: 'Wallet' }, text: { tr: 'Kazancın burada. Tamir parası da buradan gider.', en: 'Your earnings are here. Repairs are paid from it too.' } },
       { id: 'garage', title: { tr: 'Garaj', en: 'Garage' }, text: { tr: 'Motoru, lastiği, kaportayı yükselt ya da yeni araç al.', en: 'Upgrade the engine, tyres and body, or buy a new vehicle.' } },
     ],
   },
@@ -97,6 +100,7 @@ const BOOK_ONLY: GuideStep[] = [
     text: { tr: "Esc'ye bas. Şehir haritası ve ayarlar orada.", en: 'Press Esc. The city map and the settings are there.' },
     touchText: { tr: 'Şehir haritası ve ayarlar orada.', en: 'The city map and the settings are there.' },
   },
+  { id: 'wallet', title: { tr: 'Cüzdan', en: 'Wallet' }, text: { tr: 'Kazancın burada. Tamir parası da buradan gider.', en: 'Your earnings are here. Repairs are paid from it too.' } },
   { id: 'week', title: { tr: 'Haftanın hedefi', en: "The week's target" }, text: { tr: 'Haftanın mesaileri bitmeden bu parayı kazan. Tutturursan terfi ve zam alırsın.', en: "Earn this much before the week's shifts run out. Make it and you get a promotion and a raise." } },
 ];
 const step = (id: string) => [...BOOK_ONLY, ...CHAPTERS.flatMap((c) => c.steps)].find((s) => s.id === id)!;
@@ -124,7 +128,7 @@ let open: GuideChapter[] | null = null; // not seen yet
 const met = new Set<string>(); // chapters whose moment came
 function load(): string[] {
   const v2 = readJSON<string[] | null>(SEEN_KEY, null);
-  if (v2) return v2;
+  if (v2) return v2.includes('week') && !v2.includes('target') ? [...v2, 'target'] : v2; // they were one chapter
   const v1 = readJSON<string[] | null>(V1_KEY, null);
   if (v1) return v1.flatMap((id) => V1_COVERS[id] ?? [id]);
   // Whoever worked a shift before the guide existed knows the screen; the title's menu still shows it on request.

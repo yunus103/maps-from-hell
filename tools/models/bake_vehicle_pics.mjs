@@ -1,10 +1,12 @@
 // The garage's vehicle pictures, taken from its own 3D view: run after npm run build, with playwright available
 // (local or via NODE_PATH). Writes public/ui/garage/vehicles/<id>.webp, transparent and cropped to the car.
+// node tools/models/bake_vehicle_pics.mjs [only these ids]
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { preview } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const VEHICLES = ['sedan', 'moto', 'van', 'minivan', 'taxi', 'hatch', 'esuv', 'muscle'];
+const VEHICLES = ['sedan', 'moto', 'van', 'minivan', 'taxi', 'hatch', 'esuv', 'muscle', 'super'];
+const only = process.argv.slice(2);
 const WIDTH = 256; // px
 const SOLID = 225; // alpha: the floor and its shadow are thinner than this and go, the car is not
 const out = new URL('../../public/ui/garage/vehicles/', import.meta.url);
@@ -18,6 +20,9 @@ try {
     await page.addInitScript(() => {
       localStorage.setItem('mfh.settings', JSON.stringify({ graphics: 'low', muteAll: true }));
       localStorage.setItem('mfh.ftue.v1', '1');
+      if (window.speechSynthesis) speechSynthesis.speak = () => {};
+      // The dealer only shows a car that cannot be bought to its owner.
+      localStorage.setItem('mfh.garage.v1', JSON.stringify({ wallet: 0, vehicles: ['super'], won: { super: { color: '#c4161c' } } }));
       // The stage draws only when something moved: keep its last picture readable.
       const get = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type, o) {
@@ -28,7 +33,7 @@ try {
     await page.waitForFunction(() => window.__quality, null, { timeout: 90000 });
     await page.addStyleTag({ content: '.gar-hole { position:fixed!important; inset:0 0 188px!important; grid-area:auto!important }' });
     await mkdir(out, { recursive: true });
-    for (const id of VEHICLES) {
+    for (const id of only.length ? only : VEHICLES) {
       const image = await page.evaluate(async ({ id, WIDTH, SOLID }) => {
         const garage = window.__mfh.game.garage;
         const frame = () => new Promise(requestAnimationFrame);
