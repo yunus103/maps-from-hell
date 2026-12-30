@@ -14,8 +14,8 @@ const KEY = 'mfh.rematch.v1';
 // The two dearest ones of a shift, small change left out: about one rematch every two or three shifts (tools/liveSim.ts).
 const KEEP_PER_SHIFT = 2;
 const WORTH_MIN = 20; // ₺
-const KEEP = 12;
-const KEEP_FOR = 8; // shifts
+const KEEP = 8;
+const KEEP_FOR = 6; // shifts
 const WALL_WORTH = 25; // ₺ a closed road counts for on top: a crash is remembered
 const HIT_WAIT = 2.5; // s: a lie into a closed road ends at its blocker, and so does her word on it
 const SAY_WITHIN = 8; // s

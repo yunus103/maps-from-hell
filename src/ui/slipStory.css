@@ -15,6 +15,7 @@
 .day-sub { font-weight: 800; font-size: max(12px, 1em); line-height: 1.25; }
 .day-lie.bad .day-sub { color: var(--red); }
 .day-lie.good .day-sub { color: var(--green); }
+.day-rematch { font-weight: 800; font-size: max(11px, 0.92em); line-height: 1.25; color: var(--orange-lo); }
 .day-score { grid-column: 1 / -1; display: flex; font-size: max(11px, 0.85em); font-weight: 900; line-height: 1; border: 0.13em solid var(--ink); border-radius: 99px; overflow: hidden; }
 .day-score span { flex-basis: max-content; padding: 0.35em 0.8em 0.4em; white-space: nowrap; }
 .day-score .won { background: #a9d3ad; }

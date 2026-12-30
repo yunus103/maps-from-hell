@@ -223,6 +223,15 @@ export async function collect() {
     // Tier 5: outside the packs, so the intro's clips are fetched only when it plays.
     const { INTRO } = await server.ssrLoadModule('/src/game/intro/script.ts');
     for (const b of INTRO) add(5, 'yoldas', b.line[LANG], { mood: b.mood });
+
+    const { REMATCH_LINES } = await server.ssrLoadModule('/src/game/rematchLines.ts');
+    for (const c of Object.values(REMATCH_LINES)) for (const l of c.lines) add(5, 'yoldas', l.text[LANG], { mood: c.mood });
+
+    const { ENCOUNTER_LINES, DARE_LINES } = await server.ssrLoadModule('/src/game/encounterLines.ts');
+    for (const beat of [...Object.values(ENCOUNTER_LINES).flat(2), ...Object.values(DARE_LINES).flatMap((d) => Object.values(d).flat())]) {
+      if (beat.who === 'tourist') continue; // speaks English, see above
+      for (const speaker of beat.who === 'customer' ? ['customer_f', 'customer_m'] : [beat.who]) add(5, speaker, beat.text[LANG], beat.mood ? { mood: beat.mood } : {});
+    }
   } finally {
     await server.close();
   }

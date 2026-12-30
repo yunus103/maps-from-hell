@@ -816,6 +816,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const other = state.second;
     const result = complete(order);
     const door = missions.doorMoment(order, result, rnd);
+    if (door) for (const w of watchers) door.line = w.door?.(door, result) ?? door.line;
     if (door) emit({ type: 'door', moment: door });
     missions.onDelivered(order.offer, result);
     const fare = result.fare + (result.pair ?? 0);

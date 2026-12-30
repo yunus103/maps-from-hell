@@ -6,6 +6,7 @@ import type { CarSample, EdgeId, NavCommand, NodeId, Place, ShiftEvent, Subtitle
 import { createNavigator } from '../src/game/navigator';
 import { carPos } from '../src/game/orders';
 import { createShift, seededRandom } from '../src/game/shift';
+import { ENCOUNTER_LINES, type Beat } from '../src/game/encounterLines';
 import { REMATCH_LINES } from '../src/game/rematchLines';
 import { exitCost } from '../src/game/yoldas/lies';
 import type { WorldGraph } from '../src/world/roadGraph';
@@ -193,13 +194,19 @@ export async function live(name: string, shifts: number, seed: number, hooks: Li
 
 const shiftOf = (n: number, of: Map<number, string[]>) => of.get(n) ?? of.set(n, []).get(n)!;
 
-// What came up in a career: the rematches and the encounters, shift by shift.
-export async function run(name = 'average', shifts = 25, seed = 11, print = 'list') {
+// What came up in a career: the rematches and the encounters, shift by shift. cutEvery: s after which the page is closed
+// and the shift taken up again, over and over.
+export async function run(name = 'average', shifts = 25, seed = 11, print = 'list', cutEvery = 0) {
   const log = new Map<number, string[]>();
   let lies = 0;
   let won = 0;
   let lost = 0;
+  let whole = 0; // exchanges heard to the end
+  const came = new Map<string, number[]>();
+  const ended = new Map<string, number>();
+  let second = 0;
   await live(name, shifts, seed, {
+    cutHere: () => cutEvery > 0 && ++second % cutEvery === 0,
     event(e, no) {
       if (e.type === 'lieEnded') lies++;
       if (e.type === 'toast') {
@@ -208,6 +215,20 @@ export async function run(name = 'average', shifts = 25, seed = 11, print = 'lis
       }
     },
     line(s, no) {
+      const enc = Object.entries(ENCOUNTER_LINES).find(([, takes]) => (takes as Beat[][]).some((k) => k.some((x) => x.text.tr === s.text || x.text.en === s.text)));
+      if (enc) {
+        const [id, takes] = enc as [string, Beat[][]];
+        const at = takes.find((k) => k.some((x) => x.text.tr === s.text || x.text.en === s.text))!;
+        const n = at.findIndex((x) => x.text.tr === s.text || x.text.en === s.text);
+        if (n === 0 && came.get(id)?.at(-1) !== no) { // a line cut by a direction starts twice
+          came.set(id, [...(came.get(id) ?? []), no]);
+          shiftOf(no, log).push(`<${id}>`);
+        }
+        if (n === at.length - 1 && ended.get(id) !== no) {
+          ended.set(id, no);
+          whole++;
+        }
+      }
       const kind = Object.entries(REMATCH_LINES).find(([, c]) => c.lines.some((x) => x.text.tr === s.text || x.text.en === s.text))?.[0];
       if (!kind) return;
       if (kind !== 'won') lost++;
@@ -216,4 +237,8 @@ export async function run(name = 'average', shifts = 25, seed = 11, print = 'lis
   });
   if (print === 'list') for (let n = 1; n <= shifts; n++) console.log(`${String(n).padStart(2)} ${(log.get(n) ?? []).join(' | ')}`);
   console.log(`${name} seed ${seed}: ${shifts} shifts, ${(lies / shifts).toFixed(1)} lies each, rematches won ${won}, lost ${lost}: ${((10 * (won + lost)) / shifts).toFixed(1)} per 10 shifts`);
+  const all = [...came.values()].flat();
+  const again = [...came.values()].flatMap((at) => at.slice(1).map((n, i) => n - at[i]));
+  console.log(`  encounters in ${all.length} of ${shifts} shifts (${Math.round((100 * all.length) / shifts)} %), ${came.size} kinds, ${whole} heard to the end, soonest repeat after ${again.length ? Math.min(...again) : '-'} shifts, most in one shift ${Math.max(0, ...all.map((n) => all.filter((x) => x === n).length))}`);
+  if (print === 'kinds') console.log(`  ${[...came].map(([id, at]) => `${id} ${at.join(',')}`).join(' | ')}`);
 }
