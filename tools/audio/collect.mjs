@@ -83,7 +83,6 @@ function jobLines() {
   const push = (at, speaker, text) => out.push({ group: 5, sub: subOf(at), speaker, text: unquote(text) });
   const T = String.raw`t\(\s*${LIT}\s*,\s*${LIT}\s*\)`;
   for (const m of src.matchAll(new RegExp(String.raw`ride\(\s*'[^']+',\s*'(\w+)',\s*${LIT},\s*${LIT},\s*${T},\s*${T}\s*\)`, 'g'))) {
-    if (m[1] === 'tourist') continue;
     push(m.index, m[1], m[5]);
     push(m.index, m[1], m[7]);
   }
@@ -169,15 +168,14 @@ export async function collect() {
     const { PASSENGERS } = await server.ssrLoadModule('/src/game/passengers.ts');
     for (const [id, def] of Object.entries(PASSENGERS)) {
       labels[def.speaker.label.en] = id;
-      if (def.speaker.lang === 'en') continue; // the tourist speaks English: browser TTS for now
-      for (const list of Object.values(def.lines)) for (const l of list) add(3, id, l[LANG]);
+      for (const list of Object.values(def.lines)) for (const l of list) add(3, id, l[def.speaker.lang ?? LANG], { lang: def.speaker.lang ?? LANG }); // Steve speaks English in both languages
     }
 
     // Twist greetings: sarma is Teyze's, phone_dead any other passenger's (shift.ts orderTwist).
     const greet = block(source('passengers.ts'), 'TWIST_GREET');
     for (const [id, def] of Object.entries(PASSENGERS)) {
-      if (def.speaker.lang === 'en') continue;
-      add(3, id, id === 'teyze' ? greet[0] : greet[1]);
+      if (def.speaker.lang !== 'en') add(3, id, id === 'teyze' ? greet[0] : greet[1]);
+      else add(3, id, unquote(source('passengers.ts').match(new RegExp(String.raw`phone_dead: t\(${LIT}`))[1]), { lang: 'en' });
     }
 
     const cust = await server.ssrLoadModule('/src/game/customers.ts');
@@ -229,8 +227,7 @@ export async function collect() {
 
     const { ENCOUNTER_LINES, DARE_LINES } = await server.ssrLoadModule('/src/game/encounterLines.ts');
     for (const beat of [...Object.values(ENCOUNTER_LINES).flat(2), ...Object.values(DARE_LINES).flatMap((d) => Object.values(d).flat())]) {
-      if (beat.who === 'tourist') continue; // speaks English, see above
-      for (const speaker of beat.who === 'customer' ? ['customer_f', 'customer_m'] : [beat.who]) add(5, speaker, beat.text[LANG], beat.mood ? { mood: beat.mood } : {});
+      for (const speaker of beat.who === 'customer' ? ['customer_f', 'customer_m'] : [beat.who]) add(5, speaker, beat.text[LANG], { ...(beat.mood ? { mood: beat.mood } : {}), ...(speaker === 'tourist' ? { lang: 'en' } : {}) });
     }
 
     const { WEEKDAYS, SPECIAL_WEEKS } = await server.ssrLoadModule('/src/game/dailyProgramme.ts');
