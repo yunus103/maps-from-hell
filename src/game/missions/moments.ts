@@ -1,4 +1,4 @@
-import type { ActiveOrder, L10n, OrderOffer, PassengerId } from '../types';
+import type { ActiveOrder, L10n, OrderOffer, PassengerId, ShopTag } from '../types';
 import type { CutsceneBeat, CutsceneDef } from './contract';
 import { pickFrom } from '../lineBag';
 import { readJSON, writeJSON } from '../../storage';
@@ -6,18 +6,21 @@ import { anchorById, anchorOfPlace } from '../../world/tiles/anchors';
 import { districtAt, type DistrictKey } from '../../world/districtMap';
 
 // Short cutscenes not tied to a regular: street moments at a door or a shop front, landmark moments when an order's
-// address is near a cutscene spot, the two FTUE scenes and the first career order's scene. A persistent
-// least-recently-seen pick: every moment plays before any repeats, and the pool never runs dry.
+// address is near a cutscene spot, the two FTUE scenes and the first career order's scene. Every shift wants two scenes
+// at least, stories included, and three as a rule: the longer it has gone without, the surer the next moment. A persistent
+// least-recently-seen pick: a moment comes back only when none that is new fits, and only if the shift would be short of one.
 
 const KEY = 'mfh.moments.v1';
-const STREET_CHANCE = 0.4; // per plain order
-const STREET_MAX = 2; // per shift
-const LANDMARK_CHANCE = 0.7;
-const LANDMARK_MAX = 1;
+const FIRST_CHANCE = 0.75; // on the shift's first order; none by the second: certain
+const SECOND_CHANCE = 0.65; // with one scene played...
+const SECOND_BY = 0.3; // ...and certain from this clock01 on
+const THIRD_CHANCE = 0.4;
+const MOMENT_MAX = 3; // scenes of any kind after which only stories go on
+const GAP = 75; // s of driving between a scene and the next moment
 const LANDMARK_NEAR = 90; // m from the order's pickup or dropoff to the spot's anchor
-const SHIFT_MAX = 4; // scenes of any kind per shift (stories count)
-const GAP = 60; // s of driving between two scenes
-const RECENT = 8; // a moment among the last few seen waits (a spot near many addresses would repeat every shift)
+const WATERSIDE_NEAR = 160; // the piers and the bridge have the sea on one side, so one or two addresses within 90 m
+const WATERSIDE = ['A_cut_iskele', 'A_cut_kopru', 'A_cut_karakoy_iskele'];
+const RECENT = 12; // moments seen since, before one may repeat
 
 const l = (tr: string, en: string): L10n => ({ tr, en });
 const beat = (speaker: string, label: L10n, line: L10n, role?: string, act?: string): CutsceneBeat =>
@@ -34,6 +37,7 @@ const AMCA = l('Amca', 'Old man');
 const AMCA2 = l('Öbür amca', 'Other old man');
 const TEYZE = l('Teyze', 'Auntie');
 const KOMSU = l('Komşu teyze', 'Neighbour');
+const KOMSU_KADIN = l('Komşu kadın', 'Neighbour');
 const MUSTERI = l('Müşteri', 'Customer');
 const GENC = l('Genç', 'Young man');
 const GENC2 = l('Öbür genç', 'Other young man');
@@ -53,11 +57,14 @@ const BARISTA = l('Barista', 'Barista');
 
 interface Moment {
   id: string;
-  at: 'pickup' | 'arrival';
+  at: 'pickup' | 'arrival'; // a landmark's plays at either end
   scene: Omit<CutsceneDef, 'id'>;
   near?: string; // landmark: the order's pickup or dropoff is near this cutscene anchor
   district?: DistrictKey; // only at a place in this district
   balcony?: boolean; // needs a dropoff door with a balcony
+  shops?: ShopTag[]; // only at one of these
+  newcomer?: boolean; // it takes the courier for a new one
+  ride?: 'only' | 'too'; // as a passenger gets in, at their door; 'too': a landmark's, nobody in it talks to the courier
 }
 
 // ---------- FTUE + the first career order ----------
@@ -245,7 +252,7 @@ const MOMENTS: Moment[] = [
   },
   // shop fronts, at the pickup
   {
-    id: 'dukkan_otuz', at: 'pickup',
+    id: 'dukkan_otuz', at: 'pickup', newcomer: true,
     scene: {
       template: 'shopfront', cast: { shopkeeper: 'esnaf' },
       beats: [
@@ -293,13 +300,105 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'karakoy_kahve', at: 'pickup', district: 'karakoy',
+    id: 'karakoy_kahve', at: 'pickup', district: 'karakoy', shops: ['bakery', 'icecream'],
     scene: {
       template: 'shopfront', cast: { shopkeeper: 'genc_m', amca: 'amca' },
       beats: [
         beat('student', BARISTA, l('Filtre mi, V60 mı, soğuk demleme mi?', 'Filter, V60 or cold brew?'), 'shopkeeper'),
         beat('grandpa', AMCA, l('Oğlum, Türk kahvesi yok mu? Orta şekerli.', "Son, haven't you got Turkish coffee? Medium sweet."), 'amca'),
         beat('student', BARISTA, l('Orta şekerli V60 yapayım amca.', "I'll make you a medium-sweet V60, uncle."), 'shopkeeper'),
+      ],
+    },
+  },
+  {
+    id: 'dukkan_sira', at: 'pickup',
+    scene: {
+      template: 'shopfront', cast: { shopkeeper: 'esnaf', teyze: 'teyze' },
+      beats: [
+        beat('teyze', TEYZE, l('Sıra bendeydi evladım! Kurye olsan ne olur?', "It was my turn, dear! So what if you're a courier?"), 'teyze', 'angry'),
+        beat('abi', ESNAF, l('Teyzem onunki hazır ya, verip yollayacam işte.', "His is ready, auntie, I'll just hand it over and he's gone."), 'shopkeeper'),
+        beat('teyze', TEYZE, l('Herkesinki hazır, bi benimki hazır değil!', "Everybody's is ready! Everybody's but mine!"), 'teyze', 'angry'),
+        beat('yoldas', YOLDAS, l('Al çık hadi, valla peşimizden gelir bu.', "Take it and go, I swear she'll come after us.")),
+      ],
+    },
+  },
+  {
+    id: 'dukkan_kayip', at: 'pickup',
+    scene: {
+      template: 'shopfront', cast: { shopkeeper: 'esnaf' },
+      beats: [
+        beat('abi', ESNAF, l('Geçen hafta bi kurye aldı paketi, hâlâ götürüyo.', 'Courier picked up a parcel last week. Still on his way with it.'), 'shopkeeper'),
+        beat('abi', ESNAF, l('İki sokak ötesi lan adres, iki sokak!', 'Two streets away, that address! Two streets!'), 'shopkeeper', 'angry'),
+        beat('yoldas', YOLDAS, l('Ben yoktum o gün. Bakma öyle ya, yoktum diyorum.', "I wasn't there that day. Don't look at me like that, I'm telling you I wasn't.")),
+      ],
+    },
+  },
+  {
+    id: 'karakoy_yokus', at: 'pickup', district: 'karakoy',
+    scene: {
+      template: 'shopfront', cast: { shopkeeper: 'esnaf', kiz: 'genc_f' },
+      beats: [
+        beat('customer_f', KIZ, l('Pardon, kuleye bu yokuştan mı çıkılıyo?', 'Sorry, is this the hill up to the tower?'), 'kiz'),
+        beat('abi', ESNAF, l('Çıkılıyo da, o ayakkabıyla çıkılmaz.', 'It is, but not in those shoes.'), 'shopkeeper'),
+        beat('customer_f', KIZ, l('Nesi varmış ayakkabımın?', "What's wrong with my shoes?"), 'kiz', 'angry'),
+        beat('abi', ESNAF, l('Bi şeyi yok kızım. Dönüşte tekini bulursun, tekini bulamazsın.', "Nothing, love. You'll come back down with one of them, that's all."), 'shopkeeper'),
+      ],
+    },
+  },
+  {
+    id: 'kapi_zil', at: 'arrival',
+    scene: {
+      template: 'door', cast: { customer: 'genc_m' },
+      beats: [
+        beat('student', GENC, l('Çok bekledin mi ya? Kulaklık takılıydı, duymadım zili.', "Been waiting long? Had my headphones on, didn't hear the bell."), 'customer'),
+        beat('customer_m', EVARK, l('Yarım saattir çalıyo lan zil!', "That bell's been ringing for half an hour!"), 'off', 'angry'),
+        beat('student', GENC, l('E açsaydın o zaman!', 'Then why not open the door?'), 'customer', 'angry'),
+        beat('customer_m', EVARK, l('Duştayım oğlum ben!', "I'm in the shower, you muppet!"), 'off'),
+      ],
+    },
+  },
+  // a passenger gets in: the people of their building, at their door
+  {
+    id: 'yolcu_cop', at: 'pickup', ride: 'only',
+    scene: {
+      template: 'door', cast: { komsu: 'teyze' },
+      beats: [
+        beat('teyze', KOMSU, l('Nereye böyle? Dur dur, inmişken şu çöpü de atıver!', "Where are you off to? Wait, wait, take this rubbish out while you're down there!"), 'komsu'),
+        beat('yoldas', YOLDAS, l('Teyzem çöp almıyoruz biz. Yolcu alıyoruz.', "We don't take rubbish, auntie. We take passengers.")),
+        beat('teyze', KOMSU, l('E iyi ya, yolcu atsın işte yolda!', 'Well then, the passenger can drop it off on the way!'), 'komsu'),
+      ],
+    },
+  },
+  {
+    id: 'yolcu_plaka', at: 'pickup', ride: 'only',
+    scene: {
+      template: 'door', cast: { amca: 'amca' },
+      beats: [
+        beat('grandpa', AMCA, l('Bak plakayı yazdım kenara, haberin olsun!', "I've written down your plate, just so you know!"), 'amca', 'angry'),
+        beat('grandpa', AMCA, l('Bunun şoförü uyuyo mu, bana mı öyle geldi?', 'Is that driver asleep, or is it just me?'), 'amca'),
+        beat('yoldas', YOLDAS, l('Uyanık amca uyanık, suratı öyle onun.', "Wide awake, uncle. That's just his face.")),
+      ],
+    },
+  },
+  {
+    id: 'yolcu_taksi', at: 'pickup', ride: 'only',
+    scene: {
+      template: 'door', cast: { genc: 'genc_m', amca: 'amca' },
+      beats: [
+        beat('student', GENC, l('Kurye arabası değil mi lan bu? İçine yolcu biniyo.', "Isn't that a courier's car? There's someone getting in."), 'genc'),
+        beat('grandpa', AMCA, l('Ne bileyim, geçen gün içinden çamaşır makinesi indi.', 'How should I know, the other day a washing machine got out of it.'), 'amca'),
+        beat('yoldas', YOLDAS, l('Makine daha az konuşuyodu valla.', 'The washing machine talked less, honestly.')),
+      ],
+    },
+  },
+  {
+    id: 'yolcu_terlik', at: 'pickup', ride: 'only',
+    scene: {
+      template: 'door', cast: { kadin: 'kadin' },
+      beats: [
+        beat('customer_f', KOMSU_KADIN, l('Terlikle mi çıktın sen? Aa, valla terlikle çıkmış!', 'Did you come out in your slippers? Oh my God, you did!'), 'kadin'),
+        beat('customer_f', KOMSU_KADIN, l('Dur ayakkabını atayım kapıdan, kafana dikkat et!', "Hold on, I'll throw your shoes down. Mind your head!"), 'kadin'),
+        beat('yoldas', YOLDAS, l('Arabaya gelmesin de, gerisi sizin meseleniz.', "As long as they miss the car, that's between you two.")),
       ],
     },
   },
@@ -316,7 +415,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'kartal_bulusma', at: 'arrival', near: 'A_cut_kartal',
+    id: 'kartal_bulusma', at: 'arrival', near: 'A_cut_kartal', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_kartal', cast: { friend: 'genc_m' },
       extraMarks: [{ role: 'genc2', dx: -2.6, dz: 0.4, heading: 0.6 + Math.PI, archetype: 'genc_f' }],
@@ -331,7 +430,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'kartal_taraftar', at: 'arrival', near: 'A_cut_kartal',
+    id: 'kartal_taraftar', at: 'arrival', near: 'A_cut_kartal', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_kartal', cast: { friend: 'taraftar' },
       extraMarks: [{ role: 'taraftar2', dx: -2.2, dz: 0.6, heading: 0.6 + Math.PI, archetype: 'taraftar' }],
@@ -343,7 +442,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'iskele_vapur', at: 'arrival', near: 'A_cut_iskele',
+    id: 'iskele_vapur', at: 'arrival', near: 'A_cut_iskele', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_iskele', cast: { passenger: 'business' },
       extraMarks: [{ role: 'simitci', dx: 2.2, dz: 0.8, heading: -2.9341, archetype: 'simitci' }],
@@ -381,7 +480,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'kule_nerede', at: 'arrival', near: 'A_cut_kule',
+    id: 'kule_nerede', at: 'arrival', near: 'A_cut_kule', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_kule', cast: { bride: 'genc_f', photographer: 'esnaf' },
       beats: [
@@ -391,7 +490,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'karakoy_bank', at: 'pickup', near: 'A_cut_karakoy_iskele',
+    id: 'karakoy_bank', at: 'pickup', near: 'A_cut_karakoy_iskele', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_karakoy_iskele', cast: { captain: 'amca' },
       extraMarks: [{ role: 'amca2', dx: 1.1, dz: 0, heading: 0, archetype: 'amca' }],
@@ -402,7 +501,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'kopru_posit', at: 'pickup', near: 'A_cut_kopru',
+    id: 'kopru_posit', at: 'pickup', near: 'A_cut_kopru', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_kopru', cast: { necmi: 'oltaci', fisher: 'oltaci' },
       beats: [
@@ -412,7 +511,7 @@ const MOMENTS: Moment[] = [
     },
   },
   {
-    id: 'kopru_misina', at: 'pickup', near: 'A_cut_kopru',
+    id: 'kopru_misina', at: 'pickup', near: 'A_cut_kopru', ride: 'too',
     scene: {
       template: 'spot', anchor: 'A_cut_kopru', cast: { necmi: 'oltaci', fisher: 'oltaci' },
       beats: [
@@ -440,33 +539,34 @@ function markSeen(id: string) {
 
 // ---------- This shift ----------
 let scenes = 0;
-let street = 0;
-let landmark = 0;
-let sinceScene = GAP; // s of driving since the last scene
-let lastStreetOrder = -2;
-let decidedFor = -1; // order index the street roll was made for
+let sinceScene = Infinity; // s of driving since the last scene
+let decidedFor = -1; // order index the roll was made for
 let pending: Moment | null = null; // a door moment rolled at the pickup, waiting for the arrival
 let pendingFor = -1; // order index pending was rolled for: it never plays at another order's door
 let orderHadScene = -1;
 
 export function resetMomentsShift() {
-  scenes = street = landmark = 0;
-  sinceScene = GAP;
-  lastStreetOrder = -2;
-  decidedFor = orderHadScene = -1;
+  scenes = 0;
+  sinceScene = Infinity;
+  decidedFor = orderHadScene = pendingFor = -1;
   pending = null;
 }
 
-// An unfinished shift on disk (runSave.ts). A door moment rolled but not played yet is not worth keeping.
-export const saveMoments = () => ({ scenes, street, landmark, sinceScene, lastStreetOrder, decidedFor, orderHadScene });
-export const loadMoments = (s: ReturnType<typeof saveMoments>) =>
-  void ({ scenes, street, landmark, sinceScene, lastStreetOrder, decidedFor, orderHadScene } = s);
+// An unfinished shift on disk (runSave.ts), where Infinity is null.
+export const saveMoments = () => ({ scenes, sinceScene, decidedFor, orderHadScene, pendingFor, pending: pending?.id });
+export function loadMoments(s: Partial<ReturnType<typeof saveMoments>>) {
+  ({ scenes = 0, decidedFor = -1, orderHadScene = -1, pendingFor = -1 } = s);
+  sinceScene = s.sinceScene ?? Infinity;
+  pending = MOMENTS.find((m) => m.id === s.pending) ?? null;
+}
 
 export function momentsElapse(dt: number) {
   sinceScene += dt;
 }
 
-// Any cutscene played (stories included): it counts towards the shift's cap and resets the gap.
+export const sceneAgo = (): number => sinceScene;
+
+// Any cutscene played (stories included): it counts towards what the shift wants and resets the gap.
 export function sceneShown(orderIndex: number) {
   scenes++;
   sinceScene = 0;
@@ -474,9 +574,16 @@ export function sceneShown(orderIndex: number) {
 }
 
 // ---------- Picking ----------
-interface Ctx { order: ActiveOrder; orderIndex: number; firstCareerShift: boolean; rand: () => number }
+interface Ctx {
+  order: ActiveOrder;
+  orderIndex: number;
+  clock01: number;
+  shiftIndex: number; // finished career shifts
+  pair: boolean; // two orders at once: nothing plays at their doors
+  rand: () => number;
+}
 
-const plain = (o: OrderOffer) => !o.mission && !o.twist && o.package !== 'passenger';
+const NEWCOMER_FOR = 5; // career shifts
 const placeXZ = (id: number): [number, number] | null => {
   const a = anchorOfPlace(id);
   return a ? [a.p[0], a.p[2]] : null;
@@ -485,89 +592,91 @@ const placeDistrict = (id: number) => {
   const p = placeXZ(id);
   return p ? districtAt(p[0], p[1]) : null;
 };
-const hasBalcony = (id: number) => {
-  const a = anchorOfPlace(id);
-  return a?.type === 'door' && !!a.balcony;
-};
 
-function near(anchor: string, o: OrderOffer, at: 'pickup' | 'arrival'): boolean {
+function near(anchor: string, place: number): boolean {
   const a = anchorById(anchor);
-  const p = placeXZ(at === 'pickup' ? o.pickup.id : o.dropoff.id);
-  return !!a && !!p && Math.hypot(a.p[0] - p[0], a.p[2] - p[1]) < LANDMARK_NEAR;
+  const p = placeXZ(place);
+  return !!a && !!p && Math.hypot(a.p[0] - p[0], a.p[2] - p[1]) < (WATERSIDE.includes(anchor) ? WATERSIDE_NEAR : LANDMARK_NEAR);
 }
 
-// Least recently seen first; never seen ones in random order.
-function leastSeen(list: Moment[], rand: () => number): Moment | null {
-  if (!list.length) return null;
-  const rank = (m: Moment) => {
-    const i = save.seen.indexOf(m.id);
-    return i < 0 ? -1 - rand() : i;
-  };
-  return list.map((m) => ({ m, k: rank(m) })).sort((a, b) => a.k - b.k)[0].m;
-}
+const storyOf = (o: OrderOffer) => o.mission?.kind === 'regular' || o.mission?.kind === 'special';
+// Whose door it is: a story's people have scenes of their own, a job's customer an own line at the door, and a
+// twist most often a doorman, a neighbour or a basket there.
+const ownDoor = (o: OrderOffer) => !o.mission && o.package !== 'passenger' && (!o.twist || o.twist === 'ex');
 
-const room = () => scenes < SHIFT_MAX && sinceScene >= GAP;
-const fresh = (m: Moment) => !save.seen.slice(-RECENT).includes(m.id);
-
-function play(m: Moment, kind: 'street' | 'landmark' | 'first', orderIndex: number): CutsceneDef {
-  if (kind === 'street') {
-    street++;
-    lastStreetOrder = orderIndex;
-  } else if (kind === 'landmark') landmark++;
-  markSeen(m.id);
-  return { id: m.id, ...m.scene };
-}
-
-function landmarkFor(c: Ctx, at: 'pickup' | 'arrival'): CutsceneDef | null {
-  if (landmark >= LANDMARK_MAX) return null;
-  // a spot scene plays at whichever end of the order is near it (its own camera, not the car's door)
-  const list = MOMENTS.filter((m) => m.near && fresh(m) && anchorById(m.near) && near(m.near, c.order.offer, at));
-  if (!list.length || c.rand() >= LANDMARK_CHANCE) return null;
-  const m = leastSeen(list, c.rand);
-  return m && play(m, 'landmark', c.orderIndex);
-}
-
-// Rolled once per order, at the pickup: a shop moment plays there, a door moment waits for the arrival.
-function streetRoll(c: Ctx): Moment | null {
-  if (decidedFor === c.orderIndex) return null;
-  decidedFor = c.orderIndex;
-  pending = null;
-  if (street >= STREET_MAX || lastStreetOrder === c.orderIndex - 1 || c.rand() >= STREET_CHANCE) return null;
+/** The end of the order this moment can play at. */
+function fitsAt(m: Moment, c: Ctx): 'pickup' | 'arrival' | null {
   const o = c.order.offer;
-  const fits = (m: Moment) => {
-    const id = m.at === 'pickup' ? o.pickup.id : o.dropoff.id;
-    return !m.near && fresh(m) && (!m.district || placeDistrict(id) === m.district) && (!m.balcony || hasBalcony(o.dropoff.id));
-  };
-  return leastSeen(MOMENTS.filter(fits), c.rand);
+  const ride = o.package === 'passenger';
+  if (m.near) {
+    if (ride && !m.ride) return null;
+    if (near(m.near, o.pickup.id)) return 'pickup';
+    return !o.mission && (ride || ownDoor(o)) && near(m.near, o.dropoff.id) ? 'arrival' : null;
+  }
+  if (ride !== (m.ride === 'only')) return null;
+  const place = m.at === 'pickup' ? o.pickup : o.dropoff;
+  const door = anchorOfPlace(place.id);
+  if (m.at === 'pickup' ? !ride && place.kind !== 'shop' : !ownDoor(o)) return null;
+  if (ride && door?.type !== 'door') return null;
+  if (m.district && placeDistrict(place.id) !== m.district) return null;
+  if (m.balcony && !(door?.type === 'door' && door.balcony)) return null;
+  if (m.shops && !(place.shop && m.shops.includes(place.shop))) return null;
+  return m.newcomer && c.shiftIndex >= NEWCOMER_FOR ? null : m.at;
 }
 
+const chance = (c: Ctx): number =>
+  scenes === 0 ? (c.orderIndex > 1 ? 1 : FIRST_CHANCE)
+    : scenes === 1 ? (c.clock01 >= SECOND_BY ? 1 : SECOND_CHANCE)
+    : scenes < MOMENT_MAX ? THIRD_CHANCE : 0;
+
+// New ones first, those that fit few orders before the ones that fit any door; then the one seen longest ago.
+function choose(c: Ctx): Moment | null {
+  // One at this door comes later than one at this counter: only the counter has to keep the gap.
+  const now = sinceScene >= GAP;
+  const list = MOMENTS.filter((m) => {
+    const at = fitsAt(m, c);
+    return at === 'pickup' ? now : at === 'arrival' && !c.pair;
+  });
+  const fresh = list.filter((m) => !save.seen.includes(m.id));
+  const special = fresh.filter((m) => m.near || m.district || m.balcony || m.shops || m.newcomer);
+  const from = special.length ? special : fresh;
+  if (from.length) return from[Math.floor(c.rand() * from.length)];
+  if (scenes > 1) return null;
+  const rest = save.seen.slice(0, -RECENT);
+  return list.filter((m) => rest.includes(m.id)).sort((a, b) => rest.indexOf(a.id) - rest.indexOf(b.id))[0] ?? null;
+}
+
+function play(m: Moment, o: OrderOffer): CutsceneDef {
+  markSeen(m.id);
+  // A door scene is filmed at the order's dropoff; a passenger's is at the door they come out of.
+  const anchor = m.ride === 'only' ? anchorOfPlace(o.pickup.id)?.id : undefined;
+  return { id: m.id, ...m.scene, ...(anchor ? { anchor } : {}) };
+}
+
+// Rolled once per order, at the pickup: a moment of the shop plays there, one of the door waits for the arrival.
 export function momentAtPickup(c: Ctx): CutsceneDef | null {
   const o = c.order.offer;
-  // The first career shift always gets the first-day scene, on its first order that is not a ride or a story card
-  // (the first order is often a ride, so this is not tied to order 1).
-  if (c.firstCareerShift && !save.seen.includes(FIRST_DAY.id) && o.package !== 'passenger' && !o.mission) {
+  // The first career shift always gets the first-day scene, at its first shop that is not a story's (the first order is
+  // often a ride, so this is not tied to order 1).
+  if (c.shiftIndex === 0 && !save.seen.includes(FIRST_DAY.id) && o.pickup.kind === 'shop' && !storyOf(o) && sinceScene >= GAP) {
     decidedFor = c.orderIndex;
-    return play(FIRST_DAY, 'first', c.orderIndex);
+    return play(FIRST_DAY, o);
   }
-  if (!plain(o) || !room()) return null;
-  const lm = landmarkFor(c, 'pickup');
-  if (lm) return lm;
-  const m = streetRoll(c);
-  if (m?.at === 'arrival') {
-    pending = m;
-    pendingFor = c.orderIndex;
-  }
-  return m?.at === 'pickup' ? play(m, 'street', c.orderIndex) : null;
+  if (storyOf(o) || decidedFor === c.orderIndex) return null;
+  decidedFor = c.orderIndex;
+  pending = null;
+  const m = c.rand() < chance(c) ? choose(c) : null;
+  if (!m) return null;
+  if (fitsAt(m, c) === 'pickup') return play(m, o);
+  pending = m;
+  pendingFor = c.orderIndex;
+  return null;
 }
 
 export function momentAtArrival(c: Ctx): CutsceneDef | null {
-  const o = c.order.offer;
-  if (!plain(o) || orderHadScene === c.orderIndex || !room()) return null;
-  const lm = landmarkFor(c, 'arrival');
-  if (lm) return lm;
-  const m = pendingFor === c.orderIndex ? pending : null;
+  const m = pendingFor === c.orderIndex && orderHadScene !== c.orderIndex ? pending : null;
   pending = null;
-  return m ? play(m, 'street', c.orderIndex) : null;
+  return m && sinceScene >= GAP && fitsAt(m, c) === 'arrival' ? play(m, c.order.offer) : null;
 }
 
 export const ftueScene = (at: 'pickup' | 'arrival'): CutsceneDef => ({ id: `ftue_${at}`, ...FTUE[at] });

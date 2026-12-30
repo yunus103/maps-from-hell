@@ -6,6 +6,7 @@ import { CUSTOMER_NAMES, portraitOf } from '../customers';
 import { carries, activeVehicle } from '../vehicles';
 import { rankPowers } from '../progression';
 import { districtAt } from '../../world/districtMap';
+import { customerWeight, pickRested, pickWeighted } from '../jobHistory';
 import { readJSON, writeJSON } from '../../storage';
 
 // The big job (GDD §2.0.4, rank Sokakların Kurdu): one card a shift that is hard on purpose and pays three times what
@@ -82,7 +83,8 @@ function build(ctx: BoardCtx, j: BigJob, used: Set<number>): OrderOffer | null {
     const doors = g.openPlaces.filter((p) => p.kind === 'home' && !used.has(p.id) && (!j.cross || district(p) !== district(pickup))
       && g.placeDist(pickup, p) <= j.route[1]);
     for (let tries = 0; tries < 8 && doors.length; tries++) {
-      const door = doors.splice(Math.floor(ctx.rand() * doors.length), 1)[0];
+      const door = pickRested(doors, ctx.rand);
+      doors.splice(doors.indexOf(door), 1);
       const offer = buildMissionOffer(g, ctx.from, item, pickup, door, ctx.mods, PAY, j.time);
       if (offer.routeLength >= j.route[0] && offer.routeLength <= j.route[1]) return offer;
     }
@@ -103,7 +105,7 @@ export function bigJobOffer(ctx: BoardCtx, shown: boolean, visit: boolean): Orde
     if (!offer) continue;
     writeJSON(KEY, first + k + 1);
     const names = CUSTOMER_NAMES.filter((n) => !ctx.offers.some((o) => o.customer?.en === n.en)); // no twins on a board
-    const customer = names[Math.floor(ctx.rand() * names.length)];
+    const customer = pickWeighted(names, (n) => customerWeight(n.en), ctx.rand);
     const fare = (PAY * plain.reduce((sum, o) => sum + o.baseFare, 0)) / plain.length;
     return {
       ...offer, baseFare: Math.round(fare / PAY_STEP) * PAY_STEP, customer, customerPortrait: portraitOf(customer), note: j.why,

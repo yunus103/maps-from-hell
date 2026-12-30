@@ -544,6 +544,15 @@ export const LINES: Record<LineId, Line> = {
     mood: 'helpful',
     emoji: '📦✅',
   },
+  two_taste: {
+    text: t("Look, two jobs going the same way, the doors are right next to each other. Take both, I won't tell anyone.", 'Bak iki iş denk geldi, kapıları da yan yana. Al ikisini birden, kimseye söylemem.'),
+    variants: [
+      t('This is really for the seniors, but... go on then, take both, just this once.', 'Bu aslında kıdemlilerin işi de... neyse ya, bi kerelik al ikisini.'),
+      t("The doors are practically touching. You're not going to make two trips, are you?", 'Kapılar dip dibe ya. İki sefer mi gidecen şimdi, al işte ikisini.'),
+    ],
+    mood: 'sarcastic',
+    emoji: '📦📦❓',
+  },
   two_taken: {
     text: t('Two at once? Look at you, all grown up.', 'İkisini birden mi aldın? Vaay, büyümüşsün sen.'),
     variants: [

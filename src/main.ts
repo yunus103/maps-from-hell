@@ -671,7 +671,7 @@ function createGame(graph: WorldGraph) {
       };
       const only = soleCity();
       if (!only) return begin();
-      withVehicle((VEHICLES[trialToday()!] ?? activeVehicle()).model, () => onceBuilt(graph.spawn, () => {
+      withVehicle((VEHICLES[trialToday()!] ?? activeVehicle()).model, () => onceBuilt(shift.startsAt(), () => {
         begin();
         shift.pickCity(only);
       }));
@@ -716,7 +716,7 @@ function createGame(graph: WorldGraph) {
     receiptUntil: () => hud.receiptUntil(),
     pauseMap: createPauseMap(graph, () => ({ view: nav.view(), info: nav.mapInfo() }), discovery),
     openGarage: (tab) => garage.open(tab),
-    pickCity: (id) => onceBuilt(graph.spawn, () => shift.pickCity(id)),
+    pickCity: (id) => onceBuilt(shift.startsAt(), () => shift.pickCity(id)),
     replayIntro: () => void playIntro(false),
     startDaily: () => {
       const { played, running } = shift.dailyStatus();

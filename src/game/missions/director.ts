@@ -2,9 +2,10 @@ import type {
   ActiveOrder, CarSample, CustomerPortrait, DeliveryResult, DoorWait, L10n, LineId, OrderOffer, OrderTwist, Place, RoadGraph, ShiftEvent,
   ShiftModifiers, Speaker, TargetKind, Voice,
 } from '../types';
-import { ftueScene, loadMoments, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, saveMoments, sceneShown } from './moments';
+import { ftueScene, loadMoments, sceneAgo, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, saveMoments, sceneShown } from './moments';
 import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId, SpecialId } from './contract';
-import { distanceFare, makeOffers, routeLeg, withCrossDistrict, type BoardTaste, type RoutePos } from '../orders';
+import { boardMemory, distanceFare, makeOffers, routeLeg, streetsOf, withCrossDistrict, type BoardTaste, type RoutePos } from '../orders';
+import { noteJob } from '../jobHistory';
 import { firstPickupLimit } from '../firstShift';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
@@ -30,6 +31,7 @@ const COME_DOWN = 2; // s from the first honk until the customer is at the car
 const DOOR_PATIENCE = 6; // s at the door after which the customer has come down or reached the basket whatever the player does
 const HONK_MAX = 3; // honks at the door before a neighbour shouts
 const SHOUT_RATING = 0.1;
+const SCENE_JUST = 40; // s of driving
 // Vehicle-job rules
 const VIA_RADIUS = 30; // m: passing this close to a signature spot counts
 const DEADLINE_AT = 1; // × expected time: a deadline job is cancelled here
@@ -73,12 +75,16 @@ export interface BoardCtx extends ShiftInfo {
   lastRegular: RegularId | null; // the order that just ended was theirs
   specialsDone: readonly SpecialId[]; // delivered or cancelled this shift
   offers: readonly OrderOffer[]; // the procedural board so far
+  sceneJust: boolean; // the last stop was a cutscene: no job on this board that starts with another one
 }
 
 // The shift's side of the twists that play out on the road.
 export interface DirectorHost {
   voice: Voice;
   current(): ActiveOrder | null;
+  daily(): boolean;
+  clock01(): number;
+  here(): RoutePos; // where the car is
   customerSpeaker(offer: OrderOffer): Speaker;
   setTarget(place: Place, kind: TargetKind): void;
   inZone(car: CarSample, place: Place): boolean;
@@ -153,12 +159,12 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   function board(g: RoadGraph, from: RoutePos, rnd: () => number, mods: ShiftModifiers, info: ShiftInfo): { offers: OrderOffer[]; locked: LockedCard | null } {
     const maxPickup = firstPickupLimit(careerShifts(), ordersStarted, info.daily);
-    const offers = makeOffers(g, from, rnd, mods, maxPickup, info.taste);
+    const offers = makeOffers(g, from, rnd, mods, maxPickup, !info.daily, info.taste);
     if (info.daily) return { offers, locked: null };
     // The week's story first (GDD §2.0.3); then, by chance, someone else's.
     const ctx: BoardCtx = {
       ...info, graph: g, from, rand: rnd, mods, shiftIndex: careerShifts(), rank: career().rank.index,
-      orders: ordersStarted, regularsDone, lastRegular, specialsDone, offers,
+      orders: ordersStarted, regularsDone, lastRegular, specialsDone, offers, sceneJust: sceneAgo() < SCENE_JUST,
     };
     const fixed = stories.fixedOffer(ctx);
     if (fixed) return { offers: [fixed], locked: null };
@@ -238,6 +244,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   // Rolled when an order starts. Story / job orders get only the twist their stub put on the offer.
   function rollTwist(offer: OrderOffer, rnd: () => number): OrderTwist | undefined {
+    taken(offer);
     ordersStarted++;
     plan = newPlan(offer.id);
     plan.waypoints = jobWaypoints(offer);
@@ -271,8 +278,13 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     return t;
   }
 
+  function taken(offer: OrderOffer) {
+    if (!host.daily()) noteJob(offer, streetsOf(graph, host.here(), offer.pickup, offer.dropoff), boardMemory());
+  }
+
   // Two orders at once: no twist, no arrival scene, nothing planned for either.
-  function startPair() {
+  function startPair(orders: readonly OrderOffer[]) {
+    orders.forEach(taken);
     ordersStarted += 2;
     plan = newPlan(-1);
   }
@@ -482,7 +494,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
     if (scene) sceneShown(ordersStarted);
     return scene;
   };
-  const momentCtx = (order: ActiveOrder) => ({ order, orderIndex: ordersStarted, firstCareerShift: careerShifts() === 0, rand });
+  const momentCtx = (order: ActiveOrder) => ({ order, orderIndex: ordersStarted, clock01: host.clock01(), shiftIndex: careerShifts(), pair: !planOf(order), rand });
   const acceptScene = (offer: OrderOffer): CutsceneDef | null => shown(stories.storyAccept(offer));
   const pickupScene = (order: ActiveOrder): CutsceneDef | null => shown(stories.storyPickup(order) ?? momentAtPickup(momentCtx(order)));
   function arrivalScene(order: ActiveOrder): CutsceneDef | null {

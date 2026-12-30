@@ -178,6 +178,7 @@ export type LineId =
   | 're_ignore_1' | 're_ignore_2' | 're_dodged' | 're_combo' | 're_late' | 're_cancel' | 're_mess'
   | 're_tip' | 're_five_star' | 're_two_star' | 're_one_star' | 're_suspended' | 're_towed' | 're_dead_end' | 're_drift_3'
   | 're_picked_up' // param {name}
+  | 'two_taste' // a pair on the board as a one-time trial
   | 'two_taken' | 'two_first' | 'two_done' // two orders at once: accepted, one door done, both done
   | 're_crash_sorry' | 're_crash_count' // crash ladder (lines.ts crashLine); count: param {n}
   | 're_fake_own' | 're_fake_again' // fake road found without being sent there / the same one again
@@ -461,6 +462,7 @@ export interface PairOffer {
   stops: number[]; // index into `orders`, per stop: both pickups, then both doors
   length: number; // m, the whole round
   bonus: number; // ₺ when both arrive
+  taste?: true; // the one-time trial, before the rank that brings it
 }
 
 export type CustomerPortrait = 'aunt' | 'uncle' | 'woman' | 'office' | 'kid'; // ui/customers/<p>_{happy,angry}.png
@@ -767,6 +769,7 @@ export type ShiftEvent =
 
 export interface Shift {
   readonly state: ShiftState;
+  startsAt(): Spawn; // where the next career shift begins
   startFtue(): void; // phase 'ftue'
   startShift(): void; // full reset, phase 'city' (no run yet)
   pickCity(id: CityId): void; // phase 'city' only, open cities only: remembers the city, starts the run, → board

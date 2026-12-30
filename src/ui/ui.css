@@ -736,6 +736,10 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 }
 .pair:hover { transform: translateY(-0.2em); }
 .pair-key { position: absolute; top: -0.7em; left: -0.7em; }
+.pair-tag {
+  position: absolute; top: -1.15em; left: 2.4em; padding: 0.1em 0.6em; font-size: max(11px, 0.85em); font-weight: 900;
+  color: #fff; background: var(--red); border: var(--line); border-radius: 0.6em;
+}
 .pair-stops { display: flex; align-items: center; gap: 0.3em; }
 .pair-ico { width: 1.5em; height: 1.5em; }
 .pair-img { width: 2.4em; height: 2.4em; object-fit: contain; }

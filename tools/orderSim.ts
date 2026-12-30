@@ -202,7 +202,15 @@ const nextShift = (shift: ReturnType<typeof createShift>) => {
   shift.startShift();
   shift.pickCity('istanbul');
 };
-export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: Player, rand: () => number, delivered: (r: DeliveryResult, tipCap: number) => void, begin = nextShift) {
+// What a sim may want to follow besides the deliveries (varietySim).
+export interface Watch {
+  road?(edge: EdgeId, to: NodeId, meters: number): void; // every step of driving
+  scene?(id: string): void; // a cutscene the shift asked for, as the game would show it
+  board?(state: Readonly<ShiftState>, ms: number): void; // a new board, and how long the step that built it took
+  event?(e: ShiftEvent): void;
+}
+
+export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: Player, rand: () => number, delivered: (r: DeliveryResult, tipCap: number) => void, watch: Watch = {}, begin = nextShift) {
   let target: Place | null = null;
   let edge: EdgeId = 0, s = 0, to: NodeId = 0;
   let stuck = 0; // s standing in a closed road
@@ -215,6 +223,8 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
   };
   const drain = () => {
     for (const e of shift.drain()) {
+      watch.event?.(e);
+      if (e.type === 'cutscene') watch.scene?.(e.req.scene.id);
       if (e.type === 'tip' && e.reason === 'dodge') catches[e.delta > 0 ? 0 : e.value >= shift.state.mods.tipCap ? 1 : 2]++;
       if (e.type === 'layout') closeStreets(graph, graph.map.traps, e.seed);
       else if (e.type === 'placeCar') place(e.spawn.x, e.spawn.z, e.spawn.heading);
@@ -230,10 +240,12 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
   };
   begin(shift);
   drain();
+  let took = 0;
   for (let step = 0; step < 40000; step++) {
     const st = shift.state;
     if (st.phase === 'shiftEnd') return;
     if (st.phase === 'board' && st.offers.length) {
+      watch.board?.(st, took);
       const worth = (o: OrderOffer) => (o.baseFare + o.tipStart) / (o.routeLength / p.speed + 12);
       if (st.pair && p.pickPair?.(st.pair, st.offers)) shift.pickPair();
       else shift.pickOffer(p.pick ? p.pick(st.offers) : p.picky ? st.offers.reduce((b, o, k) => (worth(o) > worth(st.offers[b]) ? k : b), 0) : Math.floor(rand() * st.offers.length));
@@ -273,6 +285,7 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
       }
       speed = p.speed;
       s += speed * DT * (to === ed.b ? 1 : -1);
+      watch.road?.(edge, to, speed * DT);
       if (rand() < (p.crashes * speed * DT) / 1000) impact = 4 + rand() * 4;
       const wall = ed.fake ? (ed.blockerT * ed.length - s) * (to === ed.b ? 1 : -1) : Infinity;
       if (ed.fake && Math.abs(wall) < 2) {
@@ -309,7 +322,9 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
         if (!ne.fake) pending.push({ type: 'decision', outcome, node: n, bend: others.length === 0 });
       }
     } else speed = 0;
+    const t0 = performance.now();
     shift.update(DT, sample());
+    took = performance.now() - t0;
     for (const e of pending) shift.onNavEvent(e);
     if (impact > 0) shift.applyDamage((impact - 2) * activeVehicle().damageMul);
     drain();

@@ -12,6 +12,9 @@ import { arrival, newLoad, stepLoad } from './loads';
 import { readText } from '../storage';
 import { districtTuning } from './missions/tuning';
 import { feelRide } from './patience';
+import {
+  type BoardMemory, customerWeight, itemWeight, knownShare, pickWeighted, placeWeight, shownLately, stay, streetKey,
+} from './jobHistory';
 
 // Budget = the route YOLDAŞ will actually give (from the car's heading, U-turns only where the street has room, around
 // fake streets) at ~7 m/s, plus time per junction and slack for the pickup stop and one dead end/reverse.
@@ -36,6 +39,8 @@ const TIP_BY_KIND: Record<PackageKind, number> = { normal: 1, fragile: 1, urgent
 const TIP_LONG = 1.2;
 const TIP_PAY_SHARE = 0.5; // of a mission order's extra pay that also shows in its starting tip
 const CROSS_CHANCE = 0.3; // per board, on a map with two districts
+const CROSS_STAY = 3; // in a career: doors in a row in one district from which the chance grows, until it is certain...
+const CROSS_STAY_STEP = 0.15; // ...by this much per door more
 const CROSS_MIN = 1300; // m, full route car → pickup → dropoff
 const CROSS_MAX = 2200;
 const CROSS_PAY = 1.1; // × the normal fare and tip
@@ -61,6 +66,7 @@ const RECENT_SHOPS = 4; // pickup places skipped on the next boards
 const RECENT_FLAVOUR = 10; // customer names / generic notes not reused this soon
 const NOTE_CHANCE = 0.7;
 const ITEM_NOTE_CHANCE = 0.65; // share of notes taken from the item's own list when it has one
+const WAYS_TRIED = 4; // in a career: shop and door pairs drawn per slot, the way least driven lately is taken
 
 // Every item has art under ui/orders/<id>.png; the emoji stands in while a picture can't be loaded.
 const ART_EMOJI: Record<string, string> = {};
@@ -144,16 +150,25 @@ export const itemEmoji = (i: ItemDef): string => ART_EMOJI[i.id] ?? '📦';
 let nextOfferId = 1;
 // Offers of an unfinished shift keep their ids: new ones must not get the same.
 export const skipOfferIds = (used: number[]) => void (nextOfferId = Math.max(nextOfferId, ...used.map((id) => id + 1)));
-// Module-level so variety carries across boards and shifts.
+// Module-level so variety carries across boards; a career shift starts with those of the last one.
 const recentItems: string[] = [];
 const recentShops: number[] = [];
 const recentNames: L10n[] = [];
 const recentNotes: L10n[] = [];
 
-// Daily Route: a run must not depend on the boards of earlier runs.
-export function resetOrderMemory() {
+// daily: a run must not depend on the boards of earlier runs.
+export function resetOrderMemory(daily: boolean) {
   recentItems.length = recentShops.length = recentNames.length = recentNotes.length = 0;
+  if (daily) return;
+  const m = shownLately();
+  recentItems.push(...m.items);
+  recentShops.push(...m.shops);
+  recentNames.push(...CUSTOMER_NAMES.filter((n) => m.names.includes(n.en)));
+  recentNotes.push(...NOTES.filter((n) => m.notes.includes(n.en)));
 }
+export const boardMemory = (): BoardMemory => ({
+  items: [...recentItems], shops: [...recentShops], names: recentNames.map((n) => n.en), notes: recentNotes.map((n) => n.en),
+});
 
 function pick<T>(list: T[], rand: () => number): T {
   return list[Math.floor(rand() * list.length)];
@@ -164,17 +179,17 @@ function remember<T>(ring: T[], v: T, max: number) {
   if (ring.length > max) ring.shift();
 }
 
-function pickFresh(list: L10n[], recent: L10n[], rand: () => number): L10n {
+function pickFresh(list: L10n[], recent: L10n[], rand: () => number, weight: (name: string) => number = () => 1): L10n {
   const fresh = list.filter((v) => !recent.includes(v));
-  const v = pick(fresh.length > 0 ? fresh : list, rand);
+  const v = pickWeighted(fresh.length > 0 ? fresh : list, (n) => weight(n.en), rand);
   remember(recent, v, RECENT_FLAVOUR);
   return v;
 }
 
-function flavour(item: ItemDef, rand: () => number): Pick<OrderOffer, 'customer' | 'note' | 'customerPortrait'> {
+function flavour(item: ItemDef, rand: () => number, career: boolean): Pick<OrderOffer, 'customer' | 'note' | 'customerPortrait'> {
   const own = ITEM_NOTES[item.id];
   if (item.passenger) return { customer: PASSENGER_NAMES[item.passenger], note: own ? pick(own, rand) : undefined };
-  const customer = pickFresh(CUSTOMER_NAMES, recentNames, rand);
+  const customer = pickFresh(CUSTOMER_NAMES, recentNames, rand, career ? customerWeight : undefined);
   const customerPortrait = portraitOf(customer);
   if (rand() >= NOTE_CHANCE) return { customer, customerPortrait };
   return { customer, customerPortrait, note: own && rand() < ITEM_NOTE_CHANCE ? pick(own, rand) : pickFresh(NOTES, recentNotes, rand) };
@@ -215,6 +230,25 @@ export function routeLeg(graph: RoadGraph, from: RoutePos, place: Place, path?: 
   }
   // Should not happen on a connected map: fall back to the plain shortest path.
   return { length: length + graph.distToPlace(pos.toward, place), junctions: 40, end: { edge: place.edge, t: place.t, toward: graph.edges[place.edge].b } };
+}
+
+/** The streets of the way over a pickup to a door, as the job history keeps them. */
+export function streetsOf(graph: RoadGraph, from: RoutePos, pickup: Place, dropoff: Place): number[] {
+  const out: number[] = [];
+  let at = from;
+  for (const place of [pickup, dropoff]) {
+    const path: EdgeId[] = [];
+    const { end } = routeLeg(graph, at, place, path);
+    let { edge, toward } = at;
+    out.push(streetKey(graph, edge, toward));
+    for (const next of path) {
+      toward = graph.other(next, toward);
+      edge = next;
+      out.push(streetKey(graph, edge, toward));
+    }
+    at = end;
+  }
+  return out;
 }
 
 // Where the car is, moving the way it faces. At a junction or off-road: on the open street it faces most.
@@ -310,7 +344,11 @@ export interface BoardTaste {
 // No shop or home appears twice on a board, recent pickup shops are avoided, and pickups come from the shops nearest
 // along the given route. "Long haul" goes to whichever offer has the longest full route afterwards.
 // maxPickup: m of driving to a pickup, kept to wherever some shop of the item is that close (firstShift.ts).
-export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, maxPickup: number | null = null, taste?: BoardTaste): OrderOffer[] {
+// career: what the last shifts brought is less likely (jobHistory.ts). Without it nothing but `rand` decides.
+export function makeOffers(
+  graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, maxPickup: number | null = null, career = false,
+  taste?: BoardTaste,
+): OrderOffer[] {
   const homes = graph.openPlaces.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
   const tuning = districtTuning();
@@ -319,6 +357,8 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   const usedPlaces = new Set<number>();
   const offers: OrderOffer[] = [];
   const free = (p: Place) => !usedPlaces.has(p.id);
+  const placeW = new Map<number, number>();
+  const placeWOf = (p: Place) => (career ? placeW.get(p.id) ?? placeW.set(p.id, placeWeight(p)).get(p.id)! : 1);
 
   const shopsFor = (i: ItemDef) => graph.openPlaces.filter((p) => p.kind === 'shop' && p.shop === i.shop && free(p));
   const usable = (i: ItemDef) =>
@@ -328,6 +368,11 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   const legTo = new Map<number, number>();
   const legLen = (p: Place) => legTo.get(p.id) ?? legTo.set(p.id, routeLeg(graph, from, p).length).get(p.id)!;
   const near = (i: ItemDef) => (i.package === 'passenger' ? homes.filter(free) : shopsFor(i)).some((p) => legLen(p) <= (maxPickup ?? NEAR_PICKUP));
+  // In a career: neither the same thing again nor another one from the same counter, nor the same passenger.
+  const itemWOf = (i: ItemDef): number => {
+    if (!career) return 1;
+    return itemWeight(i.id) * (i.passenger ? customerWeight(PASSENGER_NAMES[i.passenger].en) : Math.max(...shopsFor(i).map(placeWOf)));
+  };
   const choose = (kinds: PackageKind[]): ItemDef | null => {
     const passes = [[true, true], [false, true], [true, false], [false, false]].map(([fresh, close]) => ({ fresh, close }));
     // On a day with a theme the wanted kind counts for more than a shop close by.
@@ -337,7 +382,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
         (i) => i.package === k && usable(i) && (!fresh || !recentItems.includes(i.id)) && (!close || near(i)),
       );
       const wanted = pool.filter((i) => taste?.items?.includes(i.id));
-      if (pool.length > 0) return pick(wanted.length > 0 ? wanted : pool, rand);
+      if (pool.length > 0) return pickWeighted(wanted.length > 0 ? wanted : pool, itemWOf, rand);
     }
     return null;
   };
@@ -349,7 +394,7 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
     const byDist = (fresh.length ? fresh : shops)
       .map((p) => ({ p, d: legLen(p) }))
       .sort((a, b) => a.d - b.d);
-    return pick(byDist.slice(0, Math.max(1, Math.ceil(byDist.length * NEAR_SHOPS))), rand).p;
+    return pickWeighted(byDist.slice(0, Math.max(1, Math.ceil(byDist.length * NEAR_SHOPS))), (c) => placeWOf(c.p), rand).p;
   };
 
   const slot = (kinds: PackageKind[], far: boolean) => {
@@ -357,6 +402,22 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
     if (!item) return;
     onBoard.add(item.id);
     const ride = item.package === 'passenger';
+    let way: [Place, Place] | null = null;
+    let known = Infinity;
+    for (let i = 0; i < (career ? WAYS_TRIED : 1); i++) {
+      const w = drawWay(item, ride, far);
+      if (!w) continue;
+      const k = career ? knownShare(graph, streetsOf(graph, from, ...w)) : 0;
+      if (k < known) [way, known] = [w, k];
+    }
+    if (!way) return;
+    const [pickup, dropoff] = way;
+    usedPlaces.add(pickup.id);
+    usedPlaces.add(dropoff.id);
+    offers.push({ ...buildOffer(graph, from, item, pickup, dropoff, false, mods), ...flavour(item, rand, career) });
+  };
+
+  const drawWay = (item: ItemDef, ride: boolean, far: boolean): [Place, Place] | null => {
     const pickup = pickPickup(ride ? homes.filter(free) : shopsFor(item));
     const targets = (ride ? graph.openPlaces.filter((p) => p.kind !== 'mechanic') : homes).filter((p) => p !== pickup && free(p));
     const minDist = ride ? PASSENGER_MIN_DIST : tuning.minDropoff;
@@ -369,16 +430,13 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
       // Keep the slot: the farthest few above the old minimum instead of an empty board card.
       const floor = ride ? FALLBACK_PASSENGER_DIST : FALLBACK_DROPOFF_DIST;
       candidates = reachable.filter((c) => c.d >= floor).slice(-3);
-      if (candidates.length === 0) return;
+      if (candidates.length === 0) return null;
     } else if (far) candidates = candidates.slice(Math.floor(candidates.length / 4), Math.ceil((candidates.length * 3) / 5));
     else {
       const near = candidates.filter((c) => c.d <= NEAR_DROPOFF_MAX);
       candidates = near.length ? near : candidates.slice(0, 1);
     }
-    const dropoff = pick(candidates, rand).h;
-    usedPlaces.add(pickup.id);
-    usedPlaces.add(dropoff.id);
-    offers.push({ ...buildOffer(graph, from, item, pickup, dropoff, false, mods), ...flavour(item, rand) });
+    return [pickup, pickWeighted(candidates, (c) => placeWOf(c.h), rand).h];
   };
 
   if (taste) taste.slots.forEach((kinds, i) => slot([...kinds, 'normal'], i === 0));
@@ -405,19 +463,19 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
 
 // On a map with two districts, some boards turn one plain slot into a cross-district order: pickup in the district the
 // car is in, dropoff in the other, a longer route and a bit more pay. The card's note says where it goes. Call after
-// the story / job slots are placed; only slots without a mission are touched.
+// the story / job slots are placed; only slots without a mission are touched. Career boards only.
 export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, offers: OrderOffer[]): OrderOffer[] {
   const forced = devItem();
   if (forced && offers.length > 0) {
     const shop = graph.openPlaces.find((p) => p.kind === 'shop' && p.shop === forced.shop) ?? offers[0].pickup;
     const home = offers.find((o) => o.dropoff.kind === 'home')?.dropoff ?? offers[0].dropoff;
-    return [{ ...buildOffer(graph, from, forced, shop, home, false, mods), ...flavour(forced, rand) }, ...offers.slice(1)];
+    return [{ ...buildOffer(graph, from, forced, shop, home, false, mods), ...flavour(forced, rand, true) }, ...offers.slice(1)];
   }
   const areas = districts();
   if (areas.length < 2) return offers;
   const at = graph.sample(from.edge, from.t);
   const here = areas.find((a) => a.id === districtAt(at.x, at.z));
-  if (!here || rand() >= CROSS_CHANCE) return offers;
+  if (!here || rand() >= CROSS_CHANCE + CROSS_STAY_STEP * Math.max(0, stay(here.id) - CROSS_STAY)) return offers;
   const there = areas.find((a) => a !== here)!;
   const note: L10n = { en: `${here.name.en} → ${there.name.en}`, tr: `${here.name.tr} → ${there.name.tr}` };
   const plain = offers.flatMap((o, i) => (!o.mission && o.package !== 'passenger' ? [i] : []));
@@ -437,7 +495,9 @@ export function withCrossDistrict(graph: RoadGraph, from: RoutePos, rand: () => 
       homes.filter((h) => { const total = lead + graph.placeDist(p, h); return total >= CROSS_MIN && total <= CROSS_MAX; }).map((h) => ({ p, h })),
     );
     for (let i = 0; i < CROSS_TRIES && pairs.length > 0; i++) {
-      const { p, h } = pairs.splice(Math.floor(rand() * pairs.length), 1)[0];
+      const way = pickWeighted(pairs, (w) => placeWeight(w.p) * placeWeight(w.h), rand);
+      pairs.splice(pairs.indexOf(way), 1);
+      const { p, h } = way;
       const built = buildOffer(graph, from, old.item, p, h, false, mods);
       if (built.routeLength < CROSS_MIN || built.routeLength > CROSS_MAX) continue;
       const out = offers.slice();

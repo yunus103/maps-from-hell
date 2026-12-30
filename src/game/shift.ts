@@ -8,7 +8,7 @@ import {
   shouldCancel, skipOfferIds, startOrder, updatePackage,
 } from './orders';
 import { lossLira, lossWhy } from './loads';
-import { findPair, withPair } from './double';
+import { findPair, noteTaste, withPair, withTaste } from './double';
 import { createTip } from './tip';
 import { createShiftLog } from './shiftLog';
 import { payRepair, trialToday } from './rewards';
@@ -20,6 +20,7 @@ import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate } from './updates';
 import { openingBoard, openingSpawn } from './firstShift';
+import { nextStart, takeStart } from './startSpots';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
@@ -307,7 +308,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const missions = createMissionDirector(graph, () => rnd(), {
     voice, customerSpeaker, setTarget, inZone, emit, adjustTip: (delta) => adjustTip(delta, 'job'),
-    current: () => state.order,
+    current: () => state.order, daily: () => state.daily !== null, clock01: () => state.clock01, here: () => here(),
     lowerRating: (points) => {
       state.rating = Math.max(0, state.rating - points);
       checkEnd();
@@ -426,10 +427,17 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const draw = (g: RoadGraph) => missions.board(g, here(), deal('board'), state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null, taste: state.daily === null ? undefined : dailyTheme(state.daily).board });
     const b = isOpening() && state.deliveries === 0 ? openingBoard(graph, here(), draw) : draw(graph);
     const raise = fareMul();
-    const two = state.week !== null && rankPowers(weekRank()).twoOrders;
-    const offers = two ? withPair(graph, here(), rnd, state.mods, b.offers) : b.offers;
+    const power = state.week !== null && rankPowers(weekRank()).twoOrders;
+    // Not on the shift's first board: the way back into the car comes first.
+    const taste = !power && state.week !== null && state.deliveries > 0 ? withTaste(graph, here(), rnd, state.mods, b.offers, secondsLeft(state.clock01)) : null;
+    const two = power || taste !== null;
+    const offers = power ? withPair(graph, here(), rnd, state.mods, b.offers) : taste ?? b.offers;
     state.offers = offers.map((o) => ({ ...o, baseFare: Math.round(o.baseFare * raise) }));
     state.pair = two ? findPair(graph, here(), state.offers, secondsLeft(state.clock01)) : null;
+    if (taste && state.pair) {
+      state.pair.taste = true;
+      voice.say('two_taste', { valid: () => state.pair?.taste === true });
+    }
     state.locked = b.locked && { ...b.locked, pay: Math.round(b.locked.pay * raise) };
     emit({ type: 'doorClear' });
     setPhase('board');
@@ -1131,12 +1139,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.repairFree = isOpening();
     setRookieTimeScale(daily === null ? rookieTimeMul() : 1);
     if (daily !== null) rnd = dailyRnd = seededRandom(daily);
-    resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
+    resetOrderMemory(daily !== null);
     clearOrder();
     layout = daily === null ? weekSeed() : layoutSeed(rnd); // the closed roads stay the same for a week
     emit({ type: 'layout', seed: layout, daily: daily !== null, opening: openingWeek() });
     layoutInFlight = true;
-    placeCar(isOpening() ? openingSpawn(graph) : graph.spawn);
+    placeCar(isOpening() ? openingSpawn(graph) : daily === null ? takeStart(graph) : graph.spawn);
     shiftStarted(
       { daily: daily !== null, city: state.city, vehicle: activeVehicleId() },
       state.week,
@@ -1237,7 +1245,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       fareRaise = payRaise();
     } else rnd = dailyRnd = seededRandom(s.rng!);
     setRookieTimeScale(s.daily === null ? rookieTimeMul() : 1);
-    resetOrderMemory();
+    resetOrderMemory(s.daily !== null);
     layout = s.layout;
     Object.assign(state, s.numbers, s.flags);
     ({
@@ -1343,6 +1351,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   function leaveBoard() {
+    voice.drop('two_taste');
     state.offers = [];
     state.pair = null;
     state.locked = null;
@@ -1358,8 +1367,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function pickPair() {
     const { pair } = state;
     if (state.phase !== 'board' || !pair) return;
+    if (pair.taste) noteTaste(true);
     leaveBoard();
-    missions.startPair();
+    missions.startPair(pair.orders);
     const orders = pair.orders.map(startOrder);
     const round = pair.stops.map((i) => orders[i]);
     stops = round;
@@ -1372,6 +1382,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function pickOffer(index: number) {
     const offer = state.offers[index];
     if (state.phase !== 'board' || !offer) return;
+    if (state.pair?.taste) noteTaste(false);
     leaveBoard();
     const order = startOrder({ ...offer, twist: missions.rollTwist(offer, deal('twist')) });
     activate(order);
@@ -1609,7 +1620,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   return {
-    state, startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, tellsOfCrash: log.isStory, toTitle, pickOffer, pickPair, closeUpdate, pickCard, nearMiss, setPaused, update, onNavEvent, applyDamage,
+    state, startsAt: () => nextStart(graph), startFtue, startShift, pickCity, startFree, startDaily, dailyStatus, tellsOfCrash: log.isStory, toTitle, pickOffer, pickPair, closeUpdate, pickCard, nearMiss, setPaused, update, onNavEvent, applyDamage,
     keepWith: (f) => void (keptMood = f), save: saveRun, savedRun, resumeRun, endKeptRun, paySpot, acceptContinue, declineContinue, closeWeek, startFinale, adjustTip, penalty, addDrift, repair, honk, skipResult, cutsceneDone, drain,
   };
 }

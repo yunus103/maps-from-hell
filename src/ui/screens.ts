@@ -312,6 +312,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const strip = el('button', 'pair', parent);
     strip.type = 'button';
     strip.onclick = () => act(actions.pickPair);
+    if (p.taste) el('span', 'pair-tag', strip, tx(S.pair_taste_tag));
     el('kbd', 'kbd pair-key', strip, '4');
     const stops = el('span', 'pair-stops', strip);
     p.stops.forEach((who, i) => {
@@ -321,7 +322,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     });
     const text = el('span', 'pair-text', strip);
     el('strong', '', text, tx(S.pair_take));
-    el('span', 'pair-sub', text, tx(S.pair_bonus, { pay: money(p.bonus) }));
+    el('span', 'pair-sub', text, tx(p.taste ? S.pair_taste_bonus : S.pair_bonus, { pay: money(p.bonus) }));
     const stat = (label: L10n, value: string) => {
       const c = el('span', 'pair-stat', strip);
       el('span', 'stat-label', c, tx(label));
@@ -340,7 +341,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     pic('ui/brand/app_icon.png', '📍', 'head-ico', head);
     const ht = el('div', 'head-text', head);
     el('h2', 'scr-title', ht, tx(only ? MS.only_title : S.board_title));
-    if (only || late || !goalLine(ht)) el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(S.board_sub));
+    if (only || late || s.pair?.taste || !goalLine(ht)) el('p', 'scr-sub', ht, only ? tx(MS.only_sub, { name: tx(only) }) : late ? tx(S.board_late, { t: mmss(left), s: OVERTIME }) : tx(s.pair?.taste ? S.pair_taste : S.board_sub));
     if (s.week) weekStrip(head, s.week, s.money + s.spent);
     if (s.lastOrder) el('span', 'board-tag', ht, tx(S.last_order));
     const meta = el('div', 'head-meta num', head);

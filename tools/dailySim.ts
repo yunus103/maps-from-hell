@@ -63,7 +63,7 @@ export async function balance(name = 'average', weeks = 4, first = 366) {
         return Math.floor(rand() * offers.length);
       },
     };
-    playShift(graph, shift, player, rand, (r) => void (r.late && row.late++), (s) => s.startDaily());
+    playShift(graph, shift, player, rand, (r) => void (r.late && row.late++), {}, (s) => s.startDaily());
     const s = shift.state.summary!;
     row.pay.push(s.total);
     row.fares += s.fares;
@@ -104,7 +104,7 @@ export async function same(day = 366, before = '') {
       return 0;
     },
   };
-  playShift(graph, shift, player, seededRandom(5), (r) => void seen.push(`${r.offer.twist ?? '-'} ${r.fare}`), (s) => s.startDaily());
+  playShift(graph, shift, player, seededRandom(5), (r) => void seen.push(`${r.offer.twist ?? '-'} ${r.fare}`), {}, (s) => s.startDaily());
   const print = createHash('sha1').update(seen.join('\n')).digest('hex').slice(0, 12);
   console.log(`#${day} ${print}  ${seen[1]}  ${seen.length} entries; own vehicle ${mine} -> ${activeVehicleId()}`);
   return seen;

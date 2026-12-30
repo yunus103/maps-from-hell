@@ -9,12 +9,14 @@ import { anchorsByType } from '../../world/tiles/anchors';
 import { readJSON, readText, writeJSON } from '../../storage';
 import { districtTuning } from './tuning';
 import { bigJob } from './bigJobs';
+import { customerWeight, pickRested, pickWeighted, sinceFamily } from '../jobHistory';
 
 // Vehicle and cargo jobs: one of the active vehicle's jobs in a board slot on about half the boards, plus a greyed
 // teaser for a job it cannot take. Lines are text only for now (voiced later in a batch).
 
 const JOB_CHANCE = 0.5;
 const OWN_CHANCE = 0.7; // own jobs over shared cargo jobs when both exist
+const SAME_AGAIN = 2; // the same job is not on the board while it is among the last so many taken
 const STOP_SLACK = 12; // s per extra door / signature on the way
 const STOP_FARE = 8; // ₺ per extra door, before payMul
 const FALLBACK_DIST = 120; // m: dropoff floor when nothing reaches the district minimum
@@ -354,7 +356,7 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   const rider = v.rider;
   const pickups = rider || !v.item.shop ? homes : g.openPlaces.filter((p) => p.kind === 'shop' && p.shop === v.item.shop && free(p));
   if (pickups.length === 0) return null;
-  const pickup = pickups[Math.floor(ctx.rand() * pickups.length)];
+  const pickup = pickRested(pickups, ctx.rand);
 
   let targets = (v.to ? g.openPlaces.filter((p) => p.kind === 'shop' && p.shop === v.to) : rider ? g.openPlaces.filter((p) => p.kind !== 'mechanic') : homes)
     .filter((p) => p !== pickup && free(p));
@@ -366,7 +368,7 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   let cands = reach.filter((c) => c.d >= tuning.minDropoff && c.d <= tuning.deliveryMax);
   if (!cands.length) cands = reach.filter((c) => c.d >= FALLBACK_DIST).slice(-3);
   if (!cands.length) return null;
-  const dropoff = cands[Math.floor(ctx.rand() * cands.length)].p;
+  const dropoff = pickRested(cands.map((c) => c.p), ctx.rand);
 
   const rule = v.rule ?? j.rule;
   const direct = g.placeDist(pickup, dropoff);
@@ -421,7 +423,7 @@ function build(ctx: BoardCtx, j: Job, v: Variant, used: Set<number>): Built | nu
   const base = buildMissionOffer(g, ctx.from, item, pickup, dropoff, ctx.mods, j.payMul, j.timeMul ?? 1);
   const doors = wps.filter((w) => w.kind === 'door').length;
   const names = CUSTOMER_NAMES.filter((n) => !ctx.offers.some((o) => o.customer?.en === n.en)); // no twins on a board
-  const customer = rider ? PASSENGER_NAMES[rider] : names[Math.floor(ctx.rand() * names.length)];
+  const customer = rider ? PASSENGER_NAMES[rider] : pickWeighted(names, (n) => customerWeight(n.en), ctx.rand);
   const offer: OrderOffer = {
     ...base,
     routeLength: base.routeLength + extra,
@@ -449,6 +451,7 @@ export function vehicleJobOffer(ctx: BoardCtx): OrderOffer | null {
     const cargo = JOBS.filter((j) => !j.vehicles && takes(v, j));
     pool = own.length && (!cargo.length || ctx.rand() < OWN_CHANCE) ? own : cargo;
   }
+  if (!dev) pool = pool.filter((j) => sinceFamily(`vehicle:${j.id}`) >= SAME_AGAIN);
   if (!pool.length) return null;
   const bags = readJSON<Bags>(BAG_KEY, {});
   const used = boardPlaces(ctx);
