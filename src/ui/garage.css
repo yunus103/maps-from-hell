@@ -300,6 +300,7 @@ html.is-touch .gar-cat { min-height: 44px; }
   .gar-pan-name { font-size: 1.25em; }
   /* the open tab already names the category and the strip shows the position: the room goes to the perks */
   .gar-kicker, .gar-pan-note { display: none; }
+  .gar-face { top: 58%; height: 76%; } /* under the try-on badge */
   .gar-bars { gap: 0.15em 0.6em; }
   .gar-strip { padding: 0.45em 0.6em 0.55em; gap: 0.5em; }
   .gar-card { width: 9.4em; padding: 0.35em 0.35em 0.4em; gap: 0.2em; }

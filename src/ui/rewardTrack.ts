@@ -109,9 +109,10 @@ export function claimCard(parent: HTMLElement, claim: Claim, withNext: boolean) 
   const dots = el('span', 'rt-dots', kicker);
   dots.title = tx(T.day, { n: day });
   for (let i = 1; i <= 7; i++) el('i', i <= day ? 'on' : '', dots);
-  el('strong', 'rt-name', text, rewardName(reward));
+  const slogan = reward.kind === 'item' && cosmetic(reward.id)!.slot === 'sticker';
+  el('strong', 'rt-name', text, slogan ? rewardName(reward) : rewardLine(reward));
   el('span', 'rt-note', text, claimNote(claim));
-  if (withNext) el('span', 'rt-note', text, `${tx(T.tomorrow)}: ${rewardLine(claim.next)}`);
+  if (withNext) el('span', 'rt-note', text, `${tx(T.tomorrow)} · ${rewardLine(claim.next)}`);
   if (again) return;
   revealed = claim;
   window.setTimeout(() => card.isConnected && playSfx('bonus', 0.7), REVEAL_MS);

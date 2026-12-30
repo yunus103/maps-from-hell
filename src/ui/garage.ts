@@ -558,7 +558,7 @@ export function createGarage(root: HTMLElement) {
     d.prev.setAttribute('aria-label', tx(G.prev));
     d.next.setAttribute('aria-label', tx(G.next));
     d.badge.hidden = !noStage && !trying() && (!isSlot(cat) || sel === equippedId(cat));
-    d.badge.textContent = tx(noStage ? G.no_stage : isSlot(cat) && OPTIONS[cat][index()]?.reward ? G.try_gift : G.try_on);
+    d.badge.textContent = tx(noStage ? G.no_stage : isSlot(cat) && OPTIONS[cat][index()]?.reward && cosmeticLocked(OPTIONS[cat][index()]) ? G.try_gift : G.try_on);
     d.hint.textContent = tx(G.drag);
     d.hint.hidden = noStage || (cat !== 'dealer' && cat !== 'parts' && cat !== 'paint'); // over the car in the close-ups
     d.face.hidden = cat !== 'face';
