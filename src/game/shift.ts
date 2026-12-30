@@ -17,7 +17,7 @@ import { activeVehicle, carries, partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
-import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
+import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate } from './updates';
 import { openingBoard, openingSpawn } from './firstShift';
 import { tx } from './lang';
 import { resetLineMemory } from './lines';
@@ -35,6 +35,7 @@ import { riderOutScene } from './missions/moments';
 import { mayLeave, SULK } from './patience';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 import { finalePlace } from './missions/finale';
+import { dailyNumber, dailyTheme, dailyUpdates } from './dailyProgramme';
 import { CLASSIC_HOURS, DUSK_HOUR, NIGHT_HOURS, SUNSET_HOUR, careerHours, dailyHours, hourAt, hourText } from './dayHours';
 import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftResumed, shiftStarted, tutorialDone } from './telemetry';
 
@@ -112,11 +113,8 @@ const BEST_DRIFT_KEY = 'mfh.bestDrift';
 
 const layoutSeed = (rand: () => number) => 1 + Math.floor(rand() * 0x7ffffffe); // never FTUE_SEED (0)
 
-// Daily Route: the same seeded run for everyone on a UTC day, one attempt each.
+// Daily Route: the same seeded run in the same loaned vehicle for everyone on a UTC day (dailyProgramme.ts), one attempt each.
 const DAILY_KEY = 'mfh.daily';
-const DAILY_EPOCH = Date.UTC(2026, 0, 1);
-const DAY_MS = 86_400_000;
-export const dailyNumber = (now = Date.now()): number => Math.floor((now - DAILY_EPOCH) / DAY_MS) + 1;
 
 // mulberry32: small, fast, good enough for gameplay rolls. A new one seeded with state() goes on where this one is.
 export type SeededRandom = (() => number) & { state(): number };
@@ -300,7 +298,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   const here = () => carPos(graph, carX, carZ, carHeading);
   // × every fare: the rank's raise and the vehicle's parts (they can be bought mid-shift). The Daily Route pays everyone the same.
-  const fareMul = () => (state.daily === null ? fareRaise * partsPay() : 1);
+  const fareMul = () => (state.daily === null ? fareRaise * partsPay() : dailyTheme(state.daily).pay);
   const runningTip = createTip(graph, state, emit, felt);
   let target: Place | null = null; // where the shift sends the car now
   let targetKind: TargetKind | null = null;
@@ -344,7 +342,13 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     return { kind: 'customer', label: { en: `📞 ${name.en}`, tr: `📞 ${name.tr}` }, pitch: 1, rate: 1.1, voiceRank: 1 };
   }
 
-  const pickOne = <T>(list: T[]): T => list[Math.floor(rnd() * list.length)];
+  const pickOne = <T>(list: T[], dice = rnd): T => list[Math.floor(dice() * list.length)];
+
+  // What the Daily Route hands out comes from the day and how many jobs are behind, never from what was drawn on the way
+  // there: a crash more or less must not change the next board.
+  const DEAL = { board: 0, twist: 1, address: 2 };
+  const deal = (what: keyof typeof DEAL): (() => number) =>
+    (state.daily === null ? rnd : seededRandom((state.daily * 64 + state.deliveries + cancelled) * 4 + DEAL[what]));
 
   // The title and the final scene play without the shift's updates: YOLDAŞ talks aloud there and the sun is up.
   function dropUpdates() {
@@ -417,7 +421,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function toBoard() {
     if (secondsLeft(state.clock01) < LAST_BOARD) return endShift('time');
-    const draw = (g: RoadGraph) => missions.board(g, here(), rnd, state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null });
+    const draw = (g: RoadGraph) => missions.board(g, here(), deal('board'), state.mods, { deliveries: state.deliveries, clock01: state.clock01, daily: state.daily !== null, taste: state.daily === null ? undefined : dailyTheme(state.daily).board });
     const b = isOpening() && state.deliveries === 0 ? openingBoard(graph, here(), draw) : draw(graph);
     const raise = fareMul();
     const two = state.week !== null && rankPowers(weekRank()).twoOrders;
@@ -485,7 +489,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       order.twistDone = true;
       return;
     }
-    redirect(order, pickOne(homes), pickOne(TWIST_LINES.ex), 're_addr_change');
+    redirect(order, pickOne(homes, deal('address')), pickOne(TWIST_LINES.ex), 're_addr_change');
   }
 
   // Sponsored Route: the way from here to `to` leads past the shift's shop.
@@ -515,7 +519,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   }
 
   const hour = () => hourAt(state.hours, state.clock01);
-  const hoursOf = (daily: number | null, night: boolean) => (night ? NIGHT_HOURS : daily === null ? careerHours(careerShifts()) : dailyHours(daily));
+  const hoursOf = (daily: number | null, night: boolean) => (night ? NIGHT_HOURS : daily === null ? careerHours(careerShifts()) : dailyHours(daily, dailyTheme(daily).hours));
   function setHours() {
     state.hours = hoursOf(state.daily, state.mods.night);
     state.clockText = hourText(hour());
@@ -532,7 +536,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       }
       state.activeUpdates = cardsById(weekUpdates());
       state.cards = cardsById(weekCards());
-    } else state.activeUpdates = [randomUpdate(rnd)];
+    } else {
+      state.activeUpdates = cardsById(dailyUpdates(state.daily!));
+      state.cards = [cardById(dailyTheme(state.daily!).card)];
+    }
     syncMods();
     setHours();
     const today = state.activeUpdates[state.activeUpdates.length - 1];
@@ -555,12 +562,22 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       // The same three however often the shift is quit and started again; a new rank's first pick shows what it opened.
       const isNew = (id: UpdateId) => cardsPicked() === 0 && weekRank() > 0 && cardRankIndex(id) === weekRank();
       state.cardChoices = cardDue() ? cardChoices(state.cards, isCardUnlocked, seededRandom(weekSeed() + cardsPicked()), isNew) : [];
-    } else state.cardChoices = state.cards.length ? [] : cardChoices([], (id) => !cardById(id).mods.safePaidMul, rnd); // no safe to open on the Daily Route
+    } else {
+      const { card, choices } = dailyTheme(state.daily!);
+      state.cardChoices = state.cards.some((c) => c.id !== card) ? [] : cardChoices(state.cards, (id) => choices.includes(id), rnd, (id) => id === choices[0]);
+    }
     if (state.cardChoices.length) return setPhase('cards');
     // The board is built in update() once main has applied the shift's layout.
     boardPending = true;
-    voice.say(state.mods.night ? 'night_start' : state.week && missions.hint() ? 'shift_fixed' : 'shift_start', { ctx: { ride: false, hour: hour() } }); // also announces the board, so it plays while the board is open
+    if (state.daily !== null) sayDay(state.daily);
+    else voice.say(state.mods.night ? 'night_start' : missions.hint() ? 'shift_fixed' : 'shift_start', { ctx: { ride: false, hour: hour() } }); // also announces the board, so it plays while the board is open
     setPhase('board');
+  }
+
+  function sayDay(day: number) {
+    const { id, says } = dailyTheme(day);
+    const { text, mood, emoji } = pickFrom(`daily_${id}`, says);
+    voice.sayText(text, { mood, emoji, critical: true, valid: () => state.phase === 'board' });
   }
 
   function pickCard(index: number) {
@@ -1065,8 +1082,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const stored = readDaily();
     const played = stored?.day === day;
     const summary = played ? stored?.summary : undefined;
-    const yesterday = stored?.day === day - 1 ? stored.summary?.total : undefined;
-    return { day, played, summary, running: played && !summary && keptRun('daily') !== null, yesterday };
+    return { day, played, summary, running: played && !summary && keptRun('daily') !== null };
   }
 
   function startDaily() {
@@ -1083,6 +1099,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     }
     writeJSON(DAILY_KEY, { day: status.day }); // the attempt counts from the start: no quit-and-retry
     state.city = 'istanbul';
+    lastSponsor = null; // the last shift's shop must not decide this one's
+    loanVehicle(dailyTheme(status.day).vehicle);
     startRun(status.day);
   }
 
@@ -1341,7 +1359,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const offer = state.offers[index];
     if (state.phase !== 'board' || !offer) return;
     leaveBoard();
-    const order = startOrder({ ...offer, twist: missions.rollTwist(offer, rnd) });
+    const order = startOrder({ ...offer, twist: missions.rollTwist(offer, deal('twist')) });
     activate(order);
     if (offer.mission) syncMods();
     if (state.deliveries === 0) for (const id of ['p_local', 'p_ezber'] as const) felt(id);

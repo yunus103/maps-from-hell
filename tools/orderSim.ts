@@ -11,6 +11,7 @@ import { ITEMS, carPos, makeOffers, routeLeg, startOrder } from '../src/game/ord
 import { plan, turnsInside } from '../src/game/route';
 import { createShift, seededRandom } from '../src/game/shift';
 import { createTip } from '../src/game/tip';
+import { activeVehicle } from '../src/game/vehicles';
 import { payRaise, weekView } from '../src/game/week';
 
 const BOARDS = 60;
@@ -197,7 +198,11 @@ function career(graph: WorldGraph, p: Player) {
   console.log(`         weeks from ${week0} (earned/target+safe): ${weeks.join('  ')}`);
 }
 
-export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: Player, rand: () => number, delivered: (r: DeliveryResult, tipCap: number) => void) {
+const nextShift = (shift: ReturnType<typeof createShift>) => {
+  shift.startShift();
+  shift.pickCity('istanbul');
+};
+export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShift>, p: Player, rand: () => number, delivered: (r: DeliveryResult, tipCap: number) => void, begin = nextShift) {
   let target: Place | null = null;
   let edge: EdgeId = 0, s = 0, to: NodeId = 0;
   let stuck = 0; // s standing in a closed road
@@ -223,8 +228,7 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
     const at = graph.sample(edge, Math.min(1, Math.max(0, s / ed.length)), (-ed.width / 4) * d);
     return { x: at.x, z: at.z, vx: at.dirX * d * speed, vz: at.dirZ * d * speed, heading: Math.atan2(at.dirX * d, at.dirZ * d), speed, impact, drifting: false, beta: 0, driftTime: 0 };
   };
-  shift.startShift();
-  shift.pickCity('istanbul');
+  begin(shift);
   drain();
   for (let step = 0; step < 40000; step++) {
     const st = shift.state;
@@ -307,7 +311,7 @@ export function playShift(graph: WorldGraph, shift: ReturnType<typeof createShif
     } else speed = 0;
     shift.update(DT, sample());
     for (const e of pending) shift.onNavEvent(e);
-    if (impact > 0) shift.applyDamage(impact - 2);
+    if (impact > 0) shift.applyDamage((impact - 2) * activeVehicle().damageMul);
     drain();
   }
   throw new Error(`shift never ended: ${shift.state.phase}, ${shift.state.order?.offer.item.id ?? 'no order'}`);

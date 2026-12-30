@@ -4,7 +4,7 @@ import type {
 } from '../types';
 import { ftueScene, loadMoments, momentAtArrival, momentAtPickup, momentsElapse, resetMomentsShift, saveMoments, sceneShown } from './moments';
 import type { CutsceneDef, CutsceneRequest, DoorMoment, LockedCard, RegularId, SpecialId } from './contract';
-import { distanceFare, makeOffers, routeLeg, withCrossDistrict, type RoutePos } from '../orders';
+import { distanceFare, makeOffers, routeLeg, withCrossDistrict, type BoardTaste, type RoutePos } from '../orders';
 import { firstPickupLimit } from '../firstShift';
 import { TWIST_LINES, customerLine, customerSpeakerOf, type TwistLineKey } from '../customers';
 import { career, careerShifts } from '../progression';
@@ -57,6 +57,7 @@ export interface ShiftInfo {
   deliveries: number; // this shift
   clock01: number;
   daily: boolean; // Daily Route: no missions, no cutscenes
+  taste?: BoardTaste; // ...and the day's own mix of orders
 }
 
 // What the stubs (stories.ts, vehicleJobs.ts) get to decide a board slot.
@@ -152,7 +153,7 @@ export function createMissionDirector(graph: RoadGraph, rand: () => number, host
 
   function board(g: RoadGraph, from: RoutePos, rnd: () => number, mods: ShiftModifiers, info: ShiftInfo): { offers: OrderOffer[]; locked: LockedCard | null } {
     const maxPickup = firstPickupLimit(careerShifts(), ordersStarted, info.daily);
-    const offers = makeOffers(g, from, rnd, mods, maxPickup);
+    const offers = makeOffers(g, from, rnd, mods, maxPickup, info.taste);
     if (info.daily) return { offers, locked: null };
     // The week's story first (GDD §2.0.3); then, by chance, someone else's.
     const ctx: BoardCtx = {

@@ -119,7 +119,7 @@ export function createMechanic(scene: THREE.Scene, graph: RoadGraph, voice: Voic
       return;
     }
     const price = priceOf(s);
-    const funds = Math.max(0, s.money) + walletBalance(); // shift takings first, then the wallet
+    const funds = Math.max(0, s.money) + (s.daily === null ? walletBalance() : 0); // shift takings first, then the wallet; a Daily Route starts everybody at zero
     if (funds < price) {
       state = 'broke';
       if (!saidBroke) {

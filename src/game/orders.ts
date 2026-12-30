@@ -299,12 +299,18 @@ export function buildMissionOffer(
 // Dev: localStorage.setItem('mfh.dev.item', 'eggs') puts that item first on every board.
 const devItem = () => (import.meta.env.DEV ? ITEMS.find((i) => i.id === readText('mfh.dev.item')) : undefined);
 
+/** What a day's board is about (dailyProgramme.ts), in place of the usual three slots. */
+export interface BoardTaste {
+  slots: readonly PackageKind[][]; // per card the kinds it may be, the wanted one first; the first card goes far
+  items?: readonly string[]; // item ids that come before the others of their kind
+}
+
 // Three slots: A normal food (far dropoff), B fragile or heavy, C urgent or passenger. A slot first tries items not
 // offered on the last two boards, its other kind next, then normal; a slot with nothing on the map stays empty.
 // No shop or home appears twice on a board, recent pickup shops are avoided, and pickups come from the shops nearest
 // along the given route. "Long haul" goes to whichever offer has the longest full route afterwards.
 // maxPickup: m of driving to a pickup, kept to wherever some shop of the item is that close (firstShift.ts).
-export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, maxPickup: number | null = null): OrderOffer[] {
+export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number, mods: ShiftModifiers, maxPickup: number | null = null, taste?: BoardTaste): OrderOffer[] {
   const homes = graph.openPlaces.filter((p) => p.kind === 'home');
   if (homes.length === 0) return [];
   const tuning = districtTuning();
@@ -323,13 +329,15 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
   const legLen = (p: Place) => legTo.get(p.id) ?? legTo.set(p.id, routeLeg(graph, from, p).length).get(p.id)!;
   const near = (i: ItemDef) => (i.package === 'passenger' ? homes.filter(free) : shopsFor(i)).some((p) => legLen(p) <= (maxPickup ?? NEAR_PICKUP));
   const choose = (kinds: PackageKind[]): ItemDef | null => {
-    for (const [fresh, close] of [[true, true], [false, true], [true, false], [false, false]]) {
-      for (const k of kinds) {
-        const pool = ITEMS.filter(
-          (i) => i.package === k && usable(i) && (!fresh || !recentItems.includes(i.id)) && (!close || near(i)),
-        );
-        if (pool.length > 0) return pick(pool, rand);
-      }
+    const passes = [[true, true], [false, true], [true, false], [false, false]].map(([fresh, close]) => ({ fresh, close }));
+    // On a day with a theme the wanted kind counts for more than a shop close by.
+    const tries = taste ? kinds.flatMap((k) => passes.map((p) => ({ k, ...p }))) : passes.flatMap((p) => kinds.map((k) => ({ k, ...p })));
+    for (const { k, fresh, close } of tries) {
+      const pool = ITEMS.filter(
+        (i) => i.package === k && usable(i) && (!fresh || !recentItems.includes(i.id)) && (!close || near(i)),
+      );
+      const wanted = pool.filter((i) => taste?.items?.includes(i.id));
+      if (pool.length > 0) return pick(wanted.length > 0 ? wanted : pool, rand);
     }
     return null;
   };
@@ -373,10 +381,13 @@ export function makeOffers(graph: RoadGraph, from: RoutePos, rand: () => number,
     offers.push({ ...buildOffer(graph, from, item, pickup, dropoff, false, mods), ...flavour(item, rand) });
   };
 
-  slot(['normal'], true);
-  const fragileFirst = rand() < FRAGILE_SLOT_CHANCE && !vehicle.heavyFirst; // rand drawn either way (daily determinism)
-  slot(fragileFirst ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
-  slot(rand() < 1 - (1 - PASSENGER_SLOT_CHANCE) / mods.passengerMul ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
+  if (taste) taste.slots.forEach((kinds, i) => slot([...kinds, 'normal'], i === 0));
+  else {
+    slot(['normal'], true);
+    const fragileFirst = rand() < FRAGILE_SLOT_CHANCE && !vehicle.heavyFirst;
+    slot(fragileFirst ? ['fragile', 'heavy', 'normal'] : ['heavy', 'fragile', 'normal'], false);
+    slot(rand() < 1 - (1 - PASSENGER_SLOT_CHANCE) / mods.passengerMul ? ['passenger', 'urgent', 'normal'] : ['urgent', 'passenger', 'normal'], false);
+  }
   for (const o of offers) {
     remember(recentItems, o.item.id, RECENT_ITEMS);
     if (o.pickup.kind === 'shop') remember(recentShops, o.pickup.id, RECENT_SHOPS);
