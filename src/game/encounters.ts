@@ -220,7 +220,7 @@ export function createEncounters(host: WatchHost): ShiftWatcher {
     const left = time || Math.floor(timeLeft() * HURRY_SHARE);
     if (left <= 0) return;
     t.dare = { id, left, got: 0, order: id === 'clean' ? null : state.order?.offer.id ?? null };
-    host.emit({ type: 'toast', text: title, sub, params: { n: left }, icon: '🤝', tone: 'info', ms: 4000 });
+    host.emit({ type: 'toast', text: title, sub, params: { n: left }, icon: 'ui/icons/timer.svg', tone: 'info', ms: 4000 });
   }
 
   function endDare(won: boolean, customer: L10n | null = null, quietly = false) {
@@ -229,7 +229,7 @@ export function createEncounters(host: WatchHost): ShiftWatcher {
     const { pay } = DARES[id];
     if (won) {
       host.pay(pay);
-      host.emit({ type: 'toast', text: WON, sub: PAID, params: { n: pay }, icon: '💵', tone: 'good', ms: 3500, stamp: true });
+      host.emit({ type: 'toast', text: WON, sub: PAID, params: { n: pay }, icon: 'ui/icons/cash.svg', tone: 'good', ms: 3500, stamp: true });
     }
     if (!quietly) say(DARE_LINES[id][won ? 'won' : 'lost'], customer);
   }
