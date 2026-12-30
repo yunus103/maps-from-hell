@@ -138,7 +138,7 @@ export const GOALS: GoalDef[] = [
     need: of(3, 4, 5), nav: (m, e) => void (lieEnded(e) && m.n++), event: (m, e) => void (orderOver(e) && (m.n = 0)),
   },
   {
-    id: 'once', group: 'lies', name: t('Fool Me Once', 'Bir Kere Yutarım'), text: t('Catch the very next lie after one you believed, {n} times', 'Yuttuğun yalanın hemen ardından geleni yakala, {n} kez'),
+    id: 'once', group: 'lies', name: t('Fool Me Once', 'Bir Kere Yutarım'), text: t('Right after falling for a lie, catch the next: {n} times', 'Yuttuktan sonraki ilk yalanı yakala, {n} kez'),
     need: of(3, 4, 4),
     nav(m, e) {
       const end = lieEnded(e);

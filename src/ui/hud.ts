@@ -1,4 +1,5 @@
 import './ui.css';
+import { createGoalChip } from './goalView';
 import type {
   DeliveryResult, DoorWait, GamePhase, Hud, HudFx, HudView, L10n, NavEvent, NavMapInfo, NavView, Place, RoadGraph, ShiftEvent, ShiftState, TipReason, UpdateDef,
 } from '../game/types';
@@ -169,6 +170,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const safeBody = el('span', 'chip-body', safeChip);
   const safeName = el('span', 'chip-name', safeBody);
   const safeText = el('span', 'chip-val num', safeBody);
+  const goalChip = createGoalChip(tipRow);
   const tipNote = el('div', 'tip-note', tipRow);
   const noteMain = el('span', 'tip-note-main', tipNote);
   const noteSub = el('span', 'tip-note-sub', tipNote);
@@ -543,6 +545,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     if (ph === 'driving') {
       updateStatus(s);
       updateOrder(s);
+      goalChip.update(noteReason !== null || !s.order || !!s.cutscene || hud.classList.contains('has-result'));
     }
     if (ph === 'driving' || ph === 'ftue') updatePhone(v);
 

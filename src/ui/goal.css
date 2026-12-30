@@ -1,0 +1,50 @@
+/* the shift's dare (goalView.ts): on the board, beside the safe while driving, the stamp when it is done, on the slip */
+.goal-line { margin: 0.25em 0 0; font-size: 1.1em; font-weight: 700; line-height: 1.35; }
+.goal-ico { display: inline-block; width: 1.5em; height: 1.5em; margin-right: 0.35em; padding: 0.12em; vertical-align: middle; background: var(--cream); border-radius: 0.35em; }
+.goal-name { font-weight: 900; color: var(--gold); }
+.goal-pay { padding: 0 0.5em; border-radius: 99px; font-weight: 900; color: var(--ink); background: var(--gold); white-space: nowrap; }
+.goal-line.fresh .goal-ico { animation: goal-stamp 0.32s 0.25s cubic-bezier(.3, 1.6, .5, 1) backwards; }
+
+.chip-goal { display: none; gap: 0.35em; }
+.chip-goal.on { display: flex; }
+.noted .chip-goal { display: none; } /* the tip's note takes its place for its two seconds */
+.chip-goal .chip-val { font-size: 1.1em; }
+.chip-goal .chip-name { max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; }
+.chip-goal.clocked { background: #ffd9a8; }
+
+.goal-done {
+  position: absolute; left: 0; top: calc(100% + 0.6em); z-index: 2; display: none; align-items: center; gap: 0.7em; padding: 0.35em 0.9em 0.4em 0.5em;
+  background: var(--cream); color: var(--ink); border: var(--line); border-radius: var(--radius); box-shadow: var(--drop); white-space: nowrap;
+}
+.goal-done.show { display: flex; animation: note-in 0.2s cubic-bezier(.2, .9, .3, 1.3), goal-off 0.3s 3.3s forwards; }
+@keyframes goal-off { to { opacity: 0; } }
+.goal-mark {
+  display: grid; place-items: center; width: 3em; height: 3em; border: 0.2em solid var(--orange-lo); border-radius: 50%;
+  transform: rotate(-9deg); animation: goal-stamp 0.32s 0.12s cubic-bezier(.3, 1.6, .5, 1) backwards;
+}
+@keyframes goal-stamp { from { opacity: 0; transform: rotate(14deg) scale(2.6); } }
+.goal-mark-ico { width: 1.9em; height: 1.9em; }
+.goal-done-text { display: flex; flex-direction: column; line-height: 1.15; }
+.goal-done-text strong { font-size: 1.3em; font-weight: 900; color: var(--orange-lo); }
+.goal-done-text span { font-weight: 800; }
+.goal-done-pay { font-size: 1.5em; font-weight: 900; color: var(--green); }
+
+.end-goal { display: flex; align-items: center; gap: 0.7em; padding-top: 0.6em; border-top: 0.14em dashed rgba(38, 34, 31, 0.45); }
+.end-goal-ico { width: 2.4em; height: 2.4em; flex: none; opacity: 0.45; filter: grayscale(1); }
+.end-goal.done .end-goal-ico { opacity: 1; filter: none; transform: rotate(-9deg); }
+.end-goal-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.end-goal-text strong { font-weight: 900; }
+.end-goal-what { font-size: max(11px, 0.88em); font-weight: 700; }
+.end-goal-new { margin-left: 0.6em; color: var(--orange-lo); white-space: nowrap; }
+.end-goal-val { font-size: 1.15em; font-weight: 900; white-space: nowrap; }
+.end-goal.done .end-goal-val { color: var(--green); }
+
+@container app (max-height: 500px) {
+  .goal-line { font-size: max(12px, 0.9em); line-height: 1.25; }
+  .chip-goal .chip-ico { width: 1.4em; height: 1.4em; }
+  .goal-done { left: 104px; top: calc(100% + 0.5em); padding-block: 0.15em 0.2em; } /* right of the minimap, as the tip's note */
+  .hud.has-result .goal-done { visibility: hidden; } /* the receipt lies there */
+  .goal-mark { width: 2.5em; height: 2.5em; }
+  .end-goal { padding-top: 0.4em; }
+  .end-goal-ico { width: 1.9em; height: 1.9em; }
+}
