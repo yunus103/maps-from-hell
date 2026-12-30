@@ -11,6 +11,7 @@ import type { L10n, ShotView, Voice } from '../game/types';
 import type { VoiceHold } from '../game/voice';
 import { tx } from '../game/lang';
 import { asArchetype, speakerFor } from '../fx/doorFigure';
+import { yoldasPic } from './yoldasLook';
 
 // Code-driven cutscenes (S6, reused by the S8 FTUE): letterbox, a held shot from the anchor's camera mark, street-cast
 // figures on the character marks and the beats spoken one after another. Skippable; the shift's clocks wait for onDone.
@@ -738,7 +739,7 @@ export function createCutscenePlayer(
     probe.keepCarsOut({ p: shot.p.toArray(), look: shot.look.toArray(), fov: shot.fov, aspect: camera.aspect, far: far + CARS_PAST });
   }
 
-  const faceSrc = (face: string) => `ui/yoldas/${face}.png`;
+  const faceSrc = (face: string) => yoldasPic(`${face}.png`);
   function showFace(face: string) {
     faceEl.src = faceSrc(face);
     faceEl.classList.add('on');

@@ -17,6 +17,7 @@ import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
 import { aheadList, cardWork, cardsLine, foundLine, storyBlock, streakStamp, updateNames } from './slipStory';
 import { playPromotion, promotionPlays } from './promotion';
+import { yoldasPic } from './yoldasLook';
 import './career.css';
 
 // The week as the player meets it: the strip where a shift is started, the slip after a shift, the screen that closes a
@@ -299,7 +300,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const staged = promoted && !still && promotionPlays();
 
     const hero = el('div', 'wkend-hero', card);
-    pic(`ui/yoldas/${won ? 'offended' : 'sarcastic'}.png`, won ? '😤' : '😏', 'wkend-face', hero);
+    pic(yoldasPic(`${won ? 'offended' : 'sarcastic'}.png`), won ? '😤' : '😏', 'wkend-face', hero);
     el('div', 'slip-kicker', hero, tx(won ? T.week_done : T.week_n, { n: view.week }));
     el('h2', 'wkend-title', hero, tx(promoted ? T.promoted : won ? T.top : T.not_yet));
     if (promoted) el('div', 'wkend-rank', hero, tx(sum.progress!.rank.name));

@@ -19,6 +19,7 @@ import { readJSON, writeJSON } from '../storage';
 import { HORN } from './touch';
 import { viewport } from './viewport';
 import { decimal } from './format';
+import { yoldasPic } from './yoldasLook';
 import { itemEmoji } from '../game/orders';
 
 // ---------- tiny DOM helpers (shared with screens.ts) ----------
@@ -60,7 +61,6 @@ const signed = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(Math.round(n))}`
 // ---------- HUD ----------
 
 const ICON = 'ui/icons/';
-const FACE = 'ui/yoldas/';
 const TOAST_MS = 1600;
 const CARD_TOAST_MS = 2000;
 const CARD_GAP_MS = 30000; // small card money adds up this long, or until the delivery, before it is told
@@ -496,7 +496,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
       angry = m === 'angry';
       faceSrc = m === 'neutral' ? 'talking.gif' : `${angry ? 'annoyed' : m}.png`;
     }
-    setSrc(faceImg, FACE + faceSrc);
+    setSrc(faceImg, yoldasPic(faceSrc));
     setClass(face, 'angry', angry);
   }
 

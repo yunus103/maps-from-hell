@@ -33,6 +33,7 @@ import { keptNote, resumeButtons, runNote } from './resumeButtons';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { vehiclePic } from './pics';
+import { yoldasPic } from './yoldasLook';
 import { jobById } from '../game/missions/vehicleJobs';
 import { itemEmoji } from '../game/orders';
 
@@ -175,7 +176,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     } else {
       const m = el('div', 'mascot', side);
       el('div', 'bubble', m, tx(S.app_tagline));
-      pic('ui/yoldas/idle.gif', '📍', 'mascot-img', m);
+      pic(yoldasPic('idle.gif'), '📍', 'mascot-img', m);
     }
   }
 
@@ -401,7 +402,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     cardFace(flip, u);
     const body = el('div', 'news-body', news);
     const kick = el('div', 'news-kick', body);
-    pic('ui/yoldas/installing.gif', '⏳', 'news-gif', kick);
+    pic(yoldasPic('installing.gif'), '⏳', 'news-gif', kick);
     const kt = el('div', '', kick);
     el('div', 'news-title', kt, tx(S.update_title));
     el('div', 'news-sub', kt, tx(S.update_sub));

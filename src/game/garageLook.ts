@@ -32,10 +32,10 @@ const STICKER: Record<string, { w: number; h: number }> = {
 // Roof items are sized for a car roof; the moto's delivery-box lid needs them smaller or they hide the rider.
 const ROOF_SCALE: Record<string, number> = { 'moto.glb': 0.5 };
 // Roof item placement per model (m, socket space). `z` slides the item back: the taxi's TAKSİ sign is baked into its
-// body (z -0.15..0.15) and the hatch has a shark fin (up to z -0.25). `rails` lifts the carpet, the one item wider
+// body (z -0.15..0.15) and the hatch has a shark fin (up to z -0.25). `round` is that for the cat and the tea tray, which are deeper. `rails` lifts the carpet, the one item wider
 // than the gap, onto the minivan's roof rails.
-const ROOF_FIT: Record<string, { z?: number; rails?: number }> = {
-  'taxi.glb': { z: -0.15 },
+const ROOF_FIT: Record<string, { z?: number; round?: number; rails?: number }> = {
+  'taxi.glb': { z: -0.15, round: -0.42 },
   'hatch.glb': { z: -0.1 },
   'minivan.glb': { rails: 0.04 },
 };
@@ -172,7 +172,7 @@ function stickerMesh(text: string, size: { w: number; h: number }, gilded = fals
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = px * 0.18;
+  g.lineWidth = px * (gilded ? 0.26 : 0.18);
   g.strokeStyle = gilded ? '#7a1016' : '#26221f';
   g.fillStyle = '#fff4d6';
   lines.forEach((l, i) => {
@@ -232,7 +232,7 @@ export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.O
   if (roof && roofItem) {
     const fit = ROOF_FIT[file];
     roofItem.scale.multiplyScalar(ROOF_SCALE[file] ?? 1);
-    roofItem.position.z += fit?.z ?? 0;
+    roofItem.position.z += (roof.reward ? fit?.round : undefined) ?? fit?.z ?? 0;
     if (roof.id === 'roof_carpet') roofItem.position.y += fit?.rails ?? 0;
     roofItem.userData.cosmetic = roof.id;
   }
