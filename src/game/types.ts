@@ -675,7 +675,6 @@ export interface DailyStatus {
   day: number; // today's Daily Route number (UTC days since the epoch, starting at 1)
   played: boolean; // today's one attempt has been started
   summary?: ShiftSummary; // its result, once finished (absent if the attempt was abandoned)
-  yesterday?: number; // ₺ yesterday's one made; absent once today's has been started
   running: boolean; // it was left halfway and can go on
 }
 

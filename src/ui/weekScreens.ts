@@ -13,6 +13,7 @@ import { playSfx } from '../sfx';
 import { plannedHours } from '../game/planChange';
 import { S } from './strings';
 import { decimal } from './format';
+import { dayName, friendResult } from './dailyRoute';
 import { el, money, pic } from './hud';
 import { RAISE_PCT, RANKS_LABEL, openRanks, powerRow, unlockLines } from './rankPanel';
 import { aheadList, cardWork, cardsLine, foundLine, storyBlock, streakStamp, updateNames } from './slipStory';
@@ -195,10 +196,12 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (sum.record) el('span', 'end-record', hero, tx(T.record));
     el('span', 'end-today-val num', hero, money(today));
     const notes = [tx(sum.deliveries === 1 ? T.job : T.jobs, { n: sum.deliveries })];
+    if (sum.daily) notes.unshift(dayName(sum.daily));
     if (repairs > 0) notes.push(tx(T.repair, { pay: money(repairs) }));
     if (sum.unfinished) notes.push(leftOver(sum.unfinished).join(': '));
     if (sum.wallet !== undefined) notes.push(tx(T.wallet, { pay: money(walletBalance()) }));
     el('p', 'end-note', main, notes.join(' · '));
+    friendResult(main, sum);
 
     if (wk) {
       const { view, status } = wk;

@@ -30,7 +30,7 @@ const moved = (h: DayHours, n: number): DayHours => ({ ...h, start: h.start + (p
 export const careerHours = (n: number): DayHours => (n === 0 ? SHIFTS.long : moved(SHIFTS[ROTA[n % ROTA.length]], n));
 
 /** Hours of a Daily Route: everybody's the same. */
-export const dailyHours = (day: number): DayHours => moved(SHIFTS[ROTA[day % ROTA.length]], day);
+export const dailyHours = (day: number, kind: keyof typeof SHIFTS): DayHours => moved(SHIFTS[kind], day);
 
 export const hourAt = (h: DayHours, clock01: number): number => h.start + clock01 * h.length;
 

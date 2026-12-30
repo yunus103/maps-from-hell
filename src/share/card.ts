@@ -14,7 +14,7 @@ import { deliver } from './output';
 
 type ShiftShare = {
   summary: ShiftSummary;
-  header?: string; // e.g. "Daily Route #12"
+  daily?: { title: string; sub: string; query: string }; // "Daily Route #12", "Taxi · Passenger Day", and the link's part with the result
 };
 export type ShareData = ShiftShare | { career: Totals };
 export type ShareFormat = 'story' | 'link';
@@ -311,7 +311,7 @@ function bubble(g: G, text: string, cx: number, cy: number, maxW: number, size: 
 const KICKER: L10n = { tr: 'Günün yalanı', en: 'Lie of the day' };
 const KICKER_CAUGHT: L10n = { tr: 'Yutmadığım yalan', en: 'I saw through this one' };
 
-interface Art { b: Brag; logo: HTMLImageElement | null; face: HTMLImageElement | null; photo: HTMLCanvasElement | null; header: string | null; marks: string; kicker: string }
+interface Art { b: Brag; logo: HTMLImageElement | null; face: HTMLImageElement | null; photo: HTMLCanvasElement | null; header: { title: string; sub: string } | null; marks: string; kicker: string }
 
 function drawStory(g: G, a: Art) {
   const [W, H] = [1080, 1920];
@@ -321,12 +321,13 @@ function drawStory(g: G, a: Art) {
   // Instagram's own bars cover about 250 px at the top and the bottom: nothing there that has to be read.
   if (a.logo) g.drawImage(a.logo, mid - 235, 190, 470, (470 * a.logo.height) / a.logo.width);
   // The Daily Route's name and marks take their room from the lettering and the photo.
-  const k = a.header ? 0.78 : 1;
+  const k = a.header ? 0.7 : 1;
   const up = a.header ? 24 : 0;
   let y = 480;
   if (a.header) {
-    label(g, a.header, mid, 494, 42, INK, CREAM, 800);
-    y = 546;
+    label(g, a.header.title, mid, 480, 42, INK, CREAM, 860);
+    label(g, a.header.sub, mid, 550, 34, CREAM, INK, 860);
+    y = 592;
   }
   y += lettering(g, a.b.top, mid, y, 960, 92 * k, CREAM, true);
   y += lettering(g, a.b.big, mid, y + 8, 960, 230 * k, a.b.good ? GOLD : '#ffffff', true);
@@ -335,7 +336,7 @@ function drawStory(g: G, a: Art) {
   const size = a.b.note ? 470 : 620;
   if (a.face) sticker(g, a.face, a.b.note ? 865 : mid + 40, a.b.note ? 1410 : 1330, size, 6);
   bubble(g, tx(a.b.say), a.b.note ? 800 : 300, a.b.note ? (a.photo ? 1085 : 1050) : 1030, 420, 46, a.b.note ? 60 : 110);
-  if (a.b.tag) label(g, a.b.tag, a.b.note ? 84 : mid, (a.photo ? 968 : 975) - up, 58, a.b.good ? GREEN : RED, CREAM, 520, -5, !!a.b.note);
+  if (a.b.tag) label(g, a.b.tag, a.b.note ? 84 : mid + 190, (a.photo ? 968 : 975) - up, 58, a.b.good ? GREEN : RED, CREAM, 520, -5, !!a.b.note);
   if (a.marks) {
     g.font = `44px ${FONT}`;
     g.textAlign = 'center';
@@ -355,14 +356,17 @@ function drawLink(g: G, a: Art) {
   const left = 48;
   const room = 515;
   if (a.logo) g.drawImage(a.logo, left - 6, 22, 232, (232 * a.logo.height) / a.logo.width);
-  if (a.header) label(g, a.header, 306, 88, 26, INK, CREAM, 260, 0, true);
   let y = 178;
   y += lettering(g, a.b.top, left, y, room, 58, CREAM, false);
   y += lettering(g, a.b.big, left, y + 6, room, 138, a.b.good ? GOLD : '#ffffff', false);
   lettering(g, a.b.end, left, y, room, 72, CREAM, false);
   if (a.b.note) tilted(g, 850, a.photo ? 268 : 290, 3, () => lieCard(g, a.photo, a.b.note!, a.photo ? 520 : 500, a.kicker));
+  if (a.header) { // over the photo's corner when it needs the room
+    label(g, a.header.title, 306, 64, 26, INK, CREAM, 330, 0, true);
+    label(g, a.header.sub, 306, 114, 22, CREAM, INK, 330, 0, true);
+  }
   if (a.face) sticker(g, a.face, a.b.note ? 1080 : 900, a.b.note ? 410 : 330, a.b.note ? 250 : 400, 6);
-  bubble(g, tx(a.b.say), a.b.note ? 1040 : 700, a.photo ? 215 : a.b.note ? 110 : 90, 260, 26, a.b.note ? 40 : 70);
+  bubble(g, tx(a.b.say), a.b.note ? 1040 : a.header ? 800 : 700, a.photo ? 215 : a.b.note ? 110 : 90, 260, 26, a.b.note ? 40 : 70);
   if (a.b.tag) label(g, a.b.tag, left, 470, 34, a.b.good ? GREEN : RED, CREAM, 320, -3, true);
   if (a.marks) {
     g.font = `26px ${FONT}`;
@@ -383,18 +387,26 @@ export async function renderShareCard(d: ShareData, format: ShareFormat): Promis
   const photo = lie && !lie.caught ? crashPhoto(lie.edge) : null;
   const c = document.createElement('canvas');
   [c.width, c.height] = SIZE[format];
-  const art: Art = { b, logo, face, photo, header: 'header' in d ? d.header ?? null : null, marks: marksOf(d), kicker: tx(lie?.caught ? KICKER_CAUGHT : KICKER) };
+  const art: Art = { b, logo, face, photo, header: dailyOf(d), marks: marksOf(d), kicker: tx(lie?.caught ? KICKER_CAUGHT : KICKER) };
   (format === 'story' ? drawStory : drawLink)(c.getContext('2d')!, art);
   return new Promise((resolve, reject) => c.toBlob((x) => (x ? resolve(x) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.92));
 }
 
-const marksOf = (d: ShareData): string => ('header' in d && d.header ? (d.summary.story?.marks ?? []).slice(-MAX_MARKS).map((m) => MARK[m]).join('') : '');
+// The route's number and what it paid, then the day's vehicle and theme.
+function dailyOf(d: ShareData): Art['header'] {
+  if ('career' in d || !d.daily) return null;
+  return { title: `${d.daily.title} · ₺${num(Math.max(0, d.summary.total))}`, sub: d.daily.sub };
+}
+
+const marksOf = (d: ShareData): string => (!('career' in d) && d.daily ? (d.summary.story?.marks ?? []).slice(-MAX_MARKS).map((m) => MARK[m]).join('') : '');
 
 export function shareText(d: ShareData): string {
   const b = brag(d);
   const told = b.ask === T.ask_day ? `${b.top}: ${b.big}, ${b.end}` : `${b.top} ${b.big} ${b.end}`;
   const head = `${told}${b.tag ? `, ${b.tag.charAt(0).toLocaleLowerCase(getLang())}${b.tag.slice(1)}` : ''}. ${tx(T.you)}`;
-  const lines = ['header' in d && d.header, head, marksOf(d), b.note && `${b.note}.`.replace(/\.\.$/, '.'), `https://${SITE}/?utm_source=share`];
+  const day = dailyOf(d);
+  const link = `https://${SITE}/?${!('career' in d) && d.daily ? `${d.daily.query}&` : ''}utm_source=share`;
+  const lines = [day?.title, day?.sub, head, marksOf(d), b.note && `${b.note}.`.replace(/\.\.$/, '.'), link];
   return lines.filter(Boolean).join('\n');
 }
 

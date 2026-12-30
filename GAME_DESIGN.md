@@ -732,6 +732,7 @@ Moods: `neutral`, `confused`, `annoyed`, `sarcastic`, `passive_aggressive`, `hel
 | **Courier Race (4–8P)** | See §11 | Later |
 
 ### 7.1 Daily Route Share Card
+> **Dec 30 2026, built:** every weekday has its own vehicle on loan, orders, hours, updates and cards (`src/game/dailyProgramme.ts`; a dated special week can replace days). Nothing personal counts: parts, rank, raise, wallet and YOLDAŞ's mood stay out. The shared link carries the route's number, date and result; a friend who opens it sees "geç bakalım". No server, no leaderboard. The card shows the route, the vehicle and the ₺ made, not the text below.
 ```
 Maps From Hell #142 🚗
 Trusted YOLDAŞ: 11 times

@@ -30,7 +30,8 @@ import { KEY_ART } from './startScreen';
 import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
 import type { Dialog } from './dialog';
 import { openMoreMenu } from './moreMenu';
-import { keptNote, resumeButtons, runNote } from './resumeButtons';
+import { dailyButton, dayRow } from './dailyRoute';
+import { keptNote, resumeButtons } from './resumeButtons';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { vehiclePic } from './pics';
@@ -152,7 +153,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const run = extras.savedRun('career');
     if (run) resumeButtons(btns, button, run, { resume: extras.resumeRun, end: extras.endKeptRun, restart: actions.startShift });
     else button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
-    dailyButton(btns);
+    dailyButton(btns, button, extras.dailyStatus(), extras.savedRun('daily'), extras.startDaily);
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
     const more = button(btns, S.more, '', () => undefined, 'btn-secondary btn-more');
@@ -207,26 +208,6 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const b = button(parent, S.guide_btn, '', () => undefined, 'btn-secondary btn-guide');
     b.onclick = () => openCardGuide(root);
     return b;
-  }
-
-  // Played with a result: the button reopens it. Played and abandoned: locked until tomorrow.
-  function dailyButton(parent: HTMLElement) {
-    const d = extras.dailyStatus();
-    let label = tx(S.daily_btn, { n: d.day });
-    if (d.played && d.summary) {
-      const total = d.summary.total < 0 ? `−${money(-d.summary.total)}` : money(d.summary.total);
-      label = `${label} · ${total} · ★\u00a0${decimal(d.summary.rating, 1)}`;
-    } else if (d.running) label = `${label} · ${tx(S.daily_running)}`;
-    const b = button(parent, { en: label, tr: label }, 'D', extras.startDaily, `btn-secondary btn-daily${d.running ? ' btn-resume' : ''}`);
-    if (d.played && !d.summary && !d.running) b.disabled = true;
-    b.querySelector('.btn-label')?.append(el('small', 'daily-hint', undefined, dailyHint(d)));
-  }
-
-  function dailyHint(d: DailyStatus): string {
-    const run = d.running && extras.savedRun('daily');
-    if (run) return runNote(run);
-    if (d.played) return tx(S.daily_done);
-    return d.yesterday === undefined ? tx(S.daily_open) : tx(S.daily_yesterday, { pay: d.yesterday < 0 ? `−${money(-d.yesterday)}` : money(d.yesterday) });
   }
 
   // ---------- order board ----------
@@ -406,6 +387,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const kt = el('div', '', kick);
     el('div', 'news-title', kt, tx(S.update_title));
     el('div', 'news-sub', kt, tx(S.update_sub));
+    if (s.daily !== null) dayRow(body, s.daily);
     const today = el('div', 'news-hours', body);
     el('span', '', today, tx(SHIFT_NAME[s.hours.kind]));
     const promised = brokenPlan(s);
@@ -415,7 +397,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('p', 'news-desc', body, tx(u.desc));
     const { text, emoji } = promised ? { text: planWord(), emoji: PLAN_CHANGED_EMOJI } : LINES[u.line];
     el('p', 'news-line', body, s.mods.silent ? emoji : `“${tx(text)}”`);
-    chips(body, S.update_installed, s.activeUpdates.slice(0, -1));
+    chips(body, s.daily === null ? S.update_installed : S.update_also, s.activeUpdates.slice(0, -1));
     const gone = s.week && pushedOut(s.week, s.activeUpdates, seenUpdates());
     if (gone) chips(body, S.update_removed, [gone], 'upd-gone');
     button(body, S.update_ok, 'Enter', actions.closeUpdate, 'btn-primary news-ok');

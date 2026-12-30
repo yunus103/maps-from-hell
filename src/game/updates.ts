@@ -221,8 +221,6 @@ export function nextUpdate(week: Pick<WeekView, 'week' | 'shift'>, held: readonl
   return { id, held: [...beside, id], seen: [...seen.filter((x) => x !== id), id] };
 }
 
-export const randomUpdate = (rand: () => number): UpdateDef => YOLDAS_UPDATES[Math.floor(rand() * YOLDAS_UPDATES.length)];
-
 // ---------- the courier's cards ----------
 const CHOICES = 3;
 const STRONGER_WEIGHT = 3; // the stronger form of a held card turns up more often

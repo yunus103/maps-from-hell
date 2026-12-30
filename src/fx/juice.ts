@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Car } from '../car';
-import { activeVehicleId, partLevels } from '../game/economy';
+import { activeParts } from '../game/economy';
 import { activeVehicle } from '../game/vehicles';
 import { pipeMouths } from '../partsModel';
 import { MOBILE } from '../quality';
@@ -212,7 +212,7 @@ export function createJuice(scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   // Half-length of the shown vehicle (model bounds × placeholder scale).
   const halfL = () => (car.model.dims.bounds.max.z - car.model.dims.bounds.min.z) * g.scale.z * 0.5;
 
-  const engineLevel = () => partLevels(activeVehicleId()).engine;
+  const engineLevel = () => activeParts().engine;
   const heat = () => 1 + HEAT_PER_LEVEL * engineLevel();
   const flame = () => pick(activeVehicle().sound.electric ? SPARK_FLAMES : FLAME_COLORS);
 

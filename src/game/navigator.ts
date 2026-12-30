@@ -220,7 +220,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let adAt: Place | null = null; // sponsor whose ad plays when the car is close
   // FTUE scripts keep the session deterministic; a sponsor waypoint alone does not.
   const scripted = () => script !== null && !script.via;
-  const mood = createMood(() => settings.alwaysFurious && !scripted());
+  const mood = createMood(() => settings.alwaysFurious && !scripted() && !daily);
   let moodShown: YoldasMood = mood.level();
   const mem = loadMemory();
   let xsPending = false; // cross-shift line still to say at this shift's first pickup
@@ -1413,6 +1413,9 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
       rnd = seed === null ? rand : seededRandom(seed ^ 0x5eed);
       daily = seed !== null;
       career = false; // the next order says what kind of drive this is
+      if (!daily) return;
+      mood.startShift(0); // she holds no grudge from the player's own shifts: a temper changes what she lies about
+      adoptMood();
     },
     relocate() {
       offTime = 0;

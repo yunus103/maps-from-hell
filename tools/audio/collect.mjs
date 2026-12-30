@@ -232,6 +232,10 @@ export async function collect() {
       if (beat.who === 'tourist') continue; // speaks English, see above
       for (const speaker of beat.who === 'customer' ? ['customer_f', 'customer_m'] : [beat.who]) add(5, speaker, beat.text[LANG], beat.mood ? { mood: beat.mood } : {});
     }
+
+    const { WEEKDAYS, SPECIAL_WEEKS } = await server.ssrLoadModule('/src/game/dailyProgramme.ts');
+    for (const day of [...WEEKDAYS, ...SPECIAL_WEEKS.flatMap((w) => Object.values(w.days))])
+      for (const l of day.says) add(5, 'yoldas', l.text[LANG], { mood: l.mood });
   } finally {
     await server.close();
   }
