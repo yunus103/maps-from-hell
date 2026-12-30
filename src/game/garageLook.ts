@@ -7,7 +7,7 @@ import type { Car } from '../car';
 import { DEFAULT_MODEL, modelParams, setAttachment, setPaintDeco, setTyres, setVehicleModel, type CarModel } from '../carModel';
 import { kitMesh } from '../partsModel';
 import { REWARD_MIRROR, REWARD_ROOF, stirRoof } from '../rewardModels';
-import { PARTS, equipped, onEconomyChange, partLevels, type PartId, type Slot } from './economy';
+import { PARTS, activeParts, equipped, onEconomyChange, partLevels, type PartId, type Slot } from './economy';
 import { activeVehicle, type VehicleDef } from './vehicles';
 import { cosmetic, equippedCosmetic, type CosmeticDef } from './cosmetics';
 import { cameraParams } from '../chaseCamera';
@@ -254,7 +254,7 @@ export function createGarageLook(car: Car) {
   const SLOTS: Slot[] = ['paint', 'rim', 'mirror', 'sticker', 'roof'];
   const loadout = () => {
     const { id } = activeVehicle();
-    const parts = partLevels(id);
+    const parts = activeParts();
     return [id, ...SLOTS.map(equipped), ...PARTS.map((p) => parts[p])].join();
   };
   let dressed = '';
@@ -267,7 +267,7 @@ export function createGarageLook(car: Car) {
       vehicle = v;
       car.setVehicle(v.spec); // also re-applies the paint
     } else car.applyParams();
-    charm = dressModel(car.model, v);
+    charm = dressModel(car.model, v, { parts: activeParts() });
     roofItem = car.model.body.getObjectByName('cosmetic-roof');
     cameraParams.vehicleScale = v.camScale;
   }

@@ -2,7 +2,7 @@
 // order logic and tools/orderSim.ts can read it.
 import type { VehicleSpec } from '../car';
 import type { ItemDef, L10n, PackageKind } from './types';
-import { PARTS, activeVehicleId, onEconomyChange, partLevels, type PartId, type PartLevels } from './economy';
+import { PARTS, activeParts, activeVehicleId, onEconomyChange, type PartId, type PartLevels } from './economy';
 
 export type VehicleId = 'sedan' | 'moto' | 'minivan' | 'van' | 'taxi' | 'hatch' | 'esuv' | 'muscle';
 
@@ -362,16 +362,13 @@ export function withParts(v: VehicleDef, levels: PartLevels): VehicleDef {
   return out;
 }
 
-const resolve = () => {
-  const v = VEHICLES[activeVehicleId() as VehicleId] ?? VEHICLES.sedan;
-  return withParts(v, partLevels(v.id));
-};
+const resolve = () => withParts(VEHICLES[activeVehicleId() as VehicleId] ?? VEHICLES.sedan, activeParts());
 let active = resolve();
 onEconomyChange(() => (active = resolve()));
 export const activeVehicle = (): VehicleDef => active; // parts included
 
 // × every fare of the active vehicle: 1 stock, 1.18 with every part at its top.
-export const partsPay = (): number => payOf(partLevels(active.id));
+export const partsPay = (): number => payOf(activeParts());
 export const payOf = (l: PartLevels): number => 1 + PAY_PER_LEVEL * PARTS.reduce((n, p) => n + l[p], 0);
 // × what a believed lie moves into YOLDAŞ's safe: the electric SUV is her cousin.
 export const safeCutMul = (): number => (active.id === 'esuv' ? 0.5 : 1);
