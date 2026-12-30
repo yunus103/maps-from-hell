@@ -72,6 +72,7 @@
 | D60 | **Demo on the web, store version in Unity.** The demo has every system of §2.0 and 19 YOLDAŞ updates; the voice-heavy updates, ramps, the sea scene and two jobs wait for the full game. Play's closed test may run on the web build while the Unity version is made | ✅ Decided and built (Dec 28 2026) |
 | D60 | **Scope.** The demo is today's game with all of §2.0: 19 shifts from intern to the final cutscene, not a cut-down trial. The full game adds more İstanbul districts, districts of İzmir and Ankara, more cards, updates, jobs and voices, and purchases | ✅ Decided (Dec 28 2026) |
 | D61 | **Fun wave (§2.0.11).** Opening lie into a painted wall, no honest stretch over a minute, overtime, resume, a navigation that can turn round, paid drifting, the shift told as a story, a daily streak. Core mechanics unchanged | ✅ Decided and built (Dec 29 2026) |
+| D62 | **Replay wave (§2.0.12).** Rematch, a dare a shift, rare encounters, orders that remember, a daily track, a Daily Route per weekday. Core mechanics and weekly targets unchanged | 🟡 Built (Dec 30 2026), waits for the owner's test |
 
 > Decisions from D22 on are **direction, not hard rules**: numbers, lists and lines get tuned while building and playing.
 
@@ -361,6 +362,19 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 - [for now] **Loan:** a week whose last shift ends at most 10 % short is reached after all if her safe covers the gap: she pays it out of the safe, grudgingly, and the player gets the rest.
 - Not built on purpose: keeping part of a missed week's money (wait for real player numbers).
 - [ok] The store version starts with the swear filter on.
+
+#### 2.0.12 Replay wave (Dec 30 2026)
+
+> So that every shift goes differently and tomorrow has a reason to come. Built on `replay-wave`; numbers are first guesses from simulations, not from players.
+
+- [for now] **Rematch:** she remembers the junctions where a dearer lie worked and has a word to say when the same trick comes up there again. Her lies and their odds do not change.
+- [for now] **The day's dare (Günün iddiası):** one optional extra goal a shift out of 39, a few lira and a stamp. Three levels that follow how the player does; aims at about 6 done out of 10.
+- [for now] **Encounters:** 24 rare small scenes on the road, at most one in a shift, none in about half of them.
+- [for now] **Orders remember:** shops, items and customers of the last shifts step back, shifts begin at different places, every shift has two or three cutscenes, and in the second shift a new courier may try two orders at once a single time. The permanent right still comes with the rank.
+- [for now] **Daily track:** seven steps, one per day played, never going back. Money, a free repair, a vehicle for one shift, and paints, rims, horns and YOLDAŞ looks that only come from here. All cash together is about 1 % of the income.
+- [for now] **Daily Route:** a programme per weekday, see §7.1. It leaves no trace in the career: not in the shift count, the records or her memory.
+- [open] **Embarrassed YOLDAŞ** (many lies seen through in a row): proposed, not built.
+- Known limit: the map has about 12 km of street, so after ten shifts nearly every road was driven before. Only a new district changes that.
 
 #### Measured on the real map (rough simulation)
 

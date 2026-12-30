@@ -138,4 +138,5 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
   - **Weekly targets untouched.** Average drivers now reach every week; suggestion for weeks 3-5: 4200 / 5100 / 7000, the owner decides.
   - **Map build order, new last step:** after any map change run `python tools/map/touch_barriers.py`. Check: `node --max-old-space-size=8000 tools/runSim.mjs walls`. `touch_city.py` stops in `touch_signs.py` on the current map (it did before this wave too).
   - **Open:** about 3 m of invisible wall at the Galataport quay edge (keeps cars out of the sea), a few invisible cores between houses away from streets, no real phone tested.
+- **Dec 30 2026, replay wave (built on `replay-wave`, not merged or deployed):** what changed for the player is in GDD §2.0.12. Side systems follow a shift through `src/game/watchers.ts`. Lines without a clip: `node tools/audio/missing-list.mjs voice-review/eksik-sesler.md`.
 - **Next:** the owner's full test (real phone, Instagram's own browser) → voicing the rest (Jan 16) → trailer.
