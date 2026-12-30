@@ -192,7 +192,7 @@ export type LineId =
   | 'ftue_1' | 'ftue_2_left' | 'ftue_2_right' | 'ftue_3' | 'ftue_hint_tells' | 'ftue_pickup' | 'ftue_hired'
   | 'shift_start' | 'shift_board' | 'shift_evening' | 'shift_evening_low' | 'shift_end'
   | 'shift_fixed' // the first job of the shift is not a choice
-  | 'week_reached' | 'week_missed'
+  | 'week_reached' | 'week_missed' | 'week_bet'
   | 'ad_kebab' | 'ad_premium'
   | 'upd_reverse' | 'upd_sponsored' | 'upd_silent' | 'upd_rhyme' | 'upd_beta' | 'upd_ai' | 'upd_offline' | 'upd_traffic'
   | 'upd_confidence' | 'upd_crowd' | 'upd_premium' | 'upd_teyze' | 'upd_merge' | 'upd_ad'
@@ -504,6 +504,7 @@ export interface DeliveryResult {
   condition: number; // 0..100 passenger patience at the door, else 100
   lateBy: number; // s past expectedTime, 0 when on time
   pair?: number; // ₺ on top: the second of two orders at once, and both arrived
+  hired?: number; // the tutorial's: ₺ that went into the wallet, this pay and the hiring advance together; 0 = played again
   customerPortrait?: CustomerPortrait; // = offer.customerPortrait: UI shows <p>_happy (≥ 4★) / <p>_angry
 }
 
@@ -713,6 +714,7 @@ export interface ShiftState {
   unranked: boolean;
   pendingEnd: EndReason | null; // set while phase === 'continue'
   daily: number | null; // Daily Route number of the running shift, null for a regular shift
+  hiredPay?: number; // ₺ the tutorial that just ended put into the wallet, for the title after it
   repairFree: boolean; // first career shift: the mechanic and the end-of-shift bill are free
   locked: LockedCard | null; // board teaser the active vehicle cannot take (missions/vehicleJobs.ts)
   cutscene: CutsceneRequest | null; // playing: the shift's clocks are frozen until cutsceneDone()

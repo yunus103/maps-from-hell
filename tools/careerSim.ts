@@ -121,6 +121,7 @@ export async function run(name = 'average', shifts = 25, seed = 11, two = 'pairs
     console.log(
       `${String(n).padStart(2)} week ${w.week} ${w.shift}/${w.shifts}  +${String(s.total + s.repairs + s.repairBill).padStart(4)} -> ${r.view.earned}/${r.view.target}` +
       `  jobs ${s.deliveries}${s.cancelled ? `(-${s.cancelled})` : ''}  safe ${Math.round(r.safeLeft)}  minimap ${shift.state.mods.minimap ? 'on ' : 'off'}  ${log.join(' ')}` +
+      (r.bet ? `  BET ${r.view.bet} ${r.bet}` : '') +
       (r.status === 'running' ? '' : `\n   == ${r.status.toUpperCase()} rank ${RANKS[r.rankBefore].name.en} -> ${RANKS[r.rankAfter].name.en}, safe paid ${r.safePaid}, wallet ${walletBalance()}${r.finale ? ', FINALE' : ''}${s.hint ? `, next: ${s.hint.en}` : ''}`),
     );
   }

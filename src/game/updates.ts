@@ -185,7 +185,7 @@ function shuffled<T>(list: readonly T[], rand: () => number): T[] {
 function fitsAll(left: UpdateId[], held: UpdateId[], week: number, shift: number, steps: { n: number }): boolean {
   if (left.length === 0) return true;
   if (steps.n-- <= 0) return false;
-  const beside = shift === 1 ? [] : held.slice(1 - UPDATE_CAP);
+  const beside = stillHeld(held, shift);
   const last = shift === weekRule(week).shifts;
   const size = (id: UpdateId) => left.filter((x) => groupOf(x) === groupOf(id)).length;
   return left
@@ -194,12 +194,21 @@ function fitsAll(left: UpdateId[], held: UpdateId[], week: number, shift: number
     .some((id) => fitsAll(left.filter((x) => x !== id), [...beside, id], last ? week + 1 : week, last ? 1 : shift + 1, steps));
 }
 
+// What is still installed when shift `shift` of the week adds its own.
+export const stillHeld = (held: readonly UpdateId[], shift: number): UpdateId[] => (shift === 1 ? [] : held.slice(1 - UPDATE_CAP));
+
+// The update that today's one pushed out. seen: every one had so far, the latest last; a week brings one a shift.
+export function pushedOut(week: Pick<WeekView, 'shift'>, held: readonly unknown[], seen: readonly UpdateId[]): UpdateDef | null {
+  const id = week.shift > UPDATE_CAP && held.length === UPDATE_CAP ? seen[seen.length - 1 - UPDATE_CAP] : undefined;
+  return UPDATES.find((u) => u.id === id) ?? null;
+}
+
 export interface NextUpdate { id: UpdateId; held: UpdateId[]; seen: UpdateId[] }
 
 // The update of a career shift. held: this week's, oldest first. seen: every one had so far, the latest last. None comes
 // back before the others had their turn, unless only updates that cannot stack with the held ones are left.
 export function nextUpdate(week: Pick<WeekView, 'week' | 'shift'>, held: readonly UpdateId[], seen: readonly UpdateId[], rand: () => number): NextUpdate {
-  const beside = week.shift === 1 ? [] : held.slice(1 - UPDATE_CAP);
+  const beside = stillHeld(held, week.shift);
   const free = (ids: readonly UpdateId[]) => ids.filter((id) => beside.every((h) => canStack(h, id)));
   const fresh = YOLDAS_UPDATES.map((u) => u.id).filter((id) => !seen.includes(id));
   const last = week.shift === weekRule(week.week).shifts;

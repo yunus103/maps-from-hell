@@ -242,6 +242,7 @@ export async function collect() {
     ...block(source('shift.ts'), 'PED_LINES'),
     ...block(source('mechanic.ts'), 'HINT_LINE'),
   ]) add(5, 'yoldas', t);
+  for (const t of block(source('planChange.ts'), 'PLAN_CHANGED')) add(5, 'yoldas', t, { mood: 'sarcastic' });
   for (const m of source('missions/bigJobs.ts').matchAll(new RegExp(String.raw`\byoldas: l\(${LIT}`, 'g'))) add(5, 'yoldas', unquote(m[1]));
   for (const m of source('missions/finale.ts').matchAll(new RegExp(String.raw`\bsays\('(\w+)', ${LIT}`, 'g'))) add(5, 'yoldas', unquote(m[2]), { mood: m[1] });
   for (const t of block(source('mechanic.ts'), 'LINES')) add(5, 'mechanic', t);

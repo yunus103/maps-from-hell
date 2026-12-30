@@ -11,10 +11,11 @@ import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
 import { career } from '../game/progression';
-import { weekView } from '../game/week';
+import { seenUpdates, weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { SHIFT_NAME, hoursText } from '../game/dayHours';
-import { replacedBy } from '../game/updates';
+import { pushedOut, replacedBy } from '../game/updates';
+import { PLAN_CHANGED_EMOJI, brokenPlan, planWord } from '../game/planChange';
 import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
@@ -23,7 +24,7 @@ import { foundLine, streakStamp } from './slipStory';
 import { openRanks } from './rankPanel';
 import { streak } from '../game/streak';
 import './cards.css';
-import { dayRoom, FTUE_PAY, OVERTIME, secondsLeft } from '../game/shift';
+import { dayRoom, OVERTIME, secondsLeft } from '../game/shift';
 import { createCityPicker } from './cityPicker';
 import { KEY_ART } from './startScreen';
 import { createWeekScreens, weekEnded, weekLine, weekStrip } from './weekScreens';
@@ -44,7 +45,7 @@ const LATE_BOARD = 120; // s of the day left: the board says what the end of it 
 const GS = {
   garage: { en: 'Garage', tr: 'Garaj' },
   wallet: { en: 'Wallet', tr: 'Cüzdan' },
-  signing: { en: 'Signing bonus: {pay} in your wallet', tr: 'İşe giriş avansı: {pay} cüzdanda' },
+  signing: { en: '{pay} in your wallet: first delivery + signing bonus', tr: 'Cüzdanında {pay}: ilk teslimat + işe giriş avansı' },
 } satisfies Record<string, L10n>;
 // Mission cards (S6)
 const MS = {
@@ -163,7 +164,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const { days } = streak();
     if (days > 1) streakStamp(status, days);
     if (!hired) foundLine(col, {}, () => openRanks(sc));
-    if (hired) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(FTUE_PAY) }));
+    if (hired && state?.hiredPay) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(state.hiredPay) }));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
     if (hired) {
@@ -384,9 +385,9 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('div', 'upd-face upd-front', parent).append(drawnCard(u));
   }
 
-  function chips(parent: HTMLElement, label: L10n, list: UpdateDef[]) {
+  function chips(parent: HTMLElement, label: L10n, list: UpdateDef[], cls = '') {
     if (!list.length) return;
-    const row = el('div', 'upd-active', parent);
+    const row = el('div', `upd-active ${cls}`, parent);
     el('span', 'upd-active-label', row, `${tx(label)}:`);
     for (const u of list) el('span', `upd-chip${u.family === 'perk' ? ' upd-chip-perk' : ''}`, row, tx(u.name));
   }
@@ -407,12 +408,16 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     el('div', 'news-sub', kt, tx(S.update_sub));
     const today = el('div', 'news-hours', body);
     el('span', '', today, tx(SHIFT_NAME[s.hours.kind]));
+    const promised = brokenPlan(s);
+    if (promised) el('s', 'num', today, hoursText(promised));
     el('strong', 'num', today, hoursText(s.hours));
     el('h2', 'news-name', body, tx(u.name));
     el('p', 'news-desc', body, tx(u.desc));
-    const line = LINES[u.line];
-    el('p', 'news-line', body, s.mods.silent ? line.emoji : `“${tx(line.text)}”`);
+    const { text, emoji } = promised ? { text: planWord(), emoji: PLAN_CHANGED_EMOJI } : LINES[u.line];
+    el('p', 'news-line', body, s.mods.silent ? emoji : `“${tx(text)}”`);
     chips(body, S.update_installed, s.activeUpdates.slice(0, -1));
+    const gone = s.week && pushedOut(s.week, s.activeUpdates, seenUpdates());
+    if (gone) chips(body, S.update_removed, [gone], 'upd-gone');
     button(body, S.update_ok, 'Enter', actions.closeUpdate, 'btn-primary news-ok');
   }
 

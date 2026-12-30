@@ -573,7 +573,8 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   // ---- result banner (delivery / cancel), shown while the shift holds on the road ----
 
   // A receipt: title, a big amount that counts up, optional star row, detail lines and a rubber stamp.
-  type Receipt = { title: string; amount: number; stars?: number; lines: string[]; stamp: string; portrait?: string };
+  type Receipt = { title: string; amount: number | null; // null: no money line
+    stars?: number; lines: string[]; stamp: string; portrait?: string };
   let countRaf = 0;
   let resultEnds = 0; // performance.now() when the receipt goes away; menus wait for it
   let resultAmount = '';
@@ -585,8 +586,10 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     if (r.portrait) pic(r.portrait, '', 'result-face', el('div', 'result-face-box', result));
     const body = el('div', 'result-body', result);
     el('div', 'result-title', body, r.title);
-    const big = el('div', 'result-big num', body, r.amount > 0 ? `+${money(0)}` : money(0));
-    resultAmount = r.amount > 0 ? `+${money(r.amount)}` : money(0);
+    const amount = r.amount ?? 0;
+    const big = el('div', 'result-big num', body, amount > 0 ? `+${money(0)}` : money(0));
+    big.hidden = r.amount === null;
+    resultAmount = amount > 0 ? `+${money(amount)}` : money(0);
     if (r.stars !== undefined) {
       const row = el('div', 'result-stars', body);
       for (let i = 0; i < 5; i++) {
@@ -600,12 +603,12 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     clearTimeout(stampTimer);
     stampTimer = window.setTimeout(() => playSfx('stamp'), STAMP_SFX_MS);
     cancelAnimationFrame(countRaf);
-    if (r.amount > 0) {
+    if (amount > 0) {
       const t0 = performance.now();
       let lastCoin = 0;
       const tick = (now: number) => {
         const k = Math.min((now - t0) / COUNT_UP_MS, 1);
-        big.textContent = `+${money(r.amount * (1 - (1 - k) ** 3))}`;
+        big.textContent = `+${money(amount * (1 - (1 - k) ** 3))}`;
         if (now - lastCoin >= COIN_TICK_MS && k < 1) {
           lastCoin = now;
           playSfx('coin', 0.5);
@@ -692,9 +695,15 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
   const ratingLine = (after: number) => `${tx(S.res_rating)} ${decimal(prevRating, 1)} → ${decimal(after, 1)}`;
 
   const ARRIVED = { fine: S.res_fine, battered: S.res_battered, mess: S.res_mess };
+  // The tutorial's receipt adds up to what the wallet got, and nothing else.
+  function hiredLines({ fare, tip, hired }: DeliveryResult): string[] {
+    if (!hired) return [tx(S.res_hired_again)];
+    return [tx(S.res_hired_pay, { pay: money(fare + tip), bonus: money(hired - fare - tip) }), tx(S.res_hired_wallet)];
+  }
+
   function deliveredBanner(r: DeliveryResult) {
     const ftue = cur?.phase === 'ftue';
-    const lines = [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${r.pair ? ` · ${tx(S.res_pair)} ${money(r.pair)}` : ''}`];
+    const lines = ftue ? hiredLines(r) : [`${tx(S.fare)} ${money(r.fare)} · ${tx(S.res_tip)} ${money(r.tip)}${r.pair ? ` · ${tx(S.res_pair)} ${money(r.pair)}` : ''}`];
     if (r.load && r.arrived) {
       const { soul, left, total, writing } = r.load;
       const reads = writing?.[total - left];
@@ -706,8 +715,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     }
     if (r.late && r.lateBy > 0) lines.push(tx(S.res_late_by, { t: mmss(r.lateBy) }));
     if (prevPassengerTip !== 0) lines.push(`${tx(S.res_passenger)} ${signed(prevPassengerTip)}`);
-    if (ftue) lines.push(tx(S.res_ftue));
-    else if (cur) lines.push(ratingLine(cur.rating));
+    if (!ftue && cur) lines.push(ratingLine(cur.rating));
     // Tone, title and stamp all come from the same facts, so a late delivery never reads as a clean one and the
     // FTUE hire always reads as a win whatever its stars.
     let tone: Tone, title: L10n, stamp: L10n;
@@ -718,7 +726,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     // customerPortrait is being added on the gameplay side; read it optionally until then.
     const face = (r as DeliveryResult & { customerPortrait?: string }).customerPortrait;
     showResult(tone, {
-      title: tx(title), amount: r.fare + r.tip + (r.pair ?? 0), stars: r.stars, lines, stamp: tx(stamp),
+      title: tx(title), amount: ftue ? r.hired || null : r.fare + r.tip + (r.pair ?? 0), stars: r.stars, lines, stamp: tx(stamp),
       portrait: face ? `ui/customers/${face}_${r.stars <= 2 ? 'angry' : 'happy'}.png` : undefined,
     });
   }

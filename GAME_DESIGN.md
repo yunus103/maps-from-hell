@@ -195,7 +195,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 | 5 | 5 | 6,000 |
 
 - [ok] Target reached: the week ends with that shift, however early. Promotion, a raise on every job (about +15 % per rank), and everything in the safe is yours. Story visits left over come first in the next week.
-- [for now] Week 5 always runs its five shifts: Eleni's visits and finale have to come before the final scene.
+- [for now] Week 5 always runs its five shifts: Eleni's visits and finale have to come before the final scene. Whoever reaches its target with shifts left gets a bet from YOLDAŞ: keep the pace of the shifts so far to the week's end and she pays 500 out of her own pocket, with a title on the last card. Losing it costs nothing.
 - [ok] Target missed: you keep your money and play the week again, with the target 15 % lower until it is reached (the cut does not add up).
 - [for now] The safe carries over when the target is missed.
 - [ok] The car is towed: the shift ends early, which can cost the week's target. One continue per shift stays, free today, for an ad in the final version.
@@ -215,7 +215,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 | Sokakların Kurdu | One "big job" on the board every shift: hard, pays about three times | [for now] |
 | YOLDAŞ'a Muhtaç Değil | Final cutscene, the demo ends | [for now] |
 
-- [ok] After the finale, weeks go on with a rising target.
+- [ok] After the finale, weeks go on with a rising target, +12 % a week up to 8,400 (week 8) and flat from there: the raise stops at the last rank, and in careerSim the average player still reaches it in about nine tries out of ten.
 - [ok] Vehicles have no rank lock.
 
 #### 2.0.5 YOLDAŞ updates (the best idea so far, says the owner)
@@ -223,7 +223,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 - [ok] Every shift opens with a new update that the player does not choose. The player's own cards are only the player's powers.
 - [ok] The update is random, but it must not repeat: one that was already seen comes back only after the others had their turn. The demo has 19 shifts and the list has 30, so a player can finish it without seeing one twice.
 - [ok] They stack inside the week: 1, 2, then at most 3. Reset with the new week.
-  - [for now] From the fourth shift of a week the oldest one leaves when the new one comes.
+  - [for now] From the fourth shift of a week the oldest one leaves when the new one comes, and the update screen names it.
 - [ok] They must fit together: at most one per group, plus a list of forbidden pairs. The assistant writes the rules once the list is set.
   - Speech: silent, rhyming, teyze voice
   - Direction: left and right swapped

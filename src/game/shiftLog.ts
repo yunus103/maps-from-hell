@@ -187,6 +187,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState) {
   return {
     nav, event, finish,
     sawWall: (): boolean => !!open?.opening && open.caught, // right after the decision
+    sawFake: (): boolean => open?.kind === 'fake' && open.caught, // any closed road she wanted the car in; same moment
     harm: (points: number) => void (t.harm += points),
     // The closed road of the dearest lie so far: is it this one? (which crash is worth a photo)
     isStory: (edge: EdgeId): boolean => t.believed?.edge === edge && t.believed.blocker !== null,

@@ -34,6 +34,7 @@ const T = {
   card_saved: { tr: '{pay} kurtardı', en: 'saved {pay}' },
   card_times: { tr: '{n} kez yetişti', en: 'helped {n}×' },
   tomorrow: { tr: 'Yarın', en: 'Tomorrow' },
+  planned: { tr: 'plan: {hours}', en: 'planned: {hours}' },
   visit: { tr: '{who} seni bekliyor', en: '{who} expects you' },
   visit_last: { tr: '{who}, son ziyaret', en: '{who}, the last visit' },
   missing: { tr: '{pay} kaldı', en: '{pay} to go' },
@@ -124,13 +125,13 @@ export function cardsLine(parent: HTMLElement, cards: CardGain[]) {
   }
 }
 
-// next: the hours of the next shift, on the career's slip.
+// next: the planned hours of the next shift, on the career's slip. The next update may still change them (planChange.ts).
 export function aheadList(parent: HTMLElement, items: Ahead[], next: DayHours | null, openGarage: (tab: GarageTab) => void) {
   if (!items.length && !next) return;
   const box = el('div', 'day-ahead', parent);
   const head = el('div', 'ahead-head', box);
   el('span', 'slip-kicker', head, tx(T.tomorrow));
-  if (next) el('span', 'ahead-hours num', head, hoursText(next));
+  if (next) el('span', 'ahead-hours num', head, tx(T.planned, { hours: hoursText(next) }));
   for (const a of items) {
     const row = el(a.kind === 'visit' ? 'div' : 'button', `ahead ahead-${a.kind}`, box);
     if (a.kind === 'visit') {

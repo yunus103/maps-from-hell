@@ -702,6 +702,17 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🔁🤷',
   },
 
+  // Its target reached with shifts left: she bets 500 (week.ts BET_PAY) that the rest will not go as well.
+  week_bet: {
+    text: t("You hit the target already? Fine. Five hundred says you can't keep this up.", 'Hedefi şimdiden mi tutturdun sen? İyi, beş yüzüne iddiaya varım, böyle gitmez bu.'),
+    variants: [
+      t("That was luck. Do it again and five hundred's yours, from my own pocket.", 'Şans o ya. Bi daha yap da göreyim, beş yüz lira benden.'),
+      t("Don't you lie down on me now. Five hundred says you'll slack off.", 'Dur hemen yayılma. Kalanında gevşersin sen, beş yüz koyuyorum ortaya.'),
+    ],
+    mood: 'offended',
+    emoji: '🤝💸',
+  },
+
   ad_kebab: {
     text: t('This route is sponsored by Usta Kebap. Turn left for flavor.', "Bu rota Usta Kebap'ın katkılarıyla. Lezzet için sola dön."),
     mood: 'helpful',

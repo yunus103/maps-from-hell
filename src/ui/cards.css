@@ -26,6 +26,9 @@
 .news-line { margin: 0; padding: 0.5em 0.8em; background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.9em; font-size: max(12px, 1.05em); font-style: italic; line-height: 1.25; }
 .news .upd-active { justify-content: flex-start; color: var(--ink); }
 .news .upd-chip { color: var(--cream); border-color: var(--ink); }
+.news .upd-gone { margin-top: -0.3em; }
+.news .upd-gone .upd-chip { color: var(--ink); background: none; text-decoration: line-through; opacity: 0.75; }
+.news-hours s { opacity: 0.65; }
 .news-ok { align-self: flex-end; justify-content: center; }
 .hud[data-phase="update"] .hud-sub { display: none; } /* her line is on the notice */
 

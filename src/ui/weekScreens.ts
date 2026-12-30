@@ -1,16 +1,16 @@
 import type { L10n, ShiftState, ShiftSummary } from '../game/types';
-import { weekView, type WeekView } from '../game/week';
+import { BET_PAY, betWon, weekView, type WeekView } from '../game/week';
 import { getLang, tx } from '../game/lang';
 import { PARTS, partLevels, walletBalance } from '../game/economy';
 import { totals } from '../game/totals';
 import { activeVehicle, partPrice } from '../game/vehicles';
 import { ahead } from '../game/ahead';
 import { nextVisit } from '../game/missions/stories';
-import { RANKS, careerShifts } from '../game/progression';
+import { RANKS } from '../game/progression';
 import { UPDATES, cardById } from '../game/updates';
 import type { GarageTab } from '../game/garageStop';
 import { playSfx } from '../sfx';
-import { careerHours } from '../game/dayHours';
+import { plannedHours } from '../game/planChange';
 import { S } from './strings';
 import { decimal } from './format';
 import { el, money, pic } from './hud';
@@ -32,6 +32,13 @@ const T = {
   left: { tr: 'Hedefe {pay}, {n} mesai kaldı', en: '{pay} to go, {n} shifts left' },
   left_last: { tr: 'Hedefe {pay}, son mesai', en: '{pay} to go, last shift' },
   full: { tr: 'Hedef tuttu! Gerisi keyfine', en: 'Target reached! The rest is a bonus' },
+  bet: { tr: 'Hedef tuttu! YOLDAŞ’la iddia: {pay} daha kazan, {prize} ondan', en: 'Target reached! YOLDAŞ bets {prize} you won’t make {pay} more' },
+  bet_led: { tr: 'YOLDAŞ’la iddiayı da alıyorsun: {prize}', en: 'You’re winning YOLDAŞ’s bet too: {prize}' },
+  bet_won: { tr: 'Hedef de iddia da tuttu!', en: 'Target reached, bet won!' },
+  bet_lost: { tr: 'Hedef tuttu! İddia {pay} farkla kaçtı', en: 'Target reached! {pay} short of the bet' },
+  bet_paid: { tr: 'YOLDAŞ’la iddiayı kazandın', en: 'You won YOLDAŞ’s bet' },
+  bet_paid_sub: { tr: 'Kendi cebinden ödedi, hâlâ söyleniyor.', en: 'Paid from her own pocket. Still grumbling.' },
+  bet_title: { tr: 'Unvanın: YOLDAŞ’ı Terleten', en: 'Your title: The One Who Made YOLDAŞ Sweat' },
   reached: { tr: 'Hedef tuttu!', en: 'Target reached!' },
   missed: { tr: 'Hedefe {pay} eksik kaldı', en: '{pay} short of the target' },
   loan: { tr: 'Hedefe {pay} eksikti, YOLDAŞ verdi', en: '{pay} short, YOLDAŞ paid it' },
@@ -44,6 +51,7 @@ const T = {
   wallet: { tr: 'cüzdanda {pay}', en: '{pay} in the wallet' },
   record: { tr: 'Rekor!', en: 'Record!' },
   safe: { tr: 'YOLDAŞ’ın kasasında {pay}. Hedefi tuttur, senin.', en: "{pay} in YOLDAŞ's safe. Hit the target and it's yours." },
+  safe_soon: { tr: 'YOLDAŞ’ın kasasında {pay}. Hafta bitince senin.', en: "{pay} in YOLDAŞ's safe. Yours when the week ends." },
   safe_won: { tr: 'YOLDAŞ’ın kasasındaki {pay} artık senin', en: "The {pay} in YOLDAŞ's safe is yours now" },
   first_part: { tr: 'Garajda ilk parçan seni bekliyor', en: 'Your first part is waiting in the garage' },
   first_part_sub: { tr: '{pay}, paran yetiyor', en: '{pay}, you can afford it' },
@@ -103,21 +111,24 @@ const pts = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr
 
 const weekLeft = (w: WeekView, earned: number, shiftsLeft: number): string => {
   const pay = w.target - earned;
+  if (w.bet) return tx(w.bet > earned ? T.bet : T.bet_led, { pay: money(w.bet - earned), prize: money(BET_PAY) });
   return pay <= 0 ? tx(T.full) : tx(shiftsLeft === 1 ? T.left_last : T.left, { pay: money(pay), n: shiftsLeft });
 };
 
-export const weekLine = (w: WeekView): string => `${tx(T.where, { n: w.week, s: w.shift, of: w.shifts })} · ${money(w.earned)}\u00a0/\u00a0${money(w.target)}`;
+export const weekLine = (w: WeekView): string => `${tx(T.where, { n: w.week, s: w.shift, of: w.shifts })} · ${money(w.earned)}\u00a0/\u00a0${money(w.bet ?? w.target)}`;
 
 // Week, shift, a bar towards the target. `today`: ₺ of the bar's end that this shift brought.
 function weekBar(parent: HTMLElement, w: WeekView, earned: number, today = 0): HTMLElement {
   const box = el('div', 'wk', parent);
   const top = el('div', 'wk-top', box);
   el('span', 'wk-where', top, tx(T.where, { n: w.week, s: w.shift, of: w.shifts }));
-  el('span', 'wk-num num', top, `${money(earned)} / ${money(w.target)}`);
+  const goal = w.bet ?? w.target;
+  el('span', 'wk-num num', top, `${money(earned)} / ${money(goal)}`);
   const bar = el('div', 'wk-bar', box);
-  const share = (v: number) => `${Math.min(1, Math.max(0, v / w.target)) * 100}%`;
+  const share = (v: number) => `${Math.min(1, Math.max(0, v / goal)) * 100}%`;
   el('div', 'wk-fill wk-today', bar).style.width = share(earned);
   if (today > 0) el('div', 'wk-fill', bar).style.width = share(earned - today);
+  if (w.bet) el('div', 'wk-mark', bar).style.left = share(w.target);
   return box;
 }
 
@@ -192,16 +203,16 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     if (wk) {
       const { view, status } = wk;
       const box = weekBar(main, view, view.earned, today);
-      const text = status === 'reached' ? (wk.loan ? tx(T.loan, { pay: money(wk.loan) }) : tx(T.reached)) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
+      const text = status === 'reached' ? (wk.loan ? tx(T.loan, { pay: money(wk.loan) }) : wk.bet === 'won' ? tx(T.bet_won) : wk.bet === 'lost' ? tx(T.bet_lost, { pay: money(view.bet! - view.earned) }) : tx(T.reached)) : status === 'missed' ? tx(T.missed, { pay: money(view.target - view.earned) })
         : weekLeft(view, view.earned, view.shifts - view.shift);
       el('div', `wk-msg${status === 'missed' ? ' bad' : status === 'reached' || view.earned >= view.target ? ' good' : ''}`, box, text);
       const next = RANKS[wk.rankAfter + 1]?.power;
-      if (status === 'running' && next) el('div', 'wk-prize', box, tx(T.prize, { name: tx(next.name) }));
+      if (status === 'running' && next && !view.bet) el('div', 'wk-prize', box, tx(T.prize, { name: tx(next.name) }));
       const inSafe = status === 'reached' ? wk.safePaid : s.safe;
       if (inSafe >= 1) {
         const safe = el('div', 'end-safe', main);
         pic(`${ICON}safe.svg`, '🔒', 'end-safe-ico', safe);
-        el('span', '', safe, tx(status === 'reached' ? T.safe_won : T.safe, { pay: money(inSafe) }));
+        el('span', '', safe, tx(status === 'reached' ? T.safe_won : view.earned >= view.target ? T.safe_soon : T.safe, { pay: money(inSafe) }));
       }
       const part = firstPartPrice(sum);
       if (part !== null) {
@@ -215,7 +226,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         b.onclick = () => deps.openGarage('parts');
       }
     }
-    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? careerHours(careerShifts()) : null, deps.openGarage);
+    if (!weekEnded(sum)) aheadList(main, ahead(sum.total).filter((a) => a.kind !== 'part' || !main.querySelector('.end-part')), sum.week ? plannedHours() : null, deps.openGarage);
     if (sum.story) foundLine(told, sum.story.found, () => openRanks(sc));
     detailRows(el('div', 'slip-rows', slip), sum, s);
     const more = el('button', 'end-more', slip, tx(T.details));
@@ -320,6 +331,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
         el('span', 'won-val num', row, `+${money(paid)}`);
         if (!still && !staged) payOut(row, sub, paid);
       } else if (!wk.loan) gain('safe.svg', '🔓', tx(T.safe_empty), tx(T.safe_empty_sub));
+      if (wk.bet === 'won') el('span', 'won-val num', gain('cash.svg', '🤝', tx(T.bet_paid), tx(T.bet_paid_sub)).row, `+${money(BET_PAY)}`);
       if (promoted) {
         gain('cash.svg', '💵', tx(T.raise, { n: RAISE_PCT }), tx(T.raise_sub));
         powerRow(gains, sum.progress!.rank, 'won');
@@ -380,6 +392,7 @@ export function createWeekScreens(deps: WeekScreenDeps) {
     const card = el('div', 'fin', sc);
     el('div', 'slip-kicker', card, tx(T.fin_kicker));
     el('h2', 'fin-title', card, tx(T.fin_title));
+    if (betWon()) el('p', 'fin-title-won', card, tx(T.bet_title));
     el('p', 'fin-body', card, tx(T.fin_body));
     const t = totals();
     const row = el('div', 'fin-stats', card);

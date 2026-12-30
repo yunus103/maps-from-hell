@@ -68,7 +68,7 @@ export const CHAPTERS: GuideChapter[] = [
   {
     id: 'update', phases: ['update'],
     steps: [
-      { id: 'update', title: { tr: 'YOLDAŞ güncellemesi', en: 'YOLDAŞ update' }, text: { tr: 'Her mesai yeni bir tane gelir, oyunu değiştirir. Hafta bitene kadar hepsi yüklü kalır.', en: 'Each shift brings a new one that changes the game. They all stay until the week ends.' } },
+      { id: 'update', title: { tr: 'YOLDAŞ güncellemesi', en: 'YOLDAŞ update' }, text: { tr: 'Her mesai yeni bir tane gelir, oyunu değiştirir. En fazla 3 tanesi yüklü kalır, sonraki en eskisini siler. Hafta bitince hepsi gider.', en: 'Each shift brings a new one that changes the game. At most 3 stay installed, the next one replaces the oldest. All are gone when the week ends.' } },
     ],
   },
   {

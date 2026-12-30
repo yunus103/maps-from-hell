@@ -14,7 +14,7 @@ import { createShiftLog } from './shiftLog';
 import { createWatchers } from './watchers';
 import { NEAR_MISS_PAY, driftPay, styleRoom } from './stylePay';
 import { activeVehicle, carries, partsPay } from './vehicles';
-import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
+import { BET_PAY, MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
 import { cardDue, cardsPicked, carryCard, finaleDue, finalePlayed, lastWeekCards, seenUpdates, setWeekCards, setWeekUpdates, updateDue, weekCards, weekUpdates } from './week';
 import { addTotals } from './totals';
 import { cardById, cardChoices, cardsById, combineUpdates, installCard, nextUpdate, randomUpdate } from './updates';
@@ -36,6 +36,7 @@ import { mayLeave, SULK } from './patience';
 import type { CutsceneDef, CutsceneRequest } from './missions/contract';
 import { finalePlace } from './missions/finale';
 import { CLASSIC_HOURS, DUSK_HOUR, NIGHT_HOURS, SUNSET_HOUR, careerHours, dailyHours, hourAt, hourText } from './dayHours';
+import { PLAN_CHANGED_EMOJI, brokenPlan, planWord } from './planChange';
 import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftResumed, shiftStarted, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
@@ -53,7 +54,7 @@ export function dayRoom(o: OrderOffer, clock01: number): { time: number; fits: b
 }
 const SAVE_EVERY = 5; // s of driving between two snapshots of the shift, besides those at every stop and pause
 const SPOT_PAY = 25; // ₺ for the first pass by a landmark
-export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed
+export const FTUE_PAY = 150; // ₺ banked once, the first time the tutorial is completed: its delivery and, up to this sum, the hiring advance
 const SUNRISE_HOUR = 29.5; // the end of a night shift
 const SMALL_HOUR = 23.25; // YOLDAŞ wonders who is still ordering
 const EVENING_LOW_RATING = 4; // below this the evening line is the "so is your rating" one (start 5, fired under 3)
@@ -537,7 +538,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     setHours();
     const today = state.activeUpdates[state.activeUpdates.length - 1];
     discover('malfunction', `card_${today.id}`);
-    voice.say(today.line); // already in the new state: Silent Mode shows it as emoji
+    // Already in the new state: Silent Mode shows it as emoji.
+    if (brokenPlan(state)) voice.sayText(planWord(), { mood: 'sarcastic', emoji: PLAN_CHANGED_EMOJI, critical: true });
+    else voice.say(today.line);
     setPhase('update');
   }
 
@@ -614,7 +617,6 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const o = state.order;
     const unfinished = o ? { item: o.offer.item, phase: o.phase, both: state.second !== null } : null;
     for (const id of ['confess_calm', 'confess_angry'] as const) voice.drop(id); // nothing stale over the slip
-    voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
     const gross = fares + tips + discoveryBonus + driftCash + spotCash + cardCash + bonusCash;
     const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
     const cap = Math.max(0, Math.round(REPAIR_CAP_SHARE * gross - repairs));
@@ -652,8 +654,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         weeks: summary.week.status === 'running' ? 0 : 1, deliveries: state.deliveries, caught: liesDodged, believed: liesFollowed, stolen: runningTip.taken(),
       });
     }
+    voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : summary.week?.bet === 'on' ? 'week_bet' : 'shift_end');
     summary.progress = recordShift(rankBefore, state.daily !== null);
-    Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0)));
+    Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0) + (summary.week?.bet === 'won' ? BET_PAY : 0)));
     log.finish(summary);
     for (const w of watchers) w.finish?.(summary);
     if (state.daily !== null) {
@@ -801,7 +804,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     // The FTUE is not timed and teaches by lying: "You're hired!" always comes with a clean result.
     if (ftue) {
       const o = order.offer;
-      result = { ...result, stars: 5, late: false, lateBy: 0, fare: o.baseFare, tip: o.tipStart, condition: 100 };
+      const hired = ftuePaid ? Math.max(FTUE_PAY, o.baseFare + o.tipStart) : 0;
+      result = { ...result, stars: 5, late: false, lateBy: 0, fare: o.baseFare, tip: o.tipStart, condition: 100, hired };
     }
     if (state.second) emit({ type: 'delivered', result, more: true });
     else {
@@ -847,8 +851,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (door) emit({ type: 'door', moment: door });
     voice.say('ftue_hired');
     writeText(FTUE_KEY, '1');
-    tutorialDone();
-    if (ftuePaid) bank(FTUE_PAY);
+    if (ftuePaid) {
+      tutorialDone();
+      state.hiredPay = result.hired!;
+      bank(state.hiredPay);
+    }
     hold(FTUE_RESULT_HOLD, toTitle);
   }
 
@@ -997,6 +1004,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.unranked = false;
     state.pendingEnd = null;
     state.daily = null;
+    state.hiredPay = 0;
     state.repairFree = false;
     rnd = rand;
     dailyRnd = returning = null;
@@ -1420,6 +1428,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (e.type === 'decision') {
       if (e.bend) return;
       if (log.sawWall()) emit({ type: 'wallSpotted' });
+      if (phase === 'driving' && log.sawFake()) discover('malfunction', 'fake_street'); // the report's ₺ is for driving into one
       if (e.outcome === 'followTruth') trusted++;
       else if (e.outcome === 'dodgeLie') liesDodged++;
       else if (e.outcome === 'followLie') liesFollowed++;

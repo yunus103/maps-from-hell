@@ -35,6 +35,7 @@ export const S = {
 
   update_title: { en: 'YOLDAŞ has updated', tr: 'YOLDAŞ güncellendi' },
   update_sub: { en: 'Nobody asked you.', tr: 'Sana soran olmadı.' },
+  update_removed: { en: 'Removed to make room', tr: 'Yer açmak için silindi' },
   update_installed: { en: 'Still installed this week', tr: 'Bu hafta hâlâ yüklü' },
   update_ok: { en: 'Fine', tr: 'Mecbur, tamam' },
 
@@ -148,7 +149,9 @@ export const S = {
   door_coming: { en: 'Customer’s on the way down', tr: 'Müşteri iniyor, bekle' },
   door_basket: { en: 'Stay put, the basket’s coming down', tr: 'Kıpırdama, sepet iniyor' },
   door_stop: { en: '{name} first, then here', tr: 'Önce {name}, sonra burası' },
-  res_ftue: { en: 'First delivery done. Welcome aboard, partner.', tr: 'İlk teslimat tamam. Aramıza hoş geldin, ortak.' },
+  res_hired_pay: { en: 'First delivery {pay} · Signing bonus {bonus}', tr: 'İlk teslimat {pay} · İşe giriş avansı {bonus}' },
+  res_hired_wallet: { en: 'All in your wallet. Welcome aboard, partner.', tr: 'Hepsi cüzdanında. Hoş geldin, ortak.' },
+  res_hired_again: { en: 'Just practice, no pay this time.', tr: 'Bu bir tekrardı, para yatmadı.' },
 
   lie_help_title: { en: 'Is she lying?', tr: 'Yalan mı söylüyor?' },
   lie_help_body: {
