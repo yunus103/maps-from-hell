@@ -18,6 +18,8 @@ const THIRD_CHANCE = 0.4;
 const MOMENT_MAX = 3; // scenes of any kind after which only stories go on
 const GAP = 75; // s of driving between a scene and the next moment
 const LANDMARK_NEAR = 90; // m from the order's pickup or dropoff to the spot's anchor
+const WATERSIDE_NEAR = 160; // the piers and the bridge have the sea on one side, so one or two addresses within 90 m
+const WATERSIDE = ['A_cut_iskele', 'A_cut_kopru', 'A_cut_karakoy_iskele'];
 const RECENT = 12; // moments seen since, before one may repeat
 
 const l = (tr: string, en: string): L10n => ({ tr, en });
@@ -383,7 +385,7 @@ const MOMENTS: Moment[] = [
     scene: {
       template: 'door', cast: { genc: 'genc_m', amca: 'amca' },
       beats: [
-        beat('student', GENC, l('Kurye arabası değil mi lan bu? Adam biniyo buna.', "Isn't that a courier's car? There's someone getting in."), 'genc'),
+        beat('student', GENC, l('Kurye arabası değil mi lan bu? İçine yolcu biniyo.', "Isn't that a courier's car? There's someone getting in."), 'genc'),
         beat('grandpa', AMCA, l('Ne bileyim, geçen gün içinden çamaşır makinesi indi.', 'How should I know, the other day a washing machine got out of it.'), 'amca'),
         beat('yoldas', YOLDAS, l('Makine daha az konuşuyodu valla.', 'The washing machine talked less, honestly.')),
       ],
@@ -594,7 +596,7 @@ const placeDistrict = (id: number) => {
 function near(anchor: string, place: number): boolean {
   const a = anchorById(anchor);
   const p = placeXZ(place);
-  return !!a && !!p && Math.hypot(a.p[0] - p[0], a.p[2] - p[1]) < LANDMARK_NEAR;
+  return !!a && !!p && Math.hypot(a.p[0] - p[0], a.p[2] - p[1]) < (WATERSIDE.includes(anchor) ? WATERSIDE_NEAR : LANDMARK_NEAR);
 }
 
 const storyOf = (o: OrderOffer) => o.mission?.kind === 'regular' || o.mission?.kind === 'special';

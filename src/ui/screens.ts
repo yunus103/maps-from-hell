@@ -339,7 +339,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     });
     const text = el('span', 'pair-text', strip);
     el('strong', '', text, tx(S.pair_take));
-    el('span', 'pair-sub', text, tx(S.pair_bonus, { pay: money(p.bonus) }));
+    el('span', 'pair-sub', text, tx(p.taste ? S.pair_taste_bonus : S.pair_bonus, { pay: money(p.bonus) }));
     const stat = (label: L10n, value: string) => {
       const c = el('span', 'pair-stat', strip);
       el('span', 'stat-label', c, tx(label));

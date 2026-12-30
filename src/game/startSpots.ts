@@ -7,31 +7,33 @@ import { weekSeed } from './week';
 import { dueStory } from './missions/stories';
 import { districtAt } from '../world/districtMap';
 
-interface Spot { id: string; x: number; z: number; dir: 1 | -1 } // dir: along the street from its end a to b, or back
+interface Spot { id: string; x: number; z: number }
 // None on a street a week may close, nor so close to an address that the first pickup is over before it began
 // (varietySim checks both).
 export const SPOTS: Spot[] = [
-  { id: 'hayrettin', x: 88, z: 38, dir: 1 },
-  { id: 'barbaros', x: 152, z: -219, dir: 1 },
-  { id: 'citlenbik', x: 237, z: -150, dir: 1 },
-  { id: 'macka', x: -326, z: -128, dir: 1 },
-  { id: 'stadyum', x: -306, z: 118, dir: 1 },
-  { id: 'kabatas', x: -409, z: 332, dir: 1 },
-  { id: 'tophane', x: -681, z: 561, dir: 1 },
-  { id: 'kemeralti', x: -986, z: 783, dir: 1 },
-  { id: 'rihtim', x: -990, z: 861, dir: 1 },
-  { id: 'persembe', x: -1225, z: 730, dir: 1 },
-  { id: 'serdar', x: -1005, z: 642, dir: 1 },
+  { id: 'hayrettin', x: 88, z: 38 },
+  { id: 'barbaros', x: 152, z: -219 },
+  { id: 'citlenbik', x: 237, z: -150 },
+  { id: 'macka', x: -326, z: -128 },
+  { id: 'stadyum', x: -306, z: 118 },
+  { id: 'kabatas', x: -409, z: 332 },
+  { id: 'tophane', x: -681, z: 561 },
+  { id: 'kemeralti', x: -986, z: 783 },
+  { id: 'rihtim', x: -990, z: 861 },
+  { id: 'persembe', x: -1225, z: 730 },
+  { id: 'serdar', x: -1005, z: 642 },
 ];
 const HOME = 'home'; // the map's own spawn
 const STAY = 2; // shifts in a row that may begin in one district
 
+// One way round or the other, evening by evening.
 export function poseOf(graph: RoadGraph, s: Spot): Spawn | null {
+  const dir = careerShifts() % 2 ? 1 : -1;
   const at = graph.locate(s.x, s.z);
   if (at.kind !== 'edge') return null;
   const e = graph.edges[at.edge];
-  const p = graph.sample(e.id, at.t, (-s.dir * e.width) / 4);
-  return { x: p.x, z: p.z, heading: Math.atan2(p.dirX * s.dir, p.dirZ * s.dir) };
+  const p = graph.sample(e.id, at.t, (-dir * e.width) / 4);
+  return { x: p.x, z: p.z, heading: Math.atan2(p.dirX * dir, p.dirZ * dir) };
 }
 
 // The first shift has its own (firstShift.ts). After that: a spot not used lately, in the district of the story that is

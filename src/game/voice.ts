@@ -110,7 +110,7 @@ interface Clip {
 const CRITICAL = new Set<LineId>([
   'shift_start', 'shift_fixed', 'shift_board', 'shift_evening', 'shift_evening_low', 'shift_end', 'week_reached', 'week_missed',
   're_tip', 're_five_star', 're_two_star', 're_one_star', 're_mess', 're_picked_up', 're_cancel', 're_suspended', 're_towed',
-  're_crash_mine', 're_dead_end', 're_combo', 'two_first', 'two_done',
+  're_crash_mine', 're_dead_end', 're_combo', 'two_taste', 'two_first', 'two_done',
   'ftue_1', 'ftue_3', 'ftue_hint_tells', 'ftue_pickup', 'ftue_hired',
 ]);
 
