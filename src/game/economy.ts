@@ -43,9 +43,12 @@ function read(): Save {
 const save = read();
 const listeners = new Set<() => void>();
 
+const tell = () => {
+  for (const f of listeners) f();
+};
 function commit() {
   writeJSON(KEY, save);
-  for (const f of listeners) f();
+  tell();
 }
 
 export const onEconomyChange = (f: () => void) => void listeners.add(f);
@@ -68,7 +71,21 @@ export function spend(amount: number): boolean {
 }
 
 export const ownsVehicle = (id: string): boolean => id === 'sedan' || save.vehicles.includes(id);
-export const activeVehicleId = (): string => save.vehicle;
+export const activeVehicleId = (): string => loan ?? save.vehicle;
+
+// ---------- a vehicle on loan ----------
+// Until endLoan() the active vehicle is the loaned one, owned or not, with stock parts: car, sound, pay and orders all
+// follow. It is never saved: the player's own choice, vehicles and parts stay as they are however the drive ends. The shift
+// puts it into its own snapshot (resumed, it is on loan again) and gives it back at the shift's end and on the title.
+//   Daily Route: shift.ts does it all. One career shift: loanVehicle(id) on the title, then start the shift as usual.
+let loan: string | null = null;
+export const loanedVehicle = (): string | null => loan;
+export function loanVehicle(id: string | null) {
+  if (loan === id) return;
+  loan = id;
+  tell();
+}
+export const endLoan = () => loanVehicle(null);
 
 export function buyVehicle(id: string, price: number): boolean {
   if (ownsVehicle(id) || !spend(price)) return false;
@@ -84,6 +101,10 @@ export function partLevels(vehicle: string): PartLevels {
   const level = (p: PartId) => Math.min(PART_MAX, Math.max(0, Math.floor(Number(own[p]) || 0)));
   return { engine: level('engine'), tyres: level('tyres'), body: level('body') };
 }
+
+const STOCK: PartLevels = { engine: 0, tyres: 0, body: 0 };
+/** Parts on the vehicle being driven; partLevels() tells what the player has bought. */
+export const activeParts = (): PartLevels => (loan ? STOCK : partLevels(save.vehicle));
 
 // The part's next level, for a vehicle the player owns.
 export function buyPart(vehicle: string, part: PartId, price: number): boolean {

@@ -24,7 +24,7 @@ import { resetLineMemory } from './lines';
 import { pickFrom } from './lineBag';
 import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
-import { activeVehicleId, bank, selectVehicle, spend, walletBalance } from './economy';
+import { activeVehicleId, bank, endLoan, loanVehicle, loanedVehicle, selectVehicle, spend, walletBalance } from './economy';
 import { cityById, type CityId } from './cities';
 import { cardRankIndex, anyShifts, careerShifts, currentRankIndex, discover, isCardUnlocked, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
@@ -668,6 +668,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     state.pendingEnd = null;
     resumeAfterContinue = null;
     clearOrder();
+    endLoan();
     emit({ type: 'shiftEnd', reason });
     setPhase('shiftEnd');
   }
@@ -1124,6 +1125,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function toTitle() {
     saveRun(); // quit from the pause menu: the title offers to go on
     shiftLeft(); // no-op unless a shift is still running
+    endLoan();
     closeStaleRuns();
     dropUpdates();
     clearOrder();
@@ -1162,7 +1164,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     said: { eveningSaid, smallSaid, lateSaid, comboSaid, lastCalled },
     updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
     job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, her: keptMood(), log: log.save(),
-    bonusCash, watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
+    bonusCash, loan: loanedVehicle(), watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
   });
   type Kept = ReturnType<typeof capture>;
 
@@ -1218,7 +1220,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (story) missions.load(story);
     runningTip.load(s.tip);
     log.load(s.log);
-    bonusCash = s.bonusCash ?? 0; // both missing in a shift saved before they existed
+    // These three are missing in a shift saved before they existed. A Daily Route of then goes on in the player's own vehicle.
+    loanVehicle(s.loan ?? (s.daily === null ? null : s.vehicle));
+    bonusCash = s.bonusCash ?? 0;
     for (const w of watchers) w.load?.(s.watchers?.[w.id]);
     syncMods();
     setHours();
@@ -1248,6 +1252,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       if (s.phase === 'driving') returning = job ?? { ...jobNow(), order: null };
     } catch {
       dropRun(slot);
+      endLoan();
       return false;
     }
     emit({ type: 'layout', seed: layout, daily: s.daily !== null, opening: openingWeek() });
