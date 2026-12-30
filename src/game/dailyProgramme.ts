@@ -35,7 +35,7 @@ const RUSH: DailyTheme = {
   hours: 'early', board: { slots: [['urgent'], ['urgent', 'normal'], ['normal', 'urgent']] },
   updates: [['ad'], ['crowdsourced'], ['premium'], ['traffic'], ['confidence']],
   card: 'p_weaver', choices: ['p_haggle', 'p_kasko', 'p_walls', 'p_greedy', 'p_last'],
-  pay: 0.9,
+  pay: 0.87,
   says: [
     { text: t("Everybody's in a hurry today except you, it seems. Step on it.", 'Bugün herkesin acelesi var, bi senin yok galiba. Bas hadi.'), mood: 'sarcastic', emoji: '🛵💨' },
     { text: t("We borrowed that bike, okay? If you fall off, I don't know you.", 'Motoru emanet aldık bak. Düşersen ben seni tanımıyorum.'), mood: 'passive_aggressive', emoji: '🛵🤕' },
@@ -48,7 +48,7 @@ const HEAVY: DailyTheme = {
   hours: 'long', board: { slots: [['heavy'], ['heavy'], ['fragile', 'heavy']], items: ['washing_machine', 'printer', 'ficus', 'tv', 'wedding_cake'] },
   updates: [['rhyme'], ['scenic'], ['crowdsourced'], ['merge'], ['battery']],
   card: 'p_box', choices: ['p_sanayi', 'p_kasko', 'p_last', 'p_credit', 'p_walls'],
-  pay: 0.78,
+  pay: 0.83,
   says: [
     { text: t("The van's here. How's your back? Good, you'll need it.", 'Panelvan geldi. Belin sağlam mı? İyi, lazım olacak.'), mood: 'helpful', emoji: '🚐💪' },
     { text: t("It's all heavy stuff today. I'm not lifting any of it, just so you know.", 'Bugün hep ağır iş var ya. Ben taşımam, baştan söyleyeyim.'), mood: 'sarcastic', emoji: '🧺🙅' },
@@ -75,7 +75,7 @@ const SIDEWAYS: DailyTheme = {
   board: { slots: [['normal'], ['urgent', 'normal'], ['passenger', 'normal']], items: ['medicine', 'formula', 'documents', 'iskender', 'kunefe', 'p_abi', 'p_grandpa', 'p_student', 'p_tourist'] },
   updates: [['night'], ['convoy'], ['ai'], ['premium'], ['beta_voice']],
   card: 'p_sahin', choices: ['p_dede', 'p_kasko', 'p_weaver', 'p_sanayi', 'p_walls'],
-  pay: 1.1,
+  pay: 1,
   says: [
     { text: t("This car doesn't do straight lines, does it? Your problem.", 'Abi bu araba düz gitmiyo ki. Neyse, sen bilirsin.'), mood: 'sarcastic', emoji: '💨🌀' },
     { text: t("The tyres are on the company. Burn them, I saw nothing.", 'Lastikler şirketten. Yak gitsin, ben görmedim.'), mood: 'helpful', emoji: '🛞🔥' },
@@ -83,12 +83,12 @@ const SIDEWAYS: DailyTheme = {
 };
 
 const FRAGILE: DailyTheme = {
-  id: 'fragile', vehicle: 'esuv', name: t('Fragile Day', 'Kırılacaklar Günü'),
+  id: 'fragile', vehicle: 'esuv', name: t('Fragile Day', 'Kırılacak Eşya Günü'),
   pitch: t('Cakes, eggs, a parrot. No bumps, please.', 'Pasta, yumurta, papağan. Sarsmadan götür.'),
   hours: 'long', board: { slots: [['fragile'], ['fragile'], ['normal', 'fragile']] },
   updates: [['confessor'], ['traffic'], ['beta_voice'], ['merge'], ['ad']],
   card: 'p_haggle', choices: ['p_box', 'p_credit', 'p_greedy', 'p_local', 'p_kasko'],
-  pay: 1.15,
+  pay: 1.2,
   says: [
     { text: t("It's all glass back there. Don't brake. Don't speed up either. Work it out.", 'Arkada hep cam var bugün. Fren yapma, gaza da basma. Bul bi yolunu.'), mood: 'panic', emoji: '🥚🙏' },
     { text: t("That car's my cousin. Scratch her and my whole family calls.", 'Bu araba benim kuzen, çizdirme. Sonra bütün sülale beni arıyo.'), mood: 'passive_aggressive', emoji: '🔌👀' },

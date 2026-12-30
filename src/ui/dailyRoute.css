@@ -1,0 +1,14 @@
+/* The Daily Route on the title, the update notice and the slip. Sizes follow ui.css (vars come from #ui). */
+.btn-daily .daily-car { flex: none; width: 3em; height: 2em; object-fit: contain; }
+.btn-daily .btn-label { flex: 1; }
+/* a friend's result waits: first in the menu, and filled */
+.title-btns .btn-challenge { color: var(--ink); background: var(--gold); border-color: var(--ink); }
+.btn-challenge .daily-hint { opacity: 1; }
+
+.news-day { display: flex; align-items: center; gap: 0.6em; }
+.news-day .daily-car { flex: none; width: 4em; height: 2.4em; object-fit: contain; }
+.news-day strong { display: block; font-weight: 900; line-height: 1.15; }
+.news-day small { display: block; font-size: max(11px, 0.85em); font-weight: 700; line-height: 1.2; opacity: 0.8; }
+
+.end-friend { margin: 0; font-weight: 900; color: var(--orange-lo); }
+.end-friend.won { color: var(--green); }

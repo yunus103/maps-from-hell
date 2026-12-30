@@ -223,6 +223,9 @@ export async function collect() {
     // Tier 5: outside the packs, so the intro's clips are fetched only when it plays.
     const { INTRO } = await server.ssrLoadModule('/src/game/intro/script.ts');
     for (const b of INTRO) add(5, 'yoldas', b.line[LANG], { mood: b.mood });
+    const { WEEKDAYS, SPECIAL_WEEKS } = await server.ssrLoadModule('/src/game/dailyProgramme.ts');
+    for (const day of [...WEEKDAYS, ...SPECIAL_WEEKS.flatMap((w) => Object.values(w.days))])
+      for (const l of day.says) add(5, 'yoldas', l.text[LANG], { mood: l.mood });
   } finally {
     await server.close();
   }

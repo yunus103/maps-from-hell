@@ -6,7 +6,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, createFrameMeter, installPerf, PERF } from './debug';
 import { readInput, type DriveInput } from './input';
 import { Car, carParams } from './car';
-import { carModelReady, setLivery, setPassengerSeated, type Livery } from './carModel';
+import { DEFAULT_MODEL, carModelReady, loadVehicleModel, setLivery, setPassengerSeated, vehicleModelLoaded, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
 import { addCameraCutout, cameraParams, createChaseCamera, useCameraPreset } from './chaseCamera';
 import { createTrack, type Track } from './track';
@@ -32,6 +32,7 @@ import { createDamage } from './game/damage';
 import { createMarkers } from './fx/markers';
 import { createFlipPrompt, createHud } from './ui/hud';
 import { createScreens } from './ui/screens';
+import { dayName } from './ui/dailyRoute';
 import { createStartScreen, startScreenOpen } from './ui/startScreen';
 import { createPauseMap } from './ui/pauseMap';
 import { LANDMARK_QUIPS, PM } from './ui/pauseMapText';
@@ -66,11 +67,13 @@ import { AGENT_GROUPS, batchedDepth, trafficModelsReady } from './world/agentMes
 import { pendingPedMeshes } from './world/pedRig';
 import { hornDown, hornUp, playSfx, preloadSfx } from './sfx';
 import { prepareShareCard, shareCard, type ShareData } from './share/card';
+import { dailyLinkQuery, takeDailyLink } from './share/dailyLink';
 import { createCrashCamera } from './share/crashPhoto';
 import { createGarageLook } from './game/garageLook';
 import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
-import { activeVehicle } from './game/vehicles';
+import { VEHICLES, activeVehicle } from './game/vehicles';
+import { dailyNumber, dailyTheme } from './game/dailyProgramme';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
@@ -87,13 +90,14 @@ import './ui/safeDebug';
 import { createSpeechBubbles } from './ui/speechBubbles';
 import { initAnalytics } from './net/analytics';
 import { watchCrashes } from './net/crashMark';
-import { droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
+import { dailyShared, droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
 import { hourAt } from './game/dayHours';
 import { totals } from './game/totals';
 import { finalePlace } from './game/missions/finale';
 
 initAnalytics(); // before the first await, so a boot that fails is counted too
+takeDailyLink();
 const atStage = watchCrashes(TIER);
 
 const PHYSICS_DT = 1 / 60;
@@ -530,12 +534,16 @@ function shareData(): ShareData {
   const st = game!.shift.state;
   if (st.phase === 'finale') return { career: totals() };
   const sum = st.summary!;
-  return { summary: sum, header: sum.daily ? tx(S.daily_header, { n: sum.daily }) : undefined };
+  const { daily } = sum;
+  return { summary: sum, daily: daily === undefined ? undefined : { title: tx(S.daily_header, { n: daily }), sub: dayName(daily), query: dailyLinkQuery(daily, sum.total) } };
 }
 function shareShift() {
   const data = shareData();
   const sent = shareCard(data);
-  sent.then((result) => shared('career' in data ? 'finale' : 'card', result), () => {});
+  sent.then((result) => {
+    shared('career' in data ? 'finale' : 'card', result);
+    if (!('career' in data) && data.summary.daily && result !== 'cancelled') dailyShared(data.summary.daily, result);
+  }, () => {});
   return sent;
 }
 const crashCamera = createCrashCamera(renderer.domElement, (edge) => !!game && !game.cutscene.active() && game.shift.state.phase === 'driving' && game.shift.tellsOfCrash(edge));
@@ -707,12 +715,18 @@ function createGame(graph: WorldGraph) {
     openGarage: (tab) => garage.open(tab),
     pickCity: (id) => onceBuilt(graph.spawn, () => shift.pickCity(id)),
     replayIntro: () => void playIntro(false),
-    startDaily: () =>
-      shift.dailyStatus().running ? goOn('daily') : onceBuilt(graph.spawn, () => {
-        voice.stop();
-        nav.reset();
-        shift.startDaily();
-      }),
+    startDaily: () => {
+      const { played, running } = shift.dailyStatus();
+      if (played && !running) return shift.startDaily(); // only shows its result
+      withVehicle(VEHICLES[dailyTheme(dailyNumber()).vehicle].model, () => {
+        if (running) return goOn('daily');
+        onceBuilt(graph.spawn, () => {
+          voice.stop();
+          nav.reset();
+          shift.startDaily();
+        });
+      });
+    },
   });
   const garage = createGarage(uiRoot);
   const cutscene = createCutscenePlayer(scene, camera, voice, uiRoot, stageProbe(graph, city));
@@ -748,6 +762,19 @@ let covered: 'draw' | 'drawn' | null = null; // meanwhile, up to the first frame
 let coverDrawn = 0;
 let undrawn = false; // the drive's first frame has enough to do without drawing
 const COVER_FRAME_MS = 400;
+// A drive in another vehicle than the one on the title begins once its model is here. A slow line is not waited for: it
+// joins on the road.
+function withVehicle(model: string | null, go: () => void) {
+  const file = model ?? DEFAULT_MODEL;
+  if (vehicleModelLoaded(file)) return go();
+  introGate!.keys(() => undefined);
+  introGate!.cover(true);
+  void within(loadVehicleModel(file), LATE_MS).then(() => {
+    introGate!.keys(null);
+    introGate!.cover(false);
+    go();
+  });
+}
 function onceBuilt({ x, z, heading }: WorldGraph['spawn'], go: () => void) {
   if (building) return;
   // The first frame of a drive steps the car before the shift has placed it: left where it was, the city would stream

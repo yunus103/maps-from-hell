@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ADDS_LIGHT } from '../direct';
 import { splitTwoSided, twoSidedPair } from '../twoSided';
+import { loanedVehicle } from './economy';
 import type { CarSample, HudFx, L10n, Place, RoadGraph, ShiftState } from './types';
 
 export type GarageTab = 'vehicles' | 'parts' | 'cosmetics';
@@ -19,6 +20,8 @@ const HINT: Record<'garage' | 'dealer', L10n> = {
   garage: { en: 'Stop in the ring to shop for bling', tr: 'Süs almak için halkada dur' },
   dealer: { en: 'Stop in the ring to see the dealer', tr: 'Galeri için halkada dur' },
 };
+
+const ON_LOAN: L10n = { en: 'This one is on loan. Come back after the shift.', tr: 'Bu araç emanet, mesaiden sonra gel.' };
 
 type StopPlace = Place & { kind: 'garage' | 'dealer' };
 
@@ -51,9 +54,9 @@ export function createGarageStop(scene: THREE.Scene, graph: RoadGraph) {
       at = p;
       hold = 0;
       used = false;
-      if (p && !onJob) fx.push({ type: 'toast', text: p.name, sub: HINT[p.kind], icon: p.kind === 'garage' ? 'ui/items/tools.webp' : 'ui/garage/vehicles/hatch.webp', tone: 'info' });
+      if (p && !onJob) fx.push({ type: 'toast', text: p.name, sub: loanedVehicle() ? ON_LOAN : HINT[p.kind], icon: p.kind === 'garage' ? 'ui/items/tools.webp' : 'ui/garage/vehicles/hatch.webp', tone: 'info' });
     }
-    if (onJob) used = true;
+    if (onJob || loanedVehicle()) used = true;
     if (!p || used) return { open: null, fx };
     hold = car.speed < STOP_SPEED ? hold + dt : 0;
     if (hold < STOP_HOLD) return { open: null, fx };
