@@ -4,7 +4,7 @@ import type { L10n, UpdateId } from './types';
 import { CITIES, type CityId } from './cities';
 import { grantCosmetic, ownsCosmetic } from './economy';
 import { UPDATES } from './updates';
-import { weekRank } from './week';
+import { hasWorkedAWeek, weekRank } from './week';
 
 const KEY = 'mfh.career.v1';
 
@@ -112,8 +112,8 @@ export const STORIES: { id: string; name: L10n }[] = [
   { id: 'duvak', name: { tr: 'Duvak', en: 'The Veil' } },
 ];
 
-interface Save { shifts: number; found: Record<CollectionId, string[]>; city: CityId }
-const fresh = (): Save => ({ shifts: 0, found: { malfunction: [], story: [] }, city: 'istanbul' });
+interface Save { shifts: number; dailies: number; found: Record<CollectionId, string[]>; city: CityId }
+const fresh = (): Save => ({ shifts: 0, dailies: 0, found: { malfunction: [], story: [] }, city: 'istanbul' });
 
 const ids = (v: unknown, known: { id: string }[]): string[] =>
   (Array.isArray(v) ? v.filter((x): x is string => known.some((k) => k.id === x)) : []);
@@ -123,7 +123,11 @@ function read(): Save {
   const v = readJSON<Partial<Save> | null>(KEY, null);
   if (!v || typeof v !== 'object') return fresh();
   const city = CITIES.find((c) => c.id === v.city && c.open)?.id ?? 'istanbul';
-  return { shifts: count(v.shifts), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES) }, city };
+  const past = count(v.shifts);
+  // Daily Routes used to count as career shifts. Whoever played one and never finished a shift of the week still has
+  // their first shift ahead of them; how many of an older career's shifts were dailies nobody knows, so those stay.
+  const onlyDailies = v.dailies === undefined && past > 0 && readJSON<object | null>('mfh.daily', null) !== null && !hasWorkedAWeek();
+  return { shifts: onlyDailies ? 0 : past, dailies: onlyDailies ? past : count(v.dailies), found: { malfunction: ids(v.found?.malfunction, MALFUNCTIONS), story: ids(v.found?.story, STORIES) }, city };
 }
 
 const save = read();
@@ -148,7 +152,8 @@ export const isGiftCosmetic = (id: string): boolean =>
   UNLOCKS.some((list) => list.some((u) => u.kind === 'cosmetic' && u.id === id && u.gift));
 
 export const career = (): CareerView => ({ rank: RANKS[weekRank()], next: RANKS[weekRank() + 1] ?? null, shifts: save.shifts });
-export const careerShifts = (): number => save.shifts; // finished real shifts so far (FTUE excluded)
+export const careerShifts = (): number => save.shifts; // finished career shifts so far (tutorial and Daily Routes excluded)
+export const anyShifts = (): boolean => save.shifts + save.dailies > 0;
 export const rookieTimeMul = (): number => (weekRank() === 0 ? 1.4 : weekRank() === 1 ? 1.2 : 1);
 export const isCardUnlocked = (id: UpdateId): boolean => (cardRank(id)?.index ?? 0) <= weekRank();
 export const isCosmeticUnlocked = (id: string): boolean => {
@@ -156,9 +161,10 @@ export const isCosmeticUnlocked = (id: string): boolean => {
   return !k || k.index <= weekRank() || ownsCosmetic(id, 1);
 };
 
-// End of a real shift, after week.ts finishShift moved the week on.
-export function recordShift(rankBefore: number): ShiftProgress {
-  save.shifts += 1;
+// End of a shift; a career one after week.ts finishShift moved the week on.
+export function recordShift(rankBefore: number, daily: boolean): ShiftProgress {
+  if (daily) save.dailies += 1;
+  else save.shifts += 1;
   const rank = RANKS[weekRank()];
   const promoted = rank.index > rankBefore;
   const unlocked = promoted ? UNLOCKS[rank.index].filter((u) => u.kind !== 'placeholder') : [];

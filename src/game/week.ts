@@ -99,6 +99,7 @@ export function weekView(): WeekView {
 export const weekRank = (): number => Math.min(MAX_RANK, save.week - 1);
 export const payRaise = (): number => 1 + RAISE_PER_RANK * weekRank();
 export const weekSeed = (): number => save.seed;
+export const hasWorkedAWeek = (): boolean => save.week > 1 || save.done > 0 || save.retry > 0; // a shift of it was finished
 export const savedSafe = (): number => save.safe;
 
 export const knownRoads = (): readonly EdgeId[] => save.roads;

@@ -644,6 +644,7 @@ export interface ShiftSummary {
   driftCash: number; // ₺ earned with drifts and near misses
   cardCash?: number; // ₺ the courier's cards paid
   spotCash?: number; // ₺ for landmarks passed for the first time
+  bonusCash?: number; // ₺ the watchers paid (watchers.ts)
   repairs: number; // ₺ spent at the mechanic during the shift
   pedsHit: number;
   unranked: boolean; // a continue was used: records are not written
@@ -739,7 +740,7 @@ export type ShiftEvent =
   | { type: 'load'; beat: LoadBeat } // something happened to the load of the active order
   | { type: 'tip'; value: number; delta: number; reason: TipReason; why?: L10n } // ₺, the active order's tip after the change; why: in the load's own words
   | { type: 'safe'; value: number; delta: number; reason: SafeReason } // ₺ in the safe after the change
-  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair'; full?: boolean } // repair: negative amount; full: this order pays no more for style
+  | { type: 'money'; amount: number; reason: 'discovery' | 'drift' | 'nearMiss' | 'repair' | 'bonus'; full?: boolean } // repair: negative amount; full: this order pays no more for style
   | { type: 'overtime'; seconds: number; left?: L10n } // the day is over with something aboard; left: the second parcel, not picked up in time
   | { type: 'wallSpotted' } // the career's opening lie was seen through; its 'tip' event follows
   | { type: 'cardFelt'; card: UpdateDef; amount: number } // a held card just paid (₺) or helped (0)

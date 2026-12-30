@@ -11,6 +11,7 @@ import { lossLira, lossWhy } from './loads';
 import { findPair, withPair } from './double';
 import { createTip } from './tip';
 import { createShiftLog } from './shiftLog';
+import { createWatchers } from './watchers';
 import { NEAR_MISS_PAY, driftPay, styleRoom } from './stylePay';
 import { activeVehicle, carries, partsPay } from './vehicles';
 import { MAX_RANK, finishShift, payRaise, savedSafe, weekRank, weekSeed, weekView } from './week';
@@ -25,7 +26,7 @@ import { TWIST_LINES } from './customers';
 import { FTUE_SEED } from '../world/roadGraph';
 import { activeVehicleId, bank, selectVehicle, spend, walletBalance } from './economy';
 import { cityById, type CityId } from './cities';
-import { cardRankIndex, careerShifts, currentRankIndex, discover, isCardUnlocked, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
+import { cardRankIndex, anyShifts, careerShifts, currentRankIndex, discover, isCardUnlocked, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
 import { readJSON, readText, writeJSON, writeText } from '../storage';
 import { RUN_VERSION, dropRun, hasRun, readRun, revived, sameNumbers, writeRun, type RunSlot } from './runSave';
 import { createMissionDirector } from './missions/director';
@@ -147,7 +148,7 @@ const PED_LINES: L10n[] = [
 // First run (or ?ftue): main.ts should call startFtue() instead of toTitle().
 export function needsFtue(): boolean {
   if (new URLSearchParams(location.search).has('ftue')) return true;
-  return readText(FTUE_KEY) === null && careerShifts() === 0 && !hasRun('career'); // whoever quit it and worked a shift knows the job
+  return readText(FTUE_KEY) === null && !anyShifts() && !hasRun('career'); // whoever quit it and worked a shift knows the job
 }
 
 const readNum = (key: string): number => Number(readText(key)) || 0;
@@ -201,6 +202,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   let cardCash = 0; // ₺ the courier's cards paid
   let discoveries = 0;
   let discoveryBonus = 0;
+  let bonusCash = 0; // ₺ the watchers paid
   let trusted = 0;
   let liesDodged = 0;
   let liesFollowed = 0;
@@ -257,7 +259,17 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   const emit = (e: ShiftEvent) => {
     log.event(e);
     events.push(e);
+    for (const w of watchers) w.event?.(e);
   };
+  const watchers = createWatchers({
+    graph, state, voice, rand: () => rnd(), emit,
+    pay(amount) {
+      if (state.phase !== 'driving' || amount <= 0) return;
+      bonusCash += amount;
+      state.money += amount;
+      emit({ type: 'money', amount, reason: 'bonus' });
+    },
+  });
   const placeById = (id: number): Place => graph.places.find((p) => p.id === id)!;
 
   function setPhase(phase: GamePhase) {
@@ -603,7 +615,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const unfinished = o ? { item: o.offer.item, phase: o.phase, both: state.second !== null } : null;
     for (const id of ['confess_calm', 'confess_angry'] as const) voice.drop(id); // nothing stale over the slip
     voice.say(reason === 'fired' ? 're_suspended' : reason === 'towed' ? 're_towed' : 'shift_end');
-    const gross = fares + tips + discoveryBonus + driftCash + spotCash + cardCash;
+    const gross = fares + tips + discoveryBonus + driftCash + spotCash + cardCash + bonusCash;
     const rawBill = Math.round((100 - state.health) * REPAIR_PER_POINT);
     const cap = Math.max(0, Math.round(REPAIR_CAP_SHARE * gross - repairs));
     const repairBill = state.repairFree ? 0 : Math.min(Math.round(rawBill * state.mods.repairBillMul), cap);
@@ -628,6 +640,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     else if (repairBill < rawBill) summary.repairCapped = true;
     if (cardCash > 0) summary.cardCash = cardCash;
     if (spotCash > 0) summary.spotCash = spotCash;
+    if (bonusCash > 0) summary.bonusCash = bonusCash;
     const rankBefore = currentRankIndex();
     // The week counts what was earned: repairs are spending, and spending does not lower it.
     if (state.daily === null) {
@@ -639,9 +652,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
         weeks: summary.week.status === 'running' ? 0 : 1, deliveries: state.deliveries, caught: liesDodged, believed: liesFollowed, stolen: runningTip.taken(),
       });
     }
-    summary.progress = recordShift(rankBefore);
+    summary.progress = recordShift(rankBefore, state.daily !== null);
     Object.assign(summary, bank(total + walletRepairs + (summary.week?.safePaid ?? 0)));
     log.finish(summary);
+    for (const w of watchers) w.finish?.(summary);
     if (state.daily !== null) {
       summary.daily = state.daily;
       writeJSON(DAILY_KEY, { day: state.daily, summary });
@@ -990,7 +1004,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     resumeAfterContinue = null;
     driftScore = bestChain = driftCash = repairs = walletRepairs = walletDue = pedsHit = starsSum = 0;
     penaltyCooldown = repairPending = repairClock = 0;
-    cancelled = fares = tips = cardCash = discoveries = discoveryBonus = spotCash = 0;
+    cancelled = fares = tips = cardCash = discoveries = discoveryBonus = spotCash = bonusCash = 0;
     trusted = liesDodged = liesFollowed = 0;
     eveningSaid = smallSaid = lateSaid = comboSaid = lastCalled = false;
     state.locked = null;
@@ -1000,6 +1014,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     insureT = 0;
     runningTip.resetShift();
     log.reset();
+    for (const w of watchers) w.reset();
     missions.resetShift();
     boardPending = false;
     resetLineMemory();
@@ -1080,7 +1095,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       fareRaise = payRaise();
       syncMods(); // the rank's powers
     }
-    state.repairFree = careerShifts() === 0;
+    state.repairFree = isOpening();
     setRookieTimeScale(daily === null ? rookieTimeMul() : 1);
     if (daily !== null) rnd = dailyRnd = seededRandom(daily);
     resetOrderMemory(); // board variety must not depend on earlier runs (daily determinism)
@@ -1095,6 +1110,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       () => ({ deliveries: state.deliveries, earnings: Math.round(state.money) }),
     );
     openDay();
+    for (const w of watchers) w.start?.();
   }
 
   function startFree(spawn = graph.spawn) {
@@ -1146,6 +1162,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     said: { eveningSaid, smallSaid, lateSaid, comboSaid, lastCalled },
     updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
     job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, her: keptMood(), log: log.save(),
+    bonusCash, watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
   });
   type Kept = ReturnType<typeof capture>;
 
@@ -1201,6 +1218,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     if (story) missions.load(story);
     runningTip.load(s.tip);
     log.load(s.log);
+    bonusCash = s.bonusCash ?? 0; // both missing in a shift saved before they existed
+    for (const w of watchers) w.load?.(s.watchers?.[w.id]);
     syncMods();
     setHours();
     const job = revived(graph, s.job);
@@ -1386,6 +1405,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     }
     if (state.overtime !== null) state.overtime = Math.max(0, state.overtime - dt);
     updateOrder(dt, car, false);
+    if (state.phase === 'driving' && !state.cutscene) for (const w of watchers) w.tick?.(dt, car);
     if (state.phase === 'driving' && !checkEnd()) tickHold(dt);
     saveIn -= dt;
     if (saveIn <= 0) saveRun();
@@ -1393,6 +1413,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
 
   function onNavEvent(e: NavEvent) {
     log.nav(e);
+    for (const w of watchers) w.nav?.(e);
     const phase = state.phase;
     if (phase !== 'ftue' && phase !== 'driving') return;
     const order = phase === 'driving' ? state.order : null; // the tutorial's tip stands still
