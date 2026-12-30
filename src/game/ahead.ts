@@ -1,18 +1,21 @@
 // What waits after this shift: the regular's next visit and the nearest thing money buys. Plain TS.
 import { PARTS, PART_MAX, ownsVehicle, partLevels, walletBalance, type PartId } from './economy';
 import { nextVisit, type NextVisit } from './missions/stories';
-import { VEHICLES, VEHICLE_ORDER, activeVehicle, partPrice, type VehicleDef } from './vehicles';
+import { track, type Reward } from './rewards';
+import { VEHICLES, VEHICLE_ORDER, activeVehicle, partPrice, type VehicleDef, type VehicleId } from './vehicles';
 
 export type Ahead =
+  | { kind: 'reward'; reward: Reward } // tomorrow's, of the daily track
   | { kind: 'visit'; visit: NextVisit }
   | { kind: 'vehicle'; vehicle: VehicleDef; missing: number } // missing: ₺, 0 = the last shift paid for it
   | { kind: 'part'; part: PartId; level: number; missing: number };
 
-type Goal = Exclude<Ahead, { kind: 'visit' }>;
+type Goal = Extract<Ahead, { kind: 'vehicle' | 'part' }>;
 
 // The cheapest thing not affordable yet, unless `earned` (what the shift put into the wallet) just reached one.
-function nextGoal(earned: number): Goal | null {
+function nextGoal(earned: number, driven?: VehicleId): Goal | null {
   const wallet = walletBalance();
+  if (driven && !ownsVehicle(driven)) return { kind: 'vehicle', vehicle: VEHICLES[driven], missing: Math.max(0, VEHICLES[driven].price - wallet) };
   const active = activeVehicle();
   const levels = partLevels(active.id);
   const goals: { price: number; goal: Goal }[] = [];
@@ -24,11 +27,12 @@ function nextGoal(earned: number): Goal | null {
   return (reached ?? goals.find((g) => g.price > wallet))?.goal ?? null;
 }
 
-export function ahead(earned: number): Ahead[] {
-  const out: Ahead[] = [];
+/** `driven`: a vehicle that was only lent for the shift; it is what the player now wants. */
+export function ahead(earned: number, driven?: VehicleId): Ahead[] {
+  const out: Ahead[] = [{ kind: 'reward', reward: track().next }];
   const visit = nextVisit();
   if (visit) out.push({ kind: 'visit', visit });
-  const goal = nextGoal(earned);
+  const goal = nextGoal(earned, driven);
   if (goal) out.push(goal);
   return out;
 }

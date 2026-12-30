@@ -1,0 +1,65 @@
+/* the daily reward: seven steps on the title, the day's one on the slip */
+.rt-card {
+  position: absolute; right: max(var(--inset-r) + 1em, 6cqw); bottom: calc(var(--inset-b) + 1.8em); width: 23em; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 0.6em; padding: 0.75em 0.95em 0.8em;
+  color: var(--cream); background: rgba(38, 34, 31, 0.86); border: var(--line); border-radius: 1em; box-shadow: var(--drop);
+}
+.rt-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8em; font-size: max(12px, 1.05em); font-weight: 900; }
+.rt-row { font-size: max(11px, 0.88em); color: var(--gold); white-space: nowrap; }
+.rt-steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35em; }
+.rt-step {
+  position: relative; aspect-ratio: 1; display: grid; place-items: center;
+  background: rgba(232, 220, 194, 0.16); border: 0.13em solid rgba(232, 220, 194, 0.35); border-radius: 0.55em;
+}
+.rt-step .rt-pic { width: 88%; height: 88%; object-fit: contain; }
+.rt-step.is-got { background: rgba(232, 220, 194, 0.08); border-color: transparent; }
+.rt-step.is-got .rt-pic { opacity: 0.35; }
+.rt-step.is-got::after {
+  content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.35em; font-weight: 900; color: #8fd19a; text-shadow: 0 0 0.25em var(--ink), 0 0 0.25em var(--ink);
+}
+.rt-step.is-next { background: var(--cream); border-color: var(--gold); box-shadow: 0 0 0 0.13em var(--gold); }
+.rt-lines { display: flex; flex-direction: column; gap: 0.2em; font-size: max(11px, 0.95em); line-height: 1.25; }
+.rt-line { display: flex; gap: 0.6em; }
+.rt-when { flex: none; min-width: 3.6em; opacity: 0.75; }
+.rt-line strong { min-width: 0; font-weight: 900; }
+.rt-line:first-child strong { color: var(--gold); }
+.rt-line.is-done strong { color: #8fd19a; }
+.rt-how { margin: 0; font-size: max(11px, 0.85em); line-height: 1.3; opacity: 0.75; }
+
+.rt-claim {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.8em; padding: 0.5em 0.8em 0.55em 0.55em;
+  background: #f6dfa0; border: var(--line); border-radius: 0.8em;
+}
+.rt-prize { display: grid; place-items: center; width: 4em; height: 4em; background: var(--paper); border: 0.14em solid var(--ink); border-radius: 0.6em; }
+.rt-prize .rt-pic { width: 100%; height: 100%; object-fit: contain; }
+.rt-text { display: flex; flex-direction: column; gap: 0.1em; line-height: 1.2; }
+.rt-kicker { white-space: nowrap; display: flex; align-items: center; justify-content: space-between; gap: 0.6em; font-size: max(11px, 0.85em); font-weight: 800; }
+.rt-dots { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.22em; }
+.rt-dots i { flex: 0 1 0.6em; box-sizing: border-box; min-width: 0; width: 0.6em; aspect-ratio: 1; border-radius: 50%; border: 0.12em solid var(--ink); background: transparent; }
+.rt-dots i.on { background: var(--orange); }
+.rt-name { font-size: 1.2em; font-weight: 900; overflow-wrap: anywhere; }
+.rt-note { font-size: max(11px, 0.88em); font-weight: 700; }
+.rt-claim.is-new .rt-prize { animation: rt-prize 0.5s 0.85s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+.rt-claim.is-new .rt-dots i.on:nth-last-child(1 of .on) { animation: rt-prize 0.35s 1.1s cubic-bezier(.3, 1.7, .5, 1) backwards; }
+@keyframes rt-prize { from { opacity: 0; transform: scale(0.2) rotate(-25deg); } }
+.ahead-reward .ahead-val { font-size: max(11px, 0.85em); font-weight: 700; opacity: 0.7; }
+
+@container app (max-height: 500px) {
+  .rt-card { right: calc(var(--inset-r) + 0.6em); bottom: var(--inset-b); width: 19em; gap: 0.25em; padding: 0.3em 0.55em 0.35em; }
+  .rt-head { font-size: 11px; }
+  .rt-steps { gap: 0.25em; }
+  .rt-step { aspect-ratio: 1.25; border-radius: 0.4em; }
+  .rt-lines { line-height: 1.2; gap: 0.1em; }
+  .rt-how { display: none; }
+  .rt-dots { gap: 0.15em; }
+  .rt-dots i { flex-basis: 0.5em; width: 0.5em; border-width: 1px; }
+  .rt-claim { gap: 0.6em; padding: 0.3em 0.6em 0.35em 0.35em; }
+  .rt-prize { width: 3.2em; height: 3.2em; }
+  .rt-name { font-size: 1.05em; }
+}
+@container app (max-height: 500px) and (max-width: 760px) {
+  .scr-home:has(.rt-card) .found-name { display: none; } /* as on the slip: four pictures with counts, a tap names them */
+}
+@container app (orientation: portrait) {
+  .rt-card { position: static; flex: none; width: min(28em, 100%); margin-bottom: auto; }
+}

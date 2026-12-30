@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Car } from '../car';
-import { DEFAULT_MODEL, modelParams, setAttachment, setTyres, setVehicleModel, type CarModel } from '../carModel';
+import { DEFAULT_MODEL, modelParams, setAttachment, setPaintDeco, setTyres, setVehicleModel, type CarModel } from '../carModel';
 import { kitMesh } from '../partsModel';
+import { REWARD_MIRROR, REWARD_ROOF, stirRoof } from '../rewardModels';
 import { PARTS, activeParts, equipped, onEconomyChange, partLevels, type PartId, type Slot } from './economy';
 import { activeVehicle, type VehicleDef } from './vehicles';
 import { cosmetic, equippedCosmetic, type CosmeticDef } from './cosmetics';
@@ -31,10 +32,10 @@ const STICKER: Record<string, { w: number; h: number }> = {
 // Roof items are sized for a car roof; the moto's delivery-box lid needs them smaller or they hide the rider.
 const ROOF_SCALE: Record<string, number> = { 'moto.glb': 0.5 };
 // Roof item placement per model (m, socket space). `z` slides the item back: the taxi's TAKSİ sign is baked into its
-// body (z -0.15..0.15) and the hatch has a shark fin (up to z -0.25). `rails` lifts the carpet, the one item wider
+// body (z -0.15..0.15) and the hatch has a shark fin (up to z -0.25). `round` is that for the cat and the tea tray, which are deeper. `rails` lifts the carpet, the one item wider
 // than the gap, onto the minivan's roof rails.
-const ROOF_FIT: Record<string, { z?: number; rails?: number }> = {
-  'taxi.glb': { z: -0.15 },
+const ROOF_FIT: Record<string, { z?: number; round?: number; rails?: number }> = {
+  'taxi.glb': { z: -0.15, round: -0.42 },
   'hatch.glb': { z: -0.1 },
   'minivan.glb': { rails: 0.04 },
 };
@@ -66,6 +67,7 @@ function mesh(parts: THREE.BufferGeometry[]): THREE.Mesh {
 // Mirror charms hang from y = 0 down.
 const string = (len: number) => boxAt(0.006, len, 0.006, 0, -len / 2, 0, 0xf4ecd9);
 const MIRROR: Record<string, () => THREE.Mesh> = {
+  ...REWARD_MIRROR,
   mirror_nazar: () =>
     mesh([
       string(0.12),
@@ -100,6 +102,7 @@ const MIRROR: Record<string, () => THREE.Mesh> = {
 
 // Roof items sit on y = 0.
 const ROOF: Record<string, () => THREE.Object3D> = {
+  ...REWARD_ROOF,
   roof_carpet: () => {
     const parts = [colored(new THREE.CylinderGeometry(0.13, 0.13, 1.4, 10).rotateZ(Math.PI / 2).translate(0, 0.13, 0), 0xa8323a)];
     for (const x of [-0.55, -0.2, 0.2, 0.55]) parts.push(colored(new THREE.CylinderGeometry(0.135, 0.135, 0.08, 10).rotateZ(Math.PI / 2).translate(x, 0.13, 0), 0xe8c25a));
@@ -150,7 +153,7 @@ function wrap(words: string[], n: number): string[] {
 }
 
 // Plane facing the socket's -Z, as big a text as fits in up to three lines.
-function stickerMesh(text: string, size: { w: number; h: number }): THREE.Object3D {
+function stickerMesh(text: string, size: { w: number; h: number }, gilded = false): THREE.Object3D {
   const c = document.createElement('canvas');
   c.width = Math.max(512, Math.round(size.w * STICKER_PX_PER_M));
   c.height = Math.round((c.width * size.h) / size.w);
@@ -169,11 +172,16 @@ function stickerMesh(text: string, size: { w: number; h: number }): THREE.Object
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
-  g.lineWidth = px * 0.18;
-  g.strokeStyle = '#26221f';
+  g.lineWidth = px * (gilded ? 0.26 : 0.18);
+  g.strokeStyle = gilded ? '#7a1016' : '#26221f';
   g.fillStyle = '#fff4d6';
   lines.forEach((l, i) => {
     const y = c.height / 2 + (i - (lines.length - 1) / 2) * px;
+    if (gilded) {
+      const gold = g.createLinearGradient(0, y - px / 2, 0, y + px / 2);
+      for (const [at, tone] of [[0.12, '#fff3b0'], [0.5, '#ffc83a'], [0.56, '#e98a1c'], [0.9, '#ffd866']] as const) gold.addColorStop(at, tone);
+      g.fillStyle = gold;
+    }
     g.strokeText(l, c.width / 2, y);
     g.fillText(l, c.width / 2, y);
   });
@@ -205,9 +213,10 @@ export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.O
   model.group.scale.set(s.x, s.y, s.z);
   model.paint.color.set(paintOf(v, look));
   model.respray = !!worn('paint', look)?.color;
+  setPaintDeco(model, worn('paint', look)?.deco ?? null, file);
 
   const parts = { ...partLevels(v.id), ...look?.parts };
-  setTyres(model, parts.tyres);
+  setTyres(model, parts.tyres, worn('rim', look)?.id);
   setAttachment(model, 'kit', 'body', kitMesh(file, parts));
 
   const mirror = worn('mirror', look);
@@ -216,15 +225,16 @@ export function dressModel(model: CarModel, v: VehicleDef, look?: Look): THREE.O
 
   const sticker = worn('sticker', look);
   const size = STICKER[file] ?? STICKER[DEFAULT_MODEL];
-  setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size) : null);
+  setAttachment(model, 'sticker', 'rear', sticker?.text ? stickerMesh(sticker.text, size, sticker.reward) : null);
 
   const roof = worn('roof', look);
   const roofItem = roof ? ROOF[roof.id]() : null;
   if (roof && roofItem) {
     const fit = ROOF_FIT[file];
     roofItem.scale.multiplyScalar(ROOF_SCALE[file] ?? 1);
-    roofItem.position.z += fit?.z ?? 0;
+    roofItem.position.z += (roof.reward ? fit?.round : undefined) ?? fit?.z ?? 0;
     if (roof.id === 'roof_carpet') roofItem.position.y += fit?.rails ?? 0;
+    roofItem.userData.cosmetic = roof.id;
   }
   setAttachment(model, 'roof', 'roof', roofItem);
   return charm;
@@ -238,8 +248,10 @@ export function createGarageLook(car: Car) {
   const inv = new THREE.Quaternion();
   let swingX = 0, swingZ = 0, velX = 0, velZ = 0;
   let lean = 0;
+  let roofItem: THREE.Object3D | undefined;
+  let time = 0;
 
-  const SLOTS: Slot[] = ['paint', 'mirror', 'sticker', 'roof'];
+  const SLOTS: Slot[] = ['paint', 'rim', 'mirror', 'sticker', 'roof'];
   const loadout = () => {
     const { id } = activeVehicle();
     const parts = activeParts();
@@ -256,6 +268,7 @@ export function createGarageLook(car: Car) {
       car.setVehicle(v.spec); // also re-applies the paint
     } else car.applyParams();
     charm = dressModel(car.model, v, { parts: activeParts() });
+    roofItem = car.model.body.getObjectByName('cosmetic-roof');
     cameraParams.vehicleScale = v.camScale;
   }
 
@@ -277,7 +290,7 @@ export function createGarageLook(car: Car) {
   function update(dt: number) {
     if (dt <= 0) return;
     updateLean(dt);
-    if (!charm) return;
+    if (!charm && !roofItem) return;
     const v = car.body.linvel();
     inv.copy(car.model.group.quaternion).invert();
     local.set(v.x, v.y, v.z).applyQuaternion(inv);
@@ -290,7 +303,8 @@ export function createGarageLook(car: Car) {
     velX += (-SWING_K * (swingX - clamp(az * SWING_PER_ACCEL)) - SWING_D * velX) * h;
     swingZ += velZ * h;
     swingX += velX * h;
-    charm.rotation.set(swingX, 0, swingZ);
+    charm?.rotation.set(swingX, 0, swingZ);
+    if (roofItem?.visible) stirRoof(roofItem, roofItem.userData.cosmetic, (time += dt), swingX, swingZ);
   }
 
   apply();

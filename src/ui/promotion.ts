@@ -8,6 +8,7 @@ import { drawnCard } from './cardFace';
 import { el, money, pic } from './hud';
 import { cardPic, vehiclePic } from './pics';
 import { RAISE_PCT } from './rankPanel';
+import { yoldasPic } from './yoldasLook';
 
 // A promotion in four beats, under 8 s: her safe is emptied into the wallet, the new rank, what it can do as a picture,
 // the cards it opened turning over. Any key or tap ends it; the week's card with all of it in writing follows.
@@ -73,7 +74,7 @@ function powerDemo(box: HTMLElement, p: Promotion) {
     el('strong', 'num', t, money(FARE * 3));
     el('span', 'demo-times', box, '×3');
   } else {
-    pic('ui/yoldas/sad.png', '😢', 'demo-face', box);
+    pic(yoldasPic('sad.png'), '😢', 'demo-face', box);
     pic('ui/items/clapper.webp', '🎬', 'demo-clap', box);
   }
 }
@@ -127,7 +128,7 @@ export function playPromotion(host: HTMLElement, p: Promotion, done: () => void)
     const row = el('div', 'promo-row', b);
     const box = el('div', 'promo-box', row);
     el('div', 'promo-ico', box).innerHTML = SAFE;
-    pic('ui/yoldas/panic.png', '😱', 'promo-face', row);
+    pic(yoldasPic('panic.png'), '😱', 'promo-face', row);
     const text = el('div', 'promo-title', b, tx(T.safe));
     const purse = el('div', 'promo-purse', b);
     pic('ui/icons/cash.svg', '💵', 'promo-purse-ico', purse);

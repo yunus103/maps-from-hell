@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.4 -2.4 4.8 4.8">
+  <!-- unit: the radius of her face disc, 0,0 its middle -->
+  <defs>
+    <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141a26"/><stop offset=".6" stop-color="#3a4a66"/><stop offset="1" stop-color="#c8742f"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe894"/><stop offset=".5" stop-color="#f0b429"/><stop offset="1" stop-color="#c17f12"/></linearGradient>
+  </defs>
+  <g stroke="#2e2724" stroke-linejoin="round" stroke-linecap="round">
+    <!-- crown, worn a little askew -->
+    <g transform="rotate(-7) translate(.05 .02)" stroke-width=".14">
+      <path fill="url(#gold)" d="M-1.08 -1.12 L-1.3 -1.86 L-.68 -1.52 L-.36 -2.06 L0 -1.6 L.36 -2.06 L.68 -1.52 L1.3 -1.86 L1.08 -1.12 C.5 -1.34 -.5 -1.34 -1.08 -1.12Z"/>
+      <path fill="#d9941c" d="M-1.08 -1.12 C-.5 -1.34 .5 -1.34 1.08 -1.12 L1.03 -.86 C.5 -1.08 -.5 -1.08 -1.03 -.86Z"/>
+      <path fill="none" stroke="#fff2b8" stroke-width=".07" d="M-1.1 -1.62 L-.96 -1.28 M-.4 -1.84 L-.6 -1.42 M.34 -1.84 L.12 -1.44"/>
+      <g stroke-width=".09"><circle cx="-1.3" cy="-1.9" r=".12" fill="#ffe48a"/><circle cx="-.36" cy="-2.1" r=".12" fill="#ffe48a"/><circle cx=".36" cy="-2.1" r=".12" fill="#ffe48a"/><circle cx="1.3" cy="-1.9" r=".12" fill="#ffe48a"/></g>
+      <g stroke-width=".07"><circle cx="0" cy="-1.17" r=".1" fill="#d23b3b"/><circle cx="-.58" cy="-1.11" r=".08" fill="#2f9d8f"/><circle cx=".58" cy="-1.11" r=".08" fill="#2f9d8f"/></g>
+    </g>
+    <!-- aviators -->
+    <g stroke="url(#gold)" stroke-width=".13">
+      <path fill="url(#lens)" d="M-.97 -.4 C-.7 -.52 -.34 -.5 -.16 -.36 C-.1 .02 -.3 .34 -.6 .33 C-.93 .32 -1.06 -.05 -.97 -.4Z"/>
+      <path fill="url(#lens)" d="M.97 -.4 C.7 -.52 .34 -.5 .16 -.36 C.1 .02 .3 .34 .6 .33 C.93 .32 1.06 -.05 .97 -.4Z"/>
+      <path fill="none" stroke="#e3a321" stroke-width=".1" d="M-.17 -.3 C-.06 -.38 .06 -.38 .17 -.3 M-.22 -.47 L.22 -.47 M-.98 -.32 L-1.2 -.4 M.98 -.32 L1.2 -.4"/>
+    </g>
+    <path fill="none" stroke="#e8f1ff" stroke-width=".075" opacity=".85" d="M-.82 -.22 L-.62 -.36 M-.8 -.02 L-.46 -.3 M.3 -.22 L.5 -.36 M.32 -.02 L.66 -.3"/>
+    <!-- chain and medal -->
+    <path fill="none" stroke-width=".36" d="M-1.24 .98 C-.95 1.62 .95 1.62 1.24 .98"/>
+    <path fill="none" stroke="#c98a18" stroke-width=".22" d="M-1.24 .98 C-.95 1.62 .95 1.62 1.24 .98"/>
+    <path fill="none" stroke="#ffe48a" stroke-width=".15" stroke-dasharray=".1 .16" d="M-1.24 .98 C-.95 1.62 .95 1.62 1.24 .98"/>
+    <circle cx="0" cy="1.72" r=".33" fill="url(#gold)" stroke-width=".12"/>
+    <path fill="none" stroke="#7a4d08" stroke-width=".085" d="M-.02 1.54 L-.02 1.9 C.12 1.9 .18 1.82 .19 1.72 M-.13 1.7 L.13 1.6 M-.13 1.82 L.1 1.73"/>
+  </g>
+</svg>

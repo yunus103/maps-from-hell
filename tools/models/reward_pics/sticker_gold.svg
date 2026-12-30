@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="640" height="640">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".45" stop-color="#ffc832"/><stop offset=".55" stop-color="#e8931a"/><stop offset="1" stop-color="#ffd860"/></linearGradient>
+    <linearGradient id="n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7a1f1a"/><stop offset="1" stop-color="#3a0d10"/></linearGradient>
+  </defs>
+  <g transform="rotate(-8 128 128)" stroke-linejoin="round">
+    <path d="M14 74 H242 V166 L214 192 H14Z" fill="url(#n)" stroke="#2a120c" stroke-width="7"/>
+    <path d="M24 84 H232 V162 L210 182 H24Z" fill="none" stroke="url(#g)" stroke-width="4"/>
+    <path d="M242 166 L214 192 L212 164Z" fill="#f4ecdc" stroke="#2a120c" stroke-width="6"/>
+    <g font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" text-anchor="middle" fill="url(#g)" stroke="#2a0a06" stroke-width="7" paint-order="stroke">
+      <text x="126" y="131" font-size="44" textLength="182" lengthAdjust="spacingAndGlyphs">USTASI</text>
+      <text x="118" y="169" font-size="34" textLength="166" lengthAdjust="spacingAndGlyphs">HASTASI</text>
+    </g>
+    <path d="M200 52 L207 66 L222 69 L211 80 L214 95 L200 88 L186 95 L189 80 L178 69 L193 66Z" fill="url(#g)" stroke="#2a120c" stroke-width="6"/>
+    <path d="M44 56 L50 68 L63 70 L54 79 L56 92 L44 86 L32 92 L34 79 L25 70 L38 68Z" fill="url(#g)" stroke="#2a120c" stroke-width="6"/>
+  </g>
+</svg>

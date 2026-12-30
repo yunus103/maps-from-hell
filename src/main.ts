@@ -74,6 +74,7 @@ import { createGarageStop } from './game/garageStop';
 import { createGarage } from './ui/garage';
 import { VEHICLES, activeVehicle } from './game/vehicles';
 import { dailyNumber, dailyTheme } from './game/dailyProgramme';
+import { trialToday } from './game/rewards';
 import { activeHorn } from './game/cosmetics';
 import { createClipRecorder } from './share/clip';
 import { createClipUi } from './share/clipUi';
@@ -89,6 +90,7 @@ import { installS6Debug } from './debug';
 import './ui/safeDebug';
 import { createSpeechBubbles } from './ui/speechBubbles';
 import { initAnalytics } from './net/analytics';
+import { installTrueTime } from './net/trueTime';
 import { watchCrashes } from './net/crashMark';
 import { dailyShared, droveFrame, introEnded, sessionStarted, shared } from './game/telemetry';
 import { careerShifts } from './game/progression';
@@ -96,6 +98,7 @@ import { hourAt } from './game/dayHours';
 import { totals } from './game/totals';
 import { finalePlace } from './game/missions/finale';
 
+if (!new URLSearchParams(location.search).has('dev')) installTrueTime(); // with ?dev the device's clock can be moved about
 initAnalytics(); // before the first await, so a boot that fails is counted too
 takeDailyLink();
 const atStage = watchCrashes(TIER);
@@ -668,10 +671,10 @@ function createGame(graph: WorldGraph) {
       };
       const only = soleCity();
       if (!only) return begin();
-      onceBuilt(graph.spawn, () => {
+      withVehicle((VEHICLES[trialToday()!] ?? activeVehicle()).model, () => onceBuilt(graph.spawn, () => {
         begin();
         shift.pickCity(only);
-      });
+      }));
     },
     // Only reachable from the title, where the one line that can still be playing is ftue_hired: let it finish.
     freeDrive: () => onceBuilt(graph.spawn, () => shift.startFree()),

@@ -92,5 +92,4 @@ button.ahead .ahead-val { text-decoration: underline; text-decoration-thickness:
 }
 /* on the title: over the picture */
 .title-col > .found { margin-top: -0.4em; color: var(--cream); text-shadow: 0 0 0.3em var(--ink), 0 0.1em 0.2em var(--ink); }
-.title-status .streak { --streak-bg: transparent; color: var(--gold); background: rgba(38, 34, 31, 0.55); }
 .rk-coll { display: flex; flex-wrap: wrap; gap: 0.3em 1em; }

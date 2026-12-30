@@ -6,7 +6,7 @@ import { vehicleBought } from './telemetry';
 
 const KEY = 'mfh.garage.v1';
 
-export type Slot = 'paint' | 'mirror' | 'sticker' | 'roof' | 'horn';
+export type Slot = 'paint' | 'rim' | 'mirror' | 'sticker' | 'roof' | 'horn' | 'face';
 export type PartId = 'engine' | 'tyres' | 'body';
 export type PartLevels = Record<PartId, number>; // 0 = stock
 export const PARTS: PartId[] = ['engine', 'tyres', 'body'];

@@ -12,6 +12,8 @@ import { hoursText } from '../game/dayHours';
 import { crashPhoto } from '../share/crashPhoto';
 import { cardPic, vehiclePic } from './pics';
 import { el, money, pic } from './hud';
+import { tomorrowRow } from './rewardTrack';
+import { yoldasPic } from './yoldasLook';
 
 // What the shift end tells besides sums: the lie of the day, what the cards did, what waits next, what is still to find.
 
@@ -100,7 +102,7 @@ export function storyBlock(parent: HTMLElement, sum: ShiftSummary) {
     c.getContext('2d')!.drawImage(photo, 0, 0, c.width, c.height);
     frame.classList.add('has-photo');
   }
-  pic(`ui/yoldas/${t.face}.png`, '📍', 'day-face', frame);
+  pic(yoldasPic(`${t.face}.png`), '📍', 'day-face', frame);
   const text = el('div', 'day-text', box);
   el('div', 'slip-kicker', text, tx(t.kicker));
   el('strong', 'day-main', text, t.main);
@@ -137,6 +139,10 @@ export function aheadList(parent: HTMLElement, items: Ahead[], next: DayHours | 
   el('span', 'slip-kicker', head, tx(T.tomorrow));
   if (next) el('span', 'ahead-hours num', head, tx(T.planned, { hours: hoursText(next) }));
   for (const a of items) {
+    if (a.kind === 'reward') {
+      tomorrowRow(box, a.reward);
+      continue;
+    }
     const row = el(a.kind === 'visit' ? 'div' : 'button', `ahead ahead-${a.kind}`, box);
     if (a.kind === 'visit') {
       const { who, portrait, visit, of } = a.visit;

@@ -12,6 +12,8 @@ import type { CityId } from './cities';
 import type { ShiftProgress } from './progression';
 import type { LieTold, ShiftStory } from './shiftLog';
 import type { RematchWon } from './rematch';
+import type { Claim } from './rewards';
+import type { VehicleId } from './vehicles';
 import type { WeekResult, WeekView } from './week';
 import type { TurnCalls } from '../world/turnCalls';
 
@@ -673,6 +675,9 @@ export interface ShiftSummary {
   streak?: number; // days in a row, this one included
   rematch?: RematchWon; // she was seen through where she had fooled the player before
   goal?: GoalResult; // the shift's dare (goalWatch.ts); absent when there was none
+  reward?: Claim; // the day's reward, on the first shift or Daily Route of a day
+  repairVoucher?: number; // ₺ of repair bill a free repair paid
+  trial?: VehicleId; // the vehicle was lent for this one shift (rewards.ts)
 }
 
 export interface DailyStatus {

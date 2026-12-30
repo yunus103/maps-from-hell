@@ -10,7 +10,7 @@ import { walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
 import { readText } from '../storage';
 import type { CityId } from '../game/cities';
-import { career } from '../game/progression';
+import { anyShifts, career } from '../game/progression';
 import { seenUpdates, weekView } from '../game/week';
 import { startTip } from '../game/tip';
 import { SHIFT_NAME, hoursText } from '../game/dayHours';
@@ -20,10 +20,9 @@ import { LINES } from '../game/lines';
 import { isSeen, markSeen } from '../game/cardSeen';
 import { openCardGuide, cardIcon } from './cardGuide';
 import { drawnCard } from './cardFace';
-import { foundLine, streakStamp } from './slipStory';
+import { foundLine } from './slipStory';
 import { goalLine } from './goalView';
 import { openRanks } from './rankPanel';
-import { streak } from '../game/streak';
 import './cards.css';
 import { dayRoom, OVERTIME, secondsLeft } from '../game/shift';
 import { createCityPicker } from './cityPicker';
@@ -36,6 +35,8 @@ import { keptNote, resumeButtons } from './resumeButtons';
 import { holdForRotate } from './touch';
 import { VEHICLES, activeVehicle, type VehicleId } from '../game/vehicles';
 import { vehiclePic } from './pics';
+import { trackCard, trialNote } from './rewardTrack';
+import { yoldasPic } from './yoldasLook';
 import { jobById } from '../game/missions/vehicleJobs';
 import { itemEmoji } from '../game/orders';
 
@@ -153,7 +154,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const btns = el('div', 'title-btns', col);
     const run = extras.savedRun('career');
     if (run) resumeButtons(btns, button, run, { resume: extras.resumeRun, end: extras.endKeptRun, restart: actions.startShift });
-    else button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big');
+    else trialNote(button(btns, S.start_shift, 'Enter', actions.startShift, 'btn-primary btn-big'));
     dailyButton(btns, button, extras.dailyStatus(), extras.savedRun('daily'), extras.startDaily);
     button(btns, S.free_drive, 'F', actions.freeDrive, 'btn-secondary');
     garageButton(btns);
@@ -163,9 +164,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const status = el('div', 'title-status', col);
     recordChip(status, 'coin.svg', '🪙', GS.wallet, money(walletBalance()));
     el('p', 'rank-line', status, `${tx(career().rank.name)} · ${weekLine(weekView())}`);
-    const { days } = streak();
-    if (days > 1) streakStamp(status, days);
     if (!hired) foundLine(col, {}, () => openRanks(sc));
+    if (anyShifts()) trackCard(sc);
     if (hired && state?.hiredPay) el('p', 'rank-line rank-bonus', col, tx(GS.signing, { pay: money(state.hiredPay) }));
 
     const side = el('div', hired ? 'title-side side-hired' : 'title-side', sc);
@@ -178,7 +178,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     } else {
       const m = el('div', 'mascot', side);
       el('div', 'bubble', m, tx(S.app_tagline));
-      pic('ui/yoldas/idle.gif', '📍', 'mascot-img', m);
+      pic(yoldasPic('idle.gif'), '📍', 'mascot-img', m);
     }
   }
 
@@ -384,7 +384,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     cardFace(flip, u);
     const body = el('div', 'news-body', news);
     const kick = el('div', 'news-kick', body);
-    pic('ui/yoldas/installing.gif', '⏳', 'news-gif', kick);
+    pic(yoldasPic('installing.gif'), '⏳', 'news-gif', kick);
     const kt = el('div', '', kick);
     el('div', 'news-title', kt, tx(S.update_title));
     el('div', 'news-sub', kt, tx(S.update_sub));

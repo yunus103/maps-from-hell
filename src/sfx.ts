@@ -6,7 +6,8 @@ export type SfxId =
   | 'clink' | 'splash' | 'growl' | 'purr' | 'squawk' | 'spin' | 'print'
   | 'bank' | 'chain_up' | 'chain_lost' | 'near_miss' | 'bonus' | 'pop'
   | 'horn' | 'ped_hey' | 'bonk' | 'pigeons' | 'wrench' | 'cash'
-  | 'horn_bell' | 'horn_truck' | 'horn_wedding' | 'horn_zurna' | 'horn_cucaracha' | 'horn_mehter';
+  | 'horn_bell' | 'horn_truck' | 'horn_wedding' | 'horn_zurna' | 'horn_cucaracha' | 'horn_mehter'
+  | 'horn_vapur' | 'horn_davul' | 'horn_elise';
 
 export type SampleId =
   | 'crunch_light' | 'crunch_heavy' | 'glass_break' | 'cake_splat' | 'horn_tr' | 'tea_clink'
@@ -414,6 +415,62 @@ const CUES: Record<SfxId, (t: number, g: number, pitch: number) => number> = {
     noise(t, 0.6, 0.12 * g, 'highpass', 5000); // zil (cymbal)
     const notes: [number, number][] = [[69, 0.38], [69, 0.17], [72, 0.17], [71, 0.17], [69, 0.17], [68, 0.17], [69, 0.5]];
     return Math.max(1.6, tune(t, notes, (at, f, dur) => blast(at, f, dur, 0.06 * g, 'sawtooth', 1.005, 1700, 0.006), 0.04));
+  },
+  // A ferry leaving the pier: one long reedy blast that takes a moment to find its pitch, and two gulls about it.
+  horn_vapur(t, g) {
+    const ac = ctx!;
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(260, t);
+    lp.frequency.exponentialRampToValueAtTime(950, t + 0.25);
+    lp.frequency.setValueAtTime(950, t + 1.35);
+    lp.frequency.exponentialRampToValueAtTime(240, t + 1.75);
+    const e = ac.createGain();
+    e.gain.setValueAtTime(0.0001, t);
+    e.gain.exponentialRampToValueAtTime(0.2 * g, t + 0.14);
+    e.gain.setValueAtTime(0.2 * g, t + 1.35);
+    e.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+    lp.connect(e).connect(target);
+    for (const [f, type] of [[104, 'sawtooth'], [104.7, 'sawtooth'], [156, 'sawtooth'], [52, 'triangle']] as const) {
+      const o = ac.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(f * 0.86, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.22);
+      o.frequency.setValueAtTime(f, t + 1.35);
+      o.frequency.exponentialRampToValueAtTime(f * 0.93, t + 1.8);
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + 1.82);
+    }
+    noise(t, 1.7, 0.035 * g, 'bandpass', 900, 700, 0.8, 0.15); // steam
+    for (const [at, k] of [[1.3, 1], [1.62, 1.12], [1.86, 0.94]]) {
+      tone('sawtooth', 1250 * k, 1900 * k, t + at, 0.07, 0.035 * g, 0.012);
+      tone('sawtooth', 1900 * k, 980 * k, t + at + 0.06, 0.17, 0.045 * g, 0.012);
+    }
+    return 2.1;
+  },
+  // The man who wakes the street before dawn: the mallet's deep "düm", the thin stick's "tek".
+  horn_davul(t, g) {
+    const dum = (at: number, k = 1) => {
+      tone('sine', 118, 52, at, 0.34, 0.55 * g * k, 0.003);
+      tone('triangle', 210, 90, at, 0.12, 0.16 * g * k, 0.002);
+      noise(at, 0.05, 0.28 * g * k, 'lowpass', 900);
+    };
+    const tek = (at: number, k = 1) => {
+      noise(at, 0.06, 0.4 * g * k, 'bandpass', 2300, 1500, 1.6, 0.001);
+      tone('triangle', 420, 300, at, 0.07, 0.16 * g * k, 0.001);
+    };
+    const beat = 0.2;
+    for (const at of [0, 3, 4, 8]) dum(t + at * beat, at === 8 ? 1.15 : 1);
+    for (const at of [1, 1.5, 2, 5, 6, 6.5, 7]) tek(t + at * beat, at % 1 ? 0.65 : 1);
+    return 8 * beat + 0.4;
+  },
+  // Für Elise on a two-lira chip, as every small lorry here plays it going backwards; then the beeper has its say.
+  horn_elise(t, g) {
+    const notes: [number, number][] = [[76, 0.12], [75, 0.12], [76, 0.12], [75, 0.12], [76, 0.12], [71, 0.12], [74, 0.12], [72, 0.12], [69, 0.36]];
+    const len = tune(t, notes, (at, f, dur) => blast(at, f, dur, 0.055 * g, 'square', 2.003, 5200), 0.02);
+    for (const at of [0.08, 0.38]) blast(t + len + at, 1180, 0.17, 0.05 * g, 'square', 1, 3000);
+    return len + 0.6;
   },
   // Cha-ching: drawer rattle then two bells.
   cash(t, g) {
