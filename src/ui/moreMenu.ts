@@ -1,7 +1,7 @@
 import './moreMenu.css';
 import type { L10n } from '../game/types';
 import { comingCities } from '../game/cities';
-import { tx } from '../game/lang';
+import { getLang, tx } from '../game/lang';
 import { openCardGuide } from './cardGuide';
 import { openDialog } from './dialog';
 import { createTitleFullscreenButtons } from './fullscreen';
@@ -12,6 +12,8 @@ import { privacyLink } from './pauseMenu';
 import { RANKS_LABEL, openRanks } from './rankPanel';
 import { openSettings, SS } from './settingsPanel';
 import { S } from './strings';
+
+const ABOUT: L10n = { en: 'About the game', tr: 'Oyun hakkında' };
 
 // The title's second level: everything a player doesn't need before each shift.
 export function openMoreMenu(o: {
@@ -52,7 +54,12 @@ export function openMoreMenu(o: {
   const row = el('div', 'more-row', d.body);
   o.langToggle(row);
   createTitleFullscreenButtons(row);
-  privacyLink(row);
+  const links = el('div', 'more-links', row);
+  const about = el('a', 'privacy-link', links, tx(ABOUT));
+  about.href = getLang() === 'tr' ? '/hakkinda/' : '/en/';
+  about.target = '_blank';
+  about.rel = 'noopener';
+  privacyLink(links);
   o.records(d.body);
   const soon = comingCities();
   if (soon.length) el('p', 'more-soon', d.body, `${tx(S.cities_soon)} ${soon.map((c) => tx(c.name)).join(' · ')}`);

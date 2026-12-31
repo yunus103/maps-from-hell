@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="tr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -8,12 +8,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Maps From Hell" />
-    <title>Maps From Hell</title>
-    <meta name="description" content="🎉 Tebrikler, işe alındın! Siparişleri ve yolcuları vaktinde yetiştir, yanında bir yardımcı var: YOLDAŞ. Peki ona güvenecek misin? 😈 Tarayıcıda hemen oyna, indirme yok. 🚗💨" />
+    <title>Maps From Hell | Navigasyonun yalan söylediği kurye oyunu</title>
+    <meta name="description" content="Navigasyonun YOLDAŞ arada bir bile bile yalan söylüyor, sen İstanbul'da sipariş yetiştirmeye çalışıyorsun. Ücretsiz, indirme yok: telefonda ve bilgisayarda tarayıcıdan oyna." />
     <!-- Link previews. Scrapers need absolute URLs. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Maps From Hell" />
     <meta property="og:locale" content="tr_TR" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta property="og:url" content="https://mapsfromhell.com/" />
     <meta property="og:title" content="Maps From Hell: YOLDAŞ'a güvenecek misin? 😈" />
     <meta property="og:description" content="🎉 Tebrikler, işe alındın! Siparişleri ve yolcuları vaktinde yetiştir, yanında bir yardımcı var: YOLDAŞ. Peki ona güvenecek misin? 😈 Tarayıcıda hemen oyna, indirme yok. 🚗💨" />
@@ -22,8 +23,62 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Gün batımında renkli bir Beşiktaş sokağında kurye arabası ve Maps From Hell logosu" />
+    <meta property="og:video" content="https://mapsfromhell.com/media/fragman.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
+    <meta property="og:video:width" content="1920" />
+    <meta property="og:video:height" content="1080" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="canonical" href="https://mapsfromhell.com/" />
+    <!-- What the game is, for search engines and assistants. The pages with the whole story: /hakkinda/ and /en/. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://mapsfromhell.com/#site",
+            "name": "Maps From Hell",
+            "alternateName": ["Cehennem Haritası", "mapsfromhell.com"],
+            "url": "https://mapsfromhell.com/",
+            "inLanguage": ["tr", "en"],
+            "publisher": { "@id": "https://mapsfromhell.com/#org" }
+          },
+          {
+            "@type": ["VideoGame", "WebApplication"],
+            "@id": "https://mapsfromhell.com/#game",
+            "name": "Maps From Hell",
+            "alternateName": "Cehennem Haritası",
+            "url": "https://mapsfromhell.com/",
+            "description": "İstanbul'da kuryelik yaptığın, navigasyonun YOLDAŞ'ın arada bir bile bile yalan söylediği ücretsiz tarayıcı oyunu.",
+            "image": "https://mapsfromhell.com/ui/brand/og_card.jpg",
+            "trailer": { "@id": "https://mapsfromhell.com/fragman/#video" },
+            "genre": ["Araba oyunu", "Kurye oyunu", "Komedi"],
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Android, iOS, Windows, macOS, Linux",
+            "browserRequirements": "WebGL 2 destekleyen güncel bir tarayıcı (Chrome, Safari, Edge, Firefox)",
+            "gamePlatform": ["Web tarayıcısı", "Telefon", "Bilgisayar"],
+            "playMode": "https://schema.org/SinglePlayer",
+            "inLanguage": ["tr", "en"],
+            "typicalAgeRange": "16-",
+            "isAccessibleForFree": true,
+            "offers": { "@type": "Offer", "price": 0, "priceCurrency": "TRY", "availability": "https://schema.org/InStock" },
+            "publisher": { "@id": "https://mapsfromhell.com/#org" },
+            "subjectOf": [
+              { "@type": "AboutPage", "url": "https://mapsfromhell.com/hakkinda/", "inLanguage": "tr" },
+              { "@type": "AboutPage", "url": "https://mapsfromhell.com/en/", "inLanguage": "en" }
+            ]
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://mapsfromhell.com/#org",
+            "name": "Maps From Hell",
+            "url": "https://mapsfromhell.com/",
+            "logo": "https://mapsfromhell.com/ui/brand/icon_512.png",
+            "sameAs": ["https://www.instagram.com/mapsfromhell/", "https://www.tiktok.com/@mapsfromhell"]
+          }
+        ]
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="ui/brand/icon_192.png" />
@@ -211,6 +266,16 @@
       }
       @keyframes boot-stripes { to { background-position: 2.26vh 0; } }
       @media (prefers-reduced-motion: reduce) { #boot .fill { animation: none; } }
+      /* What this is, under the loading bar and under a "couldn't load": gone with the boot screen. */
+      #about { display: none; }
+      #boot:not(.done):not(.under-setup) ~ #about {
+        display: block; position: fixed; left: 0; right: 0; bottom: max(2.4vh, env(safe-area-inset-bottom)); z-index: 101; margin: 0;
+        padding: 0 1.2em; text-align: center; font: 600 max(12px, 1.7vh)/1.5 system-ui, sans-serif; color: #b9ae98;
+      }
+      #about a { color: inherit; padding: 0.6em 0; }
+      #about.en [lang="tr"], #about:not(.en) [lang="en"] { display: none; }
+      noscript { position: fixed; inset: 0; z-index: 102; overflow: auto; padding: 24px; background: #26221f; color: #f4ecd9; font: 17px/1.6 system-ui, sans-serif; touch-action: auto; }
+      noscript a { color: #f0a46a; }
     </style>
   </head>
   <body>
@@ -218,6 +283,30 @@
       <img src="ui/brand/logo_en.webp" alt="Maps From Hell" />
       <div class="load"><div class="bar"><div class="fill"></div></div><div class="pct"></div></div>
     </div>
+    <p id="about">
+      <span lang="tr">Navigasyonun sana yalan söylediği kurye oyunu. <a href="/hakkinda/">Oyun hakkında</a></span>
+      <span lang="en">The courier game where your navigation lies to you. <a href="/en/">About the game</a></span>
+    </p>
+    <script>
+      (function () {
+        var lang = navigator.language || '';
+        try { lang = localStorage.getItem('mfh.lang') || lang; } catch (e) { /* storage blocked */ }
+        if (lang.slice(0, 2) !== 'tr') document.getElementById('about').className = 'en';
+      })();
+    </script>
+    <noscript>
+      <h1>Maps From Hell (Cehennem Haritası)</h1>
+      <p>
+        Maps From Hell, İstanbul'da kuryelik yaptığın ücretsiz bir tarayıcı oyunu. Yolu YOLDAŞ adında bir navigasyon tarif
+        ediyor ve yaklaşık her altı tariften biri yalan. Telefonda ve bilgisayarda, indirmeden oynanıyor. Oyunun açılması için
+        tarayıcında JavaScript açık olmalı. <a href="/hakkinda/">Oyun hakkında her şey</a>
+      </p>
+      <p lang="en">
+        Maps From Hell is a free browser game about being a courier in Istanbul. A navigation app called YOLDAŞ gives the
+        directions, and about one in six is a lie. It runs on phones and computers without a download. The game needs
+        JavaScript. <a href="/en/">About the game</a>
+      </p>
+    </noscript>
     <div id="ui"></div>
     <!-- First: every fetch after it, the loaders' included, gets its retries. -->
     <script type="module" src="/src/net/files.ts"></script>
