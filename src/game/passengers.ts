@@ -23,7 +23,7 @@ import type {
 } from './types';
 import type { PassengerFigure } from './passengerFigure';
 import { pickFrom } from './lineBag';
-import { hasSwear } from './swears';
+import { hasSwear, isMasked } from './swears';
 import { driftTaste, SULK } from './patience';
 import { landmarks } from '../world/districtMap';
 import { exitCost } from './route';
@@ -911,7 +911,7 @@ export function createPassengers(
     if (now !== sub) {
       sub = now;
       if (now && !now.speaker) {
-        const heard: Heard | null = hasSwear(now.text) || now.text.includes('•') ? 'swear' : SWEET.test(now.text) ? 'sweet' : null;
+        const heard: Heard | null = hasSwear(now.text) || isMasked(now.text) ? 'swear' : SWEET.test(now.text) ? 'sweet' : null;
         if (heard) [r.heard, r.heardFor] = [heard, 8];
       }
     }

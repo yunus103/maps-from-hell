@@ -109,7 +109,8 @@ export function createNpcVoice(opts: { fallbackSfx?: boolean } = {}): NpcVoice {
   const urlOf = (speaker: string, lang: Lang, text: string) => {
     const hash = clipHash(speaker, lang, spoken(text));
     if (manifest?.clips[lang]?.[speaker]?.[hash] === undefined) return null;
-    return audioUrl(`voice/${lang}/${speaker}/${clipName(hash, lang, speaker, manifest.bleep, settings.swearFilter)}.mp3`);
+    const file = clipName(hash, lang, speaker, text, manifest.bleep, settings.swearFilter);
+    return file && audioUrl(`voice/${lang}/${speaker}/${file}.mp3`);
   };
 
   function fetchBytes(url: string): Promise<ArrayBuffer | null> {

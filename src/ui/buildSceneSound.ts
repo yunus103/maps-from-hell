@@ -266,7 +266,8 @@ export async function clipsOf(lines: SceneLine[]): Promise<Map<SceneLine, AudioB
   await Promise.all(lines.map(async (l) => {
     const hash = clipHash(l.who, lang, l.text[lang]);
     if (manifest?.clips[lang]?.[l.who]?.[hash] === undefined) return;
-    const bytes = await clipBytes(audioUrl(`voice/${lang}/${l.who}/${clipName(hash, lang, l.who, manifest.bleep, settings.swearFilter)}.mp3`));
+    const file = clipName(hash, lang, l.who, l.text[lang], manifest.bleep, settings.swearFilter);
+    const bytes = file && (await clipBytes(audioUrl(`voice/${lang}/${l.who}/${file}.mp3`)));
     const buf = bytes && (await decodeBuffer(bytes));
     if (buf) out.set(l, buf);
   }));

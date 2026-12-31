@@ -3,7 +3,8 @@
 // generated later are packed by the next build.
 //   node tools/audio/pack-voice.mjs [--out dist]
 // Groups by collect()'s tiers: core = 1 (directions, tells, FTUE, shift), reactions = 2, npc = 6-7 (pedestrian barks,
-// driver shouts). Every other clip stays its own file, fetched when its line is said. Packed clips and clips the
+// driver shouts). Every other clip stays its own file, fetched when its line is said. Of a clip with swearing the
+// bleeped copy (<hash>.b) is packed, which nearly everybody hears; the uncensored one stays a file. Packed clips and clips the
 // manifest no longer lists are removed from the build. If collect() fails the build keeps single files only (the
 // game falls back to them), so a broken line table never breaks a deploy.
 import { createHash } from 'node:crypto';
@@ -24,8 +25,7 @@ if (existsSync(resolve(VOICE, 'packs.json'))) {
 const manifest = JSON.parse(readFileSync(resolve(VOICE, 'manifest.json'), 'utf8'));
 const fileOf = (key) => resolve(VOICE, `${key}.mp3`); // key: lang/speaker/hash
 
-// Clips the manifest no longer lists are dead weight in a deploy. A bleeped copy (<hash>.b, Küfür filtresi) stays a
-// single file, fetched only while the filter is on.
+// Clips the manifest no longer lists are dead weight in a deploy.
 const listed = (lang, speaker, name) =>
   name.endsWith('.b')
     ? !!manifest.bleep?.[lang]?.[speaker]?.includes(name.slice(0, -2))
@@ -64,8 +64,9 @@ for (const [name, tiers] of Object.entries(GROUPS)) {
   for (const [lang, speakers] of Object.entries(manifest.clips))
     for (const [speaker, hashes] of Object.entries(speakers))
       for (const hash of Object.keys(hashes)) {
-        const key = `${lang}/${speaker}/${hash}`;
-        if (!tiers.includes(tierOf.get(key)) || !existsSync(fileOf(key))) continue;
+        const bleeped = manifest.bleep?.[lang]?.[speaker]?.includes(hash);
+        const key = `${lang}/${speaker}/${hash}${bleeped ? '.b' : ''}`;
+        if (!tiers.includes(tierOf.get(`${lang}/${speaker}/${hash}`)) || !existsSync(fileOf(key))) continue;
         const buf = readFileSync(fileOf(key));
         clips[key] = [offset, buf.length];
         offset += buf.length;

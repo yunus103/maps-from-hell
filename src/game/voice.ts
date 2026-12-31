@@ -4,7 +4,7 @@ import { getLang, tx } from './lang';
 import { LINES, distText, lineText, moodTake } from './lines';
 import { audioTime, audioUrl, decodeBuffer, playVoiceBuffer, setMusicDuck, ttsVolume } from '../audio';
 import { onSettingsChange, settings } from '../settings';
-import { clipName, maskSwears, type BleepList } from './swears';
+import { clipName, dropMasks, maskSwears, type BleepList } from './swears';
 import { clipBytes, fetchVoiceManifest, loadVoicePacks, voicePacksReady } from '../voiceClips';
 
 const RATE = 1.05;
@@ -293,7 +293,7 @@ export function createVoice(): Voice & VoiceHold {
       }
     }
     for (const key of ['yoldas', 'yoldas_b'])
-      for (const hash of Object.keys(manifest.clips[lang]?.[key] ?? {})) preloadQ.push(audioUrl(`voice/${lang}/${key}/${hash}.mp3`));
+      for (const hash of Object.keys(manifest.clips[lang]?.[key] ?? {})) preloadQ.push(audioUrl(`voice/${lang}/${key}/${clipName(hash, lang, key, '', manifest.bleep, settings.swearFilter)}.mp3`));
     pump();
   }
 
@@ -340,7 +340,8 @@ export function createVoice(): Voice & VoiceHold {
     const hash = clipHash(key, lang, text);
     const dur = manifest?.clips[lang]?.[key]?.[hash];
     if (dur === undefined) return null;
-    const file = clipName(hash, lang, key, manifest?.bleep, settings.swearFilter);
+    const file = clipName(hash, lang, key, text, manifest?.bleep, settings.swearFilter);
+    if (!file) return null;
     return { key, url: audioUrl(`voice/${lang}/${key}/${file}.mp3`), dur, stop: null, startedAt: 0, offset: 0 };
   }
 
@@ -606,7 +607,7 @@ export function createVoice(): Voice & VoiceHold {
       p.readTime = Math.max(1, text.length / READ_CHARS_PER_S);
       p.estimate = p.age + (p.audible ? spoken : silent(p.readTime));
       if (!v || !synth) return;
-      const u = new SpeechSynthesisUtterance(shown.replace(/\p{L}*•+\p{L}*/gu, '')); // speech drops masked words
+      const u = new SpeechSynthesisUtterance(dropMasks(shown));
       u.voice = v;
       u.lang = v.lang;
       u.rate = rate;
