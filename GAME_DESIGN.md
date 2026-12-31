@@ -362,7 +362,7 @@ Example (eggs, job 150, tip starts at 40): 4 right turns 60; own crash into a ta
 - [ok] **Shift hours:** a shift is always ten real minutes, but the part of the day it covers changes: long day about 10:00-24:00 (always the first shift), evening shift about 14:00-02:00, morning shift about 06:30-19:00, never the same twice in a row, each half an hour earlier or later at times. Light, traffic, crowds and her greetings follow the hour; the slip tells tomorrow's hours. The Night Shift update runs 21:00-07:00 and ends at sunrise.
 - [for now] **Loan:** a week whose last shift ends at most 10 % short is reached after all if her safe covers the gap: she pays it out of the safe, grudgingly, and the player gets the rest.
 - Not built on purpose: keeping part of a missed week's money (wait for real player numbers).
-- [ok] The store version starts with the swear filter on.
+- [ok] The store version starts with the swear filter on. Since Dec 31 2026 the web version is always bleeped as well; a code given out in private lifts it.
 
 #### 2.0.12 Replay wave (Dec 30 2026)
 
