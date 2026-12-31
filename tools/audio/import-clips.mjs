@@ -10,16 +10,19 @@
 // spells; one speaker per run (driver lines share their text across voices), from items newer than --since.
 // --stability S takes only items made with that stability: give each voice's flow node its own value (±0.01 of
 // voices.json) and speakers that share lines can be generated at the same time.
-// --wait N (or all) polls, up to an hour, until N clips of the speaker are matched. --bleep-only rebuilds bleeped copies from saved alignments.
+// --wait N (or all) polls, up to an hour, until N clips of the speaker are matched. --bleep-only 1 rebuilds every bleeped copy from the saved alignments.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { CONFIG, FFMPEG, ROOT, api, arg } from './lib.mjs';
+import { CONFIG, FFMPEG, PUBLIC_AUDIO, ROOT, api, arg } from './lib.mjs';
 import { hasSwear, swearRanges } from '../../src/game/swears.ts';
 
 const BEEP_HZ = 1000;
 const BEEP_GAIN = 0.25;
-const PAD = 0.04; // s around a swear word, so its edges don't leak
+// s around a swear word. The saved timings lag behind the sound, by up to 0.2 s where a word starts (measured on every "s"), so
+// with less its first consonant is heard before the tone.
+const LEAD = 0.22;
+const TAIL = 0.14;
 const WORD_TAIL = 0.3; // s: a word's end when no character follows it
 const ALIGN_DIR = resolve(ROOT, 'assets/raw/voice/alignment'); // saved timings, so bleeps can be rebuilt
 
@@ -40,10 +43,15 @@ async function history(since) {
   }
 }
 
-// Swear word spans in seconds: from its first character's start to the start of the character after it.
+// Swear word spans in seconds: from its first character's start (or the clip's, when it opens the line) to the start of the
+// character after it.
 function bleepSpans(request, align) {
   const starts = align.character_start_times_seconds;
-  return swearRanges(request).map(([a, b]) => [Math.max(0, starts[a] - PAD), (b < starts.length ? starts[b] : starts[b - 1] + WORD_TAIL) + PAD]);
+  const opens = (a) => !request.slice(0, a).replace(/^\[.*?\]/, '').trim();
+  return swearRanges(request).map(([a, b]) => [
+    opens(a) ? 0 : Math.max(0, starts[a] - LEAD),
+    (b < starts.length ? starts[b] : starts[b - 1] + WORD_TAIL) + TAIL,
+  ]);
 }
 
 function bleep(file, spans) {
@@ -54,19 +62,22 @@ function bleep(file, spans) {
 
 const alignFile = (file) => resolve(ALIGN_DIR, file.split(/[\\/]/).slice(-2).join('_').replace(/\.mp3$/, '.json'));
 
-const list = JSON.parse(readFileSync(arg('list'), 'utf8'));
-
 if (arg('bleep-only')) {
   let n = 0;
-  for (const it of list) {
-    const af = alignFile(it.file);
-    if (!hasSwear(it.text) || !existsSync(it.file) || !existsSync(af)) continue;
-    bleep(it.file, bleepSpans(it.request, JSON.parse(readFileSync(af, 'utf8'))));
+  for (const name of readdirSync(ALIGN_DIR)) {
+    const [, by, hash] = name.match(/^(.+)_(\w+)\.json$/);
+    const file = resolve(PUBLIC_AUDIO, 'voice/tr', by, `${hash}.mp3`); // only the Turkish voices swear
+    const align = JSON.parse(readFileSync(resolve(ALIGN_DIR, name), 'utf8'));
+    const spans = bleepSpans(align.characters.join(''), align);
+    if (!spans.length || !existsSync(file)) continue;
+    bleep(file, spans);
     n++;
   }
   console.log(`bleeped ${n}`);
   process.exit(0);
 }
+
+const list = JSON.parse(readFileSync(arg('list'), 'utf8'));
 
 const speaker = arg('speaker');
 const since = +arg('since');
