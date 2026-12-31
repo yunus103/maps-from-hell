@@ -18,7 +18,8 @@ const isField = (t: EventTarget | null) =>
 
 export function openDialog(
   host: HTMLElement,
-  o: { cls: string; title: L10n; opener?: HTMLElement | null; onKey?: (e: KeyboardEvent) => boolean },
+  // fieldFirst: Escape in a text field only leaves the field, the next one closes.
+  o: { cls: string; title: L10n; opener?: HTMLElement | null; onKey?: (e: KeyboardEvent) => boolean; fieldFirst?: boolean },
 ): Dialog {
   const wrap = el('div', `cg dlg ${o.cls}`, host);
   const shell = el('div', 'cg-shell dlg-shell', wrap);
@@ -49,7 +50,8 @@ export function openDialog(
     if (!wrap.isConnected) return window.removeEventListener('keydown', onKey, true); // its screen went away
     e.stopImmediatePropagation();
     if (e.key === 'Escape') {
-      if (!e.repeat) close();
+      if (o.fieldFirst && e.target instanceof HTMLInputElement && e.target.type === 'text') e.target.blur();
+      else if (!e.repeat) close();
       return e.preventDefault();
     }
     if (isField(e.target)) return;

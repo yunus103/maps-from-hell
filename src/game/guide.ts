@@ -1,6 +1,6 @@
 import type { GamePhase, L10n, NavView, ShiftState } from './types';
 import { careerShifts } from './progression';
-import { readJSON, writeJSON } from '../storage';
+import { isText, readJSON, writeJSON } from '../storage';
 
 // The first-time guide: what each part of the screen is for, told when that part first matters. Content, the moment
 // each chapter waits for and what has been seen; ui/guide.ts lights the parts.
@@ -61,7 +61,6 @@ export const CHAPTERS: GuideChapter[] = [
     steps: [
       { id: 'more', title: { tr: 'Diğer', en: 'More' }, text: { tr: 'Ayarlar, rütbeler ve kart rehberi burada. Bu rehberi de buradan tekrar açabilirsin.', en: 'Settings, ranks and the card guide are here. You can also open this guide again.' } },
       { id: 'furious', title: { tr: 'YOLDAŞ hep küplere binmiş', en: 'YOLDAŞ is always livid' }, text: { tr: 'Açarsan YOLDAŞ hep sinirli olur, hiç sakinleşmez.', en: 'Turn it on and she stays angry the whole time.' } },
-      { id: 'swear', title: { tr: 'Küfür filtresi', en: 'Swear filter' }, text: { tr: "Açarsan küfürler bip'lenir.", en: 'Turn it on and swearing is bleeped.' } },
       { id: 'clip', title: { tr: 'Klip kaydı', en: 'Clip recording' }, text: { tr: 'Açıkken son sürüşünü hep hafızada tutar, istediğin anı video olarak kaydedersin.', en: 'While on, it keeps your last seconds of driving, ready to save as a video.' } },
     ],
   },
@@ -107,7 +106,7 @@ const step = (id: string) => [...BOOK_ONLY, ...CHAPTERS.flatMap((c) => c.steps)]
 export const GUIDE_BOOK: { title: L10n; steps: GuideStep[] }[] = [
   { title: { tr: 'Yolda', en: 'On the road' }, steps: ['phone', 'arrow', 'mood', 'tip', 'safe', 'load', 'condition', 'clock', 'save_clip', 'pause'].map(step) },
   { title: { tr: 'Mesai', en: 'The shift' }, steps: ['ticket', 'cards', 'update', 'week', 'wallet', 'garage'].map(step) },
-  { title: { tr: 'Ayarlar', en: 'Settings' }, steps: ['furious', 'swear', 'clip'].map(step) },
+  { title: { tr: 'Ayarlar', en: 'Settings' }, steps: ['furious', 'clip'].map(step) },
 ];
 
 // Calm enough to stop the car and point at something: standing, or on a straight with no junction or door close.
@@ -126,10 +125,14 @@ const V1_COVERS: Record<string, string[]> = { phone: ['phone', 'arrow', 'mood'],
 const ALL = CHAPTERS.map((c) => c.id);
 let open: GuideChapter[] | null = null; // not seen yet
 const met = new Set<string>(); // chapters whose moment came
+const list = (key: string): string[] | null => {
+  const v = readJSON<unknown>(key, null);
+  return Array.isArray(v) ? v.filter(isText) : null;
+};
 function load(): string[] {
-  const v2 = readJSON<string[] | null>(SEEN_KEY, null);
+  const v2 = list(SEEN_KEY);
   if (v2) return v2.includes('week') && !v2.includes('target') ? [...v2, 'target'] : v2; // they were one chapter
-  const v1 = readJSON<string[] | null>(V1_KEY, null);
+  const v1 = list(V1_KEY);
   if (v1) return v1.flatMap((id) => V1_COVERS[id] ?? [id]);
   // Whoever worked a shift before the guide existed knows the screen; the title's menu still shows it on request.
   return careerShifts() > 0 ? ALL : [];

@@ -39,11 +39,25 @@ html.is-touch .scr-pause .pause-btns .btn.pause-wide { justify-content: center; 
 
 /* ---- settings dialog (dialog.ts shell, cards.css .cg-*): four tabs ---- */
 .dlg-settings .dlg-shell { width: min(40em, 100%); }
-.set-tab { display: flex; flex-direction: column; gap: 0.75em; }
+.set-tab, .set-rows { display: flex; flex-direction: column; gap: 0.75em; }
 .set-sec { margin: 0; font-size: 1.15em; font-weight: 900; color: var(--gold); }
 .set-how { display: flex; flex-direction: column; gap: 0.4em; margin-top: 0.3em; padding-top: 0.8em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
 .set-how-h { margin: 0.3em 0 0; font-size: 1em; font-weight: 900; color: var(--orange-hi); }
 .set-how-p { margin: 0; font-size: max(12px, 0.95em); line-height: 1.4; }
+/* the code box: the label over the field and its button, the answer under them */
+.set-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.45em 0.6em; align-items: center; padding-top: 0.8em; border-top: 0.12em dashed rgba(232, 220, 194, 0.35); }
+.set-code .set-label, .set-code-answer { grid-column: 1 / -1; width: auto; }
+/* 16 px at least: iOS zooms the page into any smaller field it focuses */
+.set-code-field {
+  box-sizing: border-box; min-width: 0; width: 100%; padding: 0.4em 0.7em; pointer-events: auto;
+  font: 800 max(16px, 1em) var(--font); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); background: var(--paper);
+  border: var(--line); border-radius: 0.6em; user-select: text; -webkit-user-select: text;
+}
+.set-code-field:focus-visible { outline: none; border-color: var(--gold); } /* an outline would be cut off at the scroll box's edge */
+.set-code-go { min-width: 0; padding: 0.4em 1em; }
+.set-code-answer { margin: 0; min-height: 1.35em; font-size: max(12px, 0.95em); font-weight: 800; line-height: 1.35; color: var(--gold); }
+.set-code-answer.bad { color: #ffb29b; }
+html.is-touch .set-code-field, html.is-touch .set-code-go { min-height: 44px; }
 /* key guide: key caps, then what they do; two columns where they fit */
 .set-keylist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15em, 100%), 1fr)); gap: 0.5em 1.4em; margin: 0; }
 .set-key { display: flex; align-items: center; gap: 0.7em; }

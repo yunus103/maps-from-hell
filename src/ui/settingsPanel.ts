@@ -3,6 +3,8 @@ import type { L10n } from '../game/types';
 import { tx } from '../game/lang';
 import { RADIO_NAMES, stepRadio } from '../audio';
 import { onSettingsChange, saveSettings, settings, type Channel, type ControlSize } from '../settings';
+import { unlocked } from '../game/unlocks';
+import { codesRow } from './codesRow';
 import { el } from './hud';
 import { S } from './strings';
 import { applyDraft, buildGraphicsOptions, checkTierChange, currentDraft, GO } from './graphicsOptions';
@@ -205,11 +207,13 @@ function graphicsTab(box: HTMLElement) {
   return () => {};
 }
 
-// ESP, YOLDAŞ's temper and the swear filter, then how the game works: the goal, the tip and the safe, and what gives a lie away.
+// ESP and YOLDAŞ's temper, then how the game works: the goal, the tip and the safe, and what gives a lie away. The swear
+// filter is only there for whoever has entered its code, from that moment on.
 function gameplayTab(box: HTMLElement) {
-  const syncEsp = switchRow(box, 'esp', SS.esp, SS.esp_on, SS.esp_off);
-  const syncFurious = switchRow(box, 'alwaysFurious', SS.furious, SS.furious_on, SS.furious_off);
-  const syncSwear = switchRow(box, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
+  const rows = el('div', 'set-rows', box);
+  const syncEsp = switchRow(rows, 'esp', SS.esp, SS.esp_on, SS.esp_off);
+  const syncFurious = switchRow(rows, 'alwaysFurious', SS.furious, SS.furious_on, SS.furious_off);
+  let syncSwear: (() => void) | null = null;
   const how = el('section', 'set-how', box);
   el('h3', 'set-sec', how, tx(SS.how_title));
   el('p', 'set-how-p', how, tx(SS.how_goal));
@@ -217,10 +221,12 @@ function gameplayTab(box: HTMLElement) {
   el('p', 'set-how-p', how, tx(S.tip_help_body));
   el('h4', 'set-how-h', how, tx(S.lie_help_title));
   el('p', 'set-how-p', how, tx(S.lie_help_body));
+  codesRow(box);
   return () => {
     syncEsp();
     syncFurious();
-    syncSwear();
+    if (unlocked('uncensored')) syncSwear ??= switchRow(rows, 'swearFilter', SS.swear, SS.swear_on, SS.swear_off);
+    syncSwear?.();
   };
 }
 
@@ -244,7 +250,7 @@ const BUILDERS: Record<SettingsTab, (box: HTMLElement) => () => void> = {
 // Settings in four tabs; every change applies and persists at once (graphics tier: on reload).
 export function openSettings(host: HTMLElement, opener?: HTMLElement | null, tab = lastTab) {
   let tabs: ReturnType<typeof dialogTabs<SettingsTab>> | null = null;
-  const d = openDialog(host, { cls: 'dlg-settings', title: SS.settings, opener, onKey: (e) => tabs?.key(e) ?? false });
+  const d = openDialog(host, { cls: 'dlg-settings', title: SS.settings, opener, onKey: (e) => tabs?.key(e) ?? false, fieldFirst: true });
   tabs = dialogTabs(d, TABS, (id) => {
     lastTab = id;
     const box = el('div', `set-tab set-${id}`, d.body);

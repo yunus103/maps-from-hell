@@ -40,6 +40,7 @@ import { dailyNumber, dailyTheme, dailyUpdates } from './dailyProgramme';
 import { CLASSIC_HOURS, DUSK_HOUR, NIGHT_HOURS, SUNSET_HOUR, careerHours, dailyHours, hourAt, hourText } from './dayHours';
 import { PLAN_CHANGED_EMOJI, brokenPlan, planWord } from './planChange';
 import { finaleSeen, firstTime, shiftClosing, shiftEnded, shiftGivenUp, shiftLeft, shiftResumed, shiftStarted, shiftTrace, tutorialDone } from './telemetry';
+import { cheatMods, onUnlockChange } from './unlocks';
 
 const SHIFT_SECONDS = 600;
 export const secondsLeft = (clock01: number): number => (1 - clock01) * SHIFT_SECONDS; // of the working day
@@ -344,9 +345,11 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const phoneDead = o?.offer.twist === 'phone_dead' && o.phase === 'toDropoff';
     const mods = combineUpdates([...state.activeUpdates, ...state.cards]);
     const minimap = mods.minimap || (state.week !== null && rankPowers(weekRank()).minimap);
-    state.mods = missions.withOrderMods({ ...mods, minimap, phoneDead }, o?.offer);
+    const cheats = state.daily === null ? cheatMods() : {}; // everybody drives the same Daily Route
+    state.mods = missions.withOrderMods({ ...mods, ...cheats, minimap, phoneDead }, o?.offer);
     emit({ type: 'mods', mods: state.mods });
   }
+  onUnlockChange(() => state.week && syncMods()); // in the middle of a shift
 
   function customerSpeaker(offer: OrderOffer): Speaker {
     const name = offer.customer ?? { en: 'Customer', tr: 'Müşteri' };

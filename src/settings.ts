@@ -1,4 +1,5 @@
-import { readJSON, writeJSON } from './storage';
+import { unlocked } from './game/unlocks';
+import { readRecord, writeJSON } from './storage';
 
 // Player settings (audio mix, radio station, grip assist, swear filter, YOLDAŞ's temper), persisted via storage.ts.
 const KEY = 'mfh.settings';
@@ -13,7 +14,7 @@ export const settings = {
   muteAll: false,
   station: 0, // index into the radio list
   esp: true, // grip assist: new players get a planted car; drifting is opt-in
-  swearFilter: false, // Küfür filtresi: bleeped clips + masked subtitles (owner: off by default)
+  swearFilter: true, // bleeped clips + masked texts; only the code (game/codes.ts) lets a player turn it off
   alwaysFurious: false, // YOLDAŞ stays Küplere binmiş, for players who came for her temper
   // null until the first launch saves the recommended tier; quality.ts reads it once at load, so a change needs a reload.
   graphics: null as GraphicsTier | null,
@@ -26,8 +27,8 @@ export type GraphicsTier = 'ultra' | 'low' | 'medium' | 'high';
 export type FpsCap = 0 | 30 | 60;
 export type ControlSize = 'small' | 'medium' | 'large';
 
-const saved = readJSON<Partial<typeof settings> | null>(KEY, null);
-if (saved) Object.assign(settings, saved, { mute: { ...settings.mute, ...saved.mute } });
+Object.assign(settings, readRecord(KEY, settings));
+if (!unlocked('uncensored')) settings.swearFilter = true; // whatever a save from before the code says
 
 const listeners: (() => void)[] = [];
 export const onSettingsChange = (f: () => void) => listeners.push(f);

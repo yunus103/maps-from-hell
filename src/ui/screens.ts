@@ -555,7 +555,7 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
 
   function keyOf(s: ShiftState): string {
     const parts: (string | number)[] = [s.phase, getLang()];
-    if (s.phase === 'title') parts.push(hired ? 'hired' : '', Math.round(walletBalance()), buildRev(), localDay(now()));
+    if (s.phase === 'title') parts.push(hired ? 'hired' : '', Math.round(walletBalance()), weekView().week, buildRev(), localDay(now()));
     if (s.phase === 'board') parts.push(s.offers.map((o) => o.id).join(','));
     if (s.phase === 'update') parts.push(s.activeUpdates.map((u) => u.id).join(','));
     if (s.phase === 'cards') parts.push(s.cardChoices.map((u) => u.id).join(','), s.cards.length);
@@ -629,7 +629,8 @@ export function createScreens(root: HTMLElement, actions: ScreenActions, extras:
     const afterDelivery = s.phase === 'board' || s.phase === 'shiftEnd' || s.phase === 'title';
     if (afterDelivery && s.phase !== layer.dataset.phase && performance.now() < extras.receiptUntil()) return;
     const key = keyOf(s);
-    if (key !== builtKey) {
+    // The settings lie in the layer: what a code in there changes on the screen under them waits until they are closed.
+    if (key !== builtKey && !(s.phase === layer.dataset.phase && layer.querySelector('.dlg-settings'))) {
       const same = (s.phase === 'title' || s.phase === 'shiftEnd' || s.phase === 'week') && layer.dataset.phase === s.phase && summary === s.summary;
       const relang = same || (withoutLang(key) === withoutLang(builtKey) && builtKey !== '');
       summary = s.summary;

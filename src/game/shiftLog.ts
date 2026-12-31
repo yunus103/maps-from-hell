@@ -147,7 +147,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState, ended?: (lie
         open = null;
       } else if (e.reason === 'load') {
         t.loadLoss -= e.delta;
-        if (held('p_box')) gain('p_box', { saved: -e.delta * (1 / state.mods.packageDamageMul - 1) });
+        if (held('p_box')) gain('p_box', { saved: -e.delta * (1 / (state.mods.packageDamageMul || 1) - 1) });
       } else if (e.reason === 'passenger') {
         t.riders += e.delta;
         if (e.delta > 0 && held('p_sweet')) gain('p_sweet', { paid: e.delta * (1 - 1 / state.mods.passengerMul) });
@@ -166,7 +166,7 @@ export function createShiftLog(graph: RoadGraph, state: ShiftState, ended?: (lie
   function lateGains(sum: ShiftSummary) {
     if (sum.repairFree) return;
     if (held('p_sanayi')) gain('p_sanayi', { saved: sum.repairs + (sum.repairCapped ? 0 : sum.repairBill) }); // half price: it saved what was paid
-    if (held('p_kasko') && !sum.repairCapped) gain('p_kasko', { saved: t.harm * (1 / state.mods.carDamageMul - 1) });
+    if (held('p_kasko') && !sum.repairCapped) gain('p_kasko', { saved: t.harm * (1 / (state.mods.carDamageMul || 1) - 1) });
     if (sum.week?.status === 'reached' && held('p_fool')) gain('p_fool', { paid: sum.week.safePaid * (1 - 1 / state.mods.safePaidMul) });
   }
 

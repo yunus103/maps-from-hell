@@ -26,7 +26,6 @@ const PARTS: Record<string, { sel: string; tab?: SettingsTab; clear?: string }> 
   mood: { sel: '.mood-meter' },
   more: { sel: '.btn-more' },
   furious: { sel: '[data-set="alwaysFurious"]', tab: 'gameplay' },
-  swear: { sel: '[data-set="swearFilter"]', tab: 'gameplay' },
   clip: { sel: '[data-set="clip"]', tab: 'graphics' },
   update: { sel: '.news' },
   tip: { sel: '.chip-tip' },

@@ -4,7 +4,7 @@ import type { L10n, UpdateId } from './types';
 import { CITIES, type CityId } from './cities';
 import { grantCosmetic, ownsCosmetic } from './economy';
 import { UPDATES } from './updates';
-import { hasWorkedAWeek, weekRank } from './week';
+import { hasWorkedAWeek, liftWeek, weekRank } from './week';
 
 const KEY = 'mfh.career.v1';
 
@@ -161,6 +161,19 @@ export const isCosmeticUnlocked = (id: string): boolean => {
   return !k || k.index <= weekRank() || ownsCosmetic(id, 1);
 };
 
+const giveGifts = (unlocks: Unlock[]) => {
+  for (const u of unlocks) if (u.kind === 'cosmetic' && u.gift) grantCosmetic(u.id);
+};
+
+/** One rank up by a code (week.ts liftWeek): the rank it leads to, and whether the running shift has to end first. */
+export function liftRank(midShift: boolean): { rank: RankDef; later: boolean } | null {
+  const next = RANKS[weekRank() + 1];
+  const when = liftWeek(midShift);
+  if (!when) return null;
+  if (when === 'now') giveGifts(UNLOCKS[next.index]);
+  return { rank: next, later: when === 'later' };
+}
+
 // End of a shift; a career one after week.ts finishShift moved the week on.
 export function recordShift(rankBefore: number, daily: boolean): ShiftProgress {
   if (daily) save.dailies += 1;
@@ -168,7 +181,7 @@ export function recordShift(rankBefore: number, daily: boolean): ShiftProgress {
   const rank = RANKS[weekRank()];
   const promoted = rank.index > rankBefore;
   const unlocked = promoted ? UNLOCKS[rank.index].filter((u) => u.kind !== 'placeholder') : [];
-  for (const u of unlocked) if (u.kind === 'cosmetic' && u.gift) grantCosmetic(u.id);
+  giveGifts(unlocked);
   commit();
   return { rank, promoted, unlocked };
 }

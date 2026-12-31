@@ -138,7 +138,7 @@ function pull(l: LoadState, car: CarSample, dt: number): number {
   return l.turn;
 }
 
-// One frame aboard. care: × damage (cards, vehicle);
+// One frame aboard. care: × damage (cards, vehicle; 0 = none at all);
 // Returns what happened, if anything did: at most one thing per frame.
 export function stepLoad(order: ActiveOrder, load: LoadState, car: CarSample, dt: number, care: number, rand: () => number = Math.random): LoadBeat | null {
   if (dt <= 0) return null;
@@ -149,7 +149,7 @@ export function stepLoad(order: ActiveOrder, load: LoadState, car: CarSample, dt
   const hard = car.impact >= (HEAVY.has(load.soul) ? HIT_MIN_HEAVY : HIT_MIN) && load.wait <= 0;
 
   const lose = (n: number, what: LoadBeat['what'], gap: number): LoadBeat => {
-    const lost = Math.min(n, load.left - rule.keep);
+    const lost = care > 0 ? Math.min(n, load.left - rule.keep) : 0;
     load.left -= lost;
     load.wait = gap;
     return { what, lost, power: Math.min(1, car.impact / 12) };

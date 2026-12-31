@@ -71,10 +71,11 @@ interface Save {
   // she bets that the rest won't be as good as the shifts so far. ₺ of the whole week to beat, 0 = no bet. Losing costs nothing.
   bet: number;
   betWon: number; // 1 for good: the title on the finale's card
+  lift: number; // 1: a code (codes.ts) has this week reached when the shift at hand ends
 }
 
 const newSeed = () => 1 + Math.floor(Math.random() * 0x7ffffffe); // never the FTUE layout (0)
-const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, retry: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [], finaleDue: 0, bet: 0, betWon: 0 });
+const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, retry: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [], finaleDue: 0, bet: 0, betWon: 0, lift: 0 });
 
 function read(): Save {
   const s = readRecord(KEY, fresh());
@@ -150,6 +151,28 @@ export function carryCard(card: UpdateId) {
   commit();
 }
 
+function clearWeek() {
+  Object.assign(save, { done: 0, earned: 0, seed: newSeed(), roads: [], updates: [], cards: [], updatedFor: 0, picked: 0, lastCards: save.cards, bet: 0, lift: 0 });
+}
+
+/**
+ * One rank up without the income (codes.ts). A rank is a reached week, so the week goes with it, and the story's last one
+ * still owes its finale. In the middle of a shift that would pull the week out from under it: there the shift's end does
+ * it, with everything a promotion shows. Null: there is no rank left.
+ */
+export function liftWeek(midShift: boolean): 'now' | 'later' | null {
+  if (weekRank() >= MAX_RANK) return null;
+  if (midShift) save.lift = 1;
+  else {
+    if (save.week === LAST_WEEK) save.finaleDue = 1;
+    save.week++;
+    save.retry = 0;
+    clearWeek();
+  }
+  commit();
+  return midShift ? 'later' : 'now';
+}
+
 // A finished shift (not the Daily Route, not one quit from the menu): its income, and what the safe holds after it.
 // A week that ends clears its updates, cards and closed roads; its cards wait in lastCards for the one carried over.
 export function finishShift(income: number, safe: number): WeekResult {
@@ -160,14 +183,14 @@ export function finishShift(income: number, safe: number): WeekResult {
   save.safe = Math.round(safe);
   const short = target - save.earned;
   const lastShift = save.done >= shifts;
-  const newBet = save.week === LAST_WEEK && !lastShift && short <= 0 && !save.bet;
+  const newBet = save.week === LAST_WEEK && !lastShift && short <= 0 && !save.bet && !save.lift;
   if (newBet) save.bet = Math.round((save.earned * shifts) / save.done / BET_ROUND) * BET_ROUND;
   const view: WeekView = { week: save.week, shift: save.done, shifts, target, earned: save.earned, ...(save.bet ? { bet: save.bet } : {}) };
   // Once per week number at most: it reaches the week, and a reached week never comes back.
-  const loan = lastShift && short > 0 && short <= target * LOAN_SHARE && short <= save.safe ? short : 0;
-  const reached = short <= 0 || loan > 0;
+  const loan = lastShift && !save.lift && short > 0 && short <= target * LOAN_SHARE && short <= save.safe ? short : 0;
+  const reached = short <= 0 || loan > 0 || save.lift > 0;
   // The story's last week runs its full length: its visits and finale come before the final scene.
-  if (!lastShift && !(reached && save.week !== LAST_WEEK)) {
+  if (!lastShift && !save.lift && !(reached && save.week !== LAST_WEEK)) {
     commit();
     return { view, status: 'running', safePaid: 0, loan, safeLeft: save.safe, rankBefore, rankAfter: rankBefore, finale: false, ...(newBet ? { bet: 'on' } : {}) };
   }
@@ -181,7 +204,7 @@ export function finishShift(income: number, safe: number): WeekResult {
     save.safe = 0;
   }
   save.retry = reached ? 0 : 1;
-  Object.assign(save, { done: 0, earned: 0, seed: newSeed(), roads: [], updates: [], cards: [], updatedFor: 0, picked: 0, lastCards: save.cards, bet: 0 });
+  clearWeek();
   commit();
   return { view, status: reached ? 'reached' : 'missed', safePaid, loan, safeLeft: save.safe, rankBefore, rankAfter: weekRank(), finale, ...bet };
 }

@@ -101,6 +101,18 @@ export function grantVehicle(id: string, color: string) {
   save.won[id] = { ...save.won[id], color };
   commit();
 }
+
+// ---------- given by a code (codes.ts) ----------
+export function giveVehicles(ids: string[]) {
+  save.vehicles.push(...ids.filter((id) => !ownsVehicle(id)));
+  commit();
+}
+/** Every part of every vehicle the player owns, at its top level. */
+export function giveParts() {
+  for (const id of ['sedan', ...save.vehicles]) save.parts[id] = { engine: PART_MAX, tyres: PART_MAX, body: PART_MAX };
+  commit();
+}
+
 /** The factory colour of a car that was won, undefined for all others. */
 export const wonColor = (vehicle: string): string | undefined => save.won[vehicle]?.color;
 

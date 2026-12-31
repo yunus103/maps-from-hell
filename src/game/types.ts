@@ -530,6 +530,7 @@ export type UpdateGroup = 'speech' | 'directions' | 'lies' | 'road'; // at most 
 export interface ShiftModifiers {
   tipCap: number; // ₺ the running tip tops out at (combine: max)
   lieChanceMul: number;
+  alwaysLie: boolean; // a lie at every junction that has one (codes.ts)
   tellChanceMul: number;
   callDistance: number; // m before the node at which a command is spoken
   swapLeftRight: boolean;
@@ -577,6 +578,7 @@ export interface ShiftModifiers {
 export const BASE_MODIFIERS: ShiftModifiers = {
   tipCap: 120,
   lieChanceMul: 1,
+  alwaysLie: false,
   tellChanceMul: 1,
   callDistance: 40,
   swapLeftRight: false,
