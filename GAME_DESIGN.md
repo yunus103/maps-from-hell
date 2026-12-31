@@ -947,7 +947,7 @@ The Dec 8 agenda that stood here is settled: economy, progression and lies in §
 
 - **After the demo:** small absurd random events, İstanbul ambience sounds (anything religious needs a separate decision), story.
 - **Store version (Unity, D60):** which platforms come first, what the store build leaves out, whether swearing is sold as a pack.
-- **English voices:** tourist Steve still speaks with the browser's voice.
+- **English voices:** tourist Steve has his own recorded voice since Dec 31 2026; everybody else has no English voice-over (D35).
 
 ### 18.2 Performance (closed Dec 9 2026, in main since Dec 10)
 
