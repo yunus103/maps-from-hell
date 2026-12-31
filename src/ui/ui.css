@@ -619,6 +619,8 @@ html.is-touch .hud-order { --corner-w: calc(4 * max(44px, 2.6em) + 2em); }
 .title-status { display: flex; align-items: center; gap: 0.6em 0.7em; flex-wrap: wrap; }
 .title-status { width: min(30em, 100%); }
 .title-week { flex: 1 1 26em; }
+.title-week .wk-top { flex-wrap: wrap; row-gap: 0; } /* the last rank is a long name: the amounts go below it */
+.title-week .wk-num { margin-left: auto; }
 .best-chip {
   display: flex; align-items: center; gap: 0.45em;
   padding: 0.3em 0.8em 0.3em 0.4em; color: var(--ink); background: var(--cream);
