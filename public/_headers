@@ -10,3 +10,7 @@
 
 /audio/voice/tr/*
   Cache-Control: public, max-age=86400
+
+# Trailer poster and screenshots. The videos get theirs from worker/index.ts.
+/media/*
+  Cache-Control: public, max-age=86400

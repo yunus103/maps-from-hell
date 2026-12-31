@@ -1,5 +1,6 @@
 // Cloudflare Workers Static Assets: the Vite build (npm run build) served as-is. The Worker script (worker/index.ts)
-// runs only for /api/*; every other request is a plain static asset. Cache rules live in public/_headers.
+// runs only for /api/* and the videos in /media (Range requests); every other request is a plain static asset. Cache
+// rules live in public/_headers.
 {
   "name": "maps-from-hell",
   "main": "worker/index.ts",
@@ -7,7 +8,9 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/media/*.mp4"],
+    "html_handling": "auto-trailing-slash", // /hakkinda -> /hakkinda/, /privacy.html -> /privacy
+    "not_found_handling": "404-page" // public/404.html with status 404, never the game for an unknown address
   },
   // Feedback storage. Schema: worker/migrations (apply with `npx wrangler d1 migrations apply maps-from-hell-feedback --remote`).
   "d1_databases": [
