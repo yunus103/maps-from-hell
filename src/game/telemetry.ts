@@ -269,6 +269,12 @@ export function vehicleBought(vehicle: string, price: number) {
   track('vehicle_bought', { vehicle, price });
 }
 
+// The code box (src/game/codes.ts). `id`: which code, null for a wrong one; the typed text is never sent. `cheat`: it changes
+// what the career numbers mean, so the player is marked for good.
+export function codeEntered(id: string | null, cheat: boolean) {
+  track('code_entered', { id, ok: id !== null, cheat });
+}
+
 // The settings that matter for the numbers: the swear filter, YOLDAŞ's temper and the graphics tier. The tier is null until the
 // first launch saves the device's recommended one, which is nobody's choice and not reported.
 let seen = { swearFilter: settings.swearFilter, alwaysFurious: settings.alwaysFurious, graphics: settings.graphics };
