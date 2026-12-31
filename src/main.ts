@@ -4,7 +4,7 @@ import { chunk, joinLater, lateArrivals, onArrival, prefetch, within } from './n
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createDebugOverlay, createFrameMeter, installPerf, PERF } from './debug';
-import { readInput, type DriveInput } from './input';
+import { readInput, usingPad, type DriveInput } from './input';
 import { Car, carParams } from './car';
 import { DEFAULT_MODEL, carModelReady, loadVehicleModel, setLivery, setPassengerSeated, vehicleModelLoaded, type Livery } from './carModel';
 import { PASSENGERS } from './game/passengers';
@@ -37,7 +37,7 @@ import { createStartScreen, startScreenOpen } from './ui/startScreen';
 import { createPauseMap } from './ui/pauseMap';
 import { LANDMARK_QUIPS, PM } from './ui/pauseMapText';
 import { createDiscovery } from './game/discovery';
-import { createTouchControls, holdForRotate } from './ui/touch';
+import { createTouchControls, holdForRotate, isTouch } from './ui/touch';
 import { createFullscreenButton } from './ui/fullscreen';
 import { createCity } from './world/city';
 import { createNpcVoice } from './world/npcVoice';
@@ -1541,7 +1541,9 @@ onArrival(() => {
 renderer.setAnimationLoop((time) => {
   if (graphicsLost()) return;
   if (booted) {
-    atStage(intro ? `intro ${intro.sceneId()}` : covered ? 'loading' : game?.garage.isOpen() ? 'garage' : game?.shift.state.phase ?? 'drive');
+    const phase = game?.shift.state.phase ?? 'drive';
+    const upright = touchUi.isPortrait() && (!!intro || phase === 'paused' || DRIVE_PHASES.includes(phase as GamePhase)); // the rotate card is up
+    atStage(upright ? 'rotate' : intro ? `intro ${intro.sceneId()}` : covered ? 'loading' : game?.garage.isOpen() ? 'garage' : phase);
   }
   // A phone held upright can't be driven; setPaused is a no-op outside the drive phases.
   if (game && touchUi.isPortrait()) {
@@ -1679,7 +1681,7 @@ renderer.setAnimationLoop((time) => {
   speechBubbles?.update(dt, simulate && !intro && !cutscene?.active());
   // Nothing to see while hidden or collapsed to 0×0, and zero-size targets only produce GL errors.
   if (document.hidden || window.innerWidth === 0 || window.innerHeight === 0) return;
-  if (simulate && !intro && car.stats.speed > 1) droveFrame(dt);
+  if (simulate && !intro && car.stats.speed > 1) droveFrame(dt, usingPad() ? 'pad' : isTouch() ? 'touch' : 'keys');
   // The garage is an opaque full-screen 3D stage with its own renderer, the cutscenes of the car from the scrapyard are
   // another, and the start screen covers everything too: the world behind them needn't draw.
   if (game?.garage.isOpen() || buildSceneOpen() || (booted && startScreenOpen())) {

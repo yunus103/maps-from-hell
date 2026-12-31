@@ -1,8 +1,8 @@
 // Persistent garage save: the wallet, owned vehicles and cosmetics, and what is equipped. Storage only; prices and
 // rules live in vehicles.ts and cosmetics.ts.
 
-import { readJSON, writeJSON } from '../storage';
-import { vehicleBought } from './telemetry';
+import { isText, listOf, readRecord, recordOf, writeJSON } from '../storage';
+import { cosmeticBought, partBought, vehicleBought } from './telemetry';
 
 const KEY = 'mfh.garage.v1';
 
@@ -29,24 +29,14 @@ interface Save {
 }
 
 function read(): Save {
-  const fresh: Save = { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {}, parts: {}, won: {} };
-  const v = readJSON<Partial<Save> | null>(KEY, null);
-  if (v && typeof v.wallet === 'number') {
-    const s = { ...fresh, ...v, wallet: Math.max(0, Math.round(v.wallet)) };
-    // A damaged field must not stop the boot.
-    if (!Array.isArray(s.vehicles)) s.vehicles = [];
-    if (!Array.isArray(s.cosmetics)) s.cosmetics = [];
-    if (typeof s.vehicle !== 'string') s.vehicle = 'sedan';
-    if (!s.equipped || typeof s.equipped !== 'object') s.equipped = {};
-    // The pat-pat was replaced by the taxi.
-    s.vehicles = [...new Set(s.vehicles.map((id) => (id === 'patpat' ? 'taxi' : id)))];
-    if (s.vehicle === 'patpat') s.vehicle = 'taxi';
-    if (!s.parts || typeof s.parts !== 'object') s.parts = {};
-    if (!s.won || typeof s.won !== 'object') s.won = {};
-    s.won = Object.fromEntries(Object.entries(s.won).filter(([, w]) => typeof w?.color === 'string'));
-    return s;
-  }
-  return fresh;
+  const s = readRecord<Save>(KEY, { wallet: 0, vehicles: [], vehicle: 'sedan', cosmetics: [], equipped: {}, parts: {}, won: {} });
+  // The pat-pat was replaced by the taxi.
+  const renamed = (id: string) => (id === 'patpat' ? 'taxi' : id);
+  return {
+    wallet: Math.max(0, Math.round(s.wallet)), vehicle: renamed(s.vehicle), vehicles: [...new Set(listOf(s.vehicles, isText).map(renamed))],
+    cosmetics: listOf(s.cosmetics, isText), equipped: recordOf(s.equipped, isText), parts: s.parts,
+    won: recordOf(s.won, (w): w is Won => isText((w as Won | null)?.color)),
+  };
 }
 
 const save = read();
@@ -131,6 +121,7 @@ export function buyPart(vehicle: string, part: PartId, price: number): boolean {
   save.wallet -= price; // not spend(): listeners must never see the money gone and the part missing
   save.parts[vehicle] = { ...own, [part]: own[part] + 1 };
   commit();
+  partBought(vehicle, part, own[part] + 1, price);
   return true;
 }
 
@@ -160,6 +151,7 @@ export function buyCosmetic(slot: Slot, id: string, price: number): boolean {
   save.cosmetics.push(id);
   wear(slot, id);
   commit();
+  cosmeticBought(id, price);
   return true;
 }
 

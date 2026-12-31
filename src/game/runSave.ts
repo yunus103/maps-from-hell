@@ -13,7 +13,7 @@ interface PlaceRef { $place: number; x: number; z: number }
 const isRef = (v: unknown): v is PlaceRef => !!v && typeof v === 'object' && '$place' in v;
 
 // In front of the text: a snapshot damaged anywhere is told from a good one before a single field of it is believed.
-function sum(text: string): string {
+export function sum(text: string): string {
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = (Math.imul(h, 33) ^ text.charCodeAt(i)) >>> 0;
   return h.toString(36);

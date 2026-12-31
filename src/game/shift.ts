@@ -28,8 +28,8 @@ import { FTUE_SEED } from '../world/roadGraph';
 import { activeVehicleId, bank, endLoan, loanVehicle, loanedVehicle, selectVehicle, spend, walletBalance } from './economy';
 import { cityById, type CityId } from './cities';
 import { cardRankIndex, anyShifts, careerShifts, currentRankIndex, discover, isCardUnlocked, rankPowers, recordShift, rookieTimeMul, setLastCity } from './progression';
-import { readJSON, readText, writeJSON, writeText } from '../storage';
-import { RUN_VERSION, dropRun, hasRun, readRun, revived, sameNumbers, writeRun, type RunSlot } from './runSave';
+import { fit, isNumber, readNumber, readRecord, readText, writeJSON, writeText } from '../storage';
+import { RUN_VERSION, dropRun, hasRun, readRun, revived, sameNumbers, sum as checksum, writeRun, type RunSlot } from './runSave';
 import { createMissionDirector } from './missions/director';
 import { jobWaypoints, keepWaypoints } from './missions/vehicleJobs';
 import { riderOutScene } from './missions/moments';
@@ -39,7 +39,7 @@ import { finalePlace } from './missions/finale';
 import { dailyNumber, dailyTheme, dailyUpdates } from './dailyProgramme';
 import { CLASSIC_HOURS, DUSK_HOUR, NIGHT_HOURS, SUNSET_HOUR, careerHours, dailyHours, hourAt, hourText } from './dayHours';
 import { PLAN_CHANGED_EMOJI, brokenPlan, planWord } from './planChange';
-import { finaleSeen, firstTime, shiftEnded, shiftLeft, shiftResumed, shiftStarted, tutorialDone } from './telemetry';
+import { finaleSeen, firstTime, shiftClosing, shiftEnded, shiftGivenUp, shiftLeft, shiftResumed, shiftStarted, shiftTrace, tutorialDone } from './telemetry';
 
 const SHIFT_SECONDS = 600;
 export const secondsLeft = (clock01: number): number => (1 - clock01) * SHIFT_SECONDS; // of the working day
@@ -132,10 +132,20 @@ export function seededRandom(seed: number): SeededRandom {
   return Object.assign(next, { state: () => a });
 }
 
-function readDaily(): { day: number; summary?: ShiftSummary } | null {
-  const v = readJSON<{ day: number; summary?: ShiftSummary } | null>(DAILY_KEY, null);
-  return v && typeof v.day === 'number' ? v : null;
+// What the slip and the shared picture count with.
+const SLIP_NUMBERS = {
+  deliveries: 0, cancelled: 0, fares: 0, tips: 0, discoveries: 0, discoveryBonus: 0, repairBill: 0, total: 0, trusted: 0, liesDodged: 0,
+  liesFollowed: 0, best: 0, driftScore: 0, bestChain: 0, driftCash: 0, repairs: 0, pedsHit: 0, bestDrift: 0, rating: 0,
+};
+// The result as it was written, or without its details where that cannot be told (an older build's, a damaged one).
+function readDaily(): { day: number; summary?: ShiftSummary } {
+  const v = readRecord(DAILY_KEY, { day: 0, summary: null as ShiftSummary | null, sum: '' });
+  if (!v.summary || v.sum === checksum(JSON.stringify(v.summary))) return { day: v.day, summary: v.summary ?? undefined };
+  if (!sameNumbers(v.summary, SLIP_NUMBERS)) return { day: v.day };
+  const { reason, streak, unranked } = v.summary;
+  return { day: v.day, summary: { ...fit(v.summary, SLIP_NUMBERS), reason, unranked, unfinished: null, daily: v.day, ...(isNumber(streak) && { streak }) } };
 }
+const writeDaily = (day: number, summary: ShiftSummary) => writeJSON(DAILY_KEY, { day, summary, sum: checksum(JSON.stringify(summary)) });
 
 const CONTINUE_LINE = { en: "Want to continue? It's free. For now.", tr: 'Devam etmek ister misin? Ücretsiz. Şimdilik.' };
 const PED_LINES: L10n[] = [
@@ -151,7 +161,6 @@ export function needsFtue(): boolean {
   return readText(FTUE_KEY) === null && !anyShifts() && !hasRun('career'); // whoever quit it and worked a shift knows the job
 }
 
-const readNum = (key: string): number => Number(readText(key)) || 0;
 // A passenger ride hears no package or food wording (lines.ts fits()).
 const rideCtx = (o: ActiveOrder): LineCtx => ({ ride: o.offer.package === 'passenger' });
 
@@ -650,9 +659,9 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     const drift = Math.round(driftScore);
     // A continued shift and the Daily Route, with its lent vehicle and own fares, show the stored records but never overwrite them.
     const ranked = !state.unranked && state.daily === null;
-    const before = readNum(BEST_KEY);
+    const before = readNumber(BEST_KEY);
     const best = !ranked ? before : Math.max(before, total);
-    const bestDrift = !ranked ? readNum(BEST_DRIFT_KEY) : Math.max(readNum(BEST_DRIFT_KEY), drift);
+    const bestDrift = !ranked ? readNumber(BEST_DRIFT_KEY) : Math.max(readNumber(BEST_DRIFT_KEY), drift);
     if (ranked) {
       writeText(BEST_KEY, String(best));
       writeText(BEST_DRIFT_KEY, String(bestDrift));
@@ -687,12 +696,12 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     for (const w of watchers) w.finish?.(summary);
     if (state.daily !== null) {
       summary.daily = state.daily;
-      writeJSON(DAILY_KEY, { day: state.daily, summary });
+      writeDaily(state.daily, summary);
     }
     state.summary = summary;
     shiftEnded({
       reason, daily: state.daily !== null, unranked: state.unranked, earnings: total, deliveries: state.deliveries,
-      liesCaught: liesDodged, liesFollowed, rating: state.rating, week: summary.week,
+      liesCaught: liesDodged, liesFollowed, honestFollowed: trusted, rating: state.rating, week: summary.week,
     });
     state.pendingEnd = null;
     resumeAfterContinue = null;
@@ -1098,8 +1107,8 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
   function dailyStatus(): DailyStatus {
     const day = dailyNumber();
     const stored = readDaily();
-    const played = stored?.day === day;
-    const summary = played ? stored?.summary : undefined;
+    const played = stored.day === day;
+    const summary = played ? stored.summary : undefined;
     return { day, played, summary, running: played && !summary && keptRun('daily') !== null };
   }
 
@@ -1122,8 +1131,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     startRun(status.day);
   }
 
+  const progress = () => ({ deliveries: state.deliveries, earnings: Math.round(state.money), day_pct: Math.round(100 * state.clock01) });
+
   function startRun(daily: number | null) {
-    dropRun(daily === null ? 'career' : 'daily');
+    giveUpRun(daily === null ? 'career' : 'daily', 'restart');
     resetShiftState();
     state.daily = daily;
     if (daily === null) {
@@ -1144,7 +1155,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     shiftStarted(
       { daily: daily !== null, city: state.city, vehicle: activeVehicleId() },
       state.week,
-      () => ({ deliveries: state.deliveries, earnings: Math.round(state.money) }),
+      progress,
     );
     openDay();
     for (const w of watchers) w.start?.();
@@ -1201,7 +1212,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     said: { eveningSaid, smallSaid, lateSaid, comboSaid, lastCalled },
     updates: idsOf(state.activeUpdates), cards: idsOf(state.cards), choices: idsOf(state.cardChoices),
     job: jobNow(), board: boardNow(), missions: missions.save(), sponsor: state.sponsor, her: keptMood(), log: log.save(),
-    shown: boardMemory(), bonusCash, loan: loanedVehicle(), watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
+    shown: boardMemory(), bonusCash, loan: loanedVehicle(), trace: shiftTrace(), watchers: Object.fromEntries(watchers.map((w) => [w.id, w.save?.()])) as Record<string, unknown>,
   });
   type Kept = ReturnType<typeof capture>;
 
@@ -1221,15 +1232,31 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     return s.week === w.week && s.shift === w.shift && s.layout === weekSeed() ? s : null;
   }
 
+  // The kept shift will not be gone on with: off the disk, and for the numbers this is its end.
+  function giveUpRun(slot: RunSlot, via: 'restart' | 'expired' | 'broken') {
+    const s = readRun(slot) as Partial<Kept> | null;
+    dropRun(slot);
+    if (!s?.trace || !s.numbers) return;
+    const { deliveries, money, clock01 } = s.numbers;
+    shiftGivenUp(via, s.trace, {
+      daily: slot === 'daily', week: s.week ?? null, shift_in_week: s.shift ?? null, deliveries, earnings: Math.round(money), day_pct: Math.round(100 * clock01),
+      lies_caught: s.counts?.liesDodged ?? 0, lies_followed: s.counts?.liesFollowed ?? 0,
+    });
+  }
+
   // From an older build, or a Daily Route of another day: nobody can go on with it, but what it earned is the player's.
-  // One of another week is not paid: that shift was finished in another tab.
+  // One of another week is neither paid nor counted: that shift was finished in another tab.
   function closeStaleRuns() {
     for (const slot of ['career', 'daily'] as const) {
       if (!hasRun(slot) || keptRun(slot)) continue;
       const s = readRun(slot) as Partial<Kept> | null;
-      dropRun(slot);
+      if (slot === 'career' && s?.v === RUN_VERSION) {
+        dropRun(slot);
+        continue;
+      }
+      giveUpRun(slot, 'expired');
       const money = s?.numbers?.money ?? 0;
-      if ((slot === 'daily' || s?.v !== RUN_VERSION) && Number.isFinite(money) && money > 0) bank(money);
+      if (Number.isFinite(money) && money > 0) bank(money);
     }
   }
 
@@ -1289,7 +1316,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       }
       if (s.phase === 'driving') returning = job ?? { ...jobNow(), order: null };
     } catch {
-      dropRun(slot);
+      giveUpRun(slot, 'broken');
       endLoan();
       return false;
     }
@@ -1298,7 +1325,7 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
     layoutInFlight = true;
     placeCar(s.at);
     emit({ type: 'respawn' }); // onto the road, wherever it stood
-    shiftResumed({ daily: s.daily !== null }, state.week, () => ({ deliveries: state.deliveries, earnings: Math.round(state.money) }));
+    shiftResumed({ daily: s.daily !== null }, state.week, progress, s.trace);
     if (s.phase === 'update' || s.phase === 'driving') setPhase(s.phase);
     else if (state.cardChoices.length) setPhase('cards');
     else if (s.phase === 'cards') offerCards();
@@ -1335,9 +1362,10 @@ export function createShift(graph: RoadGraph, voice: Voice, rand: () => number =
       state.order = job?.order ?? null;
       state.second = job?.second ?? null;
     } catch {
-      dropRun('career');
+      giveUpRun('career', 'broken');
       return toTitle();
     }
+    shiftClosing(state.week, s.trace);
     endShift(lostLife() ?? 'time');
   }
 
