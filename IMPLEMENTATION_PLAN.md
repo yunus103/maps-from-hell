@@ -140,4 +140,5 @@ S5 and S6 share `shift.ts`: only small hooks there; one merges first, the other 
   - **Open:** about 3 m of invisible wall at the Galataport quay edge (keeps cars out of the sea), a few invisible cores between houses away from streets, no real phone tested.
 - **Dec 30 2026, replay wave (live since Dec 31 2026):** what changed for the player is in GDD §2.0.12. Side systems follow a shift through `src/game/watchers.ts`. Lines without a clip: `node tools/audio/missing-list.mjs voice-review/eksik-sesler.md`.
   - **Daily track, second version (D63):** the scrapyard supercar. Logic in `src/game/builds.ts` (the car and its days) and `src/game/rewards.ts`; check with `tools/rewardSim.ts`. To try it: `?dev&build=<0..7>` sets the days collected, `?dev&nextday` makes every load another day.
-- **Next:** the owner's full test (real phone, Instagram's own browser) → voicing the rest (Jan 16) → trailer.
+- **Dec 31 2026, voicing:** the 243 clips that were missing are in the game (212 Turkish lines, Steve's 31), made on the new ElevenLabs account through the MCP. Steve has his own voice (`tourist` in `tools/audio/voices.json`). Measured, not heard: length, pauses and loudness only.
+- **Next:** the owner's full test (real phone, Instagram's own browser) → trailer.

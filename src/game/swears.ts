@@ -3,7 +3,7 @@
 // tools/audio/bleep.mjs) and subtitles mask the word. Also read by the voicing tools, so keep it plain data + regex.
 export const SWEAR_WORDS = [
   'siktir\\p{L}*', 'hassiktir\\p{L}*', 'sik\\p{L}*', 'amına', 'amk', 'amcık\\p{L}*', 'amı', 'orospu', 'piç\\p{L}*',
-  'yarrak\\p{L}*', 'yavşak\\p{L}*', 'pezevenk\\p{L}*', 'göt', 'götünü', 'götün', 'anan(?:ı|ın|a)', 'ebeni', 'ebenin',
+  'yarrak\\p{L}*', 'yavşa[kğ]\\p{L}*', 'pezevenk\\p{L}*', 'göt', 'götünü', 'götün', 'anan(?:ı|ın|a)', 'ebeni', 'ebenin',
   // English line texts have no clips; these only mask subtitles and the browser-voice fallback.
   'fuck\\p{L}*', 'motherfuck\\p{L}*', 'shit\\p{L}*', 'bullshit', 'bitch\\p{L}*', 'asshole\\p{L}*', 'bastard\\p{L}*',
   'cunt\\p{L}*', 'prick\\p{L}*',
