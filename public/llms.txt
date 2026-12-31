@@ -28,8 +28,7 @@
 
 ## Pages
 
-- [Oyun hakkında (Turkish)](https://mapsfromhell.com/hakkinda/): what the game is, how lies work, ranks, vehicles, controls, questions and answers
+- [Oyun hakkında (Turkish)](https://mapsfromhell.com/hakkinda/): what the game is, the trailer, how lies work, ranks, vehicles, controls, questions and answers
 - [About the game (English)](https://mapsfromhell.com/en/): the same page in English
-- [Trailer](https://mapsfromhell.com/fragman/): gameplay trailer in Turkish
 - [Privacy and legal notes](https://mapsfromhell.com/privacy): Turkish and English
 - [Instagram](https://www.instagram.com/mapsfromhell/), [TikTok](https://www.tiktok.com/@mapsfromhell)

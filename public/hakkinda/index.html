@@ -26,6 +26,7 @@
     <link rel="apple-touch-icon" href="/ui/brand/icon_192.png" />
     <link rel="preload" as="image" href="/ui/brand/key_art.jpg" fetchpriority="high" />
     <link rel="stylesheet" href="/site.css" />
+    <!-- The trailer's `uploadDate` and `duration` stand in the VideoObject below and nowhere else. -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -46,7 +47,7 @@
               "https://mapsfromhell.com/media/shot-5.webp",
               "https://mapsfromhell.com/media/shot-6.webp"
             ],
-            "trailer": { "@id": "https://mapsfromhell.com/fragman/#video" },
+            "trailer": { "@id": "https://mapsfromhell.com/hakkinda/#video" },
             "genre": ["Araba oyunu", "Kurye oyunu", "Komedi"],
             "applicationCategory": "GameApplication",
             "operatingSystem": "Android, iOS, Windows, macOS, Linux",
@@ -57,6 +58,19 @@
             "typicalAgeRange": "16-",
             "isAccessibleForFree": true,
             "offers": { "@type": "Offer", "price": 0, "priceCurrency": "TRY", "availability": "https://schema.org/InStock" },
+            "publisher": { "@id": "https://mapsfromhell.com/#org" }
+          },
+          {
+            "@type": "VideoObject",
+            "@id": "https://mapsfromhell.com/hakkinda/#video",
+            "name": "Maps From Hell fragmanı: navigasyonun sana yalan söylüyor",
+            "description": "Oyun içi görüntülerle Maps From Hell: İstanbul'da kuryelik yapıyorsun, navigasyonun YOLDAŞ ise arada bir yalan söylüyor.",
+            "thumbnailUrl": ["https://mapsfromhell.com/media/fragman.jpg"],
+            "uploadDate": "2026-12-31T20:00:00+03:00",
+            "duration": "PT1M4S",
+            "contentUrl": "https://mapsfromhell.com/media/fragman.mp4",
+            "inLanguage": "tr",
+            "about": { "@id": "https://mapsfromhell.com/#game" },
             "publisher": { "@id": "https://mapsfromhell.com/#org" }
           },
           {
@@ -89,7 +103,7 @@
         </div>
       </section>
 
-      <section class="after-hero">
+      <section id="fragman" class="after-hero">
         <div class="wrap">
           <div class="head">
             <h2>Fragman</h2>
@@ -98,7 +112,6 @@
           <div class="film">
             <video controls playsinline preload="none" width="1920" height="1080" poster="/media/fragman.jpg" aria-label="Maps From Hell fragmanı">
               <source src="/media/fragman.mp4" type="video/mp4" />
-              <a href="/media/fragman.mp4">Fragmanı aç</a>
             </video>
           </div>
         </div>
@@ -268,7 +281,7 @@
             <a href="/media/shot-3.webp"><img src="/media/shot-3.webp" width="1920" height="1080" loading="lazy" alt="Akşam ışığında Galata Kulesi ve çevresindeki sokaklar" /></a>
             <a href="/media/shot-4.webp"><img src="/media/shot-4.webp" width="1920" height="1080" loading="lazy" alt="Teslimat sahnesi: kapıda siparişini bekleyen müşteri ve kurye" /></a>
             <a href="/media/shot-5.webp"><img src="/media/shot-5.webp" width="1920" height="1080" loading="lazy" alt="Garajda duran süper araba Aygır" /></a>
-            <a href="/media/shot-6.webp"><img src="/media/shot-6.webp" width="1920" height="1080" loading="lazy" alt="Oyunun telefondaki hali: ekranda gaz, fren ve direksiyon düğmeleri" /></a>
+            <a href="/media/shot-6.webp"><img src="/media/shot-6.webp" width="1920" height="1080" loading="lazy" alt="Yan tutulan bir telefonda oyun: solda direksiyon, sağda gaz ve fren pedalları" /></a>
           </div>
         </div>
       </section>
@@ -371,7 +384,6 @@
     <footer>
       <div class="wrap">
         <a href="/">Oyun</a>
-        <a href="/fragman/">Fragman</a>
         <a href="/en/" hreflang="en" lang="en">English</a>
         <a href="https://www.instagram.com/mapsfromhell/" rel="noopener">Instagram</a>
         <a href="https://www.tiktok.com/@mapsfromhell" rel="noopener">TikTok</a>
