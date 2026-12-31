@@ -221,6 +221,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let adAt: Place | null = null; // sponsor whose ad plays when the car is close
   // FTUE scripts keep the session deterministic; a sponsor waypoint alone does not.
   const scripted = () => script !== null && !script.via;
+  let daily = false; // above the mood, which asks for it as it is made
   const mood = createMood(() => settings.alwaysFurious && !scripted() && !daily);
   let moodShown: YoldasMood = mood.level();
   const mem = loadMemory();
@@ -234,7 +235,6 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   let stretched: EdgeId | null = null; // street already looked at for a way to end a long honest stretch
   let droveOn: EdgeId | null = null; // street she wanted the car to turn round in, and it did not
   let trap: SideTrap | null = null; // the player is on the side street of a closed road she is leading into
-  let daily = false;
   let career = false; // a career shift is being driven: closed roads found now stay known for the week
   let leg: 'none' | 'pickup' | 'dropoff' = 'none';
   // Wrong door: routing aims at the decoy until the car reaches it (decoy null afterwards).
@@ -399,7 +399,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   const opensWith = (x: EdgeId) => wallDue() && graph.edges[x].blocker === 'mural';
   const lieCtx = (place: Place, nearer: boolean): LieCtx => ({
     graph, place, discovered, mood: mood.level(), chanceMul: chanceMul() * firstLieMul(), scenic: mods.scenic,
-    sure: dry >= DRY_SPELL, far: dry >= DRY_SPELL && nearer, wall: wallDue(), hush: wallDue() && driven < OPENING_FOR,
+    sure: dry >= DRY_SPELL || mods.alwaysLie, far: dry >= DRY_SPELL && nearer, wall: wallDue(), hush: wallDue() && driven < OPENING_FOR,
   });
 
   // Mood changes are frozen during the scripted FTUE.
