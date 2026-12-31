@@ -28,6 +28,7 @@ export type FpsCap = 0 | 30 | 60;
 export type ControlSize = 'small' | 'medium' | 'large';
 
 Object.assign(settings, readRecord(KEY, settings));
+settings.station = Math.abs(Math.trunc(settings.station)); // an index; one too high wraps where it is used
 if (!unlocked('uncensored')) settings.swearFilter = true; // whatever a save from before the code says
 
 const listeners: (() => void)[] = [];
