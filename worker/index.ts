@@ -169,6 +169,7 @@ async function video(request: Request, env: Env): Promise<Response> {
   const length = range.end - range.start + 1;
   headers.set('content-range', `bytes ${range.start}-${range.end}/${size}`);
   headers.set('content-length', String(length));
+  if (length === size) return new Response(asset.body, { status: 206, headers }); // how browsers open a video: nothing to cut
   const { readable, writable } = new FixedLengthStream(length);
   void copyRange(asset.body!, writable, range);
   return new Response(readable, { status: 206, headers });

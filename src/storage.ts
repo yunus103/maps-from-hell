@@ -2,6 +2,7 @@
 // memory for the session instead.
 
 const memory = new Map<string, string>();
+const unsaved = new Set<string>(); // keys whose last write the browser refused: what it still holds is older than ours
 
 function pickBackend(): Storage | null {
   try {
@@ -17,7 +18,7 @@ function pickBackend(): Storage | null {
 const backend = pickBackend();
 
 export function readText(key: string): string | null {
-  if (backend) {
+  if (backend && !unsaved.has(key)) {
     try {
       return backend.getItem(key);
     } catch {
@@ -31,13 +32,15 @@ export function writeText(key: string, value: string): void {
   memory.set(key, value);
   try {
     backend?.setItem(key, value);
+    unsaved.delete(key);
   } catch {
-    // Quota or blocked: kept in memory for this session.
+    unsaved.add(key); // quota or blocked: kept in memory for this session
   }
 }
 
 export function removeKey(key: string): void {
   memory.delete(key);
+  unsaved.delete(key);
   try {
     backend?.removeItem(key);
   } catch {
