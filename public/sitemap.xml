@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The trailer's length and date also stand in /fragman/index.html. The poster, the screenshots and the video come from /media. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>https://mapsfromhell.com/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <image:image><image:loc>https://mapsfromhell.com/ui/brand/og_card.jpg</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://mapsfromhell.com/hakkinda/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://mapsfromhell.com/hakkinda/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://mapsfromhell.com/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mapsfromhell.com/en/" />
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-1.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-2.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-3.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-4.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-5.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-6.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://mapsfromhell.com/en/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <xhtml:link rel="alternate" hreflang="tr" href="https://mapsfromhell.com/hakkinda/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://mapsfromhell.com/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mapsfromhell.com/en/" />
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-1.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-2.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-3.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-4.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-5.webp</image:loc></image:image>
+    <image:image><image:loc>https://mapsfromhell.com/media/shot-6.webp</image:loc></image:image>
+  </url>
+  <url>
+    <loc>https://mapsfromhell.com/fragman/</loc>
+    <lastmod>2026-12-31</lastmod>
+    <video:video>
+      <video:thumbnail_loc>https://mapsfromhell.com/media/fragman.jpg</video:thumbnail_loc>
+      <video:title>Maps From Hell fragmanı: navigasyonun sana yalan söylüyor</video:title>
+      <video:description>Oyun içi görüntülerle Maps From Hell: İstanbul'da kuryelik yapıyorsun, navigasyonun YOLDAŞ ise arada bir yalan söylüyor.</video:description>
+      <video:content_loc>https://mapsfromhell.com/media/fragman.mp4</video:content_loc>
+      <video:duration>64</video:duration>
+      <video:publication_date>2026-12-31T20:00:00+03:00</video:publication_date>
+      <video:requires_subscription>no</video:requires_subscription>
+    </video:video>
+  </url>
+</urlset>

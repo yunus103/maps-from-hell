@@ -1,2 +1,5 @@
+# Everything is open, to search engines and to AI assistants alike.
 User-agent: *
 Allow: /
+
+Sitemap: https://mapsfromhell.com/sitemap.xml

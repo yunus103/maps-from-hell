@@ -1,0 +1,35 @@
+# Maps From Hell
+
+> Maps From Hell (Turkish name: Cehennem Haritası) is a free single-player driving game that runs in the web browser. You are a courier in Istanbul, and your navigation app, YOLDAŞ, lies about one direction in six. It is a game, not a map or navigation service.
+
+- Play: https://mapsfromhell.com/ (phone or computer, no download, no account, no ads, no purchases)
+- Status: a playable demo with five weeks of story and a finale. It is only available in the browser, not on Google Play, the App Store or Steam.
+- Setting: Beşiktaş and Karaköy–Galata in Istanbul, from morning to past midnight. The streets are inspired by the real ones, not exact.
+- Languages: menus and subtitles in Turkish and English; recorded voices in Turkish.
+- Age: meant for 16 and up. It contains slang; swear words are bleeped in the audio and masked in the text.
+- Needs: a recent Chrome, Safari, Edge or Firefox with WebGL 2. On phones it is played in landscape with on-screen controls; on computers with a keyboard or a gamepad.
+- Made by: one independent developer in Türkiye.
+
+## How the lying works
+
+- Following a direction is the only way to answer YOLDAŞ: take her road or take another.
+- Follow a lie ("Yalanı yuttun"): the car ends up at a road painted on a wall, in a closed street, on a long detour or at the wrong door, and half of the tip goes into YOLDAŞ's safe.
+- See through a lie ("Yalanı yakaladın"): the tip grows and some money comes back from the safe.
+- Ignore her when she was right: the tip drops a little and she gets angrier. Her moods are calm, touchy, angry and livid (Sakin, Alıngan, Sinirli, Küplere binmiş).
+- No sign gives a lie away for certain.
+
+## Progress
+
+- A shift lasts 10 minutes. A week has 3 to 5 shifts and a money target; reaching it brings a promotion, a raise and everything in the safe.
+- The player starts as an intern (Stajyer). Ranks: Çaylak (Rookie), Kurye (Courier), Kıdemli Kurye (Senior Courier), Sokakların Kurdu (Street Wolf), YOLDAŞ'a Muhtaç Değil (Doesn't Need YOLDAŞ).
+- Eight vehicles: sedan, courier scooter, minivan, panel van, taxi, hatchback, electric SUV, muscle car. A scrapyard wreck becomes a supercar, Aygır (Stallion), over seven days of play.
+- Orders behave differently: eggs break, a wedding cake slides, a parrot shouts wrong directions, a washing machine starts spinning. Passengers have moods of their own.
+- Every shift YOLDAŞ installs an update that changes how she behaves. The Daily Route (Günün Rotası) has its own vehicle and orders for every day of the week.
+
+## Pages
+
+- [Oyun hakkında (Turkish)](https://mapsfromhell.com/hakkinda/): what the game is, how lies work, ranks, vehicles, controls, questions and answers
+- [About the game (English)](https://mapsfromhell.com/en/): the same page in English
+- [Trailer](https://mapsfromhell.com/fragman/): gameplay trailer in Turkish
+- [Privacy and legal notes](https://mapsfromhell.com/privacy): Turkish and English
+- [Instagram](https://www.instagram.com/mapsfromhell/), [TikTok](https://www.tiktok.com/@mapsfromhell)
