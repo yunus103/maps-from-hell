@@ -399,7 +399,7 @@ export function createNavigator(graph: WorldGraph, voice: Voice & { held?(): boo
   const opensWith = (x: EdgeId) => wallDue() && graph.edges[x].blocker === 'mural';
   const lieCtx = (place: Place, nearer: boolean): LieCtx => ({
     graph, place, discovered, mood: mood.level(), chanceMul: chanceMul() * firstLieMul(), scenic: mods.scenic,
-    sure: dry >= DRY_SPELL || mods.alwaysLie, far: dry >= DRY_SPELL && nearer, wall: wallDue(), hush: wallDue() && driven < OPENING_FOR,
+    sure: dry >= DRY_SPELL, far: dry >= DRY_SPELL && nearer, wall: wallDue(), hush: wallDue() && driven < OPENING_FOR,
   });
 
   // Mood changes are frozen during the scripted FTUE.
