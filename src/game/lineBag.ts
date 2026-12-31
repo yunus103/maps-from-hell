@@ -1,4 +1,4 @@
-import { readJSON, writeJSON } from '../storage';
+import { isNumber, readJSON, recordOf, writeJSON } from '../storage';
 
 // Shuffle bags for spoken lines: every variant of a pool plays once before any of them repeats, and the last one of a
 // round never opens the next. Bags are kept across shifts. A bag only decides which variant is said, never whether
@@ -11,7 +11,11 @@ interface Bag {
   last: number;
 }
 
-const bags = readJSON<Record<string, Bag>>(KEY, {});
+const isBag = (v: unknown): v is Bag => {
+  const b = v as Bag | null;
+  return isNumber(b?.n) && isNumber(b.last) && Array.isArray(b.left) && b.left.every((i) => Number.isInteger(i) && i >= 0);
+};
+const bags = recordOf(readJSON<unknown>(KEY, null), isBag);
 
 // only: nothing but the variants it accepts, even ahead of their turn in the bag (e.g. no longer than there is time for).
 export function pickIndex(key: string, n: number, rand: () => number = Math.random, only?: (i: number) => boolean): number {

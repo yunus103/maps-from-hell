@@ -7,7 +7,7 @@ import { carries, activeVehicle } from '../vehicles';
 import { rankPowers } from '../progression';
 import { districtAt } from '../../world/districtMap';
 import { customerWeight, pickRested, pickWeighted } from '../jobHistory';
-import { readJSON, writeJSON } from '../../storage';
+import { readNumber, writeJSON } from '../../storage';
 
 // The big job (GDD §2.0.4, rank Sokakların Kurdu): one card a shift that is hard on purpose and pays three times what
 // the others on the board do. Made of the board's own items and the vehicle jobs' rules. None of it touches how often
@@ -98,7 +98,7 @@ export function bigJobOffer(ctx: BoardCtx, shown: boolean, visit: boolean): Orde
   const plain = ctx.offers.filter((o) => !o.mission);
   if (!plain.length) return null;
   const used = new Set(ctx.offers.flatMap((o) => [o.pickup.id, o.dropoff.id]));
-  const first = readJSON<number>(KEY, 0) || 0;
+  const first = Math.abs(Math.trunc(readNumber(KEY)));
   for (let k = 0; k < JOBS.length; k++) {
     const j = JOBS[(first + k) % JOBS.length];
     const offer = build(ctx, j, used);

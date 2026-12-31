@@ -1,5 +1,5 @@
 import { track } from '../game/telemetry';
-import { readJSON, removeKey, writeJSON } from '../storage';
+import { readRecord, removeKey, writeJSON } from '../storage';
 import { BUILD } from './build';
 
 // A browser that kills the page (iOS: "a problem repeatedly occurred", Android: "Aw, Snap") runs none of our code. So a
@@ -13,7 +13,8 @@ interface Note {
   at: number; // ms, when that stage began
 }
 
-export const lastCrash = readJSON<Note | null>(KEY, null);
+const note = readRecord<Note>(KEY, { stage: '', graphics: '', build: '', at: 0 });
+export const lastCrash = note.at > 0 ? note : null;
 
 let stage = '';
 export const currentStage = (): string => stage;

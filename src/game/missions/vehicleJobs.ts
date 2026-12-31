@@ -5,7 +5,7 @@ import { EXPECTED_SPEED, PASSENGER_NAMES, buildMissionOffer, distanceFare } from
 import { CUSTOMER_NAMES, portraitOf } from '../customers';
 import { VEHICLES, VEHICLE_ORDER, activeVehicle, forSale, type VehicleDef } from '../vehicles';
 import { anchorsByType } from '../../world/tiles/anchors';
-import { readJSON, readText, writeJSON } from '../../storage';
+import { readJSON, readText, recordOf, writeJSON } from '../../storage';
 import { districtTuning } from './tuning';
 import { bigJob } from './bigJobs';
 import { customerWeight, pickRested, pickWeighted, sinceFamily } from '../jobHistory';
@@ -305,6 +305,7 @@ const devJob = (): string | null => (import.meta.env.DEV ? readText(DEV_KEY) : n
 
 // ---------- variant shuffle bag (persisted: no repeat until all of a job's variants were shown) ----------
 type Bags = Record<string, string[]>;
+const readBags = (): Bags => recordOf(readJSON<unknown>(BAG_KEY, null), (v): v is string[] => Array.isArray(v));
 
 function peekVariant(j: Job, bags: Bags, rand: () => number): Variant {
   let bag = (bags[j.id] ?? []).filter((id) => j.variants.some((v) => v.id === id));
@@ -452,7 +453,7 @@ export function vehicleJobOffer(ctx: BoardCtx): OrderOffer | null {
   }
   if (!dev) pool = pool.filter((j) => sinceFamily(`vehicle:${j.id}`) >= SAME_AGAIN);
   if (!pool.length) return null;
-  const bags = readJSON<Bags>(BAG_KEY, {});
+  const bags = readBags();
   const used = boardPlaces(ctx);
   // Shuffle the pool so a job that can't be built on this map (no signatures, no shop) gives way to another.
   const order = [...pool].sort(() => ctx.rand() - 0.5);
@@ -493,7 +494,7 @@ export function lockedCard(ctx: BoardCtx): LockedCard | null {
   const best = options.reduce((a, b) => (b.v.price < a.v.price ? b : a)).v;
   const jobs = options.filter((o) => o.v === best);
   const { j } = jobs[Math.floor(ctx.rand() * jobs.length)];
-  const variant = peekVariant(j, readJSON<Bags>(BAG_KEY, {}), ctx.rand);
+  const variant = peekVariant(j, readBags(), ctx.rand);
   const built = build(ctx, j, variant, boardPlaces(ctx));
   if (!built) return null;
   waypoints.delete(built.offer.id);

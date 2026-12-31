@@ -1,6 +1,6 @@
 // The working week (GDD §2.0.3): 3-5 shifts with one income target. Reaching it ends the week, promotes the player and
 // opens YOLDAŞ's safe. Saved between shifts: how far the week is, which roads are closed in it, what is known and held. Plain TS.
-import { readJSON, writeJSON } from '../storage';
+import { isNumber, isText, listOf, readRecord, writeJSON } from '../storage';
 import type { EdgeId, UpdateId } from './types';
 
 const KEY = 'mfh.week.v1';
@@ -77,12 +77,10 @@ const newSeed = () => 1 + Math.floor(Math.random() * 0x7ffffffe); // never the F
 const fresh = (): Save => ({ week: 1, done: 0, earned: 0, safe: 0, retry: 0, seed: newSeed(), roads: [], updates: [], seen: [], cards: [], updatedFor: 0, picked: 0, lastCards: [], finaleDue: 0, bet: 0, betWon: 0 });
 
 function read(): Save {
-  const v = readJSON<Partial<Save> | null>(KEY, null);
-  const s = fresh();
-  if (!v || !Number.isInteger(v.week) || v.week! < 1) return s;
-  for (const k of Object.keys(s) as (keyof Save)[]) {
-    if (Array.isArray(s[k]) ? Array.isArray(v[k]) : Number.isFinite(v[k])) Object.assign(s, { [k]: v[k] });
-  }
+  const s = readRecord(KEY, fresh());
+  if (!Number.isInteger(s.week) || s.week < 1) return fresh();
+  for (const k of ['updates', 'seen', 'cards', 'lastCards'] as const) s[k] = listOf(s[k], isText) as UpdateId[];
+  s.roads = listOf(s.roads, isNumber);
   s.done = Math.min(Math.max(0, Math.floor(s.done)), weekRule(s.week).shifts - 1); // a week may have got shorter since
   return s;
 }

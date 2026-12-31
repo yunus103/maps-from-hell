@@ -1,7 +1,7 @@
 // What the career's last jobs were: kind, item, customer, shop, door and streets, so that the next boards bring something
 // else. Only career shifts write or read it; the Daily Route is the same for everyone and never comes here. Plain TS.
 import type { EdgeId, NodeId, OrderOffer, Place, RoadGraph } from './types';
-import { readJSON, writeJSON } from '../storage';
+import { isNumber, isText, listOf as list, readJSON, writeJSON } from '../storage';
 import { districtAt } from '../world/districtMap';
 
 const KEY = 'mfh.jobs.v1';
@@ -24,9 +24,6 @@ export interface BoardMemory { items: string[]; shops: number[]; names: string[]
 interface Start { shift: number; id: string } // startSpots.ts; shift: careerShifts() it was for
 interface Save { jobs: Job[]; shown: BoardMemory; starts: Start[] }
 
-const list = <T>(v: unknown, ok: (x: unknown) => x is T): T[] => (Array.isArray(v) ? v.filter(ok) : []);
-const isText = (v: unknown): v is string => typeof v === 'string';
-const isNumber = (v: unknown): v is number => Number.isFinite(v);
 const isJob = (v: unknown): v is Job => {
   const j = v as Partial<Job> | null;
   return !!j && typeof j === 'object' && isText(j.f) && isText(j.i) && isNumber(j.p) && isNumber(j.d) && Array.isArray(j.r) && j.r.every(isNumber);

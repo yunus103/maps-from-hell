@@ -8,7 +8,7 @@ import { decimal } from './format';
 import { pauseMenuExtras } from './pauseMenu';
 import { selectVehicle, walletBalance } from '../game/economy';
 import type { GarageTab } from '../game/garageStop';
-import { readText } from '../storage';
+import { readNumber } from '../storage';
 import type { CityId } from '../game/cities';
 import type { BuildState } from '../game/builds';
 import { localDay, now } from '../game/clock';
@@ -63,9 +63,7 @@ const MS = {
 } satisfies Record<string, L10n>;
 
 // Read-only peek at the records for the title screen; the shift module owns these keys.
-function readRecord(key: 'mfh.best' | 'mfh.bestDrift'): number {
-  return Number(readText(key)) || 0;
-}
+const readRecord = (key: 'mfh.best' | 'mfh.bestDrift'): number => readNumber(key);
 
 // Drift points with a thousands separator ("12,345" / "12.345").
 const pts = (n: number) => Math.round(n).toLocaleString(getLang() === 'tr' ? 'tr-TR' : 'en-US');

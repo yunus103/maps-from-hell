@@ -1,5 +1,5 @@
 import type { EndReason, LineId, YoldasMood } from '../types';
-import { readJSON, writeJSON } from '../../storage';
+import { readRecord, writeJSON } from '../../storage';
 
 // Light cross-shift memory: what YOLDAŞ remembers about the driver between shifts.
 export interface YoldasMemory {
@@ -18,7 +18,11 @@ const HABIT = 4; // lies followed/dodged in the last shift before YOLDAŞ calls 
 
 const fresh = (): YoldasMemory => ({ shifts: 0, lastEndLevel: 0, lastEnd: null, liesFollowed: 0, liesDodged: 0, lastShiftFollowed: 0, lastShiftDodged: 0, opened: false });
 
-export const loadMemory = (): YoldasMemory => ({ ...fresh(), ...readJSON<Partial<YoldasMemory>>(KEY, {}) });
+export function loadMemory(): YoldasMemory {
+  const m = readRecord(KEY, fresh());
+  if (![0, 1, 2, 3].includes(m.lastEndLevel)) m.lastEndLevel = 0;
+  return m;
+}
 
 export const saveMemory = (m: YoldasMemory) => writeJSON(KEY, m);
 

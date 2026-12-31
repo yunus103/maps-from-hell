@@ -16,7 +16,7 @@ import { cardPic } from './pics';
 import { createMoodMeter } from './moodMeter';
 import { createMinimap } from './minimap';
 import { usingPad } from '../input';
-import { readJSON, writeJSON } from '../storage';
+import { isNumber, readJSON, recordOf, writeJSON } from '../storage';
 import { HORN } from './touch';
 import { viewport } from './viewport';
 import { decimal } from './format';
@@ -854,7 +854,7 @@ export function createHud(root: HTMLElement, onSkipResult?: () => void): Hud & {
     passenger: { up: S.tip_ride_up, down: S.tip_ride_down },
     job: { up: S.tip_job_up, down: S.tip_job_down },
   };
-  const told = readJSON<Partial<Record<TipReason, number>>>(TIP_TOLD_KEY, {});
+  const told: Partial<Record<TipReason, number>> = recordOf(readJSON<unknown>(TIP_TOLD_KEY, null), isNumber);
   function tell(reason: TipReason) {
     told[reason] = (told[reason] ?? 0) + 1;
     writeJSON(TIP_TOLD_KEY, told);

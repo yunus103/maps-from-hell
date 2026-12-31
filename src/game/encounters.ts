@@ -10,7 +10,7 @@ import { careerShifts, isFound } from './progression';
 import { encounterSeen } from './telemetry';
 import type { CarSample, L10n, NavEvent, PassengerId, ShiftEvent, ShiftSummary, Speaker } from './types';
 import type { ShiftWatcher, WatchHost } from './watchers';
-import { readJSON, writeJSON } from '../storage';
+import { isNumber, readJSON, recordOf, writeJSON } from '../storage';
 import { landmarks } from '../world/districtMap';
 
 const KEY = 'mfh.encounters.v1';
@@ -85,7 +85,7 @@ function read(): Save {
   const v = readJSON<Partial<Save>>(KEY, {});
   const n = (x: unknown) => (Number.isFinite(x) ? (x as number) : 0);
   return {
-    seen: v.seen && typeof v.seen === 'object' ? v.seen : {},
+    seen: recordOf(v.seen, isNumber),
     last: n(v.last), teyze: n(v.teyze), great: n(v.great),
     known: Array.isArray(v.known) ? v.known.filter((k) => typeof k?.name === 'string') : [],
     spots: Array.isArray(v.spots) ? v.spots.filter((s) => Number.isFinite(s?.x) && Number.isFinite(s.z)) : [],
