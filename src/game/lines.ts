@@ -766,7 +766,7 @@ export const LINES: Record<LineId, Line> = {
     emoji: '🎵',
   },
   upd_beta: {
-    text: t('Turn… gauche. Links abbiegen. Sola. Sorry.', 'Turn… gauche. Links abbiegen. Sola. Pardon.'),
+    text: t("They put a beta voice on me, now I keep slipping into Turkish. I'm not broken, the update is.", 'Bana beta ses yüklediler, arada İngilizceye kayıyorum. Bozuldu sanma, bozuk olan güncelleme.'),
     mood: 'confused',
     emoji: '🌐❓',
   },

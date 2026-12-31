@@ -665,7 +665,8 @@ export function createVoice(): Voice & VoiceHold {
   function request(asked: LineId, opts: SayOptions): Request {
     const critical = CRITICAL.has(asked) || MUST_HEAR.test(asked);
     return {
-      id: moodTake(asked, moodLevel), free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0, lang: betaFlip(getLang()),
+      id: moodTake(asked, moodLevel), free: null, opts, critical, tier: tierOf(opts.priority, critical), ttl: opts.ttl ?? 0,
+      lang: asked === 'upd_beta' ? getLang() : betaFlip(getLang()), // the line that explains the flips has to be understood
       wait: 0, seq: seq++, valid: opts.valid ?? null, topic: opts.topic ?? topicOf(asked), yoldas: true, length: null, beat: false,
     };
   }
